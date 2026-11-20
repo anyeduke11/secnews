@@ -18,6 +18,7 @@
 | B6 | 设置域 + 工具页 + 旧 CSS 删除 + **组件层剩余 17 件超限拆分** + 性能对比 | §7 全部指标达标 / 旧代码零残留 | ✅ 2026-11-19（四子批 a/b/c/d，见 §13–§16；R4 LCP 单指标达标） |
 | B8 | 缺口收口批（G3 / G4 / G5 补做） | 三项缺口关闭 / 门禁全绿 / R4 LCP 达标 | ✅ 2026-11-19（三子批 a/b/c，见 §19；LCP 中位 124–160 ms） |
 | B9 | 遗留项收口批（设置域合并 + 页头原子 + 视觉机检） | chunk 回落 / DOM 逐字节不变 / 像素级零差异 / 门禁全绿 / R4 LCP 达标 | ✅ 2026-11-19（三子批 a/b/c，见 §20；LCP 中位 120–132 ms；新增缺口 G7 / G8 登记） |
+| B10 | redesign-v1 可见视觉落地（壳层构图 + 页面族词汇 + **徽章/标签词汇统一**，D1①② 执行） | 门禁全绿 | ✅ 2026-11-19 交付（`58d6d7b`，徽章统一 76 站点 → StatusBadge / 4 套标签类 → `.tag`）+ 2026-11-21 本台账复核收口（见 §21；四域删除后当前态复测全绿） |
 
 ## 2. B1 验证证据
 
@@ -101,8 +102,8 @@ B2 不做视觉与页面重写，体积基本持平属预期；20% 目标由 B4/
 | G4 | `SentinelShell.tsx` 兼容桥（9 行）与 6 处旧路径 import 并存 | 双路径过渡态 | ✅ **已关闭 2026-11-19（B8-a）** — 6 处生产 import 全量改指 `src/shell/*`，桥物理删除，测试迁至 `shell/AppShell.test.tsx`；证据见 §19.1 |
 | G5 | `src/api/settings.ts` **847 行**（B3 新建），超 §2.2「单文件 ≤300 行」 | 数据层文件超长（行为无影响；与 `api/v1.ts` 762 / `api/knowledge.ts` 572 同属历史级超长） | ✅ **已关闭 2026-11-19（B8-c）** — 847 行 → 22 行薄 barrel + 11 个子模块（最大 134 行），82 函数 + 导出类型全集零丢失，126 处消费方 import 路径不变；证据见 §19.3 |
 | G6 | `hooks/useQuery.ts` 无生产消费者（仅 `useQuery.test.tsx`） | 数据层接缝已交付但未接线，B3 不计入运行时收益 | B4 首个重写区块接入 + 绑 SSE 失效 |
-| G7 | **R-2 词汇表替换未完成**（DESIGN.md §5 R-2 真实范围 = StatusBadge / DataTable / 空态四态 按 §3 统一替换各域实现）：18 个文件自写 `<table>`、108 个文件自写四态、7 处域内标签未入词汇 | 全站同一概念多套实现；`primitives/DataTable` / `AsyncState` 生产消费者 = 0 | ⏸ **新登记 2026-11-19（B9）** — 分域分批推进，禁止全量机械替换（DOM 差异大）；处置建议见 §20.6，待 owner 裁决 |
-| G8 | **6 件孤儿原语**：`AsyncState` / `DataTable` / `Inspector` / `Panel` / `SplitPane` / `Toolbar` 生产消费者 = 0（自 B1 建成起从未被页面消费） | 死代码 + 未落地的设计承诺；`Inspector` 与域内中心模态交互形态冲突 | ⏸ **新登记 2026-11-19（B9）** — 逐件定「落地到真实页」或「退役删除」；盘点与建议见 §20.6，待 owner 裁决 |
+| G7 | **R-2 词汇表替换未完成**（DESIGN.md §5 R-2 真实范围 = StatusBadge / DataTable / 空态四态 按 §3 统一替换各域实现）：~~18 个文件自写 `<table>`、108 个文件自写四态、7 处域内标签未入词汇~~ → 四域删除后重计：**15 文件**自写 `<table>`、**79 文件**自写四态 | 全站同一概念多套实现；`primitives/DataTable` / `AsyncState` 生产消费者 = 0 | **◐ 部分关闭 2026-11-19（B10，`58d6d7b`）** — 徽章族（`st-chip` 76 站点 → `StatusBadge`）与分类标签族（4 套平行类 → `.tag`）已收敛；剩余 = 数据表 15 + 四态 79，见 §21.1 / §21.5 |
+| G8 | **6 件孤儿原语**：`AsyncState` / `DataTable` / `Inspector` / `Panel` / `SplitPane` / `Toolbar` 生产消费者 = 0（自 B1 建成起从未被页面消费） | 死代码 + 未落地的设计承诺；`Inspector` 与域内中心模态交互形态冲突 | ⏸ 仍开放（2026-11-21 HEAD 复测仍全 0）；四域删除后 `Inspector` / `SplitPane` 候选场景缩小，**退役删除**权重上升；见 §21.5，待 owner 裁决 |
 
 ## 5. B3 验证证据（数据层收敛）
 
@@ -1239,4 +1240,62 @@ python scripts/generate_meta.py --check          # OK (56/19/99/155 · core_rout
 | **D3** | 视觉走查口径 | ① owner 人工全站走查 ② 机检扩到全站路由 ③ 仅保留 6 页机检 | **① + ③**（机检守回归，人工验收语义） | 机检当前只覆盖 6 个改动页；扩到全站需先把 `perf/lcp-api-fixture.json`（现 12 端点）扩成全路由夹具 —— 另属一项工程量 |
 | **D4** | 下一批立项方向 | ① 开 **B10** 推进 R-2 剩余面 ② 转 **v0.8.9 发布收口**（C7-2 `git tag v0.8.9`） | **②**（v0.8.9 观测窗 2026-11-14 → 2026-12-14，满窗后方可 tag） | B10 属数周级词汇表统一工程；C7-2 是 §AGENTS 当前阶段唯一未结项 |
 
+> **2026-11-21 执行状态注记**：D1①（状态徽章族）与 D1②（分类标签族）已由 B10（`58d6d7b`）执行关闭 —— 见 §21.1；D1③（数据表族 15 文件）与 D2（6 件孤儿原语）仍开放，剩余面已按四域删除后重新盘点（§21.5）。
+
 **无待决项的部分（已闭环，不需裁决）**：B0–B9 全部批次 + G3 / G4 / G5 三项缺口均已关闭并留痕；全站组件层超限清零；R4 LCP 单指标持续达标（B9 中位 120–132 ms，基线 252 ms）；首屏 JS 累计 −4,594 B（−4.94%）低于基线；门禁四道（`tsc` / `vitest --coverage` / `vite build` / `generate_meta --check`）全绿。
+
+## 21. B10 收口记录（redesign-v1 可见视觉落地 + 缺口改判，2026-11-21 复核）
+
+> **批次事实**：B10 代码由 commit `58d6d7b`（2026-11-19）交付 —— 含两条工作线的合并：
+> ① **徽章/标签词汇统一**（本台账 §20.8 D1① + D1② 的执行）：设置域 `st-chip` 四态徽章族收敛到 L1 原语 `primitives/StatusBadge`（原子补 `blink` / `className` / `style` / `aria-label` / `data-testid` prop，前置圆点改 `dot`/`blink`，旧 `.st-chip` 样式块物理删除）；分类标签族统一到蓝本 `.tag` 词汇（`.editorial-badge` / `.ftag` / `.pick-badge` / `.ac-badge` 四套平行类删除，`primitives.css` 新增 `.tag` + `cat-*` 色变体复用生产 `--color-*` 色板）。
+> ② **壳层构图落地**（同 commit）：报头 sticky 56px 定高、四菜单 serif→sans、版面条 chips 改 999px pill、印务条 40px 定高、`.ed-*` 页面族字号/分隔线/表头/按钮更新 —— 首次把 demo 构图词汇真正移植进生产（此前 B0–B9 各批均为「视觉零变化」）。
+>
+> **后续冲击**：commit `d245a10`（2026-11-19）owner 裁决**四域整体删除**（工坊 / 技能库 / 密钥 / 跨端同步），前端 94 文件随删 —— B10 与本台账历史批次登记的多数数字由此过期，本节以**当前 HEAD 复测**为准收口。v0.8.9 tag 已由 owner 于 2026-11-20 打附注完成（@ d245a10）。
+
+### 21.1 缺口改判（§4 同步）
+
+| 缺口 | 改判 | 依据 |
+|---|---|---|
+| **G7** | **◐ 部分关闭 2026-11-19（B10）** — 徽章族（`st-chip` 76 站点 → `StatusBadge`）与分类标签族（4 套平行类 → `.tag`）**已收敛**；剩余面 = 数据表族 **15 文件**（原 18，四域删除带走 3）+ 空态四态族 **79 文件**（原 108） | 当前 HEAD 实测计数；`DataTable` / `AsyncState` 仍 0 生产消费者 |
+| **G8** | **仍开放** — 6 件孤儿原语（`AsyncState` / `DataTable` / `Inspector` / `Panel` / `SplitPane` / `Toolbar`）当前 HEAD 复测仍全部 **0 生产消费者**（`Inspector` / `SplitPane` 的候选消费场景随四域删除进一步缩小） | 当前 HEAD grep 实测 |
+
+### 21.2 四域删除对前端线的冲击（数字换算表）
+
+| 项 | B9 收口态（2026-11-19） | 当前 HEAD（四域删除后） | 变化 |
+|---|---|---|---|
+| 测试 | 111 文件 / 791 tests | **99 文件 / 676 tests** | −12 文件 / −115 tests（四域的页面测试随删） |
+| 覆盖率 | 58.73 / 77.50 / 60.41 / 58.73 | **64.71 / 77.65 / 63.38 / 64.71** | 大幅上升（低覆盖的四域代码移出分母） |
+| `api/settings/*` 导出函数 | 82 | **55** | −27（sync / secrets 端点随域删除） |
+| 架构数字 | 56 jobs / 99 routers / 155 services | **48 / 88 / 138**（core_routers 65） | 四域后端随删 |
+
+### 21.3 当前 HEAD 门禁复测（2026-11-21）
+
+```bash
+cd frontend && npx tsc --noEmit                  # exit 0
+cd frontend && npx vitest run --coverage         # 99 文件 / 676 tests 全通过 · 64.71 / 77.65 / 63.38 / 64.71
+cd frontend && npx vite build --logLevel error   # exit 0
+python scripts/generate_meta.py --check          # OK (48/19/88/138 · core_routers 65) · AGENTS 7/7
+```
+
+### 21.4 体积（当前 HEAD，口径 A）
+
+| 指标 | B9 收口态 | 当前 HEAD | 变化 |
+|---|---|---|---|
+| 入口 chunk | 23,317 | 22,333 | −984 |
+| vendor-react | 53,816 | 53,816 | 0 |
+| SentinelHomePage | 11,271 | 10,504 | −767 |
+| **首屏 JS gzip** | 88,404 | **86,653** | **−1,751** |
+| 首屏 CSS gzip | 12,754 | **12,396** | −358（`.st-chip` / `.editorial-badge` 等样式块删除） |
+| 全量 JS / chunk | 565,011 / 80 | **501,960 / 62** | **−63,051 / −18 chunk**（四域懒加载 chunk 全部消失 + B10 词汇收敛） |
+
+较 B0 基线 92,998 累计 **−6,345 B（−6.82%）**。
+
+### 21.5 G7/G8 剩余面（四域删除后重新盘点）
+
+- **数据表族 15 文件**：`secnews/pipeline` 3 · `settings` 5 · `secnews` 其他 2 · `layout/LayerTable` · `dashboard/SkillMatrix` · `events/EventsReviewBlocks` · `knowledge/KnowledgeLibraryPage` · `quality/QualityDashboardPage` · `sentinel/review/ReviewManageView` —— 处置建议不变（§20.6：按域分批 + 逐批像素比对，禁止全量机械替换）。
+- **空态四态族 79 文件**：`AsyncState` 原语仍 0 消费者；四态收敛属最大的一块剩余面，建议随域内批次渐进接入（`useQuery` 的四态已与 `AsyncStatus` 对齐，接线成本低）。
+- **6 件孤儿原语**：`Inspector` / `SplitPane` 的域内候选场景（详情模态 / 主从两栏）在四域删除后所剩无几 → **退役删除**的权重上升；`DataTable` / `AsyncState` / `Panel` / `Toolbar` 随上述两族落地。待 owner 在下一轮裁决中定夺。
+
+### 21.6 未决事项
+
+① **§20.8 D3 / D4 仍待 owner**（视觉走查口径 / 下一批立项）；② `docs/V0.8.10/` 下有两份 PRD 草案 + SecLoop 设计稿 + Sentinel_PRD_v1.pdf（未跟踪），属 v0.8.10 立项材料，入库与否待 owner 指示；③ 本台账后续批次（如有）应基于四域删除后的新基线（本节 §21.2–§21.4 的数字）。

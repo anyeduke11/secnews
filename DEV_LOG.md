@@ -1,4 +1,16 @@
 
+## [DEV-0414] refactor(fe): 前端重构 V1 B13 — G7 第三批（secnews 域 2 表 + ComplianceMatrix 不适格判定）
+- **时间**: 2026-11-21
+- **类型**: 缺口推进批（第三批按域推进到 secnews；原计划 3 处，`ComplianceMatrix` 判不适格 → 实际 2 处；`DataTable` 消费者 6 → 8 组件）
+- **不适格判定（第三次执行）**: `ComplianceMatrix` 为矩阵交叉表（动态列 = 框架×控制点 / 单元格点击展开 / 双向粘性首列），非行表语义 → 保持自写，从「应替换」口径移出（同 `DatabaseMaintenanceDuplicates` 键值列表先例）
+- **改动面**: ① `SourceMatrixCard` 源健康矩阵（6 列 → `DataTable`，`rowClassName` 函数形态二次消费 dead 行灰显；截断/排序/计数 Stamp 保留）② `ObservabilityDashboard` Top 慢路径（5 列 → `DataTable`，p95≥800ms 琥珀告警进 cell render；空态「暂无数据」→ `AsyncState` empty，四态族 78 → 77）
+- **测试口径变更（Rule 9 第三次）**: `SourceMatrixCard.test` 3 处 `.ed-table tbody tr` → `table tbody tr`，断言语义全部不变（排序置顶 / 100 行截断 / dead 行灰显逐字通过）
+- **门禁**: `tsc` 0 · 99 文件 / 678 tests 全通过（用例零增删）· `vite build` 0 · `generate_meta --check` OK（48/19/88/138）
+- **体积（观测项）**: 首屏 JS 86,694 B（+20）；全量 503,931 B / 64 chunk（+462 / +1）；DataTable 特征 chunk 3 → 4
+- **三批累计（B11~B13）**: 数据表 15 → 7（消化 6 + 不适格移出 2）、四态 79 → 77、`AsyncState` / `DataTable` 脱孤且 DataTable 达 8 组件消费者
+- **未做（显式声明）**: 数据表族余 7 文件（4 个域）；四态族 77 文件；孤儿原语 4 件（Panel/Toolbar/Inspector/SplitPane 待 owner 裁决）；本批非视觉零变化批（2 表统一到 DataTable 规格）
+- **留痕**: 台账 §24 + §21.5 + §4 G7 + §1 批次表 B13 行；DEV-0414；CHANGELOG B13 小节
+
 ## [DEV-0413] refactor(fe): 前端重构 V1 B12 — G7 第二批（settings 域 4 表 → DataTable）
 - **时间**: 2026-11-21
 - **类型**: 缺口推进批（§22 第一批续；原计划 5 处，密钥域删除已带走 quality/SecretsPanelTable → 实际 4 处；DataTable 消费者 2 → 6 组件）

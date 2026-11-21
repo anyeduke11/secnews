@@ -35,7 +35,7 @@ describe('SourceMatrixCard — 印厂源健康矩阵 (B2)', () => {
   it('表格渲染: 状态着色列 + 排序 dead 置顶', async () => {
     render(<SourceMatrixCard />);
     await waitFor(() => expect(screen.getAllByText('离线').length).toBe(2));
-    const firstRow = document.querySelector('.ed-table tbody tr')!;
+    const firstRow = document.querySelector('table tbody tr')!;
     expect(firstRow.textContent).toContain('离线');
     expect(screen.getByText(/6 源 · 故障置顶/)).toBeInTheDocument();
   });
@@ -50,7 +50,7 @@ describe('SourceMatrixCard — 印厂源健康矩阵 (B2)', () => {
     }));
     render(<SourceMatrixCard />);
     await waitFor(() => expect(screen.getByText(/仅显示前 100 源 · 共 120 源/)).toBeInTheDocument());
-    expect(document.querySelectorAll('.ed-table tbody tr').length).toBe(100);
+    expect(document.querySelectorAll('table tbody tr').length).toBe(100);
   });
 
   it('空源 / 接口失败 → 显式空态', async () => {
@@ -91,7 +91,7 @@ describe('SourceMatrixCard — 印厂源健康矩阵 (B2)', () => {
   it('dead 行灰显 (opacity 半显), 非 dead 行不灰显', async () => {
     render(<SourceMatrixCard />);
     await waitFor(() => expect(screen.getAllByText('离线').length).toBe(2));
-    const rows = document.querySelectorAll('.ed-table tbody tr');
+    const rows = document.querySelectorAll('table tbody tr');
     const deadRows = Array.from(rows).filter(r => r.textContent!.includes('离线'));
     const liveRows = Array.from(rows).filter(r => !r.textContent!.includes('离线'));
     expect(deadRows.length).toBeGreaterThan(0);

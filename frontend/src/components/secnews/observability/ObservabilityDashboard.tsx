@@ -13,6 +13,8 @@ import { useEffect, useState } from 'react';
 import { getObservabilityRecent, getObservabilitySummary } from '../../../api/secnews';
 import type { RecentEvent } from '../../../api/secnews';
 import { useI18n } from '../../../contexts/I18nContext';
+import { AsyncState } from '../../../primitives/AsyncState';
+import { DataTable, type DataTableColumn } from '../../../primitives/DataTable';
 
 interface SummaryResp {
   total: number;
@@ -29,6 +31,45 @@ interface SummaryResp {
     max_ms: number;
   }>;
 }
+
+/** B13: 慢路径列定义 (路径 truncate / total·p50·max 常规 / p95 ≥800ms 琥珀告警) */
+interface SlowPath {
+  path_template: string;
+  total: number;
+  p50_ms: number;
+  p95_ms: number;
+  max_ms: number;
+}
+
+const SLOW_PATH_COLUMNS: DataTableColumn<SlowPath>[] = [
+  {
+    key: 'path',
+    header: '路径',
+    align: 'left',
+    render: row => (
+      <span
+        className="block truncate max-w-[280px] font-normal"
+        style={{ color: 'var(--text-primary)' }}
+      >
+        {row.path_template}
+      </span>
+    ),
+  },
+  { key: 'total', header: 'total', align: 'right', numeric: true, render: row => <span style={{ color: 'var(--text-secondary)' }}>{row.total}</span> },
+  { key: 'p50', header: 'p50', align: 'right', numeric: true, render: row => <span style={{ color: 'var(--text-secondary)' }}>{row.p50_ms}ms</span> },
+  {
+    key: 'p95',
+    header: 'p95',
+    align: 'right',
+    numeric: true,
+    render: row => (
+      <span style={{ color: row.p95_ms >= 800 ? 'var(--color-warning)' : 'var(--text-primary)' }}>
+        {row.p95_ms}ms
+      </span>
+    ),
+  },
+  { key: 'max', header: 'max', align: 'right', numeric: true, render: row => <span style={{ color: 'var(--text-secondary)' }}>{row.max_ms}ms</span> },
+];
 
 const REFRESH_MS = 5_000;
 
@@ -165,48 +206,14 @@ export function ObservabilityDashboard() {
           {t('observability.top_slow_paths')}
         </div>
         {(summary?.top_slow_paths ?? []).length === 0 ? (
-          <div className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-            暂无数据
-          </div>
+          <AsyncState status="empty" emptyTitle="暂无数据" />
         ) : (
-          <table className="w-full text-xs font-mono">
-            <thead>
-              <tr style={{ color: 'var(--text-muted)' }}>
-                <th className="text-left py-1">路径</th>
-                <th className="text-right py-1">total</th>
-                <th className="text-right py-1">p50</th>
-                <th className="text-right py-1">p95</th>
-                <th className="text-right py-1">max</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(summary?.top_slow_paths ?? []).map((row) => (
-                <tr key={row.path_template}>
-                  <th
-                    className="text-left py-1 font-normal truncate max-w-[280px]"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {row.path_template}
-                  </th>
-                  <th className="text-right py-1 font-normal" style={{ color: 'var(--text-secondary)' }}>
-                    {row.total}
-                  </th>
-                  <th className="text-right py-1 font-normal" style={{ color: 'var(--text-secondary)' }}>
-                    {row.p50_ms}ms
-                  </th>
-                  <th
-                    className="text-right py-1 font-normal"
-                    style={{ color: row.p95_ms >= 800 ? 'var(--color-warning)' : 'var(--text-primary)' }}
-                  >
-                    {row.p95_ms}ms
-                  </th>
-                  <th className="text-right py-1 font-normal" style={{ color: 'var(--text-secondary)' }}>
-                    {row.max_ms}ms
-                  </th>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            columns={SLOW_PATH_COLUMNS}
+            rows={summary?.top_slow_paths ?? []}
+            rowKey={row => row.path_template}
+            stickyHeader={false}
+          />
         )}
       </section>
 

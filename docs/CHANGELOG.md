@@ -166,6 +166,15 @@ owner 2026-11-19 裁决: 工坊 CodeGarden / 技能库 skills / 密钥 secrets /
 - **显式不做**: `--sn-*` 别名层保留 / `st-*` 去前缀不做（纯改名、零功能收益、高回归风险）/ `sentinel-action.css` 与 `sentinel-graph.css` 不搬目录（已页级 scoped）
 - **留痕**: 验证报告 §15；契约 §6 批次进度表 B6 行；DEV-0403
 
+### 前端重构 V1 · B13 G7 第三批：secnews 域 2 表 + 不适格判定 (DEV-0414, 2026-11-21)
+- **不适格判定（第三次）**: `ComplianceMatrix` 矩阵交叉表（动态列 / 单元格点击展开 / 双向粘性）非行表语义 → 保持自写移出口径
+- **改动面**: `SourceMatrixCard` 源健康矩阵（6 列 → DataTable，rowClassName 二次消费 dead 行灰显）+ `ObservabilityDashboard` Top 慢路径（5 列 → DataTable，p95≥800ms 琥珀告警；空态 → AsyncState empty，四态族 78 → 77）；DataTable 消费者 6 → 8 组件
+- **测试口径变更（Rule 9 第三次）**: SourceMatrixCard.test 3 处 `.ed-table tbody tr` → `table tbody tr`，断言语义不变（dead 行灰显逐字通过）
+- **门禁**: `tsc` 0 · 99 文件 / 678 tests 全通过 · `vite build` 0 · `generate_meta --check` OK
+- **体积（观测项）**: 首屏 JS 86,694 B（+20）；全量 503,931 B / 64 chunk；DataTable 特征 chunk 3 → 4
+- **三批累计**: 数据表 15 → 7（消化 6 + 不适格 2）、四态 79 → 77、AsyncState/DataTable 脱孤（8 组件消费）
+- **留痕**: DEV-0414；台账 §24 + §21.5 + §4 + §1
+
 ### 前端重构 V1 · B12 G7 第二批：settings 域 4 表 → DataTable (DEV-0413, 2026-11-21)
 - **范围**: settings 域 4 表（原计划 5 处，密钥域删除带走 SecretsPanelTable）—— `DatabaseMaintenanceStatus` Top 10 / `MCPSettingsCard` 工具清单 / `SourceSettings` 失效源明细 / `ProxySettingsParts` 探测表；DataTable 消费者 2 → 6 组件
 - **原语能力扩展**: DataTable 新增 `rowClassName` prop（字面量/按行函数，SourceSettings dead 行 is-warn 场景），colocated test +2 用例

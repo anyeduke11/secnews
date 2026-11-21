@@ -2,7 +2,7 @@
  * SourceMatrixCard — 印厂调度源矩阵 (B2, DEV-0192; 治理 T3 介质分组)
  *
  * 数据: GET /api/sources/health (壳心跳同源接口, 无新端点)。
- * 呈现: .ed-table 编辑部表格 — 源 / 类目 / 介质 / 状态 (ok/warn/err 着色) / 累计产出 / 最近活动;
+ * 呈现: 源 / 类目 / 介质 / 状态 (ok/warn/err 着色) / 累计产出 / 最近活动;
  * 排序 dead → stale → active (故障源置顶); >100 行截断 + 计数提示。
  * 介质筛选 (治理 T3): 全部/网页(web)/微信(wechat)/多媒体(multimedia) —
  * "全部"视图不展示微信行 (用户裁决 2026-09-18 升级为按介质排除, 微信有专属 tab;
@@ -11,11 +11,14 @@
  * retired/disabled 标记: 本矩阵数据源是 source_stats 统计层 (无 retired/disabled
  * 状态), 不展示 — 注册层视角见 GET /api/sources/system (治理 T2)。
  * bid (招投标) 类目不参与本矩阵展示 (用户裁决 2026-09-18)。
+ * B13 (2026-11-21): `.ed-table` 手写表收敛到 L1 原语 DataTable ——
+ * dead 行灰显经 rowClassName 函数形态表达 (B12 新能力)。
  */
 import { useEffect, useMemo, useState } from 'react';
 import { getSourceHealth } from '../../../api/sources';
 import { Stamp } from '../../shared/editorial/Stamp';
 import { EmptyState } from '../../../primitives/EmptyState';
+import { DataTable, type DataTableColumn } from '../../../primitives/DataTable';
 import '../../../components/shared/editorial/pages.css';
 
 interface SourceRow {
@@ -45,6 +48,30 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 const DISPLAY_LIMIT = 100;
+
+/** B13: 源矩阵列定义 (源 / 类目 / 介质 / 状态 / 累计 / 最近活动) */
+const MATRIX_COLUMNS: DataTableColumn<SourceRow>[] = [
+  { key: 'name', header: '源', align: 'left', render: s => s.source_name },
+  { key: 'category', header: '类目', align: 'left', render: s => <span className="mono">{s.category}</span> },
+  { key: 'media', header: '介质', align: 'left', render: s => <span className="mono">{s.media_kind || 'web'}</span> },
+  {
+    key: 'status',
+    header: '状态',
+    align: 'left',
+    render: s => (
+      <span className="mono" style={{ color: STATUS_COLOR[s.status] ?? 'var(--sn-ink-3)' }}>
+        {STATUS_LABEL[s.status] ?? s.status}
+      </span>
+    ),
+  },
+  { key: 'total', header: '累计', align: 'left', render: s => <span className="mono">{s.total_items ?? 0}</span> },
+  {
+    key: 'last_seen',
+    header: '最近活动',
+    align: 'left',
+    render: s => <span className="mono">{(s.last_seen_at || '').slice(0, 16).replace('T', ' ') || '--'}</span>,
+  },
+];
 
 export function SourceMatrixCard() {
   const [rows, setRows] = useState<SourceRow[] | null>(null);
@@ -112,35 +139,14 @@ export function SourceMatrixCard() {
         <EmptyState compact title="暂无注册源" />
       ) : (
         <>
-          <table className="ed-table" aria-label="源健康矩阵">
-            <thead>
-              <tr>
-                <th>源</th>
-                <th>类目</th>
-                <th>介质</th>
-                <th>状态</th>
-                <th>累计</th>
-                <th>最近活动</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map(s => (
-                <tr
-                  key={`${s.category}-${s.source_name}`}
-                  className={s.status === 'dead' ? 'opacity-50 saturate-0' : undefined}
-                >
-                  <td>{s.source_name}</td>
-                  <td className="mono">{s.category}</td>
-                  <td className="mono">{s.media_kind || 'web'}</td>
-                  <td className="mono" style={{ color: STATUS_COLOR[s.status] ?? 'var(--sn-ink-3)' }}>
-                    {STATUS_LABEL[s.status] ?? s.status}
-                  </td>
-                  <td className="mono">{s.total_items ?? 0}</td>
-                  <td className="mono">{(s.last_seen_at || '').slice(0, 16).replace('T', ' ') || '--'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            columns={MATRIX_COLUMNS}
+            rows={shown}
+            rowKey={s => `${s.category}-${s.source_name}`}
+            rowClassName={s => (s.status === 'dead' ? 'opacity-50 saturate-0' : '')}
+            stickyHeader={false}
+            caption="源健康矩阵"
+          />
           {filtered.length > DISPLAY_LIMIT && (
             <div style={{ marginTop: 8 }}>
               <Stamp color="info" variant="hollow">

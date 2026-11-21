@@ -1,4 +1,15 @@
 
+## [DEV-0418] docs(v0.8.10): 立项 — 单人安全从业者助手 AI Native 重构（Pi 引擎嵌入）+ 旧记录清理
+- **时间**: 2026-11-21
+- **类型**: 立项设计（owner 指令「清理 v0.8.10 记录，在现有基础重新设计 v0.8.10」）
+- **owner 裁决（方向性，已定）**: 整体系统适用于一个人的安全从业者助手；从四类资讯（合规监管/安全技术/安全漏洞/威胁情报）中提取情报并执行；从资讯中提取知识；通过知识针对特定场景企业提供防护/检测/应急建议；hotspot 理解并跟踪整个安全工作流；AI native 基于 Pi 二次开发实现
+- **清理（commit 61d9a8a）**: 删 docs/V0.8.10/ 4 件材料 + docs/audit/V0810_MATERIAL_ANALYSIS_2026-11-21.md（四路线 S/P/Q/L 裁决输入使命完成，原文 git a36033c/99edb17 可考）；台账 §21.6 ②改判终结
+- **新立项**: docs/v0.8.10/V0.8.10_PRD.md —— R-1 Pi 引擎嵌入（pi-agent-core SDK 受管子进程 + hotspot-tools/guard Extensions + Skills=Markdown SOP + 五角色）/ R-2 四类资讯域 intel_domain / R-3 情报提取链 intel_items / R-4 知识沉淀链（溯源强制）/ R-5 场景画像 + 防护/检测/应急三类建议（升格走既有 v1 执行链）/ R-6 工作流投影 + SLA tracker + Watchdog / R-7 出站网关（DLP 脱敏重水合 + TLP 硬路由）；P0~P6 分期；实现级裁决点 D1~D5 待 owner
+- **继承纪律**: ai_hub 红线不动 · dsh :3210 保留现状 · 四菜单区块纪律（每菜单 ≤2 区块）· 八条底线 + 四层防线全继承 · 新 gate `agent_engine` 默认关（对齐 pi_executor_enabled 先例）
+- **概念资产吸收**: SecLoop 方案 B（嵌入架构/跟踪确定性/Skills SOP）· qwen 知行合一（溯源必填/行动关联知识/知行漏斗）· DeepSeek Praxis（网关 DLP/TLP/成本可见）—— 清单见 docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-21.md
+- **未做（显式声明）**: 零代码变更；实施计划待 P0 启动时另立（v0.8.9 先例）；D1~D5 不代做；Pi 事实（包名/协议/SDK 形态）以 2026-11-20 SecLoop 调研为底 + 2026-11-21 快速核验，P0 首项复核锁版本
+- **关联文件**: `docs/v0.8.10/V0.8.10_PRD.md`（新）· `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（阅读前提）· `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-21.md`（新）· `PROGRESS.md` · `AGENTS.md` · `docs/CHANGELOG.md` · `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md`（§21.6 改判）
+
 ## [DEV-0417] docs(v0.8.10): 立项材料入库 + 四路线对比分析（owner 裁决输入）
 - **时间**: 2026-11-21
 - **类型**: 立项材料处置（owner 指令「入库转向 v0.8.10」）

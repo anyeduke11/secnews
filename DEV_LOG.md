@@ -1,4 +1,18 @@
 
+## [DEV-0417] docs(v0.8.10): 立项材料入库 + 四路线对比分析（owner 裁决输入）
+- **时间**: 2026-11-21
+- **类型**: 立项材料处置（owner 指令「入库转向 v0.8.10」）
+- **入库**: commit a36033c —— docs/V0.8.10/ 4 件材料入仓（重复副本 SecLoop...(1).md 逐字节相同已删）；台账 §21.6 待决项关闭
+- **材料定性（4 件 = 4 条候选路线）**:
+  1. **Sentinel_PRD_v1.pdf**（冻结 v1.0）—— DSH 单插件形态（架构反转「应用管 Agent → 插件即应用」），基线自称 v0.8.7，35 项功能覆盖矩阵 M0–M4（8 周）；**唯一锚定 hotspot 现状的路线**
+  2. **PRD-DeepSeek**（Praxis）—— fresh restart 桌面应用（Tauri + Python sidecar + API 网关 DLP/TLP）
+  3. **知行合一 qwen 版**（SecLoop Web）—— fresh restart 本地网站（概念模型 FeedSource→Article→KnowledgeCard→ActionTask→Reflection 与 v1.0 九领域对象同构）
+  4. **SecLoop AI-native 双方案**—— 合规运营产品线（另一产品，Node/TS + Pi/dsh 选型，推荐 B）
+- **冲突检查（若走 Sentinel 路线的三个前置口径）**: C1 基线漂移（PRD 含 CodeGarden/WebDAV 行 = 已删域，覆盖矩阵须按四域删除后现状重写）C2 技术栈反转（Node/TS 全栈 vs hotspot Python/FastAPI —— 是宿主迁移非增量重构，8 周里程碑可信度依赖此判断）C3 Web 壳承接（B0~B15 词汇产出在 DSH 工作台的可复用度未评估）
+- **裁决清单（5 项，不代做）**: D1 主路线（S/P/Q/L/混合）D2 C1 处置 D3 C2 确认 D4 非 S 路线时 hotspot 处置（前端 B16 与孤儿原语裁决可挂靠）D5 SecLoop 材料归属
+- **未做（显式声明）**: 本批零代码变更；立项方向确认后按单一权威 PRD 纪律先改权威 PRD 再建 docs/v0.8.10/ 实施计划（v0.8.9 先例）
+- **留痕**: docs/audit/V0810_MATERIAL_ANALYSIS_2026-11-21.md（对比分析全文）；a36033c 材料入库
+
 ## [DEV-0416] release: v0.8.9 tag 迁移（d245a10 → e544273）+ Release 压缩包重做
 - **时间**: 2026-11-21
 - **类型**: 发布制品修正（安全收口后续：让 tag 指向不含 7 处本机路径 PII 的干净 commit）

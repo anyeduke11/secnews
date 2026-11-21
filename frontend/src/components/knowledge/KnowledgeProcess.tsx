@@ -17,6 +17,7 @@ import { ConceptDetailDialog } from '../ConceptDetailDialog';
 import { Icon } from '../../primitives/Icon';
 import { listKnowledgeItems } from '../../api/knowledge';
 import { KNOWLEDGE_AREAS } from './KnowledgeTabs';
+import { AsyncState } from '../../primitives/AsyncState';
 
 type GraphView = 'concepts' | 'attack' | 'cve' | 'compliance';
 
@@ -177,19 +178,13 @@ export function KnowledgeProcess() {
         )}
 
         {loading ? (
-          <p
-            className="text-xs py-4 text-center"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            加载中…
-          </p>
+          <AsyncState status="loading" skeletonRows={4} />
         ) : items.length === 0 ? (
-          <p
-            className="text-xs py-4 text-center"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            暂无条目。请先到「信息导入」同步 Cubox 或收藏资讯。
-          </p>
+          <AsyncState
+            status="empty"
+            emptyTitle="暂无条目"
+            emptyDescription="请先到「信息导入」同步 Cubox 或收藏资讯。"
+          />
         ) : (
           <div className="space-y-2">
             {items.map(item => (

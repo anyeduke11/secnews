@@ -17,6 +17,7 @@ import { DeepReadArticle } from './DeepReadArticle';
 import { DeepReadHeader } from './DeepReadHeader';
 import { DeepReadSidebar } from './DeepReadSidebar';
 import type { ChunkInfo, DeepReadItem, RecommendResponse, RecommendResult } from './deepReadModeModel';
+import { AsyncState } from '../../primitives/AsyncState';
 
 export function DeepReadMode() {
   const { id } = useParams<{ id: string }>();
@@ -154,15 +155,8 @@ export function DeepReadMode() {
         </div>
       )}
 
-      {/* 加载状态 */}
-      {loading && (
-        <div className="flex items-center justify-center py-16">
-          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-            <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-            加载中…
-          </div>
-        </div>
-      )}
+      {/* 加载状态 (B15: spinner → AsyncState 骨架, 信息量更高) */}
+      {loading && <AsyncState status="loading" skeletonRows={6} />}
 
       {/* 双栏主体 */}
       {!loading && !error && item && (

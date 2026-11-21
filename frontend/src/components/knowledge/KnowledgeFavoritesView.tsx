@@ -7,6 +7,7 @@
  */
 import { useState, useEffect } from 'react';
 import { useImported } from '../../hooks/useImported';
+import { AsyncState } from '../../primitives/AsyncState';
 
 const SOURCE_TYPE_OPTIONS = [
   { value: '', label: '全部' },
@@ -114,15 +115,11 @@ export default function KnowledgeFavoritesView() {
         </div>
       </div>
 
-      {/* Loading */}
-      {loading && <div className="loading text-xs py-4" style={{ color: 'var(--text-muted)' }}>加载中...</div>}
-
-      {/* Error */}
-      {error && <div className="error text-xs py-4" style={{ color: 'var(--color-error)' }}>错误: {error}</div>}
-
-      {/* Items */}
+      {/* 四态 (B15: 手写三态收敛到 L1 原语 AsyncState; 原三分支平行渲染) */}
+      {loading && <AsyncState status="loading" skeletonRows={3} />}
+      {error && <AsyncState status="error" errorMessage={`错误: ${error}`} />}
       {data && data.items.length === 0 && !loading && (
-        <div className="empty text-xs py-8 text-center" style={{ color: 'var(--text-muted)' }}>暂无数据</div>
+        <AsyncState status="empty" emptyTitle="暂无数据" />
       )}
 
       {data && data.items.length > 0 && (

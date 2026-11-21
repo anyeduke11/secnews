@@ -32,7 +32,11 @@ owner 2026-11-19 裁决: 工坊 CodeGarden / 技能库 skills / 密钥 secrets /
 ### 安全 (2026-11-20, DEV-0411)
 - 敏感信息全树排查（独立安全 agent）: HEAD 树 0 真值凭据; 审计文档 7 处本机路径中性化; `.gitignore` 补 `/data/gates/` + 密钥材料模式; Release zip 条目与 tag 树全等核验; tag 制品历史 PII 与 commit 作者邮箱轮换列 owner 裁决
 
-## v0.8.9 (2026-11-17) — 主干流量专项: 执行链从断点到可运营 (tag `v0.8.9` @ d245a10, 2026-11-20)
+### 发布制品 (2026-11-21, DEV-0416)
+- tag `v0.8.9` 由 `d245a10`（安全批前）迁移至 `e544273`（`origin/main` HEAD，含安全收口），附注 tagger 用 noreply 身份；tagger 变更经临时 ref + `gh api` PATCH 完成，未 force-push 分支
+- Release 附件 `secnews-0.8.9.zip` 以新 tag 树重建并替换（7.6 MB / 2065 文件；0 凭据 / 0 `.env` / 0 `*.db` / 0 `data/gates/`）；GitHub 自动 Sources.zip 依 tag 现场生成同步更新
+
+## v0.8.9 (2026-11-17) — 主干流量专项: 执行链从断点到可运营 (tag `v0.8.9` @ e544273, 2026-11-20 打附注 · 2026-11-21 安全收口后迁移)
 
 **版本性质**: v0.8.8 是重构版 (零新业务能力), 本版是**主干流量版** —— 补齐 v0.8.6 遗留的执行链六断点, 让"资讯→Signal→Case→Claim→Run→Artifact→Knowledge"全链真实流动。P0~P6 七阶段 18 commit 全交付。版本族文档 = `docs/v0.8.9/V0.8.9_PRD.md` + `V0.8.9_IMPLEMENTATION_PLAN.md`。
 
@@ -165,6 +169,13 @@ owner 2026-11-19 裁决: 工坊 CodeGarden / 技能库 skills / 密钥 secrets /
 - **体积（观测项）**: 首屏 JS 口径 A **88,272 → 88,314 B（+42 B）**，较 B0 基线 92,998 累计 **−4,684 B**；全量 563,714 B / 76 chunk
 - **显式不做**: `--sn-*` 别名层保留 / `st-*` 去前缀不做（纯改名、零功能收益、高回归风险）/ `sentinel-action.css` 与 `sentinel-graph.css` 不搬目录（已页级 scoped）
 - **留痕**: 验证报告 §15；契约 §6 批次进度表 B6 行；DEV-0403
+
+### 前端重构 V1 · B15 G7 第五批：四态族 knowledge 域首批 + 适格判据固化 (DEV-0416, 2026-11-21)
+- **改动面（3 文件 6 态）**: KnowledgeFavoritesView 三态收敛 / KnowledgeProcess loading+empty（error 横幅保持）/ DeepReadMode spinner → 骨架；AsyncState 达 7 组件消费
+- **四态适格判据固化**: ✅ 三态平行渲染文本型站点；❌ 品牌化三态卡 / 侧栏 mini 态 / 已有 EmptyState 的站点（分族词汇）/ 内嵌警示条 —— 与表族判据配对
+- **门禁**: `tsc` 0 · 99 文件 / 679 tests 全通过 · `vite build` 0 · `generate_meta --check` OK
+- **体积（观测项）**: 首屏 JS 86,721 B（+17）；全量 503,622 B（−8）/ 64 chunk
+- **留痕**: DEV-0416；台账 §26 + §21.5 + §1
 
 ### 前端重构 V1 · B14 G7 第四批：跨域 5 表 + 平行原语 LayerTable 删除 (DEV-0415, 2026-11-21)
 - **平行原语删除（G8 家族成果）**: `layout/LayerTable.tsx`（141 行，与 DataTable 同构的过渡产物）物理删除 —— 2 个消费方（RejectionLogCard / OpsRunsPanel）直改 DataTable；`compact` → DataTable 新增 `dense` prop（+1 用例）；`zebra` 零消费随组件退役

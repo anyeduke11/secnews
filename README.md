@@ -148,7 +148,7 @@ stdio 配置（粘到你的 AI Agent 配置）：
 | v0.5.0 | 2026-08-23 | LLM-Wiki 2.0 · kl_pipeline 5 阶段 · md 真源 | [Source code (zip)](https://github.com/anyeduke11/secnews/releases/tag/v0.5.0) |
 | v0.4.3 | 2026-08-19 | 软分层 / Feature Gates · core/exec 边界 | [Source code (zip)](https://github.com/anyeduke11/secnews/releases/tag/v0.4.3) |
 
-> **main 分支动态**：v0.8.9（主干流量专项 + 四域删除收口）已发布，tag `v0.8.9` @ d245a10（2026-11-20）。
+> **main 分支动态**：v0.8.9（主干流量专项 + 四域删除收口）已发布，tag `v0.8.9` @ e544273（2026-11-20 打附注，2026-11-21 安全收口后迁 tag）。
 
 ## 测试
 
@@ -269,7 +269,7 @@ Copy `proxy_config.example.json` → `proxy_config.json` first; the real file is
 | v0.5.0 | 2026-08-23 | LLM-Wiki 2.0 · kl_pipeline 5-stage · md as source of truth |
 | v0.4.3 | 2026-08-19 | Soft core/exec partitioning · Feature Gates (TOML) |
 
-> **main branch**: v0.8.9 (main-trunk traffic release + four-domain removal closeout) published as tag `v0.8.9` @ d245a10 on 2026-11-20.
+> **main branch**: v0.8.9 (main-trunk traffic release + four-domain removal closeout) published as tag `v0.8.9` @ e544273 (annotated 2026-11-20, moved after the security cleanup on 2026-11-21).
 
 ### License
 

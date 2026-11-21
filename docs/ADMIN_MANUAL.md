@@ -20,7 +20,7 @@
 | 关联账户 | `secnews` (同主,Windows 平台推送) |
 | LICENSE | GNU GPL v3.0 |
 | 创建时间 | 2026-07-05 |
-| 最近提交 | `d245a10` (v0.8.9 四域删除收口) |
+| 最近提交 | `e544273` (v0.8.9 tag 迁移 · 安全收口) |
 | 权限范围 | admin / maintain / push / triage / pull |
 
 ---

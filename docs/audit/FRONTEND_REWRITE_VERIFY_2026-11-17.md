@@ -23,6 +23,7 @@
 | B12 | G7 第二批（settings 域 4 表 → DataTable；密钥域删除带走 1 处） | 门禁全绿 / rowClassName 原语能力扩展 | ✅ 2026-11-21（见 §23；DataTable 消费者 2 → 6 组件） |
 | B13 | G7 第三批（secnews 域 2 表 → DataTable/AsyncState + ComplianceMatrix 不适格判定） | 门禁全绿 / rowClassName 二次消费 | ✅ 2026-11-21（见 §24；DataTable 消费者 6 → 8 组件） |
 | B14 | G7 第四批（跨域 5 表 + **平行原语 LayerTable 物理删除** + DataTable `dense` prop） | 门禁全绿 / 应替换口径清零 | ✅ 2026-11-21（见 §25；DataTable 消费者 8 → 10 组件，数据表族应替换口径清零） |
+| B15 | G7 第五批（四态族 knowledge 域首批 3 文件 6 态 + **四态适格判据固化**） | 门禁全绿 / 判据可复用 | ✅ 2026-11-21（见 §26；四态族 75 → 72，AsyncState 达 7 组件消费） |
 
 ## 2. B1 验证证据
 
@@ -1254,7 +1255,7 @@ python scripts/generate_meta.py --check          # OK (56/19/99/155 · core_rout
 > ① **徽章/标签词汇统一**（本台账 §20.8 D1① + D1② 的执行）：设置域 `st-chip` 四态徽章族收敛到 L1 原语 `primitives/StatusBadge`（原子补 `blink` / `className` / `style` / `aria-label` / `data-testid` prop，前置圆点改 `dot`/`blink`，旧 `.st-chip` 样式块物理删除）；分类标签族统一到蓝本 `.tag` 词汇（`.editorial-badge` / `.ftag` / `.pick-badge` / `.ac-badge` 四套平行类删除，`primitives.css` 新增 `.tag` + `cat-*` 色变体复用生产 `--color-*` 色板）。
 > ② **壳层构图落地**（同 commit）：报头 sticky 56px 定高、四菜单 serif→sans、版面条 chips 改 999px pill、印务条 40px 定高、`.ed-*` 页面族字号/分隔线/表头/按钮更新 —— 首次把 demo 构图词汇真正移植进生产（此前 B0–B9 各批均为「视觉零变化」）。
 >
-> **后续冲击**：commit `d245a10`（2026-11-19）owner 裁决**四域整体删除**（工坊 / 技能库 / 密钥 / 跨端同步），前端 94 文件随删 —— B10 与本台账历史批次登记的多数数字由此过期，本节以**当前 HEAD 复测**为准收口。v0.8.9 tag 已由 owner 于 2026-11-20 打附注完成（@ d245a10）。
+> **后续冲击**：commit `d245a10`（2026-11-19）owner 裁决**四域整体删除**（工坊 / 技能库 / 密钥 / 跨端同步），前端 94 文件随删 —— B10 与本台账历史批次登记的多数数字由此过期，本节以**当前 HEAD 复测**为准收口。v0.8.9 tag 已由 owner 于 2026-11-20 打附注完成（@ d245a10；2026-11-21 随安全收口迁移至 e544273）。
 
 ### 21.1 缺口改判（§4 同步）
 
@@ -1299,7 +1300,7 @@ python scripts/generate_meta.py --check          # OK (48/19/88/138 · core_rout
 > **B11 更新（2026-11-21，见 §22）**：首批接入完成 —— 数据表族 15 → **13 文件**（`TokenLedger` / `QueueCard` 死信表 → `DataTable`），空态四态族 79 → **78 文件**（`TokenLedger` + `PipelineView` → `AsyncState`）；`AsyncState` / `DataTable` 脱离孤儿。
 
 - **数据表族 2 文件（B14 后）**：不适格 2 处保留自写（`DatabaseMaintenanceDuplicates` 键值列表 / `ComplianceMatrix` 矩阵交叉表，判据见 §21.5 / §24.1）——**应替换口径全部消化完毕**。三批消化合计 11 处（B11 pipeline 2 + B12 settings 4 + B13 secnews 2 + B14 跨域 5 中表 3 处 + LayerTable 平行原语删除带 2 消费方）。注意 `SkillMatrix` 已随域删除消失（未计入消化）。
-- **空态四态族 75 文件（B14 后）**：渐进接入；本批消化 2 处（ObservabilityDashboard「暂无事件」+ OpsRunsPanel empty 插槽）。
+- **空态四态族 72 文件（B15 后）**：渐进接入；B14 消化 2 处 + B15 消化 3 文件 6 态（knowledge 域，见 §26）。**四态适格判据已固化**（§26.2）：页面/区块级三态平行渲染的文本型站点适格；品牌化三态卡（图标 + data-* 钩子）、侧栏 mini 态（视觉密度不匹配）、已有 `EmptyState` 原语的站点（品牌空态词汇，与 `AsyncState` 轻量四态分族）不适格。
 - **孤儿/平行原语（B14 后）**：**`LayerTable`（平行原语，columns/rowKey/loading/emptyMessage 与 DataTable 同构）已物理删除** —— 其 2 个消费方（`RejectionLogCard` / `OpsRunsPanel`）直改 DataTable（compact → 新增 `dense` prop；zebra 零消费随组件退役）；`AsyncState` 达 **4 组件**消费、`DataTable` 达 **10 组件**消费（产物 rowKey 特征 chunk 4 → 8）；余 `Panel` / `Toolbar` / `Inspector` / `SplitPane` 4 件仍 0，待 owner 裁决。
 
 ### 21.6 未决事项
@@ -1487,3 +1488,45 @@ python scripts/generate_meta.py --check          # OK (48/19/88/138 · core_rout
 - **数据表族：应替换口径清零**。15 → 2（消化 11 处 + 不适格 2 保留 + 域删除带走 SkillMatrix 等）；不适格判据（键值列表无表头 / 矩阵交叉表动态列交互）已在 §21.5 / §24.1 固化。
 - **空态四态族 75 文件**：渐进接入持续（本批 +2）。
 - **原语族**：`AsyncState` 4 组件 / `DataTable` 10 组件消费；`Panel` / `Toolbar` / `Inspector` / `SplitPane` 4 件仍 0 —— 待 owner 裁决（落地或退役）。
+## 26. B15 验证证据（G7 第五批：四态族 knowledge 域首批 + 适格判据固化，2026-11-21）
+
+> 四态族渐进接入第一批。本批同等重要的产出是**固化四态适格判据**——与表族的不适格判据（§21.5 / §24.1）配对，两族推进都有了可复用的判定口径。
+
+### 26.1 改动面（3 文件 6 态收敛）
+
+| 文件 | 收敛 | 要点 |
+|---|---|---|
+| `knowledge/KnowledgeFavoritesView.tsx` | loading / error / empty 三分支平行渲染 → `AsyncState` 三态 | error 不带 retry（原实现无重试入口，语义一致保留） |
+| `knowledge/KnowledgeProcess.tsx` | loading 文本 / empty 文本 → `AsyncState`（骨架 4 行 + emptyTitle/emptyDescription 拆分） | **error 横幅保持自写**——它是区块内嵌警示条（顶部、下方还有 filters 布局），非整块态，强套会吃掉布局 |
+| `knowledge/DeepReadMode.tsx` | 居中 spinner（py-16）→ `AsyncState` 骨架（6 行） | spinner → 骨架是信息量升级（占位轮廓 > 旋转图标），登记为有意视觉变化 |
+
+### 26.2 四态适格判据（固化，后续批按此判定）
+
+| 判定 | 形态 | 处置 |
+|---|---|---|
+| ✅ 适格 | 页面/区块级三态（loading/empty/error）**平行条件渲染**、文本型站点 | 收敛到 `AsyncState` |
+| ❌ 不适格 ① | **品牌化三态卡**（图标 + data-* 测试钩子 + 品牌化重试按钮，如 `CompoundingStates` 三件） | 保持——其 DOM 语义比轻量四态丰富，强套会丢钩子与图标 |
+| ❌ 不适格 ② | **侧栏 mini 态**（单行 spinner / 一行小字，如 `DeepReadSidebar` 三处） | 保持——`AsyncState` 的 py-4/py-8 视觉密度超出侧栏小空间 |
+| ❌ 不适格 ③ | 已有 **`EmptyState` 原语**的站点 | 保持——`EmptyState`（品牌空态）与 `AsyncState`（轻量四态）是**两个分族词汇**，不是平行实现 |
+| ❌ 不适格 ④ | **内嵌警示条**（区块内顶部 error 横幅，下方还有其他布局） | 保持——非整块态，强套会吃掉布局（本批 `KnowledgeProcess` error 即此形态） |
+
+### 26.3 门禁与体积
+
+```bash
+cd frontend && npx tsc --noEmit                  # exit 0
+cd frontend && npx vitest run --coverage         # 99 文件 / 679 tests 全通过（零增删）· 64.71 / 78.14 / 64.85 / 64.71
+cd frontend && npx vite build --logLevel error   # exit 0
+python scripts/generate_meta.py --check          # OK (48/19/88/138 · core_routers 65) · AGENTS 7/7
+```
+
+| 指标 | B14 | **B15** | Δ |
+|---|---|---|---|
+| 首屏 JS gzip | 86,704 | 86,721 | +17 |
+| 全量 JS gzip / chunk | 503,630 / 64 | **503,622 / 64** | −8 / 0（AsyncState 已在共享 chunk，零实体化增量） |
+| AsyncState 特征（`aria-busy`）chunk | 4 | 4 | 持平（knowledge 域复用既有 chunk） |
+
+### 26.4 剩余与下一批
+
+- 四态族 **72 文件**：按判据逐域推进（下一批建议 settings 域 7 文件，其中已有 EmptyState 的站点按不适格 ③ 跳过）。
+- 原语消费：`AsyncState` 达 **7 组件**（TokenLedger / PipelineView / OpsRunsPanel / KnowledgeFavoritesView / KnowledgeProcess / DeepReadMode + DataTable 内部 empty 不计）。
+- 孤儿原语余 4 件（`Panel` / `Toolbar` / `Inspector` / `SplitPane`）——待 owner 裁决。

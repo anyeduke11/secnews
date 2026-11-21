@@ -7,6 +7,7 @@
 import { Stamp } from '../shared/editorial/Stamp';
 import { EmptyState } from '../../primitives/EmptyState';
 import { PageHeader } from '../../primitives/PageHeader';
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 import type { CandidateRow, EventTypeRow, ReviewNotice } from './eventsReviewModel';
 
 /** 顶部标题区 (含数据源印章) */
@@ -119,6 +120,79 @@ export function EventsCandidateSection({
   onCancelReject: () => void;
   onRejectReasonChange: (value: string) => void;
 }) {
+  /** B14: 候选队列列定义 (闭包 rejectId / busyId / rejectReason / 动作回调) */
+  const candidateColumns: DataTableColumn<CandidateRow>[] = [
+    { key: 'technique', header: '技战法', align: 'left', render: c => <span className="mono">{c.technique_id}</span> },
+    { key: 'stage', header: '阶段', align: 'left', render: c => <span className="mono">{c.stage ?? '--'}</span> },
+    { key: 'confidence', header: '置信', align: 'left', render: c => <span className="mono">{typeof c.confidence === 'number' ? c.confidence.toFixed(2) : '--'}</span> },
+    {
+      key: 'evidence',
+      header: '证据摘录',
+      align: 'left',
+      render: c => (
+        <div style={{ maxWidth: 380 }}>
+          <div style={{ lineHeight: 1.55 }}>{c.evidence_quote || c.rationale || '--'}</div>
+          {rejectId === c.id && (
+            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+              <input
+                className="editorial-input"
+                style={{ flex: 1, minWidth: 160 }}
+                placeholder="驳回理由 (必填, ≤500 字)"
+                aria-label="驳回理由"
+                value={rejectReason}
+                maxLength={500}
+                onChange={e => onRejectReasonChange(e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '动作',
+      align: 'left',
+      render: c => (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {rejectId === c.id ? (
+            <>
+              <button
+                type="button"
+                className="ed-btn warn"
+                disabled={busyId === c.id || !rejectReason.trim()}
+                onClick={() => onReject(c.id)}
+              >
+                确认驳回
+              </button>
+              <button type="button" className="ed-btn" onClick={onCancelReject}>
+                取消
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="ed-btn primary"
+                disabled={busyId === c.id}
+                onClick={() => onApprove(c.id)}
+              >
+                通过
+              </button>
+              <button
+                type="button"
+                className="ed-btn"
+                disabled={busyId === c.id}
+                onClick={() => onStartReject(c.id)}
+              >
+                驳回
+              </button>
+            </>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <>
       <div className="ed-sechead">
@@ -142,80 +216,13 @@ export function EventsCandidateSection({
       ) : candidates.length === 0 ? (
         <EmptyState title="该类型暂无待审候选" description="候选由采集管线每日自动抽取入池 (置信度 ≥ 阈值)。若尚未产出, 可等待下次调度或运行 agent 抽取脚本。" />
       ) : (
-        <table className="ed-table" aria-label="候选队列">
-          <thead>
-            <tr>
-              <th>技战法</th>
-              <th>阶段</th>
-              <th>置信</th>
-              <th>证据摘录</th>
-              <th>动作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {candidates.map(c => (
-              <tr key={c.id}>
-                <td className="mono">{c.technique_id}</td>
-                <td className="mono">{c.stage ?? '--'}</td>
-                <td className="mono">{typeof c.confidence === 'number' ? c.confidence.toFixed(2) : '--'}</td>
-                <td style={{ maxWidth: 380 }}>
-                  <div style={{ lineHeight: 1.55 }}>{c.evidence_quote || c.rationale || '--'}</div>
-                  {rejectId === c.id && (
-                    <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                      <input
-                        className="editorial-input"
-                        style={{ flex: 1, minWidth: 160 }}
-                        placeholder="驳回理由 (必填, ≤500 字)"
-                        aria-label="驳回理由"
-                        value={rejectReason}
-                        maxLength={500}
-                        onChange={e => onRejectReasonChange(e.target.value)}
-                      />
-                    </div>
-                  )}
-                </td>
-                <td>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {rejectId === c.id ? (
-                      <>
-                        <button
-                          type="button"
-                          className="ed-btn warn"
-                          disabled={busyId === c.id || !rejectReason.trim()}
-                          onClick={() => onReject(c.id)}
-                        >
-                          确认驳回
-                        </button>
-                        <button type="button" className="ed-btn" onClick={onCancelReject}>
-                          取消
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="ed-btn primary"
-                          disabled={busyId === c.id}
-                          onClick={() => onApprove(c.id)}
-                        >
-                          通过
-                        </button>
-                        <button
-                          type="button"
-                          className="ed-btn"
-                          disabled={busyId === c.id}
-                          onClick={() => onStartReject(c.id)}
-                        >
-                          驳回
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          columns={candidateColumns}
+          rows={candidates}
+          rowKey={c => c.id}
+          stickyHeader={false}
+          caption="候选队列"
+        />
       )}
     </>
   );

@@ -6,7 +6,7 @@
  * 词典 flag 标签 (rejectionReasons) 恒显小字, 首项为主拒因 (data-main-flag)。
  */
 import { useCallback, useEffect, useState } from 'react';
-import { LayerTable, type LayerTableColumn } from '../layout/LayerTable';
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 import { getRejectionLog } from '../../api/settingsQuality';
 import type { RejectionLogItem } from '../../api/settingsQuality';
 import { parseRejectionFlags, flagLabel } from '../../lib/rejectionReasons';
@@ -32,7 +32,7 @@ export function RejectionLogCard() {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  const columns: LayerTableColumn<RejectionLogItem>[] = [
+  const columns: DataTableColumn<RejectionLogItem>[] = [
     { key: 'created_at', header: '时间', render: row => (
       <span className="text-xs whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>
         {row.created_at?.slice(5, 16)}
@@ -81,12 +81,13 @@ export function RejectionLogCard() {
         <p className="st-raildesc">暂无拒收记录。</p>
       ) : (
         <>
-          <LayerTable
+          <DataTable
             columns={columns}
-            data={items}
-            rowKey={row => row.id}
-            emptyMessage="暂无拒收记录"
-            compact
+            rows={items}
+            rowKey={row => String(row.id)}
+            dense
+            stickyHeader={false}
+            caption="拒收日志"
           />
           <div className="flex items-center justify-end gap-2 mt-2">
             <button

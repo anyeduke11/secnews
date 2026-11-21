@@ -102,11 +102,11 @@ describe('KnowledgeLibraryPage — 编目室 (/knowledge/library, C1 真实数�
     });
 
     render(<MemoryRouter><KnowledgeLibraryPage /></MemoryRouter>);
-    await waitFor(() => expect(document.querySelectorAll('.ed-table tbody tr').length).toBe(50));
+    await waitFor(() => expect(document.querySelectorAll('table tbody tr').length).toBe(50));
     const next = screen.getByRole('button', { name: '下一页' });
     expect(next).toBeEnabled();
     fireEvent.click(next);
-    await waitFor(() => expect(document.querySelectorAll('.ed-table tbody tr').length).toBe(1));
+    await waitFor(() => expect(document.querySelectorAll('table tbody tr').length).toBe(1));
     // 第 2 页请求 offset=50
     expect(fetchMock.mock.calls.some(c => String(c[0]).includes('offset=50'))).toBe(true);
     // 第 2 页只有 1 条 (<50) → 下一页禁用

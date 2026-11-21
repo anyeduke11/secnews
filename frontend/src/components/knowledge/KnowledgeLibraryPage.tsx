@@ -15,6 +15,7 @@ import { listKnowledgeItems, listKnowledgeTopics } from '../../api/knowledge';
 import { Stamp } from '../shared/editorial/Stamp';
 import { EmptyState } from '../../primitives/EmptyState';
 import { PageHeader } from '../../primitives/PageHeader';
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 import { DIFFICULTIES, DOMAINS, TYPES } from '../KnowledgeFilters';
 import '../shared/editorial/pages.css';
 
@@ -95,6 +96,42 @@ export function KnowledgeLibraryPage() {
 
   const hasNext = (items?.length ?? 0) >= PAGE_SIZE;
 
+  /** B14: 编目清单列定义 (9 列; 动作列 R-15 深读 + → 行动 Link) */
+  const catalogColumns: DataTableColumn<LibraryItem>[] = [
+    { key: 'id', header: '条目标识', align: 'left', render: it => <span className="mono">{it.id}</span> },
+    { key: 'title', header: '标题', align: 'left', render: it => <span style={{ maxWidth: 360 }} title={it.title}>{it.title}</span> },
+    { key: 'domain', header: '领域', align: 'left', render: it => <span className="mono">{it.domain ?? '--'}</span> },
+    { key: 'source', header: '来源', align: 'left', render: it => it.source },
+    { key: 'type', header: '类型', align: 'left', render: it => <span className="mono">{it.type ?? '--'}</span> },
+    { key: 'difficulty', header: '难度', align: 'left', render: it => <span className="mono">{it.difficulty ?? '--'}</span> },
+    { key: 'mastery', header: '掌握度', align: 'left', render: it => <span className="mono">{it.mastery ?? 0}/5</span> },
+    { key: 'ingested', header: '收录时间', align: 'left', render: it => <span className="mono">{(it.ingested_at || '').slice(0, 10) || '--'}</span> },
+    {
+      key: 'actions',
+      header: '动作',
+      align: 'left',
+      render: it => (
+        <div style={{ whiteSpace: 'nowrap' }}>
+          <Link
+            to={`/knowledge/deep-read/${encodeURIComponent(it.id)}`}
+            style={{ fontSize: 11, color: 'var(--sn-ink-2)', marginRight: 10 }}
+            aria-label={`深度阅读 ${it.title}`}
+          >
+            深读
+          </Link>
+          <Link
+            to={`/action?source=knowledge&knowledge_id=${encodeURIComponent(it.id)}&title=${encodeURIComponent(it.title)}`}
+            style={{ fontSize: 11, color: 'var(--sn-mint)' }}
+            data-testid={`knowledge-to-action-${it.id}`}
+            aria-label={`将「${it.title}」带入行动`}
+          >
+            → 行动
+          </Link>
+        </div>
+      ),
+    },
+  ]
+
   return (
       <div className="ed-wrap">
         <PageHeader
@@ -128,55 +165,7 @@ export function KnowledgeLibraryPage() {
           <span>编目清单</span>
           <span className="ed-note">域内 {error ? '…' : total} 条 · 本页 {items?.length ?? 0} 条</span>
         </div>
-        <table className="ed-table" aria-label="编目清单">
-          <thead>
-            <tr>
-              <th>条目标识</th>
-              <th>标题</th>
-              <th>领域</th>
-              <th>来源</th>
-              <th>类型</th>
-              <th>难度</th>
-              <th>掌握度</th>
-              <th>收录时间</th>
-              <th>动作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(items ?? []).map(it => (
-              <tr key={it.id}>
-                <td className="mono">{it.id}</td>
-                <td style={{ maxWidth: 360 }}>
-                  <span title={it.title}>{it.title}</span>
-                </td>
-                <td className="mono">{it.domain ?? '--'}</td>
-                <td>{it.source}</td>
-                <td className="mono">{it.type ?? '--'}</td>
-                <td className="mono">{it.difficulty ?? '--'}</td>
-                <td className="mono">{it.mastery ?? 0}/5</td>
-                <td className="mono">{(it.ingested_at || '').slice(0, 10) || '--'}</td>
-                {/* R-15: 条目 → 行动 (透传上下文, 复用 /action 路由) + 深读入口 */}
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  <Link
-                    to={`/knowledge/deep-read/${encodeURIComponent(it.id)}`}
-                    style={{ fontSize: 11, color: 'var(--sn-ink-2)', marginRight: 10 }}
-                    aria-label={`深度阅读 ${it.title}`}
-                  >
-                    深读
-                  </Link>
-                  <Link
-                    to={`/action?source=knowledge&knowledge_id=${encodeURIComponent(it.id)}&title=${encodeURIComponent(it.title)}`}
-                    style={{ fontSize: 11, color: 'var(--sn-mint)' }}
-                    data-testid={`knowledge-to-action-${it.id}`}
-                    aria-label={`将「${it.title}」带入行动`}
-                  >
-                    → 行动
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable columns={catalogColumns} rows={items ?? []} rowKey={it => it.id} stickyHeader={false} caption="编目清单" />
 
         {items === null ? (
           <EmptyState title="编目加载中…" />

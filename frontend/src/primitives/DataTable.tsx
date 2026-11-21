@@ -25,6 +25,8 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T, index: number) => void;
   /** 行级附加 class (字面量或按行计算, 如告警行高亮) */
   rowClassName?: string | ((row: T, index: number) => string);
+  /** 紧凑行 (B14: LayerTable compact 消费需求; 行内边距 px-2 py-0.5 替代默认 px-2 py-1) */
+  dense?: boolean;
   caption?: string;
   stickyHeader?: boolean;
   maxHeight?: number | string;
@@ -43,6 +45,7 @@ export function DataTable<T>({
   empty,
   onRowClick,
   rowClassName,
+  dense = false,
   caption,
   stickyHeader = true,
   maxHeight,
@@ -100,21 +103,21 @@ export function DataTable<T>({
                   (e.currentTarget as HTMLTableRowElement).style.backgroundColor = '';
                 }}
               >
-                {columns.map((c) => {
-                  const align = c.align ?? (c.numeric ? 'right' : 'left');
-                  return (
-                    <td
-                      key={c.key}
-                      className={`px-2 py-1 align-middle ${ALIGN_CLASS[align]}`}
-                      style={{
-                        lineHeight: 1.35,
-                        fontVariantNumeric: c.numeric ? 'tabular-nums' : undefined,
-                      }}
-                    >
-                      {c.render(row, i)}
-                    </td>
-                  );
-                })}
+              {columns.map((c) => {
+                const align = c.align ?? (c.numeric ? 'right' : 'left');
+                return (
+                  <td
+                    key={c.key}
+                    className={`px-2 ${dense ? 'py-0.5' : 'py-1'} align-middle ${ALIGN_CLASS[align]}`}
+                    style={{
+                      lineHeight: 1.35,
+                      fontVariantNumeric: c.numeric ? 'tabular-nums' : undefined,
+                    }}
+                  >
+                    {c.render(row, i)}
+                  </td>
+                );
+              })}
               </tr>
             );
           })}

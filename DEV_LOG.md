@@ -1,4 +1,15 @@
 
+## [DEV-0415] refactor(fe): 前端重构 V1 B14 — G7 第四批（跨域 5 表 + 平行原语 LayerTable 物理删除）
+- **时间**: 2026-11-21
+- **类型**: 缺口收官批 —— 数据表族**应替换口径清零**；发现并删除第 7 件平行原语 `LayerTable`
+- **平行原语删除（G8 家族成果）**: `layout/LayerTable.tsx`（141 行）与 `DataTable` 同构（columns/rowKey/onRowClick/loading/emptyMessage 一一对应，docstring 自述「集中到 design tokens」= DataTable 未建成前的过渡产物）。处置：消费方仅 2 处（`RejectionLogCard` / `OpsRunsPanel`）直改 DataTable（`LayerTableColumn` → `DataTableColumn`，rowKey number → String()）；`compact`（2 处消费）→ **`DataTable` 新增 `dense` prop**（按消费需求生长，colocated test +1）；`zebra` 零消费随组件退役；守卫零耦合（grep 实测）
+- **五表改写**: ① `ObservabilityDashboard` 最近事件（状态 4xx 琥珀/5xx 红；「暂无事件」→ AsyncState empty；stickyHeader + maxHeight）② `ReviewManageView` 复习卡（rowClassName 三次消费 suspended 行；操作列闭包双按钮）③ `EventsReviewBlocks` 候选队列（**行内交互进 cell render**：证据列条件渲染驳回 textarea、动作列双态按钮闭包 5 回调）④ `KnowledgeLibraryPage` 编目清单（9 列，R-15 双 Link 含 data-testid）⑤ `QualityDashboardPage` 信息过滤规则（规整 5 列）
+- **测试口径变更（Rule 9 第四次）**: `KnowledgeLibraryPage.test` 2 处 `.ed-table tbody tr` → `table tbody tr`（翻页 50/1 行数断言不变）；累计四次已成固定操作模式
+- **门禁**: `tsc` 0 · 99 文件 / **679 tests 全通过**（+1 = dense 用例）· `vite build` 0 · `generate_meta --check` OK（48/19/88/138）；覆盖率 64.70 / **78.13** / 64.85 / 64.70（Branch +0.63，LayerTable 未覆盖分支随删除移出）
+- **体积（观测项）**: 首屏 JS 86,704 B（+10）；全量 503,630 B / 64 chunk（**−301**，LayerTable 删除 > 原语实体化）；DataTable 特征 chunk 4 → **8**
+- **G7/G8 收敛**: 数据表族应替换口径清零（15 → 2 不适格保留；消化 11 处 + 域删除带走 SkillMatrix 等）；四态族 77 → 75；`AsyncState` 4 组件 / `DataTable` 10 组件消费；孤儿原语余 4 件（Panel/Toolbar/Inspector/SplitPane）待 owner 裁决
+- **留痕**: 台账 §25 + §21.5 + §4 G7/G8 + §1 批次表 B14 行；DEV-0415；CHANGELOG B14 小节
+
 ## [DEV-0414] refactor(fe): 前端重构 V1 B13 — G7 第三批（secnews 域 2 表 + ComplianceMatrix 不适格判定）
 - **时间**: 2026-11-21
 - **类型**: 缺口推进批（第三批按域推进到 secnews；原计划 3 处，`ComplianceMatrix` 判不适格 → 实际 2 处；`DataTable` 消费者 6 → 8 组件）

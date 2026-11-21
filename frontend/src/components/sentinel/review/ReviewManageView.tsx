@@ -19,6 +19,7 @@ import {
   fmtDay, rvTitle, sourceToReviewType,
   type RvRow, type SearchItem,
 } from './reviewModel';
+import { DataTable, type DataTableColumn } from '../../../primitives/DataTable';
 
 export function ReviewManageView({ onDataChanged }: { onDataChanged: () => void }) {
   const [cards, setCards] = useState<RvRow[] | null>(null);
@@ -85,6 +86,40 @@ export function ReviewManageView({ onDataChanged }: { onDataChanged: () => void 
       .catch(() => { if (alive.current) setCards(prev); });
   }, [cards, onDataChanged]);
 
+  /** B14: 复习卡列定义 (闭包 rvTitle / patchCard / removeCard) */
+  const cardColumns: DataTableColumn<RvRow>[] = [
+    {
+      key: 'card',
+      header: '卡片',
+      align: 'left',
+      render: c => (
+        <div className="ac-rv-cell-title">
+          {rvTitle(c)}
+          <span className="ac-rv-eid num">{c.entity_type} · {c.entity_id}</span>
+        </div>
+      ),
+    },
+    { key: 'ef', header: 'EF', align: 'left', render: c => <span className="num">{Number(c.easiness).toFixed(2)}</span> },
+    { key: 'interval', header: '间隔', align: 'left', render: c => <span className="num">{c.interval}d</span> },
+    { key: 'due', header: '到期', align: 'left', render: c => <span className="num">{fmtDay(c.due_at)}</span> },
+    { key: 'status', header: '状态', align: 'left', render: c => <span className="num">{c.suspended ? '暂停' : '在册'}</span> },
+    {
+      key: 'ops',
+      header: '',
+      align: 'left',
+      render: c => (
+        <div className="ac-rv-cell-ops">
+          <button type="button" className="ac-rv-opbtn" onClick={() => patchCard(c, !c.suspended)}>
+            {c.suspended ? '恢复' : '暂停'}
+          </button>
+          <button type="button" className="ac-rv-opbtn is-danger" onClick={() => removeCard(c)}>
+            删除
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="ac-rv-manage">
       <div className="ac-rv-search">
@@ -132,33 +167,14 @@ export function ReviewManageView({ onDataChanged }: { onDataChanged: () => void 
       {cards === null ? <p className="ac-rv-hint">载入卡片…</p> : cards.length === 0 ? (
         <p className="ac-rv-hint">复习栈还是空的。搜索一条热点或知识条目加入。</p>
       ) : (
-        <table className="ac-rv-table">
-          <thead>
-            <tr><th>卡片</th><th>EF</th><th>间隔</th><th>到期</th><th>状态</th><th><span className="sr-only">操作</span></th></tr>
-          </thead>
-          <tbody>
-            {cards.map(c => (
-              <tr key={c.id} className={c.suspended ? 'is-suspended' : undefined}>
-                <td className="ac-rv-cell-title">
-                  {rvTitle(c)}
-                  <span className="ac-rv-eid num">{c.entity_type} · {c.entity_id}</span>
-                </td>
-                <td className="num">{Number(c.easiness).toFixed(2)}</td>
-                <td className="num">{c.interval}d</td>
-                <td className="num">{fmtDay(c.due_at)}</td>
-                <td className="num">{c.suspended ? '暂停' : '在册'}</td>
-                <td className="ac-rv-cell-ops">
-                  <button type="button" className="ac-rv-opbtn" onClick={() => patchCard(c, !c.suspended)}>
-                    {c.suspended ? '恢复' : '暂停'}
-                  </button>
-                  <button type="button" className="ac-rv-opbtn is-danger" onClick={() => removeCard(c)}>
-                    删除
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          columns={cardColumns}
+          rows={cards}
+          rowKey={c => c.id}
+          rowClassName={c => (c.suspended ? 'is-suspended' : '')}
+          stickyHeader={false}
+          caption="复习卡管理"
+        />
       )}
     </div>
   );

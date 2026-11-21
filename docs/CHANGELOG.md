@@ -166,6 +166,15 @@ owner 2026-11-19 裁决: 工坊 CodeGarden / 技能库 skills / 密钥 secrets /
 - **显式不做**: `--sn-*` 别名层保留 / `st-*` 去前缀不做（纯改名、零功能收益、高回归风险）/ `sentinel-action.css` 与 `sentinel-graph.css` 不搬目录（已页级 scoped）
 - **留痕**: 验证报告 §15；契约 §6 批次进度表 B6 行；DEV-0403
 
+### 前端重构 V1 · B14 G7 第四批：跨域 5 表 + 平行原语 LayerTable 删除 (DEV-0415, 2026-11-21)
+- **平行原语删除（G8 家族成果）**: `layout/LayerTable.tsx`（141 行，与 DataTable 同构的过渡产物）物理删除 —— 2 个消费方（RejectionLogCard / OpsRunsPanel）直改 DataTable；`compact` → DataTable 新增 `dense` prop（+1 用例）；`zebra` 零消费随组件退役
+- **五表改写**: ObservabilityDashboard 最近事件（含 AsyncState empty）/ ReviewManageView 复习卡（rowClassName 三次消费）/ EventsReviewBlocks 候选队列（行内交互进 cell render）/ KnowledgeLibraryPage 编目清单（9 列）/ QualityDashboardPage 信息过滤规则 —— DataTable 消费者 8 → 10 组件
+- **测试口径变更（Rule 9 第四次）**: KnowledgeLibraryPage.test 2 处选择器改指（行数断言不变）
+- **门禁**: `tsc` 0 · 99 文件 / 679 tests 全通过 · `vite build` 0 · `generate_meta --check` OK；覆盖率 64.70 / 78.13 / 64.85 / 64.70
+- **体积（观测项）**: 首屏 JS 86,704 B（+10）；全量 503,630 B（**−301**，LayerTable 删除 > 实体化）/ 64 chunk；rowKey 特征 chunk 4 → 8
+- **G7 收敛**: 数据表族**应替换口径清零**（15 → 2 不适格保留）；四态族 77 → 75；孤儿原语余 4 件待裁决
+- **留痕**: DEV-0415；台账 §25 + §21.5 + §4 + §1
+
 ### 前端重构 V1 · B13 G7 第三批：secnews 域 2 表 + 不适格判定 (DEV-0414, 2026-11-21)
 - **不适格判定（第三次）**: `ComplianceMatrix` 矩阵交叉表（动态列 / 单元格点击展开 / 双向粘性）非行表语义 → 保持自写移出口径
 - **改动面**: `SourceMatrixCard` 源健康矩阵（6 列 → DataTable，rowClassName 二次消费 dead 行灰显）+ `ObservabilityDashboard` Top 慢路径（5 列 → DataTable，p95≥800ms 琥珀告警；空态 → AsyncState empty，四态族 78 → 77）；DataTable 消费者 6 → 8 组件

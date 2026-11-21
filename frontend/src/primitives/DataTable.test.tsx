@@ -68,4 +68,11 @@ describe('DataTable', () => {
     expect(trs[0].className).not.toContain('is-warn');
     expect(trs[1].className).toContain('is-warn');
   });
+
+  it('dense 紧凑行: 单元格 py-0.5 替代默认 py-1 (B14 LayerTable compact 消费需求)', () => {
+    const { container } = render(
+      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} dense />
+    );
+    expect(container.querySelector('tbody td')).toHaveClass('py-0.5');
+  });
 });

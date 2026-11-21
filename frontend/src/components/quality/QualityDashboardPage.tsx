@@ -16,6 +16,7 @@ import { getQualitySummary, listInfoFilterRules } from '../../api/secnews';
 import { Stamp } from '../shared/editorial/Stamp';
 import { EmptyState } from '../../primitives/EmptyState';
 import { PageHeader } from '../../primitives/PageHeader';
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 import '../shared/editorial/pages.css';
 
 interface GateStat {
@@ -65,6 +66,15 @@ export function QualityDashboardPage() {
   }, [tab]);
 
   const gates = summary?.summary ? Object.entries(summary.summary) : [];
+
+  /** B14: 信息过滤规则列定义 (类型/匹配/值 mono, 状态, 备注) */
+  const ruleColumns: DataTableColumn<FilterRule>[] = [
+    { key: 'rule_type', header: '类型', align: 'left', render: r => <span className="mono">{r.rule_type ?? '--'}</span> },
+    { key: 'match_kind', header: '匹配', align: 'left', render: r => <span className="mono">{r.match_kind ?? '--'}</span> },
+    { key: 'match_value', header: '值', align: 'left', render: r => r.match_value ?? '--' },
+    { key: 'enabled', header: '状态', align: 'left', render: r => <span className="mono">{r.enabled === false ? '停用' : '启用'}</span> },
+    { key: 'note', header: '备注', align: 'left', render: r => r.note ?? '' },
+  ];
 
   return (
       <div className="ed-wrap">
@@ -128,28 +138,7 @@ export function QualityDashboardPage() {
             <Stamp color="info" variant="hollow">尚无规则 · 全部放行</Stamp>
           </div>
         ) : (
-          <table className="ed-table" aria-label="信息过滤规则">
-            <thead>
-              <tr>
-                <th>类型</th>
-                <th>匹配</th>
-                <th>值</th>
-                <th>状态</th>
-                <th>备注</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rules.slice(0, 50).map((r, i) => (
-                <tr key={r.id ?? i}>
-                  <td className="mono">{r.rule_type ?? '--'}</td>
-                  <td className="mono">{r.match_kind ?? '--'}</td>
-                  <td>{r.match_value ?? '--'}</td>
-                  <td className="mono">{r.enabled === false ? '停用' : '启用'}</td>
-                  <td>{r.note ?? ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={ruleColumns} rows={rules.slice(0, 50)} rowKey={(r, i) => String(r.id ?? i)} stickyHeader={false} caption="信息过滤规则" />
         )}
       </div>
   );

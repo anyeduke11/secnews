@@ -7,7 +7,8 @@
  * 验收: 任一 job 失败 24h 内可在 UI 查到原因 (PRD §2 G2)。
  */
 import { useCallback, useEffect, useState } from 'react';
-import { LayerTable, type LayerTableColumn } from '../layout/LayerTable';
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
+import { AsyncState } from '../../primitives/AsyncState';
 import { getOpsRuns } from '../../api/settings';
 import { useAbortGuard } from '../../hooks/useAbortGuard';
 import { StatusBadge, type StatusTone } from '../../primitives/StatusBadge';
@@ -76,7 +77,7 @@ export function OpsRunsPanel() {
 
   const s = data?.summary;
 
-  const columns: LayerTableColumn<RunRow>[] = [
+  const columns: DataTableColumn<RunRow>[] = [
     { key: 'started_at', header: '时间', render: row => (
       <span className="text-xs whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>
         {row.started_at?.slice(5, 16).replace('T', ' ')}
@@ -144,12 +145,14 @@ export function OpsRunsPanel() {
       {data === null ? (
         <p className="st-raildesc">载入中…</p>
       ) : (
-        <LayerTable
+        <DataTable
           columns={columns}
-          data={data.runs}
-          rowKey={row => row.id}
-          emptyMessage="24h 内无失败/错过的任务运行"
-          compact
+          rows={data.runs}
+          rowKey={row => String(row.id)}
+          empty={<AsyncState status="empty" emptyTitle="24h 内无失败/错过的任务运行" />}
+          dense
+          stickyHeader={false}
+          caption="任务失败面板"
         />
       )}
     </div>

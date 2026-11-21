@@ -71,6 +71,29 @@ const SLOW_PATH_COLUMNS: DataTableColumn<SlowPath>[] = [
   { key: 'max', header: 'max', align: 'right', numeric: true, render: row => <span style={{ color: 'var(--text-secondary)' }}>{row.max_ms}ms</span> },
 ];
 
+/** B14: 最近事件列定义 (时间/方法/路径 truncate/状态 4xx 琥珀 5xx 红/耗时) */
+const RECENT_COLUMNS: DataTableColumn<RecentEvent>[] = [
+  { key: 'time', header: '时间', align: 'left', render: ev => (
+    <span style={{ color: 'var(--text-secondary)' }}>{new Date(ev.occurred_at).toLocaleTimeString()}</span>
+  ) },
+  { key: 'method', header: '方法', align: 'left', render: ev => (
+    <span style={{ color: 'var(--text-secondary)' }}>{ev.method}</span>
+  ) },
+  { key: 'path', header: '路径', align: 'left', render: ev => (
+    <span className="block truncate max-w-[280px]" style={{ color: 'var(--text-primary)' }}>{ev.path_template}</span>
+  ) },
+  { key: 'status', header: '状态', align: 'right', numeric: true, render: ev => (
+    <span style={{
+      color: ev.status >= 500 ? 'var(--color-error)' :
+             ev.status >= 400 ? 'var(--color-warning)' :
+             'var(--text-secondary)',
+    }}>{ev.status}</span>
+  ) },
+  { key: 'duration', header: '耗时', align: 'right', numeric: true, render: ev => (
+    <span style={{ color: 'var(--text-secondary)' }}>{ev.duration_ms}ms</span>
+  ) },
+];
+
 const REFRESH_MS = 5_000;
 
 export function ObservabilityDashboard() {
@@ -226,53 +249,16 @@ export function ObservabilityDashboard() {
           最近 20 条 (5s 自动刷新)
         </div>
         {recent.length === 0 ? (
-          <div className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-            暂无事件
-          </div>
+          <AsyncState status="empty" emptyTitle="暂无事件" />
         ) : (
           <div className="overflow-auto max-h-80">
-            <table className="w-full text-xs font-mono">
-              <thead className="sticky top-0" style={{ backgroundColor: 'var(--bg-secondary)' }}>
-                <tr style={{ color: 'var(--text-muted)' }}>
-                  <th className="text-left py-1">时间</th>
-                  <th className="text-left py-1">方法</th>
-                  <th className="text-left py-1">路径</th>
-                  <th className="text-right py-1">状态</th>
-                  <th className="text-right py-1">耗时</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((ev, i) => (
-                  <tr key={`${ev.trace_id}-${i}`}>
-                    <th className="text-left py-1 font-normal" style={{ color: 'var(--text-secondary)' }}>
-                      {new Date(ev.occurred_at).toLocaleTimeString()}
-                    </th>
-                    <th className="text-left py-1 font-normal" style={{ color: 'var(--text-secondary)' }}>
-                      {ev.method}
-                    </th>
-                    <th
-                      className="text-left py-1 font-normal truncate max-w-[280px]"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      {ev.path_template}
-                    </th>
-                    <th
-                      className="text-right py-1 font-normal"
-                      style={{
-                        color: ev.status >= 500 ? 'var(--color-error)' :
-                               ev.status >= 400 ? 'var(--color-warning)' :
-                               'var(--text-secondary)',
-                      }}
-                    >
-                      {ev.status}
-                    </th>
-                    <th className="text-right py-1 font-normal" style={{ color: 'var(--text-secondary)' }}>
-                      {ev.duration_ms}ms
-                    </th>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              columns={RECENT_COLUMNS}
+              rows={recent}
+              rowKey={(ev, i) => `${ev.trace_id}-${i}`}
+              stickyHeader
+              maxHeight={320}
+            />
           </div>
         )}
       </section>

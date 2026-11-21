@@ -1,4 +1,15 @@
 
+## [DEV-0420] docs(v0.8.10): P0 首项交付 — Pi 复核锁版本 + 三轮裁决定稿（D1/D2/D4/D5/B2.1）
+- **时间**: 2026-11-21
+- **类型**: P0 首项交付（owner 指令「开始 P0 首项『复核锁版本』，然后裁决 D1/D2/D4/D5/B2.1」）+ 裁决定稿
+- **交付**: `docs/v0.8.10/P0_PI_VERIFICATION_2026-11-21.md`（锁版本登记 + 实测证据 + SDK 形态核验）
+- **锁版本**: 系统 pi CLI **1.5.2**（ai_hub 传输通道，实测可用；升级须重跑冒烟）· SDK `@earendil-works/pi-agent-core|pi-ai|pi-coding-agent` **1.6.0**（引擎内嵌，与 CLI 相互独立，lockfile 冻结）· node v26.4.0 / pnpm 12.18.0 在位；旧名 @mariozechner/* 0.73.1 legacy、裸名 pi-ai 0.0.1 占位勿装
+- **实测**: 短调用（极简 flags）**1.64s** / input 452 tokens（旧注「默认 ~29K 上下文」系全量默认态，受控注入可控）；长输出 **11.75s / 1766 tokens（含 reasoning 1066）/ stopReason=stop** ≈ sensenova 同量级（llm.yaml 注 11s）→ B2.1 数据；NDJSON 全事件流（session v3 / agent_settled / usage·cost 逐级计量）；默认上游 provider=agnes / agnes-3.0-flash（认证自管，cost=0）
+- **SDK 核验（本机官方 docs v1.5.2）**: `createAgentSession` 可注入 sessionManager(inMemory|JSONL)/resourceLoader/**customTools**/model/thinkingLevel；`pi.on("tool_call")` 可拦截改写（guard 钩子落点证实）+ `before_provider_headers` 请求路径钩子存在（消息级 DLP 可能性，P0-b 深查）；`steer()/followUp()` 原生（SecLoop 纠偏原语在）；JSONL 树会话可经 `--session-dir`/cwd 重定向至 hotspot 数据目录；14 个 typechecked 示例本机在；安全注记 = `pi auth print-api-key` hotspot 代码禁用
+- **三轮裁决（owner 指令按推荐项定稿）**: **D1=a** 引擎→hotspot 出站网关（fail-closed）/ **D2=a** intel_domain 正交新轴 / **D4=a** 仓库顶层 monorepo / **D5=a** gate 默认关+试点开启清单 / **B2.1=收拢 pi**（llm.yaml overrides → pi，执行门 = P0 管线冒烟 score/summary/NER/verdict，不稳回退 sensenova 留痕）
+- **未做（显式声明）**: 零代码/配置变更（B2.1 的 llm.yaml 改动属 P0 实施批，须过冒烟门）；P0-a（dsh 退役）/P0-b（引擎基座）待 owner 启动指令；agnes-3.0-flash 结构化任务质量未测（移交管线冒烟）；pi CLI 升 1.6.0 与否移交 P0-b
+- **关联文件**: `docs/v0.8.10/P0_PI_VERIFICATION_2026-11-21.md`（新）· `docs/v0.8.10/V0.8.10_DECISION_BRIEF.md`（§9 回执）· `docs/v0.8.10/V0.8.10_PRD.md`（§9.2 定稿）· `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `AGENTS.md` · `docs/CHANGELOG.md` · `PROGRESS.md` · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-21.md`
+
 ## [DEV-0419] docs(v0.8.10): 二轮裁决 — dsh 去掉 + pi 核心 AI 能力 + D1/D2/D4/D5 决策简报
 - **时间**: 2026-11-21
 - **类型**: 立项裁决推进（owner 二轮指令「dsh 去掉，使用 pi 作为核心 AI 能力，其他需要更详细的信息才能决策」）

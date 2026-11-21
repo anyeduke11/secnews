@@ -166,6 +166,14 @@ owner 2026-11-19 裁决: 工坊 CodeGarden / 技能库 skills / 密钥 secrets /
 - **显式不做**: `--sn-*` 别名层保留 / `st-*` 去前缀不做（纯改名、零功能收益、高回归风险）/ `sentinel-action.css` 与 `sentinel-graph.css` 不搬目录（已页级 scoped）
 - **留痕**: 验证报告 §15；契约 §6 批次进度表 B6 行；DEV-0403
 
+### 前端重构 V1 · B12 G7 第二批：settings 域 4 表 → DataTable (DEV-0413, 2026-11-21)
+- **范围**: settings 域 4 表（原计划 5 处，密钥域删除带走 SecretsPanelTable）—— `DatabaseMaintenanceStatus` Top 10 / `MCPSettingsCard` 工具清单 / `SourceSettings` 失效源明细 / `ProxySettingsParts` 探测表；DataTable 消费者 2 → 6 组件
+- **原语能力扩展**: DataTable 新增 `rowClassName` prop（字面量/按行函数，SourceSettings dead 行 is-warn 场景），colocated test +2 用例
+- **测试口径变更（Rule 9）**: MCPSettingsCard.test 「st-table」→「DataTable」（querySelector 类名细节随词汇统一更新，13 行断言语义不变）
+- **门禁**: `tsc` 0 · 99 文件 / 678 tests 全通过 · `vite build` 0 · `generate_meta --check` OK
+- **体积（观测项）**: 首屏 JS 86,674 B（+21）；全量 503,469 B / 63 chunk（+527 / +1）
+- **留痕**: DEV-0413；台账 §23 + §21.5 + §4 + §1
+
 ### 前端重构 V1 · B11 G7/G8 首批接入：数据表族 + 空态四态族 (DEV-0412, 2026-11-21)
 - **范围**: secnews/pipeline 域 3 组件（`TokenLedger` / `QueueCard` / `PipelineView`），`AsyncState` + `DataTable` 两原语从孤儿态（0 消费者）进入真实构建图
 - **行为变更（显式登记）**: TokenLedger 失败不再伪装成空态（原静默清空 → 现显式 error + 重试）/ PipelineView error 态获得重试入口 / 表格视觉统一到原语规格（本批非视觉零变化批）

@@ -11,6 +11,7 @@ import type {
   ProxyTestResult as TestResult,
 } from '../../api/settings';
 import { StatusBadge } from '../../primitives/StatusBadge';
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 
 export type ProxyMode = 'off' | 'builtin' | 'auto' | 'manual';
 export type ProxyMessage = { type: 'ok' | 'error' | 'mute'; text: string } | null;
@@ -183,40 +184,57 @@ export function ProxySettingsForm({
   );
 }
 
-/** 连通性测试结果: 每站 直连 vs 经代理 并列。 */
+/** 连通性测试结果: 每站 直连 vs 经代理 并列。B12: 收敛到 L1 原语 DataTable。 */
+const PROBE_COLUMNS: DataTableColumn<TestResult>[] = [
+  { key: 'target', header: '目标', align: 'left', render: r => <span title={r.url}>{r.name}</span> },
+  {
+    key: 'policy',
+    header: '策略',
+    align: 'left',
+    width: 64,
+    render: r => <span style={{ fontFamily: 'var(--sn-mono)' }}>{r.policy === 'proxy' ? '代理' : '直连'}</span>,
+  },
+  {
+    key: 'direct',
+    header: '直连',
+    align: 'left',
+    render: r => (
+      <span style={{ fontFamily: 'var(--sn-mono)', color: r.direct?.ok ? 'var(--sn-ink-2)' : 'var(--sn-red)' }}>
+        {probeText(r.direct)}
+      </span>
+    ),
+  },
+  {
+    key: 'proxy',
+    header: '经代理',
+    align: 'left',
+    render: r => (
+      <span
+        style={{
+          fontFamily: 'var(--sn-mono)',
+          color: r.proxy?.ok ? 'var(--sn-ink-2)' : r.proxy ? 'var(--sn-red)' : 'var(--sn-ink-3)',
+        }}
+      >
+        {probeText(r.proxy)}
+      </span>
+    ),
+  },
+  {
+    key: 'result',
+    header: '结果',
+    align: 'left',
+    width: 80,
+    render: r => (
+      <StatusBadge tone={r.ok ? 'ok' : 'risk'} dot>{r.ok ? 'OK' : 'FAIL'}</StatusBadge>
+    ),
+  },
+];
+
 export function ProxyProbeTable({ results }: { results: TestResult[] }) {
   return (
     <div className="st-section">
       <div className="st-section-body" style={{ padding: 0 }}>
-        <table className="st-table">
-          <thead>
-            <tr>
-              <th>目标</th>
-              <th style={{ width: 64 }}>策略</th>
-              <th>直连</th>
-              <th>经代理</th>
-              <th style={{ width: 80 }}>结果</th>
-            </tr>
-          </thead>
-          <tbody>
-            {results.map(r => (
-              <tr key={r.url}>
-                <td title={r.url}>{r.name}</td>
-                <td style={{ fontFamily: 'var(--sn-mono)' }}>{r.policy === 'proxy' ? '代理' : '直连'}</td>
-                <td style={{ fontFamily: 'var(--sn-mono)', color: r.direct?.ok ? 'var(--sn-ink-2)' : 'var(--sn-red)' }}>
-                  {probeText(r.direct)}
-                </td>
-                <td style={{ fontFamily: 'var(--sn-mono)', color: r.proxy?.ok ? 'var(--sn-ink-2)' : r.proxy ? 'var(--sn-red)' : 'var(--sn-ink-3)' }}>
-                  {probeText(r.proxy)}
-                </td>
-                <td>
-                  <StatusBadge tone={r.ok ? 'ok' : 'risk'} dot>{r.ok ? 'OK' : 'FAIL'}
-                  </StatusBadge>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable columns={PROBE_COLUMNS} rows={results} rowKey={r => r.url} stickyHeader={false} />
       </div>
     </div>
   );

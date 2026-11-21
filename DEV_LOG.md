@@ -1,4 +1,15 @@
 
+## [DEV-0413] refactor(fe): 前端重构 V1 B12 — G7 第二批（settings 域 4 表 → DataTable）
+- **时间**: 2026-11-21
+- **类型**: 缺口推进批（§22 第一批续；原计划 5 处，密钥域删除已带走 quality/SecretsPanelTable → 实际 4 处；DataTable 消费者 2 → 6 组件）
+- **原语能力扩展**: `DataTable` 新增 `rowClassName` prop（字面量/按行函数）—— SourceSettings 失效源明细需要 dead 行 is-warn 告警类；colocated test +2 用例
+- **改动面**: ① `DatabaseMaintenanceStatus` Top 10 表（2 列，表名 mono / 行数 numeric）② `MCPSettingsCard` 工具清单（3 列，[...read, ...write] 合并 rows 保序，类型/状态列 render StatusBadge）③ `SourceSettings` 失效源明细（3 列，rowClassName 函数形态 + ellipsis + 闭包 resetSource 按钮，aria-label → caption）④ `ProxySettingsParts` 探测表（5 列，直连/经代理动态色）
+- **测试口径变更（Rule 9）**: `MCPSettingsCard.test` 「13 个 tool 用 st-table 渲染」→「用 DataTable 渲染」——querySelector('table.st-table') → 'table'，断言语义（13 行 tbody tr）不变（DataTable 保留 table DOM 骨架；同 B10 st-chip → data-tone 先例）
+- **门禁**: `tsc` 0 · 99 文件 / **678 tests 全通过**（+2 = rowClassName 用例）· `vite build` 0 · `generate_meta --check` OK（48/19/88/138）
+- **体积（观测项）**: 首屏 JS 86,674 B（+21 图序位移）；全量 503,469 B / 63 chunk（+527 / +1，settings 域 DataTable 实体化分块；DataTable 特征 chunk 2 → 3）
+- **未做（显式声明）**: 数据表族余 9 文件（下一批建议 secnews 域 3 表）；四态族 78 文件；孤儿原语 4 件；本批非视觉零变化批（4 表统一到 DataTable 规格）
+- **留痕**: 台账 §23 + §21.5 + §4 G7 + §1 批次表 B12 行；DEV-0413；CHANGELOG B12 小节
+
 ## [DEV-0412] refactor(fe): 前端重构 V1 B11 — G7/G8 首批接入（数据表族 + 空态四态族，secnews/pipeline 域）
 - **时间**: 2026-11-21
 - **类型**: 缺口推进批（台账 §20.6/§21.5 处置建议执行：按域分批，首批 = secnews/pipeline 域 3 组件）

@@ -2,7 +2,9 @@
  * settings/DatabaseMaintenance — 只读状态展示区 (4 格状态卡 + 大表 Top 10)。
  *
  * 拆分自 DatabaseMaintenance.tsx, 纯展示子组件, 不含请求与状态.
+ * B12 (2026-11-21): Top 10 表收敛到 L1 原语 DataTable (列驱动 / mono 表名列 / 行数右对齐)。
  */
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 
 type DbHealth = { size_mb?: number; fragmentation_pct?: number; journal_mode?: string } | null;
 type Tone = 'mint' | 'amber' | 'red';
@@ -69,30 +71,32 @@ export function StatusCards({
 
 type TopTablesProps = { topTables: any[] };
 
+const TOP_TABLES_COLUMNS: DataTableColumn<{ table: string; rows: number }>[] = [
+  {
+    key: 'table',
+    header: '表名',
+    align: 'left',
+    render: t => <span style={{ fontFamily: 'var(--sn-mono)', fontSize: 12 }}>{t.table}</span>,
+  },
+  {
+    key: 'rows',
+    header: '行数',
+    align: 'right',
+    numeric: true,
+    width: 120,
+    render: t => (
+      <span style={{ fontFamily: 'var(--sn-mono)', color: 'var(--sn-ink-2)' }}>{t.rows.toLocaleString()}</span>
+    ),
+  },
+];
+
 /** 大表 Top 10 */
 export function TopTables({ topTables }: TopTablesProps) {
   if (!(topTables.length > 0)) return null;
   return (
     <div className="st-section">
       <div className="st-section-body" style={{ padding: 0 }}>
-        <table className="st-table">
-          <thead>
-            <tr>
-              <th>表名</th>
-              <th style={{ width: 120, textAlign: 'right' }}>行数</th>
-            </tr>
-          </thead>
-          <tbody>
-            {topTables.map(t => (
-              <tr key={t.table}>
-                <td style={{ fontFamily: 'var(--sn-mono)', fontSize: 12 }}>{t.table}</td>
-                <td style={{ fontFamily: 'var(--sn-mono)', textAlign: 'right', color: 'var(--sn-ink-2)' }}>
-                  {t.rows.toLocaleString()}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable columns={TOP_TABLES_COLUMNS} rows={topTables} rowKey={t => t.table} stickyHeader={false} />
       </div>
     </div>
   );

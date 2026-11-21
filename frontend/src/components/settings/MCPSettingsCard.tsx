@@ -18,8 +18,44 @@ import { useEffect, useState, useCallback } from 'react';
 import { getMCPConfig, getMCPStatus, getMCPTools, putMCPEnabled } from '../../api/settings';
 import type { MCPTool } from '../../api/settings';
 import { Icon } from '../../primitives/Icon';
-import '../settings/settings-shell.css';
 import { StatusBadge } from '../../primitives/StatusBadge';
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
+import '../settings/settings-shell.css';
+
+/** B12: 工具清单列定义 (类型章 READ/WRITE · 名称 mono+title · 状态 ON/OFF) */
+const TOOL_COLUMNS: DataTableColumn<MCPTool>[] = [
+  {
+    key: 'type',
+    header: '类型',
+    align: 'left',
+    width: 60,
+    render: t =>
+      t.category === 'write' ? (
+        <StatusBadge tone="warn" dot blink>WRITE</StatusBadge>
+      ) : (
+        <StatusBadge tone="ok" dot>READ</StatusBadge>
+      ),
+  },
+  {
+    key: 'name',
+    header: '名称',
+    align: 'left',
+    render: t => (
+      <span style={{ fontFamily: 'var(--sn-mono)', fontSize: 11 }} title={t.description}>
+        {t.name}
+      </span>
+    ),
+  },
+  {
+    key: 'status',
+    header: '状态',
+    align: 'left',
+    width: 80,
+    render: t => (
+      <StatusBadge tone={t.enabled ? 'ok' : 'neutral'} dot>{t.enabled ? 'ON' : 'OFF'}</StatusBadge>
+    ),
+  },
+];
 
 interface MCPSettingsCardProps {
   open: boolean;
@@ -208,47 +244,7 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
           工具清单 · {tools.length}
         </h3>
         <div className="st-section-body" style={{ padding: 0 }}>
-          <table className="st-table">
-            <thead>
-              <tr>
-                <th style={{ width: 60 }}>类型</th>
-                <th>名称</th>
-                <th style={{ width: 80 }}>状态</th>
-              </tr>
-            </thead>
-            <tbody>
-              {readTools.map(t => (
-                <tr key={t.name}>
-                  <td>
-                    <StatusBadge tone="ok" dot>READ
-                    </StatusBadge>
-                  </td>
-                  <td style={{ fontFamily: 'var(--sn-mono)', fontSize: 11 }} title={t.description}>
-                    {t.name}
-                  </td>
-                  <td>
-                    <StatusBadge tone={t.enabled ? 'ok' : 'neutral'} dot>{t.enabled ? 'ON' : 'OFF'}
-                    </StatusBadge>
-                  </td>
-                </tr>
-              ))}
-              {writeTools.map(t => (
-                <tr key={t.name}>
-                  <td>
-                    <StatusBadge tone="warn" dot blink>WRITE
-                    </StatusBadge>
-                  </td>
-                  <td style={{ fontFamily: 'var(--sn-mono)', fontSize: 11 }} title={t.description}>
-                    {t.name}
-                  </td>
-                  <td>
-                    <StatusBadge tone={t.enabled ? 'ok' : 'neutral'} dot>{t.enabled ? 'ON' : 'OFF'}
-                    </StatusBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={TOOL_COLUMNS} rows={[...readTools, ...writeTools]} rowKey={t => t.name} stickyHeader={false} />
         </div>
       </div>
     </div>

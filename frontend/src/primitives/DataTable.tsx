@@ -23,6 +23,8 @@ export interface DataTableProps<T> {
   /** 空数据插槽 */
   empty?: React.ReactNode;
   onRowClick?: (row: T, index: number) => void;
+  /** 行级附加 class (字面量或按行计算, 如告警行高亮) */
+  rowClassName?: string | ((row: T, index: number) => string);
   caption?: string;
   stickyHeader?: boolean;
   maxHeight?: number | string;
@@ -40,6 +42,7 @@ export function DataTable<T>({
   rowKey,
   empty,
   onRowClick,
+  rowClassName,
   caption,
   stickyHeader = true,
   maxHeight,
@@ -82,36 +85,39 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr
-              key={rowKey(row, i)}
-              onClick={onRowClick ? () => onRowClick(row, i) : undefined}
-              className={`border-b last:border-b-0 ${onRowClick ? 'cursor-pointer' : ''}`}
-              style={{ borderColor: 'var(--line)', height: 40 }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLTableRowElement).style.backgroundColor = 'var(--bg-hover)';
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLTableRowElement).style.backgroundColor = '';
-              }}
-            >
-              {columns.map((c) => {
-                const align = c.align ?? (c.numeric ? 'right' : 'left');
-                return (
-                  <td
-                    key={c.key}
-                    className={`px-2 py-1 align-middle ${ALIGN_CLASS[align]}`}
-                    style={{
-                      lineHeight: 1.35,
-                      fontVariantNumeric: c.numeric ? 'tabular-nums' : undefined,
-                    }}
-                  >
-                    {c.render(row, i)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {rows.map((row, i) => {
+            const extra = typeof rowClassName === 'function' ? rowClassName(row, i) : rowClassName;
+            return (
+              <tr
+                key={rowKey(row, i)}
+                onClick={onRowClick ? () => onRowClick(row, i) : undefined}
+                className={`border-b last:border-b-0 ${onRowClick ? 'cursor-pointer' : ''} ${extra ?? ''}`.trim()}
+                style={{ borderColor: 'var(--line)', height: 40 }}
+                onMouseEnter={(e) => {
+                  (e.currentTarget as HTMLTableRowElement).style.backgroundColor = 'var(--bg-hover)';
+                }}
+                onMouseLeave={(e) => {
+                  (e.currentTarget as HTMLTableRowElement).style.backgroundColor = '';
+                }}
+              >
+                {columns.map((c) => {
+                  const align = c.align ?? (c.numeric ? 'right' : 'left');
+                  return (
+                    <td
+                      key={c.key}
+                      className={`px-2 py-1 align-middle ${ALIGN_CLASS[align]}`}
+                      style={{
+                        lineHeight: 1.35,
+                        fontVariantNumeric: c.numeric ? 'tabular-nums' : undefined,
+                      }}
+                    >
+                      {c.render(row, i)}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

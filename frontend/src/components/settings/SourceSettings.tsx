@@ -21,6 +21,7 @@ import {
   toggleCustomSource,
 } from '../../api/sources';
 import { StatusBadge } from '../../primitives/StatusBadge';
+import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 
 interface SourceSettingsProps {
   open: boolean;
@@ -45,6 +46,46 @@ export function SourceSettings({ open, onRefreshIntervalChange }: SourceSettings
     id?: string; name?: string; category?: string; status?: string;
     last_error?: string | null;
   }>>([]);
+
+  /** B12: 失效/滞后源明细列定义 (源+徽章 / 错误 ellipsis / 重置操作; 闭包 resetSource) */
+  const deadSourceColumns: DataTableColumn<{ id?: string; name?: string; category?: string; status?: string; last_error?: string | null }>[] = [
+    {
+      key: 'source',
+      header: '源',
+      align: 'left',
+      render: s => (
+        <>
+          <span className="st-nm">{s.category}/{s.name}</span>
+          <StatusBadge tone={s.status === 'dead' ? 'risk' : 'warn'} dot style={{ marginLeft: 8 }}>{s.status}</StatusBadge>
+        </>
+      ),
+    },
+    {
+      key: 'error',
+      header: '错误',
+      align: 'left',
+      render: s => (
+        <span
+          className="block"
+          style={{ color: 'var(--sn-ink-3)', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis' }}
+          title={s.last_error ?? ''}
+        >
+          {s.last_error || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'action',
+      header: '操作',
+      align: 'left',
+      width: 80,
+      render: s => (
+        <button type="button" className="st-btn primary" onClick={() => resetSource(s.category || '', s.name || '')}>
+          重置
+        </button>
+      ),
+    },
+  ];
 
   useEffect(() => {
     if (!open) return;
@@ -161,31 +202,14 @@ export function SourceSettings({ open, onRefreshIntervalChange }: SourceSettings
               {(healthStats.disabled ?? 0) > 0 && <StatusBadge tone="neutral" dot>禁用 {healthStats.disabled}</StatusBadge>}
             </div>
             {deadSources.length > 0 && (
-              <table className="st-table" aria-label="失效/滞后源明细">
-                <thead>
-                  <tr><th>源</th><th>错误</th><th style={{ width: 80 }}>操作</th></tr>
-                </thead>
-                <tbody>
-                  {deadSources.map(s => (
-                    <tr key={s.id || `${s.category}/${s.name}`} className={s.status === 'dead' ? 'is-warn' : ''}>
-                      <td>
-                        <span className="st-nm">{s.category}/{s.name}</span>
-                        <StatusBadge tone={s.status === 'dead' ? 'risk' : 'warn'} dot style={{ marginLeft: 8 }}>{s.status}
-                        </StatusBadge>
-                      </td>
-                      <td style={{ color: 'var(--sn-ink-3)', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis' }}
-                          title={s.last_error ?? ''}>
-                        {s.last_error || '—'}
-                      </td>
-                      <td>
-                        <button type="button" className="st-btn primary" onClick={() => resetSource(s.category || '', s.name || '')}>
-                          重置
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DataTable
+                columns={deadSourceColumns}
+                rows={deadSources}
+                rowKey={s => s.id || `${s.category}/${s.name}`}
+                rowClassName={s => (s.status === 'dead' ? 'is-warn' : '')}
+                stickyHeader={false}
+                caption="失效/滞后源明细"
+              />
             )}
           </div>
         </section>

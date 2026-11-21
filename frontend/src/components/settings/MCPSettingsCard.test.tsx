@@ -83,17 +83,16 @@ describe('MCPSettingsCard — Sentinel V2', () => {
     });
   });
 
-  it('13 个 tool 用 st-table 渲染 (含 READ/WRITE chip)', async () => {
+  it('13 个 tool 用 DataTable 渲染 (B12: st-table → L1 原语; tbody tr 骨架不变)', async () => {
     const tools = Array.from({ length: 5 }, (_, i) => ({ name: `r${i}`, category: 'read', description: '', enabled: true }))
       .concat(Array.from({ length: 8 }, (_, i) => ({ name: `w${i}`, category: 'write', description: '', enabled: true })));
     mockStatusTools(tools);
 
     const { container } = render(<MCPSettingsCard open={true} />);
     await waitFor(() => {
-      const table = container.querySelector('table.st-table');
+      const table = container.querySelector('table');
       expect(table).toBeInTheDocument();
       // READ/WRITE chip 数: 5 read + 8 write = 13
-      // 6 chips per row (1 type + 1 status for 13 tools = 26), but classnames vary
       // simpler: row count
       const rows = table!.querySelectorAll('tbody tr');
       expect(rows.length).toBe(13);

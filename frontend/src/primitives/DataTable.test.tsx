@@ -45,4 +45,27 @@ describe('DataTable', () => {
     fireEvent.click(screen.getByText('乙'));
     expect(onRowClick).toHaveBeenCalledWith(rows[1], 1);
   });
+
+  it('rowClassName 字面量: 每行附加同一 class', () => {
+    const { container } = render(
+      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} rowClassName="is-marked" />
+    );
+    const trs = container.querySelectorAll('tbody tr');
+    expect(trs.length).toBe(2);
+    trs.forEach((tr) => expect(tr.className).toContain('is-marked'));
+  });
+
+  it('rowClassName 函数形态: 按行计算 (B12 SourceSettings 告警行场景)', () => {
+    const { container } = render(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => r.id}
+        rowClassName={(r) => (r.count > 10 ? 'is-warn' : '')}
+      />
+    );
+    const trs = container.querySelectorAll('tbody tr');
+    expect(trs[0].className).not.toContain('is-warn');
+    expect(trs[1].className).toContain('is-warn');
+  });
 });

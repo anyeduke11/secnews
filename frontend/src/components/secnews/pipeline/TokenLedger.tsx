@@ -2,11 +2,17 @@
  * TokenLedger — Token 消耗台账表
  *
  * 自获取模式：调用 /api/kl/pipeline/stats 获取 ledger 数据。
+ * B11 (2026-11-21): 手写三态收敛到 L1 原语 AsyncState (loading 骨架 / empty / error+重试),
+ * 台账表收敛到 L1 原语 DataTable (列驱动 / 粘性表头 / 数字右对齐 tabular-nums)。
+ * 行为变更 (显式登记): 原实现网络失败静默清空并伪装成「暂无消耗记录」空态 ——
+ * 现按 AsyncState 语义区分 error 态 (显式错误 + 重试按钮), 不再把失败伪装成空数据。
  */
 import { useState, useEffect } from 'react';
 import { getKlPipelineStats } from '../../../api/pipeline';
 import { useAbortGuard } from '../../../hooks/useAbortGuard';
 import { SecNewsHeader } from '../layout/SecNewsHeader';
+import { AsyncState } from '../../../primitives/AsyncState';
+import { DataTable, type DataTableColumn } from '../../../primitives/DataTable';
 
 interface LedgerRow {
   model: string;
@@ -17,23 +23,32 @@ interface LedgerRow {
   total_completion?: number;
 }
 
+type LoadState = 'loading' | 'error' | 'ready';
+
+const LEDGER_COLUMNS: DataTableColumn<LedgerRow>[] = [
+  { key: 'model', header: '模型', align: 'left', render: row => row.model || 'unknown' },
+  { key: 'calls', header: '调用', align: 'right', numeric: true, render: row => row.calls ?? 0 },
+  { key: 'prompt', header: 'Prompt', align: 'right', numeric: true, render: row => (row.total_prompt ?? 0).toLocaleString() },
+  { key: 'completion', header: 'Completion', align: 'right', numeric: true, render: row => (row.total_completion ?? 0).toLocaleString() },
+  { key: 'total', header: '总计', align: 'right', numeric: true, render: row => (row.total_tokens ?? 0).toLocaleString() },
+];
+
 export function TokenLedger() {
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<LoadState>('loading');
   const dead = useAbortGuard(); // P1-7 竞态守卫: 卸载后不写状态
 
   const fetchData = async () => {
-    setLoading(true);
+    setState('loading');
     try {
       const data = await getKlPipelineStats<{ ledger?: LedgerRow[] }>();
       if (dead.current) return;
       setLedger(data.ledger ?? []);
+      setState('ready');
     } catch {
       if (dead.current) return;
-      // 原: 非 ok 静默保持 / 网络失败清空 — apiFetch 合并两路, 统一清空
-      setLedger([]);
-    } finally {
-      if (!dead.current) setLoading(false);
+      // B11: 失败不再伪装成空态 (原: 静默清空 → 「暂无消耗记录」) —— 显式 error 态 + 重试
+      setState('error');
     }
   };
 
@@ -41,37 +56,22 @@ export function TokenLedger() {
 
   return (
     <div>
-      <SecNewsHeader title="Token 台账" onRefresh={fetchData} refreshing={loading} />
-      {loading && ledger.length === 0 ? (
-        <div className="text-sm py-8 text-center" style={{ color: 'var(--text-muted)' }}>加载中...</div>
+      <SecNewsHeader title="Token 台账" onRefresh={fetchData} refreshing={state === 'loading'} />
+      {state === 'loading' && ledger.length === 0 ? (
+        <div className="p-3 rounded-[var(--radius-sm)]" style={{ border: '1px solid var(--border-color)' }}>
+          <AsyncState status="loading" skeletonRows={4} />
+        </div>
+      ) : state === 'error' ? (
+        <div className="p-3 rounded-[var(--radius-sm)]" style={{ border: '1px solid var(--border-color)' }}>
+          <AsyncState status="error" errorMessage="Token 台账请求失败" onRetry={fetchData} />
+        </div>
       ) : ledger.length === 0 ? (
         <div className="p-3 rounded-[var(--radius-sm)]" style={{ border: '1px solid var(--border-color)' }}>
-          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>暂无消耗记录</p>
+          <AsyncState status="empty" emptyTitle="暂无消耗记录" />
         </div>
       ) : (
         <div className="p-3 rounded-[var(--radius-sm)]" style={{ border: '1px solid var(--border-color)' }}>
-          <table className="w-full text-[10px] font-mono">
-            <thead>
-              <tr style={{ color: 'var(--text-muted)' }}>
-                <th className="text-left py-1">模型</th>
-                <th className="text-right py-1">调用</th>
-                <th className="text-right py-1">Prompt</th>
-                <th className="text-right py-1">Completion</th>
-                <th className="text-right py-1">总计</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ledger.map((row, i) => (
-                <tr key={i} style={{ color: 'var(--text-secondary)' }}>
-                  <td className="py-0.5">{row.model || 'unknown'}</td>
-                  <td className="text-right tabular-nums">{row.calls ?? 0}</td>
-                  <td className="text-right tabular-nums">{(row.total_prompt ?? 0).toLocaleString()}</td>
-                  <td className="text-right tabular-nums">{(row.total_completion ?? 0).toLocaleString()}</td>
-                  <td className="text-right tabular-nums">{(row.total_tokens ?? 0).toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={LEDGER_COLUMNS} rows={ledger} rowKey={(_, i) => String(i)} stickyHeader={false} />
         </div>
       )}
     </div>

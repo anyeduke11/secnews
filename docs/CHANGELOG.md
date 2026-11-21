@@ -166,6 +166,15 @@ owner 2026-11-19 裁决: 工坊 CodeGarden / 技能库 skills / 密钥 secrets /
 - **显式不做**: `--sn-*` 别名层保留 / `st-*` 去前缀不做（纯改名、零功能收益、高回归风险）/ `sentinel-action.css` 与 `sentinel-graph.css` 不搬目录（已页级 scoped）
 - **留痕**: 验证报告 §15；契约 §6 批次进度表 B6 行；DEV-0403
 
+### 前端重构 V1 · B11 G7/G8 首批接入：数据表族 + 空态四态族 (DEV-0412, 2026-11-21)
+- **范围**: secnews/pipeline 域 3 组件（`TokenLedger` / `QueueCard` / `PipelineView`），`AsyncState` + `DataTable` 两原语从孤儿态（0 消费者）进入真实构建图
+- **行为变更（显式登记）**: TokenLedger 失败不再伪装成空态（原静默清空 → 现显式 error + 重试）/ PipelineView error 态获得重试入口 / 表格视觉统一到原语规格（本批非视觉零变化批）
+- **不适格判定**: `DatabaseMaintenanceDuplicates` 的 `<tbody>`-only 键值列表无表头，强套 DataTable 会改 DOM 语义 → 保持自写，数据表族口径 15 → 13
+- **原语脱孤证据**: 构建产物扫描 `aria-busy` × 4 chunk / `rowKey` × 2 chunk；G8 孤儿 6 → 4 件（余 Panel / Toolbar / Inspector / SplitPane 待裁决）
+- **门禁**: `tsc` 0 · 99 文件 / 676 tests 全通过 · `vite build` 0 · `generate_meta --check` OK；覆盖率 64.71 / 77.65 / 63.38 / 64.71 持平
+- **体积（观测项）**: 首屏 JS 86,653 B 持平；全量 +982 B（原语实体化）/ chunk 62 持平
+- **留痕**: DEV-0412；台账 §22 + §21.5 + §4 + §1
+
 ### 前端重构 V1 · B10 可见视觉落地：壳层构图 + 页面族词汇 + 徽章/标签统一 (DEV-0408, 2026-11-19)
 - **触发与第一性原理归因**: owner 重启后反馈「UI 并没有发生变化」→ B0–B9 各批契约**均明写/机检「视觉零变化」**（B1 token 仅归一 / B2 不做页面重写 / B3 只改取数入口 / B9 逐字节验证像素零变化），R-2 只补了 `.badge` 一族且仅 `/sync` 可见；`design/redesign-v1` demo 的**构图词汇**（56px 报头 / sans 22px 页面头 / pill 版面条 / 44px 表格行 / sans 按钮 / 纵向印务块）从未移植进生产 → **结构重构成功 ≠ 界面变样**。附加事实：`frontend/dist` 曾落后于 `src`
 - **a 壳层构图（`shell/shell.css`，全站每页可见）**: `.masthead` → sticky **56px 定高** + `--sn-bg-panel` 卡片底 + sans 15px；四菜单 `.nv-main` serif 16/700 → **sans 15/600**、`.nv-sub` mono 9px 大写；`.bandnav` sticky top 56px、`.bn-chip` 改 **999px pill**（current 态 accent 描边 + `--accent-soft` 底）；`.pressbar` `min-height:40px`、`.pipe-block` 改**纵向 column + 左 border + min-width 120px**（demo `.sn-mast` / `.sn-press`）

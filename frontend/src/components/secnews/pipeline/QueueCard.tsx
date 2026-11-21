@@ -1,6 +1,11 @@
 /**
  * QueueCard — 队列状态 + 死信表 (S1-4)
+ *
+ * B11 (2026-11-21): 死信表收敛到 L1 原语 DataTable (列驱动 / 粘性表头 / 数字右对齐);
+ * 队列状态点阵与空态逻辑 (errors 为空不渲染死信区) 逐字保留。
  */
+import { DataTable, type DataTableColumn } from '../../../primitives/DataTable';
+
 interface DeadLetterRow {
   id: number;
   item_id: string;
@@ -14,6 +19,42 @@ interface QueueCardProps {
   queue: { pending: number; running: number; error: number };
   errors: Array<DeadLetterRow>;
 }
+
+const DEAD_LETTER_COLUMNS: DataTableColumn<DeadLetterRow>[] = [
+  {
+    key: 'stage',
+    header: '阶段',
+    align: 'left',
+    render: e => <span style={{ color: 'var(--color-error)' }}>{e.stage.replace('kl:', '')}</span>,
+  },
+  {
+    key: 'item',
+    header: '条目',
+    align: 'left',
+    render: e => (
+      <span className="block max-w-[120px] truncate" title={e.item_id} style={{ color: 'var(--text-secondary)' }}>
+        {e.item_id}
+      </span>
+    ),
+  },
+  {
+    key: 'error',
+    header: '错误',
+    align: 'left',
+    render: e => (
+      <span className="block max-w-[220px] truncate" title={e.last_error} style={{ color: 'var(--text-muted)' }}>
+        {e.last_error}
+      </span>
+    ),
+  },
+  {
+    key: 'attempts',
+    header: '重试',
+    align: 'right',
+    numeric: true,
+    render: e => <span style={{ color: 'var(--text-secondary)' }}>{e.attempts}</span>,
+  },
+];
 
 export function QueueCard({ queue, errors }: QueueCardProps) {
   return (
@@ -41,34 +82,7 @@ export function QueueCard({ queue, errors }: QueueCardProps) {
           <h4 className="text-[10px] font-mono mb-1.5" style={{ color: 'var(--color-error)' }}>
             死信队列 ({errors.length})
           </h4>
-          <table className="w-full text-[10px] font-mono" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
-                <th className="py-0.5 pr-2 font-normal">阶段</th>
-                <th className="py-0.5 pr-2 font-normal">条目</th>
-                <th className="py-0.5 pr-2 font-normal">错误</th>
-                <th className="py-0.5 pr-2 font-normal text-right">重试</th>
-              </tr>
-            </thead>
-            <tbody>
-              {errors.map(e => (
-                <tr key={e.id} style={{ borderTop: '1px solid var(--border-color)' }}>
-                  <td className="py-1 pr-2 whitespace-nowrap" style={{ color: 'var(--color-error)' }}>
-                    {e.stage.replace('kl:', '')}
-                  </td>
-                  <td className="py-1 pr-2 max-w-[120px] truncate" title={e.item_id} style={{ color: 'var(--text-secondary)' }}>
-                    {e.item_id}
-                  </td>
-                  <td className="py-1 pr-2 max-w-[220px] truncate" title={e.last_error} style={{ color: 'var(--text-muted)' }}>
-                    {e.last_error}
-                  </td>
-                  <td className="py-1 text-right tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                    {e.attempts}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={DEAD_LETTER_COLUMNS} rows={errors} rowKey={e => String(e.id)} stickyHeader={false} />
         </div>
       )}
     </div>

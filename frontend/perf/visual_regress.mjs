@@ -28,7 +28,9 @@ if (!baseUrl || !outDir || routes.length === 0) {
 }
 mkdirSync(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+// headless_shell 下载不完整时, 可用 VISUAL_REGRESS_EXECUTABLE 指向完整 Chrome for Testing 二进制
+const executablePath = process.env.VISUAL_REGRESS_EXECUTABLE || undefined;
+const browser = await chromium.launch({ executablePath });
 const results = [];
 
 for (const route of routes) {

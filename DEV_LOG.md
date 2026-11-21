@@ -1,4 +1,20 @@
 
+## [DEV-0412] refactor(fe): 前端重构 V1 B11 — G7/G8 首批接入（数据表族 + 空态四态族，secnews/pipeline 域）
+- **时间**: 2026-11-21
+- **类型**: 缺口推进批（台账 §20.6/§21.5 处置建议执行：按域分批，首批 = secnews/pipeline 域 3 组件）
+- **改动面**:
+  - `TokenLedger.tsx`: 手写三态（「加载中...」文本 / 「暂无消耗记录」边框盒）→ **`AsyncState`** 三态；5 列手写台账表 → **`DataTable`** 列驱动（4 数字列 `numeric: true`）
+  - `QueueCard.tsx`: 4 列死信表 → **`DataTable`**（truncate + title 移入 cell render）；队列状态点阵与「errors 为空不渲染死信区」逻辑逐字保留
+  - `PipelineView.tsx`: loading 文本 → **`AsyncState`** 骨架（skeletonRows=5）；error 红字（**无重试入口**）→ error 态 + `onRetry={fetchStats}`
+- **行为变更（显式登记）**: ① TokenLedger 失败不再伪装成空态（原 catch 静默清空 → 用户误读为无数据；现显式 error + 重试）② PipelineView error 态获得重试入口 ③ 表格视觉统一到 DataTable 规格（10px mono 紧凑行 → 12px / 40px 行高 / 粘性表头）—— 本批**非视觉零变化批**，变化即词汇统一的目的
+- **不适格判定（防口径虚高）**: `DatabaseMaintenanceDuplicates` 的两个 `<tbody>`-only 键值列表无表头，强套 DataTable 会凭空加 thead 改 DOM 语义 → 判不适格保持自写，数据表族口径 15 → 13
+- **原语脱孤机械证据**: 构建产物扫描 `aria-busy`（AsyncState）出现于 4 chunk、`rowKey`（DataTable）出现于 2 chunk —— 两原语进入真实构建图不再被 tree-shake；G8 由 6 件孤儿 → **4 件**
+- **视觉留档**: `/secnews/pipeline` preview + 真实后端代理截图（Token 台账 empty 态按原语规格渲染 / QueueCard 空死信保留 / 无回归）；`perf/visual_regress.mjs` 加 `VISUAL_REGRESS_EXECUTABLE` env 覆盖（本机 Playwright 1234 版残缺，改用 1243 完整版）
+- **门禁**: `tsc` 0 · 99 文件 / 676 tests 全通过 · `vite build` 0 · `generate_meta --check` OK（48/19/88/138）；覆盖率 64.71 / 77.65 / 63.38 / 64.71（持平）
+- **体积（观测项）**: 首屏 JS 86,653 B 持平（pipeline 为懒加载路由）；全量 501,960 → 502,942 B（+982，原语实体化）/ chunk 62 持平
+- **未做（显式声明）**: 数据表族余 13 文件（下一批建议 settings 域 5 处）；四态族余 78 文件；孤儿原语余 4 件（Panel/Toolbar 可顺路落地，Inspector/SplitPane 退役待裁决）
+- **留痕**: 台账 §22 + §21.5 更新 + §4 G7/G8 改判（G8 6→4 件）+ §1 批次表 B11 行；CHANGELOG B11 小节
+
 ## [DEV-0411] security: 敏感信息排查与消除 — 独立安全 agent 全树扫描 + 审计文档 PII 中性化 + .gitignore 补缺
 - **时间**: 2026-11-20
 - **类型**: 安全卫生批（owner 指令：对 secnews 仓库做敏感信息排查和消除，含 env 配置与发布压缩包）

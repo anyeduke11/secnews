@@ -19,6 +19,7 @@
 | B8 | 缺口收口批（G3 / G4 / G5 补做） | 三项缺口关闭 / 门禁全绿 / R4 LCP 达标 | ✅ 2026-11-19（三子批 a/b/c，见 §19；LCP 中位 124–160 ms） |
 | B9 | 遗留项收口批（设置域合并 + 页头原子 + 视觉机检） | chunk 回落 / DOM 逐字节不变 / 像素级零差异 / 门禁全绿 / R4 LCP 达标 | ✅ 2026-11-19（三子批 a/b/c，见 §20；LCP 中位 120–132 ms；新增缺口 G7 / G8 登记） |
 | B10 | redesign-v1 可见视觉落地（壳层构图 + 页面族词汇 + **徽章/标签词汇统一**，D1①② 执行） | 门禁全绿 | ✅ 2026-11-19 交付（`58d6d7b`，徽章统一 76 站点 → StatusBadge / 4 套标签类 → `.tag`）+ 2026-11-21 本台账复核收口（见 §21；四域删除后当前态复测全绿） |
+| B11 | G7/G8 首批接入（数据表族 + 空态四态族，secnews/pipeline 域） | 原语脱孤 / 门禁全绿 / 视觉变化显式登记 | ✅ 2026-11-21（见 §22；`AsyncState` + `DataTable` 脱孤，`DatabaseMaintenanceDuplicates` 判不适格移出口径） |
 
 ## 2. B1 验证证据
 
@@ -102,8 +103,8 @@ B2 不做视觉与页面重写，体积基本持平属预期；20% 目标由 B4/
 | G4 | `SentinelShell.tsx` 兼容桥（9 行）与 6 处旧路径 import 并存 | 双路径过渡态 | ✅ **已关闭 2026-11-19（B8-a）** — 6 处生产 import 全量改指 `src/shell/*`，桥物理删除，测试迁至 `shell/AppShell.test.tsx`；证据见 §19.1 |
 | G5 | `src/api/settings.ts` **847 行**（B3 新建），超 §2.2「单文件 ≤300 行」 | 数据层文件超长（行为无影响；与 `api/v1.ts` 762 / `api/knowledge.ts` 572 同属历史级超长） | ✅ **已关闭 2026-11-19（B8-c）** — 847 行 → 22 行薄 barrel + 11 个子模块（最大 134 行），82 函数 + 导出类型全集零丢失，126 处消费方 import 路径不变；证据见 §19.3 |
 | G6 | `hooks/useQuery.ts` 无生产消费者（仅 `useQuery.test.tsx`） | 数据层接缝已交付但未接线，B3 不计入运行时收益 | B4 首个重写区块接入 + 绑 SSE 失效 |
-| G7 | **R-2 词汇表替换未完成**（DESIGN.md §5 R-2 真实范围 = StatusBadge / DataTable / 空态四态 按 §3 统一替换各域实现）：~~18 个文件自写 `<table>`、108 个文件自写四态、7 处域内标签未入词汇~~ → 四域删除后重计：**15 文件**自写 `<table>`、**79 文件**自写四态 | 全站同一概念多套实现；`primitives/DataTable` / `AsyncState` 生产消费者 = 0 | **◐ 部分关闭 2026-11-19（B10，`58d6d7b`）** — 徽章族（`st-chip` 76 站点 → `StatusBadge`）与分类标签族（4 套平行类 → `.tag`）已收敛；剩余 = 数据表 15 + 四态 79，见 §21.1 / §21.5 |
-| G8 | **6 件孤儿原语**：`AsyncState` / `DataTable` / `Inspector` / `Panel` / `SplitPane` / `Toolbar` 生产消费者 = 0（自 B1 建成起从未被页面消费） | 死代码 + 未落地的设计承诺；`Inspector` 与域内中心模态交互形态冲突 | ⏸ 仍开放（2026-11-21 HEAD 复测仍全 0）；四域删除后 `Inspector` / `SplitPane` 候选场景缩小，**退役删除**权重上升；见 §21.5，待 owner 裁决 |
+| G7 | **R-2 词汇表替换未完成**（DESIGN.md §5 R-2 真实范围 = StatusBadge / DataTable / 空态四态 按 §3 统一替换各域实现）：18 →（四域删除）15 →（B11）**13 文件**自写 `<table>`；108 → 79 →（B11）**78 文件**自写四态 | 全站同一概念多套实现；`Panel` / `Toolbar` 仍 0 消费者 | **◐ 部分关闭** — 2026-11-19（B10，`58d6d7b`）徽章族 + 分类标签族收敛；2026-11-21（B11）数据表首批 2 处 + 四态首批 2 处接入原语，见 §21.5 / §22 |
+| G8 | **6 件孤儿原语** →（B11 后）**4 件**：`Panel` / `Toolbar` / `Inspector` / `SplitPane` 仍 0 消费者；`AsyncState`（2 组件消费）与 `DataTable`（2 处表）已由 B11 脱孤 | 死代码 + 未落地的设计承诺；`Inspector` 与域内中心模态交互形态冲突 | **◐ 部分关闭 2026-11-21（B11）** — `AsyncState` / `DataTable` 首批接入（见 §22）；余 4 件仍开放（四域删除后 `Inspector` / `SplitPane` 候选场景缩小，**退役删除**权重上升），待 owner 裁决 |
 
 ## 5. B3 验证证据（数据层收敛）
 
@@ -1292,10 +1293,59 @@ python scripts/generate_meta.py --check          # OK (48/19/88/138 · core_rout
 
 ### 21.5 G7/G8 剩余面（四域删除后重新盘点）
 
-- **数据表族 15 文件**：`secnews/pipeline` 3 · `settings` 5 · `secnews` 其他 2 · `layout/LayerTable` · `dashboard/SkillMatrix` · `events/EventsReviewBlocks` · `knowledge/KnowledgeLibraryPage` · `quality/QualityDashboardPage` · `sentinel/review/ReviewManageView` —— 处置建议不变（§20.6：按域分批 + 逐批像素比对，禁止全量机械替换）。
-- **空态四态族 79 文件**：`AsyncState` 原语仍 0 消费者；四态收敛属最大的一块剩余面，建议随域内批次渐进接入（`useQuery` 的四态已与 `AsyncStatus` 对齐，接线成本低）。
-- **6 件孤儿原语**：`Inspector` / `SplitPane` 的域内候选场景（详情模态 / 主从两栏）在四域删除后所剩无几 → **退役删除**的权重上升；`DataTable` / `AsyncState` / `Panel` / `Toolbar` 随上述两族落地。待 owner 在下一轮裁决中定夺。
+> **B11 更新（2026-11-21，见 §22）**：首批接入完成 —— 数据表族 15 → **13 文件**（`TokenLedger` / `QueueCard` 死信表 → `DataTable`），空态四态族 79 → **78 文件**（`TokenLedger` + `PipelineView` → `AsyncState`）；`AsyncState` / `DataTable` 脱离孤儿。
+
+- **数据表族 13 文件（B11 后）**：`secnews/pipeline` 1（`SourceMatrixCard`）· `settings` 5 · `secnews` 其他 2 · `layout/LayerTable` · `dashboard/SkillMatrix` · `events/EventsReviewBlocks` · `knowledge/KnowledgeLibraryPage` · `quality/QualityDashboardPage` · `sentinel/review/ReviewManageView` —— 处置建议不变（§20.6：按域分批 + 逐批像素比对，禁止全量机械替换）。**不适格注记**：`DatabaseMaintenanceDuplicates` 的两个 `<tbody>`-only 键值列表无表头，强套 `DataTable` 会加出 thead 改 DOM 语义 → 保持自写（已从"应替换"口径移出）。
+- **空态四态族 78 文件（B11 后）**：渐进接入不变；`AsyncState` 首批接入展示了 error+retry 的行为收益（原「失败伪装成空态」被纠正）。
+- **孤儿原语（B11 后）**：`AsyncState` **1 消费者**（TokenLedger + PipelineView，2 组件）、`DataTable` **2 消费者**（同两处）；`Panel` / `Toolbar` / `Inspector` / `SplitPane` 仍 0 —— 后四件处置（落地/退役）待 owner 裁决。
 
 ### 21.6 未决事项
 
 ① **§20.8 D3 / D4 仍待 owner**（视觉走查口径 / 下一批立项）；② `docs/V0.8.10/` 下有两份 PRD 草案 + SecLoop 设计稿 + Sentinel_PRD_v1.pdf（未跟踪），属 v0.8.10 立项材料，入库与否待 owner 指示；③ 本台账后续批次（如有）应基于四域删除后的新基线（本节 §21.2–§21.4 的数字）。
+
+## 22. B11 验证证据（G7/G8 首批接入：数据表族 + 空态四态族，2026-11-21）
+
+> 按 §20.6/§21.5 处置建议执行：**按域分批，首批 = secnews/pipeline 域**（3 组件），原语从孤儿态进入真实构建图。
+
+### 22.1 改动面（3 组件，1 域）
+
+| 文件 | 改动 | 原语 |
+|---|---|---|
+| `secnews/pipeline/TokenLedger.tsx` | 手写三态（`加载中...` 文本 / `暂无消耗记录` 边框盒）→ `AsyncState` 三态；台账表（5 列手写 `<table>`）→ `DataTable` 列驱动（4 数字列 `numeric: true`） | `AsyncState` + `DataTable` |
+| `secnews/pipeline/QueueCard.tsx` | 死信表（4 列手写 `<table>`，truncate + title）→ `DataTable`（truncate/title 移入 cell render）；队列状态点阵与「errors 为空不渲染死信区」逻辑逐字保留 | `DataTable` |
+| `secnews/pipeline/PipelineView.tsx` | loading（`pipeline.loading` 文本）→ `AsyncState` 骨架（`skeletonRows={5}`）；error（红字 `role=alert` **无重试入口**）→ `AsyncState` error 态 + `onRetry={fetchStats}` | `AsyncState` |
+
+### 22.2 行为变更（显式登记，不隐藏）
+
+1. **`TokenLedger` 失败不再伪装成空态**：原实现 catch 时静默清空 ledger → 用户看到「暂无消耗记录」（把网络失败当成无数据）；现按 `AsyncState` 语义分出 **error 态（显式错误 + 重试按钮）**。这是可见性改进，符合原语「error 显式 + 重试」的设计意图。
+2. **`PipelineView` error 态获得重试入口**：原红字提示无任何操作入口，现带「重试」按钮（触发 `fetchStats`）。
+3. **表格视觉统一到原语规格**：`text-[10px] mono / py-0.5 紧凑行` → DataTable 规格（12px / 40px 行高 / 粘性表头 / hover 变底）。**本批非「视觉零变化」批**——变化即词汇统一的目的，留档截图见 §22.4。
+
+### 22.3 不适格判定（防止口径虚高）
+
+`settings/DatabaseMaintenanceDuplicates.tsx` 的两个 `<table>`（HOTSPOTS 重复 URL / KNOWLEDGE 重复标题）为 **`<tbody>`-only 键值列表（无 thead）**：强套 `DataTable` 会凭空加出表头行、改 DOM 语义 → **判不适格，保持自写**，并从「应替换」口径移出。数据表族口径因此由 15 → 13（含本批消化 2 处）。
+
+### 22.4 门禁与视觉留档
+
+```bash
+cd frontend && npx tsc --noEmit                  # exit 0
+cd frontend && npx vitest run --coverage         # 99 文件 / 676 tests 全通过 · 64.71 / 77.65 / 63.38 / 64.71（持平）
+cd frontend && npx vite build --logLevel error   # exit 0
+python scripts/generate_meta.py --check          # OK (48/19/88/138 · core_routers 65) · AGENTS 7/7
+```
+
+- **原语脱孤机械证据（构建产物扫描）**：`aria-busy`（AsyncState 骨架特征）出现于 **4 个 chunk**；`rowKey`（DataTable 特征）出现于 **2 个 chunk** —— 两原语均进入真实构建图，不再被 tree-shake。
+- **视觉留档**：`/secnews/pipeline` 经 preview + 真实后端代理截图（`perf/visual_regress.mjs`，`VISUAL_REGRESS_EXECUTABLE` 支持 headless-shell 残缺时指向完整版）—— Token 台账 **empty 态按原语规格渲染**（「暂无消耗记录」居中）、QueueCard 空死信逻辑保留、页面整体无回归。工具同步加 `VISUAL_REGRESS_EXECUTABLE` env 覆盖（本机 Playwright 缓存 1234 版残缺，改用 1243 完整版）。
+
+### 22.5 体积（观测项）
+
+| 指标 | B10 收口态 | **B11** | Δ |
+|---|---|---|---|
+| 首屏 JS gzip | 86,653 | 86,653 | 0（pipeline 为懒加载路由，不入首屏） |
+| 全量 JS gzip / chunk | 501,960 / 62 | **502,942 / 62** | +982（原语实体化进 3 组件所在 chunk；chunk 数持平） |
+
+### 22.6 剩余与下一批
+
+- 数据表族 **13 文件**（第一批消化 2 + 不适格移出 2）：下一批建议 `settings` 域（`SecretsPanelTable` / `DatabaseMaintenanceStatus` / `MCPSettingsCard` / `SourceSettings` / `ProxySettingsParts`，5 处）或 `secnews` 域（`ComplianceMatrix` / `TokenLedger` 已毕 / `QueueCard` 已毕 / `ObservabilityDashboard` 等）。
+- 空态四态族 **78 文件**：`AsyncState` 接入模式已验证（含 error+retry 收益），随域内批次渐进。
+- 孤儿原语余 **4 件**（`Panel` / `Toolbar` / `Inspector` / `SplitPane`）：`Panel`（带标题容器）与 `Toolbar`（等距工具栏）在 §22.1 类改造中可顺路落地；`Inspector` / `SplitPane` 退役权重上升，待 owner 裁决。

@@ -3,6 +3,8 @@
  *
  * 展示 KL 管线五阶段漏斗 + 书签存活三态 + 队列/死信表 + token 台账。
  * v0.7 Batch ⑨ B9-1: 接入 i18n (pipeline.* namespace)
+ * B11 (2026-11-21): loading / error 两态收敛到 L1 原语 AsyncState（骨架 + 显式错误 + 重试，
+ * 原实现 error 态无重试入口）；stats 就绪后的区块组合逐字保留。
  */
 import { useState, useEffect } from 'react';
 import { ApiError } from '../../../lib/api';
@@ -14,6 +16,7 @@ import { QueueCard } from './QueueCard';
 import { TokenLedger } from './TokenLedger';
 import { SourceMatrixCard } from './SourceMatrixCard';
 import { useI18n } from '../../../contexts/I18nContext';
+import { AsyncState } from '../../../primitives/AsyncState';
 
 interface PipelineStats {
   funnel: Array<{ stage: string; count: number }>;
@@ -60,16 +63,22 @@ export function PipelineView() {
   }, []);
 
   if (loading && !stats) {
-    return <div className="text-sm py-8 text-center" style={{ color: 'var(--text-muted)' }} role="status" aria-live="polite">{t('pipeline.loading')}</div>;
+    return (
+      <div className="p-4">
+        <AsyncState status="loading" skeletonRows={5} />
+      </div>
+    );
   }
 
   return (
     <div>
       <SecNewsHeader title={t('pipeline.title')} onRefresh={fetchStats} refreshing={loading} />
       {error && !loading && !stats && (
-        <div className="py-8 text-center">
-          <p className="text-sm" style={{ color: 'var(--color-error)' }} role="alert">{error}</p>
-        </div>
+        <AsyncState
+          status="error"
+          errorMessage={error}
+          onRetry={fetchStats}
+        />
       )}
       {stats && (
         <div className="flex flex-col gap-4">

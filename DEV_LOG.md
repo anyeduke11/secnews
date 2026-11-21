@@ -1,4 +1,15 @@
 
+## [DEV-0419] docs(v0.8.10): 二轮裁决 — dsh 去掉 + pi 核心 AI 能力 + D1/D2/D4/D5 决策简报
+- **时间**: 2026-11-21
+- **类型**: 立项裁决推进（owner 二轮指令「dsh 去掉，使用 pi 作为核心 AI 能力，其他需要更详细的信息才能决策」）
+- **已定稿**: B1 **dsh 整体退役**（原 D3 改判，落 PRD P0-a）+ B2 **pi 核心 AI 能力**（token 层 ai_hub pi 主力 + 会话层 pi-agent-core 双层收敛）
+- **dsh 现状盘点（代码实查，退役依据）**: ① 真实 vendor 从未可运行（dsh_adapter 头留 C06 D3 节点实测：runtime wheel payload 不在 git 树 + fs-ext node-gyp 失败 → 显式 DSHVendorUnavailableError，不静默 mock）→ 生产实态 = mock→ai_hub 兜底壳；② 生成主路径已在 ai_hub（judgment_service.create_with_dsh 真实生成走 T10 generate_text，pi 主力 provider）；③ **退役范围** = `backend/services/dsh/` 8 模块 + dsh_adapter + `dsh_api`/`dsh_control_api`（8 端点）+ MCP `dsh_analyze`/`dsh_session` + main.py autostart/shutdown hooks + 前端 DshControlCard 族 + gate `dsh` + settings.kv `dsh.*` + 3 脚本与 PORT_SPEC.md 归档 + 15+ 测试文件；**ai_hub 红线不触碰**
+- **决策简报**: `docs/v0.8.10/V0.8.10_DECISION_BRIEF.md` —— D1 拓扑（关键事实：ai_hub 是进程内库非 HTTP 服务，选项 a 需新建 OpenAI 兼容端点）/ D2 域轴（hotspots 无 domain 列，实践域是分类器派生轴）/ D4 代码位置 / D5 gate 默认态 / B2.1 子决策（**task_overrides 实际指 sensenova**，pi 核心当前不完全）——全部附代码级事实与推荐项，回执格式见简报 §8
+- **PRD 同步**: §1.3 增 A5/A6 · §3.1 范围（dsh 退役入「做」）· §3.2 AI 组件关系重写 · R-1 supervisor 来源改通用化接管 · §8 P0 拆 P0-a（dsh 退役）/P0-b（引擎基座）· §9 改两轮裁决状态 · §10 增 R-7 dsh 退役回归
+- **顺带核实**: pi CLI 本机 **1.5.2**（docs 内 0.84.4/0.87.1 为历史协议对齐记录——上游演进快，P0 首项复核锁版本更必要）；llm.yaml 确认 default_provider=pi（2026-09-27 裁决）+ fallback 链
+- **未做（显式声明）**: 零代码变更（退役实现待 D1~D5 定稿后 P0-a 执行）；pi 1.5.2 的 SDK 形态变化未深查（P0 首项复核）
+- **关联文件**: `docs/v0.8.10/V0.8.10_DECISION_BRIEF.md`（新）· `docs/v0.8.10/V0.8.10_PRD.md` · `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `AGENTS.md` · `docs/CHANGELOG.md` · `PROGRESS.md` · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-21.md`
+
 ## [DEV-0418] docs(v0.8.10): 立项 — 单人安全从业者助手 AI Native 重构（Pi 引擎嵌入）+ 旧记录清理
 - **时间**: 2026-11-21
 - **类型**: 立项设计（owner 指令「清理 v0.8.10 记录，在现有基础重新设计 v0.8.10」）

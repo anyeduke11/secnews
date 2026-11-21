@@ -7,7 +7,8 @@
 - **owner 裁决**: 在现有基础上重新设计 v0.8.10——单人安全从业者助手；四类资讯（合规监管/安全技术/安全漏洞/威胁情报）→情报→知识→场景化三类建议（防护/检测/应急）→工作流理解与跟踪；AI native 基于 Pi（earendil-works/pi，原 badlogic/pi-mono）二次开发
 - **新增** `docs/v0.8.10/V0.8.10_PRD.md`（R-1 Pi 引擎嵌入 / R-2 四域定标 / R-3 情报链 / R-4 知识链 / R-5 画像与三类建议 / R-6 工作流理解与跟踪 / R-7 出站网关；P0~P6；裁决点 D1~D5 待 owner）
 - **删除** 四路线旧立项材料（`docs/V0.8.10/` 4 件 + `docs/audit/V0810_MATERIAL_ANALYSIS_2026-11-21.md`，git a36033c / 99edb17 可考）
-- **文档联动**: 权威 PRD 增「阅读前提：2026-11-21 v0.8.10 立项」；audit 留痕 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-21.md`；DEV_LOG DEV-0417/0418；实现未启动，实施计划待 P0 启动时另立
+- **二轮裁决（同日）**: **dsh 去掉**（整体退役，落 P0-a；依据 = 真实 vendor 从未可运行 + 生成主路径已在 ai_hub）+ **pi 作为核心 AI 能力**（token 层 ai_hub pi 主力 + 会话层 pi-agent-core 收敛）；决策简报 `docs/v0.8.10/V0.8.10_DECISION_BRIEF.md`（D1/D2/D4/D5/B2.1 详版材料待 owner）
+- **文档联动**: 权威 PRD 增「阅读前提：2026-11-21 v0.8.10 立项」；audit 留痕 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-21.md`；DEV_LOG DEV-0417/0418/0419；实现未启动，实施计划待 P0 启动时另立
 
 owner 2026-11-19 裁决: 工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync **四域整体删除**（前端页面+路由、后端 router/service/repo、feature gate、数据库表、技能域内部运行时）。版本号保持 **0.8.9** 不升。
 

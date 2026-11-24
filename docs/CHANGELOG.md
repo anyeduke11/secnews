@@ -2,6 +2,14 @@
 
 ## [Unreleased] — 2026-11-19 四域整体删除
 
+### v0.8.10 P0-a dsh 整体退役（2026-11-24 · 实施批）
+
+- **owner 裁决落地**: 二轮裁决「dsh 去掉, 使用 pi 作为核心 AI 能力」的 dsh 退役部分已实施
+- **删除**: `backend/services/dsh/`(8 模块) + `dsh_adapter.py` + `api/dsh_api.py` + `api/dsh_control_api.py`(8 端点) + MCP 工具 `dsh_analyze`/`dsh_session` + 前端 `DshControlCard` 三件套 + gate `dsh` + `settings.kv dsh.*`(migration 138) + 10 个 dsh 测试 + 3 个移植遗产脚本 + `docs/PORT_SPEC.md`
+- **改造**: judgment/action/knowledge 三条生成路径 `create_with_dsh`→`create_with_ai`（收拢为 ai_hub 直调，语义不变）· argv 白名单守卫迁出为 `backend/services/command_guard.py`（`execution_plan/enforcer.py` 红线依赖）· `agents_api` 改无条件注册 · 前端 `ActionCommandConsole` protocol `dsh`→`pi`（避免 400）
+- **架构数字**: **routers 88→85 / services 138 / core_routers 65→66 / jobs 48 / collectors 19 / MCP 23→21 (14 读 + 7 写) / feature gates 10→9**
+- **门禁**: **全量 pytest 4638 passed / 5 skipped** · 前端 99 文件 679 passed · tsc exit 0 · build OK · ruff clean · `generate_meta.py --check` OK · `harness_analyze.py --check` OK
+
 ### v0.8.10 立项（2026-11-21 · 文档批次，零代码变更）
 
 - **owner 裁决**: 在现有基础上重新设计 v0.8.10——单人安全从业者助手；四类资讯（合规监管/安全技术/安全漏洞/威胁情报）→情报→知识→场景化三类建议（防护/检测/应急）→工作流理解与跟踪；AI native 基于 Pi（earendil-works/pi，原 badlogic/pi-mono）二次开发

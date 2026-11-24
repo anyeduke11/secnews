@@ -46,7 +46,7 @@ owner 2026-11-21 裁决：v0.8.10 在现有基础上重新设计——**单人�
 - **既有约束不变**: 四菜单壳纪律（新能力仅以区块进入，每菜单 ≤2 区块）/ ai_hub 红线不动 / 八条底线与四层防线全继承 / 新 feature gate `agent_engine` 默认关。
 - **二轮裁决（同日）**: **dsh 整体退役**（落 P0-a；依据 = 真实 vendor 从未可运行 + 生成主路径已在 ai_hub，范围 = [`docs/v0.8.10/V0.8.10_DECISION_BRIEF.md`](v0.8.10/V0.8.10_DECISION_BRIEF.md) §2）+ **pi 作为核心 AI 能力**（token 层 ai_hub pi 主力 + 会话层 pi-agent-core 双层收敛）；D1/D2/D4/D5/B2.1 决策材料见同简报 §4~§7。
 - **三轮裁决（同日, P0 首项复核后按推荐项定稿）**: D1=a 引擎→hotspot 出站网关 / D2=a intel_domain 正交新轴 / D4=a 仓库顶层 monorepo / D5=a gate 默认关+试点清单 / B2.1=收拢 pi（执行门 = P0 管线冒烟）；锁版本登记 + 实测证据 = [`docs/v0.8.10/P0_PI_VERIFICATION_2026-11-21.md`](v0.8.10/P0_PI_VERIFICATION_2026-11-21.md)（pi CLI 1.5.2 实测可用 / SDK @earendil-works/* 1.6.0 锁定）。
-- **实现未启动**: P0-a（dsh 退役）/ P0-b（引擎基座）待 owner 启动指令；实施计划按 v0.8.9 先例另立；v0.8.9 观测窗（2026-12-14 满窗）流程不受影响。
+- **实施状态（2026-11-24）**: **P0-a dsh 退役已交付**（DEV-0421；dsh 运行时/控制面/gate/MCP 工具/前端卡全删，生成路径收敛 ai_hub 直调，argv 守卫迁至 `backend/services/command_guard.py`，migration 138 删 `settings` 表 `dsh.*`；架构数字 routers 88→85 / MCP 23→21 / gates 10→9）；**P0-b 引擎基座待启动**；实施计划 = `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md`；v0.8.9 观测窗（2026-12-14 满窗）流程不受影响。
 
 ## 第 1 章 · 产品概述与核心飞轮
 
@@ -141,7 +141,7 @@ owner 2026-11-21 裁决：v0.8.10 在现有基础上重新设计——**单人�
 | 能力 | 状态 | 说明 |
 |---|---|---|
 | **ai_hub** | ✅ 四级链 | env → settings.kv → router → yaml；5 providers；断路器 + provider health |
-| **dsh** | ⚠️ 受管子进程 | ProcessSupervisor + bridge；真 vendor 未实测；mock 降级可用 |
+| ~~dsh~~ | 已退役 | v0.8.10 P0-a (2026-11-21 A5 裁决): 运行时/控制面/gate 全删, 生成路径收敛 ai_hub (pi 主力) |
 | **pi** | ⚠️ agent_bridge | stdio JSON-RPC 协议已实测对齐 0.84.4；流式 UI 未接 |
 | **SK-01** daily-priority-intel | 后端/API/首页已接线 | `/api/digests/priority` + `PriorityDigestCard` 已渲染兴趣分区；摘要缺少原文/事项动作且未展示响应 mode |
 | **SK-02** cve-impact-brief | 生成/发布代码路径存在 | generate → draft → publish；真实模型与来源支撑质量未由本轮验收 |
@@ -369,14 +369,14 @@ owner 2026-11-21 裁决：v0.8.10 在现有基础上重新设计——**单人�
 
 | 指标 | 数值 | 说明 |
 |---|---|---|
-| **Routers** | 88 | AST 反推 (generate_meta --check 维护, 2026-11-19); 含聚合 router; 四域删除 −11 |
+| **Routers** | 85 | AST 反推 (generate_meta --check 维护, 2026-11-21); 四域删除 −11 + dsh 退役 −3 (v0.8.10 P0-a) |
 | **Services** | 138 | 13 包 + v1 域服务 (2026-11-19); 四域删除 −17 (含技能域内部运行时) |
 | **Migrations** | 134 | 001-137, 缺号 066-069 为历史编号空洞 (informational, 勿改名); 137 = 四域 DROP |
 | **Jobs** | 48 | APScheduler (2026-11-19); 四域删除 −8 (worker pump / legacy hold reap 等) |
 | **Collectors** | 19 | SSRF 防护走 url_safety (2026-11-14 实测) |
 | **Feature Gates** | 10 | 2026-11-19: codegarden / codegarden_phase2b / sync / skill_registry 四 gate 随域删除 |
 | **Tests** | 4,7xx passed | 全量 pytest (2026-11-19); 数字随提交滚动, 以最近 DEV_LOG 为准 |
-| **MCP Tools** | 22 | 16 读 + 6 写 (2026-11-19 删 trigger-codegarden-drift) |
+| **MCP Tools** | 21 | 14 读 + 7 写 (2026-11-21; dsh_analyze/dsh_session 2 读随 dsh 退役删除) |
 
 ### 6.2 前端
 
@@ -401,8 +401,8 @@ owner 2026-11-21 裁决：v0.8.10 在现有基础上重新设计——**单人�
 | 组件 | 状态 |
 |---|---|
 | ai_hub | 四级链 + 5 providers + 断路器 |
-| dsh | 受管子进程（mock/ai_hub 降级链） |
-| pi | agent_bridge stdio JSON-RPC（协议对齐 0.84.4） |
+| ~~dsh~~ | 已退役 (v0.8.10 P0-a, 2026-11-21) |
+| pi | agent_bridge stdio JSON-RPC + ai_hub 主力 provider + (P0-b) pi-agent-core 引擎 |
 
 ---
 

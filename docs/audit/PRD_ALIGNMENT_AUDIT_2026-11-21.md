@@ -84,6 +84,24 @@
 | `docs/CHANGELOG.md` | Unreleased 增 v0.8.10 立项小节 |
 | `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` | §21.6 ② 改判终结 |
 
+## 5.1 P0-a 实施落地（2026-11-24 · DEV-0421）
+
+owner A5 裁决（dsh 去掉）已实施落地。本批**实现侧不自评 PASS**，门禁数字见 DEV_LOG DEV-0421：
+
+| # | 落地项 | 证据 |
+|---|---|---|
+| 1 | 生成路径收拢 | judgment/action/knowledge 三条 `_call_dsh`→`_call_ai`（ai_hub 直调） |
+| 2 | argv 守卫迁出 | `backend/services/command_guard.py`（新）+ enforcer 改引 |
+| 3 | dsh 运行时全删 | services/dsh 8 模块 + adapter + 2 个 API 文件 + 10 测试 + 3 脚本 + PORT_SPEC |
+| 4 | MCP 工具面 | 23→21（2 个 dsh read 工具删除） |
+| 5 | gate 面 | 10→9（feature_gates.toml + extensions + settings_flags + conftest 双快照） |
+| 6 | 进程管理 | main.py autostart/stop 钩子删除（受管子进程能力随 P0-b 重建） |
+| 7 | 数据 | migration 138 删 `settings` 表 `dsh.*`（实测 3 条） |
+| 8 | 前端 | DshControlCard 三件套删除 + gates/i18n 键清理 + protocol `dsh`→`pi`（功能修复） |
+| 9 | 架构数字 | routers 88→85 / services 138 / core_routers 65→66 / MCP 23→21 / gates 10→9（`generate_meta.py --check` 管辖） |
+
+**未随本批处理**（如实登记）：`/api/dsh/legacy/*` 迁移 API 的 URL 前缀（T16/T18 历史契约，功能与 dsh 运行时无关）· `quality_gate_map.py` 的 "dsh-SecNews" 对照标签（TS 移植项目名，非运行时网关）· `v1_0_models.RunProtocol.dsh` 枚举（历史行可读，新建封禁）。
+
 ## 6. 遗留与留白
 
 - **裁决状态**: D1~D5 + B2.1 已全部定稿（三轮，按推荐项；回执 = 简报 §9），D3 已由二轮 B1（dsh 去掉）闭合；无待裁决项。

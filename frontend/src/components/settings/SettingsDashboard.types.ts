@@ -53,5 +53,5 @@ export const QUICK_JUMPS: Array<{ cat: SectionKey; label: string; key: string; n
   { cat: 'models', label: '模型配置', key: 'models', note: 'Provider/密钥/场景模型' },
   { cat: 'collection', label: '采集与管线', key: 'collection', note: '信源/质量/KL 队列/门禁' },
   { cat: 'network', label: '网络', key: 'network', note: '代理/MCP' },
-  { cat: 'ops', label: '运维', key: 'ops', note: '维护/导出/dsh' },
+  { cat: 'ops', label: '运维', key: 'ops', note: '维护/导出' },
 ];

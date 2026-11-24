@@ -36,7 +36,6 @@ import { ProxySettings } from './ProxySettings';
 import { MCPSettingsCard } from './MCPSettingsCard';
 import { DatabaseMaintenance } from './DatabaseMaintenance';
 import { ExportActionsCard } from './ExportActionsCard';
-import { DshControlCard } from '../secnews/settings/DshControlCard';
 import { RejectionLogCard } from './RejectionLogCard';
 import { OpsRunsPanel } from './OpsRunsPanel';
 import { SettingsDashboard } from './SettingsDashboard';
@@ -105,7 +104,6 @@ export function SettingsPage() {
             <OpsRunsPanel />
             <DatabaseMaintenance />
             <ExportActionsCard />
-            <DshControlCard />
             <RejectionLogCard />
           </div>
         );

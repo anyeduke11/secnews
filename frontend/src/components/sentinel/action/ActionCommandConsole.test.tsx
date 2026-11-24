@@ -31,7 +31,7 @@ const AGGREGATE = {
   case: CASES[0],
   judgments: [{ id: 'j1', case_id: 'c1', claim_type: 'finding', claim: '主张一', evidence_refs: [], created_at: '', updated_at: '' }],
   actions: [{ id: 'a1', case_id: 'c1', judgment_id: 'j1', title: '动作一', plan: 'p', plan_hash: 'h', status: 'approved', revision: 7, created_at: '', updated_at: '' }],
-  runs: [{ id: 'r1', action_id: 'a1', protocol: 'dsh', trigger_source: 'user', idempotency_key: 'k', status: 'succeeded', created_at: '', updated_at: '' }],
+  runs: [{ id: 'r1', action_id: 'a1', protocol: 'pi', trigger_source: 'user', idempotency_key: 'k', status: 'succeeded', created_at: '', updated_at: '' }],
   artifacts: [{ id: 'f1', run_id: 'r1', kind: 'report', title: '产物一', content_hash: 'h', format: 'md', size_bytes: 10, created_at: '', updated_at: '' }],
 } as any;
 
@@ -78,7 +78,7 @@ describe('ActionCommandConsole', () => {
     expect(actionId).toBe('a1');
     expect(body.expected_revision).toBe(7);
     expect(String(body.idempotency_key).startsWith('ui-a1-')).toBe(true);
-    expect(body.protocol).toBe('dsh');
+    expect(body.protocol).toBe('pi');
     expect(body.trigger_source).toBe('user');
     await waitFor(() => expect(mockAggregate).toHaveBeenCalledTimes(2));
   });

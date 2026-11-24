@@ -27,7 +27,7 @@ const mkAction = (id: string, status = 'approved', revision = 1): Action =>
   ({ id, case_id: 'c1', judgment_id: 'j1', title: `动作-${id}`, plan: 'p', plan_hash: 'h', status, revision, created_at: '', updated_at: '' } as Action);
 
 const mkRun = (id: string, actionId: string, status: string): Run =>
-  ({ id, action_id: actionId, protocol: 'dsh', trigger_source: 'user', idempotency_key: 'k', status, created_at: '', updated_at: '' } as Run);
+  ({ id, action_id: actionId, protocol: 'pi', trigger_source: 'user', idempotency_key: 'k', status, created_at: '', updated_at: '' } as Run);
 
 const mkArtifact = (id: string, extra: Partial<Artifact> = {}): Artifact =>
   ({ id, run_id: 'r1', kind: 'report', title: `产物-${id}`, content_hash: 'h', format: 'md', size_bytes: 2048, created_at: '', updated_at: '', ...extra } as Artifact);

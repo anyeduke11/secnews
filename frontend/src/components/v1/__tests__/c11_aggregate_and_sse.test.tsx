@@ -154,7 +154,7 @@ function makeRun(over: Partial<Run> = {}): Run {
     action_id: 'A' + '0'.repeat(25),
     attempt: 1,
     status: 'succeeded' as any,
-    protocol: 'dsh',
+    protocol: 'pi',
     ticket_id: 't' + '0'.repeat(25),
     skill_id: 'SK-01',
     started_at: '2026-09-07T00:00:00+00:00',

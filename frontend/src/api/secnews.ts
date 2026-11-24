@@ -159,7 +159,7 @@ export function getSecNewsStats<T = Record<string, unknown>>(): Promise<T> {
   return getJSON<T>('/api/secnews/stats');
 }
 
-// ── 分析 (CVE / LLM 研判 / dsh) ──────────────────────────────────────
+// ── 分析 (CVE / LLM 研判) ─────────────────────────────────────────
 
 export interface RecentCve {
   id: string;
@@ -190,14 +190,6 @@ export interface DshTaskResult {
   result?: number | string;
   error?: string;
   session_id?: string;
-}
-
-/** POST /api/dsh/task — 派发 dsh 认知任务 (classify/摘要/实体抽取) */
-export function postDshTask(body: {
-  task_type: string;
-  payload: { content: string };
-}): Promise<DshTaskResult> {
-  return postJSON('/api/dsh/task', body);
 }
 
 export interface ImportResult {
@@ -365,51 +357,6 @@ export function sweepKlLiveness(): Promise<unknown> {
 /** GET /api/kl/compounding — 知识复利面板指标 */
 export function getKlCompounding<T = Record<string, unknown>>(): Promise<T> {
   return getJSON<T>('/api/kl/compounding');
-}
-
-// ── dsh 认知大脑 (受管子进程) ────────────────────────────────────────
-
-export interface ProcessSnapshot {
-  running: boolean;
-  pid: number | null;
-  uptime_s: number | null;
-  restarts: number;
-  last_error: string | null;
-  log_tail?: string[];
-}
-
-export interface DshStatus {
-  status: 'connected' | 'starting' | 'stopped' | 'not_configured';
-  endpoint: string;
-  command_raw: string;
-  autostart: boolean;
-  configured: boolean;
-  endpoint_reachable: boolean;
-  process: ProcessSnapshot;
-}
-
-export interface DshConfig {
-  endpoint: string;
-  command: string;
-  autostart: boolean;
-}
-
-/** GET /api/dsh/control/status — dsh 进程状态 */
-export function getDshControlStatus(): Promise<DshStatus> {
-  return getJSON('/api/dsh/control/status');
-}
-
-/** POST /api/dsh/control/{op} — dsh 启停 (start|stop|restart) */
-export function postDshControlOp(op: 'start' | 'stop' | 'restart'): Promise<DshStatus> {
-  return apiFetch(`/api/dsh/control/${op}`, { method: 'POST' });
-}
-
-/** PUT /api/dsh/control/config — 持久化 dsh 端点/启动命令/自启配置 */
-export function updateDshControlConfig(body: DshConfig): Promise<unknown> {
-  return apiFetch('/api/dsh/control/config', {
-    method: 'PUT',
-    body: JSON.stringify(body),
-  });
 }
 
 // ── 质量看板 ─────────────────────────────────────────────────────────

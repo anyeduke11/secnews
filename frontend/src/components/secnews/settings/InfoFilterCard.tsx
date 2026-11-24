@@ -6,7 +6,7 @@
  *         DELETE /rules/{id} · POST /preview
  *
  * 行为:
- * - gate off → 显示禁用提示卡 (与 dsh 同模式)
+ * - gate off → 显示禁用提示卡 (与其他扩展域同模式)
  * - gate on → 显示规则列表 + 新增/编辑/启停/删除 + 实时预览
  * - V2: 全部走 settings-shell.css 的 st-cellgrid / st-section / st-rule (状态徽章走 L1 StatusBadge)
  *

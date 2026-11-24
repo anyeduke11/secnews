@@ -36,7 +36,7 @@ export function getApiErrorMessage(body: unknown): string {
   const obj = body as Record<string, unknown>;
   // 扁平信封: {code, message, ...}
   if (typeof obj.message === 'string' && obj.message) return obj.message;
-  // 部分端点 (如 dsh control 409) 用 {error: "..."} 信封
+  // 部分端点 (如引擎控制面 409) 用 {error: "..."} 信封
   if (typeof obj.error === 'string' && obj.error) return obj.error;
   // 兼容旧 FastAPI 风格: {detail: "..."} 或 {detail: {message: "..."}}
   const detail = obj.detail;

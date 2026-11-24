@@ -13,7 +13,7 @@
  * network    — 网络: 代理 / MCP (数据进不来时第一处置点, 归数据接入)
  * models     — 模型配置: LLM Provider/密钥/模型池/三场景 (新, 收旧图片模型+采集模型档位)
  * general    — 通用: 主题/模式/刷新/兴趣画像/能力开关 (原 general + sentinel tab2)
- * ops        — 运维: 维护/导出动作/dsh 启停
+ * ops        — 运维: 维护/导出动作
  *
  * 旧 cat 映射: dashboard→overview · 旧图片模型/采集(模型部分)→models · 采集(队列)→collection
  *             sync/integration/secrets→已删除 (2026-11-19 四域删除) · maintenance/export→ops · about→overview
@@ -100,7 +100,7 @@ export const SECTIONS: SectionDef[] = [
     key: 'ops',
     label: '运维',
     icon: <Icon size={12}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a2 2 0 0 1 7.94-7.94l-3.76 3.76z" /></Icon>,
-    desc: '维护 / 导出 / dsh 启停',
+    desc: '维护 / 导出',
     group: 'system',
   },
 ];

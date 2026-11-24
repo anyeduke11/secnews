@@ -80,7 +80,7 @@ export function SettingsDashboard({ onJump }: Props) {
               0.5 秒可确认系统健康, 与哨兵 /judge /action 全屏风格一致。
             </p>
             <p style={{ marginBottom: 0 }}>
-              <strong>业务逻辑对齐</strong> · 哨兵"管道体检"模式已固化 (KL 队列 + dsh 状态), 本页 = 哨兵体检的设置侧镜像;
+              <strong>业务逻辑对齐</strong> · 哨兵"管道体检"模式已固化 (KL 队列 + 引擎状态), 本页 = 哨兵体检的设置侧镜像;
               字段复用 /api/health /api/stats 两个观测面, 不引入新数据源。
             </p>
           </div>

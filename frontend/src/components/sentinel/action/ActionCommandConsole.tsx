@@ -110,7 +110,7 @@ export function ActionCommandConsole() {
         await startAction(action.id, {
           expected_revision: action.revision ?? 1,
           idempotency_key: `ui-${action.id}-${Date.now()}`,
-          protocol: 'dsh',
+          protocol: 'pi',
           trigger_source: 'user',
         });
         await loadAggregate(selectedCaseId);

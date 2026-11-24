@@ -164,7 +164,7 @@ export function useCaseDetailMutations({
       toast.show({ type: 'success', message: '行动已生成 (planned) — 批准后执行' });
       await refetchChain(true);
     } catch (e) {
-      toast.show({ type: 'error', message: `生成失败 (真实出稿依赖 dsh/ai_hub): ${e instanceof Error ? e.message : String(e)}` });
+      toast.show({ type: 'error', message: `生成失败 (真实出稿依赖 ai_hub): ${e instanceof Error ? e.message : String(e)}` });
     } finally {
       setGenerating(null);
     }

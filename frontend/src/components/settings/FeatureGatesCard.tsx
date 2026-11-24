@@ -25,7 +25,6 @@ const GATE_DESCS: Record<string, string> = {
   mcp: 'MCP 工具面 (agent 适配端点)',
   tech_stack: '技术栈图谱',
   security_graph: 'ATT&CK / CVE 安全图谱',
-  dsh: 'dsh 认知大脑 (受管子进程)',
   info_filter: '独立资讯筛选门禁',
   interest_engine: '兴趣引擎 (行为信号+域权重)',
   semantic_filter: '语义筛选',

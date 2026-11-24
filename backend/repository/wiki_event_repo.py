@@ -35,7 +35,7 @@ class WikiEventRepo:
                   cli_agent_run ...)
             wiki_path: 相对 knowledge/ 的路径, 如 items/a1b2c3.md
             db_table + db_row_id: 关联的运营层行
-            agent: 产生者标识, 如 collector:bid / agent:dsh
+            agent: 产生者标识, 如 collector:bid / agent:pi
             payload: JSON 扩展字段
         """
         conn = get_connection()

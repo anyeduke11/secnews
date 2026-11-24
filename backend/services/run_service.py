@@ -54,7 +54,9 @@ _RUN_ALLOWED_ACTIONS: dict[str, list[str]] = {
 _VALID_RUN_STATUS = set(_RUN_ALLOWED_ACTIONS.keys())
 # v1.0 C07 R05 修复: 'mock' 协议从生产 _VALID_RUN_PROTOCOLS 移除 (旧路径虚报完成).
 # mock 演示模式不进 v1_runs (技能域已于 2026-11-19 整体退役).
-_VALID_RUN_PROTOCOLS = {"dsh", "pi", "direct"}
+# v0.8.10 P0-a (2026-11-21 A5): 'dsh' 协议退役封新建 — 历史行经
+# v1_0_models.RunProtocol.dsh 保留可读, 新建 run 仅接受 pi/direct.
+_VALID_RUN_PROTOCOLS = {"pi", "direct"}
 _VALID_TRIGGER_SOURCES = {"user", "agent", "system", "scheduled", "webhook"}
 
 

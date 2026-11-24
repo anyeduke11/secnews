@@ -24,7 +24,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from backend.services.agent_bridge import resolve_workspace
-from backend.services.dsh.supervisor import DshCommandNotAllowedError, validate_command_argv
+from backend.services.command_guard import CommandNotAllowedError, validate_command_argv
 from backend.services.execution_plan.schema import ExecutionPlan
 from backend.services.execution_plan.service import boundary_hash
 
@@ -71,7 +71,7 @@ class EnforcementSpec:
             raise BoundaryViolation("E_ARGV_NOT_IN_PLAN", "空 argv 不在任何审批 plan 内")
         try:
             validate_command_argv(list(argv))
-        except DshCommandNotAllowedError as e:
+        except CommandNotAllowedError as e:
             raise BoundaryViolation("E_ARGV_NOT_ALLOWED", str(e)) from e
         key = tuple(argv)
         if key not in self.argv_set:

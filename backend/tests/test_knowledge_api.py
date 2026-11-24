@@ -16,7 +16,7 @@ def client(temp_db, monkeypatch):
     app = FastAPI()
     app.include_router(knowledge_router)
 
-    def fake_dsh(prompt: str) -> str:
+    def fake_ai(prompt: str) -> str:
         return json.dumps({
             "title": "K1", "body": "x",
             "prerequisites": ["p"],
@@ -25,8 +25,8 @@ def client(temp_db, monkeypatch):
             "review_at": "2026-12-01T00:00:00+00:00",
         })
     monkeypatch.setattr(
-        "backend.services.knowledge_service.KnowledgeService._call_dsh",
-        lambda self, prompt: fake_dsh(prompt),
+        "backend.services.knowledge_service.KnowledgeService._call_ai",
+        lambda self, prompt: fake_ai(prompt),
     )
     return TestClient(app)
 

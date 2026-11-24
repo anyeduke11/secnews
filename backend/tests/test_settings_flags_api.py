@@ -36,7 +36,8 @@ class TestFeatureGates:
         r = client.get("/api/settings/feature-gates")
         assert r.status_code == 200
         items = r.json()["items"]
-        assert len(items) == 10
+        # 9 gate (v0.8.10 P0-a: dsh 键随 A5 裁决退役)
+        assert len(items) == 9
         item = next(i for i in items if i["name"] == "mcp")
         assert item["source"] in ("default", "toml", "env")
         assert item["effective_scope"] in ("runtime", "startup")

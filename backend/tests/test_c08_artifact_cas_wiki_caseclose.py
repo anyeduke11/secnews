@@ -64,8 +64,8 @@ def _seed_action_run(
     case_id = c.id
     judgment_id = "J" * 26
     _seed_published_judgment(judgment_id=judgment_id, case_id=case_id)
-    a_svc = ActionService(dsh_caller=lambda _p: '{"plan": "# p", "expected_artifacts": ["r"], "success_criteria": "y", "tool_versions": {}, "unknowns": []}')
-    a = a_svc.create_with_dsh(
+    a_svc = ActionService(ai_caller=lambda _p: '{"plan": "# p", "expected_artifacts": ["r"], "success_criteria": "y", "tool_versions": {}, "unknowns": []}')
+    a = a_svc.create_with_ai(
         case_id=case_id, judgment_id=judgment_id, title="t", subject_name="X",
         cve_id="CVE-X", scope="y", evidence_materials=[],
     )["action"]

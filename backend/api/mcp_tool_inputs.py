@@ -118,7 +118,7 @@ class WikiWriteInputModel(BaseModel):
     tags: list[str] = Field(default_factory=list, description="标签")
 
 
-# KL/DSH 工具族 (v0.6 Phase 5 commit 3)
+# KL 工具族 (v0.6 Phase 5 commit 3; dsh_* 已随 2026-11-21 A5 退役)
 class KlEnqueueInputModel(BaseModel):
     """kl_enqueue — 推进单个 knowledge item 到下一阶段 (kl_state_machine 校验)."""
 
@@ -129,10 +129,3 @@ class KlRetryInputModel(BaseModel):
     """kl_retry — 重试错误任务 (可选按 wiki_id 过滤)."""
 
     wiki_id: str | None = Field(None, description="可选, 仅重试指定 wiki_id 的错误任务")
-
-
-class DshAnalyzeInputModel(BaseModel):
-    """dsh_analyze — 调用 DSH classify 任务 (fallback LLM)."""
-
-    content: str = Field(..., min_length=1, description="待分类文本 (URL/标题/段落)")
-    hint: str | None = Field(None, description="可选上下文 (用于引导分类标签)")

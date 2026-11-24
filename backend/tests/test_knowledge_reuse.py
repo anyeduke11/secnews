@@ -12,7 +12,7 @@ from backend.services.knowledge_service import (
 )
 
 
-def _dsh_response() -> str:
+def _ai_response() -> str:
     return json.dumps({
         "title": "K1", "body": "# K",
         "prerequisites": ["p1"],
@@ -46,11 +46,11 @@ def _seed(material_id: str = "MAT-R1", content_hash: str = "r" * 64) -> str:
         ("A" * 26, "C" * 26, "J" * 26, "h" * 64, now, now),
     )
     conn.commit()
-    # P2-4 收编后 create_with_dsh 落提案不直写 — 本夹具直种 draft (SK-05 契约
+    # P2-4 收编后 create_with_ai 落提案不直写 — 本夹具直种 draft (SK-05 契约
     # 只关心既有 knowledge 行的 reuse 统计, 与触发路径解耦)
     svc = KnowledgeService()
     return svc._insert_draft(
-        case_id="C" * 26, kind="playbook", parsed=json.loads(_dsh_response()),
+        case_id="C" * 26, kind="playbook", parsed=json.loads(_ai_response()),
         submitted_by="test", source_judgment_id="J" * 26, source_action_id="A" * 26,
     )["knowledge"]["id"]
 

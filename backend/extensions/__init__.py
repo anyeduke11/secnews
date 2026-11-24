@@ -22,7 +22,7 @@ _GATES_PATH = Path(__file__).resolve().parent.parent / "config" / "feature_gates
 
 # v0.8.2 Y-A2: gate 读数热重载 — 5s TTL + mtime 变更检测 (info_filter 5s TTL 模式)。
 # 语义边界 (诚实声明): 热重载只影响**运行时动态读数** (is_extension_enabled 的
-# per-request 判定, 如 dsh 控制面/info_filter hook); 路由注册与
+# per-request 判定, 如 info_filter hook); 路由注册与
 # job 调度是**启动期快照**, 增删 router/job 仍需重启生效。
 _GATES_TTL = 5.0
 
@@ -31,9 +31,7 @@ _EXTENSION_NAMES = (
     "mcp",
     "tech_stack", "security_graph", "secnews",
     # crm 域已整体删除 (migration 116), 不再登记
-    # dsh 桥接: _registry.py 以 is_extension_enabled("dsh") 守卫 dsh_api。
-    # 此前漏登记 → feature_gates.toml 的 dsh=false 被过滤掉, 端点意外在线。
-    "dsh",
+    # dsh 域已整体退役 (v0.8.10 P0-a, 2026-11-21 owner A5 裁决), 不再登记
     # v0.8 P1 info_filter: 独立资讯筛选门禁 (源级 allow/deny 名单, 实时启停)
     "info_filter",
     # DEV-0182 Workbench Focus: 兴趣引擎 (行为信号 + 域权重 + Feed 排序乘子)。
@@ -56,7 +54,7 @@ EXTENSION_ROUTERS: dict[str, list[str]] = {
         "mcp",                  # MCP 调试端点 (/api/mcp/*)
         "mcp_adapters",         # MCP 适配端点 (/api/profile, /api/cubox/sync, ...)
         "mcp_agent_tools",      # 4 个 Agent 侧写 tool
-        "mcp_phase5_tools",     # Phase 5 扩展 tool (kl_router + dsh_router)
+        "mcp_phase5_tools",     # Phase 5 扩展 tool (kl_router; dsh_router 随 A5 退役)
     ],
     "tech_stack": ["tech_stack"],  # 技术栈管理 + 漂移评估
     "secnews": [                  # 安全看板 (KL 管线 + Feed + Dashboard)
@@ -64,12 +62,8 @@ EXTENSION_ROUTERS: dict[str, list[str]] = {
         "secnews_dashboard_api",
         "feedback_api",         # 用户反馈 (/api/feedback/*)
     ],
-    # crm 块已随 CRM 域整体删除 (migration 116)
-    "dsh": [                      # dsh 桥接 + pi 执行 agent (此前整键缺失 →
-        "dsh_api",                #  /api/settings/features enabled_extensions 漏报)
-        "dsh_control_api",
-        "agents_api",
-    ],
+    # crm 块已随 CRM 域整体删除 (migration 116); dsh 块随 A5 退役
+    # (agents_api 功能上属 pi/agent_bridge 面, 已改无条件注册)
     "info_filter": [              # v0.8 P1 独立资讯筛选门禁
         "info_filter_api",        #   /api/info-filter/* (CRUD + preview + gate)
     ],

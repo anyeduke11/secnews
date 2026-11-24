@@ -4,10 +4,9 @@
   1. 查实体元数据 (category/source/tags/title)
   2. 调用 profile_service.record_feedback 更新即时权重
   3. 写入 feedback_events 持久化
-  4. 桥接 dsh session JSONL (复用 dsh 内置 message-feedback 语义)
-  5. (M5) 异步触发 AI 分析
+  4. (M5) 异步触发 AI 分析
 
-设计原则: 不重造 dsh 内置 feedback 协议, 仅做 hotspot 业务侧桥接。
+dsh session JSONL 桥接段已随 2026-11-21 A5 裁决 (dsh 退役) 删除。
 """
 from __future__ import annotations
 
@@ -19,12 +18,6 @@ from backend.repository.feedback_repo import FeedbackRepository
 from backend.services import profile_service
 
 logger = logging.getLogger(__name__)
-
-# v0.7 Batch ⑤: dsh session 桥接 (可选, 不阻塞主路径)
-try:
-    from backend.services.dsh.session_bridge import dsh_session_bridge
-except Exception:  # pragma: no cover — 配置缺失时降级
-    dsh_session_bridge = None  # type: ignore[assignment]
 
 
 class FeedbackService:
@@ -82,24 +75,6 @@ class FeedbackService:
             tags=metadata.get("tags", []) if metadata else [],
             title=metadata.get("title") if metadata else None,
         )
-
-        # 3. 桥接 dsh session JSONL (不阻塞主路径)
-        if dsh_session_bridge is not None:
-            try:
-                dsh_session_bridge.write_feedback_event(
-                    entity_type=entity_type,
-                    entity_id=entity_id,
-                    action=action,
-                    signal=signal,
-                    category=metadata.get("category") if metadata else None,
-                    source=metadata.get("source") if metadata else None,
-                    tags=metadata.get("tags", []) if metadata else [],
-                    title=metadata.get("title") if metadata else None,
-                    created_at=event.get("created_at"),
-                )
-            except Exception:
-                # 桥接失败不影响主路径
-                pass
 
         return {
             "ok": True,

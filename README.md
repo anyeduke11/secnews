@@ -1,14 +1,14 @@
 # SecNews · AI + 安全 知识工作站
 
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="SecNews v0.8.9 — 单人本地 AI Native 证据工作台: Sentinel 四菜单壳 (资讯/知识/行动/设置) + 23 MCP 工具">
+  <img src="./assets/readme/hero.svg" width="100%" alt="SecNews v0.8.9 — 单人本地 AI Native 证据工作台: Sentinel 四菜单壳 (资讯/知识/行动/设置) + 21 MCP 工具">
 </p>
 
 > **SecNews**（开发代号 `hotspot`）是面向 **AI + 安全从业者** 的**单机 AI Native 证据工作台**。
 > 全站收敛为 **NAV4 四菜单壳**：**资讯 → 知识 → 行动 → 设置**，
 > 主干为 **资讯 → Signal → Case → Claim → Run → Artifact → Knowledge** 全链证据账本
 > （Agent 产出提案 · 人负责审批 · 每个结论带证据回执 · 每次失败显式可归因）。
-> 通过 **MCP 协议** 对外暴露 **23 个工具** (16 读 + 7 写)，
+> 通过 **MCP 协议** 对外暴露 **21 个工具** (14 读 + 7 写)，
 > Cursor / Claude Desktop / Trae / Claude Code 等外部 AI Agent 零改造接入。
 >
 > 一个人 · 一台电脑 · 零外部服务。
@@ -46,7 +46,7 @@ cd frontend && npm install && npm run dev   # http://localhost:8898
 | **知识沉淀** | md 真源 · kl_pipeline 5 阶段 · FTS5 检索 · 注意力评分 |
 | **安全图谱** | MITRE ATT&CK · NVD CVE · 等保 / 关基 / 数安法 |
 | **证据账本** | Run 账本 · 提案通道 · 证据回执 · 失败显式可归因 |
-| **AI 协作** | 23 MCP 工具 · 外部 AI Agent 零改造接入 |
+| **AI 协作** | 21 MCP 工具 · 外部 AI Agent 零改造接入 |
 | **单机部署** | SQLite + 单进程 · 零外部依赖 · git clone 即跑 |
 
 ## NAV4 — 四菜单壳（v0.8.5 起，v0.8.6 AI Native 主干）
@@ -69,10 +69,10 @@ cd frontend && npm install && npm run dev   # http://localhost:8898
 ## 架构
 
 <p align="center">
-  <img src="./assets/readme/architecture.svg" width="100%" alt="NAV4 四菜单壳 + 三层架构: 浏览器 / AI Agent 在最上, FastAPI 单进程在中间 (88 routers / 138 services / 48 jobs / 19 collectors / 23 MCP 工具), SQLite + llm-wiki-2.0 md 真源在底层">
+  <img src="./assets/readme/architecture.svg" width="100%" alt="NAV4 四菜单壳 + 三层架构: 浏览器 / AI Agent 在最上, FastAPI 单进程在中间 (85 routers / 138 services / 48 jobs / 19 collectors / 21 MCP 工具), SQLite + llm-wiki-2.0 md 真源在底层">
 </p>
 
-## MCP Server — 23 个工具
+## MCP Server — 21 个工具
 
 > 16 读 + 7 写，外部 AI Agent 零改造接入（`/api/mcp` SSE 通道 + `python -m backend.mcp_stdio_main` stdio 通道双暴露）。
 
@@ -113,7 +113,7 @@ stdio 配置（粘到你的 AI Agent 配置）：
 | 采集器 | **19 个** BaseCollector | 7 大领域覆盖，stdin/stdout 标准化 |
 | 路由器 | **88 个** FastAPI include_router | core 白名单 + 扩展域按 feature_gates 条件注册（10 gate） |
 | 业务服务 | **138 个** services 包 | 含 ai_hub / kl_pipeline / dsh / wiki_fs / model_router / agent_bridge 等 |
-| MCP | fastapi-mcp | OpenAPI → MCP 自动转换 · 23 个工具 |
+| MCP | fastapi-mcp | OpenAPI → MCP 自动转换 · 21 个工具 |
 | 前端 | React 18 + Vite 5 + TypeScript | 230+ 组件 · 类型安全 · 热重载 |
 | 图表 | echarts + recharts | 看板风格 |
 | 加密 | Fernet (PBKDF2 派生) | COLD 库 envelope 加密（`scripts/cold_db_crypto.py`） |
@@ -198,7 +198,7 @@ A: 走前端 `/settings` 一键启停（gate `dsh=true`），
 
 新源 → 继承 `BaseCollector` + 测试
 新门禁 → 继承 `BaseGate` + 进 `pipeline.py`
-新 MCP tool → `mcp_types.py` 加 Pydantic + `mcp_config.py` 加 operation_id（当前 23 个工具: 16 读 + 7 写）
+新 MCP tool → `mcp_types.py` 加 Pydantic + `mcp_config.py` 加 operation_id（当前 21 个工具: 16 读 + 7 写）
 新前端能力 → 只能以四菜单区块进入，禁止新一级入口 / 新壳
 
 详细：[`AGENTS.md`](./AGENTS.md) · [`CLAUDE.md`](./CLAUDE.md) · [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) · [`docs/CHANGELOG.md`](./docs/CHANGELOG.md)
@@ -219,7 +219,7 @@ A: 走前端 `/settings` 一键启停（gate `dsh=true`），
 **SecNews** (codename `hotspot`) is a **single-user local workstation for AI + security practitioners**.
 The whole app is unified into the **NAV4 4-tab shell**:
 **Feed → Knowledge → Action → Settings**, with a persistent pipeline heartbeat bar.
-It exposes **23 MCP tools** (16 read + 7 write) to external AI Agents — Cursor, Claude Desktop, Trae, Claude Code — with zero modifications.
+It exposes **21 MCP tools** (16 read + 7 write) to external AI Agents — Cursor, Claude Desktop, Trae, Claude Code — with zero modifications.
 
 > One person · one machine · zero external services.
 

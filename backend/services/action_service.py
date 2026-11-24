@@ -20,7 +20,6 @@ from backend.exceptions import ConflictException, InvalidParamException, NotFoun
 from backend.logging_config import logger
 from backend.repository.action_repo import ActionRepository
 from backend.repository.judgment_repo import JudgmentRepository
-from backend.services.dsh_adapter import run_dsh_sync
 
 
 # ---------------------------------------------------------------------------
@@ -83,12 +82,12 @@ class ActionService:
         self, repo: ActionRepository | None = None,
         judgment_repo: JudgmentRepository | None = None,
         run_service: Any = None,  # RunService (经 run_orchestrator 桥接; 注入供单测)
-        *, dsh_caller: Callable[[str], str] | None = None,
+        *, ai_caller: Callable[[str], str] | None = None,
     ) -> None:
         self.repo = repo or ActionRepository()
         self.judgment_repo = judgment_repo or JudgmentRepository()
         self._run_service = run_service
-        self._dsh_caller = dsh_caller
+        self._ai_caller = ai_caller
 
     # ------------------------------------------------------------------
     # 校验
@@ -126,9 +125,9 @@ class ActionService:
             )
 
     # ------------------------------------------------------------------
-    # create_with_dsh (T12 SK-03 主路径)
+    # create_with_ai (T12 SK-03 主路径; dsh 退役后直调 ai_hub, 2026-11-21 A5)
     # ------------------------------------------------------------------
-    def create_with_dsh(
+    def create_with_ai(
         self,
         *,
         case_id: str,
@@ -140,7 +139,7 @@ class ActionService:
         evidence_materials: list[dict[str, Any]],
         submitted_by: str = "user",
     ) -> dict[str, Any]:
-        """通过 dsh (或 mock) 生成 inspection-materials plan, 落库成 planned action.
+        """通过 ai_hub (pi 主力) 生成 inspection-materials plan, 落库成 planned action.
 
         Returns
         -------
@@ -148,7 +147,7 @@ class ActionService:
         """
         # 1) 校验 judgment_id 已 published (contracts §10.1)
         self._require_published_judgment(judgment_id)
-        # 2) 调 dsh
+        # 2) 调 ai_hub
         from backend.services.ai_hub.prompts import (
             build_inspection_materials_prompt,
             parse_inspection_materials_response,
@@ -157,11 +156,11 @@ class ActionService:
             case_id=case_id, judgment_id=judgment_id, subject_name=subject_name,
             cve_id=cve_id, scope=scope, evidence_materials=evidence_materials,
         )
-        raw = self._call_dsh(prompt)
+        raw = self._call_ai(prompt)
         try:
             parsed = parse_inspection_materials_response(raw)
         except ValueError as e:
-            raise ActionValidationError(f"dsh response parse failed: {e}") from e
+            raise ActionValidationError(f"ai response parse failed: {e}") from e
         # 3) 校验
         self._validate_create_payload(
             case_id=case_id, judgment_id=judgment_id, title=title, plan=parsed["plan"],
@@ -177,26 +176,14 @@ class ActionService:
             unknowns=parsed["unknowns"], submitted_by=submitted_by,
         )
 
-    def _call_dsh(self, prompt: str) -> str:
-        """调 dsh (settings.kv 切换 mock/stdio/http). 失败兜底 ai_hub (显式).
+    def _call_ai(self, prompt: str) -> str:
+        """AI 生成 — ai_hub 确定性协调器 (pi 主力), sync 路径强制 event loop.
 
-        C06 R07 fix: ai_service.generate_text 是 async, sync ctx 必须 asyncio.run.
-        C06 D3: 真 vendor 不可用 → DSHVendorUnavailableError → 显式 fallback ai_hub.
+        dsh 退役 (2026-11-21 A5): 原 run_dsh_sync → ai_hub 兜底链收拢为直调
+        (原兜底分支即唯一生产路径); 注入 ``self._ai_caller`` 供单测。
         """
-        if self._dsh_caller is not None:
-            return self._dsh_caller(prompt)
-        from backend.services.dsh_adapter import DSHVendorUnavailableError
-        try:
-            return run_dsh_sync(
-                prompt, task="inspection_materials", timeout_s=30.0,
-                caller_service="action", dsh_caller=None,
-            )
-        except DSHVendorUnavailableError as e:
-            logger.warning(
-                "action._call_dsh D3 exit_criteria: 真 vendor 不可用, "
-                "fallback 到 ai_hub (确定性协调器); commit_sha=%s; err=%s",
-                e.commit_sha, e,
-            )
+        if self._ai_caller is not None:
+            return self._ai_caller(prompt)
         try:
             import asyncio
 
@@ -206,9 +193,7 @@ class ActionService:
                 task="inspection_materials", max_tokens=6000, temperature=0.2,
             ))
         except Exception as e2:
-            raise ActionValidationError(
-                f"dsh (D3 exit_criteria triggered) + ai_hub both failed: {e2}"
-            ) from e2
+            raise ActionValidationError(f"ai_hub generate failed: {e2}") from e2
 
     def _insert_planned(
         self, *, case_id: str, judgment_id: str, title: str, scope: str | None,

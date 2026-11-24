@@ -46,11 +46,11 @@ def test_seed_idempotent(temp_db):
     inserted_second = mcp_tool_registry_seed()
     # 第二次应返回 0 (无新增)
     assert inserted_second == 0
-    # 表中应有 23 个 tool (Phase 15 基础 9 + v0.5 §18 wiki_* 4 + wiki_write
-    # + Phase 5 kl/dsh 5 + v0.8.7 P3-B v1 执行域只读 4)
+    # 表中应有 21 个 tool (Phase 15 基础 9 + v0.5 §18 wiki_* 4 + wiki_write
+    # + Phase 5 kl 3 + v0.8.7 P3-B v1 执行域只读 4; dsh_* 2 随 A5 退役)
     conn = db.get_connection()
     rows = conn.execute("SELECT COUNT(*) AS n FROM mcp_tool_registry").fetchone()
-    assert int(rows["n"]) == 23
+    assert int(rows["n"]) == 21
 
 
 def test_mcp_status_endpoint(temp_db):
@@ -72,7 +72,7 @@ def test_mcp_status_endpoint(temp_db):
     assert "enabled" in data
     assert "transport" in data
     assert "tools_count" in data
-    assert data["tools_count"] == 23
+    assert data["tools_count"] == 21
 
 
 def test_mcp_tools_endpoint(temp_db):
@@ -92,12 +92,12 @@ def test_mcp_tools_endpoint(temp_db):
     assert res.status_code == 200
     data = res.json()
     tools = data.get("tools", [])
-    assert len(tools) == 23
+    assert len(tools) == 21
 
     categories = [t["category"] for t in tools]
     # v0.8.7 P3-B 新增 4 read (list_proposals/list_runs/list_artifacts/list_cases)
-    # 旧 12 read + 7 write = 19; 新 16 read + 7 write = 23
-    assert categories.count("read") == 16
+    # 旧 12 read + 7 write = 19; dsh_* 2 读随 A5 退役 → 14 read + 7 write = 21
+    assert categories.count("read") == 14
     assert categories.count("write") == 7
 
 

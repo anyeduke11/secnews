@@ -42,7 +42,7 @@ def _create_case_action_run_artifact_chain(tmp_path: Path) -> dict[str, str]:
     case = c_svc.create_case(title="C11", question="Q", goal="G", scope="S")
     case_id = case.id
 
-    # 直接 repo insert (避免 dsh 协议; 与 C08 _seed_published_judgment 一致)
+    # 直接 repo insert (避免 AI 生成; 与 C08 _seed_published_judgment 一致)
     from backend.services.judgment_service import _content_hash
     j_repo = JudgmentRepository()
     judgment_id = "J" * 26
@@ -59,11 +59,11 @@ def _create_case_action_run_artifact_chain(tmp_path: Path) -> dict[str, str]:
     j_svc = JudgmentService()
     j_svc.publish(judgment_id=judgment_id, expected_revision=1)
 
-    a_svc = ActionService(dsh_caller=lambda _p: '{"plan": "# p", "expected_artifacts": ["r"], "success_criteria": "y", "tool_versions": {}, "unknowns": []}')
+    a_svc = ActionService(ai_caller=lambda _p: '{"plan": "# p", "expected_artifacts": ["r"], "success_criteria": "y", "tool_versions": {}, "unknowns": []}')
     out: dict[str, str] = {"case_id": case_id, "judgment_id": judgment_id, "action_ids": [], "run_ids": [], "artifact_ids": []}
 
     for i in range(2):
-        a = a_svc.create_with_dsh(
+        a = a_svc.create_with_ai(
             case_id=case_id, judgment_id=judgment_id, title=f"a{i}", subject_name="X",
             cve_id="CVE-X", scope="y", evidence_materials=[],
         )["action"]
@@ -268,7 +268,7 @@ class TestR18OutboxPersistence:
         from backend.services.judgment_service import JudgmentService, _content_hash
         c_svc = CaseService()
         case = c_svc.create_case(title="C11-j", question="Q", goal="G", scope="S")
-        # 直接 repo insert (避免 dsh 协议; 与 C08 一致)
+        # 直接 repo insert (避免 AI 生成; 与 C08 一致)
         j_repo = JudgmentRepository()
         now = "2026-09-07T00:00:00+00:00"
         j_id = "J" * 26

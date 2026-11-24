@@ -5,7 +5,7 @@
 两层 _IncludedRouter 嵌套致路由 404 — 实测 2026-11-14); routers 97→98 / core_routers 65→66。
 
 路由:
-- POST /api/v1/actions/generate        dsh 调 inspection-materials (GenerateActionRequest)
+- POST /api/v1/actions/generate        AI 调 inspection-materials (GenerateActionRequest)
 - POST /api/v1/actions/{id}/finish     running → succeeded/failed (FinishActionRequest)
 
 守卫 (R-1 一致性): finish 须名下所有 run 已终态; finish(succeeded) 须 ≥1 succeeded run (RA-9)。
@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api/v1/actions", tags=["v1-actions"])
 
 
 class GenerateActionRequest(BaseModel):
-    """POST /api/v1/actions/generate — dsh 调 inspection-materials."""
+    """POST /api/v1/actions/generate — AI 调 inspection-materials (ai_hub)."""
 
     case_id: str = Field(min_length=1, max_length=26)
     judgment_id: str = Field(min_length=1, max_length=26)
@@ -51,10 +51,10 @@ class FinishActionRequest(BaseModel):
 
 @router.post("/generate", response_model=None)
 async def generate_action(req: GenerateActionRequest = Body(...)) -> dict[str, Any]:
-    """dsh 调 inspection-materials 落 planned action (vendor 不可用时降 ai_hub)."""
+    """AI 调 inspection-materials 落 planned action (ai_hub 确定性协调器)."""
     svc = ActionService()
     try:
-        result = svc.create_with_dsh(
+        result = svc.create_with_ai(
             case_id=req.case_id, judgment_id=req.judgment_id, title=req.title,
             subject_name=req.subject_name, cve_id=req.cve_id, scope=req.scope,
             evidence_materials=req.evidence_materials, submitted_by=req.submitted_by,

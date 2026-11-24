@@ -1,15 +1,14 @@
-"""Knowledge AI 块 — create 校验 + dsh 适配 + ai 深读/改写 (T13 SK-04 主路径).
+"""Knowledge AI 块 — create 校验 + AI 生成 + 深读/改写 (T13 SK-04 主路径).
 
-knowledge_service 拆分 (Batch 4 B) 的实现模块之一: import dsh_adapter 与
-ai_hub.prompts / ai_hub.service 的部分归属此处。以 mixin 形式并入
-KnowledgeService (knowledge_service.py facade), 公开 API 逐字不变。
+knowledge_service 拆分 (Batch 4 B) 的实现模块之一: ai_hub.prompts /
+ai_hub.service 的部分归属此处。以 mixin 形式并入 KnowledgeService
+(knowledge_service.py facade), 公开 API 逐字不变。
+dsh 适配段已随 2026-11-21 A5 裁决退役 (原 ai_hub 兜底分支即现实现)。
 """
 from __future__ import annotations
 
 from typing import Any
 
-from backend.logging_config import logger
-from backend.services.dsh_adapter import run_dsh_sync
 from backend.services.knowledge_common import (
     _BODY_MAX_BYTES,
     _TITLE_MAX_BYTES,
@@ -20,7 +19,7 @@ from backend.services.knowledge_common import (
 
 
 class KnowledgeAiMixin:
-    """create 校验 + dsh 调用 (mock/stdio/http 切换) + ai_hub 显式降级."""
+    """create 校验 + AI 生成 (ai_hub 确定性协调器, pi 主力)."""
 
     # ------------------------------------------------------------------
     # 校验
@@ -66,7 +65,7 @@ class KnowledgeAiMixin:
                 )
 
     # ------------------------------------------------------------------
-    # AI 生成 + 解析 (create_with_dsh 的 ai 深读/改写段)
+    # AI 生成 + 解析 (create_with_ai 的深读/改写段)
     # ------------------------------------------------------------------
     def _generate_parsed_draft(
         self,
@@ -79,7 +78,7 @@ class KnowledgeAiMixin:
         kind: str,
         evidence_materials: list[dict[str, Any]],
     ) -> dict[str, Any]:
-        """build_knowledge_prompt → _call_dsh → parse_knowledge_publish_response."""
+        """build_knowledge_prompt → _call_ai → parse_knowledge_publish_response."""
         from backend.services.ai_hub.prompts import (
             build_knowledge_prompt,
             parse_knowledge_publish_response,
@@ -89,35 +88,24 @@ class KnowledgeAiMixin:
             subject_name=subject_name, cve_id=cve_id, kind=kind,
             evidence_materials=evidence_materials,
         )
-        raw = self._call_dsh(prompt)
+        raw = self._call_ai(prompt)
         try:
             parsed = parse_knowledge_publish_response(raw)
         except ValueError as e:
-            raise KnowledgeValidationError(f"dsh response parse failed: {e}") from e
+            raise KnowledgeValidationError(f"ai response parse failed: {e}") from e
         return parsed
 
     # ------------------------------------------------------------------
-    # dsh 适配
+    # AI 适配
     # ------------------------------------------------------------------
-    def _call_dsh(self, prompt: str) -> str:
-        """调 dsh (settings.kv 切换 mock/stdio/http). 失败兜底 ai_hub (显式).
+    def _call_ai(self, prompt: str) -> str:
+        """AI 生成 — ai_hub 确定性协调器 (pi 主力), sync 路径强制 event loop.
 
-        C06 R07 fix + D3 节点降级: 同 judgment/action.
+        dsh 退役 (2026-11-21 A5): 原 run_dsh_sync → ai_hub 兜底链收拢为直调;
+        注入 ``self._ai_caller`` 供单测 (语义同 judgment/action).
         """
-        if self._dsh_caller is not None:
-            return self._dsh_caller(prompt)
-        from backend.services.dsh_adapter import DSHVendorUnavailableError
-        try:
-            return run_dsh_sync(
-                prompt, task="knowledge_publish", timeout_s=30.0,
-                caller_service="knowledge", dsh_caller=None,
-            )
-        except DSHVendorUnavailableError as e:
-            logger.warning(
-                "knowledge._call_dsh D3 exit_criteria: 真 vendor 不可用, "
-                "fallback 到 ai_hub (确定性协调器); commit_sha=%s; err=%s",
-                e.commit_sha, e,
-            )
+        if self._ai_caller is not None:
+            return self._ai_caller(prompt)
         try:
             import asyncio
 
@@ -127,6 +115,4 @@ class KnowledgeAiMixin:
                 task="knowledge_publish", max_tokens=8000, temperature=0.2,
             ))
         except Exception as e2:
-            raise KnowledgeValidationError(
-                f"dsh (D3 exit_criteria triggered) + ai_hub both failed: {e2}"
-            ) from e2
+            raise KnowledgeValidationError(f"ai_hub generate failed: {e2}") from e2

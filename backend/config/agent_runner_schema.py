@@ -1,9 +1,9 @@
 """外部 CLI runner 注册表 schema + 路由 (v0.5 §19.3 T15b).
 
-dsh (DeepSeek Harness) agent 网关的前置: ``config/agents.yaml`` 是
+agent 网关的前置: ``config/agents.yaml`` 是
 runner 元数据唯一事实源, 本模块提供加载/校验/路由三个纯函数。
-agent_bridge.py (M4 Task16, dsh ACP 子进程管理器) 落地后复用
-``route()`` 做 task → agent 决策; dsh 侧读同一 YAML spawn 进程。
+agent_bridge.py (M4 Task16, pi ACP 子进程管理器) 落地后复用
+``route()`` 做 task → agent 决策; agent 侧读同一 YAML spawn 进程。
 
 路由策略 (§19.2):
 - 对话/提炼/分类 → builtin DeepSeek (默认)

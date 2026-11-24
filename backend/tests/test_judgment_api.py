@@ -12,13 +12,13 @@ from backend.repository.db import get_connection
 
 @pytest.fixture()
 def client(temp_db, monkeypatch):
-    """FastAPI TestClient + 注入 dsh_caller fake (无网络, 无 LLM)."""
+    """FastAPI TestClient + 注入 ai_caller fake (无网络, 无 LLM)."""
     from fastapi import FastAPI
     app = FastAPI()
     app.include_router(judgment_router)
 
-    def fake_dsh(prompt: str) -> str:
-        # 找 evidence_materials 的 hash 用于 dsh response
+    def fake_ai(prompt: str) -> str:
+        # 找 evidence_materials 的 hash 用于 AI response
         return json.dumps({
             "claim_type": "finding", "claim": "## X",
             "conditions": "Y", "confidence": "high",
@@ -28,8 +28,8 @@ def client(temp_db, monkeypatch):
             "counter_evidence_refs": [], "unknowns": ["api test"],
         })
     monkeypatch.setattr(
-        "backend.services.judgment_service.JudgmentService._call_dsh",
-        lambda self, prompt: fake_dsh(prompt),
+        "backend.services.judgment_service.JudgmentService._call_ai",
+        lambda self, prompt: fake_ai(prompt),
     )
     return TestClient(app)
 
@@ -46,10 +46,10 @@ def _seed_material(material_id: str = "MAT-API", content_hash: str = "a" * 64) -
 
 
 def _seed_draft(case_id: str, cve_id: str = "CVE-2026-0001") -> dict:
-    """v0.8.6 P1-1 收编后 generate 端点已 410 — 造数直调 service (夹具已桩 _call_dsh)。"""
+    """v0.8.6 P1-1 收编后 generate 端点已 410 — 造数直调 service (夹具已桩 _call_ai)。"""
     from backend.services.judgment_service import JudgmentService
 
-    result = JudgmentService().create_with_dsh(
+    result = JudgmentService().create_with_ai(
         case_id=case_id, cve_id=cve_id, subject_name="某网关",
         evidence_materials=[{"id": "MAT-API", "content_hash": "a" * 64}],
     )

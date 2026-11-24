@@ -32,8 +32,8 @@ def _seed_published_judgment(judgment_id: str = "J" * 26) -> None:
 def _seed_action_run() -> tuple[str, str]:
     """建 published judgment + action(planned) + run(succeeded); 返 (action_id, run_id)."""
     _seed_published_judgment()
-    a_svc = ActionService(dsh_caller=lambda _p: '{"plan": "# p", "expected_artifacts": ["r"], "success_criteria": "y", "tool_versions": {}, "unknowns": []}')
-    a = a_svc.create_with_dsh(
+    a_svc = ActionService(ai_caller=lambda _p: '{"plan": "# p", "expected_artifacts": ["r"], "success_criteria": "y", "tool_versions": {}, "unknowns": []}')
+    a = a_svc.create_with_ai(
         case_id="C" * 26, judgment_id="J" * 26, title="t", subject_name="X",
         cve_id="CVE-X", scope="y", evidence_materials=[],
     )["action"]

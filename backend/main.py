@@ -171,17 +171,6 @@ async def _run_startup(app: FastAPI) -> None:
     except Exception as e:
         log.warning(f"outbox dispatcher start failed (ignored): {e}")
 
-    # v0.6.3: dsh 内置受管服务 — autostart=true 且已配置启动命令时自动拉起。
-    # gate 关闭 (is_extension_enabled("dsh")=false) 时跳过; 失败不阻塞启动
-    # (认知层缺失时业务走 LLM fallback)。
-    try:
-        from backend.extensions import is_extension_enabled
-        if is_extension_enabled("dsh"):
-            from backend.services.dsh.supervisor import autostart_if_configured
-            autostart_if_configured()
-    except Exception as e:
-        log.warning(f"dsh autostart hook failed (ignored): {e}")
-
     # P1: 默认启用 knowledge watchdog — 文件↔DB 双向同步。
     # 此前仅手动 POST /api/obsidian/watchdog/start 才启动, 默认部署下
     # knowledge/*.md 变更不会自动回灌 SQLite。config.knowledge_watchdog_
@@ -317,12 +306,6 @@ async def _run_shutdown_chain(app: FastAPI) -> None:
             app.state.scheduler.stop(wait=False)
     except Exception as e:
         log.warning(f"scheduler.stop error: {e}")
-    # v0.8.1 Day 0: dsh 受管子进程随主进程退出, 防孤儿 (autostart 拉起的才管)。
-    try:
-        from backend.services.dsh.supervisor import stop_dsh
-        stop_dsh()
-    except Exception as e:
-        log.warning(f"dsh stop error (ignored): {e}")
     # C11 R18: outbox dispatcher 停机
     try:
         from backend.services.outbox_dispatcher import get_dispatcher
@@ -372,7 +355,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         await _run_startup(app)
     except BaseException:
-        # uvicorn 此路不走 shutdown 半程 → 残留 (dsh 子进程/watchdog/未折叠
+        # uvicorn 此路不走 shutdown 半程 → 残留 (子进程/watchdog/未折叠
         # WAL/已 start 的调度器) 原靠进程退出 + 下次启动收割兜底; 这里驱动
         # 同款关闭链 (幂等), 让"启动失败也体面"。原异常必须传播
         # (STARTUP_FAILURE / run.py traceback / rc=1 语义不变, fail-loud)。

@@ -7,8 +7,8 @@
   4. unknown 必须显示: evidence_refs 空 → unknowns 必填 (baseline §5 硬约束)
   5. publish 守卫: 5 失败场景全覆盖 (缺版本 / 证据冲突 / 公告撤回 / 无支持 claim / 人工并发修订)
 
-dsh 调用: 走 dsh task_router (settings.kv `dsh.bridge_mode`); 真 dsh 失败自动回退 mock
-(T10 live_bridge 已通), SK-02 主路径不卡 dsh 协议. 真 ai_hub 实际生成 (T10 generate_text).
+AI 生成: SK-02 主路径经 ai_hub 确定性协调器 (pi 主力 provider); dsh 降级链
+已于 2026-11-21 随 A5 裁决退役 (原兜底分支即现实现, 见 _call_ai).
 """
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ from backend.services.ai_hub.prompts import (
     build_cve_impact_brief_prompt,
     parse_cve_impact_brief_response,
 )
-from backend.services.dsh_adapter import run_dsh_sync
 
 
 # ---------------------------------------------------------------------------
@@ -100,15 +99,15 @@ def _material_hash_lookup(material_ids: list[str]) -> dict[str, str]:
 # JudgmentService
 # ---------------------------------------------------------------------------
 class JudgmentService:
-    """判断服务 — 校验链 + 状态机 + dsh 调用 + publish 守卫."""
+    """判断服务 — 校验链 + 状态机 + AI 生成 + publish 守卫."""
 
     def __init__(
         self, repo: JudgmentRepository | None = None,
-        *, dsh_caller: Callable[[str], str] | None = None,
+        *, ai_caller: Callable[[str], str] | None = None,
     ) -> None:
         self.repo = repo or JudgmentRepository()
-        # dsh_caller: 可注入 (test 用); 默认 None 走 _call_dsh 默认实现
-        self._dsh_caller = dsh_caller
+        # ai_caller: 可注入 (test 用); 默认 None 走 _call_ai 默认实现 (ai_hub)
+        self._ai_caller = ai_caller
 
     # ------------------------------------------------------------------
     # 校验
@@ -178,9 +177,9 @@ class JudgmentService:
                 )
 
     # ------------------------------------------------------------------
-    # create_with_dsh (T11 SK-02 主路径)
+    # create_with_ai (T11 SK-02 主路径; dsh 退役后直调 ai_hub, 2026-11-21 A5)
     # ------------------------------------------------------------------
-    def create_with_dsh(
+    def create_with_ai(
         self,
         *,
         case_id: str,
@@ -190,7 +189,7 @@ class JudgmentService:
         submitted_by: str = "user",
         case_revision: int | None = None,
     ) -> dict[str, Any]:
-        """通过 dsh (或 mock) 生成 cve-impact-brief, 落库成 draft judgment.
+        """通过 ai_hub (pi 主力) 生成 cve-impact-brief, 落库成 draft judgment.
 
         Returns
         -------
@@ -198,21 +197,21 @@ class JudgmentService:
 
         失败模式
         --------
-        - dsh 调用失败 (网络/超时/mock 异常) → 抛 JudgmentValidationError
+        - AI 调用失败 (网络/超时) → 抛 JudgmentValidationError
         - 解析响应失败 → 抛 JudgmentValidationError (含原始 raw 摘要)
         - 校验链失败 → 抛 JudgmentValidationError
-        - 提交键已存在 (同 case + claim_type + dsh 响应 hash) → 返 idempotent_replay=True
+        - 提交键已存在 (同 case + claim_type + 响应 hash) → 返 idempotent_replay=True
         """
-        # 1) 构造 prompt + 调 dsh
+        # 1) 构造 prompt + 调 ai_hub
         prompt = build_cve_impact_brief_prompt(
             cve_id=cve_id, subject_name=subject_name, evidence_materials=evidence_materials,
         )
-        raw = self._call_dsh(prompt)
+        raw = self._call_ai(prompt)
         # 2) 解析
         try:
             parsed = parse_cve_impact_brief_response(raw)
         except ValueError as e:
-            raise JudgmentValidationError(f"dsh response parse failed: {e}") from e
+            raise JudgmentValidationError(f"ai response parse failed: {e}") from e
         # 3) 校验
         try:
             self._validate_payload(
@@ -237,40 +236,20 @@ class JudgmentService:
             case_id=case_id, parsed=parsed, submitted_by=submitted_by,
         )
 
-    def _call_dsh(self, prompt: str) -> str:
-        """调 dsh (settings.kv 切换 mock/stdio/http). 失败兜底 ai_hub (显式).
+    def _call_ai(self, prompt: str) -> str:
+        """AI 生成 — ai_hub 确定性协调器 (pi 主力 provider), sync 路径强制 event loop.
 
-        C06 R07 fix: 真 vendor / mock 都返**字符串**, 不返 coroutine.
-        sync 路径必须 ``asyncio.run`` 强制 event loop — 否则 ``ai_service.generate_text``
-        (async) 不 await, 返回的是 coroutine 对象, 旧实现隐藏此 bug, C06 反例测试固化.
-        C06 D3: 真 vendor 启动不可执行 → ``DSHVendorUnavailableError`` 上抛;
-        业务层 (本方法) 捕获后显式 fallback 到 ai_hub 确定性协调器, 写
-        ``dsh.adapter.exit_criteria_triggered`` audit, **不静默**.
+        dsh 退役 (2026-11-21 A5): 原 run_dsh_sync → DSHVendorUnavailableError →
+        ai_hub 兜底链收拢为直调 ai_hub (原兜底分支即唯一生产路径)。
 
-        调用顺序:
-          1. 注入 ``self._dsh_caller`` (单测) → 直返注入结果;
-          2. 走 ``run_dsh_sync`` → 真 vendor 探测失败 → DSHVendorUnavailableError;
-          3. 捕获 DSHVendorUnavailableError → 走 ai_hub.generate_text (确定性协调器);
-          4. ai_hub 也失败 → 上抛 JudgmentValidationError.
+        C06 R07 fix 语义保留: sync 路径必须 ``asyncio.run`` 强制 event loop —
+        否则 ``ai_service.generate_text`` (async) 不 await, 返回 coroutine 对象
+        (反例测试固化的旧 bug 形态)。注入 ``self._ai_caller`` 供单测。
         """
         # 1) 测试注入 (单测反例测试)
-        if self._dsh_caller is not None:
-            return self._dsh_caller(prompt)
-        # 2) 生产路径: 真 vendor 优先 (D3 触发时显式抛 DSHVendorUnavailableError)
-        from backend.services.dsh_adapter import DSHVendorUnavailableError
-        try:
-            return run_dsh_sync(
-                prompt, task="cve_impact_brief", timeout_s=30.0,
-                caller_service="judgment", dsh_caller=None,
-            )
-        except DSHVendorUnavailableError as e:
-            # D3 节点触发: 真 vendor 不可用 → 显式 fallback ai_hub
-            logger.warning(
-                "judgment._call_dsh D3 exit_criteria: 真 vendor 不可用, "
-                "fallback 到 ai_hub (确定性协调器); commit_sha=%s; err=%s",
-                e.commit_sha, e,
-            )
-        # 3) ai_hub 确定性协调器 (C06 D3 降级目标); sync→async 必须 asyncio.run
+        if self._ai_caller is not None:
+            return self._ai_caller(prompt)
+        # 2) 生产路径: ai_hub (sync→async 必须 asyncio.run)
         try:
             import asyncio
 
@@ -282,9 +261,7 @@ class JudgmentService:
                 temperature=0.2,
             ))
         except Exception as e2:
-            raise JudgmentValidationError(
-                f"dsh (D3 exit_criteria triggered) + ai_hub both failed: {e2}"
-            ) from e2
+            raise JudgmentValidationError(f"ai_hub generate failed: {e2}") from e2
 
     def _insert_draft(
         self, *, case_id: str, parsed: dict[str, Any], submitted_by: str,

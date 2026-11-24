@@ -98,10 +98,10 @@ class ActionStatus(str, Enum):
 
 
 class RunProtocol(str, Enum):
-    dsh = "dsh"
+    dsh = "dsh"  # legacy 值 (v0.8.10 P0-a 退役封新建, 历史行保留可读)
     pi = "pi"
     direct = "direct"
-    mock = "mock"
+    mock = "mock"  # legacy 值 (v1.0 C07 R05 移除)
 
 
 class RunTriggerSource(str, Enum):

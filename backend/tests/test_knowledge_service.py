@@ -14,7 +14,7 @@ from backend.services.knowledge_service import (
 )
 
 
-def _dsh_response() -> str:
+def _ai_response() -> str:
     return json.dumps({
         "title": "FastGate 7.2.0 升级 playbook",
         "body": (
@@ -40,11 +40,11 @@ def _seed_material(material_id: str = "MAT-K1", content_hash: str = "k" * 64) ->
 
 
 def _parsed() -> dict:
-    return json.loads(_dsh_response())
+    return json.loads(_ai_response())
 
 
 def _make_draft() -> str:
-    """状态机/复用/复查夹具 — P2-4 收编后 create_with_dsh 不再直写,
+    """状态机/复用/复查夹具 — P2-4 收编后 create_with_ai 不再直写,
     本夹具改走 _insert_draft 直种 (与 SK-04 触发路径解耦)。"""
     _seed_material()
     # 同步 seed v1_actions + v1_judgments + v1_cases (refs 需 INNER JOIN 命中)
@@ -123,10 +123,10 @@ def test_evidence_material_not_found_raises(temp_db) -> None:
 
 
 # ---------------------------------------------------------------------------
-# create_with_dsh (1 测试) — P2-4 收编: 提案化而非直写
+# create_with_ai (1 测试) — P2-4 收编: 提案化而非直写
 # ---------------------------------------------------------------------------
-def test_create_with_dsh_creates_proposal_not_knowledge(temp_db) -> None:
-    """P2-4 (SK-04 收编): 触发路径 dsh 生成 + 校验后落 copilot_draft('report')
+def test_create_with_ai_creates_proposal_not_knowledge(temp_db) -> None:
+    """P2-4 (SK-04 收编): 触发路径 AI 生成 + 校验后落 copilot_draft('report')
     提案 (人审后生效), **不再直写 knowledge draft** — 判定 generate 同模式。"""
     _seed_material()
     conn = get_connection()
@@ -142,8 +142,8 @@ def test_create_with_dsh_creates_proposal_not_knowledge(temp_db) -> None:
         ("C" * 26,),
     )
     conn.commit()
-    svc = KnowledgeService(dsh_caller=lambda _p: _dsh_response())
-    out = svc.create_with_dsh(
+    svc = KnowledgeService(ai_caller=lambda _p: _ai_response())
+    out = svc.create_with_ai(
         case_id="C" * 26, judgment_id="J" * 26, action_id="A" * 26,
         subject_name="网关", cve_id="CVE-2026-31337", kind="playbook",
         evidence_materials=[],

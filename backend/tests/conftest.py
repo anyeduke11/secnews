@@ -173,18 +173,15 @@ if _ISOLATION_GUARDED and os.environ.get("HOTSPOT_TEST_ISO_HOOKED") != "1":
 _ENV_SNAPSHOT = {k: v for k, v in os.environ.items() if k.startswith("HOTSPOT_")}
 
 # ---------------------------------------------------------------------------
-# 注册期 gate 快照 (根治 test_dsh_api 404, 2026-08-30)
-# register_routers(app) 在 backend.main **import 时** (即 pytest collection
-# 阶段) 读一次 feature gate; autouse fixture 运行晚于 collection, 无力回天。
-# P1-2 把 TOML dsh 翻成 false 后, dsh 路由在测试进程里从未注册过 —
-# test_dsh_api 4 用例 404 (S4 批次的"全量通过"声明未覆盖此点)。
+# 注册期 gate 快照 (register_routers 在 backend.main **import 时** 读 gate;
+# autouse fixture 运行晚于 collection, 无力回天)。
 # 这里在 backend.main 被 import 前铺好"测试全开" env, 与下方 autouse
 # fixture 语义一致 (setdefault 尊重外部显式覆盖, 如 CI core-only job)。
+# dsh 键已随 2026-11-21 A5 退役移除 (存量键会被 reset_gates 忽略)。
 # ---------------------------------------------------------------------------
 os.environ.setdefault(
     "HOTSPOT_FEATURE_GATES",
-    '{"extensions": {"mcp": true, "tech_stack": true, "security_graph": true, '
-    '"dsh": true}}',
+    '{"extensions": {"mcp": true, "tech_stack": true, "security_graph": true}}',
 )
 
 # v0.8.1 Day 0: graceful drain 默认 0s — 否则每个 TestClient lifespan 关闭
@@ -344,7 +341,7 @@ def _feature_gates_all_on_for_tests() -> None:
     from backend.extensions import reset_gates
 
     prev = os.environ.get("HOTSPOT_FEATURE_GATES")
-    # v0.6.3: 补 dsh — 动态 gate 读数 (per-request) 与注册期快照保持一致
+    # 动态 gate 读数 (per-request) 与注册期快照保持一致 (dsh 键随 A5 退役移除)
     # 2026-09-27 pi 主力化 (DEV-0234): 管线 LLM 三 gate 显式 false — 开闸是
     # 生产配置决策 (TOML), 不属于测试默认态; 否则测试机 pi 真通道可达时,
     # filter_items/t1 的 neutral 路径会打真 LLM (慢 + 不确定 + 隐式付费)。
@@ -352,7 +349,7 @@ def _feature_gates_all_on_for_tests() -> None:
     # setenv 显式开 (fixture 先跑, 测试体后跑, 覆盖生效)。
     os.environ["HOTSPOT_FEATURE_GATES"] = (
         '{"extensions": {"mcp": true, '
-        '"tech_stack": true, "security_graph": true, "dsh": true, '
+        '"tech_stack": true, "security_graph": true, '
         '"semantic_filter": false, "ai_classify": false, "pipeline_ner": false}}'
     )
     reset_gates()

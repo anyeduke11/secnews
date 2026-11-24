@@ -231,7 +231,7 @@ def record_audit(actor: str, action: str, *, target: str | None = None,
     """INSERT audit_log (批次②启用 LLM config 写入审计时调用)。
 
     actor 约定: web | system | agent:<name>
-    action 约定: llm_config.update | dsh.start | dsh.stop | secrets.reveal ...
+    action 约定: llm_config.update | engine.start | engine.stop | secrets.reveal ...
     """
     try:
         if not trace_id:

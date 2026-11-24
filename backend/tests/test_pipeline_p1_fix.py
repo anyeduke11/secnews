@@ -305,20 +305,6 @@ def _patch_db(db_path: Path):
 class TestP18SessionContextManager:
     """P1.8: DSHClient 是 context manager; OAuth 路径使用 httpx.Client."""
 
-    def test_dsh_client_is_context_manager(self):
-        from backend.services.dsh.bridge import DSHClient
-
-        # 上下文协议齐备
-        assert hasattr(DSHClient, "__enter__")
-        assert hasattr(DSHClient, "__exit__")
-        assert hasattr(DSHClient, "close")
-
-        # 实际使用: with 块能进入退出且 close() 被调
-        with DSHClient(endpoint="http://127.0.0.1:1") as client:
-            assert client is not None
-            assert hasattr(client, "_client")
-            inner = client._client
-        assert inner.is_closed is True
 
     def test_oauth_exchange_code_uses_httpx_client_context(self):
         """CloudBaseOAuthProvider.exchange_code 源码层使用 ``with httpx.Client``

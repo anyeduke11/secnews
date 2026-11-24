@@ -217,7 +217,7 @@ def test_action_run_cycle_does_not_reappear() -> None:
 def test_run_ledger_does_not_import_knowledge_facade() -> None:
     """C6-2 引入环的定向哨兵 — run_ledger 不得引 knowledge_service facade.
 
-    WHY: knowledge_service.create_with_dsh 反向依赖 run_ledger_service
+    WHY: knowledge_service.create_with_ai 反向依赖 run_ledger_service
     (起草提案)。C6-2 知识回流若在 run_ledger_service 里引 facade, 两者互指即
     成环 (test_services_dependency_graph_has_no_cycles_beyond_whitelist 会
     报出)。正解 = 引 mixin 模块 knowledge_evidence_bridge 的 module 级入口

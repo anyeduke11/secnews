@@ -3,7 +3,7 @@
 P0-E 证据收据死信:
   1. judgment / action / knowledge 三类 receipt commit 链路 (原白名单外
      → commit 恒抛 ValueError → 被调用方吞成 warning → 永远 pending)
-  2. judgment_service.create_with_dsh 全链路 receipt 真实 committed
+  2. judgment_service.create_with_ai 全链路 receipt 真实 committed
      (含 insert → intent 顺序对齐)
   3. receipt-only 类型实体行缺失 → commit fail-fast (防外键悬空)
   4. 超时 pending intent 经 maintenance 小时级钩子 (observability_ttl_job)
@@ -102,7 +102,7 @@ def test_commit_receipt_only_type_missing_entity_row_raises(temp_db) -> None:
 # ---------------------------------------------------------------------------
 # 2. judgment_service 全链路
 # ---------------------------------------------------------------------------
-def _fake_dsh_response(material_id: str, content_hash: str) -> str:
+def _fake_ai_response(material_id: str, content_hash: str) -> str:
     return json.dumps({
         "claim_type": "finding",
         "claim": "## 影响\n该漏洞影响核心系统",
@@ -134,10 +134,10 @@ def test_judgment_service_create_commits_receipt(temp_db) -> None:
     ).fetchone()[0]
 
     def caller(_prompt: str) -> str:
-        return _fake_dsh_response("MAT-P0E", mat_hash)
+        return _fake_ai_response("MAT-P0E", mat_hash)
 
-    svc = JudgmentService(dsh_caller=caller)
-    out = svc.create_with_dsh(
+    svc = JudgmentService(ai_caller=caller)
+    out = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-9999", subject_name="X",
         evidence_materials=[{"id": "MAT-P0E", "title": "X", "content_hash": mat_hash}],
     )

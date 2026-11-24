@@ -6,7 +6,7 @@
 实现按 import 边界拆到 5 个 mixin 模块 + 1 个共享底座:
 
   knowledge_common.py           — 错误类型 + 状态机常量 + 纯函数 helpers
-  knowledge_ai.py               — create 校验 + dsh 适配 + ai 深读/改写 (ai_hub)
+  knowledge_ai.py               — create 校验 + AI 生成 + 深读/改写 (ai_hub)
   knowledge_evidence_bridge.py  — draft 落库 + V1EvidenceService 追踪 + v1_outbox 事件
   knowledge_legacy_bridge.py    — C13 legacy promote (legacy_migrate_v1 桥)
   knowledge_lifecycle.py        — publish / deprecate / retract / revive 状态机
@@ -68,17 +68,18 @@ class KnowledgeService(
         repo: KnowledgeRepository | None = None,
         revision_repo: KnowledgeRevisionRepository | None = None,
         ref_repo: KnowledgeRefRepository | None = None,
-        *, dsh_caller: Callable[[str], str] | None = None,
+        *, ai_caller: Callable[[str], str] | None = None,
     ) -> None:
         self.repo = repo or KnowledgeRepository()
         self.revision_repo = revision_repo or KnowledgeRevisionRepository()
         self.ref_repo = ref_repo or KnowledgeRefRepository()
-        self._dsh_caller = dsh_caller
+        self._ai_caller = ai_caller
 
     # ------------------------------------------------------------------
-    # create_with_dsh (T13 SK-04 主路径) — 编排: AI 生成 → 校验 → 提案
+    # create_with_ai (T13 SK-04 主路径) — 编排: AI 生成 → 校验 → 提案
+    # (dsh 退役 2026-11-21 A5: 原 create_with_dsh 更名, 链路不变)
     # ------------------------------------------------------------------
-    def create_with_dsh(
+    def create_with_ai(
         self,
         *,
         case_id: str,
@@ -90,9 +91,9 @@ class KnowledgeService(
         evidence_materials: list[dict[str, Any]],
         submitted_by: str = "user",
     ) -> dict[str, Any]:
-        """通过 dsh (或 mock) 生成 knowledge 经验, **落 copilot 提案** (P2-4 收编).
+        """通过 ai_hub (pi 主力) 生成 knowledge 经验, **落 copilot 提案** (P2-4 收编).
 
-        v0.8.6 P2-4: SK-04 触发路径不再直写 knowledge draft — dsh 生成 +
+        v0.8.6 P2-4: SK-04 触发路径不再直写 knowledge draft — AI 生成 +
         校验链保留, 产物经 ``RunLedgerService.copilot_draft(kind='report')``
         落 STANDARD 提案 (人审后生效, 判定 generate 同模式);
         直写通道 :meth:`_insert_draft` 仅供状态机测试/内部使用。

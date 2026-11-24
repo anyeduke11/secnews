@@ -19,7 +19,7 @@ from backend.api import register_routers
 ALL_OFF = {
     "mcp": False,
     "tech_stack": False, "security_graph": False,
-    "secnews": False, "dsh": False,
+    "secnews": False,
     "info_filter": False, "interest_engine": False,
     "semantic_filter": False, "ai_classify": False, "pipeline_ner": False,
 }
@@ -28,6 +28,7 @@ ALL_ON = dict.fromkeys(ALL_OFF, True)
 # 代表性子路径 (从 ALL_OFF 构建中实测存在)
 CORE_PATHS = [
     "/api/health",
+    "/api/agents/available",
     "/api/knowledge/items",
     "/api/search",
     "/api/hotspots",
@@ -60,11 +61,6 @@ EXTENSION_PATHS = {
     "secnews": [
         "/api/kl/pipeline/stats",
         "/api/feedback/profile",
-    ],
-    "dsh": [
-        "/api/dsh/health",
-        "/api/dsh/control/status",
-        "/api/agents/available",
     ],
     # codegarden / codegarden_phase2b / sync 域已随四域清理整体删除 (2026-11-19)
     # crm 域已随 migration 116 整体删除, 不再列入扩展矩阵
@@ -225,10 +221,9 @@ class TestFeaturesEndpoint:
         with TestClient(app) as client:
             data = client.get("/api/settings/features").json()
         assert data["mcp"] is True
-        # 存量 bug 修复: EXTENSION_ROUTERS 此前缺 dsh 键 → enabled_extensions
-        # 漏报 dsh, 该断言把错误输出固化。现在补齐后应含 dsh。
+        # dsh 键已随 v0.8.10 P0-a (A5) 退役, 不再出现在 enabled_extensions
         assert data["enabled_extensions"] == [
-            "mcp", "tech_stack", "secnews", "dsh", "info_filter",
+            "mcp", "tech_stack", "secnews", "info_filter",
             "interest_engine",
         ]
 

@@ -15,10 +15,10 @@ from backend.services.judgment_service import (
 
 
 # ---------------------------------------------------------------------------
-# fake dsh 工具
+# fake AI 工具
 # ---------------------------------------------------------------------------
-def _fake_dsh_factory(responses: list[str]):
-    """返一个 dsh_caller, 每次调返 list 中下一条 (循环)."""
+def _fake_ai_factory(responses: list[str]):
+    """返一个 ai_caller, 每次调返 list 中下一条 (循环)."""
     it = iter(responses)
 
     def caller(_prompt: str) -> str:
@@ -45,7 +45,7 @@ def _seed_material(material_id: str, content_hash: str = "h" * 64) -> None:
     conn.commit()
 
 
-def _dsh_response(*, material_id: str, content_hash: str, unknowns: list[str] | None = None) -> str:
+def _ai_response(*, material_id: str, content_hash: str, unknowns: list[str] | None = None) -> str:
     return json.dumps({
         "claim_type": "finding",
         "claim": "## 影响\n该漏洞影响核心系统",
@@ -132,15 +132,15 @@ def test_evidence_material_not_found_raises(temp_db) -> None:
 
 
 # ---------------------------------------------------------------------------
-# create_with_dsh (4 测试)
+# create_with_ai (4 测试)
 # ---------------------------------------------------------------------------
-def test_create_with_dsh_draft_inserts(temp_db) -> None:
-    """dsh mock 返合法 JSON + material 已 seed → 落 draft, status=draft, revision=1."""
+def test_create_with_ai_draft_inserts(temp_db) -> None:
+    """AI mock 返合法 JSON + material 已 seed → 落 draft, status=draft, revision=1."""
     _seed_material("MAT-D1", content_hash="d" * 64)
-    svc = JudgmentService(dsh_caller=_fake_dsh_factory([
-        _dsh_response(material_id="MAT-D1", content_hash="d" * 64, unknowns=["待评估"]),
+    svc = JudgmentService(ai_caller=_fake_ai_factory([
+        _ai_response(material_id="MAT-D1", content_hash="d" * 64, unknowns=["待评估"]),
     ]))
-    out = svc.create_with_dsh(
+    out = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0001",
         subject_name="某网关", evidence_materials=[{"id": "MAT-D1", "title": "X", "content_hash": "d" * 64}],
     )
@@ -152,19 +152,19 @@ def test_create_with_dsh_draft_inserts(temp_db) -> None:
     assert out["judgment"]["id"].isalnum() and len(out["judgment"]["id"]) == 26
 
 
-def test_create_with_dsh_dsh_parse_failure_raises(temp_db) -> None:
-    """dsh 返非 JSON → JudgmentValidationError."""
-    svc = JudgmentService(dsh_caller=_fake_dsh_factory(["not json at all"]))
+def test_create_with_ai_dsh_parse_failure_raises(temp_db) -> None:
+    """AI 返非 JSON → JudgmentValidationError."""
+    svc = JudgmentService(ai_caller=_fake_ai_factory(["not json at all"]))
     with pytest.raises(JudgmentValidationError, match="parse failed"):
-        svc.create_with_dsh(
+        svc.create_with_ai(
             case_id="C" * 26, cve_id="CVE-2026-0002",
             subject_name="X", evidence_materials=[],
         )
 
 
-def test_create_with_dsh_no_materials_uses_unknowns(temp_db) -> None:
+def test_create_with_ai_no_materials_uses_unknowns(temp_db) -> None:
     """缺 evidence 场景: unknowns 必填; 校验链通过 (validate_payload 校验必填段)."""
-    # 用 _validate_payload 直接测, 不走 dsh 链路 (因为 dsh 也会返 evidence_refs=[] 触底)
+    # 用 _validate_payload 直接测, 不走 AI 链路 (AI 也会返 evidence_refs=[] 触底)
     svc = JudgmentService()
     # evidence_refs=[] + unknowns 必填 → 通过校验
     svc._validate_payload(
@@ -178,19 +178,19 @@ def test_create_with_dsh_no_materials_uses_unknowns(temp_db) -> None:
     # unknowns 空 + evidence_refs<2 → 必抛 (test_validate_payload_unknowns_required_when_evidence_lt_2 已覆盖)
 
 
-def test_create_with_dsh_idempotent_replay_returns_existing(temp_db) -> None:
+def test_create_with_ai_idempotent_replay_returns_existing(temp_db) -> None:
     """同 case+claim_type+content_hash 二次调 → idempotent_replay=True."""
     _seed_material("MAT-IR", content_hash="i" * 64)
-    fake = _fake_dsh_factory([
-        _dsh_response(material_id="MAT-IR", content_hash="i" * 64, unknowns=["T1"]),
-        _dsh_response(material_id="MAT-IR", content_hash="i" * 64, unknowns=["T1"]),  # 同响应
+    fake = _fake_ai_factory([
+        _ai_response(material_id="MAT-IR", content_hash="i" * 64, unknowns=["T1"]),
+        _ai_response(material_id="MAT-IR", content_hash="i" * 64, unknowns=["T1"]),  # 同响应
     ])
-    svc = JudgmentService(dsh_caller=fake)
-    out1 = svc.create_with_dsh(
+    svc = JudgmentService(ai_caller=fake)
+    out1 = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0004",
         subject_name="X", evidence_materials=[{"id": "MAT-IR", "title": "X", "content_hash": "i" * 64}],
     )
-    out2 = svc.create_with_dsh(
+    out2 = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0004",
         subject_name="X", evidence_materials=[{"id": "MAT-IR", "title": "X", "content_hash": "i" * 64}],
     )
@@ -206,10 +206,10 @@ def test_create_with_dsh_idempotent_replay_returns_existing(temp_db) -> None:
 def test_publish_draft_to_published(temp_db) -> None:
     """draft → published 成功; 落 wiki_path + allowed_actions 切到 published 列表."""
     _seed_material("MAT-P1", content_hash="p" * 64)
-    svc = JudgmentService(dsh_caller=_fake_dsh_factory([
-        _dsh_response(material_id="MAT-P1", content_hash="p" * 64, unknowns=["P1"]),
+    svc = JudgmentService(ai_caller=_fake_ai_factory([
+        _ai_response(material_id="MAT-P1", content_hash="p" * 64, unknowns=["P1"]),
     ]))
-    j = svc.create_with_dsh(
+    j = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0005",
         subject_name="X", evidence_materials=[{"id": "MAT-P1", "title": "X", "content_hash": "p" * 64}],
     )["judgment"]
@@ -223,10 +223,10 @@ def test_publish_draft_to_published(temp_db) -> None:
 def test_publish_revision_mismatch_raises(temp_db) -> None:
     """CAS expected_revision 不匹配 → ConflictException."""
     _seed_material("MAT-P2", content_hash="p" * 64)
-    svc = JudgmentService(dsh_caller=_fake_dsh_factory([
-        _dsh_response(material_id="MAT-P2", content_hash="p" * 64, unknowns=["P2"]),
+    svc = JudgmentService(ai_caller=_fake_ai_factory([
+        _ai_response(material_id="MAT-P2", content_hash="p" * 64, unknowns=["P2"]),
     ]))
-    j = svc.create_with_dsh(
+    j = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0006",
         subject_name="X", evidence_materials=[{"id": "MAT-P2", "title": "X", "content_hash": "p" * 64}],
     )["judgment"]
@@ -237,10 +237,10 @@ def test_publish_revision_mismatch_raises(temp_db) -> None:
 def test_publish_already_published_raises(temp_db) -> None:
     """已 published 状态再 publish → ConflictException."""
     _seed_material("MAT-P3", content_hash="p" * 64)
-    svc = JudgmentService(dsh_caller=_fake_dsh_factory([
-        _dsh_response(material_id="MAT-P3", content_hash="p" * 64, unknowns=["P3"]),
+    svc = JudgmentService(ai_caller=_fake_ai_factory([
+        _ai_response(material_id="MAT-P3", content_hash="p" * 64, unknowns=["P3"]),
     ]))
-    j = svc.create_with_dsh(
+    j = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0007",
         subject_name="X", evidence_materials=[{"id": "MAT-P3", "title": "X", "content_hash": "p" * 64}],
     )["judgment"]
@@ -252,17 +252,17 @@ def test_publish_already_published_raises(temp_db) -> None:
 def test_publish_same_case_claim_type_already_published_raises(temp_db) -> None:
     """同 case + claim_type 已 published → 第二次 publish Conflict (UNIQUE PARTIAL INDEX)."""
     _seed_material("MAT-P4", content_hash="p" * 64)
-    # 同一 dsh 返两个相同 claim → 两次 create_with_dsh (id 不同, 但 content_hash 同)
-    fake = _fake_dsh_factory([
-        _dsh_response(material_id="MAT-P4", content_hash="p" * 64, unknowns=["x"]),
-        _dsh_response(material_id="MAT-P4", content_hash="p" * 64, unknowns=["x"]),
+    # 同一 dsh 返两个相同 claim → 两次 create_with_ai (id 不同, 但 content_hash 同)
+    fake = _fake_ai_factory([
+        _ai_response(material_id="MAT-P4", content_hash="p" * 64, unknowns=["x"]),
+        _ai_response(material_id="MAT-P4", content_hash="p" * 64, unknowns=["x"]),
     ])
-    svc = JudgmentService(dsh_caller=fake)
-    j1 = svc.create_with_dsh(
+    svc = JudgmentService(ai_caller=fake)
+    j1 = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0008",
         subject_name="X", evidence_materials=[{"id": "MAT-P4", "title": "X", "content_hash": "p" * 64}],
     )["judgment"]
-    j2 = svc.create_with_dsh(
+    j2 = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0008",
         subject_name="X", evidence_materials=[{"id": "MAT-P4", "title": "X", "content_hash": "p" * 64}],
     )["judgment"]
@@ -276,10 +276,10 @@ def test_publish_same_case_claim_type_already_published_raises(temp_db) -> None:
 # ---------------------------------------------------------------------------
 def test_list_and_get(temp_db) -> None:
     _seed_material("MAT-L1", content_hash="l" * 64)
-    svc = JudgmentService(dsh_caller=_fake_dsh_factory([
-        _dsh_response(material_id="MAT-L1", content_hash="l" * 64, unknowns=["L1"]),
+    svc = JudgmentService(ai_caller=_fake_ai_factory([
+        _ai_response(material_id="MAT-L1", content_hash="l" * 64, unknowns=["L1"]),
     ]))
-    j = svc.create_with_dsh(
+    j = svc.create_with_ai(
         case_id="C" * 26, cve_id="CVE-2026-0009",
         subject_name="X", evidence_materials=[{"id": "MAT-L1", "title": "X", "content_hash": "l" * 64}],
     )["judgment"]

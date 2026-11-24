@@ -13,7 +13,7 @@
     - run_pi_sync 在 sync ctx 强制 asyncio.run, 不返 coroutine
     - adapter_call_pi_async 在 async ctx 可 await
 
-纪律: 与 test_c06_real_dsh_adapter.py 一致 — 不真启 vendor, 不写真实库.
+纪律: 不真启 vendor, 不写真实库 (test_c06_real_dsh_adapter.py 已随 dsh 退役删除).
 """
 from __future__ import annotations
 

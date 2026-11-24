@@ -2,7 +2,7 @@
 
 路由清单 (前缀 /api/v1/actions)
 --------
-- ``POST /api/v1/actions/generate``       dsh 调 inspection-materials (拆分至 action_generate_api)
+- ``POST /api/v1/actions/generate``       AI 调 inspection-materials (拆分至 action_generate_api)
 - ``GET  /api/v1/actions``                列表 (query: case_id 必填 + status/judgment_id/limit/offset)
 - ``GET  /api/v1/actions/{id}``           详情
 - ``POST /api/v1/actions/{id}/approve``   planned → approved (CAS expected_revision)
@@ -13,7 +13,7 @@
 
 错误
 ----
-- ``E_VALIDATION`` (400) — 字段校验 / dsh 解析失败 / judgment 未 published
+- ``E_VALIDATION`` (400) — 字段校验 / AI 解析失败 / judgment 未 published
 - ``E_NOT_FOUND``  (404) — id 不存在
 - ``E_CONFLICT``   (409) — revision 不匹配 (CAS) / 状态不允许当前动作
 - 响应一律包含 allowed_actions + revision + reason (contracts §0.3)
@@ -108,11 +108,12 @@ class StartActionRequest(StateChangeRequest):
     """start 额外需要 idempotency_key + protocol.
 
     v1.0 C07 R05 修复: protocol 必填 (旧 default='mock' 让默认路径虚报完成).
-    pattern 限制生产协议 {dsh, pi, direct}, 不再含 'mock' (mock 演示模式已随技能域退役).
+    pattern 限制生产协议 {pi, direct}; 旧 'dsh' 协议随 2026-11-21 A5 退役封新建
+    (历史行经 v1_0_models.RunProtocol.dsh 保留可读), 'mock' 已随技能域退役.
     """
 
     idempotency_key: str = Field(min_length=1, max_length=200)
-    protocol: str = Field(pattern="^(dsh|pi|direct)$")
+    protocol: str = Field(pattern="^(pi|direct)$")
     trigger_source: str = Field(default="user", pattern="^(user|agent|system|scheduled|webhook)$")
     skill_id: str | None = None
 

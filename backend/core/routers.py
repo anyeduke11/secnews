@@ -71,6 +71,9 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "v1_signals_api",
     "event_technique_api", "event_types_api",
     "cubox_import_api", "auto_intake_api",
+    # v0.8.10 P0-a: agents_api (pi/agent_bridge 执行层可用性面板) 随 dsh 退役
+    # 改无条件注册 — 功能上属 pi 面而非 dsh 面
+    "agents_api",
 })
 
 # core 域但按 config.feature_* flag 条件注册 (flag=False 时不注册, v1.8 接线)

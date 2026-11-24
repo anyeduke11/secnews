@@ -33,7 +33,7 @@ def test_injected_run_service_is_used_with_exact_call_shape() -> None:
     fake = _FakeRunService()
     out = create_run_for_action_start(
         action_id="act1", plan_hash="ph123", idempotency_key="idem-1",
-        protocol="dsh", trigger_source="agent", skill_id="sk-9",
+        protocol="pi", trigger_source="agent", skill_id="sk-9",
         run_service=fake,
     )
     assert out == {"run": {"id": "run_x"}, "replayed": False}
@@ -42,7 +42,7 @@ def test_injected_run_service_is_used_with_exact_call_shape() -> None:
             "action_id": "act1",
             "idempotency_key": "idem-1",
             "attempt": 1,  # 语义不变: attempt 恒 1
-            "protocol": "dsh",
+            "protocol": "pi",
             "trigger_source": "agent",
             "skill_id": "sk-9",
             "inputs": {"action_id": "act1", "plan_hash": "ph123"},  # 形状不变

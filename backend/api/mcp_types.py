@@ -20,7 +20,6 @@ from backend.api.mcp_tool_inputs import (
     AddAnnotationInput,
     AddFavoriteInput,
     DbTraceInputModel,
-    DshAnalyzeInputModel,
     GetHotspotInput,
     GetPersonalProfileInput,
     KlEnqueueInputModel,
@@ -162,7 +161,7 @@ MCP_TOOLS = [
         "fastapi_path": "/api/wiki/write",
         "method": "POST",
     },
-    # v0.6 Phase 5 commit 3: 5 个 MCP tool 扩展 (KL 推进 + DSH 分析)
+    # v0.6 Phase 5 commit 3: MCP tool 扩展 (KL 推进; dsh_* 2 个随 2026-11-21 A5 退役)
     {
         "name": "kl_enqueue",
         "category": "write",
@@ -186,22 +185,6 @@ MCP_TOOLS = [
         "input_model": KlRetryInputModel,
         "fastapi_path": "/api/mcp/kl/retry",
         "method": "POST",
-    },
-    {
-        "name": "dsh_analyze",
-        "category": "read",
-        "description": "调用 DSH classify 任务 (DSH 不可达时 fallback LLM)",
-        "input_model": DshAnalyzeInputModel,
-        "fastapi_path": "/api/mcp/dsh/analyze",
-        "method": "POST",
-    },
-    {
-        "name": "dsh_session",
-        "category": "read",
-        "description": "查询 DSH 会话状态 (按 session_id)",
-        "input_model": None,  # session_id 在 path 中
-        "fastapi_path": "/api/mcp/dsh/session/{session_id}",
-        "method": "GET",
     },
     # v0.8.7 P3-B: v1 执行域只读导出 (4) — 外部 agent 只读观测, 不产提案
     {
@@ -244,7 +227,6 @@ __all__ = [
     "AddAnnotationInput",
     "AddFavoriteInput",
     "DbTraceInputModel",
-    "DshAnalyzeInputModel",
     "GetHotspotInput",
     "GetPersonalProfileInput",
     "KlEnqueueInputModel",

@@ -3,7 +3,7 @@
 路由清单 (前缀 /api/v1/judgments)
 --------
 - ``POST /api/v1/judgments/generate``  **已退役 (v0.8.6 P1-1 收编, 410)** —
-  dsh 绕审批直落 draft 违反"人主律"; 起草唯一入口 =
+  AI 直落 draft 绕过人审违反"人主律"; 起草唯一入口 =
   ``POST /api/proposals/draft-judgment`` (审批收件箱, DEV-0264)
 - ``GET  /api/v1/judgments``            列表 (query: case_id 必填 + status/claim_type/limit/offset)
 - ``GET  /api/v1/judgments/{id}``       详情
@@ -11,7 +11,7 @@
 
 错误
 ----
-- ``E_VALIDATION`` (400) — 字段校验 / payload 错误 / dsh 响应解析失败
+- ``E_VALIDATION`` (400) — 字段校验 / payload 错误 / AI 响应解析失败
 - ``E_NOT_FOUND``  (404) — id 不存在
 - ``E_CONFLICT``   (409) — revision 不匹配 (CAS) / 同 case 同一 claim_type 已 published
 - 响应一律包含 allowed_actions + revision + reason (contracts §0.3)
@@ -48,7 +48,7 @@ _RETIRED_GENERATE_DETAIL = {
     "code": "E_RETIRED",
     "message": (
         "POST /judgments/generate retired in v0.8.6 P1-1 (审批收编): "
-        "dsh 直落 draft 绕过人审与'人主律'冲突; "
+        "AI 直落 draft 绕过人审与'人主律'冲突; "
         "起草请走 POST /api/proposals/draft-judgment, 产物经 /action 审批收件箱"
     ),
 }

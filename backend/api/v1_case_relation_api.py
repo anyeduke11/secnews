@@ -64,7 +64,7 @@ def _aggregate(
     judgments_resp = j_svc.list_by_case(case_id, limit=judgments_limit, offset=0)
     judgments = judgments_resp.get("items", []) if isinstance(judgments_resp, dict) else list(judgments_resp)
 
-    a_svc = ActionService(dsh_caller=lambda _p: "{}")
+    a_svc = ActionService(ai_caller=lambda _p: "{}")
     actions_resp = a_svc.list_by_case(case_id, limit=actions_limit, offset=0)
     actions = actions_resp.get("items", []) if isinstance(actions_resp, dict) else list(actions_resp)
 

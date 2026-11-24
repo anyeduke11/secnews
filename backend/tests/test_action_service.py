@@ -15,9 +15,9 @@ from backend.services.action_service import (
 
 
 # ---------------------------------------------------------------------------
-# fake dsh
+# fake AI
 # ---------------------------------------------------------------------------
-def _fake_dsh_factory(responses: list[str]):
+def _fake_ai_factory(responses: list[str]):
     it = iter(responses)
 
     def caller(_p: str) -> str:
@@ -34,7 +34,7 @@ def _fake_dsh_factory(responses: list[str]):
     return caller
 
 
-def _dsh_response() -> str:
+def _ai_response() -> str:
     return json.dumps({
         "plan": "# Plan\n1. 升级\n2. 验证",
         "expected_artifacts": ["checklist", "report"],
@@ -93,7 +93,7 @@ def test_validate_create_payload_empty_expected_artifacts_raises() -> None:
 # ---------------------------------------------------------------------------
 # judgment_id 引用校验 (contracts §10.1) (2 测试)
 # ---------------------------------------------------------------------------
-def test_create_with_dsh_requires_published_judgment(temp_db) -> None:
+def test_create_with_ai_requires_published_judgment(temp_db) -> None:
     """judgment 状态 = draft → 422 (action.judgment_id 必引 published)."""
     conn = get_connection()
     now = "2026-09-06T00:00:00+00:00"
@@ -108,30 +108,30 @@ def test_create_with_dsh_requires_published_judgment(temp_db) -> None:
          "[]", "[]", "[]", "draft", "h" * 64, 1, now, now),
     )
     conn.commit()
-    svc = ActionService(dsh_caller=_fake_dsh_factory([_dsh_response()]))
+    svc = ActionService(ai_caller=_fake_ai_factory([_ai_response()]))
     with pytest.raises(ActionValidationError, match="must reference published judgment"):
-        svc.create_with_dsh(
+        svc.create_with_ai(
             case_id="C" * 26, judgment_id=jid, title="t", subject_name="X",
             cve_id="CVE-X", scope="y", evidence_materials=[],
         )
 
 
-def test_create_with_dsh_judgment_not_found_raises(temp_db) -> None:
-    svc = ActionService(dsh_caller=_fake_dsh_factory([_dsh_response()]))
+def test_create_with_ai_judgment_not_found_raises(temp_db) -> None:
+    svc = ActionService(ai_caller=_fake_ai_factory([_ai_response()]))
     with pytest.raises(ActionValidationError, match="not found"):
-        svc.create_with_dsh(
+        svc.create_with_ai(
             case_id="C" * 26, judgment_id="NOSUCHJUDG0000000000000",
             title="t", subject_name="X", cve_id="CVE-X", scope="y", evidence_materials=[],
         )
 
 
 # ---------------------------------------------------------------------------
-# create_with_dsh 正常路径 (1 测试)
+# create_with_ai 正常路径 (1 测试)
 # ---------------------------------------------------------------------------
-def test_create_with_dsh_draft_inserts(temp_db) -> None:
+def test_create_with_ai_draft_inserts(temp_db) -> None:
     _seed_published_judgment("J" * 26)
-    svc = ActionService(dsh_caller=_fake_dsh_factory([_dsh_response()]))
-    out = svc.create_with_dsh(
+    svc = ActionService(ai_caller=_fake_ai_factory([_ai_response()]))
+    out = svc.create_with_ai(
         case_id="C" * 26, judgment_id="J" * 26, title="升级",
         subject_name="网关", cve_id="CVE-2026-31337", scope="生产",
         evidence_materials=[],
@@ -150,8 +150,8 @@ def test_create_with_dsh_draft_inserts(temp_db) -> None:
 # ---------------------------------------------------------------------------
 def test_approve_planned_to_approved(temp_db) -> None:
     _seed_published_judgment("J" * 26)
-    svc = ActionService(dsh_caller=_fake_dsh_factory([_dsh_response()]))
-    a = svc.create_with_dsh(
+    svc = ActionService(ai_caller=_fake_ai_factory([_ai_response()]))
+    a = svc.create_with_ai(
         case_id="C" * 26, judgment_id="J" * 26, title="t", subject_name="X",
         cve_id="CVE-X", scope="y", evidence_materials=[],
     )["action"]
@@ -163,8 +163,8 @@ def test_approve_planned_to_approved(temp_db) -> None:
 
 def test_approve_cas_revision_mismatch_raises(temp_db) -> None:
     _seed_published_judgment("J" * 26)
-    svc = ActionService(dsh_caller=_fake_dsh_factory([_dsh_response()]))
-    a = svc.create_with_dsh(
+    svc = ActionService(ai_caller=_fake_ai_factory([_ai_response()]))
+    a = svc.create_with_ai(
         case_id="C" * 26, judgment_id="J" * 26, title="t", subject_name="X",
         cve_id="CVE-X", scope="y", evidence_materials=[],
     )["action"]
@@ -174,8 +174,8 @@ def test_approve_cas_revision_mismatch_raises(temp_db) -> None:
 
 def test_approve_non_planned_raises(temp_db) -> None:
     _seed_published_judgment("J" * 26)
-    svc = ActionService(dsh_caller=_fake_dsh_factory([_dsh_response()]))
-    a = svc.create_with_dsh(
+    svc = ActionService(ai_caller=_fake_ai_factory([_ai_response()]))
+    a = svc.create_with_ai(
         case_id="C" * 26, judgment_id="J" * 26, title="t", subject_name="X",
         cve_id="CVE-X", scope="y", evidence_materials=[],
     )["action"]
@@ -187,8 +187,8 @@ def test_approve_non_planned_raises(temp_db) -> None:
 def test_start_approved_creates_run(temp_db) -> None:
     """approved → start → action=running, run=queued; 真实派发走 worker_pump C07 路径."""
     _seed_published_judgment("J" * 26)
-    svc = ActionService(dsh_caller=_fake_dsh_factory([_dsh_response()]))
-    a = svc.create_with_dsh(
+    svc = ActionService(ai_caller=_fake_ai_factory([_ai_response()]))
+    a = svc.create_with_ai(
         case_id="C" * 26, judgment_id="J" * 26, title="t", subject_name="X",
         cve_id="CVE-X", scope="y", evidence_materials=[],
     )["action"]
@@ -209,8 +209,8 @@ def test_start_approved_creates_run(temp_db) -> None:
 # ---------------------------------------------------------------------------
 def test_list_and_get(temp_db) -> None:
     _seed_published_judgment("J" * 26)
-    svc = ActionService(dsh_caller=_fake_dsh_factory([_dsh_response()]))
-    a = svc.create_with_dsh(
+    svc = ActionService(ai_caller=_fake_ai_factory([_ai_response()]))
+    a = svc.create_with_ai(
         case_id="C" * 26, judgment_id="J" * 26, title="t", subject_name="X",
         cve_id="CVE-X", scope="y", evidence_materials=[],
     )["action"]

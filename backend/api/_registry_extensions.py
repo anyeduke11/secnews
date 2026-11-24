@@ -1,7 +1,7 @@
 """_registry_extensions.py — 路由注册表 extension/v1 半区 (DEV-0287 D5 拆分)。
 
 R3 行数守卫: _registry.py 291>271, 按域分组拆两半 — 本文件承载 SecNews /
-DSH / info_filter / v1 端到端 (case/judgment/action/run/
+info_filter / v1 端到端 (case/judgment/action/run/
 artifact/run-ledger/command-bar/quality/knowledge/legacy/signals/events);
 core + feature-flag 区见 ``_registry_core.py``。调用顺序 = 原文件顺序。
 """
@@ -20,15 +20,10 @@ def register_extensions(app: FastAPI) -> None:
         app.include_router(feedback_api.router, tags=["feedback"])
         app.include_router(kl_pipeline_api.router, tags=["kl-pipeline"])
         app.include_router(secnews_dashboard_api.router, tags=["secnews"])
-    # v0.6 P0: DSH 桥接层 (按 feature_gates 注册)
-    # v0.6.3: 内置化 — dsh 升级为受管子进程 (control 面启停), pi 执行 agent 同 gate
-    if is_extension_enabled("dsh"):
-        from backend.api import dsh_api
-        app.include_router(dsh_api.router, tags=["dsh"])
-        from backend.api import dsh_control_api
-        app.include_router(dsh_control_api.router, tags=["dsh-control"])
-        from backend.api import agents_api
-        app.include_router(agents_api.router, tags=["agents"])
+    # dsh 桥接层已整体退役 (v0.8.10 P0-a, 2026-11-21 A5);
+    # agents_api 功能上属 pi/agent_bridge 面 — 改无条件注册
+    from backend.api import agents_api
+    app.include_router(agents_api.router, tags=["agents"])
     # v0.8 P1 info_filter: 独立资讯筛选门禁
     if is_extension_enabled("info_filter"):
         from backend.api import info_filter_api

@@ -53,8 +53,8 @@ def _insert_case(case_id: str, title: str = "C12 test case") -> None:
     conn.commit()
 
 
-def _dsh_response() -> str:
-    """C12 mock: 返回 dsh 解析后的 knowledge 草稿 JSON.
+def _ai_response() -> str:
+    """C12 mock: 返回 AI 解析后的 knowledge 草稿 JSON.
 
     实际格式 (依 contracts §5.2 EvidenceRef): {material_id, hash}
     """
@@ -125,9 +125,9 @@ def fixture_case_with_judgment(temp_db):
 def _create_knowledge(
     svc: KnowledgeService, case_id: str, jid: str, aid: str,
 ) -> str:
-    """直种 knowledge draft (P2-4 收编后 create_with_dsh 落提案不直写;
+    """直种 knowledge draft (P2-4 收编后 create_with_ai 落提案不直写;
     C12 契约只关心既有 knowledge 行的采用/失效行为, 与触发路径解耦)。"""
-    parsed = json.loads(_dsh_response())
+    parsed = json.loads(_ai_response())
     res = svc._insert_draft(
         case_id=case_id, kind="playbook", parsed=parsed,
         submitted_by="test_user", source_judgment_id=jid, source_action_id=aid,
@@ -148,7 +148,7 @@ def test_r16_1_new_knowledge_total_starts_at_zero(
     fixture_case_with_judgment, temp_db,
 ):
     """新知识刚建立: derived_from 不应计入 adoption total = 0."""
-    svc = KnowledgeService(dsh_caller=lambda _p: _dsh_response())
+    svc = KnowledgeService(ai_caller=lambda _p: _ai_response())
     kid = _create_knowledge(
         svc,
         fixture_case_with_judgment["case_id"],
@@ -170,7 +170,7 @@ def test_r16_2_adoption_creates_new_table_row(
     fixture_case_with_judgment, temp_db,
 ):
     """record_adoption → v1_knowledge_adoptions 有 1 行, v1_knowledge_refs 不变."""
-    svc = KnowledgeService(dsh_caller=lambda _p: _dsh_response())
+    svc = KnowledgeService(ai_caller=lambda _p: _ai_response())
     kid = _create_knowledge(
         svc,
         fixture_case_with_judgment["case_id"],
@@ -221,7 +221,7 @@ def test_r16_2_adoption_creates_new_table_row(
 def test_r16_3_recall_returns_condition_diff(
     fixture_case_with_judgment, temp_db,
 ):
-    svc = KnowledgeService(dsh_caller=lambda _p: _dsh_response())
+    svc = KnowledgeService(ai_caller=lambda _p: _ai_response())
     kid = _create_knowledge(
         svc,
         fixture_case_with_judgment["case_id"],
@@ -262,7 +262,7 @@ def test_r16_3_recall_returns_condition_diff(
 def test_r16_4_retract_affects_active_cases(
     fixture_case_with_judgment, temp_db,
 ):
-    svc = KnowledgeService(dsh_caller=lambda _p: _dsh_response())
+    svc = KnowledgeService(ai_caller=lambda _p: _ai_response())
     kid = _create_knowledge(
         svc,
         fixture_case_with_judgment["case_id"],
@@ -308,7 +308,7 @@ def test_r16_4_retract_affects_active_cases(
 def test_r16_5_receipt_only_counts_adoptions(
     fixture_case_with_judgment, temp_db,
 ):
-    svc = KnowledgeService(dsh_caller=lambda _p: _dsh_response())
+    svc = KnowledgeService(ai_caller=lambda _p: _ai_response())
     kid = _create_knowledge(
         svc,
         fixture_case_with_judgment["case_id"],
@@ -340,7 +340,7 @@ def test_r16_5_receipt_only_counts_adoptions(
 def test_r16_6_outcome_recording_does_not_change_total(
     fixture_case_with_judgment, temp_db,
 ):
-    svc = KnowledgeService(dsh_caller=lambda _p: _dsh_response())
+    svc = KnowledgeService(ai_caller=lambda _p: _ai_response())
     kid = _create_knowledge(
         svc,
         fixture_case_with_judgment["case_id"],

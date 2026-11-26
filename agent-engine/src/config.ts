@@ -1,0 +1,70 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+export const DEFAULT_PORT = 3211;
+/** 只监听回环地址，不暴露到局域网 */
+export const HOST = "127.0.0.1";
+
+export interface EngineConfig {
+  host: string;
+  port: number;
+  token: string;
+  sessionsDir: string;
+  version: string;
+  sdkVersion: string;
+}
+
+/** 缺少 token 时进程必须 fail-closed 退出，用独立错误类型便于入口区分退出码 */
+export class MissingTokenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MissingTokenError";
+  }
+}
+
+interface PackageInfo {
+  version: string;
+  dependencies: Record<string, string>;
+}
+
+function readPackageInfo(): PackageInfo {
+  return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as PackageInfo;
+}
+
+export function engineVersion(): string {
+  return readPackageInfo().version;
+}
+
+/** sdkVersion 直接读 package.json 里锁定的依赖版本，不硬编码 */
+export function sdkVersion(): string {
+  return readPackageInfo().dependencies["@earendil-works/pi-agent-core"] ?? "unknown";
+}
+
+/** 默认落盘目录：<repo>/data/agent-sessions/（dist 与 src 同相对路径） */
+export function defaultSessionsDir(): string {
+  return fileURLToPath(new URL("../../data/agent-sessions/", import.meta.url));
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
+  const token = (env.AGENT_ENGINE_TOKEN ?? "").trim();
+  if (!token) {
+    throw new MissingTokenError("AGENT_ENGINE_TOKEN is required; refusing to start without auth (fail-closed)");
+  }
+
+  const rawPort = (env.AGENT_ENGINE_PORT ?? "").trim();
+  const port = rawPort ? Number(rawPort) : DEFAULT_PORT;
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new Error(`AGENT_ENGINE_PORT must be a valid TCP port, got "${rawPort}"`);
+  }
+
+  const sessionsDir = (env.AGENT_ENGINE_SESSIONS_DIR ?? "").trim() || defaultSessionsDir();
+
+  return {
+    host: HOST,
+    port,
+    token,
+    sessionsDir,
+    version: engineVersion(),
+    sdkVersion: sdkVersion(),
+  };
+}

@@ -1,0 +1,186 @@
+import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { HttpError, isAuthorized, readJsonBody } from "./guard.js";
+import type { AgentRuntime } from "./runtime.js";
+import type { SessionStore } from "./sessionStore.js";
+
+export interface ServerDeps {
+  runtime: AgentRuntime;
+  store: SessionStore;
+  token: string;
+  version: string;
+  sdkVersion: string;
+}
+
+const SESSION_ID_PATH = /^\/v1\/sessions\/([^/]+)$/;
+const PROMPT_PATH = /^\/v1\/sessions\/([^/]+)\/prompt$/;
+
+/** 构造 HTTP 服务但不 listen，便于测试直接拿到 server 实例 */
+export function createServer(deps: ServerDeps): Server {
+  return createHttpServer((req, res) => {
+    handle(deps, req, res).catch((err: unknown) => {
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
+      sendError(res, err);
+    });
+  });
+}
+
+async function handle(deps: ServerDeps, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const { store, runtime } = deps;
+  const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+
+  // /health 免鉴权
+  if (req.method === "GET" && path === "/health") {
+    sendJson(res, 200, {
+      status: "ok",
+      version: deps.version,
+      sessions: store.size(),
+      sdkVersion: deps.sdkVersion,
+    });
+    return;
+  }
+
+  // 其余端点一律先鉴权（含未知路径），不匹配 401
+  if (!isAuthorized(req.headers.authorization, deps.token)) {
+    throw new HttpError(401, "unauthorized");
+  }
+
+  if (path === "/v1/sessions") {
+    if (req.method === "POST") {
+      const body = await readJsonBody(req);
+      const input = asObject(body, "body");
+      const role = asNonEmptyString(input.role, "role");
+      const cwd = input.cwd === undefined ? process.cwd() : asNonEmptyString(input.cwd, "cwd");
+      const created = await runtime.createSession({ role, cwd });
+      const record = store.create({ id: created.id, role });
+      store.setSessionFile(created.id, created.sessionFile);
+      sendJson(res, 201, sessionView(record));
+      return;
+    }
+    if (req.method === "GET") {
+      sendJson(res, 200, { sessions: store.list().map(sessionView) });
+      return;
+    }
+    throw new HttpError(404, "not found");
+  }
+
+  const promptMatch = PROMPT_PATH.exec(path);
+  if (promptMatch && req.method === "POST") {
+    const id = promptMatch[1] as string;
+    const record = requireSession(store, id);
+    if (record.status === "running") {
+      throw new HttpError(409, `session ${id} already has a running prompt`);
+    }
+    const body = await readJsonBody(req);
+    const text = asNonEmptyString(asObject(body, "body").text, "text");
+
+    store.setStatus(id, "running");
+    sendJson(res, 202, { status: "running" });
+
+    // SDK 在重试耗尽时仍让 prompt resolve，需按 auto_retry_end 的 success 判定终态
+    let retryFailed = false;
+    void runtime
+      .prompt(id, text, (event) => {
+        store.appendEvent(id, event.type, event.payload);
+        if (event.type === "auto_retry_end" && isRetryFailure(event.payload)) retryFailed = true;
+      })
+      .then(() => {
+        store.setSessionFile(id, runtime.getSessionFile(id));
+        if (store.get(id)) store.setStatus(id, retryFailed ? "error" : "idle");
+      })
+      .catch((err: unknown) => {
+        if (!store.get(id)) return;
+        store.appendEvent(id, "error", { message: errorMessage(err) });
+        store.setStatus(id, "error");
+      });
+    return;
+  }
+
+  const sessionMatch = SESSION_ID_PATH.exec(path);
+  if (sessionMatch) {
+    const id = sessionMatch[1] as string;
+    if (req.method === "GET") {
+      const record = requireSession(store, id);
+      store.setSessionFile(id, runtime.getSessionFile(id));
+      sendJson(res, 200, {
+        id: record.id,
+        role: record.role,
+        status: record.status,
+        events: store.eventsFor(id),
+      });
+      return;
+    }
+    if (req.method === "DELETE") {
+      const record = requireSession(store, id);
+      if (record.status === "running") {
+        throw new HttpError(409, `session ${id} is running and cannot be deleted`);
+      }
+      await runtime.deleteSession(id);
+      store.remove(id);
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    throw new HttpError(404, "not found");
+  }
+
+  throw new HttpError(404, "not found");
+}
+
+function sessionView(record: { id: string; role: string; createdAt: number; status: string }) {
+  return {
+    id: record.id,
+    role: record.role,
+    createdAt: new Date(record.createdAt).toISOString(),
+    status: record.status,
+  };
+}
+
+function requireSession(store: SessionStore, id: string) {
+  const record = store.get(id);
+  if (!record) throw new HttpError(404, `session ${id} not found`);
+  return record;
+}
+
+function asObject(value: unknown, field: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new HttpError(400, `${field} must be a JSON object`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function asNonEmptyString(value: unknown, field: string): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new HttpError(400, `${field} must be a non-empty string`);
+  }
+  return value;
+}
+
+function isRetryFailure(payload: unknown): boolean {
+  return typeof payload === "object" && payload !== null && (payload as { success?: unknown }).success === false;
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(payload),
+  });
+  res.end(payload);
+}
+
+function sendError(res: ServerResponse, err: unknown): void {
+  const status = err instanceof HttpError ? err.status : 500;
+  const payload = JSON.stringify({ detail: { message: errorMessage(err) } });
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(payload),
+  });
+  res.end(payload);
+}

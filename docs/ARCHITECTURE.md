@@ -4,7 +4,7 @@
 > **版本演进**见 [`docs/CHANGELOG.md`](CHANGELOG.md) 与 `git log`；历史 spec / 一次性审计见 `docs/archived/`。
 > 本文档描述 **当前代码** 的真实架构，供新开发者快速理解系统。
 > **定位**：现状导览（≤ 200 行）；下方「模块地图」指向 `docs/code-wiki/`（**注意：该目录为 v0.7.4 基线快照，非现行架构**）。
-> 数字口径：迁移 135 / routers 85 / jobs 48 / collectors 19 / services 138 / core_routers 65 / MCP 21 / pytest 4,7xx / vitest 6xx（2026-11-21 实测; v0.8.10 P0-a dsh 退役 −3 routers / −2 MCP）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖。
+> 数字口径：迁移 135 / routers 85 / jobs 48 / collectors 19 / services 138 / core_routers 66 / MCP 21 / pytest 4,7xx / vitest 6xx（2026-11-21 实测; v0.8.10 P0-a dsh 退役 −3 routers / −2 MCP）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖。
 
 ---
 
@@ -18,7 +18,7 @@
 | 01 | **SecNews 热点聚合** | 19 采集器 · 14 质量门禁 · 趋势/搜索/导出 · 信号面板 | `/` |
 | 02 | **Knowledge LLM-Wiki** | `llm-wiki-2.0/` md 真源 · kl_pipeline 五阶段 · FTS5 · 案件队列 | `/knowledge` |
 | 03 | **Action 行动闭环** | 案件队列 · 执行总览 · 事件审核 · 周报/月报 | `/action` |
-| 04 | **Settings 设置** | 6 分区: 总览 / 通用 / 模型 / 采集 / 网络 / 运维 · dsh 受管子进程 | `/settings` |
+| 04 | **Settings 设置** | 6 分区: 总览 / 通用 / 模型 / 采集 / 网络 / 运维 · pi agent | `/settings` |
 | 05 | **Security Graph** | MITRE ATT&CK · NVD CVE · 等保/关基/数安法 | `/knowledge/process` |
 
 ```
@@ -94,7 +94,7 @@ COLD 加密: `scripts/cold_db_crypto.py encrypt|decrypt|verify`，格式 `<16-by
 | # | 项 | 状态 |
 |---|----|------|
 | 1 | **data/judge/action 三层目录** | v0.7.0 已物理删除; 工作台统一为 /secnews (v0.6.3 workbench 并入) |
-| 2 | **dsh 认知大脑** | v0.6.3 内置化: 受管子进程 + /api/dsh/control/* 前端一键启停 (gate dsh=true); pi 执行 agent 经 /api/agents/* |
+| 2 | **dsh 认知大脑** | v0.8.10 P0-a (2026-11-24) 已整体退役: 运行时/控制面/gate/MCP 工具/前端卡全删, 生成路径收敛 ai_hub 直调; pi 执行 agent 经 /api/agents/* |
 | 3 | **6 cognitive modes** (Briefing/Scan/Alert/Outbox) | v0.7.0 已删除; Review + DeepRead 保留 |
 | 4 | **crawler-v2 strangler** | `crawler_sources` / `source_scheduler` 已建，源级调度逐步接管 |
 | 5 | **SecNEWS Phase 6 存量迁移** (S6-1..S6-4) | 已全部落地 (`309a83da`/`e53790cc`/`30146c41`) |

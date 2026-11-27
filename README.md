@@ -58,7 +58,7 @@ cd frontend && npm install && npm run dev   # http://localhost:8898
 | **资讯** | `/` | 19 采集器 · 14 质量门禁 · Pipeline 流水线 · 趋势 / 搜索 / 导出 · 信号面板 |
 | **知识** | `/knowledge` | LLM-Wiki 2.0 · md 真源 · kl_pipeline 5 阶段 · FTS5 · 案件队列 · 画布 |
 | **行动** | `/action` | 执行总览 · 案件队列 · 事件审核 · 周报 / 月报 |
-| **设置** | `/settings` | dsh 受管子进程 / pi agent / 模型 / 采集 / 网络 / 运维（6 分区） |
+| **设置** | `/settings` | pi agent / 模型 / 采集与管线 / 网络 / 运维（6 分区） |
 
 工具页经 `PageLayout` + `menuOf()` 自动归属四菜单：`/quality`（校对室）· `/history`（浏览历史）· `/maint`（维护诊断）等。
 
@@ -74,11 +74,11 @@ cd frontend && npm install && npm run dev   # http://localhost:8898
 
 ## MCP Server — 21 个工具
 
-> 16 读 + 7 写，外部 AI Agent 零改造接入（`/api/mcp` SSE 通道 + `python -m backend.mcp_stdio_main` stdio 通道双暴露）。
+> 14 读 + 7 写，外部 AI Agent 零改造接入（`/api/mcp` SSE 通道 + `python -m backend.mcp_stdio_main` stdio 通道双暴露）。
 
-| 读 (16) | 写 (7) |
+| 读 (14) | 写 (7) |
 |---------|--------|
-| `search_hotspots` · `get_hotspot` · `list_favorites` · `search_knowledge` · `get_personal_profile` · `wiki_search` · `wiki_read` · `wiki_graph` · `db_trace` · `kl_status` · `dsh_analyze` · `dsh_session` · `list_proposals` · `list_runs` · `list_artifacts` · `list_cases` | `add_favorite` · `remove_favorite` · `add_annotation` · `update_knowledge_item` · `wiki_write` · `kl_enqueue` · `kl_retry` |
+| `search_hotspots` · `get_hotspot` · `list_favorites` · `search_knowledge` · `get_personal_profile` · `wiki_search` · `wiki_read` · `wiki_graph` · `db_trace` · `kl_status` · `list_proposals` · `list_runs` · `list_artifacts` · `list_cases` | `add_favorite` · `remove_favorite` · `add_annotation` · `update_knowledge_item` · `wiki_write` · `kl_enqueue` · `kl_retry` |
 
 stdio 配置（粘到你的 AI Agent 配置）：
 
@@ -111,8 +111,8 @@ stdio 配置（粘到你的 AI Agent 配置）：
 | 主存储 | **SQLite WAL** + `llm-wiki-2.0/` | 零部署 · FTS5 · git 友好 · LLM 可直读 · md 文件是 source of truth |
 | 调度 | APScheduler · **48 jobs** | 单进程内调度，无外部 MQ；含 8 个扩展 job 按 gate 过滤 |
 | 采集器 | **19 个** BaseCollector | 7 大领域覆盖，stdin/stdout 标准化 |
-| 路由器 | **88 个** FastAPI include_router | core 白名单 + 扩展域按 feature_gates 条件注册（10 gate） |
-| 业务服务 | **138 个** services 包 | 含 ai_hub / kl_pipeline / dsh / wiki_fs / model_router / agent_bridge 等 |
+| 路由器 | **85 个** FastAPI include_router | core 白名单 + 扩展域按 feature_gates 条件注册（9 gate） |
+| 业务服务 | **138 个** services 包 | 含 ai_hub / kl_pipeline / pi / wiki_fs / model_router / agent_bridge 等 |
 | MCP | fastapi-mcp | OpenAPI → MCP 自动转换 · 21 个工具 |
 | 前端 | React 18 + Vite 5 + TypeScript | 230+ 组件 · 类型安全 · 热重载 |
 | 图表 | echarts + recharts | 看板风格 |
@@ -171,7 +171,7 @@ CI: `.github/workflows/ci.yml` — Python compile + pytest + tsc + vitest + vite
 
 **Q: 为什么不内置 LLM 推理？**
 A: 让用户在自己已配好的 AI Agent 环境（Cursor / Claude Desktop / Trae / Claude Code）中推理，
-避免重复配置和 API key 管理。SecNews 只负责数据存储 + 23 工具暴露。
+避免重复配置和 API key 管理。SecNews 只负责数据存储 + 21 工具暴露。
 
 **Q: 能多用户吗？**
 A: 当前是单用户本地工作站，无多用户 / 权限隔离。SQLite WAL 模式下 `WORKERS=1` 是约束条件。
@@ -190,15 +190,15 @@ A: 后端改 `PORT=8001` 启动；前端改 `vite --port 8899`。
 A: 违反「简单胜过复杂」原则 — 单机单用户场景下 SQLite WAL + APScheduler 已足够；
 引入分布式组件会破坏「git clone 就能跑」的承诺。
 
-**Q: dsh / pi agent 怎么启停？**
-A: 走前端 `/settings` 一键启停（gate `dsh=true`），
-控制面经 `/api/dsh/control/*`；pi 执行 agent 经 `/api/agents/run` 调用。
+**Q: pi agent 怎么调用？**
+A: pi 执行 agent 经 `/api/agents/run` 调用（v0.8.10 P0-a 起 dsh 认知大脑已整体退役，
+生成路径收敛为 ai_hub 直调）。
 
 ## 贡献
 
 新源 → 继承 `BaseCollector` + 测试
 新门禁 → 继承 `BaseGate` + 进 `pipeline.py`
-新 MCP tool → `mcp_types.py` 加 Pydantic + `mcp_config.py` 加 operation_id（当前 21 个工具: 16 读 + 7 写）
+新 MCP tool → `mcp_types.py` 加 Pydantic + `mcp_config.py` 加 operation_id（当前 21 个工具: 14 读 + 7 写）
 新前端能力 → 只能以四菜单区块进入，禁止新一级入口 / 新壳
 
 详细：[`AGENTS.md`](./AGENTS.md) · [`CLAUDE.md`](./CLAUDE.md) · [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) · [`docs/CHANGELOG.md`](./docs/CHANGELOG.md)

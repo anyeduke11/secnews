@@ -178,3 +178,10 @@ cd frontend && npx tsc --noEmit && npx vitest run && npx vite build --logLevel e
 - **状态日志**: `.zcode/hook-status/<sessionId>.json` (0600, gitignored)
 - **回滚**: 删除 `.zcode/config.json` 即全部关闭
 - 与 `.gemini/settings.json` / `.claude/settings.local.json` 的 gortex 钩子独立 runner, 互不干扰
+
+## 批次收尾：独立复核门禁（F5，2026-11-24 起）
+
+- **没有复核文件，批次不算完成**：任何批次收尾前，必须派发一个「无上下文的独立只读 reviewer」复核，输出 `reviews/B-<批次>.md` 后才允许收口。
+- reviewer 约束：只凭仓库文件原文与自己的复算复核，不参考设计说明文档的结论；一次只给一个视角；除运行测试/grep 等只读命令外禁止修改任何文件。
+- 结论只允许三类：`成立` / `不成立（附复现命令 + 实际输出）` / `无法判定（附缺口）`——不接受"基本符合"。
+- 连续 3 次复核零问题 → 判定复核失效，换视角重跑一次。

@@ -50,3 +50,12 @@ repos:
         pass_filenames: false
         files: '^frontend/'
         stages: [pre-commit]
+
+      # F8: gitleaks 密钥扫描 (2026-11-24 批次A) — 系统二进制 (homebrew), 不入 venv;
+      # 未安装时跳过并提示, 维持本文件"离线可用"口径
+      - id: gitleaks-staged
+        name: gitleaks git --staged (密钥扫描)
+        entry: bash -c "if command -v gitleaks >/dev/null 2>&1; then gitleaks git --staged --redact --no-banner; else echo gitleaks-missing-skipped; fi"
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]

@@ -1,5 +1,6 @@
 {
   "spec_version": "2025-06-18",
+  "_status": "historical_snapshot (frozen at server version 0.3.0, 13 tools). 现行 21 工具 (14 读 + 7 写) 以 backend/api/mcp_types.py 的 MCP_TOOLS 与 docs/mcp_integration.md 为准; 本文件不再维护。",
   "server": {
     "name": "hotspot",
     "version": "0.3.0",

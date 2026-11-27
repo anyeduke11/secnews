@@ -2,7 +2,7 @@
      width="1200" height="460" viewBox="0 0 1200 460"
      role="img" aria-labelledby="arch-title arch-desc">
   <title id="arch-title">SecNews v0.8.9 架构总览 — NAV4 四菜单壳 + 三层架构</title>
-  <desc id="arch-desc">v0.8.9 AI Native：SentinelShell 四菜单（资讯/知识/行动/设置）是唯一壳。三层架构：Layer 1 客户端（浏览器 React SPA / 外部 AI Agent via MCP），Layer 2 FastAPI 单进程（99 Routers / 19 Collectors / 16 Feature Gates / 155 Services / 56 Jobs / MCP 23 工具），Layer 3 持久化（SQLite WAL 133 migrations / llm-wiki-2.0 md 真源 / CodeGarden / dsh 受管子进程 / WebDAV 同步）。</desc>
+  <desc id="arch-desc">v0.8.9 AI Native：SentinelShell 四菜单（资讯/知识/行动/设置）是唯一壳。三层架构：Layer 1 客户端（浏览器 React SPA / 外部 AI Agent via MCP），Layer 2 FastAPI 单进程（85 Routers / 19 Collectors / 9 Feature Gates / 138 Services / 48 Jobs / MCP 21 工具），Layer 3 持久化（SQLite WAL 135 migrations / llm-wiki-2.0 md 真源 / workspace 脚手架 / agent-engine 受管子进程 / COLD 密文备份）。</desc>
 
   <defs>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
@@ -89,7 +89,7 @@
           <rect width="252" height="58" rx="8" fill="#07080A" stroke="#1C1E2E" stroke-width="1"/>
           <rect x="0" y="0" width="3" height="58" fill="#00B4D8" rx="1"/>
           <text x="14" y="18" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-                font-size="9" fill="#00B4D8" letter-spacing="1.5">88 ROUTERS  ·  REST API</text>
+                font-size="9" fill="#00B4D8" letter-spacing="1.5">85 ROUTERS  ·  REST API</text>
           <text x="14" y="34" font-family="-apple-system, BlinkMacSystemFont, sans-serif"
                 font-size="12" fill="#E4E9F0">/hotspots  ·  /knowledge  ·  /action</text>
           <text x="14" y="48" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
@@ -124,7 +124,7 @@
           <text x="14" y="18" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
                 font-size="9" fill="#00B4D8" letter-spacing="1.5">138 SERVICES  ·  business logic</text>
           <text x="14" y="34" font-family="-apple-system, BlinkMacSystemFont, sans-serif"
-                font-size="12" fill="#E4E9F0">ai_hub  ·  Skills  ·  Security Graph</text>
+                font-size="12" fill="#E4E9F0">ai_hub  ·  Knowledge  ·  Security Graph</text>
           <text x="14" y="48" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
                 font-size="10" fill="#6B7280">Signal / CaseQueue / ExecOverview</text>
         </g>
@@ -159,9 +159,9 @@
           <rect width="344" height="58" rx="8" fill="#07080A" stroke="#00B4D8" stroke-width="1.2"/>
           <rect x="0" y="0" width="3" height="58" fill="#00B4D8" rx="1"/>
           <text x="14" y="18" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-                font-size="9" fill="#00B4D8" letter-spacing="1.5">MCP SERVER  ·  23 工具</text>
+                font-size="9" fill="#00B4D8" letter-spacing="1.5">MCP SERVER  ·  21 工具</text>
           <text x="14" y="34" font-family="-apple-system, BlinkMacSystemFont, sans-serif"
-                font-size="12" fill="#E4E9F0">11 读 + 8 写  ·  stdio / SSE</text>
+                font-size="12" fill="#E4E9F0">14 读 + 7 写  ·  stdio / SSE</text>
           <text x="14" y="48" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
                 font-size="10" fill="#6B7280">OpenAPI → MCP 自动转换 · 双开关契约</text>
         </g>
@@ -194,7 +194,7 @@
         <text x="14" y="16" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
               font-size="9" fill="#00B4D8" letter-spacing="1.5">SQLite  ·  WAL</text>
         <text x="14" y="30" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-              font-size="10" fill="#E4E9F0">hotspot.db  ·  134 migrations  ·  24h 备份</text>
+              font-size="10" fill="#E4E9F0">hotspot.db  ·  135 migrations  ·  24h 备份</text>
       </g>
       <!-- .md 文件系统 -->
       <g transform="translate(268 0)">
@@ -205,23 +205,23 @@
         <text x="14" y="30" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
               font-size="10" fill="#E4E9F0">items / concepts / wiki_events 桥</text>
       </g>
-      <!-- codegarden + dsh -->
+      <!-- workspace + agent-engine -->
       <g transform="translate(536 0)">
         <rect x="0" y="0" width="252" height="40" rx="8" fill="#0D0E14" stroke="#1C1E2E" stroke-width="1"/>
         <rect x="0" y="0" width="3" height="40" fill="#00B4D8" rx="1"/>
         <text x="14" y="16" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-              font-size="9" fill="#00B4D8" letter-spacing="1.5">codegarden/  ·  dsh</text>
+              font-size="9" fill="#00B4D8" letter-spacing="1.5">workspace/  ·  agent-engine</text>
         <text x="14" y="30" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-              font-size="10" fill="#E4E9F0">specs · playbooks · dsh 受管子进程</text>
+              font-size="10" fill="#E4E9F0">脚手架 · 受管子进程 · 会话 JSONL</text>
       </g>
-      <!-- WebDAV 同步 -->
+      <!-- COLD 密文备份 -->
       <g transform="translate(804 0)">
         <rect x="0" y="0" width="252" height="40" rx="8" fill="#0D0E14" stroke="#1C1E2E" stroke-width="1" stroke-dasharray="3 3"/>
         <rect x="0" y="0" width="3" height="40" fill="#3A3F4E" rx="1"/>
         <text x="14" y="16" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-              font-size="9" fill="#6B7280" letter-spacing="1.5">WebDAV SYNC  ·  optional</text>
+              font-size="9" fill="#6B7280" letter-spacing="1.5">COLD 备份  ·  optional</text>
         <text x="14" y="30" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-              font-size="10" fill="#6B7280">zip 容器  ·  Fernet 加密  ·  坚果云</text>
+              font-size="10" fill="#6B7280">Fernet 密文 · scripts/cold_db_crypto.py</text>
       </g>
     </g>
   </g>

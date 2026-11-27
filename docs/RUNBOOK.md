@@ -147,7 +147,7 @@ scripts/restart_backend.sh
 # 1) 找后端 PID
 ps aux | grep "uvicorn\|python run.py" | grep -v grep
 
-# 2) 杀进程 (优先整组, 含 uvicorn 子进程/dsh 等同组子进程)
+# 2) 杀进程 (优先整组, 含 uvicorn 子进程)
 kill <pid>          # 或: kill -TERM -- -<pgid>
 
 # 3) 重启 (冷启动重置 asyncio.Lock 残影; 残留进程组会被启动闸自动收割)

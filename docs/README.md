@@ -14,7 +14,6 @@
 | `CRITICAL_REVIEW_2026-09-03.md` | 审计事实源（19 finding 逐项状态，动手前先查） |
 | `CHANGELOG.md` | 版本交付流水（时序真相） |
 | `RUNBOOK.md` / `ADMIN_MANUAL.md` | 运维手册 / 管理员手册 |
-| `PORT_SPEC.md` | hotspot → dsh-SecNews 移植对照表（跨仓库读者） |
 | ~~`CodeGarden_PRD_v1.7.md`~~ | **已退役**（2026-11-19 工坊域整体删除，降为历史档案，勿作为设计入口） |
 | `Observability_PRD_v1.0.md` | 可观测性 PRD（Batch 1+2 已交付，③④⑤ 排期中） |
 | `SECURITY_KNOWLEDGE_GRAPH{,_PRD,_DEV_PLAN}.md` | 安全图谱域（feature gate `security_graph`） |
@@ -26,12 +25,14 @@
 | ~~`V0.8_SKILLS.md`~~ / `V0.8_USER_GUIDE.md` | Skills 双轨体系（**已退役**，随技能库域删除）/ 用户指南 |
 | `DESIGN_SYSTEM.md` / `DESIGN_GUIDE.md` / `DIAGRAMS.md` | 设计契约 / 设计规范 / 图表集 |
 | `v1.0/contracts.md` | v1.0 九领域对象契约（§5 状态机 / §6.4 幂等 / receipt，v0.8.5 能力区块的底层契约） |
-| `quality_gates.md` / `llm_config.md` / `mcp_integration.md` / `mcp_tools_schema.json` | 质量门禁 / LLM 配置 / MCP 集成参考 |
+| `quality_gates.md` / `llm_config.md` / `mcp_integration.md` | 质量门禁 / LLM 配置 / MCP 集成参考（现行 21 tools） |
+| ~~`mcp_tools_schema.json`~~ | **⛔ v0.3.0 冻结快照（13 tools 旧版）** — 现行工具清单见 `mcp_integration.md` |
 | ~~`code-wiki/`~~ | **⛔ 历史快照（冻结于 v0.7.4 / 2026-09-01，非现行架构）** — 见下方「归档」区说明 |
 
 ## 版本目录（快照，不再更新）
 
-- `v0.8.5/` — 反向收敛 demo（进行中的当前版本）
+- `v0.8.10/` — **当前立项**（单人 AI Native 重构）：`V0.8.10_PRD.md` · `V0.8.10_IMPLEMENTATION_PLAN.md` · `V0.8.10_DECISION_BRIEF.md` · `P0_PI_VERIFICATION_2026-11-21.md`（P0-a dsh 退役已交付，P0-b 引擎基座待启动）
+- `v0.8.5/` — 反向收敛 demo（已交付，spec 仍为唯一权威）
 - `v1.0/` — v1.0 任务制交付台账（closeout/review/任务状态；UI 四入口路线已被 v0.8.5 裁决取代，见各文件横幅）
 
 ## 归档（archived/）

@@ -65,5 +65,6 @@ FastAPI 路由层(85 routers,`include_router` 注册入口),**唯一对外 HTTP 
 > **历史豁免名单 (v0.7.0 审计登记)**: 以下存量文件不符合 `<phase>_<feature>_api.py`
 > 规范但已稳定运行、改名会牵动 import/测试/generate_meta 链路, 暂不改名 —
 > 新增文件仍必须按上表规范: `secnews_dashboard_api.py`、`agents_api.py`、
-> `dsh_api.py`、`dsh_control_api.py`、`crm_customers_api.py`、`crm_stats_api.py`、
-> `crm_opportunities_api.py`、`alert_api.py`。若后续重构触碰其中文件, 顺带迁移到规范名。
+> `alert_api.py`。若后续重构触碰其中文件, 顺带迁移到规范名。
+> (原名单中的 `dsh_api.py`/`dsh_control_api.py` 随 v0.8.10 P0-a dsh 退役删除,
+> `crm_*_api.py` 三项随 migration 116 删除, 均已出名单)

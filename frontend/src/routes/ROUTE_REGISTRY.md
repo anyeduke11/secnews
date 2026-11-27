@@ -82,9 +82,9 @@
 | knowledge-master | `/api/knowledge` `/api/wiki` `/api/tags` `/api/extract` `/api/reviews` `/api/search` 等 | 有 (知识菜单 + 行动复习) | |
 | kl 管线 | `/api/kl/*` `/api/secnews/*` `/api/digests` | 有 (心跳条 + 资讯/知识/行动各视图) | `secnews` gate |
 | ai_hub | `/api/llm/*` | 有 (深读 + 分析) | |
-| dsh + agents | `/api/dsh/*` `/api/agents/*` | 有 (设置 DSH 控制卡) | `dsh` gate |
+| pi agents | `/api/agents/*` | 有 (设置 pi agent 卡) | dsh 已于 v0.8.10 P0-a 退役 |
 | **v1 领域对象** | `/api/v1/signals` `/cases` `/judgments` `/actions` `/runs` `/artifacts` `/knowledge` | 有 (资讯 SignalPanel + 行动 CaseDetail + 知识 v1 目录) | demo 零 gate |
-| MCP 专用 | `/api/mcp/*` `/api/wiki/*` `/api/profile` 等 | 无 (外部 AI Agent 经 MCP 消费) | `mcp` gate; 23 tools 见 `backend/api/mcp_types.py` |
+| MCP 专用 | `/api/mcp/*` `/api/wiki/*` `/api/profile` 等 | 无 (外部 AI Agent 经 MCP 消费) | `mcp` gate; 21 tools 见 `backend/api/mcp_types.py` |
 
 ## 三、待办与迁移计划
 

@@ -561,7 +561,7 @@ Hotspot 是面向安全从业者的本地优先 AI 工作台，将经过门禁�
 
 ### 4.1 架构
 
-React/Vite 前端通过 FastAPI 领域 API 访问 SQLite HOT/WARM/COLD 数据层；Markdown wiki 保存知识正文；调度器负责采集、门禁、复查和备份；ai_hub 负责模型路由；dsh 生成执行计划，pi 在后端强制边界内运行。
+React/Vite 前端通过 FastAPI 领域 API 访问 SQLite HOT/WARM/COLD 数据层；Markdown wiki 保存知识正文；调度器负责采集、门禁、复查和备份；ai_hub 负责模型路由；execution_plan 域生成执行计划，pi 在后端强制边界内运行（dsh 已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调）。
 
 ### 4.2 数据分层
 

@@ -36,6 +36,22 @@ class TestConfig:
         with pytest.raises(ValueError):
             load_config({"AGENT_ENGINE_PORT": "abc"})
 
+    def test_sessions_dir_env_honored(self):
+        """N1: 自定义 sessions 目录必须被读取 (env → cfg), 否则重定向形同虚设。"""
+        cfg = load_config({"AGENT_ENGINE_SESSIONS_DIR": "/tmp/b3-custom-sessions"})
+        assert str(cfg.sessions_dir) == "/tmp/b3-custom-sessions"
+
+    def test_supervisor_env_injects_sessions_dir_to_child(self, tmp_path, monkeypatch):
+        """env → cfg → supervisor._env 注入子进程, 三级链路必须一致 (N1 端到端前提)。"""
+        from backend.agent_engine import supervisor as sup
+
+        custom = str(tmp_path / "sessions")
+        monkeypatch.setenv("AGENT_ENGINE_SESSIONS_DIR", custom)
+        cfg = load_config()
+        assert str(cfg.sessions_dir) == custom
+        env = sup._env(cfg)
+        assert env["AGENT_ENGINE_SESSIONS_DIR"] == custom
+
 
 # ------------------------------------------------------------------ supervisor
 class _FakeProc:
@@ -263,12 +279,17 @@ class TestEngineApi:
         assert "AGENT_ENGINE_TOKEN" in r.json()["detail"]["message"]
 
     def test_create_session_passthrough(self, engine_app, monkeypatch):
-        stub = _StubClient(result={"id": "s1", "role": "sec", "status": "idle"})
+        # B3: 引擎响应新增 sessionFile (flush 后透传), API 层原样透传不裁剪
+        stub = _StubClient(result={
+            "id": "s1", "role": "sec", "status": "idle",
+            "sessionFile": "/repo/data/agent-sessions/s1.jsonl",
+        })
         monkeypatch.setattr(client_mod, "client_from_config", lambda cfg=None: stub)
         with TestClient(engine_app) as c:
             r = c.post("/api/agent-engine/sessions", json={"role": "sec"})
         assert r.status_code == 201
         assert r.json()["id"] == "s1"
+        assert r.json()["sessionFile"] == "/repo/data/agent-sessions/s1.jsonl"
         assert stub.calls == [("create_session", "sec")]
 
     def test_delete_running_conflict_409(self, engine_app, monkeypatch):

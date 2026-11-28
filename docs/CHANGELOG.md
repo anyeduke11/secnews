@@ -2,6 +2,25 @@
 
 ## [Unreleased] — 2026-11-19 四域整体删除
 
+### v0.8.10 P0-b B3 引擎基座收口 + SDK 升 1.7.0（2026-11-28 · 实施批）
+
+- **B2 风险①翻案关闭**: 复现证实 pi SDK `SessionManager.create(cwd, sessionsDir)` **重定向有效**（1.6.0/1.7.0）；B2 观察到的「空目录 + `~/.pi` 命中」是 hello **未发 prompt** 的假象（`appendCustomEntry` 仅入缓冲，首个 message flush 才建文件）
+- **SDK 升版**: `@earendil-works/pi-{agent-core,ai,coding-agent}` **1.6.0 → 1.7.0**（owner 裁决 B3 一并本批）+ `pnpm-lock.yaml` 重生；系统 pi CLI 同日亦升至 1.7.0（见下条「宿主环境变更」）
+- **引擎变更**: `sessionView` 透传 `sessionFile`（创建/列表/详情三处；**创建即返回预期路径** — SDK 在 `newSession` 时即定路径，文件本身在首个 prompt 的 message flush 后才创建）
+- **宿主环境变更（非仓库改动）**: 系统 `pi` CLI 于 2026-11-28 09:41 由 1.5.2 升至 **1.7.0**；按锁版本表纪律已补跑 ai_hub pi 通道冒烟（`run_pi_print` → PASS，7.98s，输出「收到」）
+- **供应链可复现性**: 新增 `agent-engine/pnpm-workspace.yaml`（`minimumReleaseAgeExclude` 豁免 8 个 @earendil 包 + `allowBuilds` 放行 esbuild/protobufjs postinstall —— pnpm 12.18.0 仅认 `allowBuilds`，旧的 `onlyBuiltDependencies` 无效）→ 干净克隆 `pnpm install --frozen-lockfile` **exit 0**（此前 pnpm 12 以 ERR_PNPM_IGNORED_BUILDS 令其 exit 1）
+- **测试**: `persistence.test.ts` 补「缓冲态 vs flush 态」用例 + 断言 header/custom/message 三类条目齐全 + `config.test.ts` 版本断言改为对齐**已安装** SDK（声明=实装+三包同版本，漂移即红）；`server.test.ts` 的 FakeRuntime 改为返回路径以对齐生产语义；Python 侧 `config.py` docstring 纠偏 + `test_agent_engine.py` 补 `sessionFile` 透传与 env→cfg→子进程注入链路断言 → 引擎 vitest 24 passed / Python 定向 31 passed
+- **端到端实测**: 带 prompt 的 hello 会话 JSONL 落 `<repo>/data/agent-sessions/<ts>_<id>.jsonl`（7 条 entry 可回放，assistant 回复「收到」）；自定义 `AGENT_ENGINE_SESSIONS_DIR` 四级链路（env→cfg→子进程 env→SDK）PASS
+- **架构数字**: 不变（routers 87 / gates 10 / services 138 / core_routers 66 / jobs 48）
+
+### v0.8.10 P0-b B2 引擎基座（2026-11-28 · 实施批）
+
+- **新增** `backend/agent_engine/`（config/supervisor/client 三层）+ `backend/api/agent_engine_api.py`（控制面 9 端点）+ `backend/api/agent_engine_gateway_api.py`（D1=a OpenAI 兼容出站网关，包装 ai_hub 单出口）
+- **能力**: 受管子进程启停（token / 引擎产物 / argv 三前置 fail-closed 校验）+ 会话 CRUD + 回合输入 + 模型回调网关（timeout→504 / 其它→503 / 空文本→503）
+- **gate**: 新增 `agent_engine`（**默认关**，D5=a），五处登记闭合（toml / extensions 两表 / settings_flags / registry）
+- **架构数字**: **routers 85→87 / feature gates 9→10**（开 8 关 2 = mcp + agent_engine）/ services 138 / core_routers 66 / jobs 48 / MCP 21 不变
+- **门禁**: **全量 pytest 4669 passed / 5 skipped** + 定向 93 passed + ruff clean + `generate_meta.py --check` OK + `harness_analyze.py --check` OK
+
 ### v0.8.10 P0-a dsh 整体退役（2026-11-24 · 实施批）
 
 - **owner 裁决落地**: 二轮裁决「dsh 去掉, 使用 pi 作为核心 AI 能力」的 dsh 退役部分已实施

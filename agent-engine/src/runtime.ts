@@ -39,9 +39,11 @@ export class SdkAgentRuntime implements AgentRuntime {
   constructor(private readonly options: SdkAgentRuntimeOptions) {}
 
   async createSession(input: { role: string; cwd: string }): Promise<{ id: string; sessionFile?: string }> {
-    // SessionManager.create 的第二个参数可把 JSONL 从 ~/.pi/agent/sessions/ 重定向到指定目录
+    // SessionManager.create 的第二个参数把 JSONL 重定向到指定目录 (1.6.0 起实测有效, 1.7.0 维持)。
+    // 落盘时机为 SDK 缓冲语义: appendCustomEntry 仅入缓冲, 首个 message 条目 (prompt 回合) 才 flush 创建文件;
+    // 创建瞬间即返回预期路径 (文件尚未落盘), flush 后路径不变 —— 即路径不以 flush 后回读为准。
     const sessionManager = SessionManager.create(input.cwd, this.options.sessionsDir);
-    // role 作为会话元信息写入 JSONL（appendCustomEntry 会立即创建文件）
+    // role 作为会话元信息写入 JSONL (随首个 message flush 一并落盘)
     sessionManager.appendCustomEntry("hotspot.session", { role: input.role });
 
     const resourceLoader = new DefaultResourceLoader({

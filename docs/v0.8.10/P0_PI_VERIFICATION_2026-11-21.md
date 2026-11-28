@@ -9,14 +9,15 @@
 
 | 构件 | 锁定版本 | 角色 | 说明 |
 |---|---|---|---|
-| **pi CLI（系统）** | **1.5.2**（`/opt/homebrew/bin/pi`） | ai_hub pi provider 传输通道（`pi -p --mode json` 子进程） | 实测可用（§2）；升级须重跑 ai_hub pi 冒烟；agent_bridge `--mode rpc` 通道仍在 |
-| **@earendil-works/pi-agent-core** | **1.6.0**（npm latest；1.5.2 同线存在） | agent-engine 内嵌 Agent 内核 | **引擎 SDK 与系统 CLI 相互独立**（各自 node_modules，lockfile 冻结） |
-| **@earendil-works/pi-ai** | 1.6.0 | 统一模型接入 | pi-agent-core 1.6.0 直接依赖（连同 pi-schema@1.6.0） |
-| @earendil-works/pi-coding-agent | 1.6.0 | SDK 入口（createAgentSession / SessionManager / 资源加载） | 视引擎需要引入 |
+| **pi CLI（系统）** | **1.7.0**（`/opt/homebrew/bin/pi`；**2026-11-28 09:41 由 1.5.2 升至此版本** — 宿主环境 `npm install -g` 变更，仓库内零改动） | ai_hub pi provider 传输通道（`pi -p --mode json` 子进程） | §2 实测证据为 1.5.2 期；升级后已补 ai_hub pi 通道冒烟（PASS, 7.98s）；进一步升级须重跑 ai_hub pi 冒烟；agent_bridge `--mode rpc` 通道仍在 |
+| **@earendil-works/pi-agent-core** | **1.7.0**（B1 交付时 1.6.0；B3 经 DEV-0423 升版，lockfile 重生 + vitest 回归 + 端到端实测通过） | agent-engine 内嵌 Agent 内核 | **引擎 SDK 与系统 CLI 相互独立**（各自 node_modules，lockfile 冻结） |
+| **@earendil-works/pi-ai** | 1.7.0 | 统一模型接入 | pi-agent-core 1.7.0 直接依赖 |
+| @earendil-works/pi-coding-agent | 1.7.0 | SDK 入口（createAgentSession / SessionManager / 资源加载） | 视引擎需要引入 |
 | 运行时 | node v26.4.0 · pnpm 12.18.0 · npm 12.2.2（本机全在位） | D4 monorepo 前提 | — |
 
 - 旧名 `@mariozechner/*` 停在 0.73.1（legacy）；裸名 `pi-ai` 0.0.1 是占位包——**勿装**。
 - 升级纪律：lockfile 冻结 + 适配层隔离；上游 1.5.x→1.6.x 临近连跳（版本列表 1.0.2…1.6.0 密集），升级前以 SDK 示例回放测试。
+- **〔B3 升版补记 2026-11-28, DEV-0423〕** 引擎 SDK 三包 **1.6.0 → 1.7.0**（owner 裁决，B3 一并本批）。升级依据 = 排查 B2 记录的「sessionsDir 重定向未生效」疑点时需可复现验证环境；升级后复测结论 = **重定向本就有效**（1.6.0/1.7.0 均可），B2 的空目录系 SDK 缓冲语义（首个 message flush 才落盘）。回归证据 = `pnpm build` / `pnpm typecheck` / `pnpm test`（24 vitest passed）+ 带 prompt 的端到端实测（JSONL 落 `data/agent-sessions/` 可回放）+ 干净克隆 `pnpm install --frozen-lockfile` exit 0（新增 `agent-engine/pnpm-workspace.yaml` 豁免表）。**系统 pi CLI 亦于同日 09:41 由 1.5.2 升至 1.7.0**（宿主环境 `npm install -g` 变更, 仓库零改动）—— 按本表「升级须重跑 ai_hub pi 冒烟」纪律, 已补跑: `backend.services.ai_hub.pi_transport.run_pi_print("只回复两个字：收到")` → **PASS**（7.98s, 输出「收到」）。
 - 仓库内文档的 0.84.4 / 0.87.1 为历史协议对齐记录（ai_hub/agent_bridge 通道），不代表当前锁版本。
 
 ## 2. 实测证据（pi CLI 1.5.2，本机）

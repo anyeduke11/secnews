@@ -105,9 +105,7 @@ async function handle(deps: ServerDeps, req: IncomingMessage, res: ServerRespons
       const record = requireSession(store, id);
       store.setSessionFile(id, runtime.getSessionFile(id));
       sendJson(res, 200, {
-        id: record.id,
-        role: record.role,
-        status: record.status,
+        ...sessionView(record),
         events: store.eventsFor(id),
       });
       return;
@@ -129,12 +127,21 @@ async function handle(deps: ServerDeps, req: IncomingMessage, res: ServerRespons
   throw new HttpError(404, "not found");
 }
 
-function sessionView(record: { id: string; role: string; createdAt: number; status: string }) {
+function sessionView(record: {
+  id: string;
+  role: string;
+  createdAt: number;
+  status: string;
+  sessionFile?: string;
+}) {
   return {
     id: record.id,
     role: record.role,
     createdAt: new Date(record.createdAt).toISOString(),
     status: record.status,
+    // SDK 语义: SessionManager.create 即在 newSession 时确定 JSONL 路径, 故创建即返回预期路径;
+    // 但文件本身在首个 message 条目 (prompt 回合) flush 后才创建 — 路径存在 ≠ 文件已落盘
+    ...(record.sessionFile ? { sessionFile: record.sessionFile } : {}),
   };
 }
 

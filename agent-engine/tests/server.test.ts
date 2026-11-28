@@ -12,9 +12,15 @@ class FakeRuntime implements AgentRuntime {
   private readonly pending = new Map<string, (retryFailed: boolean) => void>();
   private counter = 0;
 
-  async createSession(input: { role: string }): Promise<{ id: string }> {
+  async createSession(input: { role: string }): Promise<{ id: string; sessionFile?: string }> {
     this.counter += 1;
-    return { id: `fake-${this.counter}-${input.role}` };
+    const id = `fake-${this.counter}-${input.role}`;
+    // 对齐生产语义: SessionManager.create 即确定 JSONL 路径, 创建即返回 (文件尚未落盘)
+    return { id, sessionFile: this.fileOf(id) };
+  }
+
+  private fileOf(id: string): string {
+    return `/tmp/sessions/${id}.jsonl`;
   }
 
   prompt(sessionId: string, text: string, onEvent: (event: RuntimeEvent) => void): Promise<void> {
@@ -32,8 +38,8 @@ class FakeRuntime implements AgentRuntime {
     });
   }
 
-  getSessionFile(): string | undefined {
-    return undefined;
+  getSessionFile(sessionId?: string): string | undefined {
+    return sessionId ? this.fileOf(sessionId) : undefined;
   }
 
   async deleteSession(): Promise<void> {}
@@ -240,6 +246,24 @@ describe("会话端点", () => {
     }
     const health = await call(base, "/health");
     expect(health.body.sessions).toBe(2);
+  });
+
+  it("sessionFile 透传：创建即返回预期路径（文件在首个 prompt 后才创建），列表/详情一致", async () => {
+    const { base } = await startHarness();
+    const created = await call(base, "/v1/sessions", {
+      method: "POST",
+      headers: auth({ "content-type": "application/json" }),
+      body: JSON.stringify({ role: "analyst" }),
+    });
+    expect(created.status).toBe(201);
+    // 生产语义: SessionManager.create 即确定路径, 故 201 响应一定带 sessionFile
+    expect(created.body.sessionFile).toBe(`/tmp/sessions/${created.body.id}.jsonl`);
+
+    const list = await call(base, "/v1/sessions", { headers: auth() });
+    expect(list.body.sessions[0].sessionFile).toBe(created.body.sessionFile);
+
+    const detail = await call(base, `/v1/sessions/${created.body.id}`, { headers: auth() });
+    expect(detail.body.sessionFile).toBe(created.body.sessionFile);
   });
 });
 

@@ -19,16 +19,18 @@
 
 `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` B2 段「退出条件：引擎可被 hotspot 启停监控 + hello 会话 JSONL 落盘可回放」实测：启停 + 健康 + 建会话 + 列表 + 停机全通；**JSONL 路径** = `~/.pi/agent/sessions/<cwd-bucket>/`（pi SDK 1.6.0 未采纳 `sessionsDir` 重定向，详见下）。
 
+> **〔B3 翻案 2026-11-28, DEV-0423〕** 上一行的 JSONL 路径结论**有误**。真实原因是 SDK 缓冲语义：`appendCustomEntry` 仅入缓冲，**首个 message 条目（prompt 回合）才 flush 创建文件**；B2 的 hello 实测只 create 未 prompt，故自定义目录为空，而 `~/.pi` 命中的是历史文件池（27k+ 文件）干扰。`agent-engine/tests/persistence.test.ts` 补「缓冲态 vs flush 态」用例后，1.6.0 与 1.7.0 均证实 `SessionManager.create(cwd, sessionsDir)` **重定向有效**；带 prompt 的端到端实测中 JSONL 落 `<repo>/data/agent-sessions/<timestamp>_<id>.jsonl` 且可回放（header + custom + model_change + thinking_level_change + message×3，assistant 回复「收到」）。**B2 退出条件「hello 会话 JSONL 落盘可回放」至此才算真正闭合。**
+
 ## 已移交 B3
 
-1. **sessionsDir 重定向失效**：pi SDK `@earendil-works/pi-coding-agent@1.6.0` 的 `SessionManager.create(cwd, sessionsDir)` 第二参在 1.6.0 实测被 SDK 内部忽略，文件落 `~/.pi/agent/sessions/<bucket>/` 全局目录；hotspot 数据隔离不彻底。`backend/agent_engine/config.py:6-8` 已如实标注 best-effort。B3 处置选项：升级 SDK 验证 / 引擎侧自管文件桥 / PRD 调整退出条件。
-2. **log_tail 含 token 风险**：`process_supervisor` 透传子进程 stdout/stderr 末 10 行至 `/api/agent-engine/status`；若引擎后续打印含 token 行会外泄。建议 B3 保持引擎不打印 token（与 B1 已交付 `main.ts` 日志口径一致）。
+1. **sessionsDir 重定向失效**〔**已关闭**, 见上方翻案段〕：pi SDK `@earendil-works/pi-coding-agent` 的 `SessionManager.create(cwd, sessionsDir)` 第二参**有效**（1.6.0 / 1.7.0 均实测）；B2 观察到的「空目录 + `~/.pi` 命中」是 hello 未发 prompt 的假象。DEV-0423 处置 = SDK 升 1.7.0 + 引擎 `sessionFile` 字段透传（创建/列表/详情三处）+ `runtime.ts` 注释按缓冲语义更正 + `backend/agent_engine/config.py` docstring 纠偏。
+2. **log_tail 含 token 风险**：`process_supervisor` 透传子进程 stdout/stderr 末 10 行至 `/api/agent-engine/status`；若引擎后续打印含 token 行会外泄。DEV-0423 实测（随机 token）未出现 token 泄漏；引擎保持不打印 token（与 B1 已交付 `main.ts` 日志口径一致）。
 
 ## 复核结论摘要（reviews/B-P0b-B2.md）
 
 - 项 1/2/4/5/6/7/8/9/10/11/12/13 共 12 项 = **成立**（契约对齐 / gate 五处登记 / supervisor 三前置 / client 映射 / gateway fail-closed / ≤150 行守卫 / main 钩子 / 测试覆盖 / 全量零回归 4669 passed / services·core_routers 未增 / 安全 / B1 零改动）。
 - 项 3（架构数字同步） + 项 14（文档自洽）= 复核时 **不成立**，已按 R1/R2/R3/R4/R5 五条全部修复闭合（见上「同步面」+ DEV-0422 + 本文件）。
-- 附加（hello 实测）= 启停 + health + create_session + list + stop 五步通过；JSONL 路径已记入风险 ① 并移交 B3。
+- 附加（hello 实测）= 启停 + health + create_session + list + stop 五步通过；JSONL 路径当时记入风险 ① 并移交 B3 —— **该风险①已由 DEV-0423 翻案关闭**（重定向有效，误因是未发 prompt）。
 
 ## 关联
 

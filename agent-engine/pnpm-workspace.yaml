@@ -1,0 +1,21 @@
+# pnpm 12 供应链策略配置 (B3, DEV-0423)
+#
+# 1) minimumReleaseAgeExclude: pi SDK 1.7.0 发布未满 pnpm 默认发布年龄门, 显式豁免。
+#    去掉本表即 ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION (8 个包逐条对应 lockfile 实际版本)。
+minimumReleaseAgeExclude:
+  - '@earendil-works/pi-agent-core@1.7.0'
+  - '@earendil-works/pi-ai@1.7.0'
+  - '@earendil-works/pi-codemode@1.7.0'
+  - '@earendil-works/pi-coding-agent@1.7.0'
+  - '@earendil-works/pi-mcp@1.7.0'
+  - '@earendil-works/pi-schema@1.7.0'
+  - '@earendil-works/pi-telemetry@1.7.0'
+  - '@earendil-works/pi-tui@1.7.0'
+
+# 2) allowBuilds: esbuild / protobufjs 的 postinstall 需执行, 否则 pnpm 12 以
+#    ERR_PNPM_IGNORED_BUILDS 令 `pnpm install --frozen-lockfile` 退出码 1 (新克隆不可复现安装)。
+#    注: pnpm 12.18.0 仅认 allowBuilds; 旧的 onlyBuiltDependencies 无效 (对照实测 exit 1)。
+#    本块由 `pnpm approve-builds --all --yes` 生成。
+allowBuilds:
+  esbuild: true
+  protobufjs: true

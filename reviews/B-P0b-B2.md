@@ -322,3 +322,29 @@ $ python3 -c "json 逐行" →
 R1 / R2 / R3 / R4 / R5a / R5b / 补修（docs/README.md）**7 个子项全部成立**；四项门禁（`generate_meta --check` exit 0 · `ruff` clean · 3 SVG XML 合法 · 定向 93 passed）复算通过；原「无法判定」的 P0-b hello 实测已由本机 JSONL 落盘证据升为**成立**并如实登记风险①。原 14 项中 12 项成立 + 项 3/14 现已闭合，无阻断缺陷。
 
 提交前建议顺手处理 N1（`PROGRESS.md:28`，一行，与 R2 同类）与 N2（CHANGELOG P0-b 段）；N3 为 P0-a 遗留的 DEV_LOG 拆分债，可独立批处理。三项均不影响本批代码正确性与门禁状态。
+
+---
+
+## 实现侧补记（2026-11-28, DEV-0423）— 风险① 翻案
+
+> 本段由实现侧（B3）追加，**不修改上方 reviewer 原始结论**，仅登记其后被复现推翻的一条事实。
+
+上方「P0-b hello 实测证据」段与 DEV-0422 风险① 均认定「`sessionsDir` 未生效，JSONL 落 `~/.pi/agent/sessions/`」。**B3 复现后该结论不成立**：
+
+```
+$ node -e "… SessionManager.create(cwd, sessionsDir) …"   # 仓外 probe
+after customEntry: []                       ← 目录空
+after appendMessage: ['<ts>_<id>.jsonl']    ← 首个 message 触发 flush，文件即落自定义目录
+REPLAYABLE head: {"type":"session",…,"cwd":"…/probe-cwd"}
+                 {"type":"custom","customType":"hotspot.session","data":{"role":"probe"},…}
+                 {"type":"message",…}
+```
+
+- **重定向有效**：`SessionManager.create(cwd, sessionsDir)` 第二参在 1.6.0 与 1.7.0 均生效，文件落在指定目录内；
+- **B2 空目录的成因**：`appendCustomEntry` 仅入 SDK 缓冲，**首个 message 条目（prompt 回合）才 flush 创建文件**；B2 的 hello 实测**只 create 未 prompt**，故目录为空；
+- **`~/.pi` 命中为干扰**：那是历史文件池（bucket 内 2.6 万+ 文件），非本次会话产物；
+- **端到端复验（DEV-0423）**：带 prompt 的真实会话 JSONL 落 `<repo>/data/agent-sessions/<ts>_<id>.jsonl`（7 条 entry，含 assistant 回复），可回放。
+
+**处置**：SDK 升 1.7.0（owner 裁决）+ 引擎 `sessionFile` 字段透传（创建即返回预期路径 — SDK 在 `newSession` 时即定路径；文件本身在首个 prompt 的 message flush 后才创建）+ `runtime.ts` 注释按缓冲语义更正 + `persistence.test.ts` 补「缓冲态 vs flush 态」用例 + Python `config.py` docstring 纠偏。DEV-0422 原条目按编号不静默改写，加翻案括注。
+
+上方 N1 / N2 已在 DEV-0423 一并处置（`PROGRESS.md` 活跃段 + `docs/CHANGELOG.md` 补 P0-b B2/B3 段）；N3（DEV_LOG 拆分债）仍为独立批次。

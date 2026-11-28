@@ -3,9 +3,10 @@
 - 端口默认 3211 (``AGENT_ENGINE_PORT`` 可覆盖), 只监听 127.0.0.1
 - token 只从 env ``AGENT_ENGINE_TOKEN`` 读取 (密钥不落 SQLite; 四域删除后
   凭据策略为 env-only), 缺失即 fail-closed 拒绝启动
-- 会话落盘目录经 ``AGENT_ENGINE_SESSIONS_DIR`` 传给引擎 (默认派生 ``<repo>/data/agent-sessions/``);
-  但 pi SDK 1.6.0 实测仍按 cwd 落 ``~/.pi/agent/sessions/<cwd-bucket>/`` (sessionsDir 重定向未被
-  SDK 采纳), 故该 env 为 best-effort 意图声明; 真实回放路径以引擎 ``getSessionFile`` 返回值为准。
+- 会话落盘目录经 ``AGENT_ENGINE_SESSIONS_DIR`` 传给引擎 (默认派生 ``<repo>/data/agent-sessions/``)。
+  pi SDK 1.6.0/1.7.0 实测 ``SessionManager.create(cwd, sessionsDir)`` 重定向有效 (B2 记录的风险①
+  为误诊, DEV-0423 复现翻案); 落盘为 SDK 缓冲语义 —— 首个 message 条目 (prompt 回合) flush 时文件
+  才创建, 创建瞬间仅返回预期路径。回放路径以引擎响应 ``sessionFile`` 字段为准 (B3 起透传)。
 """
 from __future__ import annotations
 

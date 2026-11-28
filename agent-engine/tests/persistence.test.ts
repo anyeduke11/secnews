@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
@@ -6,6 +6,36 @@ import { describe, expect, it } from "vitest";
 import { readPersistedEvents, SessionStore } from "../src/sessionStore.js";
 
 describe("JSONL 持久化", () => {
+  it("SDK 缓冲语义: 仅 appendCustomEntry 不落盘, 首个 message flush 才创建文件", () => {
+    const sessionsDir = mkdtempSync(join(tmpdir(), "agent-engine-sessions-"));
+    const manager = SessionManager.create(sessionsDir, sessionsDir);
+    manager.appendCustomEntry("hotspot.session", { role: "analyst" });
+
+    // 缓冲态: 预期路径可取 (位于重定向目录), 但文件未创建 — B2 hello 实测误诊的根源
+    const pending = manager.getSessionFile();
+    expect(pending).toBeDefined();
+    expect(pending!.startsWith(sessionsDir)).toBe(true);
+    expect(existsSync(pending!)).toBe(false);
+
+    // 首个 message 触发 flush: header + custom entry + message 完整落盘可回放
+    manager.appendMessage({ role: "user", content: "hello", timestamp: Date.now() });
+    const sessionFile = manager.getSessionFile()!;
+    expect(existsSync(sessionFile)).toBe(true);
+
+    // 断言 header / custom / message 三类条目都在 (注释不虚于断言)
+    const raw = readFileSync(sessionFile, "utf8");
+    const types = raw
+      .split("\n")
+      .filter((line) => line.trim())
+      .map((line) => (JSON.parse(line) as { type: string }).type);
+    expect(types).toContain("session");
+    expect(types).toContain("custom");
+    expect(types).toContain("message");
+
+    const events = readPersistedEvents(sessionFile);
+    expect(events).toHaveLength(1);
+  });
+
   it("SessionManager 目录重定向到 tmp，事件可从 JSONL 回读", () => {
     const sessionsDir = mkdtempSync(join(tmpdir(), "agent-engine-sessions-"));
     const manager = SessionManager.create(sessionsDir, sessionsDir);

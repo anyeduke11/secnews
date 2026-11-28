@@ -1,11 +1,12 @@
 # DEV_LOG 全量索引
 
-> 共 288 条；最后更新 2026-11-28 00:30。
+> 共 289 条（主文件 52 + 归档 237 = 脚本 `ENTRY_RE` 可解析条目数；差额 7 = 归档中 7 个复合/范围/字母后缀 header（`DEV-0257..0262` / `DEV-0142~0145` / `DEV-0176b~f`）不被该正则解析，非重复编号所致；另有 21 条编号重复条目各占一行、不产生行数差）；最后更新 2026-11-28 10:50。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 49 条全文，其余见 `docs/devlog/`。
+> `DEV_LOG.md` 保留最近 52 条全文（上限 50 条，已越线），其余见 `docs/devlog/`。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0423] | 2026-11-28 - | fix(v0.8.10): P0-b B3 引擎基座收口 — sessionsDir 重定向翻案 + SDK 升 1.7.0 | `agent-engine/package.json` · `agent-engine/pnpm-lock.yaml` · `agent-engine/src/{server,r | - |
 | [DEV-0422] | 2026-11-28 - | feat(v0.8.10): P0-b B2 引擎基座 — 受管子进程控制面 + D1=a 出站网关 (OpenAI | `backend/agent_engine/`(新建) · `backend/api/agent_engine_{api,gateway_ | - |
 | [DEV-0421] | 2026-11-24 - | feat(v0.8.10): P0-a dsh 整体退役 — 运行时/控制面/gate 全删, AI 运行时收敛 | `backend/services/command_guard.py`(新建) · `backend/services/{judgm | - |
 | [DEV-0420] | 2026-11-21 - | docs(v0.8.10): P0 首项交付 — Pi 复核锁版本 + 三轮裁决定稿（D1/D2/D | `docs/v0.8.10/P0_PI_VERIFICATION_2026-11-21.md`（新）· `docs/v0 | - |

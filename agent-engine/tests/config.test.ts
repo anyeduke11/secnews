@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PORT, loadConfig, MissingTokenError } from "../src/config.js";
 
@@ -11,7 +13,30 @@ describe("配置加载", () => {
     const config = loadConfig({ AGENT_ENGINE_TOKEN: "devtest" });
     expect(config.port).toBe(DEFAULT_PORT);
     expect(config.host).toBe("127.0.0.1");
-    expect(config.sdkVersion).toBe("1.6.0");
+  });
+
+  it("sdkVersion 跟随已安装的 SDK, 三个 @earendil 包版本一致", () => {
+    const config = loadConfig({ AGENT_ENGINE_TOKEN: "devtest" });
+
+    // 已安装版本: 直读 node_modules 下各包的 package.json (纯 ESM 包无 CJS exports 条件,
+    // require.resolve 不可用; pnpm 布局下该路径为指向 .pnpm 真实目录的符号链接)
+    const installedVersion = (pkg: string): string => {
+      const manifest = new URL(`../node_modules/${pkg}/package.json`, import.meta.url);
+      const data = JSON.parse(readFileSync(manifest, "utf8")) as { name?: string; version?: string };
+      expect(data.name).toBe(pkg);
+      return data.version as string;
+    };
+
+    // 1) 声明版本 (package.json) = 已安装版本 (node_modules) — 锁文件漂移即红
+    const declared = (
+      createRequire(import.meta.url)("../package.json") as { dependencies: Record<string, string> }
+    ).dependencies["@earendil-works/pi-agent-core"];
+    expect(config.sdkVersion).toBe(declared);
+    expect(installedVersion("@earendil-works/pi-agent-core")).toBe(declared);
+
+    // 2) 三个直依赖同版本 — 跨包版本漂移即红
+    expect(installedVersion("@earendil-works/pi-ai")).toBe(declared);
+    expect(installedVersion("@earendil-works/pi-coding-agent")).toBe(declared);
   });
 
   it("env 可覆盖端口与 sessions 目录", () => {

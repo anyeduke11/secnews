@@ -1,14 +1,16 @@
 # DEV_LOG 全量索引
 
-> 共 289 条（主文件 52 + 归档 237 = 脚本 `ENTRY_RE` 可解析条目数；差额 7 = 归档中 7 个复合/范围/字母后缀 header（`DEV-0257..0262` / `DEV-0142~0145` / `DEV-0176b~f`）不被该正则解析，非重复编号所致；另有 21 条编号重复条目各占一行、不产生行数差）；最后更新 2026-11-28 10:50。
+> 共 290 条（主文件 33 条 + 归档 257 条）；最后更新 2026-11-28 17:35。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 52 条全文（上限 50 条，已越线），其余见 `docs/devlog/`。
+> `DEV_LOG.md` 保留最近 33 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 297 个 = 解析条目 290 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
-| [DEV-0423] | 2026-11-28 - | fix(v0.8.10): P0-b B3 引擎基座收口 — sessionsDir 重定向翻案 + SDK 升 1.7.0 | `agent-engine/package.json` · `agent-engine/pnpm-lock.yaml` · `agent-engine/src/{server,r | - |
-| [DEV-0422] | 2026-11-28 - | feat(v0.8.10): P0-b B2 引擎基座 — 受管子进程控制面 + D1=a 出站网关 (OpenAI | `backend/agent_engine/`(新建) · `backend/api/agent_engine_{api,gateway_ | - |
-| [DEV-0421] | 2026-11-24 - | feat(v0.8.10): P0-a dsh 整体退役 — 运行时/控制面/gate 全删, AI 运行时收敛 | `backend/services/command_guard.py`(新建) · `backend/services/{judgm | - |
+| [DEV-0424] | 2026-11-28 - | fix(tooling): DEV_LOG 拆分脚本方向性 bug 修复 — 主文件保留最新/归档承 | 无仓库模块（工具层）；产出影响 `DEV_LOG.md` · `DEV_LOG_INDEX.md` · `docs/de | ①**方向定位** —— 读脚本源码定位两处方向反转：`plan_split()` 从 `entries` **尾部**（最旧端）向前累积字 |
+| [DEV-0423] | 2026-11-28 - | fix(v0.8.10): P0-b B3 引擎基座收口 — sessionsDir 重定向翻案 + | `agent-engine` (TS 引擎) · `backend:agent_engine` (config docs | ①**复现翻案** — 在仓外 probe 目录直接调用 SDK: `SessionManager.create(cwd, sessions |
+| [DEV-0422] | 2026-11-28 - | feat(v0.8.10): P0-b B2 引擎基座 — 受管子进程控制面 + D1=a 出站网关 | `backend:agent_engine` (新建包) · `backend:api/agent_engine_*`  | ①**配置派生** `backend/agent_engine/config.py` 与 `src/config.ts` 字段对齐 (默认  |
+| [DEV-0421] | 2026-11-24 - | feat(v0.8.10): P0-a dsh 整体退役 — 运行时/控制面/gate 全删, AI | `backend:services/dsh` · `backend:api/dsh*` · `backend:mcp`  | ①**生成路径收拢** — judgment/action/knowledge 三条 `run_dsh_sync`→`DSHVendorUn |
 | [DEV-0420] | 2026-11-21 - | docs(v0.8.10): P0 首项交付 — Pi 复核锁版本 + 三轮裁决定稿（D1/D2/D | `docs/v0.8.10/P0_PI_VERIFICATION_2026-11-21.md`（新）· `docs/v0 | - |
 | [DEV-0419] | 2026-11-21 - | docs(v0.8.10): 二轮裁决 — dsh 去掉 + pi 核心 AI 能力 + D1/D2 | `docs/v0.8.10/V0.8.10_DECISION_BRIEF.md`（新）· `docs/v0.8.10/V | - |
 | [DEV-0418] | 2026-11-21 - | docs(v0.8.10): 立项 — 单人安全从业者助手 AI Native 重构（Pi 引擎嵌入 | `docs/v0.8.10/V0.8.10_PRD.md`（新）· `docs/HOTSPOT_SECURITY_AI_ | - |
@@ -144,8 +146,8 @@
 | [DEV-0283] | 2026-10-04 - | v0.8.6 P2-3 + P2-4: 死代码尾巴 + SK-04 直写端点收编 (p2-3-p24 | `frontend:sentinel`, `backend:knowledge-service`, `backend:a | - |
 | [DEV-0282] | 2026-10-04 - | v0.8.6 P2-1: G2① gate-detect 显式 outcome (p2-1-gate | `backend:ai-hub`, `backend:quality`, `backend:api-llm-status | - |
 | [DEV-0281] | 2026-10-04 - | v0.8.6 P2-0 4 双轨处置: info_filter deny AGI Hunt + 桥内 | `backend:info-filter`, `backend:v1-signals`, `docs:prd` | - |
-| [DEV-0279] | 2026-10-04 - | v0.8.6 P2-0 观测纪要: T0 vs t24 对比 (p2-0-observation-m | `docs:prd`, `docs:plan`, `backend:ops` (纯只读观测, 零代码变更) | - |
 | [DEV-0280] | 2026-10-04 - | v0.8.6 质量规则两层模型 — 专家规则 + AI 语义规则 (owner 点名立项, qual | `backend:quality-pipeline`, `backend:quality-gates`, `backen | - |
+| [DEV-0279] | 2026-10-04 - | v0.8.6 P2-0 观测纪要: T0 vs t24 对比 (p2-0-observation-m | `docs:prd`, `docs:plan`, `backend:ops` (纯只读观测, 零代码变更) | - |
 | [DEV-0278] | 2026-10-04 - | v0.8.6 P2-2: E8 真源缺列补齐 — entities 进 frontmatter +  | `backend:knowledge-sync`, `backend:knowledge-repo`, `docs:pr | - |
 | [DEV-0277] | 2026-10-04 - | v0.8.6 P2 收敛冻结阶段规划定稿 (p2-freeze-plan) | `docs:prd`, `docs:plan`, `backend:ai-hub-gate-detect`, `back | - |
 | [DEV-0276] | 2026-10-04 - | v0.8.6 P1-8: warm.X 裸引用 CI 门禁 — accessor 强制收口 (p1- | `backend:repository-db`, `backend:health-query`, `scripts:ci | - |
@@ -197,8 +199,82 @@
 | [DEV-0197] | 2026-09-19 - | CVE 分析/合规矩阵路由 404 修复 + 前端加载反模式治理 | - `backend/api/cve_analytics.py` (修改, `APIRouter()` → `APIRo | 后端修根因 (prefix), 前端修共病 (吞错/渲染期副作用/无自动加载) — 失败必须可见, 数据到位即加载。全库清扫 7 处裸 `A |
 | [DEV-0196] | 2026-09-19 - | 管线 LLM 三 gate 开闸 + pi provider 配置接线 | - `backend/config/feature_gates.toml` (三 gate false→true: se | - 路由接线: STANDARD 档是统一锚点 — score / ner (TASK_TIER_MAP 显式) 与 semantic_fi |
 | [DEV-0180] | 2026-09-19 - | 管线 LLM pi 化 + 三能力补齐（方案 B） | - `backend/services/ai_hub/pi_transport.py` (新增, NDJSON 解析共享 | - 双通道统一: 管线 LLM 走 ai_hub (pi provider 子进程 `pi -p --mode json`, prompt  |
+| [DEV-0195] | 2026-09-16 17:10 - | Cubox 同步异常修复 + CLI 导出/本地目录导入兜底能力 | `backend:cubox-sync`, `backend:cubox-import-api`, `frontend: | - **根因修复**: `_cubox_env()` 在子进程 PATH 注入 `~/.local/bin` (argv 保持字面量——Mi |
+| [DEV-0194] | 2026-09-16 16:30 - | UI 微调 — PIPELINE LIVE 与队列同行 (心跳灯 40→16 + 压缩) | `frontend/src/components/sentinel/SentinelShell.tsx` (灯数 40→ | 灯数上限 40→16 (16×8px ≈128px), 灯条尺寸 7×12→6×10 + gap 2, flex-wrap nowrap;  |
+| [DEV-0193] | 2026-09-16 16:20 - | Bug修复 — Phase 4 五视图双壳回归 (owner 实机发现: 报头/版面条/印务条渲染两 | `frontend:phase4-views`, `frontend:page-layout` | 五页摘除自嵌壳与 import (PageLayout 单壳提供导航/版面条/心跳条, menuOf 自动归属不变); nav4_shell |
+| [DEV-0192] | 2026-09-16 15:15 - | UI 重构收尾批 B — 7 页编辑化收尾 (版式/源矩阵/统计条/衬线 sweep) | `frontend:settings`, `frontend:pipeline`, `frontend:analytic | - **B1**: SectionDef 增 `layout: 'form' / 'mixed'` 提示字段 (默认 form 单列全宽); |
+| [DEV-0191] | 2026-09-16 14:40 - | UI 重构收尾批 C3 — hub-stats 聚合端点 + khub 切换 (台账全闭环) | `backend:hub-stats`, `frontend:knowledge-hub` | - **聚合器逐源容错** (`_safe` 包装): 单源异常置 None → 前端显示 …, 不拖垮整个响应 (队列源在 pipelin |
+| [DEV-0190] | 2026-09-16 12:50 - | UI 重构收尾批 C2 — 批注 B+ 锚点落地 (reader 接线 + migration 11 | `frontend:deep-reader`, `backend:annotations`, `docs:unimple | - **后端最小增量**: migration 118 (ALTER ADD quote TEXT, 3 行) + `AnnotationC |
+| [DEV-0189] | 2026-09-16 11:50 - | UI 重构收尾批 C1 — 编目室接真实数据 (0 后端) | `frontend:knowledge-library` | - **零后端**: `knowledge_items` 表 (migration 018) 即编目事实源; 不建 knowledge_li |
+| [DEV-0188] | 2026-09-16 11:10 - | UI 重构收尾批 A — 快赢修整 8 项 (+ 修 InfiniteCanvas passive  | `frontend:sentinel-css`, `frontend:events-review`, `frontend | - |
+| [DEV-0187] | 2026-09-16 11:50 - | C2 批注锚点定稿 B+ — 收尾批方案文档全面更新 | `docs/UI_REFACTOR_FOLLOWUP_PLAN_2026-09-16.md` (6 处更新), `doc | B+ 升格进 C2 主设计 (POST payload 增 quote 字段 / 锚点约定改引文+偏移 / migration 118 AL |
+| [DEV-0186] | 2026-09-16 11:20 - | 收尾批裁决落账 (D1/D2 关闭) + C2 锚点抗漂移补充设计 (B+ 方案) | `docs/UI_REFACTOR_FOLLOWUP_PLAN_2026-09-16.md` (D 批裁决列 + 新增  | 漂移根因 = 纯偏移锚定在 wiki-first 活文档上, 重采集/编译回写/AI write-back 经 `write_item_to |
+| [DEV-0185] | 2026-09-16 10:30 - | UI 重构收尾批方案设计 — 五阶段遗留项成案 (+ UNIMPLEMENTED 台账两处事实修正) | `docs:followup-plan`, `docs:unimplemented-ledger`, `product: | - 盘点五阶段全部遗留 (14 项考虑/增强 + 7 页面顺延 + 3 后端缺口), 按快赢/页面/后端/裁决分四批 (A/B/C/D) 成 |
+| [DEV-0184] | 2026-09-16 09:50 - | 全系统 UI 重构 — Phase 5 无限画布 paradigm 接入 (graph + kcan | `frontend:infinite-canvas`, `frontend:knowledge-canvas`, `fr | - **共享组件先行**: `InfiniteCanvas` 把方案B 的视口/世界/交互逐字移植并令牌化——拖拽空白平移（pointer  |
+| [DEV-0183] | 2026-09-16 08:20 - | 全系统 UI 重构 — Phase 4 新增视图 5 件套 + UNIMPLEMENTED 台账 ( | `frontend:new-views`, `frontend:routes`, `docs:unimplemented | - **逐视图数据契约核对后落地**（实现与 spec 漂移按事实回写）: events 计划表写"部分存在"→实测 6 端点全在（migr |
+| [DEV-0182] | 2026-09-16 07:40 - | 全系统 UI 重构 — Phase 3 第一批: P0 三页 + SecNews 栏头编辑化 | `frontend:sentinel-css`, `frontend:action-css`, `frontend:se | 按 redesign-existing-projects 技能纪律「不重写、定向升级」：三页 DOM/数据流/交互零改动，排版层级经 CSS |
+| [DEV-0181] | 2026-09-16 07:20 - | 全系统 UI 重构 — Phase 2 壳与布局编辑部化 (+ DEV-0180 两处 P0 修复) | `frontend:sentinel-shell`, `frontend:design-system`, `fronte | - **壳三段编辑部形态**: 按 `dev_plan §2.1` 把 appbar→masthead（衬线品牌字 + 四菜单排版式导航 n |
+| [DEV-0224] | 2026-09-15 09:43 - | v0.8.6 正式版 PRD 发布 | `product:v0.8.6`, `requirements:prd` | 统一资讯到成果复用路径，按岗位保留不同模板和验收标准。 |
+| [DEV-0180] | 2026-09-15 23:30 - | 全系统 UI 重构 — Phase 1 编辑风设计系统地基 | `frontend:design-system`, `frontend:editorial`, `frontend:th | - **Phase 1.1 Token 迁移**: 在 `index.css` 新增 `:root[data-theme="paper"]` |
+| [DEV-0223] | 2026-09-14 12:20 - | v0.8.6 自定义事项流程安全底线裁决 | `product:v0.8.6`, `security:workflow-policy` | 将业务流程配置权与系统安全底线分层。AI 可帮助生成和调整业务规则，但所有配置必须经过不可关闭的系统约束校验。 |
+| [DEV-0222] | 2026-09-14 12:05 - | 四类安全工作场景批判性 PRD 审查 | `product:prd-review`, `requirements:critical-analysis` | 逐项比较四类工作的输入、证据、完成标准、权限与风险；保留四菜单作为导航共享层，拒绝将四类工作误判为同一业务流程；提出共享事项内核 + 岗位模 |
+| [DEV-0221] | 2026-09-14 11:53 - | 安全人员 AI 工作台 PRD 二次复审与事实纠偏 | `product:prd-review`, `docs:authority`, `ux:workflows` | 使用 prd-iterative 三维审查与 redesign-existing-projects 现状诊断，按用户成果追踪页面/API/服 |
 | [DEV-0179] | 2026-09-14 14:30 - | 全仓 PRD 重新分析与收敛（单一权威 PRD 输出） | - `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` (新增，单一权威 PRD) | - Phase 1 现状审计：逐维度比对文档声称 vs 代码实测（路由/API/v1.0 域对象/B0-B7/MITRE/设计落地/飞轮诊断 |
 | [DEV-0178] | 2026-09-14 09:45 - | NAV4 + P3 收口 (2026-09-14) | - `frontend/src/components/MaintPage.tsx` (新增) | - P3 临时页: /maint 复用 /api/maintenance/* 10 端点; /knowledge/canvas EChart |
+| [DEV-0220] | 2026-09-13 17:00 - | 金融事件类型语料来源扩充 (2026-09-13) | `data/security/event_types_seed.json` | 扩充 `event_types_seed.json` 中金融三类的 `report_source_pool`，新增 FATF/ISO/GB/ |
+| [DEV-0219] | 2026-09-13 16:20 - | MP-2 API 层拆分修复 + 架构数字同步 (2026-09-13) | `backend/api/event_technique_api.py`, `backend/api/event_typ | - API 拆分: 原 200 行文件按端点语义拆为 `event_technique_api.py` (107 行, candidates |
+| [DEV-0215] | 2026-09-13 14:30 - | MP-2 安全事件类型实例化方案立项: 5 agent 并行 + 抽审编排 + 金融三阶 | docs/PLAN_MP2_EVENT_TYPE_2026-09-13.md (新建, 270+ 行), docs/FE | - |
+| [DEV-0214] | 2026-09-13 14:10 - | mitre v3 设计稿定稿: 4 开放问题全关 + 抽审规约 + 知识↔判断层双向关联 | docs/DISCUSSION_MITRE_KNOWLEDGE_2026-09-13.md (v3 整版重写), doc | - |
+| [DEV-0213] | 2026-09-13 14:00 - | 设计稿复议落账: P1-0 批准 + CodeGarden 全量识别修订 + mitre 实例化标签 | docs/DESIGN_P10_EXECUTOR_2026-09-13.md (状态→已批准), docs/DESIGN | - |
+| [DEV-0212] | 2026-09-13 11:30 - | 三份设计稿落地 (决策 1/4/6 的讨论交付物) | docs/DESIGN_P10_EXECUTOR_2026-09-13.md, docs/DESIGN_CODEGARD | - |
+| [DEV-0211] | 2026-09-13 11:25 - | 决策 2 收尾: sentinel 域 SSE 5 处迁移 realtime.ts — 失效统一完成 | frontend/src/components/sentinel/{SentinelHomePage,JudgePage | - |
+| [DEV-0210] | 2026-09-13 11:20 - | 决策 3 执行: knowledge_items 裸读归零 — 43 处/21 文件→0 | 23 文件 ~48 处注入 (scheduler/jobs×4, services×12, triggers t1~t5 | - |
+| [DEV-0209] | 2026-09-13 11:15 - | R4 收缩: skill_registry⇄skill_runner 环解开 — 环白名单归零 | backend/services/skill_registry/core.py (execute 改 runner 必填 | - |
+| [DEV-0208] | 2026-09-13 11:10 - | R3 收缩: 四大 api 文件拆分 — 行数豁免 36→32 | knowledge_api 352→28 聚合+4 子文件; case_api 390→31+5; sources 58 | - |
+| [DEV-0207] | 2026-09-13 11:05 - | CRM 业绩座舱域整体删除 (owner 裁决 4) — 含 security-cockpit 设计 | 删 backend api×4 + crm_stats_service + repo×2 + tests×3 + 前端  | - |
+| [DEV-0206] | 2026-09-13 11:00 - | R2 豁免收缩: collection 域四表补 repo — 豁免 46→42 | backend/repository/collection_repo.py (新 7 方法), backend/serv | - |
+| [DEV-0205] | 2026-09-13 09:35 - | ai_hub write_back 外移 — 知识域↔ai_hub 域级环解开 (owner 授权, | `services:ai_write_back` (新), `services:ai_hub`, `api:write_ | write_item/write_score/update_frontmatter facade 外移 backend/services/a |
+| [DEV-0204] | 2026-09-13 09:30 - | R2 豁免收缩: v1_admission 四表补 repo — 豁免清单 50→46 | `repository:admission_repo` (新), `services:v1-admission`, `t | AdmissionRepository 风格对齐 v1_evidence_repo (conn 注入 + _c() 回退 thread-lo |
+| [DEV-0203] | 2026-09-13 03:50 - | 解耦 Batch 5 收口: 裸 fetch 280→11 (网络调用归零) + 审计 P1 修复  | frontend/src/hooks/realtime.ts (P1 修复: unmount 清理读 slotsRef. | - |
+| [DEV-0202] | 2026-09-13 03:32 - | Batch 5 任务 D — 裸 fetch 清扫集群 1 (root components + s | 组件 54 文件 — src/components 根级 23 (BookmarkImport/CompileTrigg | 全部裸 fetch 改经 lib/api (apiFetch/getJSON/postJSON)。≥2 文件共用端点收敛进域客户端: api |
+| [DEV-0201] | 2026-09-13 03:18 - | 解耦 Batch 5 任务 E: 裸 fetch 清扫 (集群 2 — knowledge/secn | frontend/src/lib/api.ts, frontend/src/lib/interest.ts, front | 全部裸 fetch 改经 lib/api (apiFetch/getJSON/postJSON)。≥2 文件共用端点收敛进域客户端: 新建  |
+| [DEV-0200] | 2026-09-13 03:40 - | 解耦 Batch 5 任务 C: SSE 失效统一 — realtime.ts 注册器 + v1 域 | frontend/src/hooks/realtime.ts (新), frontend/src/hooks/realt | 新统一注册器 realtime.ts — SSE_EVENTS 事件常量收敛 + registerInvalidate (模块级注册/多 h |
+| [DEV-0199] | 2026-09-13 02:50 - | 解耦 Batch 5 任务 A: 前端域客户端 (hotspots + knowledge 簇) | `api:hotspots-client` (新), `api:knowledge-client` (新), `hook | 以 api/v1.ts 为样板新建两个域客户端 (零新依赖, 不引 react-query/SWR), 复用 lib/api (apiFet |
+| [DEV-0198] | 2026-09-13 02:00 - | 解耦 Batch 4: 解环 + R4 守卫 + knowledge/collection 上帝服务 | `services:run_orchestrator` (新), `services:knowledge-split`, | ①解环走"接口提取不改语义"——run_orchestrator 承载 action→run 启动桥接 (注入优先/attempt=1/三层 |
+| [DEV-0197] | 2026-09-13 01:10 - | 解耦 Batch 3: repo 收敛档 A — v1 五表补 repo + R2 守卫冻结增量 + | `repository:v1_evidence_repo` (新), `services:v1-evidence`, ` | 档 A 冻结增量 — R2 守卫 AST 扫全 backend/** (排除 api/tests/migrations/repository |
+| [DEV-0196] | 2026-09-13 00:30 - | 解耦 Batch 2: API 层收口 — knowledge.py 拆分 + api 层直连 SQ | `api:knowledge-split`, `api:sql-sink`, `services:query-servi | 4 个并行实施 agent (文件簇互不相交) + 主会话收口。拆分走"薄聚合 + 自带 prefix 子 router"模式 (本仓 in |
+| [DEV-0195] | 2026-09-12 23:40 - | P0-C 备份链根治: WAL 帧累积 checksum + 三库全量 + 真实恢复演练 + che | `backup:service`, `scripts:check_backup_chain`, `scheduler:m | ①WAL 头按 SQLite 规范解析 (前 3 字节 magic + 字节序标志, page_size/checkpoint_seq 4B |
+| [DEV-0194] | 2026-09-12 23:18 - | P0 安全三连: dsh 命令白名单 + 最小 token 鉴权 + main 回环 guard + | `dsh:supervisor`, `api:middleware`, `config:bind_host`, `fro | 纵深三层 — ①service 层 `validate_command_argv` 白名单 enforce (basename: dsh/p |
+| [DEV-0193] | 2026-09-12 22:48 - | P0 三连: KL 路径穿越封堵 + D13 错误响应体统一 + D12 迁移副本删除 | `backend/wiki_fs/store.py`, `backend/api/kl_pipeline_api.py` | 路径校验放 wiki_fs 层单点 (store.py, 非 api 层, 避开 150 行规则); HTTPException handl |
+| [DEV-0192] | 2026-09-12 22:50 - | P0-E/P0-G 修复: 证据收据死信 + codegarden 假加密 + 明文 key 清扫 | `v1_evidence:receipt`, `judgment:commit`, `codegarden:env_te | P0-E: commit_intent 增 receipt-only 分支 (judgment→v1_judgments / action→ |
+| [DEV-0191] | 2026-09-12 21:30 - | 解耦 Batch 1: SSE 事件总线下沉 core/events — services→api  | `core:events` (新建), `api:events`, `services:sse-publish`, `s | 基础设施下沉 — 总线 (订阅池 + publish_event + subscribe/unsubscribe) 移至 `backend/ |
+| [DEV-0190] | 2026-09-12 18:00 - | NAV4 demo v2 — 真实数据版 (owner 反馈适配) | `docs:demos/NAV4_IA_DEMO` (重写), `scripts:serve_nav4_demo` (新 | ①数据真实化 — demo 页面全部面板改为 fetch 真实 API 渲染 (16 个端点, 逐一 curl 核实过响应形状), CORS |
+| [DEV-0189] | 2026-09-12 17:35 - | NAV4 四大菜单可交互 demo | `docs:demos/NAV4_IA_DEMO` (新建) | 单文件自包含 HTML (零依赖零后端, 双击即开), 视觉令牌对齐 index.css (dark navy + mint accent  |
+| [DEV-0188] | 2026-09-12 17:10 - | 四大菜单 IA 重设计 — 设计方案 (待裁决, 未动代码) | `docs:NAV4_IA_REDESIGN_2026-09-12` (新建) | 全部映射基于代码事实侦察 (ROUTE_REGISTRY 第三版 / SentinelShell LAYER_DEFS+UTILITY_GR |
+| [DEV-0187] | 2026-09-12 16:50 - | POST-R2 设计包实施 — T1~T6 六项全部落地 | `backend:utils/url_safety`, `backend:quality/*`, `backend:wi | T1 三层漏斗实做 — vendor 147 + 故障注入工具 18 整体豁免, backend 33 条逐条核对源码: **A-修复 9* |
+| [DEV-0186] | 2026-09-12 16:20 - | POST-R2 收尾设计包 — 六项未实现/增强项设计 (待裁决) | `docs:POST_R2_ENHANCEMENTS_DESIGN_2026-09-12` (新建) | 设计全部落在只读事实上——①Mimosa 封存扫描透视: 270 条中 vendor 上游 147 (54%) 可整体豁免, 本仓生产代码仅 |
+| [DEV-0185] | 2026-09-12 15:55 - | bid 全链残留清扫 — Category 枚举删除 + quality 门 12→11 + 前后端 | `backend:domain/enums`, `backend:quality/pipeline`, `backend | 枚举成员删除为根, 全部下游引用逐一清理或适配; `from_str("bid")` 变为未知类目拒收 (生产库经 migration 11 |
+| [DEV-0184] | 2026-09-12 15:55 - | Interest Engine R2 — 漂移检测 × 摘要 composite × 周审计命中率代 | `backend:services/interest_engine_service`, `backend:service | 漂移=service `detect_drift()` 复用聚合缓存, 判据加严——行为域不足 3 个不构成 top3 不判 (避免"行为集 |
+| [DEV-0183] | 2026-09-12 14:50 - | hotfix — migration 112 生产三库 FK 解析失败修复 (PRAGMA 包裹) | `backend:repository/migrations/112_remove_bid_data` | 迁移首尾加 `PRAGMA foreign_keys = OFF/ON` 包裹 (连接级 PRAGMA, 仅影响本迁移执行); 数据销毁型迁 |
+| [DEV-0182] | 2026-09-12 11:55 - | Interest Engine R1 — 行为信号 × 域权重 × Feed 连续乘子 (内容门禁  | `backend:services/interest_engine_service` (新建), `backend:re | 单用户兴趣引擎四步——**归因在写入时** (classify_practice_domain(title), item 删除不影响聚合), |
+| [DEV-0181] | 2026-09-12 11:30 - | 实践域词表口径对齐 — owner 定义 10 域 (网络安全/渗透攻防/漏洞挖掘/应急响应/应用安 | `backend:services/auto_classifier`, `frontend:types`, `backe | 旧→新映射——enterprise_security(企业安全建设)→network_security(网络安全, 吸收 安全运营/SOC/ |
+| [DEV-0180] | 2026-09-12 10:55 - | 标讯数据层最终清理 — owner 裁决"不需要有意保留, 直接清理" | `backend:domain/models`, `backend:repository/hotspot_repo`,  | 数据行删除走 migration 112 (子表先删: content_fingerprints/ai_scores/hotspot_tag |
+| [DEV-0179] | 2026-09-12 09:40 - | T0.5/T0.2 收敛 + bid 采集链删除 + P1 落地 (owner 指令批次) | `backend:api/digests`, `backend:services/collection_service` | - |
+| [DEV-0176] | 2026-09-12 07:20 - | T0.1 实践域词表 — auto_classifier 二级 8 域打标 (Workbench F | `backend:services/auto_classifier` | 纯规则、零 LLM、零 schema 变更。新增 `PRACTICE_DOMAINS` 8 域常量 (enterprise_security |
+| [DEV-0175] | 2026-09-12 07:15 - | T0.0 剔除工作台标讯功能 (owner 追加裁决 R2' 取代 R2) — /bid-alert | `frontend:routes`, `frontend:sentinel-shell`, `frontend:feed | 分层剔除——①UI 功能面全删 (路由+懒加载+组件+菜单入口+chip+枚举+双语 key); ②数据面用新增的 `exclude_cat |
+| [DEV-0174] | 2026-09-12 00:35 - | 工作台聚焦裁决落账: 双视角方案否决 + 内容相关性门禁立项 (PRD/DEV_PLAN/spec  | `docs:workbench-focus` | 方案内容整体换血——双视角(研究/标讯)的视角轴/双业务流/双画像全部否决, 标讯维持现状 (Feed `bid` 分类档 + `/bid- |
+| [DEV-0173] | 2026-09-11 11:15 - | 架构图重梳 v0.8.0 → v0.8.5 (archify) — 补信源采集侧 + 数字刷新 +  | `docs:architecture-diagram` | 遵守 AGENTS.md 硬约束 (viewBox 宽 ≤~1390 / 列距 ≥40 / 副标签按盒宽预算 / **加节点必先删节点**) |
+| [DEV-0172] | 2026-09-11 10:50 - | 全部分支收敛合入 main + 端口冲突裁决 + 设置页测试竞态修复 | `repo:branches`, `scripts:dev-environment`, `frontend:settin | 全部 `--no-ff` 保留分支拓扑证据; 冲突以后合入的终版策略 (HEAD) 为准, 唯 `dev_environment.sh` 做 |
+| [DEV-0171] | 2026-09-10 22:29 - | 壳窄屏适配 (三层导航不再隐藏) + 心跳条 SSE 刷新断链修复 + 设置页手机布局 | `frontend:sentinel-shell`, `frontend:settings-hub` | ①响应式改"隐藏"为"折叠": ≤820px 紧凑态 (去箭头/副标签、缩 padding、隐藏品牌副标), ≤640px 顶栏 `flex |
+| [DEV-0170] | 2026-09-10 21:43 - | 工具页「返回」统一为智能返回 + 工具页字号/字体复位到 body 口径 | `frontend:hooks`, `frontend:page-layout`, `frontend:routes`, | ①新 hook `useGoBack(fallback='/')`: 读 `window.history.state.idx` (Brows |
+| [DEV-0169] | 2026-09-10 19:06 - | GET /api/skill-registry/v1 全量列表 500 (技能商店页 "Intern | `api:skill-registry-v1`, `frontend:skill-store` | 与 legacy `skill_registry_api._json_schema` 同口径 — 类型对象 → `__name__`, 在  |
+| [DEV-0168] | 2026-09-10 18:59 - | 壳统一: 打散左侧 AppNav → 工具页走 SentinelShell 顶部横向导航, 左侧栏能 | `frontend:page-layout`, `frontend:sentinel-shell`, `frontend | 遵 spec "唯一壳" 与 AGENTS "SentinelShell + 心跳条全站常驻": `PageLayout` 改为 `<Sen |
+| [DEV-0167] | 2026-09-10 18:45 - | 首页 SSE 回调回触 POST /api/refresh 形成"采集→事件→再采集"自激循环 (3 | `frontend:sentinel-home`, `frontend:sentinel-judge`, `fronte | 把"拿新数据"与"触发采集"在 hook 层分离, SSE 路径只允许前者; 事件订阅收口到 `collect_done`; 过期文案改读后 |
+| [DEV-0166] | 2026-09-10 17:44 - | PageLayout 工具页内容区滑入 fixed 侧栏底下 (/settings 双侧栏叠印"乱码 | `frontend:page-layout`, `frontend:settings-hub` | 按 Tailwind 侧栏布局标准做法, "给侧栏让位"和"内容 gutter"拆到两层: 外层 `<div className="sm:p |
+| [DEV-0165] | 2026-09-10 17:20 - | 国际/国内源归属落库 + 国外源代理优先 + 代理子系统死代码清理 | `proxy:prefer-proxy`, `sources:network-zone`, `collectors:fe | 归属显式落库 (`crawler_sources.network_zone`, migration 110, 人工核定) 而非 TLD 猜测 |
+| [DEV-0164] | 2026-09-10 16:30 - | 网络代理内置可选项 (默认开启) + 代理失效自动切回直连 | `proxy:config`, `proxy:session`, `collectors:fetch-chain`, ` | 直连优先架构不变 (国内源永不出海), 代理只做国外源兜底; 默认值内置化 (`mode=builtin` = 127.0.0.1:7897 |
+| [DEV-0163] | 2026-09-10 14:30 - | 信源存活率 + 刷新节奏修正批 (cadence-batch): 5 分钟→30 分钟 + 死源诊断 | `collectors:fetch-chain`, `scheduler:cadence`, `sources:heal | 分流 (死源探活而非抓取) + 诚实分母 (修不好的退役) + 分离度量 (存活 ≠ 有用); 所有生产库写操作备份在前; 退役只 disa |
+| [DEV-0161] | 2026-09-08 10:25 - | v1.0.1 融合方案：以 v0.8 UI/UX 为基线补入 v1.0.0 功能 | `product:v1.0.1`, `ui-ux:sentinel`, `migration:v0.8-to-v1` | 保留 v1.0.0 的九个领域对象、六项能力、数据契约和 B0-B7 可靠性整改；将其映射进 v0.8 的资料 / 判断 / 行动三层。Ca |
 | [DEV-0151] | - | v1.0 T15.5 全局 listKnowledge + T16 旧数据迁移 (2026-09-0 | - | - |
 | [DEV-0150] | - | v1.0 T15 四入口真实工作台 (2026-09-06) | - | - |
 | [DEV-0149] | - | v1.0 T14 SK-01..06 受管能力包 + 旧 20 ID 去向 (2026-09-06) | - | - |
@@ -207,91 +283,17 @@
 | [DEV-0146] | - | v1.0 T11 SK-02 cve-impact-brief 有证据的判断 (2026-09-06 | - | - |
 | [DEV-0141] | 2026-09-06 09:50 - | v1.0 T06+T07 (A 路) + 方案B 测试发量 | - `backend/services/source_pipeline.py` (SourcePipeline / Fe | - T06: FetchRequest frozen dataclass (含 submission_key 复用 T05); Source |
 | [DEV-0140] | 2026-09-06 09:25 - | v1.0 T04 + T05 — 上游 SDK 锁 + 协议探测 (mock) + 证据提交协议 | - `runtime/upstreams.lock.json` + `upstreams.lock.schema.jso | - T04-A: 锁文件 (d347e70 + 6f11c31) + JSON Schema 校验 commit_sha 长度/必填字段;  |
-| [DEV-0139] | 2026-09-05 23:30 - | v1.0 T03 — 领域契约、TS 漂移检查、脱敏样本与四入口原型 | - `docs/v1.0/contracts.md`（领域契约, 新增） | - T03-A: 盘点旧表, 确认 9 域对象全部新建 (crm_*/todos 为空或仅作 T16 迁移源)。 |
-| [DEV-0132] | 2026-08-01 23:00 - | 爬虫体系 v2 正式技术方案（第一性原理驱动的批判性重构） | - `docs/crawler-v2-design.md`（原始设计稿） | - 以 5 条第一性原理（FP1-FP5）为不可违背定律，推导所有设计决策 |
-| [DEV-0074] | 2026-07-22 10:45 - | UI/UX — 统一科技风样式重构（第二阶段） | - `frontend/src/index.css` | - 组件统一使用 `.cat-pill` / `.search-box` / `.time-toggle` / `.stat-card` / |
-| [DEV-0075] | 2026-07-22 07:55 - | P1 架构优化 — 路由级代码分割 + 统一测试策略 | - `frontend/src/App.tsx` | - **P1-1 路由级代码分割**: 11 个重量级页面组件（CodegardenPage/KnowledgePage/TodosPage |
-| [DEV-0076] | 2026-07-22 16:20 - | v1.7 完整 PRD 设计方案（增强版） | `docs/hotspot_v1.7_PRD.md` | - 在已有 v1.7 PRD 雏形（848 行）基础上进行增强，新增以下内容： |
-| [DEV-0077] | 2026-07-22 22:30 - | v1.7 PRD 完整重写 — Hotspot ↔ Agent 双向环架构 + OKF + LLM- | `docs/hotspot_v1.7_PRD.md` | - 在已有 DEV-0076 基础上，汇总全部讨论决策，完整重写 v1.7 PRD（1427 行） |
-| [DEV-0130] | 2026-07-26 18:30 - | PRD v1.7.7: 吸收 SAG 设计强化 LLM-Wiki 2.0 + OKF 架构 | `docs/hotspot_v1.7_PRD.md`, `backend/services/sag_service.py | 全面分析 Zleap-AI/SAG 核心设计思想（Event-Entity 模型、查询时动态超边、增量处理），将其设计原则吸收到 LLM-W |
-| [DEV-0131] | 2026-08-01 21:24 - | 爬虫体系 v2 设计架构与技术方案 | `docs/crawler-v2-design.md` | 以“真实优先、结构化优先、增量优先、健康自愈”为原则设计爬虫 v2：源注册表 + 解析器注册表 + 源级调度/退避 + 统一抓取层（http |
-| [DEV-0133] | 2026-09-05 20:02 - | v0.8.3 真实架构审查与看板型安全 Agent 重构方案 | `architecture:v0.8.3`, `ingestion:admission`, `agent:dsh-pi` | 延续 DEV-0130 的 SAG 思路与 DEV-0131/DEV-0132 的采集治理方向，重新核对真实实现。按事实/推断/目标分栏；固 |
-| [DEV-0134] | 2026-09-05 21:06 - | 从零设计安全从业者工作台 PRD | `product:workstation-prd` | 以工作事项连接资讯、证据判断、受控执行、验收和后续经验复用；保留 dsh 大脑、pi 执行及 llm-wiki-2.0/SQLite 的技术 |
-| [DEV-0135] | 2026-09-05 21:41 - | v1.0 开发迁移任务书与六顶思考帽设计审查 | `product:v1.0`, `migration:workstation`, `quality:design-rev | 区分当前软件 v0.8.2、旧 v0.8.3 方案与新目标 v1.0.0；渐进迁移，以 Case 为中心保留原资产。保留现有三库物理布局、统 |
-| [DEV-0136] | 2026-09-05 22:0 | v1.0 T00 基线核对 — 只读盘点 + 任务台账 | `v1.0:T00`, `baseline:inventory` | 全程只读 (未跑测试/未出网/未写库与 Wiki/未读密钥内容); 数据库数字走 sqlite `mode=ro + query_only= |
-| [DEV-0137] | 2026-09-05 23:5 | v1.0 T01 — 测试隔离与虚假成功证据修复 (F13) | `v1.0:T01`, `quality:test-isolation` | 四层隔离 — L1 conftest 导入前强制 HOTSPOT_* 数据路径 env → 会话临时根 (tempfile.mkdtemp, |
 | [DEV-0138] | 2026-09-06 00:0 | v1.0 T02 — 备份、恢复与开发副本演练 | `v1.0:T02`, `quality:backup-restore`, `quality:dev-environme | - **T02-A 备份演练**: 默认 --dry-run, 产物入 `backend/backups/_drill/<ts>/` (不入 |
-| [DEV-0161] | 2026-09-08 10:25 - | v1.0.1 融合方案：以 v0.8 UI/UX 为基线补入 v1.0.0 功能 | `product:v1.0.1`, `ui-ux:sentinel`, `migration:v0.8-to-v1` | 保留 v1.0.0 的九个领域对象、六项能力、数据契约和 B0-B7 可靠性整改；将其映射进 v0.8 的资料 / 判断 / 行动三层。Ca |
-| [DEV-0163] | 2026-09-10 14:30 - | 信源存活率 + 刷新节奏修正批 (cadence-batch): 5 分钟→30 分钟 + 死源诊断 | `collectors:fetch-chain`, `scheduler:cadence`, `sources:heal | 分流 (死源探活而非抓取) + 诚实分母 (修不好的退役) + 分离度量 (存活 ≠ 有用); 所有生产库写操作备份在前; 退役只 disa |
-| [DEV-0165] | 2026-09-10 17:20 - | 国际/国内源归属落库 + 国外源代理优先 + 代理子系统死代码清理 | `proxy:prefer-proxy`, `sources:network-zone`, `collectors:fe | 归属显式落库 (`crawler_sources.network_zone`, migration 110, 人工核定) 而非 TLD 猜测 |
-| [DEV-0164] | 2026-09-10 16:30 - | 网络代理内置可选项 (默认开启) + 代理失效自动切回直连 | `proxy:config`, `proxy:session`, `collectors:fetch-chain`, ` | 直连优先架构不变 (国内源永不出海), 代理只做国外源兜底; 默认值内置化 (`mode=builtin` = 127.0.0.1:7897 |
-| [DEV-0166] | 2026-09-10 17:44 - | PageLayout 工具页内容区滑入 fixed 侧栏底下 (/settings 双侧栏叠印"乱码 | `frontend:page-layout`, `frontend:settings-hub` | 按 Tailwind 侧栏布局标准做法, "给侧栏让位"和"内容 gutter"拆到两层: 外层 `<div className="sm:p |
-| [DEV-0167] | 2026-09-10 18:45 - | 首页 SSE 回调回触 POST /api/refresh 形成"采集→事件→再采集"自激循环 (3 | `frontend:sentinel-home`, `frontend:sentinel-judge`, `fronte | 把"拿新数据"与"触发采集"在 hook 层分离, SSE 路径只允许前者; 事件订阅收口到 `collect_done`; 过期文案改读后 |
-| [DEV-0168] | 2026-09-10 18:59 - | 壳统一: 打散左侧 AppNav → 工具页走 SentinelShell 顶部横向导航, 左侧栏能 | `frontend:page-layout`, `frontend:sentinel-shell`, `frontend | 遵 spec "唯一壳" 与 AGENTS "SentinelShell + 心跳条全站常驻": `PageLayout` 改为 `<Sen |
-| [DEV-0169] | 2026-09-10 19:06 - | GET /api/skill-registry/v1 全量列表 500 (技能商店页 "Intern | `api:skill-registry-v1`, `frontend:skill-store` | 与 legacy `skill_registry_api._json_schema` 同口径 — 类型对象 → `__name__`, 在  |
-| [DEV-0170] | 2026-09-10 21:43 - | 工具页「返回」统一为智能返回 + 工具页字号/字体复位到 body 口径 | `frontend:hooks`, `frontend:page-layout`, `frontend:routes`, | ①新 hook `useGoBack(fallback='/')`: 读 `window.history.state.idx` (Brows |
-| [DEV-0171] | 2026-09-10 22:29 - | 壳窄屏适配 (三层导航不再隐藏) + 心跳条 SSE 刷新断链修复 + 设置页手机布局 | `frontend:sentinel-shell`, `frontend:settings-hub` | ①响应式改"隐藏"为"折叠": ≤820px 紧凑态 (去箭头/副标签、缩 padding、隐藏品牌副标), ≤640px 顶栏 `flex |
-| [DEV-0172] | 2026-09-11 10:50 - | 全部分支收敛合入 main + 端口冲突裁决 + 设置页测试竞态修复 | `repo:branches`, `scripts:dev-environment`, `frontend:settin | 全部 `--no-ff` 保留分支拓扑证据; 冲突以后合入的终版策略 (HEAD) 为准, 唯 `dev_environment.sh` 做 |
-| [DEV-0173] | 2026-09-11 11:15 - | 架构图重梳 v0.8.0 → v0.8.5 (archify) — 补信源采集侧 + 数字刷新 +  | `docs:architecture-diagram` | 遵守 AGENTS.md 硬约束 (viewBox 宽 ≤~1390 / 列距 ≥40 / 副标签按盒宽预算 / **加节点必先删节点**) |
-| [DEV-0174] | 2026-09-12 00:35 - | 工作台聚焦裁决落账: 双视角方案否决 + 内容相关性门禁立项 (PRD/DEV_PLAN/spec  | `docs:workbench-focus` | 方案内容整体换血——双视角(研究/标讯)的视角轴/双业务流/双画像全部否决, 标讯维持现状 (Feed `bid` 分类档 + `/bid- |
-| [DEV-0175] | 2026-09-12 07:15 - | T0.0 剔除工作台标讯功能 (owner 追加裁决 R2' 取代 R2) — /bid-alert | `frontend:routes`, `frontend:sentinel-shell`, `frontend:feed | 分层剔除——①UI 功能面全删 (路由+懒加载+组件+菜单入口+chip+枚举+双语 key); ②数据面用新增的 `exclude_cat |
-| [DEV-0176] | 2026-09-12 07:20 - | T0.1 实践域词表 — auto_classifier 二级 8 域打标 (Workbench F | `backend:services/auto_classifier` | 纯规则、零 LLM、零 schema 变更。新增 `PRACTICE_DOMAINS` 8 域常量 (enterprise_security |
-| [DEV-0179] | 2026-09-12 09:40 - | T0.5/T0.2 收敛 + bid 采集链删除 + P1 落地 (owner 指令批次) | `backend:api/digests`, `backend:services/collection_service` | - |
-| [DEV-0180] | 2026-09-12 10:55 - | 标讯数据层最终清理 — owner 裁决"不需要有意保留, 直接清理" | `backend:domain/models`, `backend:repository/hotspot_repo`,  | 数据行删除走 migration 112 (子表先删: content_fingerprints/ai_scores/hotspot_tag |
-| [DEV-0181] | 2026-09-12 11:30 - | 实践域词表口径对齐 — owner 定义 10 域 (网络安全/渗透攻防/漏洞挖掘/应急响应/应用安 | `backend:services/auto_classifier`, `frontend:types`, `backe | 旧→新映射——enterprise_security(企业安全建设)→network_security(网络安全, 吸收 安全运营/SOC/ |
-| [DEV-0182] | 2026-09-12 11:55 - | Interest Engine R1 — 行为信号 × 域权重 × Feed 连续乘子 (内容门禁  | `backend:services/interest_engine_service` (新建), `backend:re | 单用户兴趣引擎四步——**归因在写入时** (classify_practice_domain(title), item 删除不影响聚合), |
-| [DEV-0183] | 2026-09-12 14:50 - | hotfix — migration 112 生产三库 FK 解析失败修复 (PRAGMA 包裹) | `backend:repository/migrations/112_remove_bid_data` | 迁移首尾加 `PRAGMA foreign_keys = OFF/ON` 包裹 (连接级 PRAGMA, 仅影响本迁移执行); 数据销毁型迁 |
-| [DEV-0184] | 2026-09-12 15:55 - | Interest Engine R2 — 漂移检测 × 摘要 composite × 周审计命中率代 | `backend:services/interest_engine_service`, `backend:service | 漂移=service `detect_drift()` 复用聚合缓存, 判据加严——行为域不足 3 个不构成 top3 不判 (避免"行为集 |
-| [DEV-0185] | 2026-09-12 15:55 - | bid 全链残留清扫 — Category 枚举删除 + quality 门 12→11 + 前后端 | `backend:domain/enums`, `backend:quality/pipeline`, `backend | 枚举成员删除为根, 全部下游引用逐一清理或适配; `from_str("bid")` 变为未知类目拒收 (生产库经 migration 11 |
-| [DEV-0186] | 2026-09-12 16:20 - | POST-R2 收尾设计包 — 六项未实现/增强项设计 (待裁决) | `docs:POST_R2_ENHANCEMENTS_DESIGN_2026-09-12` (新建) | 设计全部落在只读事实上——①Mimosa 封存扫描透视: 270 条中 vendor 上游 147 (54%) 可整体豁免, 本仓生产代码仅 |
-| [DEV-0187] | 2026-09-12 16:50 - | POST-R2 设计包实施 — T1~T6 六项全部落地 | `backend:utils/url_safety`, `backend:quality/*`, `backend:wi | T1 三层漏斗实做 — vendor 147 + 故障注入工具 18 整体豁免, backend 33 条逐条核对源码: **A-修复 9* |
-| [DEV-0188] | 2026-09-12 17:10 - | 四大菜单 IA 重设计 — 设计方案 (待裁决, 未动代码) | `docs:NAV4_IA_REDESIGN_2026-09-12` (新建) | 全部映射基于代码事实侦察 (ROUTE_REGISTRY 第三版 / SentinelShell LAYER_DEFS+UTILITY_GR |
-| [DEV-0189] | 2026-09-12 17:35 - | NAV4 四大菜单可交互 demo | `docs:demos/NAV4_IA_DEMO` (新建) | 单文件自包含 HTML (零依赖零后端, 双击即开), 视觉令牌对齐 index.css (dark navy + mint accent  |
-| [DEV-0190] | 2026-09-12 18:00 - | NAV4 demo v2 — 真实数据版 (owner 反馈适配) | `docs:demos/NAV4_IA_DEMO` (重写), `scripts:serve_nav4_demo` (新 | ①数据真实化 — demo 页面全部面板改为 fetch 真实 API 渲染 (16 个端点, 逐一 curl 核实过响应形状), CORS |
-| [DEV-0191] | 2026-09-12 21:30 - | 解耦 Batch 1: SSE 事件总线下沉 core/events — services→api  | `core:events` (新建), `api:events`, `services:sse-publish`, `s | 基础设施下沉 — 总线 (订阅池 + publish_event + subscribe/unsubscribe) 移至 `backend/ |
-| [DEV-0192] | 2026-09-12 22:50 - | P0-E/P0-G 修复: 证据收据死信 + codegarden 假加密 + 明文 key 清扫 | `v1_evidence:receipt`, `judgment:commit`, `codegarden:env_te | P0-E: commit_intent 增 receipt-only 分支 (judgment→v1_judgments / action→ |
-| [DEV-0193] | 2026-09-12 22:48 - | P0 三连: KL 路径穿越封堵 + D13 错误响应体统一 + D12 迁移副本删除 | `backend/wiki_fs/store.py`, `backend/api/kl_pipeline_api.py` | 路径校验放 wiki_fs 层单点 (store.py, 非 api 层, 避开 150 行规则); HTTPException handl |
-| [DEV-0194] | 2026-09-12 23:18 - | P0 安全三连: dsh 命令白名单 + 最小 token 鉴权 + main 回环 guard + | `dsh:supervisor`, `api:middleware`, `config:bind_host`, `fro | 纵深三层 — ①service 层 `validate_command_argv` 白名单 enforce (basename: dsh/p |
-| [DEV-0195] | 2026-09-12 23:40 - | P0-C 备份链根治: WAL 帧累积 checksum + 三库全量 + 真实恢复演练 + che | `backup:service`, `scripts:check_backup_chain`, `scheduler:m | ①WAL 头按 SQLite 规范解析 (前 3 字节 magic + 字节序标志, page_size/checkpoint_seq 4B |
-| [DEV-0196] | 2026-09-13 00:30 - | 解耦 Batch 2: API 层收口 — knowledge.py 拆分 + api 层直连 SQ | `api:knowledge-split`, `api:sql-sink`, `services:query-servi | 4 个并行实施 agent (文件簇互不相交) + 主会话收口。拆分走"薄聚合 + 自带 prefix 子 router"模式 (本仓 in |
-| [DEV-0197] | 2026-09-13 01:10 - | 解耦 Batch 3: repo 收敛档 A — v1 五表补 repo + R2 守卫冻结增量 + | `repository:v1_evidence_repo` (新), `services:v1-evidence`, ` | 档 A 冻结增量 — R2 守卫 AST 扫全 backend/** (排除 api/tests/migrations/repository |
-| [DEV-0198] | 2026-09-13 02:00 - | 解耦 Batch 4: 解环 + R4 守卫 + knowledge/collection 上帝服务 | `services:run_orchestrator` (新), `services:knowledge-split`, | ①解环走"接口提取不改语义"——run_orchestrator 承载 action→run 启动桥接 (注入优先/attempt=1/三层 |
-| [DEV-0199] | 2026-09-13 02:50 - | 解耦 Batch 5 任务 A: 前端域客户端 (hotspots + knowledge 簇) | `api:hotspots-client` (新), `api:knowledge-client` (新), `hook | 以 api/v1.ts 为样板新建两个域客户端 (零新依赖, 不引 react-query/SWR), 复用 lib/api (apiFet |
-| [DEV-0201] | 2026-09-13 03:18 - | 解耦 Batch 5 任务 E: 裸 fetch 清扫 (集群 2 — knowledge/secn | frontend/src/lib/api.ts, frontend/src/lib/interest.ts, front | 全部裸 fetch 改经 lib/api (apiFetch/getJSON/postJSON)。≥2 文件共用端点收敛进域客户端: 新建  |
-| [DEV-0202] | 2026-09-13 03:32 - | Batch 5 任务 D — 裸 fetch 清扫集群 1 (root components + s | 组件 54 文件 — src/components 根级 23 (BookmarkImport/CompileTrigg | 全部裸 fetch 改经 lib/api (apiFetch/getJSON/postJSON)。≥2 文件共用端点收敛进域客户端: api |
-| [DEV-0200] | 2026-09-13 03:40 - | 解耦 Batch 5 任务 C: SSE 失效统一 — realtime.ts 注册器 + v1 域 | frontend/src/hooks/realtime.ts (新), frontend/src/hooks/realt | 新统一注册器 realtime.ts — SSE_EVENTS 事件常量收敛 + registerInvalidate (模块级注册/多 h |
-| [DEV-0203] | 2026-09-13 03:50 - | 解耦 Batch 5 收口: 裸 fetch 280→11 (网络调用归零) + 审计 P1 修复  | frontend/src/hooks/realtime.ts (P1 修复: unmount 清理读 slotsRef. | - |
-| [DEV-0204] | 2026-09-13 09:30 - | R2 豁免收缩: v1_admission 四表补 repo — 豁免清单 50→46 | `repository:admission_repo` (新), `services:v1-admission`, `t | AdmissionRepository 风格对齐 v1_evidence_repo (conn 注入 + _c() 回退 thread-lo |
-| [DEV-0205] | 2026-09-13 09:35 - | ai_hub write_back 外移 — 知识域↔ai_hub 域级环解开 (owner 授权, | `services:ai_write_back` (新), `services:ai_hub`, `api:write_ | write_item/write_score/update_frontmatter facade 外移 backend/services/a |
-| [DEV-0206] | 2026-09-13 11:00 - | R2 豁免收缩: collection 域四表补 repo — 豁免 46→42 | backend/repository/collection_repo.py (新 7 方法), backend/serv | - |
-| [DEV-0207] | 2026-09-13 11:05 - | CRM 业绩座舱域整体删除 (owner 裁决 4) — 含 security-cockpit 设计 | 删 backend api×4 + crm_stats_service + repo×2 + tests×3 + 前端  | - |
-| [DEV-0208] | 2026-09-13 11:10 - | R3 收缩: 四大 api 文件拆分 — 行数豁免 36→32 | knowledge_api 352→28 聚合+4 子文件; case_api 390→31+5; sources 58 | - |
-| [DEV-0209] | 2026-09-13 11:15 - | R4 收缩: skill_registry⇄skill_runner 环解开 — 环白名单归零 | backend/services/skill_registry/core.py (execute 改 runner 必填 | - |
-| [DEV-0210] | 2026-09-13 11:20 - | 决策 3 执行: knowledge_items 裸读归零 — 43 处/21 文件→0 | 23 文件 ~48 处注入 (scheduler/jobs×4, services×12, triggers t1~t5 | - |
-| [DEV-0211] | 2026-09-13 11:25 - | 决策 2 收尾: sentinel 域 SSE 5 处迁移 realtime.ts — 失效统一完成 | frontend/src/components/sentinel/{SentinelHomePage,JudgePage | - |
-| [DEV-0212] | 2026-09-13 11:30 - | 三份设计稿落地 (决策 1/4/6 的讨论交付物) | docs/DESIGN_P10_EXECUTOR_2026-09-13.md, docs/DESIGN_CODEGARD | - |
-| [DEV-0213] | 2026-09-13 14:00 - | 设计稿复议落账: P1-0 批准 + CodeGarden 全量识别修订 + mitre 实例化标签 | docs/DESIGN_P10_EXECUTOR_2026-09-13.md (状态→已批准), docs/DESIGN | - |
-| [DEV-0214] | 2026-09-13 14:10 - | mitre v3 设计稿定稿: 4 开放问题全关 + 抽审规约 + 知识↔判断层双向关联 | docs/DISCUSSION_MITRE_KNOWLEDGE_2026-09-13.md (v3 整版重写), doc | - |
-| [DEV-0215] | 2026-09-13 14:30 - | MP-2 安全事件类型实例化方案立项: 5 agent 并行 + 抽审编排 + 金融三阶 | docs/PLAN_MP2_EVENT_TYPE_2026-09-13.md (新建, 270+ 行), docs/FE | - |
-| [DEV-0219] | 2026-09-13 16:20 - | MP-2 API 层拆分修复 + 架构数字同步 (2026-09-13) | `backend/api/event_technique_api.py`, `backend/api/event_typ | - API 拆分: 原 200 行文件按端点语义拆为 `event_technique_api.py` (107 行, candidates |
-| [DEV-0220] | 2026-09-13 17:00 - | 金融事件类型语料来源扩充 (2026-09-13) | `data/security/event_types_seed.json` | 扩充 `event_types_seed.json` 中金融三类的 `report_source_pool`，新增 FATF/ISO/GB/ |
-| [DEV-0221] | 2026-09-14 11:53 - | 安全人员 AI 工作台 PRD 二次复审与事实纠偏 | `product:prd-review`, `docs:authority`, `ux:workflows` | 使用 prd-iterative 三维审查与 redesign-existing-projects 现状诊断，按用户成果追踪页面/API/服 |
-| [DEV-0222] | 2026-09-14 12:05 - | 四类安全工作场景批判性 PRD 审查 | `product:prd-review`, `requirements:critical-analysis` | 逐项比较四类工作的输入、证据、完成标准、权限与风险；保留四菜单作为导航共享层，拒绝将四类工作误判为同一业务流程；提出共享事项内核 + 岗位模 |
-| [DEV-0224] | 2026-09-15 09:43 - | v0.8.6 正式版 PRD 发布 | `product:v0.8.6`, `requirements:prd` | 统一资讯到成果复用路径，按岗位保留不同模板和验收标准。 |
-| [DEV-0223] | 2026-09-14 12:20 - | v0.8.6 自定义事项流程安全底线裁决 | `product:v0.8.6`, `security:workflow-policy` | 将业务流程配置权与系统安全底线分层。AI 可帮助生成和调整业务规则，但所有配置必须经过不可关闭的系统约束校验。 |
-| [DEV-0180] | 2026-09-15 23:30 - | 全系统 UI 重构 — Phase 1 编辑风设计系统地基 | `frontend:design-system`, `frontend:editorial`, `frontend:th | - **Phase 1.1 Token 迁移**: 在 `index.css` 新增 `:root[data-theme="paper"]` |
-| [DEV-0181] | 2026-09-16 07:20 - | 全系统 UI 重构 — Phase 2 壳与布局编辑部化 (+ DEV-0180 两处 P0 修复) | `frontend:sentinel-shell`, `frontend:design-system`, `fronte | - **壳三段编辑部形态**: 按 `dev_plan §2.1` 把 appbar→masthead（衬线品牌字 + 四菜单排版式导航 n |
-| [DEV-0182] | 2026-09-16 07:40 - | 全系统 UI 重构 — Phase 3 第一批: P0 三页 + SecNews 栏头编辑化 | `frontend:sentinel-css`, `frontend:action-css`, `frontend:se | 按 redesign-existing-projects 技能纪律「不重写、定向升级」：三页 DOM/数据流/交互零改动，排版层级经 CSS |
-| [DEV-0183] | 2026-09-16 08:20 - | 全系统 UI 重构 — Phase 4 新增视图 5 件套 + UNIMPLEMENTED 台账 ( | `frontend:new-views`, `frontend:routes`, `docs:unimplemented | - **逐视图数据契约核对后落地**（实现与 spec 漂移按事实回写）: events 计划表写"部分存在"→实测 6 端点全在（migr |
-| [DEV-0184] | 2026-09-16 09:50 - | 全系统 UI 重构 — Phase 5 无限画布 paradigm 接入 (graph + kcan | `frontend:infinite-canvas`, `frontend:knowledge-canvas`, `fr | - **共享组件先行**: `InfiniteCanvas` 把方案B 的视口/世界/交互逐字移植并令牌化——拖拽空白平移（pointer  |
-| [DEV-0185] | 2026-09-16 10:30 - | UI 重构收尾批方案设计 — 五阶段遗留项成案 (+ UNIMPLEMENTED 台账两处事实修正) | `docs:followup-plan`, `docs:unimplemented-ledger`, `product: | - 盘点五阶段全部遗留 (14 项考虑/增强 + 7 页面顺延 + 3 后端缺口), 按快赢/页面/后端/裁决分四批 (A/B/C/D) 成 |
-| [DEV-0186] | 2026-09-16 11:20 - | 收尾批裁决落账 (D1/D2 关闭) + C2 锚点抗漂移补充设计 (B+ 方案) | `docs/UI_REFACTOR_FOLLOWUP_PLAN_2026-09-16.md` (D 批裁决列 + 新增  | 漂移根因 = 纯偏移锚定在 wiki-first 活文档上, 重采集/编译回写/AI write-back 经 `write_item_to |
-| [DEV-0187] | 2026-09-16 11:50 - | C2 批注锚点定稿 B+ — 收尾批方案文档全面更新 | `docs/UI_REFACTOR_FOLLOWUP_PLAN_2026-09-16.md` (6 处更新), `doc | B+ 升格进 C2 主设计 (POST payload 增 quote 字段 / 锚点约定改引文+偏移 / migration 118 AL |
-| [DEV-0188] | 2026-09-16 11:10 - | UI 重构收尾批 A — 快赢修整 8 项 (+ 修 InfiniteCanvas passive  | `frontend:sentinel-css`, `frontend:events-review`, `frontend | - |
-| [DEV-0190] | 2026-09-16 12:50 - | UI 重构收尾批 C2 — 批注 B+ 锚点落地 (reader 接线 + migration 11 | `frontend:deep-reader`, `backend:annotations`, `docs:unimple | - **后端最小增量**: migration 118 (ALTER ADD quote TEXT, 3 行) + `AnnotationC |
-| [DEV-0191] | 2026-09-16 14:40 - | UI 重构收尾批 C3 — hub-stats 聚合端点 + khub 切换 (台账全闭环) | `backend:hub-stats`, `frontend:knowledge-hub` | - **聚合器逐源容错** (`_safe` 包装): 单源异常置 None → 前端显示 …, 不拖垮整个响应 (队列源在 pipelin |
-| [DEV-0192] | 2026-09-16 15:15 - | UI 重构收尾批 B — 7 页编辑化收尾 (版式/源矩阵/统计条/衬线 sweep) | `frontend:settings`, `frontend:pipeline`, `frontend:analytic | - **B1**: SectionDef 增 `layout: 'form' / 'mixed'` 提示字段 (默认 form 单列全宽); |
-| [DEV-0193] | 2026-09-16 16:20 - | Bug修复 — Phase 4 五视图双壳回归 (owner 实机发现: 报头/版面条/印务条渲染两 | `frontend:phase4-views`, `frontend:page-layout` | 五页摘除自嵌壳与 import (PageLayout 单壳提供导航/版面条/心跳条, menuOf 自动归属不变); nav4_shell |
-| [DEV-0194] | 2026-09-16 16:30 - | UI 微调 — PIPELINE LIVE 与队列同行 (心跳灯 40→16 + 压缩) | `frontend/src/components/sentinel/SentinelShell.tsx` (灯数 40→ | 灯数上限 40→16 (16×8px ≈128px), 灯条尺寸 7×12→6×10 + gap 2, flex-wrap nowrap;  |
-| [DEV-0189] | 2026-09-16 11:50 - | UI 重构收尾批 C1 — 编目室接真实数据 (0 后端) | `frontend:knowledge-library` | - **零后端**: `knowledge_items` 表 (migration 018) 即编目事实源; 不建 knowledge_li |
-| [DEV-0195] | 2026-09-16 17:10 - | Cubox 同步异常修复 + CLI 导出/本地目录导入兜底能力 | `backend:cubox-sync`, `backend:cubox-import-api`, `frontend: | - **根因修复**: `_cubox_env()` 在子进程 PATH 注入 `~/.local/bin` (argv 保持字面量——Mi |
+| [DEV-0139] | 2026-09-05 23:30 - | v1.0 T03 — 领域契约、TS 漂移检查、脱敏样本与四入口原型 | - `docs/v1.0/contracts.md`（领域契约, 新增） | - T03-A: 盘点旧表, 确认 9 域对象全部新建 (crm_*/todos 为空或仅作 T16 迁移源)。 |
+| [DEV-0137] | 2026-09-05 23:5 | v1.0 T01 — 测试隔离与虚假成功证据修复 (F13) | `v1.0:T01`, `quality:test-isolation` | 四层隔离 — L1 conftest 导入前强制 HOTSPOT_* 数据路径 env → 会话临时根 (tempfile.mkdtemp, |
+| [DEV-0136] | 2026-09-05 22:0 | v1.0 T00 基线核对 — 只读盘点 + 任务台账 | `v1.0:T00`, `baseline:inventory` | 全程只读 (未跑测试/未出网/未写库与 Wiki/未读密钥内容); 数据库数字走 sqlite `mode=ro + query_only= |
+| [DEV-0135] | 2026-09-05 21:41 - | v1.0 开发迁移任务书与六顶思考帽设计审查 | `product:v1.0`, `migration:workstation`, `quality:design-rev | 区分当前软件 v0.8.2、旧 v0.8.3 方案与新目标 v1.0.0；渐进迁移，以 Case 为中心保留原资产。保留现有三库物理布局、统 |
+| [DEV-0134] | 2026-09-05 21:06 - | 从零设计安全从业者工作台 PRD | `product:workstation-prd` | 以工作事项连接资讯、证据判断、受控执行、验收和后续经验复用；保留 dsh 大脑、pi 执行及 llm-wiki-2.0/SQLite 的技术 |
+| [DEV-0133] | 2026-09-05 20:02 - | v0.8.3 真实架构审查与看板型安全 Agent 重构方案 | `architecture:v0.8.3`, `ingestion:admission`, `agent:dsh-pi` | 延续 DEV-0130 的 SAG 思路与 DEV-0131/DEV-0132 的采集治理方向，重新核对真实实现。按事实/推断/目标分栏；固 |
+| [DEV-0132] | 2026-08-01 23:00 - | 爬虫体系 v2 正式技术方案（第一性原理驱动的批判性重构） | - `docs/crawler-v2-design.md`（原始设计稿） | - 以 5 条第一性原理（FP1-FP5）为不可违背定律，推导所有设计决策 |
+| [DEV-0131] | 2026-08-01 21:24 - | 爬虫体系 v2 设计架构与技术方案 | `docs/crawler-v2-design.md` | 以“真实优先、结构化优先、增量优先、健康自愈”为原则设计爬虫 v2：源注册表 + 解析器注册表 + 源级调度/退避 + 统一抓取层（http |
+| [DEV-0130] | 2026-07-26 18:30 - | PRD v1.7.7: 吸收 SAG 设计强化 LLM-Wiki 2.0 + OKF 架构 | `docs/hotspot_v1.7_PRD.md`, `backend/services/sag_service.py | 全面分析 Zleap-AI/SAG 核心设计思想（Event-Entity 模型、查询时动态超边、增量处理），将其设计原则吸收到 LLM-W |
+| [DEV-0077] | 2026-07-22 22:30 - | v1.7 PRD 完整重写 — Hotspot ↔ Agent 双向环架构 + OKF + LLM- | `docs/hotspot_v1.7_PRD.md` | - 在已有 DEV-0076 基础上，汇总全部讨论决策，完整重写 v1.7 PRD（1427 行） |
+| [DEV-0076] | 2026-07-22 16:20 - | v1.7 完整 PRD 设计方案（增强版） | `docs/hotspot_v1.7_PRD.md` | - 在已有 v1.7 PRD 雏形（848 行）基础上进行增强，新增以下内容： |
+| [DEV-0075] | 2026-07-22 07:55 - | P1 架构优化 — 路由级代码分割 + 统一测试策略 | - `frontend/src/App.tsx` | - **P1-1 路由级代码分割**: 11 个重量级页面组件（CodegardenPage/KnowledgePage/TodosPage |
+| [DEV-0074] | 2026-07-22 10:45 - | UI/UX — 统一科技风样式重构（第二阶段） | - `frontend/src/index.css` | - 组件统一使用 `.cat-pill` / `.search-box` / `.time-toggle` / `.stat-card` / |

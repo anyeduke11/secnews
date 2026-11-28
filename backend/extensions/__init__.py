@@ -43,6 +43,9 @@ _EXTENSION_NAMES = (
     "semantic_filter",
     "ai_classify",
     "pipeline_ner",
+    # v0.8.10 P0-b B2: 引擎基座 (agent-engine 受管子进程控制面 + 出站网关)。
+    # 默认关; 消费点: agent_engine_api / agent_engine_gateway_api + main.py 启停钩子
+    "agent_engine",
 )
 
 # 扩展→router 映射（每个 router 是 backend.api 中的模块名）
@@ -69,6 +72,10 @@ EXTENSION_ROUTERS: dict[str, list[str]] = {
     ],
     "interest_engine": [          # DEV-0182 Workbench Focus: 兴趣引擎
         "interest_api",           #   /api/interest/* (信号 + 权重 + reset)
+    ],
+    "agent_engine": [             # v0.8.10 P0-b B2: 引擎基座 (默认关)
+        "agent_engine_api",       #   控制面 /api/agent-engine/status|start|stop|sessions
+        "agent_engine_gateway_api",  # 出站网关 /api/agent-engine/v1/chat/completions (D1=a)
     ],
     # security_graph 不占 router (security / kl_* 属 core 核心安全数据),
     # 只控制 mitre_sync / cve_sync_to_security 两个 job

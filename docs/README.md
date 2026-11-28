@@ -31,7 +31,7 @@
 
 ## 版本目录（快照，不再更新）
 
-- `v0.8.10/` — **当前立项**（单人 AI Native 重构）：`V0.8.10_PRD.md` · `V0.8.10_IMPLEMENTATION_PLAN.md` · `V0.8.10_DECISION_BRIEF.md` · `P0_PI_VERIFICATION_2026-11-21.md`（P0-a dsh 退役已交付，P0-b 引擎基座待启动）
+- `v0.8.10/` — **当前立项**（单人 AI Native 重构）：`V0.8.10_PRD.md` · `V0.8.10_IMPLEMENTATION_PLAN.md` · `V0.8.10_DECISION_BRIEF.md` · `P0_PI_VERIFICATION_2026-11-21.md`（P0-a dsh 退役 + P0-b B2 引擎基座已交付 2026-11-28, DEV-0421/DEV-0422）
 - `v0.8.5/` — 反向收敛 demo（已交付，spec 仍为唯一权威）
 - `v1.0/` — v1.0 任务制交付台账（closeout/review/任务状态；UI 四入口路线已被 v0.8.5 裁决取代，见各文件横幅）
 

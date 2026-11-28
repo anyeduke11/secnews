@@ -2,7 +2,7 @@
 
 路由清单
 --------
-- ``GET /api/settings/feature-gates``        16 gate 全量 (name/enabled/source/effective_scope)
+- ``GET /api/settings/feature-gates``        10 gate 全量 (name/enabled/source/effective_scope)
 - ``PUT /api/settings/feature-gates/{name}`` 写 TOML + audit_log; env 覆盖时 409
 
 source 语义: default=白名单默认 / toml=TOML 显式 / env=HOTSPOT_FEATURE_GATES 覆盖 (TOML 写入无效)。
@@ -24,6 +24,7 @@ _STARTUP_SCOPED = {
     "mcp",
     "secnews", "info_filter",
     "tech_stack", "security_graph", "interest_engine",
+    "agent_engine",
 }
 
 

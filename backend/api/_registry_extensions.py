@@ -32,6 +32,11 @@ def register_extensions(app: FastAPI) -> None:
     if is_extension_enabled("interest_engine"):
         from backend.api import interest_api
         app.include_router(interest_api.router, tags=["interest"])
+    # v0.8.10 P0-b B2: 引擎基座 — 控制面 + 出站网关 (gate 默认关)
+    if is_extension_enabled("agent_engine"):
+        from backend.api import agent_engine_api, agent_engine_gateway_api
+        app.include_router(agent_engine_api.router, tags=["agent-engine"])
+        app.include_router(agent_engine_gateway_api.router, tags=["agent-engine-gateway"])
 
     # v1.0 T08: Case 端到端 (服务+API+UI) — 无 gate 限制
     from backend.api import case_api

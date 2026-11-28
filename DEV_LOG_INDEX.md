@@ -1,11 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 286 条；最后更新 2026-11-24 17:00。
+> 共 288 条；最后更新 2026-11-28 00:30。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 49 条全文，其余见 `docs/devlog/`。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0422] | 2026-11-28 - | feat(v0.8.10): P0-b B2 引擎基座 — 受管子进程控制面 + D1=a 出站网关 (OpenAI | `backend/agent_engine/`(新建) · `backend/api/agent_engine_{api,gateway_ | - |
+| [DEV-0421] | 2026-11-24 - | feat(v0.8.10): P0-a dsh 整体退役 — 运行时/控制面/gate 全删, AI 运行时收敛 | `backend/services/command_guard.py`(新建) · `backend/services/{judgm | - |
 | [DEV-0420] | 2026-11-21 - | docs(v0.8.10): P0 首项交付 — Pi 复核锁版本 + 三轮裁决定稿（D1/D2/D | `docs/v0.8.10/P0_PI_VERIFICATION_2026-11-21.md`（新）· `docs/v0 | - |
 | [DEV-0419] | 2026-11-21 - | docs(v0.8.10): 二轮裁决 — dsh 去掉 + pi 核心 AI 能力 + D1/D2 | `docs/v0.8.10/V0.8.10_DECISION_BRIEF.md`（新）· `docs/v0.8.10/V | - |
 | [DEV-0418] | 2026-11-21 - | docs(v0.8.10): 立项 — 单人安全从业者助手 AI Native 重构（Pi 引擎嵌入 | `docs/v0.8.10/V0.8.10_PRD.md`（新）· `docs/HOTSPOT_SECURITY_AI_ | - |

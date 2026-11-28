@@ -22,6 +22,7 @@ ALL_OFF = {
     "secnews": False,
     "info_filter": False, "interest_engine": False,
     "semantic_filter": False, "ai_classify": False, "pipeline_ner": False,
+    "agent_engine": False,
 }
 ALL_ON = dict.fromkeys(ALL_OFF, True)
 
@@ -64,6 +65,10 @@ EXTENSION_PATHS = {
     ],
     # codegarden / codegarden_phase2b / sync 域已随四域清理整体删除 (2026-11-19)
     # crm 域已随 migration 116 整体删除, 不再列入扩展矩阵
+    "agent_engine": [
+        "/api/agent-engine/status",
+        "/api/agent-engine/v1/chat/completions",
+    ],
 }
 
 # P1-1 (v0.6.2): job→扩展 派生自 backend.extensions.EXTENSION_JOBS (单一来源),
@@ -222,9 +227,10 @@ class TestFeaturesEndpoint:
             data = client.get("/api/settings/features").json()
         assert data["mcp"] is True
         # dsh 键已随 v0.8.10 P0-a (A5) 退役, 不再出现在 enabled_extensions
+        # agent_engine 为 v0.8.10 P0-b B2 新增 (EXTENSION_ROUTERS 键序末位)
         assert data["enabled_extensions"] == [
             "mcp", "tech_stack", "secnews", "info_filter",
-            "interest_engine",
+            "interest_engine", "agent_engine",
         ]
 
 

@@ -2,7 +2,7 @@
      width="1200" height="360" viewBox="0 0 1200 360"
      role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">SecNews — 单人本地 AI 与安全工作站</title>
-  <desc id="hero-desc">左侧品牌与价值主张；右侧 Sentinel 终端窗口展示四菜单壳（资讯 / 知识 / 行动 / 设置）、管道心跳条与架构数字（101 routers · 161 services · 59 jobs · 19 collectors）。</desc>
+  <desc id="hero-desc">左侧品牌与价值主张；右侧 Sentinel 终端窗口展示四菜单壳（资讯 / 知识 / 行动 / 设置）、管道心跳条与架构数字（87 routers · 138 services · 48 jobs · 19 collectors · 10 gates）。</desc>
 
   <defs>
     <linearGradient id="primaryGrad" x1="0" y1="0" x2="1" y2="0">
@@ -112,7 +112,7 @@
     <!-- 底部状态行 -->
     <line x1="640" y1="282" x2="1144" y2="282" stroke="#1C1E2E" stroke-width="1"/>
     <text x="664" y="303" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-          font-size="12.5" fill="#5A6178">85 ROUTERS · 138 SERVICES · 48 JOBS</text>
+          font-size="12.5" fill="#5A6178">87 ROUTERS · 138 SERVICES · 48 JOBS</text>
     <text x="1120" y="303" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
           font-size="12.5" fill="#2DD4A7" text-anchor="end">● healthy</text>
   </g>

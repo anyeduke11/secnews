@@ -145,7 +145,7 @@
   <!-- 底部脚注 -->
   <text x="56" y="220" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
         font-size="10" fill="#3A3F4E" letter-spacing="1">
-    14 tags shipped  ·  135 migrations  ·  85 routers  ·  138 services  ·  48 jobs
+    14 tags shipped  ·  135 migrations  ·  87 routers  ·  138 services  ·  48 jobs
   </text>
   <text x="1144" y="220" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
         font-size="10" fill="#3A3F4E" letter-spacing="1">

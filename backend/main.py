@@ -136,6 +136,20 @@ async def _run_startup(app: FastAPI) -> None:
     except Exception as e:  # pragma: no cover
         log.warning(f"MCP switch diagnostic failed (ignored): {e}")
 
+    # v0.8.10 P0-b B2: 引擎基座受管子进程 — gate agent_engine 默认关;
+    # 开启时 autostart (token/entry/argv 三前置校验失败只告警, 不阻断宿主启动,
+    # 也可随后经 /api/agent-engine/start 手动拉起并读到 last_error)。
+    try:
+        from backend.agent_engine import supervisor
+        snap = await asyncio.to_thread(supervisor.autostart_if_enabled)
+        if snap is not None:
+            log.info(
+                "agent engine autostart: running={} last_error={}",
+                snap.get("running"), snap.get("last_error"),
+            )
+    except Exception as e:  # pragma: no cover
+        log.warning(f"agent engine autostart failed (ignored): {e}")
+
     svc = CollectionService()
     set_service(svc)
     # cadence 修正批: interval=300 硬编码曾压过 env/config 链 (调 HOTSPOT_
@@ -306,6 +320,14 @@ async def _run_shutdown_chain(app: FastAPI) -> None:
             app.state.scheduler.stop(wait=False)
     except Exception as e:
         log.warning(f"scheduler.stop error: {e}")
+    # v0.8.10 P0-b B2: 引擎基座受管子进程停机 (幂等; gate 关/未启动 → no-op)
+    try:
+        from backend.agent_engine import supervisor
+        snap = await asyncio.to_thread(supervisor.stop, 5.0)
+        if snap.get("running"):
+            log.warning("agent engine still running after 5s stop budget")
+    except Exception as e:
+        log.warning(f"agent engine stop error (ignored): {e}")
     # C11 R18: outbox dispatcher 停机
     try:
         from backend.services.outbox_dispatcher import get_dispatcher

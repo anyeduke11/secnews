@@ -40,6 +40,18 @@
 - 项 3（架构数字同步） + 项 14（文档自洽）= 复核时 **不成立**，已按 R1/R2/R3/R4/R5 五条全部修复闭合（见上「同步面」+ DEV-0422 + 本文件）。
 - 附加（hello 实测）= 启停 + health + create_session + list + stop 五步通过；JSONL 路径当时记入风险 ① 并移交 B3 —— **该风险①已由 DEV-0423 翻案关闭**（重定向有效，误因是未发 prompt）。
 
+## B5 出站边界 GW-2/3/4 + B2.1 收拢 pi（DEV-0426, 2026-11-28）
+
+- **同步面**: 权威 PRD §实施状态（line 49）把「后续 B5 待启动」回写为已交付并附 GW-2/3/4 + B2.1 口径；`V0.8.10_IMPLEMENTATION_PLAN.md` 增 `### B5` 小节 + 退出条件补「GW-1~GW-4 齐备 / B2.1 冒烟 PASS」+ 移交项更新（SDK 1.7.0 已定；P1 移交 SSE 真流式 / tools 链路）；`V0.8.10_PRD.md:249` B2.1 行加落地状态；`PROGRESS.md` 活跃段追加 B5 条；`config/llm.yaml` t1_score 注释按 B2.1 更新。**架构数字不变**（routers 87 / gates 10 / services 138 / core_routers 66 / jobs 48 / collectors 19 / MCP 21）。
+- **spec 漂移处置**: GW-2/3/4 落 PRD §4.7 R-7 既有契约（脱敏令牌化 / TLP 硬路由 / 审计脱敏），B2.1 落 V0.8.10_PRD §7 裁决行 —— 无新增章节、无语义变更。需要留痕的判定：
+  ①**脱敏只动 `messages[].content`**（str 与 list-of-parts 的 `text`），不改 headers/其它字段 —— 与 R-7「消息文本出站」范围一致；
+  ②**凭据类不还原**（`bearer_token` 标 `rehydrate=false`，占位符不回填）—— 比「回显还原」更强的约束，已在 TOML 注释与模块 docstring 声明；
+  ③**TLP 五档** = RED/AMBER/GREEN/CLEAR/WHITE（大小写不敏感），RED 拒绝、缺省 AMBER、未知 422；P0 标签仅调用方自报，真实标注在 P1/P2 情报层（DEV 口径「P0 机制 / P1 数据」）；
+  ④**审计字段集固定**为 hash / 类别 / 元数据，不含原文；`prompt_sha256` 用规范化 JSON（sorted keys + ensure_ascii=False）计算，跨进程稳定。
+- **执行门证据（B2.1）**: `llm_usage_log` —— score / ner / semantic_filter `provider=pi ok=1`（2.2~2.5s）；summary 首轮 `sensenova ok=1`（1151ms），复跑 `sensenova 429 Too Many Requests` → 自动兜底 `pi ok=1`（4044ms）；四任务输出均为合法 JSON/文本 → **PASS，未触发回退**。
+- **风险登记**: ①sensenova 上游偶发 429（pi 兜底生效；t3 是否一并收拢 pi 属 P1/P2 决策）；②占位符还原依赖模型原样回显；③TLP 标签 P0 仅自报；④脱敏只覆盖 content 文本、`tools` 仍未声明（P1 移交）；⑤规则加载 fail-closed，损坏即全量 422。
+- **复核**: `reviews/B-P0b-B5.md`（独立只读 reviewer）。
+
 ## 关联
 
 - `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md:49` 实施状态
@@ -47,4 +59,5 @@
 - `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` B2
 - `agent-engine/` B1 @ b1e796f（14 文件 / +3184 行）+ `reviews/B-P0b-B1.md`
 - `reviews/B-P0b-B4.md`（B4 独立复核）
-- `DEV_LOG.md` DEV-0421 / DEV-0422 / DEV-0425
+- `reviews/B-P0b-B5.md`（B5 独立复核）
+- `DEV_LOG.md` DEV-0421 / DEV-0422 / DEV-0425 / DEV-0426

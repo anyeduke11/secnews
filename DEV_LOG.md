@@ -1,9 +1,20 @@
 
 
-> **本文件只保留最近 32 条 DEV 记录（上限 50 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0394_DEV-0393.md`](docs/devlog/archive-DEV-0394_DEV-0393.md)。
+> **本文件只保留最近 31 条 DEV 记录（上限 50 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0396_DEV-0395.md`](docs/devlog/archive-DEV-0396_DEV-0395.md)。
 > 条目数超过 50 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0426] feat(v0.8.10): P0-b B5 出站边界 GW-2/3/4 + B2.1 收拢 pi — 脱敏令牌化 / TLP 硬路由 / 审计脱敏 + 四管线冒烟 PASS
+- **时间**: 2026-11-28
+- **类型**: 引擎基座交付 (v0.8.10 P0-b B5; D1=a 出站网关 GW-2~GW-4 + B2.1 裁决落地)
+- **关联模块**: `backend:agent_engine` · `backend:api/agent_engine_gateway_api` · `config/llm.yaml`
+- **关联文件**: 新建 `backend/agent_engine/outbound.py` · `backend/config/redaction_rules.toml`; 修改 `backend/api/agent_engine_gateway_api.py` · `backend/tests/test_agent_engine.py` · `config/llm.yaml` · `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `docs/v0.8.10/V0.8.10_PRD.md` · `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` · `PROGRESS.md` · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-28.md`
+- **问题描述**: B4 打通「引擎→网关」后，网关仍是裸转发 —— 消息原文直出上游（含邮箱 / 私网 IP / 内部域名 / 凭据令牌），无内容分级、无审计脱敏，PRD §4.7 R-7 的 GW-2/GW-3/GW-4 空档；同时 B2.1 裁决（T1 收拢 pi）未落地。本批一次补齐三条出站边界并完成 B2.1 收拢与执行门冒烟。
+- **实现思路**: ①**GW-2 脱敏令牌化** —— 新建 `outbound.py`：`load_rules()` 每次请求读 `backend/config/redaction_rules.toml`（env `AGENT_ENGINE_REDACTION_RULES` 可覆盖路径；文件缺失回退内置 4 条；`tomllib` 失败 / rules 空 / 缺字段 / 正则编译失败 → `ValueError` = fail-closed；宽规则先于窄规则，避免 `bob@corp.internal` 被 internal_host 拆开）；`prepare(messages, tlp)` 逐条替换 `content` 文本（支持 str 与 list-of-parts 的 `text`）为 `__PII_<name>_<n>__`（ASCII 占位符，防模型破坏 unicode 括号），mapping 记录 `占位符→原文`，**凭据类 `bearer_token` 的 `rehydrate=false` → 不进 mapping，永不还原**；`rehydrate()` 按占位符长度降序 replace；②**GW-3 TLP 硬路由** —— 请求体加 `tlp`，`normalize_tlp()` 五档大小写不敏感，`RED` → `OutboundBlocked` → 端点 **403 且不调 ai_hub**，None/空 → AMBER，未知标签 → 422（不静默降级）；③**GW-4 审计脱敏** —— `record_call()` 追加 `data/agent-engine/gateway-audit.jsonl`（env `AGENT_ENGINE_AUDIT_LOG`；`os.open(O_APPEND|O_CREAT|O_WRONLY, 0o600)`），字段固定为 `prompt_sha256`（规范化 JSON = sorted keys + ensure_ascii=False 的 sha256）/ `redaction_kinds` / `redactions` / `tlp` / `route="ai_hub.chat"` / `task` / `model_requested` / `stream` / `max_tokens` / `tokens={"in":null,"out":null}` / `ok` / `error` / `duration_ms`，**不落原文**；写失败仅 `log.warning` 不阻断（PRD GW-4 口径）；B2 端点的 `_failure` 迁入 `classify_failure()`（空文本 503 / 上游失败 JSON → 504 timeout 或 503）；④**B2.1 收拢 pi** —— `config/llm.yaml task_overrides.t1_score` 由 `sensenova/deepseek-v4.1-flash` 改为 `provider: pi` + `model: ""`（空串 = 不下传 `--model`，走 pi 默认上游），`t3_summary` / `t3_chunk_summary` 维持既有 sensenova 覆盖（收拢范围只到 T1）。
+- **核心变更**: 新建 2 文件（`outbound.py` ~307 行 / `redaction_rules.toml` 4 条规则）；网关端点 140 行（≤150 硬限，`_failure` 迁出后不涨）；测试 +16 例；**架构数字不变**（routers 87 / gates 10 / services 138 / core_routers 66 / jobs 48 / collectors 19）。
+- **测试验证**: `.venv/bin/python3 -m pytest backend/tests/test_agent_engine.py -q` → **58 passed**（B3 31 + B4 11 + B5 16：规则文件缺失回退 4 条 / 令牌化+还原 roundtrip（email·IP 进 mapping、Bearer 不进、未标注=AMBER）/ list parts / 自定义规则文件覆盖 / 坏正则 ValueError / `normalize_tlp` 四态 / `prepare(tlp="red")` 阻断 / fingerprint 64 位且不含原文 / 审计行内容+0600 权限 / 网关 RED→403 且 chat 零调用 / 小写 green→200 / PURPLE→422 / 上游消息无邮箱 + 审计无原文 / 邮箱回显还原 / Bearer 回显不还原 / 失败仍写 `ok=False`）；`ruff check` clean；`generate_meta --check` OK。**B2.1 执行门冒烟**（`/tmp/b21_smoke.py`，真实上游）：`RESULT: PASS` —— `try_order(score)=[pi,ollama,sensenova,qwen,openai]`、`try_order(summary)=[sensenova,pi,...]`；score 2.4s `{"score":92,...}` / summary 4.2s（首轮 sensenova 1151ms 成功，复跑命中 sensenova **429 Too Many Requests** 后自动兜底 pi 4044ms）/ ner 2.2s / semantic_filter 2.5s；`llm_usage_log` 佐证 score·ner·semantic_filter `provider=pi ok=1`。**未触发回退**（B2.1「不稳回退 sensenova」条件不成立）。
+- **潜在风险**: ①**sensenova 上游偶发 429**（冒烟期间实测一次，fallback pi 已生效）—— t3 是否一并收拢 pi 属 P1/P2 决策，本批未扩张；②**占位符还原依赖模型原样回显** —— 模型改写 `__PII_...__` 则还原失效、回退占位符原文（不报错，fail-loud 于内容可见）；③**TLP 标签目前仅调用方自报** —— 引擎侧尚未注入真实情报标签（P1/P2 情报层接线，DEV 口径「P0 机制 / P1 数据」）；④**脱敏只覆盖 `messages[].content`** —— 不覆盖 headers / tools 参数 / 其它字段；`tools`/`tool_choice` 本批仍未声明（P1 随 ai_hub tools 移交，见 DEV-0425 风险⑤）；⑤**规则加载 fail-closed** —— 规则文件损坏会让全部模型调用 422，运维改动需先本地 `load_rules()` 自检；⑥**审计写失败仅 warning** —— 磁盘满等极端情形会静默缺审计行（与 PRD「不阻断」一致）；⑦`prompt_sha256` 可做等值关联（同 prompt 同哈希，属预期，不可逆推原文）。
+- **关联**: `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §4.7 R-7 / §实施状态 · `docs/v0.8.10/V0.8.10_PRD.md` §7 B2.1 · `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` B5 · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-28.md` B5 段 · `reviews/B-P0b-B5.md` · `DEV_LOG.md` DEV-0421 / DEV-0422 / DEV-0425
 ## [DEV-0425] feat(v0.8.10): P0-b B4 引擎接出站网关 GW-1 — agentDir 物料化 + SSE 协议兼容层 + 端到端实测
 - **时间**: 2026-11-28
 - **类型**: 引擎基座交付 (v0.8.10 P0-b B4, D1=a 出站网关第一条 GW-1)
@@ -417,45 +428,3 @@
 - **范围偏差（不隐藏）**: 契约 §6 的 B5 = 「知识域 `/knowledge` + 行动域 `/action` 重写」，本轮按 owner **点名的三个超限文件**执行。两域内仍有超限未覆盖 —— 行动域 `review/ReviewOverlay.tsx` 584 / `action/ApprovalInbox.tsx` 449 / `v1/CaseDetail.tsx` 784；知识域 `knowledge/ReviewMode.tsx` 658 / `KnowledgeImport.tsx` 538 / `KnowledgeCompoundingDashboard.tsx` 534 / `DeepReadMode.tsx` 503 / `KnowledgePlanningPanel.tsx` 388 / `AttentionHeatmap.tsx` 358。故 §1 批次表 B5 记 **◐ 部分达标**
 - **残留**: ① LCP 仍未复测（本批未改首屏渲染路径，但不得声称无影响）② 首屏 +14 B 与全量 +1,504 B 并入 B5.5 瘦身批（R2 裁决批次）一并处理 ③ `ROUTE_REGISTRY` 其余过渡项未动
 - **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §9（§9.1 改动面 / §9.2 守卫 / §9.3 R1 / §9.4 门禁 / §9.5 体积与偏差）；CHANGELOG B5 小节；契约 §0 R1/R2 裁决行入仓
-## [DEV-0396] perf(fe): 前端重构 V1 B4 包体积修复 — 关闭偏差 D7（首屏 JS −759 B）
-- **时间**: 2026-11-18
-- **类型**: 负向指标修复（B4 退出条件 3「包体积不增」；修复前 +1,193 B / +1.28%）
-- **归因先行（决定策略的关键证据）**: `vite build --sourcemap` + 自写 VLQ 解码把 chunk 产出逐字节归因到源文件 —— 路由 chunk 36,979 → 40,443 raw，其中 **`hooks/useQuery` +2,109 raw 是唯一内容**（G6 强制、此前被 tree-shake 掉），feed/ 拆分胶水 +1,353 raw 是**重复内容**；实测**去掉 3,637 raw 重复只换 −596 B gzip**（gzip 对重复文本几乎免费）→ 策略定为**把唯一内容移出首屏包**，而非继续去重
-- **口径修正**: 台账原用 `gzip -c` CLI（含文件名头）；统一改 Node `zlib.gzipSync`（与 B0 基线脚本同口径）—— B3 复测 93,517 B 与台账逐字一致、B4 复测 94,857 B（+147 B 即 CLI 头差），**D7 为真实回归**。固化「首屏 JS（3 chunk）」与「首屏 eager 闭包」两套口径入基线 §2.1
-- **改动面**:
-  - `hooks/useQuery.ts`：entry 自带 `fetcher`/`isEmpty`，删旁路注册表（`fetchers`/`emptiness` 两个 Map + `entryFetcher`/`entryIsEmpty`/`remember` 三函数）；公共 API 与 10 tests 不变（−260 raw）
-  - `components/sentinel/feed/FeedStates.tsx`：四态收敛为单一 `FeedPanel`（星形/时钟圆环 SVG 各留一份），四处空态/错误态复用（−745 raw）
-  - `feed/FeedAtoms.tsx`：新增 `HeatCells` / `PracticeTag` 行级原子，替代三处重复（−320 raw）
-  - `feed/feedModel.ts`：`tagColorOf` 复用 `CHANNEL_DEFS` 色板；箭头 path 字面量抽 `ICON_ARROW_D` 三处共用（−390 raw）
-  - `feed/FeedControls.tsx` / `FeedStream.tsx` / `FeedMustRead.tsx` / `UrlImport.tsx` + `sentinel.css`：静态布局值下沉 CSS 类，动态色值仍留行内（JS −845 raw / CSS +700）
-  - `feed/FeedStream.tsx`：`NewsAlertList` 改 `lazy()` + Suspense（仅 alert 模式渲染，回退 DOM 与组件自身载入态一致）（−2,352 raw）
-  - `components/v1/panels/SignalPanel.tsx` 移除 `compact` prop；新建 `SignalPanelCompact.tsx`（右栏只读摘要，**同步**加载）；`sentinel/SentinelHomePage.tsx` 完整面板改 `lazy()`（位于主列之后 = 首屏之下）（−5,700 raw）
-  - `components/v1/panels/SignalPanel.test.tsx`：2 条 compact 用例改渲染 `SignalPanelCompact`
-  - 新增 `components/sentinel/SentinelHomeAux.tsx`（26）：收容 `RailWithPipe` + `SignalPanelLazy` —— 否则第 7 项把容器推到 310 行，违反「单文件 ≤300 行」硬约束；容器回落到 **296 行**
-- **行为变更声明（owner 需知情）**: ① 两处新增 Suspense，首帧回退占位；`SentinelHomePage.test.tsx` 页面级测试**零断言改动**通过（alert 用例原本即 `waitFor` 异步）。② `SignalPanel` 的 `compact` prop 已删除（迁至新模块，同一数据源 `listSignals`，DOM/行为逐字保留）。③ 检索条 sticky `top` 仍留行内 style（DEV-0188 契约测试断言的就是 `bars[1].style.top`）
-- **实测门禁**（全绿）:
-  - `npx tsc --noEmit` exit 0
-  - `npx vitest run --coverage` **110 文件 / 782 tests 全通过**（末次复跑 exit 0）；覆盖率 58.16 / 77.36 / 58.39 / 58.16（另一轮 58.22 / 77.46 / 58.35 / 58.22，两轮均 ≥ 基线 57.05/76.39/57.42/57.05 与 thresholds）
-  - ⚠️ **flaky 披露**: 一轮全量并发跑出现 1 例超时失败（`SentinelHomePage.test.tsx > 赞/踩链路 (DEV-0311)`，`Test timed out in 5000ms`）；同文件单跑 31/31 通过、随后全量复跑整轮通过。判定为负载敏感型既有抖动（该用例与体积/懒加载无因果关系），非本批引入；已记入验证报告 §8.3，若 B6 频率升高须单独治理
-  - `npx vite build --logLevel error` exit 0；首屏 JS gzip **92,758 B**（index 27,686 + vendor-react 53,816 + SentinelHomePage 11,256；**较 B3 93,517 −759 B / −0.81%**）；首屏 eager 闭包 98,532 B（−847 B）；首屏 CSS 16,831 B（+147 B）；全量 JS 555,341 B / 75 chunk
-  - `python scripts/generate_meta.py --check` OK（纯前端改动，架构数字未变）
-- **残留（不隐藏，显式登记）**: 全量 JS 较 B3 **+2,958 B / +2 chunk**（懒加载 chunk 边界开销 +924 B + `useQuery` 实体化 +2,109 raw）→ 留给 B6（旧页删除 + 懒加载回收）；首屏 CSS +147 B 为行内 style 下沉代价；**LCP 未复测**（基线本身未采集），不得声称新增 2 处 Suspense 未影响 LCP
-- **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §8.5；CHANGELOG B4 小节
-## [DEV-0395] refactor(fe): 前端重构 V1 B4 — 资讯域 `/` 拆分为容器 + 7 区块文件，接入 useQuery（G6 关闭）
-- **时间**: 2026-11-18
-- **类型**: 绞杀者 B4（退出条件 = 首屏区块全保留 / 单文件 ≤300 行 / 包体积不增；**第 3 项未达成**，见偏差 D7 → 已由 DEV-0396 关闭）
-- **关联文件**（全部 `frontend/src/components/sentinel/`）:
-  - `SentinelHomePage.tsx`：808 → **299 行**，退化为容器（状态 / 取数 / 区块组合），DOM / class / `data-testid` 逐字保留
-  - `feed/feedModel.ts`（102）：频道 / 时间窗常量 + `tagColorOf` / `labelOf` / `relTime` / `heatOf` / `heatCells` / `safeHref`
-  - `feed/FeedAtoms.tsx`（102）：`FeedRowBinding` / `StarButton` / `DeepReadChip` / `FlashRow`
-  - `feed/UrlImport.tsx`（66）/ `feed/FeedControls.tsx`（118）/ `feed/FeedStates.tsx`（46）/ `feed/FeedMustRead.tsx`（96）/ `feed/FeedStream.tsx`（192）
-  - `feed/feedModel.test.ts`（90，新建）：12 tests —— `safeHref` 拒 `javascript:`/`data:`（XSS 边界）/ `relTime` 非法→`--` / `heatOf` 夹取 0–5 / 分类标签 / 频道表已剔除 bid / 时间窗仅 4 个合法枚举
-  - `SentinelHomePage.test.tsx`：**仅** 追加 `beforeEach(__resetQueryCache())`，31 tests 断言零改动
-- **G6 关闭**: `useQuery('feed:quality')` + `useQuery('feed:picked', enabled=scan)` 替换手写 `loadSide` / picked effect；`bindInvalidateOn(SSE_EVENTS.COLLECT_DONE, 'feed:', {throttleMs: 10_000})` 整域失效（与既有 collect_done 节流测试一致）；主列仍走 `useHotspotData` 3s 防抖合并；「立即采集」= `refresh()` + `qualityQuery.refetch()` + `reloadPipe()`
-- **实测门禁**:
-  - `npx tsc --noEmit` exit 0（首跑 2 错：`ReactionType` 误从 `ReactionButtons` 导入、`FeedRowBinding.onReact` 收窄为 `HotspotItem` 与 `PickedItem` 冲突 → 改指 `hooks/useReactions` 的 `ReactionTarget`）
-  - `npx vitest run --coverage` **110 文件 / 782 tests 全通过**；覆盖率 58.16 / 77.33 / 58.43 / 58.16（B3：58.03 / 77.13 / 58.16 / 58.03，未降阈值）
-  - `npx vite build --logLevel error` exit 0；首屏 JS gzip **94,710 B**（index 27,609 + vendor-react 53,763 + SentinelHomePage 13,338；B3 93,517，**+1,193 B / +1.28%**）；首屏 CSS 16,605 B（−79）；全量 JS 554,417 B / 73 chunk（+0.37%）
-- **偏差 D7（负向，需 owner 知情）**: 「包体积不增」未达成。根因：`useQuery` 此前被 tree-shake 出产物，B4 是其首个生产消费者（G6 强制项），模块本体整段进入页 chunk；拆分本身不增代码。20% 目标仍由 B6 承担
-- **偏差 D6（新增）**: `PriorityDigestCard` 保留手写 fetch ——「刷新按钮发 `force=true`」无法用现有 `useQuery.refetch()` 表达（无参数化 key），强行接入会变行为
-- **Rule 6 预算声明**: 本批多次大段 Read 被清空导致重复读取，估算超出 repo-wide 15,000/任务口径（见收尾汇报）

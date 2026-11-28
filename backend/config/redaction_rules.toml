@@ -1,0 +1,28 @@
+# GW-2 出站脱敏规则 (v0.8.10 P0-b B5, DEV-0426)
+#
+# 匹配片段在发往 provider 前替换为 __PII_<NAME>_<n>__ 占位符。
+# rehydrate = true  → 模型回显时还原原文 (模型能从中读取上下文)
+# rehydrate = false → 永不还原 (凭据类, 防回程泄漏)
+# 规则按文件顺序应用; 宽规则放前面, 否则会把后续窄规则吃掉 (email 先于 host)。
+# 编辑后无需重启进程 (每次请求读取), 但规则正则在启动/请求时编译失败即 fail-closed。
+
+[[rules]]
+name = "email"
+pattern = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+rehydrate = true
+
+[[rules]]
+name = "private_ip"
+pattern = '\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b'
+rehydrate = true
+
+[[rules]]
+name = "internal_host"
+pattern = '\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:internal|corp|local|lan|intranet)\b'
+flags = "i"
+rehydrate = true
+
+[[rules]]
+name = "bearer_token"
+pattern = '\bBearer\s+[A-Za-z0-9._~+/=-]{16,}'
+rehydrate = false

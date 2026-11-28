@@ -16,6 +16,13 @@
 上游 ai_hub 目前只有非流式 ``chat()``, 故本端点的 SSE 是**协议兼容层**: 先取全文,
 再按 ``chat.completion.chunk`` 分帧回放 (真正逐 token 流式留到 ai_hub 出流式接口)。
 ``usage`` 不伪造 —— 网关无 tokenizer, pi 侧缺省按 0 计。
+
+出站边界 (GW-2/3/4, 实现在 ``backend/agent_engine/outbound.py``):
+- GW-2 脱敏令牌化: 消息中的邮箱/私网 IP/内部域名/Bearer 令牌 → 占位符后出站, 回显还原
+  (凭据类不还原); 规则在 ``backend/config/redaction_rules.toml`` 可配。
+- GW-3 TLP 硬路由: 请求体 ``tlp`` ∈ RED/AMBER/GREEN/CLEAR/WHITE; ``RED`` → 403 拒绝出站
+  (不调 ai_hub), 未标注按 AMBER; 未知标签 → 422 (不静默降级)。
+- GW-4 审计脱敏: 仅落 prompt 哈希/脱敏类别/路由原因/用量/耗时, 不落原文。
 """
 from __future__ import annotations
 
@@ -29,6 +36,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from backend.agent_engine import outbound
 from backend.version import APP_VERSION
 
 router = APIRouter(prefix="/api/agent-engine/v1", tags=["agent-engine-gateway"])
@@ -45,29 +53,8 @@ class ChatCompletionRequest(BaseModel):
     stream_options: dict[str, Any] | None = Field(
         None, description="OpenAI 兼容字段; 仅记录 include_usage, 不回伪造 usage"
     )
-
-
-def _failure(text: str) -> HTTPException | None:
-    """识别 ai_hub 失败态; 普通回答 (含 JSON 文本) 一律视为成功返回 None。"""
-    if not text or not text.strip():
-        return HTTPException(status_code=503, detail={"message": "ai_hub 返回空文本 (fail-closed)"})
-    stripped = text.strip()
-    if not (stripped.startswith("{") and stripped.endswith("}")):
-        return None
-    try:
-        data = json.loads(stripped)
-    except ValueError:
-        return None
-    if not (isinstance(data, dict) and "status_code" in data and "error" in data):
-        return None
-    timed_out = data.get("status_code") == "timeout"
-    return HTTPException(
-        status_code=504 if timed_out else 503,
-        detail={
-            "message": str(data.get("error") or data.get("status_code")),
-            "status_code": str(data.get("status_code")),
-        },
-    )
+    # GW-3: 内容 TLP 标签; 缺省按 AMBER, RED 拒绝出站 (fail-closed)
+    tlp: str | None = Field(None, description="TLP 标签: RED/AMBER/GREEN/CLEAR/WHITE")
 
 
 def _chunk(cid: str, created: int, model: str, delta: dict[str, Any],
@@ -94,15 +81,38 @@ def _sse_body(cid: str, created: int, model: str, text: str) -> Iterator[str]:
 async def chat_completions(req: ChatCompletionRequest) -> dict[str, Any] | StreamingResponse:
     from backend.services.ai_hub import llm_service
 
-    text = await llm_service.chat(
-        req.messages,
-        task="chat",
-        max_tokens=req.max_tokens or req.max_completion_tokens,
-        temperature=req.temperature,
-    )
-    failure = _failure(text)
+    try:
+        prepared = outbound.prepare(req.messages, req.tlp)
+    except outbound.OutboundBlocked as exc:
+        raise HTTPException(status_code=403, detail={"message": str(exc), "tlp": "RED"}) from None
+    except ValueError as exc:  # GW-3 未知标签 / GW-2 规则损坏 → fail-closed
+        raise HTTPException(status_code=422, detail={"message": str(exc)}) from None
+
+    max_tokens = req.max_tokens or req.max_completion_tokens
+    audit = {
+        "model": req.model,
+        "stream": req.stream,
+        "max_tokens": max_tokens,
+    }
+    try:
+        text = await llm_service.chat(
+            prepared.messages,
+            task="chat",
+            max_tokens=max_tokens,
+            temperature=req.temperature,
+        )
+    except Exception as exc:  # 上游抛异常也留痕 (只记异常类型, 不记原文)
+        outbound.record_call(prepared, ok=False, error=type(exc).__name__, **audit)
+        raise
+    failure = outbound.classify_failure(text)
     if failure is not None:
-        raise failure
+        status, message, code = failure
+        outbound.record_call(prepared, ok=False, error=code, **audit)
+        raise HTTPException(
+            status_code=status, detail={"message": message, "status_code": code}
+        )
+    text = outbound.rehydrate(text, prepared.mapping)
+    outbound.record_call(prepared, ok=True, **audit)
     cid = f"chatcmpl-{uuid.uuid4().hex}"
     created = int(time.time())
     model = req.model or f"hotspot-{APP_VERSION}"

@@ -324,8 +324,10 @@ def _app(monkeypatch) -> FastAPI:
 
 
 @pytest.fixture
-def engine_app(monkeypatch):
+def engine_app(monkeypatch, tmp_path):
     monkeypatch.setenv(TOKEN_ENV, "test-token")
+    # GW-4: 审计落点必须隔离到 tmp_path, 否则测试会污染真实 data/agent-engine/
+    monkeypatch.setenv("AGENT_ENGINE_AUDIT_LOG", str(tmp_path / "gateway-audit.jsonl"))
     import backend.api.agent_engine_api as api_mod
     monkeypatch.setattr(api_mod, "_audit", lambda action, snap: None)
     return _app(monkeypatch)
@@ -581,3 +583,209 @@ class TestGateway:
                 },
             )
         assert seen["max_tokens"] == 64
+
+
+# ------------------------------------------------------- GW-2/3/4 出站边界
+class TestOutboundRedaction:
+    def test_defaults_when_rules_file_missing(self, tmp_path):
+        from backend.agent_engine import outbound
+
+        rules = outbound.load_rules(tmp_path / "absent.toml")
+        assert [r.name for r in rules] == ["email", "private_ip", "internal_host", "bearer_token"]
+
+    def test_tokenize_and_rehydrate_roundtrip(self):
+        """敏感性片段必须替换后出站; 可还原类别回显还原, 凭据类永不还原。"""
+        from backend.agent_engine import outbound
+
+        msgs = [{"role": "user",
+                 "content": "联系 bob@corp.internal 或 10.1.2.3, 头 Bearer abcdefghijklmnop1234"}]
+        prepared = outbound.prepare(msgs, None)
+        text = prepared.messages[0]["content"]
+        assert "bob@" not in text and "10.1.2.3" not in text and "abcdefghijklmnop1234" not in text
+        assert prepared.tlp == "AMBER"  # 未标注按 AMBER
+        assert "bob@corp.internal" in prepared.mapping.values()
+        assert "10.1.2.3" in prepared.mapping.values()
+        assert not any("Bearer" in v for v in prepared.mapping.values())  # 凭据不建映射
+        email_token = next(t for t, v in prepared.mapping.items() if v == "bob@corp.internal")
+        assert outbound.rehydrate(email_token, prepared.mapping) == "bob@corp.internal"
+
+    def test_list_content_parts_tokenized(self):
+        from backend.agent_engine import outbound
+
+        prepared = outbound.prepare(
+            [{"role": "user", "content": [{"type": "text", "text": "mail a@b.com"}]}], None
+        )
+        part = prepared.messages[0]["content"][0]
+        assert "a@b.com" not in part["text"] and "__PII_EMAIL_" in part["text"]
+
+    def test_custom_rules_file_honored(self, tmp_path, monkeypatch):
+        """GW-2 规则可配置: 替换规则文件后必须按新规则令牌化。"""
+        from backend.agent_engine import outbound
+
+        rules = tmp_path / "rules.toml"
+        rules.write_text(
+            '[[rules]]\nname = "badge"\npattern = \'\\bBADGE-\\d{3}\\b\'\nrehydrate = true\n',
+            encoding="utf-8",
+        )
+        monkeypatch.setenv(outbound.RULES_ENV, str(rules))
+        prepared = outbound.prepare([{"role": "user", "content": "代号 BADGE-042 的装备"}], None)
+        assert "BADGE-042" not in prepared.messages[0]["content"]
+        assert prepared.kinds == ("badge",)
+
+    def test_invalid_regex_fails_closed(self, tmp_path):
+        from backend.agent_engine import outbound
+
+        bad = tmp_path / "bad.toml"
+        bad.write_text('[[rules]]\nname = "x"\npattern = "("\n', encoding="utf-8")
+        with pytest.raises(ValueError):
+            outbound.load_rules(bad)
+
+    def test_unknown_tlp_rejected(self):
+        from backend.agent_engine import outbound
+
+        assert outbound.normalize_tlp(None) == "AMBER"
+        assert outbound.normalize_tlp(" red ") == "RED"
+        with pytest.raises(ValueError):
+            outbound.normalize_tlp("PURPLE")
+
+    def test_tlp_red_blocks_outbound(self):
+        from backend.agent_engine import outbound
+
+        with pytest.raises(outbound.OutboundBlocked):
+            outbound.prepare([{"role": "user", "content": "秘密"}], "red")
+
+    def test_fingerprint_is_irreversible_hash(self):
+        from backend.agent_engine import outbound
+
+        fp = outbound.prompt_fingerprint([{"role": "user", "content": "s3cret"}])
+        assert len(fp) == 64 and "s3cret" not in fp
+
+    def test_audit_appends_redacted_line(self, tmp_path, monkeypatch):
+        """GW-4: 审计只有哈希/类别/路由/用量, 不得出现 prompt 原文; 文件权限 0600。"""
+        from backend.agent_engine import outbound
+
+        target = tmp_path / "audit.jsonl"
+        monkeypatch.setenv(outbound.AUDIT_ENV, str(target))
+        prepared = outbound.prepare([{"role": "user", "content": "发到 bob@x.com"}], "GREEN")
+        outbound.record_call(prepared, model="m", stream=False, max_tokens=10, ok=True)
+        raw = target.read_text(encoding="utf-8")
+        record = json.loads(raw.strip())
+        assert "bob@x.com" not in raw
+        assert record["prompt_sha256"] == prepared.prompt_sha256
+        assert record["redaction_kinds"] == ["email"] and record["redactions"] == 1
+        assert record["tlp"] == "GREEN" and record["route"] == "ai_hub.chat"
+        assert record["tokens"] == {"in": None, "out": None}
+        assert record["ok"] is True and record["error"] is None
+        assert (target.stat().st_mode & 0o777) == 0o600
+
+
+class TestGatewayOutbound:
+    def test_tlp_red_rejected_without_model_call(self, engine_app, monkeypatch):
+        """GW-3: RED 在网关层硬拒, 不得触达 ai_hub (fail-closed)。"""
+        from backend.services.ai_hub import llm_service
+
+        called = []
+
+        async def _chat(messages, **kwargs):
+            called.append(messages)
+            return "不应发生"
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            r = c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "hi"}], "tlp": "RED"},
+            )
+        assert r.status_code == 403
+        assert r.json()["detail"]["tlp"] == "RED"
+        assert called == []
+
+    def test_lowercase_tlp_accepted(self, engine_app, monkeypatch):
+        from backend.services.ai_hub import llm_service
+
+        async def _chat(messages, **kwargs):
+            return "ok"
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            r = c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "hi"}], "tlp": "green"},
+            )
+        assert r.status_code == 200
+
+    def test_unknown_tlp_422(self, engine_app):
+        with TestClient(engine_app) as c:
+            r = c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "hi"}], "tlp": "PURPLE"},
+            )
+        assert r.status_code == 422
+
+    def test_messages_tokenized_before_upstream(self, engine_app, monkeypatch, tmp_path):
+        """出站消息里不得含邮箱; 审计文件同样不得含原文。"""
+        from backend.services.ai_hub import llm_service
+
+        seen: dict = {}
+
+        async def _chat(messages, **kwargs):
+            seen["messages"] = messages
+            return "ok"
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "联系 bob@corp.internal"}]},
+            )
+        upstream = json.dumps(seen["messages"], ensure_ascii=False)
+        assert "bob@corp.internal" not in upstream and "__PII_EMAIL_" in upstream
+        audit_raw = (tmp_path / "gateway-audit.jsonl").read_text(encoding="utf-8")
+        assert "bob@corp.internal" not in audit_raw
+        assert json.loads(audit_raw.strip())["ok"] is True
+
+    def test_response_placeholders_rehydrated(self, engine_app, monkeypatch):
+        from backend.services.ai_hub import llm_service
+
+        async def _chat(messages, **kwargs):
+            token = messages[0]["content"].split("mail ")[-1]
+            return f"已记录 {token}"
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            body = c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "mail bob@corp.internal"}]},
+            ).json()
+        assert body["choices"][0]["message"]["content"] == "已记录 bob@corp.internal"
+
+    def test_bearer_token_never_rehydrated(self, engine_app, monkeypatch):
+        """凭据类占位符即使被模型回显也不得还原为原文。"""
+        from backend.services.ai_hub import llm_service
+
+        async def _chat(messages, **kwargs):
+            return messages[0]["content"]
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            body = c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "头 Bearer abcdefghijklmnop1234"}]},
+            ).json()
+        content = body["choices"][0]["message"]["content"]
+        assert "abcdefghijklmnop1234" not in content and "__PII_BEARER_TOKEN_" in content
+
+    def test_failure_still_audited(self, engine_app, monkeypatch, tmp_path):
+        from backend.services.ai_hub import llm_service
+
+        async def _chat(messages, **kwargs):
+            return json.dumps({"status_code": "error", "error": "网关失败"})
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            assert c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "hi"}]},
+            ).status_code == 503
+        record = json.loads((tmp_path / "gateway-audit.jsonl").read_text(encoding="utf-8").strip())
+        assert record["ok"] is False and record["error"] == "error"

@@ -130,8 +130,12 @@ task_overrides:
   # 歧义且无已认证项 → rc=1 (见上方 2026-09-27 注)。owner pi auth 全限定名
   # (provider/model) 后再填; 空串 = 不下传 --model, 走 pi 默认上游。
   t1_score:
-    provider: sensenova
-    model: deepseek-v4.1-flash
+    # v0.8.10 P0-b B2.1 (2026-11-28): 按 PRD §7 收拢 pi —— override 指 pi,
+    # model 留空走 pi 默认上游 (pi 子进程认证自管 ~/.pi/agent/auth.json,
+    # 已实测 rc=0 + 正常文本)。执行门 = P0 管线冒烟 (score/summary/NER/verdict,
+    # verdict 位实现为 semantic_filter), 结果见 DEV-0426; 不稳则回退 sensenova 并留痕。
+    provider: pi
+    model: ""
     temperature: 0.0
     max_tokens: 512
   # HEAVY 档入口 (当前唯一生产调用方 = 深度阅读)。

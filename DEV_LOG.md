@@ -1,9 +1,20 @@
 
 
-> **本文件只保留最近 33 条 DEV 记录（上限 50 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0392_DEV-0074.md`](docs/devlog/archive-DEV-0392_DEV-0074.md)。
+> **本文件只保留最近 32 条 DEV 记录（上限 50 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0394_DEV-0393.md`](docs/devlog/archive-DEV-0394_DEV-0393.md)。
 > 条目数超过 50 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0425] feat(v0.8.10): P0-b B4 引擎接出站网关 GW-1 — agentDir 物料化 + SSE 协议兼容层 + 端到端实测
+- **时间**: 2026-11-28
+- **类型**: 引擎基座交付 (v0.8.10 P0-b B4, D1=a 出站网关第一条 GW-1)
+- **关联模块**: `agent-engine` (TS 引擎) · `backend:agent_engine` · `backend:api/agent_engine_gateway_api`
+- **关联文件**: 新建 `backend/agent_engine/agentdir.py`; 修改 `backend/agent_engine/{config,supervisor}.py` · `backend/api/agent_engine_gateway_api.py` · `backend/tests/test_agent_engine.py` · `agent-engine/src/{config,runtime,main}.ts` · `agent-engine/tests/config.test.ts` · `.gitignore` · `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` · `PROGRESS.md` · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-28.md`
+- **问题描述**: B2 交付了 OpenAI 兼容网关端点 (非流式)，但 pi 引擎未接线到网关 —— 引擎侧没有 agentDir 指向 `http://127.0.0.1:8000/api/agent-engine/v1`，pi-ai 的 `openai-completions` 又强制 `stream: true` + `stream_options.include_usage`，B2 端点只回 JSON → 引擎→网关链路实际不可用。本批落地 D1=a 第一条 GW-1：把模型调用真正收拢到 hotspot 出站网关。
+- **实现思路**: ①**agentDir 物料化** —— 读 pi SDK 1.7.0 源码实证 `createAgentSession({agentDir})` 时 `modelsPath=<agentDir>/models.json` / `authPath=<agentDir>/auth.json` / `SettingsManager.create(cwd, agentDir)` 读 `<agentDir>/settings.json`；新建 `agentdir.ensure_agent_dir(cfg)` 幂等写两份产物：`models.json`（provider `hotspot` → `cfg.gateway_url`，`api=openai-completions`，model `hotspot-chat`，`apiKey` 写占位符 `loopback` **不落真实凭据**）+ `settings.json`（`defaultProvider/defaultModel` 锁定，防 pi 按 `hasConfiguredAuth` 回退首个可用模型）；内容相同不重写（mtime 幂等）；②**配置派生** —— `EngineConfig` 加 `agent_dir`（env `AGENT_ENGINE_AGENT_DIR`，默认 `<repo>/data/agent-engine/agent`）与 `gateway_url`（env `AGENT_ENGINE_GATEWAY_URL`，默认 `http://127.0.0.1:8000/api/agent-engine/v1`，含 `/v1` 后缀因 OpenAI SDK 自动追加 `/chat/completions`）；③**supervisor 物化** —— `start()` 在 entry 检查后、argv 守卫前调 `ensure_agent_dir`，`OSError` → `_refuse` fail-loud 不 spawn；`_env()` 注入 `AGENT_ENGINE_AGENT_DIR` 供引擎读取；④**SSE 协议兼容层** —— pi-ai 强制 stream + 自动 include_usage，故网关端点补 `stream`/`stream_options`/`max_completion_tokens`；`stream=true` 走 `StreamingResponse`（`role → content → finish_reason:"stop"` ×3 chunk + `data: [DONE]`，与 pi 消费对齐）；上游 ai_hub 只有非流式 `chat()`，故 SSE 是**先取全文再分帧回放**的兼容层（真逐 token 流式留 P1）；`usage` 不伪造（网关无 tokenizer，pi 缺省按 0）；失败态仍在开流前 504/503（fail-closed，不开流不伪造 choices）；⑤**引擎接线** —— `config.ts` 加 `agentDir`（`defaultAgentDir()` + env 覆盖）；`runtime.ts` 的 `resourceLoader` 与 `createAgentSession` 均传 `options.agentDir`（删 `getAgentDir()` 直连 `~/.pi` 默认）；`main.ts` 接线；⑥**不入库** —— `.gitignore` 加 `data/agent-engine/`（产物含本机网关地址）。
+- **核心变更**: 新建 `backend/agent_engine/agentdir.py`；后端 3 文件 + 引擎 3 源文件 + 3 测试文件；`.gitignore` 两行；**架构数字不变**（routers 87 / gates 10 / services 138 / core_routers 66 / jobs 48 / collectors 19）；协议契约：网关 SSE 帧序 + pi 请求体键（`model/messages/stream/stream_options/store/max_completion_tokens/tools`，`store`/`tools` 与本网关无关由 Pydantic 默认忽略）。
+- **测试验证**: 定向 `test_agent_engine.py` **42 passed**（B3 的 31 + 11 新增：agent_dir 默认/env、models.json baseUrl、settings 精确值、无凭据落盘、幂等 mtime、supervisor 物化+注入、agentDir 不可写拒绝 spawn、SSE 三帧+id 唯一+`[DONE]`、流式失败仍 503、max_completion_tokens 透传）；引擎 `npx tsc --noEmit` 0 错 + `npx vitest run` **26 passed**（3 文件；config.test.ts 新增 agentDir 默认/覆盖 2 例）；`ruff check` clean；`generate_meta --check` OK（48/19/87/138/66）；`harness_analyze --check` OK（waivers 5）。**端到端实测**（`/tmp/p0b4/` 桩 SSE 网关 127.0.0.1:18777 + 生产同款 models.json/settings.json + pi SDK 1.7.0 真跑 `createAgentSession` + `session.prompt("只回复 PONG")`）：桩日志记录 `path=/v1/chat/completions auth=Bearer loopback keys=model,messages,stream,stream_options,store,max_completion_tokens,tools stream=true stream_options={"include_usage":true}`，`RESULT_TEXT="PONG"`，JSONL 落 `sessionsDir` → **agentDir wiring + SSE 帧契约 + sessionsDir 三者闭环**（零触网真实 provider）。
+- **潜在风险**: ①**SSE 非真流式**（先取全文再分帧）—— 引擎感知为流式但无逐 token 增量，真流式待 ai_hub 出 `chat_stream`（P1）；②**agentDir 由后端 `supervisor.start()` 物化** —— 手动 `cd agent-engine && pnpm start` 不会物化（会回落到默认 `data/agent-engine/agent/`，若从未被后端启动过则文件缺失）；③**网关无鉴权** —— 与 B2 一致（单用户本机 + HOST=127.0.0.1 + gate 默认关），若改 D5=b 须重评；④`apiKey` 占位符 `loopback` 仅满足 SDK 的 `hasConfiguredAuth` 判定，不承载真实凭据（真实 provider key 仍只在 ai_hub env）；⑤**工具调用链路未通**（复核 reviewer 发现）—— 网关 `ChatCompletionRequest` 未声明 `tools`/`tool_choice`，pydantic 静默丢弃；ai_hub `chat()` 亦无 tools 参数 → pi 经网关只能拿纯文本、收不到 `tool_calls`（引擎工具链在接线层失效，**移交 P1 随 ai_hub tools 能力一并处理**，不属 GW-2/3/4 范围）；⑥`status()` 崩溃自动重启走 `_proc.poll` 直 Popen，绕过 `ensure_agent_dir`/fail-closed（正常情形文件已落盘可复用，低危）；⑦`max_tokens` 与 `max_completion_tokens` 同时给出时后者被忽略（pi 正常只发后者，未触发）。复核 `reviews/B-P0b-B4.md`（成立 10 / 不成立 0 / 无法判定 1，无法判定项 = 真实 pi 进程 → ai_hub 端到端联通未验证，单测全 mock）。
+- **关联**: `docs/v0.8.10/V0.8.10_PRD.md` §4.7 R-7 GW-1 · `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` B4 · `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §实施状态 · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-28.md` B4 段 · `reviews/B-P0b-B4.md` · `DEV_LOG.md` DEV-0422 (D1=a 网关端点) · DEV-0423 (SDK 1.7.0)
 ## [DEV-0424] fix(tooling): DEV_LOG 拆分脚本方向性 bug 修复 — 主文件保留最新/归档承接最旧 + 幂等化
 - **时间**: 2026-11-28
 - **类型**: 工具链缺陷修正（仓外脚本 `~/.ai-usage/scripts/split_devlog.py`）
@@ -448,46 +459,3 @@
 - **偏差 D7（负向，需 owner 知情）**: 「包体积不增」未达成。根因：`useQuery` 此前被 tree-shake 出产物，B4 是其首个生产消费者（G6 强制项），模块本体整段进入页 chunk；拆分本身不增代码。20% 目标仍由 B6 承担
 - **偏差 D6（新增）**: `PriorityDigestCard` 保留手写 fetch ——「刷新按钮发 `force=true`」无法用现有 `useQuery.refetch()` 表达（无参数化 key），强行接入会变行为
 - **Rule 6 预算声明**: 本批多次大段 Read 被清空导致重复读取，估算超出 repo-wide 15,000/任务口径（见收尾汇报）
-## [DEV-0394] refactor(fe): 前端重构 V1 B3 — useQuery 查询工厂 + 域 API 模块收敛（54 处直调清零）
-- **时间**: 2026-11-17
-- **类型**: 数据层收敛（绞杀者 B3；退出条件 = 直调计数降为 0（grep 断言）/ 无回归）
-- **关联文件**:
-  - `frontend/src/hooks/useQuery.ts` + `useQuery.test.tsx`（新建）：`useSyncExternalStore` + 模块级 Map 查询工厂 —— 同 key 去重 / 前缀 `invalidate` / `{data,state,error,refetch}` 四态（`state ∈ loading|ready|empty|error`）/ `bindInvalidateOn` / `__resetQueryCache`；10 tests
-  - `frontend/src/api/`：新建 `settings.ts`（58 函数）/ `settingsQuality.ts`（10）/ `skills.ts`（10）/ `action.ts`（19）/ `security.ts`（7）/ `report.ts`（5）/ `pipeline.ts`（1）；扩充 `knowledge.ts` / `secnews.ts` / `codegarden.ts` / `shared.ts`（`listInfoFilterRules` 加泛型，修 `QualityDashboardPage` TS2345）
-  - 约 56 个组件 / 16 个 hook 改为经域模块取数（URL / method / body 原样搬运，非 2xx 仍抛 `ApiError`）
-  - `frontend/src/shell/pipe.tsx`：`getJSON` 直调改指 `api/pipeline`（B2 遗留的最后一处）
-  - `frontend/src/components/secnews/pipeline/TokenLedger.tsx`：改从 `api/pipeline` 导入
-  - `frontend/src/api/__tests__/domain_endpoints.test.ts`（新建）：9 tests 锁 `report` / `security` / `skills` 的 URL + query 拼接 + method/body
-  - `frontend/src/routes/__tests__/nav4_shell.test.tsx`：MaintPage 断言改**双向**（组件走域模块 + 域模块仍含 3 个真实端点），任一侧删除即红
-- **gate 断言**: `grep -rn "getJSON\|postJSON\|apiFetch" src/{components,routes,hooks,pages,shell} | grep "lib/api" | grep -v test` → **0 行**
-- **实测门禁**（全绿）:
-  - `npx tsc --noEmit` exit 0
-  - `npx vitest run --coverage` **109 文件 / 770 tests 全通过**；覆盖率 statements **58.03** / branches **77.13** / functions **58.16** / lines **58.03**（基线 57.05 / 76.39 / 57.42 / 57.05；thresholds 未降）
-  - `npx vite build --logLevel error` exit 0；首屏 JS gzip **93,517 B**（index 27,691 + vendor-react 53,816 + SentinelHomePage 12,010；基线 92,998，**+519 B / +0.56%**）；首屏 CSS gzip **16,684 B**（+177 B）；全量 JS **552,383 B / 73 chunk**（+0.51%）
-  - `python scripts/generate_meta.py --check` OK（56/19/99/155 · core_routers 67）
-- **返工记录（不隐瞒）**: ① 首跑 functions 覆盖 **56.91%** 低于 57.42 门槛（域函数抽走后原组件内的覆盖随迁）→ 新增 `domain_endpoints.test.ts` 补端点契约，**未下调阈值**；② 先改指 `api/secnews` 导致首屏 **+732 B**（整包进入口 chunk）→ 抽出单函数 `api/pipeline.ts` 后回落
-- **负向指标**: **首屏 JS 相对基线 +0.56%**，为 B3 唯一负向项（域模块被壳常驻 hook 静态引用）；20% 目标由 B4–B6 承担
-- **显式缺口**: G5 `api/settings.ts` 847 行超 §2.2 300 行上限（B6 按子域拆）；G6 `useQuery` 无生产消费者（B4 首个区块接入 + 绑 SSE 失效）—— 登记于验证报告 §4
-- **契约偏差 D1–D5（需 owner 知情）**: `ready`≡`success` 对齐 `AsyncStatus`；域模块落 `src/api/` 而非 `domains/`；`searchGlobal` 与 `searchAll` 并存；`/api/skill-registry` 双形状保留；`getFederationStatus` 暂挂 `settings.ts` —— 全文见验证报告 §5.5
-- **Rule 6 预算声明**: 本批约 56 文件跨域收敛 + 两轮 agent 返工，超出 repo-wide 15,000/任务口径，已在收尾汇报中显式声明
-## [DEV-0393] refactor(fe): 前端重构 V1 B2 — 壳原地拆入 src/shell/ + 全局 Toast 提到根（零视觉/零行为变更）
-- **时间**: 2026-11-17
-- **类型**: 结构性拆分（绞杀者 B2；退出条件 = nav4 守卫改造后绿 / 三态主题可切换 / 旧页 `--sn-*` 正常渲染）
-- **关联文件**:
-  - `frontend/src/shell/`（新建 6 文件）：`types.ts`（SentinelLayer / PipeSnapshot / SourceHealthRow / BandItem）· `menuOf.ts`（LAYER_DEFS + menuOf() + BANDNAV_DEFS + bandnav 收起持久化）· `pipe.tsx`（fetchPipe / usePipe / usePipeReloadOnSse / PipeProvider / fetchIngested24h）· `PipeBar.tsx`（印务条）· `MenuNav.tsx`（masthead + bandnav + 主题三态按钮）· `AppShell.tsx`（组装层）
-  - `frontend/src/components/sentinel/SentinelShell.tsx`（由 191+ 行实现降为 **9 行兼容桥**）：对外 4 类导出符号（`SentinelShell` / `menuOf` / `fetchPipe, usePipe, usePipeReloadOnSse` / 三个类型）契约不变，6 处旧 import 暂不改，B6 全量改指后删除
-  - `frontend/src/App.tsx`：根层组合 `ToastProvider`（B2 契约「全局 Toast 提到根」）
-  - `frontend/src/components/PageLayout.tsx`：`PageLayout` / `SentinelLayout` 撤掉自包 `ToastProvider`（单一 Provider）
-  - `frontend/src/routes/index.tsx`：删除 `/` 路由级 `ToastProvider`（DEV-0314 的临时补丁随根化撤销）
-  - `frontend/src/routes/__tests__/nav4_shell.test.tsx`：`SHELL_TSX` 改为对 `src/shell/` 六文件**聚合**读取（断言条目与强度不变）；`bandnav` 类名断言随局部变量改名 `collapsed` 同步；新增「Toast 提到根」守卫
-  - `frontend/src/components/sentinel/SentinelShell.test.tsx`：新增三态主题运行时用例（light → dark → paper → light，逐态断言 `<html data-theme>` + `localStorage`）
-  - `frontend/src/components/PageLayout.test.tsx`：原「supports Toast by mounting ToastProvider」改为「不依赖 Provider 祖先也能独立渲染」（原断言随根化失效，改后不谎报）
-  - `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md`（新建）：§7.4 要求的验证报告，登记 B1/B2 命令与原始数字 + 4 项显式缺口
-- **与契约 §8 风险条款的偏差（需 owner 知情）**: 契约写「`nav4_shell` 在 B2 改造为路由/菜单行为断言，而不是源码字符串匹配」；实际采用**聚合源码断言 + 行为断言并存**：211 行守卫里有大量「方向锁/防复活」项（四菜单 LAYER_DEFS 不含 `/judge`、`菜单必须消失`、`BANDNAV_DEFS` 四 key + gate、masthead/bandnav/pressbar 类名、menuOf 21 分支），改写成行为断言会**削弱**这些守卫（行为断言只能覆盖已实现路径，无法锁死"不许复活"）。折中：守卫文本源改指 `src/shell/*`，真正属运行时行为的部分（tab 高亮 / chips 顺序 / gate 过滤 / 收起持久化 / 三态主题）由 `SentinelShell.test.tsx` 承担。
-- **实测门禁**（全绿）:
-  - `npx tsc --noEmit` exit 0
-  - `npx vitest run --coverage` **107 文件 / 751 tests 全通过**；覆盖率 lines **57.54** / statements **57.54** / functions **57.85** / branches **76.62**（基线 57.05 / 57.05 / 57.42 / 76.39；thresholds 未降）
-  - `npx vite build --logLevel error` exit 0；首屏 JS gzip **92,835 B**（index 27,060 + vendor-react 53,738 + SentinelHomePage 12,037；基线 92,998，−163 B）；首屏 CSS gzip **16,567 B**（基线 16,507，+60 B）；全量 JS gzip **548,357 B / 69 chunk**（基线 549,589，−1,232 B）
-  - `python scripts/generate_meta.py --check` OK（56/19/99/155 · core_routers 67；AGENTS 7/7 文档数字与版本一致）
-- **退出条件核对**: ① nav4 守卫 61 tests 全通过 ② 三态主题运行时用例通过（`<html data-theme>` 三态轮换 + 持久化）③ `--sn-*` 别名 191 处仍在 `components/sentinel/sentinel.css`（→ 全局 token），`tokens/tokens.css` 中 0 处，全部旧页渲染用例通过
-- **遗留**: G1 LCP 基线仍缺（B4 前必须）；G2 PRD 92 条能力四向映射未产出（B4 前必须）；G3 四原子迁 `primitives/`（77 处 import，B6）；G4 兼容桥与 6 处旧路径并存（B6 删除）—— 全部登记于验证报告 §4。

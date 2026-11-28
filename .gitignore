@@ -33,6 +33,8 @@ data/migrations/
 data/dsh/
 # agent-engine (v0.8.10 P0-b B1) Pi 会话 JSONL — 本地持久化不入库
 data/agent-sessions/
+# agent-engine agentDir (B4 GW-1) models.json/settings.json 由后端物料化, 含本机网关地址
+data/agent-engine/
 # 质量门禁拒收原文落盘 (真实采集内容/业务数据, 2026-11-20 敏感信息专项补)
 /data/gates/
 

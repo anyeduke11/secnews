@@ -10,6 +10,8 @@ export interface EngineConfig {
   port: number;
   token: string;
   sessionsDir: string;
+  /** pi 的 agentDir: models.json / settings.json / auth.json 所在目录 (由后端物料化) */
+  agentDir: string;
   version: string;
   sdkVersion: string;
 }
@@ -45,6 +47,15 @@ export function defaultSessionsDir(): string {
   return fileURLToPath(new URL("../../data/agent-sessions/", import.meta.url));
 }
 
+/**
+ * 默认 agentDir：<repo>/data/agent-engine/agent/。
+ * 目录内容由 backend/agent_engine/agentdir.py::ensure_agent_dir 生成（provider 指向本机出站网关），
+ * 引擎侧只消费不生成，避免网关地址在两处各写一份。
+ */
+export function defaultAgentDir(): string {
+  return fileURLToPath(new URL("../../data/agent-engine/agent/", import.meta.url));
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
   const token = (env.AGENT_ENGINE_TOKEN ?? "").trim();
   if (!token) {
@@ -58,12 +69,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
   }
 
   const sessionsDir = (env.AGENT_ENGINE_SESSIONS_DIR ?? "").trim() || defaultSessionsDir();
+  const agentDir = (env.AGENT_ENGINE_AGENT_DIR ?? "").trim() || defaultAgentDir();
 
   return {
     host: HOST,
     port,
     token,
     sessionsDir,
+    agentDir,
     version: engineVersion(),
     sdkVersion: sdkVersion(),
   };

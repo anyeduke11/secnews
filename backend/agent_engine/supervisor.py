@@ -1,7 +1,8 @@
 """引擎进程监督 — 复用 ``process_supervisor.ProcessSupervisor`` 启停受管子进程。
 
 - 启动命令固定 ``node agent-engine/dist/main.js``, argv[0] 经 command_guard 白名单
-- token / 端口 / 会话目录经 env 注入子进程 (与 ``src/config.ts::loadConfig`` 同名)
+- token / 端口 / 会话目录 / agentDir 经 env 注入子进程 (与 ``src/config.ts::loadConfig`` 同名)
+- 启动前 ``ensure_agent_dir`` 物化 models.json/settings.json (D1=a: 模型指向本机出站网关)
 - token 缺失或引擎产物缺失时不 spawn, 由 ``last_error`` 如实回报 (fail-loud)
 - gate ``agent_engine`` 关闭时 autostart 为 no-op (路由本身也不注册)
 """
@@ -15,6 +16,7 @@ from backend.extensions import is_extension_enabled
 from backend.services.command_guard import validate_command_argv
 from backend.services.process_supervisor import ProcessSupervisor
 
+from .agentdir import ensure_agent_dir
 from .config import EngineConfig, load_config
 
 log = logging.getLogger(__name__)
@@ -33,6 +35,7 @@ def _env(cfg: EngineConfig) -> dict[str, str]:
     env["AGENT_ENGINE_TOKEN"] = cfg.token
     env["AGENT_ENGINE_PORT"] = str(cfg.port)
     env["AGENT_ENGINE_SESSIONS_DIR"] = str(cfg.sessions_dir)
+    env["AGENT_ENGINE_AGENT_DIR"] = str(cfg.agent_dir)
     return env
 
 
@@ -72,6 +75,10 @@ def start() -> dict[str, Any]:
         return _refuse(cfg, "AGENT_ENGINE_TOKEN 未配置 (引擎 fail-closed, 拒绝启动)")
     if not cfg.entry.is_file():
         return _refuse(cfg, f"引擎产物缺失: {cfg.entry} (先 cd agent-engine && pnpm build)")
+    try:
+        ensure_agent_dir(cfg)
+    except OSError as e:
+        return _refuse(cfg, f"agentDir 物化失败: {cfg.agent_dir} ({e})")
     command = _command(cfg)
     try:
         validate_command_argv(command)

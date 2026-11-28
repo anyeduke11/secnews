@@ -41,6 +41,21 @@ class TestConfig:
         cfg = load_config({"AGENT_ENGINE_SESSIONS_DIR": "/tmp/b3-custom-sessions"})
         assert str(cfg.sessions_dir) == "/tmp/b3-custom-sessions"
 
+    def test_agent_dir_and_gateway_defaults(self):
+        """B4 GW-1: 默认 agentDir 与网关地址必须指向本机出站网关 (D1=a)。"""
+        from backend.agent_engine.config import DEFAULT_GATEWAY_URL
+
+        cfg = load_config({})
+        assert cfg.agent_dir.parts[-2:] == ("agent-engine", "agent")
+        assert cfg.gateway_url == DEFAULT_GATEWAY_URL
+        assert cfg.gateway_url.endswith("/api/agent-engine/v1")
+
+    def test_agent_dir_env_honored(self):
+        cfg = load_config({"AGENT_ENGINE_AGENT_DIR": "/tmp/b4-agent",
+                           "AGENT_ENGINE_GATEWAY_URL": "http://127.0.0.1:9000/gw"})
+        assert str(cfg.agent_dir) == "/tmp/b4-agent"
+        assert cfg.gateway_url == "http://127.0.0.1:9000/gw"
+
     def test_supervisor_env_injects_sessions_dir_to_child(self, tmp_path, monkeypatch):
         """env → cfg → supervisor._env 注入子进程, 三级链路必须一致 (N1 端到端前提)。"""
         from backend.agent_engine import supervisor as sup
@@ -51,6 +66,55 @@ class TestConfig:
         assert str(cfg.sessions_dir) == custom
         env = sup._env(cfg)
         assert env["AGENT_ENGINE_SESSIONS_DIR"] == custom
+
+
+# -------------------------------------------------------------------- agentDir
+class TestAgentDir:
+    def _cfg(self, tmp_path: Path):
+        return dataclasses.replace(load_config({TOKEN_ENV: "t"}), agent_dir=tmp_path / "agent")
+
+    def test_models_json_points_to_gateway(self, tmp_path):
+        """models.json 必须把 provider 指到出站网关, 而不是任何真实 provider。"""
+        from backend.agent_engine.agentdir import ensure_agent_dir
+
+        cfg = self._cfg(tmp_path)
+        ensure_agent_dir(cfg)
+        data = json.loads((cfg.agent_dir / "models.json").read_text(encoding="utf-8"))
+        provider = data["providers"]["hotspot"]
+        assert provider["baseUrl"] == cfg.gateway_url
+        assert provider["api"] == "openai-completions"
+        assert [m["id"] for m in provider["models"]] == ["hotspot-chat"]
+
+    def test_settings_locks_default_model(self, tmp_path):
+        """pi 的模型解析: settings 命中优先, 否则回退首个可用模型 —— 必须锁定。"""
+        from backend.agent_engine.agentdir import ensure_agent_dir
+
+        cfg = self._cfg(tmp_path)
+        ensure_agent_dir(cfg)
+        settings = json.loads((cfg.agent_dir / "settings.json").read_text(encoding="utf-8"))
+        assert settings == {"defaultProvider": "hotspot", "defaultModel": "hotspot-chat"}
+
+    def test_no_secret_persisted(self, tmp_path):
+        """token 只经 env 传给引擎, 不得出现在 agentDir 产物里。"""
+        from backend.agent_engine.agentdir import ensure_agent_dir
+
+        cfg = dataclasses.replace(
+            load_config({TOKEN_ENV: "super-secret-token"}), agent_dir=tmp_path / "agent"
+        )
+        ensure_agent_dir(cfg)
+        for p in cfg.agent_dir.iterdir():
+            assert "super-secret-token" not in p.read_text(encoding="utf-8")
+
+    def test_idempotent(self, tmp_path):
+        """重复启动不应重写文件 (mtime churn)。"""
+        from backend.agent_engine.agentdir import ensure_agent_dir
+
+        cfg = self._cfg(tmp_path)
+        ensure_agent_dir(cfg)
+        target = cfg.agent_dir / "models.json"
+        before = target.stat().st_mtime_ns
+        ensure_agent_dir(cfg)
+        assert target.stat().st_mtime_ns == before
 
 
 # ------------------------------------------------------------------ supervisor
@@ -87,7 +151,11 @@ def fake_proc(monkeypatch):
 
 
 def _cfg(tmp_path: Path, token: str = "t") -> object:
-    return dataclasses.replace(load_config({TOKEN_ENV: token}), entry=tmp_path / "main.js")
+    return dataclasses.replace(
+        load_config({TOKEN_ENV: token}),
+        entry=tmp_path / "main.js",
+        agent_dir=tmp_path / "agent",
+    )
 
 
 class TestSupervisor:
@@ -111,6 +179,30 @@ class TestSupervisor:
         snap = supervisor.start()
         assert snap["running"] is True and snap["ok"] is True
         assert fake_proc.started == [("agent_engine", ["node", str(entry)])]
+
+    def test_start_materializes_agent_dir_and_injects_env(self, monkeypatch, tmp_path, fake_proc):
+        """B4 GW-1: spawn 前必须物化 agentDir, 否则引擎会回落到 ~/.pi/agent 直连 provider。"""
+        entry = tmp_path / "main.js"
+        entry.write_text("// stub", encoding="utf-8")
+        cfg = _cfg(tmp_path)
+        monkeypatch.setattr(supervisor, "load_config", lambda: cfg)
+        supervisor.start()
+        assert (tmp_path / "agent" / "models.json").is_file()
+        assert (tmp_path / "agent" / "settings.json").is_file()
+        env = supervisor._env(cfg)
+        assert env["AGENT_ENGINE_AGENT_DIR"] == str(tmp_path / "agent")
+
+    def test_start_refuses_when_agent_dir_unwritable(self, monkeypatch, tmp_path, fake_proc):
+        entry = tmp_path / "main.js"
+        entry.write_text("// stub", encoding="utf-8")
+        blocked = tmp_path / "blocked"
+        blocked.write_text("not a dir", encoding="utf-8")  # 文件占位 → mkdir 失败
+        cfg = dataclasses.replace(_cfg(tmp_path), agent_dir=blocked / "agent")
+        monkeypatch.setattr(supervisor, "load_config", lambda: cfg)
+        snap = supervisor.start()
+        assert snap["running"] is False
+        assert "agentDir 物化失败" in snap["last_error"]
+        assert fake_proc.started == []
 
     def test_start_refuses_when_argv_not_allowlisted(self, monkeypatch, tmp_path, fake_proc):
         from backend.services.command_guard import CommandNotAllowedError
@@ -424,3 +516,68 @@ class TestGateway:
                 "/api/agent-engine/v1/chat/completions",
                 json={"messages": [{"role": "user", "content": "hi"}], "temperature": 3},
             ).status_code == 422
+
+    def test_stream_returns_openai_chunks(self, engine_app, monkeypatch):
+        """GW-1: pi-ai 强制 stream=true, 缺 SSE 则引擎接线必然失败。"""
+        from backend.services.ai_hub import llm_service
+
+        async def _chat(messages, **kwargs):
+            return "分析完成"
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            r = c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "stream": True,
+                    "stream_options": {"include_usage": True},
+                },
+            )
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/event-stream")
+        lines = [ln for ln in r.text.split("\n") if ln.startswith("data: ")]
+        assert lines[-1] == "data: [DONE]"
+        chunks = [json.loads(ln[6:]) for ln in lines[:-1]]
+        assert [c["object"] for c in chunks] == ["chat.completion.chunk"] * 3
+        assert len({c["id"] for c in chunks}) == 1  # 同一 completion id
+        assert chunks[0]["choices"][0]["delta"]["role"] == "assistant"
+        assert chunks[1]["choices"][0]["delta"]["content"] == "分析完成"
+        # pi-ai 的流解析器在缺 finish_reason 时直接抛错
+        assert chunks[2]["choices"][0]["finish_reason"] == "stop"
+
+    def test_stream_failure_still_fails_closed(self, engine_app, monkeypatch):
+        """stream=true 也要在开流前抛 503, 不能回退成"合法空答复"。"""
+        from backend.services.ai_hub import llm_service
+
+        async def _chat(messages, **kwargs):
+            return json.dumps({"status_code": "error", "error": "网关失败"})
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            r = c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "hi"}], "stream": True},
+            )
+        assert r.status_code == 503
+
+    def test_max_completion_tokens_forwarded(self, engine_app, monkeypatch):
+        """pi 发的是 max_completion_tokens; 不映射就等于丢掉模型侧预算。"""
+        from backend.services.ai_hub import llm_service
+
+        seen: dict = {}
+
+        async def _chat(messages, **kwargs):
+            seen.update(kwargs)
+            return "ok"
+
+        monkeypatch.setattr(llm_service, "chat", _chat)
+        with TestClient(engine_app) as c:
+            c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "max_completion_tokens": 64,
+                },
+            )
+        assert seen["max_tokens"] == 64

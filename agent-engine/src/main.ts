@@ -14,7 +14,10 @@ export async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const runtime = new SdkAgentRuntime({ sessionsDir: config.sessionsDir });
+  const runtime = new SdkAgentRuntime({
+    sessionsDir: config.sessionsDir,
+    agentDir: config.agentDir,
+  });
   const store = new SessionStore();
   const server = createServer({
     runtime,
@@ -26,7 +29,7 @@ export async function main(): Promise<void> {
 
   server.listen(config.port, config.host, () => {
     console.log(
-      `[agent-engine] listening on http://${config.host}:${config.port} (version ${config.version}, sessions ${config.sessionsDir})`,
+      `[agent-engine] listening on http://${config.host}:${config.port} (version ${config.version}, sessions ${config.sessionsDir}, agentDir ${config.agentDir})`,
     );
   });
 

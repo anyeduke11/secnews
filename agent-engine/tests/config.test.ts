@@ -49,6 +49,20 @@ describe("配置加载", () => {
     expect(config.sessionsDir).toBe("/tmp/custom-sessions");
   });
 
+  it("默认 agentDir 落在 data/agent-engine/agent/ (与后端物料化目录一致)", () => {
+    const config = loadConfig({ AGENT_ENGINE_TOKEN: "devtest" });
+    expect(config.agentDir).toContain("data/agent-engine/agent");
+    expect(config.agentDir.startsWith("/")).toBe(true);
+  });
+
+  it("env 可覆盖 agentDir (supervisor 注入同名校验)", () => {
+    const config = loadConfig({
+      AGENT_ENGINE_TOKEN: "devtest",
+      AGENT_ENGINE_AGENT_DIR: "/tmp/b4-agent",
+    });
+    expect(config.agentDir).toBe("/tmp/b4-agent");
+  });
+
   it("非法端口抛错", () => {
     expect(() => loadConfig({ AGENT_ENGINE_TOKEN: "devtest", AGENT_ENGINE_PORT: "abc" })).toThrow();
   });

@@ -26,6 +26,14 @@
 1. **sessionsDir 重定向失效**〔**已关闭**, 见上方翻案段〕：pi SDK `@earendil-works/pi-coding-agent` 的 `SessionManager.create(cwd, sessionsDir)` 第二参**有效**（1.6.0 / 1.7.0 均实测）；B2 观察到的「空目录 + `~/.pi` 命中」是 hello 未发 prompt 的假象。DEV-0423 处置 = SDK 升 1.7.0 + 引擎 `sessionFile` 字段透传（创建/列表/详情三处）+ `runtime.ts` 注释按缓冲语义更正 + `backend/agent_engine/config.py` docstring 纠偏。
 2. **log_tail 含 token 风险**：`process_supervisor` 透传子进程 stdout/stderr 末 10 行至 `/api/agent-engine/status`；若引擎后续打印含 token 行会外泄。DEV-0423 实测（随机 token）未出现 token 泄漏；引擎保持不打印 token（与 B1 已交付 `main.ts` 日志口径一致）。
 
+## B4 引擎接出站网关 GW-1（DEV-0425, 2026-11-28）
+
+- **同步面**: 权威 PRD §实施状态（line 49）追加 B4 段；实施计划插入 `### B4` 小节；`PROGRESS.md` 活跃段追加 B4 条；`AGENTS.md` DEV_LOG 层计数随拆分刷新（32 条 / 291 行 / 2 归档文件）；`.gitignore` 加 `data/agent-engine/`。**架构数字不变**（routers 87 / gates 10 / services 138 / core_routers 66 / jobs 48 / collectors 19 / MCP 21）。
+- **spec 漂移处置**: GW-1 落 PRD §4.7 R-7「GW-1 引擎接线 + SSE」既有契约，无新增章节。关键事实须留痕：①pi-ai `openai-completions` 强制 `stream:true` 且默认带 `stream_options.include_usage`，缺 `finish_reason` 的流会被 pi 直接判错 → 网关必须出 SSE 三帧 + `[DONE]`；②上游 ai_hub 仅有非流式 `chat()`，故 B4 的 SSE 是**协议兼容层**（先取全文再分帧回放），真逐 token 流式待 ai_hub 出 `chat_stream`（P1 移交项）；③`usage` 不伪造（网关无 tokenizer，pi 缺省按 0 计）—— 与 B2 网关 B2.1 收拢口径一致，未引入新语义。
+- **agentDir 契约**: 依 pi SDK 1.7.0 源码实测（`createAgentSession({agentDir})` → `modelsPath=<agentDir>/models.json` / `authPath=<agentDir>/auth.json` / `SettingsManager.create(cwd, agentDir)`）；`apiKey` 仅写占位符 `loopback` 满足 `hasConfiguredAuth`，**真实 provider 凭据仍只在 ai_hub env**（与 dev-secrets 退役后 env-only 红线一致）。
+- **风险移交**: SSE 非真流式（P1）；手动 `pnpm start` 不物化 agentDir（仅 `supervisor.start()` 物化）；网关无鉴权（单用户 + 回环 + gate 默认关）；**工具调用链路未通**（网关丢弃 `tools`/`tool_choice`，ai_hub `chat()` 无 tools → pi 收不到 `tool_calls`；移交 P1 随 ai_hub tools 能力处理，不属 GW-2/3/4）；`status()` 自动重启路径绕过 agentDir 物化（低危）；`max_tokens` 与 `max_completion_tokens` 双给冲突（低危）。
+- **复核**: `reviews/B-P0b-B4.md`（独立只读 reviewer）。
+
 ## 复核结论摘要（reviews/B-P0b-B2.md）
 
 - 项 1/2/4/5/6/7/8/9/10/11/12/13 共 12 项 = **成立**（契约对齐 / gate 五处登记 / supervisor 三前置 / client 映射 / gateway fail-closed / ≤150 行守卫 / main 钩子 / 测试覆盖 / 全量零回归 4669 passed / services·core_routers 未增 / 安全 / B1 零改动）。
@@ -38,4 +46,5 @@
 - `docs/v0.8.10/V0.8.10_PRD.md` §4.1 R-1 / §4.7 R-7 / §9.2 D1=a / §11 实施
 - `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` B2
 - `agent-engine/` B1 @ b1e796f（14 文件 / +3184 行）+ `reviews/B-P0b-B1.md`
-- `DEV_LOG.md` DEV-0421 / DEV-0422
+- `reviews/B-P0b-B4.md`（B4 独立复核）
+- `DEV_LOG.md` DEV-0421 / DEV-0422 / DEV-0425

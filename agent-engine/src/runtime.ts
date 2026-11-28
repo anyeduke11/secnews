@@ -1,7 +1,6 @@
 import {
   createAgentSession,
   DefaultResourceLoader,
-  getAgentDir,
   SessionManager,
   type AgentSession,
 } from "@earendil-works/pi-coding-agent";
@@ -31,6 +30,8 @@ export function roleSystemPrompt(role: string): string {
 
 export interface SdkAgentRuntimeOptions {
   sessionsDir: string;
+  /** pi agentDir (models.json / settings.json / auth.json); D1=a: 模型经本机出站网关 */
+  agentDir: string;
 }
 
 export class SdkAgentRuntime implements AgentRuntime {
@@ -48,13 +49,14 @@ export class SdkAgentRuntime implements AgentRuntime {
 
     const resourceLoader = new DefaultResourceLoader({
       cwd: input.cwd,
-      agentDir: getAgentDir(),
+      agentDir: this.options.agentDir,
       appendSystemPrompt: [roleSystemPrompt(input.role)],
     });
     await resourceLoader.reload();
 
     const { session } = await createAgentSession({
       cwd: input.cwd,
+      agentDir: this.options.agentDir,
       sessionManager,
       resourceLoader,
     });

@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 290 条（主文件 33 条 + 归档 257 条）；最后更新 2026-11-28 17:35。
+> 共 291 条（主文件 32 条 + 归档 259 条）；最后更新 2026-11-28 18:24。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 33 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 297 个 = 解析条目 290 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 32 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 298 个 = 解析条目 291 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0425] | 2026-11-28 - | feat(v0.8.10): P0-b B4 引擎接出站网关 GW-1 — agentDir 物料化 | `agent-engine` (TS 引擎) · `backend:agent_engine` · `backend:a | ①**agentDir 物料化** —— 读 pi SDK 1.7.0 源码实证 `createAgentSession({agentDir |
 | [DEV-0424] | 2026-11-28 - | fix(tooling): DEV_LOG 拆分脚本方向性 bug 修复 — 主文件保留最新/归档承 | 无仓库模块（工具层）；产出影响 `DEV_LOG.md` · `DEV_LOG_INDEX.md` · `docs/de | ①**方向定位** —— 读脚本源码定位两处方向反转：`plan_split()` 从 `entries` **尾部**（最旧端）向前累积字 |
 | [DEV-0423] | 2026-11-28 - | fix(v0.8.10): P0-b B3 引擎基座收口 — sessionsDir 重定向翻案 + | `agent-engine` (TS 引擎) · `backend:agent_engine` (config docs | ①**复现翻案** — 在仓外 probe 目录直接调用 SDK: `SessionManager.create(cwd, sessions |
 | [DEV-0422] | 2026-11-28 - | feat(v0.8.10): P0-b B2 引擎基座 — 受管子进程控制面 + D1=a 出站网关 | `backend:agent_engine` (新建包) · `backend:api/agent_engine_*`  | ①**配置派生** `backend/agent_engine/config.py` 与 `src/config.ts` 字段对齐 (默认  |

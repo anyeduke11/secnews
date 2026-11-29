@@ -11,10 +11,9 @@
 - ai_hub 失败态 (``_format_status`` JSON: status_code/error) → 504 (timeout) / 503 (其余)
 - 空文本 → 503
 
-流式 (GW-1): pi-ai 的 ``openai-completions`` 强制 ``stream: true`` 且默认带
-``stream_options.include_usage``, 因此本端点必须提供 SSE, 否则引擎接线必然失败。
-上游 ai_hub 目前只有非流式 ``chat()``, 故本端点的 SSE 是**协议兼容层**: 先取全文,
-再按 ``chat.completion.chunk`` 分帧回放 (真正逐 token 流式留到 ai_hub 出流式接口)。
+流式 (GW-1 + v0.8.10 P1 C5): pi-ai 的 ``openai-completions`` 强制 ``stream: true``,
+本端点按 ``chat.completion.chunk`` 逐 token 转发 ai_hub ``chat_stream`` 的增量
+(实现在 ``backend/agent_engine/streaming.py``); 开流前失败仍 fail-closed 504/503。
 ``usage`` 不伪造 —— 网关无 tokenizer, pi 侧缺省按 0 计。
 
 出站边界 (GW-2/3/4, 实现在 ``backend/agent_engine/outbound.py``):
@@ -26,17 +25,16 @@
 """
 from __future__ import annotations
 
-import json
 import time
 import uuid
-from collections.abc import Iterator
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from backend.agent_engine import outbound
+from backend.agent_engine.streaming import stream_response
 from backend.version import APP_VERSION
 
 router = APIRouter(prefix="/api/agent-engine/v1", tags=["agent-engine-gateway"])
@@ -53,28 +51,19 @@ class ChatCompletionRequest(BaseModel):
     stream_options: dict[str, Any] | None = Field(
         None, description="OpenAI 兼容字段; 仅记录 include_usage, 不回伪造 usage"
     )
+    # C6 工具调用: 仅流式支持 (pi-ai openai-completions 强制 stream=true)
+    tools: list[dict[str, Any]] | None = Field(
+        None, description="OpenAI tools 声明, 原样透传 ai_hub (需 stream=true)"
+    )
+    tool_choice: Any | None = Field(None, description="OpenAI tool_choice, 原样透传")
+
+    @model_validator(mode="after")
+    def _tools_need_stream(self) -> ChatCompletionRequest:
+        if self.tools and not self.stream:
+            raise ValueError("tools 仅支持 stream=true (pi-ai openai-completions 契约)")
+        return self
     # GW-3: 内容 TLP 标签; 缺省按 AMBER, RED 拒绝出站 (fail-closed)
     tlp: str | None = Field(None, description="TLP 标签: RED/AMBER/GREEN/CLEAR/WHITE")
-
-
-def _chunk(cid: str, created: int, model: str, delta: dict[str, Any],
-           finish_reason: str | None = None) -> str:
-    payload = {
-        "id": cid,
-        "object": "chat.completion.chunk",
-        "created": created,
-        "model": model,
-        "choices": [{"index": 0, "delta": delta, "finish_reason": finish_reason}],
-    }
-    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
-
-
-def _sse_body(cid: str, created: int, model: str, text: str) -> Iterator[str]:
-    """三段帧 + [DONE]: 首帧 role, 次帧 content, 末帧 finish_reason (pi 缺它会报错)。"""
-    yield _chunk(cid, created, model, {"role": "assistant", "content": ""})
-    yield _chunk(cid, created, model, {"content": text})
-    yield _chunk(cid, created, model, {}, finish_reason="stop")
-    yield "data: [DONE]\n\n"
 
 
 @router.post("/chat/completions", response_model=None)
@@ -93,7 +82,18 @@ async def chat_completions(req: ChatCompletionRequest) -> dict[str, Any] | Strea
         "model": req.model,
         "stream": req.stream,
         "max_tokens": max_tokens,
+        "tools": len(req.tools) if req.tools else 0,
     }
+    cid = f"chatcmpl-{uuid.uuid4().hex}"
+    created = int(time.time())
+    model = req.model or f"hotspot-{APP_VERSION}"
+    if req.stream:
+        # C5 真逐 token / C6 tool_calls 增量; 开流前失败 504/503
+        return await stream_response(
+            llm_service, prepared, cid=cid, created=created, model=model,
+            max_tokens=max_tokens, temperature=req.temperature, audit=audit,
+            tools=req.tools, tool_choice=req.tool_choice,
+        )
     try:
         text = await llm_service.chat(
             prepared.messages,
@@ -113,15 +113,6 @@ async def chat_completions(req: ChatCompletionRequest) -> dict[str, Any] | Strea
         )
     text = outbound.rehydrate(text, prepared.mapping)
     outbound.record_call(prepared, ok=True, **audit)
-    cid = f"chatcmpl-{uuid.uuid4().hex}"
-    created = int(time.time())
-    model = req.model or f"hotspot-{APP_VERSION}"
-    if req.stream:
-        return StreamingResponse(
-            _sse_body(cid, created, model, text),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
     return {
         "id": cid,
         "object": "chat.completion",

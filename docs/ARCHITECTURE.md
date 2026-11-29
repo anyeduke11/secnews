@@ -4,7 +4,7 @@
 > **版本演进**见 [`docs/CHANGELOG.md`](CHANGELOG.md) 与 `git log`；历史 spec / 一次性审计见 `docs/archived/`。
 > 本文档描述 **当前代码** 的真实架构，供新开发者快速理解系统。
 > **定位**：现状导览（≤ 200 行）；下方「模块地图」指向 `docs/code-wiki/`（**注意：该目录为 v0.7.4 基线快照，非现行架构**）。
-> 数字口径：迁移 135 / routers 87 / jobs 48 / collectors 19 / services 138 / core_routers 66 / MCP 21 / pytest 4,7xx / vitest 6xx（2026-11-28 实测; P0-a dsh 退役 −3 routers / −2 MCP; P0-b B2 引擎基座 +2 routers / +1 gate）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖。
+> 数字口径：迁移 137 / routers 88 / jobs 50 / collectors 19 / services 140 / core_routers 67 / MCP 21 / pytest 4,75x / vitest 6xx（2026-11-29 实测; P0-a dsh 退役 −3 routers / −2 MCP; P0-b B2 引擎基座 +2 routers / +1 gate; P1 +1 job / +1 service / +1 迁移; P2 +1 job / +1 router / +1 service / +1 迁移）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖。
 
 ---
 
@@ -27,14 +27,14 @@
 └───────────────┬──────────────────────────────────────────────┘
                 │ HTTP / JSON / SSE
 ┌───────────────▼──────────────────────────────────────────────┐
-│  FastAPI 单进程 (uvicorn, :8000) — 87 router / 138 services   │
+│  FastAPI 单进程 (uvicorn, :8000) — 88 router / 140 services   │
 │  ┌──────────────┐  ┌──────────────┐  ┌───────────────────┐   │
-│  │ collectors/  │→│ quality/     │→│ scheduler/ 48 jobs │   │
+│  │ collectors/  │→│ quality/     │→│ scheduler/ 50 jobs │   │
 │  │ 19 BaseColl.  │  │ 14 gates     │  │ APScheduler         │   │
 │  └──────┬───────┘  └──────┬───────┘  └─────────┬─────────┘   │
 │         │                │                    │             │
 │  ┌──────▼───────┐  ┌──────▼────────┐  ┌────────▼────────┐  │
-│  │ api/ 87 router│  │ services/ 138 │  │ repository/ 48  │  │
+│  │ api/ 88 router│  │ services/ 140 │  │ repository/ 48  │  │
 │  │ (lazy 注册)   │  │ (业务编排)     │  │ (SQLite DAO)    │  │
 │  └──────────────┘  └──────┬────────┘  └─────────────────┘  │
 └─────────────────────────┬──────────────────────────────────┘

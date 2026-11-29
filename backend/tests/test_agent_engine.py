@@ -519,28 +519,36 @@ class TestGateway:
                 json={"messages": [{"role": "user", "content": "hi"}], "temperature": 3},
             ).status_code == 422
 
+    @staticmethod
+    def _fake_stream(*deltas):
+        async def _gen(messages, **kwargs):
+            for d in deltas:
+                yield {"type": "content", "text": d}
+
+        return _gen
+
+    def _post_stream(self, app, **extra):
+        with TestClient(app) as c:
+            return c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "hi"}], "stream": True, **extra},
+            )
+
+    @staticmethod
+    def _frames(resp):
+        lines = [ln for ln in resp.text.split("\n") if ln.startswith("data: ")]
+        assert lines[-1] == "data: [DONE]"
+        return [json.loads(ln[6:]) for ln in lines[:-1]]
+
     def test_stream_returns_openai_chunks(self, engine_app, monkeypatch):
         """GW-1: pi-ai 强制 stream=true, 缺 SSE 则引擎接线必然失败。"""
         from backend.services.ai_hub import llm_service
 
-        async def _chat(messages, **kwargs):
-            return "分析完成"
-
-        monkeypatch.setattr(llm_service, "chat", _chat)
-        with TestClient(engine_app) as c:
-            r = c.post(
-                "/api/agent-engine/v1/chat/completions",
-                json={
-                    "messages": [{"role": "user", "content": "hi"}],
-                    "stream": True,
-                    "stream_options": {"include_usage": True},
-                },
-            )
+        monkeypatch.setattr(llm_service, "chat_stream_events", self._fake_stream("分析完成"))
+        r = self._post_stream(engine_app, stream_options={"include_usage": True})
         assert r.status_code == 200
         assert r.headers["content-type"].startswith("text/event-stream")
-        lines = [ln for ln in r.text.split("\n") if ln.startswith("data: ")]
-        assert lines[-1] == "data: [DONE]"
-        chunks = [json.loads(ln[6:]) for ln in lines[:-1]]
+        chunks = self._frames(r)
         assert [c["object"] for c in chunks] == ["chat.completion.chunk"] * 3
         assert len({c["id"] for c in chunks}) == 1  # 同一 completion id
         assert chunks[0]["choices"][0]["delta"]["role"] == "assistant"
@@ -548,20 +556,95 @@ class TestGateway:
         # pi-ai 的流解析器在缺 finish_reason 时直接抛错
         assert chunks[2]["choices"][0]["finish_reason"] == "stop"
 
+    def test_stream_true_token_deltas_in_order(self, engine_app, monkeypatch):
+        """C5 真逐 token: 每个上游增量一帧, 拼接后与原答复一致。"""
+        from backend.services.ai_hub import llm_service
+
+        monkeypatch.setattr(llm_service, "chat_stream_events", self._fake_stream("分析", "完", "成"))
+        chunks = self._frames(self._post_stream(engine_app))
+        contents = [c["choices"][0]["delta"].get("content") for c in chunks[1:-1]]
+        assert contents == ["分析", "完", "成"]
+
     def test_stream_failure_still_fails_closed(self, engine_app, monkeypatch):
         """stream=true 也要在开流前抛 503, 不能回退成"合法空答复"。"""
         from backend.services.ai_hub import llm_service
 
-        async def _chat(messages, **kwargs):
-            return json.dumps({"status_code": "error", "error": "网关失败"})
+        def _boom(messages, **kwargs):
+            async def _gen():
+                raise RuntimeError("provider down")
+                yield {"type": "content", "text": ""}  # pragma: no cover
 
-        monkeypatch.setattr(llm_service, "chat", _chat)
+            return _gen()
+
+        monkeypatch.setattr(llm_service, "chat_stream_events", _boom)
+        r = self._post_stream(engine_app)
+        assert r.status_code == 503
+        assert "provider down" in r.json()["detail"]["message"]
+
+    def test_stream_timeout_maps_504(self, engine_app, monkeypatch):
+        """开流前超时 → 504 (与非流式语义一致), 不降级成 503。"""
+        from backend.services.ai_hub import llm_service
+
+        def _slow(messages, **kwargs):
+            async def _gen():
+                raise httpx.ReadTimeout("upstream timeout")
+                yield {"type": "content", "text": ""}  # pragma: no cover
+
+            return _gen()
+
+        monkeypatch.setattr(llm_service, "chat_stream_events", _slow)
+        assert self._post_stream(engine_app).status_code == 504
+
+    def test_stream_empty_fails_closed(self, engine_app, monkeypatch):
+        """上游一个增量都没有 → 503 (empty), 不返回只有 role/finish 的空答复。"""
+        from backend.services.ai_hub import llm_service
+
+        monkeypatch.setattr(llm_service, "chat_stream_events", self._fake_stream())
+        r = self._post_stream(engine_app)
+        assert r.status_code == 503
+        assert r.json()["detail"]["status_code"] == "empty"
+
+    def test_stream_tool_calls_frames(self, engine_app, monkeypatch):
+        """C6: tool_calls 增量 → OpenAI 兼容帧, finish_reason=tool_calls。"""
+        from backend.services.ai_hub import llm_service
+
+        seen: dict = {}
+
+        def _gen_factory(messages, **kwargs):
+            seen.update(kwargs)
+
+            async def _gen():
+                yield {"type": "content", "text": "我先查"}
+                yield {"type": "tool_call", "tool_call": {
+                    "index": 0, "id": "c1", "type": "function",
+                    "function": {"name": "search", "arguments": '{"q":"x"}'},
+                }}
+
+            return _gen()
+
+        monkeypatch.setattr(llm_service, "chat_stream_events", _gen_factory)
+        tools = [{"type": "function", "function": {"name": "search", "parameters": {}}}]
+        r = self._post_stream(engine_app, tools=tools, tool_choice="auto")
+        assert r.status_code == 200
+        assert seen["tools"] == tools and seen["tool_choice"] == "auto"  # 透传到 ai_hub
+        chunks = self._frames(r)
+        deltas = [c["choices"][0]["delta"] for c in chunks]
+        assert deltas[0]["role"] == "assistant"
+        assert deltas[1]["content"] == "我先查"
+        assert deltas[2]["tool_calls"][0]["id"] == "c1"
+        assert chunks[-1]["choices"][0]["finish_reason"] == "tool_calls"
+
+    def test_non_stream_with_tools_rejected(self, engine_app):
+        """非流式 tools 无实现 → 422 fail loud, 不静默丢弃 tool_calls。"""
         with TestClient(engine_app) as c:
             r = c.post(
                 "/api/agent-engine/v1/chat/completions",
-                json={"messages": [{"role": "user", "content": "hi"}], "stream": True},
+                json={
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "tools": [{"type": "function", "function": {"name": "f"}}],
+                },
             )
-        assert r.status_code == 503
+        assert r.status_code == 422
 
     def test_max_completion_tokens_forwarded(self, engine_app, monkeypatch):
         """pi 发的是 max_completion_tokens; 不映射就等于丢掉模型侧预算。"""
@@ -583,6 +666,89 @@ class TestGateway:
                 },
             )
         assert seen["max_tokens"] == 64
+
+
+# ------------------------------------------------- C5 流式占位符跨 chunk 还原
+class TestStreamHold:
+    def test_hold_len_incomplete_placeholder(self):
+        from backend.agent_engine.streaming import hold_len
+
+        # 未闭合 → 整段留
+        assert hold_len("前缀 __PII_EMAIL_1") == len("__PII_EMAIL_1")
+        # 完整占位符 → 不留
+        assert hold_len("前缀 __PII_EMAIL_1__") == 0
+        # 前缀残片 → 只留残片
+        assert hold_len("前缀 __PI") == len("__PI")
+        assert hold_len("前缀 _") == 1
+        assert hold_len("普通文本") == 0
+
+    @pytest.mark.asyncio
+    async def test_rehydrated_events_splits_placeholder(self):
+        from backend.agent_engine.streaming import rehydrated_events
+
+        mapping = {"__PII_EMAIL_1__": "user@corp.local"}
+
+        async def _events():
+            for text in ["联系人 __PII_EM", "AIL_1__ 已确认", ""]:
+                yield {"type": "content", "text": text}
+
+        out = [e["text"] async for e in rehydrated_events(_events(), mapping)]
+        assert "".join(out) == "联系人 user@corp.local 已确认"
+        # 任何单个增量都不得包含半个占位符
+        assert all("__PII" not in p for p in out)
+
+    @pytest.mark.asyncio
+    async def test_rehydrated_events_flush_before_tool_call(self):
+        """内容缓冲里的完整文本必须在 tool_call 帧之前吐出, 保持语义顺序。"""
+        from backend.agent_engine.streaming import rehydrated_events
+
+        async def _events():
+            yield {"type": "content", "text": "先查"}
+            yield {"type": "tool_call", "tool_call": {
+                "index": 0, "id": "c1", "type": "function",
+                "function": {"name": "search", "arguments": "{}"},
+            }}
+
+        evs = [e async for e in rehydrated_events(_events(), {})]
+        assert [e["type"] for e in evs] == ["content", "tool_call"]
+        assert evs[0]["text"] == "先查"
+
+    def test_gateway_stream_rehydrates_across_chunks(self, engine_app, monkeypatch):
+        """上游把占位符拆到两个增量里, 网关回显仍需还原为原文。"""
+        from backend.services.ai_hub import llm_service
+
+        seen: dict = {}
+
+        def _gen_factory(messages, **kwargs):
+            seen["messages"] = messages
+
+            async def _gen():
+                yield {"type": "content", "text": "__PII_EM"}
+                yield {"type": "content", "text": "AIL_1__ 已确认"}
+
+            return _gen()
+
+        monkeypatch.setattr(llm_service, "chat_stream_events", _gen_factory)
+        with TestClient(engine_app) as c:
+            r = c.post(
+                "/api/agent-engine/v1/chat/completions",
+                json={
+                    "messages": [{"role": "user", "content": "hi user@corp.local"}],
+                    "stream": True,
+                },
+            )
+        # 入站已脱敏 (原文不出站)
+        assert "user@corp.local" not in json.dumps(seen["messages"])
+        contents = "".join(
+            f["choices"][0]["delta"].get("content") or "" for f in self._frames_of(r)
+        )
+        assert contents == "user@corp.local 已确认"
+
+    @staticmethod
+    def _frames_of(resp):
+        lines = [ln for ln in resp.text.split("\n") if ln.startswith("data: ")]
+        assert lines[-1] == "data: [DONE]"
+        return [json.loads(ln[6:]) for ln in lines[:-1]]
 
 
 # ------------------------------------------------------- GW-2/3/4 出站边界

@@ -14,6 +14,7 @@ from typing import Any
 
 from backend.collectors.keywords import _is_title_relevant_to_category
 from backend.domain.models import HotspotItem
+from backend.services.intel_domain_service import classify_intel_domain
 
 # 2026-10-13: 论文源时效窗口 (天). 学术源 (arXiv/IACR 等) 索引本就有
 # 数天滞后, 且论文「当周」语义与资讯不同 — 用周级门禁会整批 drop。
@@ -148,6 +149,9 @@ class ItemBuilderMixin:
                         source=source["name"][:50],
                         url=raw["url"],
                         category=self.category,
+                        intel_domain=classify_intel_domain(
+                            source["name"], title[:500], raw.get("summary"),
+                        )[0],
                         published_at=published_at,
                         fetched_at=now,
                         ingested_at=now,

@@ -63,6 +63,113 @@ class Category(str, Enum):
         )
 
 
+class IntelDomain(str, Enum):
+    """v0.8.10 P1: 资讯四域 (与 Category / 兴趣实践域正交的第二根轴)。
+
+    归域规则三级: ① 源属性默认域 ② 词表 ③ LLM 兜底 (见
+    ``backend/services/intel_domain_service.py``)。枚举开放: ``other``
+    是兜底位, 新域以新增成员方式扩展, 不改既有成员语义。
+    """
+
+    COMPLIANCE_REGULATORY = "compliance_regulatory"
+    SECURITY_TECH = "security_tech"
+    VULNERABILITY = "vulnerability"
+    THREAT_INTEL = "threat_intel"
+    OTHER = "other"
+
+    @classmethod
+    def from_str(cls, s: str) -> IntelDomain:
+        """Parse a free-form string; unknown input raises InvalidParamException."""
+        if not isinstance(s, str):
+            raise InvalidParamException(
+                f"intel_domain must be a string, got {type(s).__name__}"
+            )
+        normalized = s.strip().lower()
+        for member in cls:
+            if member.value == normalized:
+                return member
+        valid = ", ".join(repr(m.value) for m in cls)
+        raise InvalidParamException(
+            f"unknown intel_domain {s!r}; valid values: {valid}"
+        )
+
+
+class IntelItemType(str, Enum):
+    """v0.8.10 P2: 情报分型 (四类, 与 IntelDomain 四域一一对应)。
+
+    ``other`` 不开放为情报类型 — other 域资讯不产情报。
+    """
+
+    VULNERABILITY = "vulnerability"
+    THREAT_INTEL = "threat_intel"
+    COMPLIANCE_REGULATORY = "compliance_regulatory"
+    SECURITY_TECH = "security_tech"
+
+    @classmethod
+    def from_str(cls, s: str) -> IntelItemType:
+        """Parse a free-form string; unknown input raises InvalidParamException."""
+        if not isinstance(s, str):
+            raise InvalidParamException(
+                f"intel item_type must be a string, got {type(s).__name__}"
+            )
+        normalized = s.strip().lower()
+        for member in cls:
+            if member.value == normalized:
+                return member
+        valid = ", ".join(repr(m.value) for m in cls)
+        raise InvalidParamException(
+            f"unknown intel item_type {s!r}; valid values: {valid}"
+        )
+
+
+class IntelItemStatus(str, Enum):
+    """v0.8.10 P2: 情报确认状态机 draft → confirmed / rejected → archived。"""
+
+    DRAFT = "draft"
+    CONFIRMED = "confirmed"
+    REJECTED = "rejected"
+    ARCHIVED = "archived"
+
+    @classmethod
+    def from_str(cls, s: str) -> IntelItemStatus:
+        """Parse a free-form string; unknown input raises InvalidParamException."""
+        if not isinstance(s, str):
+            raise InvalidParamException(
+                f"intel status must be a string, got {type(s).__name__}"
+            )
+        normalized = s.strip().lower()
+        for member in cls:
+            if member.value == normalized:
+                return member
+        valid = ", ".join(repr(m.value) for m in cls)
+        raise InvalidParamException(
+            f"unknown intel status {s!r}; valid values: {valid}"
+        )
+
+
+class IntelItemCreatedBy(str, Enum):
+    """v0.8.10 P2: 情报来源方 — agent (引擎提取) / human (人工创建或修正)。"""
+
+    AGENT = "agent"
+    HUMAN = "human"
+
+    @classmethod
+    def from_str(cls, s: str) -> IntelItemCreatedBy:
+        """Parse a free-form string; unknown input raises InvalidParamException."""
+        if not isinstance(s, str):
+            raise InvalidParamException(
+                f"intel created_by must be a string, got {type(s).__name__}"
+            )
+        normalized = s.strip().lower()
+        for member in cls:
+            if member.value == normalized:
+                return member
+        valid = ", ".join(repr(m.value) for m in cls)
+        raise InvalidParamException(
+            f"unknown intel created_by {s!r}; valid values: {valid}"
+        )
+
+
 class TimeRange(str, Enum):
     """Supported look-back windows for hotspot queries.
 
@@ -128,4 +235,12 @@ class CollectorStatus(str, Enum):
     FAILED = "failed"
 
 
-__all__ = ["Category", "CollectorStatus", "TimeRange"]
+__all__ = [
+    "Category",
+    "CollectorStatus",
+    "IntelDomain",
+    "IntelItemCreatedBy",
+    "IntelItemStatus",
+    "IntelItemType",
+    "TimeRange",
+]

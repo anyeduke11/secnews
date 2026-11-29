@@ -777,6 +777,19 @@
       "notes": ""
     },
     {
+      "table": "intel_items",
+      "temp": "HOT",
+      "layer": "db",
+      "ts_column": "created_at",
+      "ts_format": "iso",
+      "retention_days": null,
+      "action": "keep",
+      "source": "event",
+      "recovery": "evidence",
+      "scheduled_in": "none",
+      "notes": "v0.8.10 P2 情报项: draft/confirmed/rejected 状态与人工确认回执是业务证据层, 不自动删除"
+    },
+    {
       "table": "job_runs",
       "temp": "HOT",
       "layer": "db",

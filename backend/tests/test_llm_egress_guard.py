@@ -23,6 +23,7 @@ def test_real_provider_hosts_pass():
         "https://api.openai.com/v1",
         "https://dashscope.aliyuncs.com/compatible-mode/v1",
         "https://api.anthropic.com/v1",
+        "https://apihub.agnes-ai.com/v1",  # v0.8.10 P2 常驻 provider
     ):
         assert check_credential_egress(url) == host_of(url)
 

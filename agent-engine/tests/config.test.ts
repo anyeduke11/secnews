@@ -66,4 +66,18 @@ describe("配置加载", () => {
   it("非法端口抛错", () => {
     expect(() => loadConfig({ AGENT_ENGINE_TOKEN: "devtest", AGENT_ENGINE_PORT: "abc" })).toThrow();
   });
+
+  it("AGENT_ENGINE_TOOLS 逗号列表解析为白名单 (去空白)", () => {
+    const config = loadConfig({
+      AGENT_ENGINE_TOKEN: "devtest",
+      AGENT_ENGINE_TOOLS: " read , bash ,, grep ",
+    });
+    expect(config.tools).toEqual(["read", "bash", "grep"]);
+  });
+
+  it("AGENT_ENGINE_TOOLS 未设置或全空白时保持 undefined (不传给 SDK)", () => {
+    // 传空数组给 SDK 会禁用 MCP 工具, 与 "未配置" 语义不同, 故不能用 [] 兜底
+    expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest" }).tools).toBeUndefined();
+    expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest", AGENT_ENGINE_TOOLS: " , " }).tools).toBeUndefined();
+  });
 });

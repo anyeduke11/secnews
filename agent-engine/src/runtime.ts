@@ -32,6 +32,8 @@ export interface SdkAgentRuntimeOptions {
   sessionsDir: string;
   /** pi agentDir (models.json / settings.json / auth.json); D1=a: 模型经本机出站网关 */
   agentDir: string;
+  /** 工具白名单; 未配置时不传, 沿用 SDK 默认工具集 */
+  tools?: string[];
 }
 
 export class SdkAgentRuntime implements AgentRuntime {
@@ -59,6 +61,8 @@ export class SdkAgentRuntime implements AgentRuntime {
       agentDir: this.options.agentDir,
       sessionManager,
       resourceLoader,
+      // tools 只在显式配置白名单时传入; 空数组会禁用 MCP 工具, 与 "未配置" 不等价
+      ...(this.options.tools && this.options.tools.length > 0 ? { tools: this.options.tools } : {}),
     });
     this.sessions.set(session.sessionId, session);
     return { id: session.sessionId, sessionFile: this.getSessionFile(session.sessionId) };

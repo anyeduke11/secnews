@@ -6,7 +6,7 @@
  * 断言的就是 bars[1].style.top, 不能挪进 CSS)。
  */
 import type { CSSProperties } from 'react';
-import { CHANNEL_DEFS, TIME_RANGE_DEFS, type ReadMode } from './feedModel';
+import { CHANNEL_DEFS, INTEL_DOMAIN_DEFS, TIME_RANGE_DEFS, type ReadMode } from './feedModel';
 import { UrlImport } from './UrlImport';
 
 export interface FeedModeBarProps {
@@ -47,6 +47,43 @@ export function FeedModeBar({ mode, onModeChange, newsUnread, channel, onChannel
           );
         })}
       </nav>
+    </div>
+  );
+}
+
+export interface FeedDomainBarProps {
+  intelDomain: string;
+  onIntelDomainChange: (domain: string) => void;
+  intelDomainCounts: Record<string, number>;
+  total: number;
+}
+
+/**
+ * v0.8.10 P1: 归域筛选条 (intel_domain 轴, 与 category 频道正交)。
+ * 独立一行区块而非 `.controlbar` — 不参与 DEV-0188 的 sticky 偏移契约。
+ */
+export function FeedDomainBar({ intelDomain, onIntelDomainChange, intelDomainCounts, total }: FeedDomainBarProps) {
+  const active = intelDomain || 'all';
+  return (
+    <div className="sn-domainbar" role="group" aria-label="资讯归域筛选">
+      <span className="k">归域</span>
+      {INTEL_DOMAIN_DEFS.map(d => {
+        const n = d.id === 'all' ? total : intelDomainCounts[d.id] ?? 0;
+        return (
+          <button
+            key={d.id}
+            type="button"
+            className={`chip${active === d.id ? ' active' : ''}`}
+            style={{ '--sn-dot': d.color } as CSSProperties}
+            title={d.hint}
+            aria-pressed={active === d.id}
+            onClick={() => onIntelDomainChange(d.id === 'all' ? '' : d.id)}
+          >
+            <i aria-hidden="true" />{d.label}
+            {n > 0 && <span className="num">{n}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

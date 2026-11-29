@@ -49,6 +49,16 @@
 .sentinel .chip.active{background:var(--sn-bg-hover);color:var(--sn-ink);font-weight:600}
 .sentinel .chip.active i{opacity:1;width:14px;border-radius:3px}
 
+/* ===== v0.8.10 P1: 资讯归域筛选条 (第二行区块, 非导航, 不 sticky) ===== */
+.sentinel .sn-domainbar{
+  display:flex;align-items:center;gap:6px;
+  padding:8px 32px;background:var(--sn-bg);
+  border-bottom:1px solid var(--sn-line);
+  overflow-x:auto;scrollbar-width:none;
+}
+.sentinel .sn-domainbar::-webkit-scrollbar{display:none}
+.sentinel .sn-domainbar .k{flex:none;font-size:11px;color:var(--sn-ink-3);letter-spacing:.06em;margin-right:4px}
+
 /* ===== 主布局 ===== */
 .sentinel .layout{
   display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;
@@ -281,6 +291,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
   .sentinel .rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:28px}
   .sentinel .rail-mod + .rail-mod{margin-top:0}
   .sentinel .controlbar{padding-left:20px;padding-right:20px}
+  .sentinel .sn-domainbar{padding-left:20px;padding-right:20px}
   .sentinel .layout{padding:24px 20px 56px}
   .sentinel .endnote{padding:0 20px 40px}
 }

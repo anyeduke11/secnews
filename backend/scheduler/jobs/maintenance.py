@@ -64,6 +64,56 @@ async def trend_rebuild_job() -> None:
         _logger.error(f"trend_rebuild_job crashed: {e}")
 
 
+async def intel_domain_backfill_job() -> None:
+    """v0.8.10 P1: 四域归域兜底回填 (每 6h, 50 条/批, LLM fail-open)。
+
+    只处理 intel_domain='other' 的行: 先 ①② 确定性规则, 未命中才走 ③
+    ai_hub LLM。LLM provider 全挂时行保持 other, 不回退丢数据。
+    """
+    try:
+        from backend.services.intel_domain_service import backfill_other_domains
+
+        stats = await backfill_other_domains(limit=50, allow_llm=True)
+        if stats["examined"]:
+            _logger.info(f"intel_domain_backfill: {stats}")
+    except Exception as e:
+        _logger.error(f"intel_domain_backfill crashed: {e}")
+
+
+async def intel_extraction_job() -> None:
+    """v0.8.10 P2: 资讯 → 情报草案提取 (每 1h, 10 条/批, 单条 ≤45s)。
+
+    仅消费近 2h 内属于四域且尚无情报草案的资讯; ``agent_engine`` gate 关闭时
+    直接返回 (人工创建路径不受影响)。引擎不可用时 service 返回 None,
+    本 job 不报错、不造伪成功 — 下一轮再试。
+    """
+    from backend.extensions import is_extension_enabled
+
+    if not is_extension_enabled("agent_engine"):
+        return
+    try:
+        from backend.services import intel_service
+
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+        candidates = await asyncio.to_thread(
+            intel_service.list_hotspot_candidates, since_iso=cutoff, limit=10
+        )
+        created = 0
+        for hotspot in candidates:
+            item = await asyncio.to_thread(
+                intel_service.create_draft_from_hotspot,
+                hotspot,
+                poll_interval=1.0,
+                max_polls=45,
+            )
+            if item is not None:
+                created += 1
+        if candidates:
+            _logger.info(f"intel_extraction: {created}/{len(candidates)} drafts created")
+    except Exception as e:
+        _logger.error(f"intel_extraction crashed: {e}")
+
+
 async def source_reputation_rebuild_job() -> None:
     """Phase 3.5: 重算 source 信誉。"""
     try:

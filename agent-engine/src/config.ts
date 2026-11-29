@@ -12,6 +12,8 @@ export interface EngineConfig {
   sessionsDir: string;
   /** pi 的 agentDir: models.json / settings.json / auth.json 所在目录 (由后端物料化) */
   agentDir: string;
+  /** 工具白名单 (AGENT_ENGINE_TOOLS 逗号分隔); undefined = 沿用 SDK 默认工具集 */
+  tools?: string[];
   version: string;
   sdkVersion: string;
 }
@@ -71,12 +73,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
   const sessionsDir = (env.AGENT_ENGINE_SESSIONS_DIR ?? "").trim() || defaultSessionsDir();
   const agentDir = (env.AGENT_ENGINE_AGENT_DIR ?? "").trim() || defaultAgentDir();
 
+  // 未设置或全为空白项 → undefined: 不向 SDK 传 tools, 保持其默认工具集;
+  // 显式传空数组会禁用 MCP 工具, 语义不同, 不能作为 "未配置" 的兜底。
+  const rawTools = (env.AGENT_ENGINE_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+
   return {
     host: HOST,
     port,
     token,
     sessionsDir,
     agentDir,
+    ...(rawTools.length > 0 ? { tools: rawTools } : {}),
     version: engineVersion(),
     sdkVersion: sdkVersion(),
   };

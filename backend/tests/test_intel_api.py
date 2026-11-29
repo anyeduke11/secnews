@@ -1,0 +1,83 @@
+"""v0.8.10 P2 情报链 API 契约测试.
+
+断言意图: 五端点契约稳定 — 创建 201 / 重复锚点 409 / 非法域 400 /
+不存在 404 / 非 draft 变更 409, 且响应统一携带 version。
+"""
+from __future__ import annotations
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from backend.api.intel_api import router as intel_router
+from backend.exceptions import register_exception_handlers
+
+
+@pytest.fixture()
+def client(temp_db, monkeypatch):
+    # 驳回负反馈不写真实 interest 表 (该能力已由 service 测试覆盖)
+    from backend.services.interest_engine_service import InterestEngineService
+
+    monkeypatch.setattr(InterestEngineService, "record_signal", lambda *a, **k: None)
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.include_router(intel_router)
+    return TestClient(app)
+
+
+def _create(client, *, domain="security_tech", anchor="h1", payload=None):
+    return client.post("/api/intel/items", json={
+        "intel_domain": domain,
+        "anchor_hotspot_id": anchor,
+        "payload": payload or {"summary": "某安全技术演进"},
+    })
+
+
+def test_create_and_list_contract(client) -> None:
+    r = _create(client)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["version"]
+    item = body["item"]
+    assert item["status"] == "draft"
+    assert item["created_by"] == "human"
+    assert item["item_type"] == "security_tech"
+
+    listed = client.get("/api/intel/items?status=draft&intel_domain=security_tech").json()
+    assert listed["version"]
+    assert [i["id"] for i in listed["items"]] == [item["id"]]
+    assert listed["counts"]["draft"]["security_tech"] == 1
+
+
+def test_create_conflicts_and_validation(client) -> None:
+    assert _create(client).status_code == 201
+    assert _create(client).status_code == 409  # 同锚点
+    assert _create(client, domain="other", anchor="h2").status_code == 400
+    assert client.post("/api/intel/items", json={
+        "intel_domain": "security_tech", "anchor_hotspot_id": "h3", "payload": {},
+    }).status_code == 400
+
+
+def test_confirm_reject_patch_state_machine(client) -> None:
+    item = _create(client).json()["item"]
+    cid = item["id"]
+
+    patched = client.patch(f"/api/intel/items/{cid}", json={"payload": {"summary": "修正"}})
+    assert patched.status_code == 200
+    assert patched.json()["item"]["payload"]["summary"] == "修正"
+
+    assert client.post(f"/api/intel/items/{cid}/confirm").json()["item"]["status"] == "confirmed"
+    assert client.post(f"/api/intel/items/{cid}/confirm").status_code == 409
+    assert client.patch(f"/api/intel/items/{cid}", json={"payload": {"summary": "x"}}).status_code == 409
+
+    other = _create(client, anchor="h4").json()["item"]
+    rejected = client.post(f"/api/intel/items/{other['id']}/reject", json={"reason": "误报"})
+    assert rejected.status_code == 200
+    assert rejected.json()["item"]["status"] == "rejected"
+    assert rejected.json()["item"]["reject_reason"] == "误报"
+
+
+def test_unknown_and_bad_params(client) -> None:
+    assert client.post("/api/intel/items/nope/confirm").status_code == 404
+    assert client.get("/api/intel/items?status=bogus").status_code == 400
+    assert client.get("/api/intel/items?intel_domain=bogus").status_code == 400

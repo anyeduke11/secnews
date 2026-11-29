@@ -1,12 +1,14 @@
 # DEV_LOG 全量索引
 
-> 共 292 条（主文件 31 条 + 归档 261 条）；最后更新 2026-11-28 18:35。
+> 共 294 条（主文件 30 条 + 归档 264 条）；最后更新 2026-11-29 09:38。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 31 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 299 个 = 解析条目 292 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 30 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 301 个 = 解析条目 294 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0428] | 2026-11-29 - | feat(v0.8.10): P2 情报链 — intel_items + intel_servic | backend:repository/intel_repo · backend:services/intel_servi | 1. 迁移 140 建 `intel_items` (id/anchor_hotspot_id UNIQUE/item_type/intel |
+| [DEV-0427] | 2026-11-28 - | feat(v0.8.10): P1 四域定标 + 引擎移交项 — intel_domain 三级归域 | `backend:services/intel_domain_service` · `backend:repositor | ①**迁移** —— `139_intel_domain.sql` 对 `hotspots` 加 `intel_domain` 列（默认 ` |
 | [DEV-0426] | 2026-11-28 - | feat(v0.8.10): P0-b B5 出站边界 GW-2/3/4 + B2.1 收拢 pi  | `backend:agent_engine` · `backend:api/agent_engine_gateway_a | ①**GW-2 脱敏令牌化** —— 新建 `outbound.py`：`load_rules()` 每次请求读 `backend/conf |
 | [DEV-0425] | 2026-11-28 - | feat(v0.8.10): P0-b B4 引擎接出站网关 GW-1 — agentDir 物料化 | `agent-engine` (TS 引擎) · `backend:agent_engine` · `backend:a | ①**agentDir 物料化** —— 读 pi SDK 1.7.0 源码实证 `createAgentSession({agentDir |
 | [DEV-0424] | 2026-11-28 - | fix(tooling): DEV_LOG 拆分脚本方向性 bug 修复 — 主文件保留最新/归档承 | 无仓库模块（工具层）；产出影响 `DEV_LOG.md` · `DEV_LOG_INDEX.md` · `docs/de | ①**方向定位** —— 读脚本源码定位两处方向反转：`plan_split()` 从 `entries` **尾部**（最旧端）向前累积字 |

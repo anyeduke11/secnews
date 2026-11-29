@@ -27,7 +27,8 @@ import { SentinelShell } from '../../shell/AppShell';
 import { usePipeReloadOnSse } from '../../shell/pipe';
 import { RailWithPipe, SignalPanelLazy } from './SentinelHomeAux';
 import { SignalPanelCompact } from '../v1/panels/SignalPanelCompact';
-import { FeedModeBar, FeedSearchBar } from './feed/FeedControls';
+import { IntelQueuePanel } from '../v1/panels/IntelQueuePanel';
+import { FeedModeBar, FeedDomainBar, FeedSearchBar } from './feed/FeedControls';
 import { FeedErrorPanel, FeedEmptyPanel, FeedSkeleton } from './feed/FeedStates';
 import { FeedMustRead } from './feed/FeedMustRead';
 import { FeedPicked, FeedDeep, FeedQueue, FeedRead } from './feed/FeedStream';
@@ -42,6 +43,8 @@ export function SentinelHomePage() {
   const [mode, setMode] = useState<ReadMode>('brief');
   const [channel, setChannel] = useState('all');
   const [timeRange, setTimeRange] = useState('24h');
+  // v0.8.10 P1: 归域筛选 ('' = 全部域); 与 channel 正交
+  const [intelDomain, setIntelDomain] = useState('');
 
   // 搜索框受控值 (即时反馈) 与实际下发给 hook 的防抖值
   const [keywordInput, setKeywordInput] = useState('');
@@ -55,8 +58,8 @@ export function SentinelHomePage() {
   const {
     items, total, categoryCounts, loading, loadingPage, error,
     hasMore, page, pageSize, totalPages, setPage, refresh, refetch,
-    latestIngestionCount, latestIngestionAt, interestDomains,
-  } = useHotspotData(channel, timeRange, keyword);
+    latestIngestionCount, latestIngestionAt, interestDomains, intelDomainCounts,
+  } = useHotspotData(channel, timeRange, keyword, undefined, intelDomain);
 
   // ── 收藏: 模块级单例 store, 乐观更新 + 失败回滚 ──
   const { count: favoriteCount, isFavorite, toggleFavorite } = useFavorites();
@@ -153,7 +156,7 @@ export function SentinelHomePage() {
 
   // 「今日收录」口径: 后端 time_range=24h 即"今日 00:00 起"; 换频道/放宽时间窗/搜索后
   // total 已不是当日语义, 改标「范围内 / 匹配」, 心跳条该格回退为 '…' 避免误导。
-  const isTodayScope = channel === 'all' && timeRange === '24h' && !keyword;
+  const isTodayScope = channel === 'all' && timeRange === '24h' && !keyword && !intelDomain;
   const scopeLabel = keyword ? '匹配' : isTodayScope ? '今日收录' : '范围内';
   const ingestedForHeader = isTodayScope ? total : null;
 
@@ -193,6 +196,14 @@ export function SentinelHomePage() {
         onChannelChange={setChannel}
         total={total}
         categoryCounts={categoryCounts}
+      />
+
+      {/* ===== v0.8.10 P1: 归域筛选条 ===== */}
+      <FeedDomainBar
+        intelDomain={intelDomain}
+        onIntelDomainChange={setIntelDomain}
+        intelDomainCounts={intelDomainCounts}
+        total={total}
       />
 
       {/* ===== 检索条: 全文搜索 + 时间窗 ===== */}
@@ -270,6 +281,8 @@ export function SentinelHomePage() {
         <aside className="rail">
           {/* R-15: 今日 Signal 摘要 (同一 signals 数据源, 无数据为空态) */}
           <SignalPanelCompact />
+          {/* v0.8.10 P2: 情报待确认 (与 intelDomain 筛选联动) */}
+          <IntelQueuePanel intelDomain={intelDomain} />
           <RailWithPipe quality={quality} />
         </aside>
       </div>

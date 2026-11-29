@@ -122,6 +122,13 @@ class HotspotRepository:
             datetime.fromisoformat(ingested_at_raw) if ingested_at_raw else None
         )
 
+        # v0.8.10 P1: intel_domain 列在部分窄 SELECT 中不出现 — 缺列时回退 other
+        intel_domain = (
+            row["intel_domain"]
+            if "intel_domain" in row.keys() and row["intel_domain"]
+            else "other"
+        )
+
         return HotspotItem(
             id=row["id"],
             title=row["title"],
@@ -129,6 +136,7 @@ class HotspotRepository:
             source=row["source"],
             url=HttpUrl(row["url"]),
             category=Category(row["category"]),
+            intel_domain=intel_domain,
             published_at=datetime.fromisoformat(row["published_at"]),
             score=row["score"],
             fetched_at=datetime.fromisoformat(row["fetched_at"]),
@@ -163,6 +171,7 @@ class HotspotRepository:
             (item.ingested_at or item.fetched_at).isoformat(),
             # v0.5: is_hidden 由 quality_flags 推导(μ工艺与迁移 064 一致)
             _derive_is_hidden(item.quality_flags),
+            item.intel_domain or "other",
         )
 
     @staticmethod
@@ -213,8 +222,8 @@ class HotspotRepository:
                 id, title, summary, source, url, category,
                 published_at, score, fetched_at, is_fallback,
                 quality_score, quality_flags, quality_checked_at, url_check_status,
-                ingested_at, is_hidden
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ingested_at, is_hidden, intel_domain
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 title            = excluded.title,
                 summary          = excluded.summary,
@@ -232,7 +241,11 @@ class HotspotRepository:
                 -- P2-7: 不再刷新 ingested_at — 保留首次入库时间,
                 -- 重采同 ID 条目不再"浮顶"并虚增"新增 X 条"计数。
                 -- v0.5: 最新 quality_flags 决定最新隐藏状态
-                is_hidden        = excluded.is_hidden
+                is_hidden        = excluded.is_hidden,
+                -- v0.8.10 P1: 重采命中新规则时刷新归域; 'other' 不覆盖已有定域
+                intel_domain     = CASE
+                    WHEN excluded.intel_domain = 'other' THEN hotspots.intel_domain
+                    ELSE excluded.intel_domain END
         """
 
         total_affected = 0
@@ -274,6 +287,7 @@ class HotspotRepository:
         limit: int = _DEFAULT_LIMIT,
         source: str | None = None,  # v1.9.1: 来源筛选 (头条/条目行来源可点击)
         exclude_category: str | None = None,  # DEV-0175: 工作台聚焦裁决, 排除单一分类 (前端默认排除 bid)
+        intel_domain: str | None = None,  # v0.8.10 P1: 资讯四域筛选
     ) -> tuple[list[HotspotItem], str | None]:
         """List hotspots with category / time / keyword / cursor
         / source filters.
@@ -321,6 +335,10 @@ class HotspotRepository:
             where_clauses.append("category != ?")
             params.append(exclude_category)
 
+        if intel_domain:
+            where_clauses.append("intel_domain = ?")
+            params.append(intel_domain)
+
         kw_sql, kw_params = self._keyword_condition(keyword)
         if kw_sql:
             where_clauses.append(kw_sql)
@@ -347,7 +365,8 @@ class HotspotRepository:
         sql = (
             "SELECT id, title, summary, source, url, category, "
             "published_at, score, fetched_at, is_fallback, quality_score, "
-            "quality_flags, quality_checked_at, url_check_status, ingested_at "
+            "quality_flags, quality_checked_at, url_check_status, ingested_at, "
+            "intel_domain "
             "FROM hotspots "
             f"WHERE {' AND '.join(where_clauses)} "
             "ORDER BY ingested_at DESC, rowid DESC "
@@ -435,7 +454,8 @@ class HotspotRepository:
         sql = (
             "SELECT id, title, summary, source, url, category, "
             "published_at, score, fetched_at, is_fallback, quality_score, "
-            "quality_flags, quality_checked_at, url_check_status, ingested_at "
+            "quality_flags, quality_checked_at, url_check_status, ingested_at, "
+            "intel_domain "
             "FROM hotspots "
             f"WHERE {' AND '.join(where_clauses)} "
             "ORDER BY ingested_at DESC, rowid DESC "
@@ -646,6 +666,7 @@ class HotspotRepository:
         category: str | None = None,
         keyword: str = "",
         exclude_category: str | None = None,
+        intel_domain: str | None = None,
     ) -> int:
         """Phase 42 修复: 统计时间窗口内的 **去重 url 数** (供 list 翻页 total)。
 
@@ -678,6 +699,9 @@ class HotspotRepository:
             else:
                 where_clauses.append("category = ?")
                 params.append(category)
+        if intel_domain:
+            where_clauses.append("intel_domain = ?")
+            params.append(intel_domain)
         kw_sql, kw_params = self._keyword_condition(keyword)
         if kw_sql:
             where_clauses.append(kw_sql)
@@ -970,6 +994,68 @@ class HotspotRepository:
             cat = str(row["cat"])
             counts[cat] = int(row["n"])
         return counts
+
+    def count_by_intel_domain(
+        self,
+        time_range: TimeRange | None = None,
+    ) -> dict[str, int]:
+        """v0.8.10 P1: ``{intel_domain_value: count}``, 5 个枚举值恒存在。
+
+        过滤口径与 :meth:`query` 一致 (可见 + URL 可用), 供四域 tab 计数。
+        """
+        conn = get_connection()
+        base_where = (
+            "(url_check_status IS NULL OR url_check_status NOT IN ('mismatch', 'unreachable')) "
+            "AND is_hidden = 0"
+        )
+        sql = "SELECT intel_domain AS dom, COUNT(*) AS n FROM hotspots"
+        params: tuple = ()
+        if time_range is not None:
+            start_iso = time_range.start_datetime().isoformat()
+            sql += f" WHERE ingested_at >= ? AND {base_where}"
+            params = (start_iso,)
+        else:
+            sql += f" WHERE {base_where}"
+        sql += " GROUP BY dom"
+        try:
+            rows = conn.execute(sql, params).fetchall() if params else conn.execute(sql).fetchall()
+        except Exception as e:
+            logger.error(
+                "count_by_intel_domain failed",
+                extra={"trace_id": "", "error": str(e)},
+            )
+            raise InternalException(f"count_by_intel_domain failed: {e}") from e
+
+        from backend.domain.enums import IntelDomain
+
+        counts: dict[str, int] = {d.value: 0 for d in IntelDomain}
+        for row in rows:
+            dom = str(row["dom"] or "other")
+            if dom in counts:
+                counts[dom] = int(row["n"])
+            else:
+                counts["other"] += int(row["n"])
+        return counts
+
+    def list_pending_intel_domain(self, limit: int = 50) -> list[dict]:
+        """v0.8.10 P1: 待 LLM 兜底的候选行 (仍为 other, 按录入时间倒序)。"""
+        conn = get_connection()
+        rows = conn.execute(
+            "SELECT id, source, title, summary FROM hotspots "
+            "WHERE intel_domain = 'other' AND is_hidden = 0 "
+            "ORDER BY ingested_at DESC LIMIT ?",
+            (max(1, limit),),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def update_intel_domain(self, hotspot_id: str, domain: str) -> bool:
+        """v0.8.10 P1: 回填单行归域; 返回值表示是否命中行。"""
+        conn = get_connection()
+        cur = conn.execute(
+            "UPDATE hotspots SET intel_domain = ? WHERE id = ?",
+            (domain, hotspot_id),
+        )
+        return cur.rowcount > 0
 
     def count_by_category_db(self) -> dict[str, int]:
         """Alias for :meth:`count_by_category` — direct DB count, no caching.

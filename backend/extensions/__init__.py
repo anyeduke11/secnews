@@ -97,6 +97,9 @@ EXTENSION_JOBS: dict[str, list[str]] = {
         "kl_pipeline_heartbeat",            # KL 管线心跳消费 (60s) — SECNEWS Phase 1
         "secnews_liveness_sweep",           # 书签存活三态批扫 (Sun 02:00 UTC) — S1-3
     ],
+    "agent_engine": [
+        "intel_extraction",                 # v0.8.10 P2 情报提取 (3600s, gate 关则不调度)
+    ],
 }
 
 # 反向派生: job→扩展. 替代 scheduler.py 中重复的 _JOB_EXT_MAP.

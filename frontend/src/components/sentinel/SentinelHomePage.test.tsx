@@ -272,6 +272,21 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     });
   });
 
+  it('归域筛选 (v0.8.10 P1) → 以 intel_domain 重新拉取, 与 category 正交', async () => {
+    render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+
+    // 默认「全部域」: 不下发 intel_domain 参数
+    expect(hotspotCalls(fetchMock)[0]).not.toContain('intel_domain=');
+
+    fireEvent.click(screen.getByRole('button', { name: /^漏洞/ }));
+    await waitFor(() => {
+      expect(hotspotCalls(fetchMock).some(c => c.includes('intel_domain=vulnerability'))).toBe(true);
+    });
+    // 正交性: 域筛选不改变 category 频道
+    expect(hotspotCalls(fetchMock).at(-1)).toContain('category=all');
+  });
+
   it('阅读模式四态切换 (data-mode 属性驱动版面密度)', async () => {
     const { container } = render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());

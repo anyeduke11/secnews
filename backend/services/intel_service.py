@@ -1,0 +1,469 @@
+"""v0.8.10 P2 情报服务 — 资讯 → 分型情报草案 → 人工确认。
+
+职责边界:
+  - 本模块**只编排**情报链 (取模板 / 组 prompt / 调引擎 / 轮询 / 校验 /
+    落库 / 状态迁移), 不自维护引擎连接池 (由 ``client_from_config`` 提供,
+    单测可注入 fake client)。
+  - **引擎不可用不产情报**: 任何异常 / 超时 / 非 JSON 一律返回 ``None``
+    (fail-open), 不抛错、不写半截数据。人工创建 / 修正路径不依赖引擎。
+  - **幂等**: ``anchor_hotspot_id`` UNIQUE, 已存在则跳过。
+  - **状态机**: draft → confirmed / rejected; payload 仅 draft 可修正。
+  - ``match_score`` 在 P4 画像前固定 0.0, ``match_reasons`` 记录原因。
+
+引擎契约 (B1, 见 ``backend/agent_engine/client.py``):
+  ``POST /v1/sessions/<id>/prompt`` 返回 202, 整轮结束才 resolve, 因此必须
+  轮询 ``GET /v1/sessions/<id>`` 至 ``status != running`` 再取 events。
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+import uuid
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from backend.domain.enums import IntelDomain, IntelItemCreatedBy, IntelItemStatus, IntelItemType
+from backend.exceptions import ConflictException, InvalidParamException, NotFoundException
+from backend.repository.intel_repo import IntelRepository
+
+logger = logging.getLogger(__name__)
+
+_SKILL_DIR = Path(__file__).resolve().parent.parent / "config" / "intel_skills"
+
+# 四类情报域 → item_type 同值; other 域不产情报
+_INTEL_DOMAINS = {
+    IntelDomain.VULNERABILITY.value,
+    IntelDomain.THREAT_INTEL.value,
+    IntelDomain.COMPLIANCE_REGULATORY.value,
+    IntelDomain.SECURITY_TECH.value,
+}
+
+_CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.IGNORECASE)
+_ATTACK_RE = re.compile(r"^T\d{4}(\.\d{3})?$")
+_IOC_TYPES = {"ip", "domain", "url", "hash", "email", "filename"}
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+_FALLBACK_TEMPLATE = (
+    "你是安全情报员。只依据给定资讯内容提炼结构化情报, 不臆造。"
+    "只输出一个 JSON 对象, 不要解释文字或 Markdown 围栏; "
+    "无法确认的字段用空数组或 unknown; 必须包含 summary 与 confidence (0~1)。"
+)
+
+
+# ---------------------------------------------------------------------------
+# Skill 模板
+# ---------------------------------------------------------------------------
+def load_skill_template(domain: str) -> str:
+    """读取分型 Skill 模板; 文件缺失或为空时回退内置最小模板 (fail-soft)。"""
+    try:
+        path = _SKILL_DIR / f"{domain}.md"
+        text = path.read_text(encoding="utf-8").strip()
+        if text:
+            return text
+    except OSError as e:
+        logger.warning("intel skill 模板缺失 %s: %s", domain, e)
+    return _FALLBACK_TEMPLATE
+
+
+# ---------------------------------------------------------------------------
+# 引擎调用 + 结果解析
+# ---------------------------------------------------------------------------
+def _build_prompt(template: str, hotspot: Mapping[str, Any]) -> str:
+    summary = str(hotspot.get("summary") or "").strip()
+    return (
+        f"{template}\n\n"
+        "## 待提炼资讯\n"
+        f"标题: {hotspot.get('title') or ''}\n"
+        f"来源: {hotspot.get('source') or ''}\n"
+        f"链接: {hotspot.get('url') or ''}\n"
+        f"摘要: {summary[:2000]}\n"
+    )
+
+
+def _collect_texts(obj: Any, out: list[str]) -> None:
+    """从引擎事件 payload 递归收集 assistant 文本候选 (词形容错)。"""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if key in ("text", "content") and isinstance(value, str) and value.strip():
+                out.append(value)
+            else:
+                _collect_texts(value, out)
+    elif isinstance(obj, list):
+        for item in obj:
+            _collect_texts(item, out)
+
+
+def _extract_json_object(text: str) -> dict[str, Any] | None:
+    """剥离 ```json 围栏后取首个平衡 ``{...}`` 并解析; 失败返回 None。"""
+    cleaned = re.sub(r"```(?:json)?", "", text)
+    start = cleaned.find("{")
+    if start < 0:
+        return None
+    depth = 0
+    in_str = False
+    escaped = False
+    for idx in range(start, len(cleaned)):
+        ch = cleaned[idx]
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                try:
+                    parsed = json.loads(cleaned[start : idx + 1])
+                except ValueError:
+                    return None
+                return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def _parse_events(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    texts: list[str] = []
+    for event in events:
+        if isinstance(event, dict):
+            _collect_texts(event.get("payload"), texts)
+    for candidate in reversed(texts):
+        parsed = _extract_json_object(candidate)
+        if parsed is not None:
+            return parsed
+    return None
+
+
+def extract_payload(
+    hotspot: Mapping[str, Any],
+    domain: str,
+    *,
+    client: Any | None = None,
+    poll_interval: float = 1.0,
+    max_polls: int = 60,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, Any] | None:
+    """调引擎提取分型 payload; 引擎不可用 / 超时 / 非 JSON 一律返回 None。"""
+    from backend.agent_engine.client import EngineClientError, client_from_config
+
+    owns_client = client is None
+    if client is None:
+        try:
+            client = client_from_config()
+        except Exception as e:  # 配置缺失不视为致命
+            logger.warning("intel 引擎客户端创建失败: %s", e)
+            return None
+    try:
+        created = client.create_session("intel")
+        session_id = created["id"]
+        client.send_prompt(session_id, _build_prompt(load_skill_template(domain), hotspot))
+        for _ in range(max_polls):
+            sleep(poll_interval)
+            session = client.get_session(session_id)
+            if session.get("status") != "running":
+                if session.get("status") == "error":
+                    logger.warning("intel 会话 %s 引擎报错, 本次不产情报", session_id)
+                    return None
+                return _parse_events(session.get("events") or [])
+        logger.warning("intel 会话 %s 轮询超时 (>%ss), 本次不产情报", session_id, poll_interval * max_polls)
+        return None
+    except EngineClientError as e:
+        logger.warning("intel 引擎调用失败 (%s), 本次不产情报", e)
+        return None
+    except Exception as e:  # 防御: 契约漂移 / 形状异常
+        logger.warning("intel 提取异常 (%s), 本次不产情报", e)
+        return None
+    finally:
+        if owns_client and client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+
+
+# ---------------------------------------------------------------------------
+# 实体校验
+# ---------------------------------------------------------------------------
+def _clean_list(value: Any, check: Callable[[Any], bool], label: str, reasons: list[str]) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    kept: list[str] = []
+    dropped = 0
+    for entry in value:
+        if isinstance(entry, str) and check(entry.strip()):
+            kept.append(entry.strip())
+        else:
+            dropped += 1
+    if dropped:
+        reasons.append(f"剔除非法规格 {label} {dropped} 项")
+    return kept
+
+
+def validate_entities(domain: str, payload: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """按分型剔除不合规实体; 返回 (清洗后 payload, 剔除理由列表)。"""
+    cleaned = dict(payload)
+    reasons: list[str] = []
+    if domain == IntelDomain.VULNERABILITY.value:
+        cleaned["cve_ids"] = _clean_list(
+            payload.get("cve_ids"), lambda s: bool(_CVE_RE.match(s)), "CVE", reasons
+        )
+    elif domain == IntelDomain.THREAT_INTEL.value:
+        cleaned["ttps"] = _clean_list(
+            payload.get("ttps"), lambda s: bool(_ATTACK_RE.match(s)), "ATT&CK", reasons
+        )
+        iocs = []
+        dropped = 0
+        for ioc in payload.get("iocs") or []:
+            if (
+                isinstance(ioc, dict)
+                and str(ioc.get("type", "")).lower() in _IOC_TYPES
+                and isinstance(ioc.get("value"), str)
+                and ioc["value"].strip()
+            ):
+                iocs.append({"type": str(ioc["type"]).lower(), "value": ioc["value"].strip()})
+            else:
+                dropped += 1
+        if dropped:
+            reasons.append(f"剔除非法规格 IOC {dropped} 项")
+        cleaned["iocs"] = iocs
+    elif domain == IntelDomain.COMPLIANCE_REGULATORY.value:
+        cleaned["effective_dates"] = _clean_list(
+            payload.get("effective_dates"), lambda s: bool(_DATE_RE.match(s)), "生效日期", reasons
+        )
+    return cleaned, reasons
+
+
+# ---------------------------------------------------------------------------
+# 行 ↔ dict
+# ---------------------------------------------------------------------------
+def _to_dict(row: Any) -> dict[str, Any]:
+    item = dict(row)
+    for key in ("hotspot_ids", "payload", "match_reasons"):
+        raw = item.get(key)
+        try:
+            item[key] = json.loads(raw) if raw else ({} if key == "payload" else [])
+        except ValueError:
+            item[key] = {} if key == "payload" else []
+    return item
+
+
+def _clamp_confidence(value: Any) -> float:
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return max(0.0, min(1.0, num))
+
+
+# ---------------------------------------------------------------------------
+# 写路径
+# ---------------------------------------------------------------------------
+def create_draft_from_hotspot(
+    hotspot: Mapping[str, Any],
+    *,
+    repo: IntelRepository | None = None,
+    client: Any | None = None,
+    poll_interval: float = 1.0,
+    max_polls: int = 60,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, Any] | None:
+    """从一条资讯提取情报草案; 非四域 / 已存在 / 提取失败均返回 None。"""
+    repo = repo or IntelRepository()
+    domain = str(hotspot.get("intel_domain") or "other")
+    if domain not in _INTEL_DOMAINS:
+        return None
+    anchor = str(hotspot.get("id") or "")
+    if not anchor or repo.exists_for_anchor(anchor):
+        return None
+
+    payload = extract_payload(
+        hotspot, domain, client=client, poll_interval=poll_interval, max_polls=max_polls, sleep=sleep
+    )
+    if not payload:
+        return None
+    cleaned, reasons = validate_entities(domain, payload)
+    reasons.append("画像未配置（P4 前无 match 依据）")
+    item_id = uuid.uuid4().hex
+    repo.insert(
+        {
+            "id": item_id,
+            "intel_domain": domain,
+            "item_type": domain,
+            "anchor_hotspot_id": anchor,
+            "hotspot_ids": [anchor],
+            "payload": cleaned,
+            "confidence": _clamp_confidence(cleaned.get("confidence")),
+            "match_score": 0.0,
+            "match_reasons": reasons,
+            "status": IntelItemStatus.DRAFT.value,
+            "created_by": IntelItemCreatedBy.AGENT.value,
+        }
+    )
+    row = repo.get(item_id)
+    return _to_dict(row) if row else None
+
+
+def create_manual(
+    *,
+    intel_domain: str,
+    anchor_hotspot_id: str,
+    payload: dict[str, Any],
+    item_type: str | None = None,
+    confidence: float | None = None,
+    repo: IntelRepository | None = None,
+) -> dict[str, Any]:
+    """人工创建情报草案 (created_by=human); 不依赖引擎。"""
+    repo = repo or IntelRepository()
+    domain = IntelDomain.from_str(intel_domain)
+    if domain.value not in _INTEL_DOMAINS:
+        raise InvalidParamException("other 域不能创建情报")
+    if not anchor_hotspot_id or not anchor_hotspot_id.strip():
+        raise InvalidParamException("anchor_hotspot_id 不能为空")
+    if not isinstance(payload, dict) or not payload:
+        raise InvalidParamException("payload 必须是非空 JSON 对象")
+    itype = IntelItemType.from_str(item_type) if item_type else IntelItemType(domain.value)
+    if repo.exists_for_anchor(anchor_hotspot_id.strip()):
+        raise ConflictException(f"锚点资讯 {anchor_hotspot_id} 已有情报")
+    cleaned, reasons = validate_entities(domain.value, payload)
+    reasons.append("人工创建（无匹配画像）")
+    item_id = uuid.uuid4().hex
+    repo.insert(
+        {
+            "id": item_id,
+            "intel_domain": domain.value,
+            "item_type": itype.value,
+            "anchor_hotspot_id": anchor_hotspot_id.strip(),
+            "hotspot_ids": [anchor_hotspot_id.strip()],
+            "payload": cleaned,
+            "confidence": _clamp_confidence(
+                confidence if confidence is not None else cleaned.get("confidence")
+            ),
+            "match_score": 0.0,
+            "match_reasons": reasons,
+            "status": IntelItemStatus.DRAFT.value,
+            "created_by": IntelItemCreatedBy.HUMAN.value,
+        }
+    )
+    row = repo.get(item_id)
+    if row is None:  # 理论不可达, fail loud
+        raise NotFoundException(f"创建后读取失败: {item_id}")
+    return _to_dict(row)
+
+
+def _require_draft(repo: IntelRepository, item_id: str) -> Any:
+    row = repo.get(item_id)
+    if row is None:
+        raise NotFoundException(f"情报 {item_id} 不存在")
+    if row["status"] != IntelItemStatus.DRAFT.value:
+        raise ConflictException(f"情报 {item_id} 当前状态 {row['status']} 不可变更")
+    return row
+
+
+def confirm(item_id: str, *, repo: IntelRepository | None = None) -> dict[str, Any]:
+    repo = repo or IntelRepository()
+    _require_draft(repo, item_id)
+    repo.update_status(item_id, IntelItemStatus.CONFIRMED.value)
+    row = repo.get(item_id)
+    if row is None:
+        raise NotFoundException(f"情报 {item_id} 不存在")
+    return _to_dict(row)
+
+
+def reject(
+    item_id: str,
+    reason: str | None = None,
+    *,
+    repo: IntelRepository | None = None,
+    interest: Any | None = None,
+) -> dict[str, Any]:
+    """驳回草案; 对锚点资讯记 interest dislike (负反馈, 失败仅 warning)。"""
+    repo = repo or IntelRepository()
+    row = _require_draft(repo, item_id)
+    repo.update_status(item_id, IntelItemStatus.REJECTED.value, (reason or "").strip() or None)
+    try:
+        from backend.services.interest_engine_service import InterestEngineService
+
+        engine = interest or InterestEngineService()
+        for hotspot_id in json.loads(row["hotspot_ids"] or "[]"):
+            engine.record_signal(hotspot_id, "dislike")
+    except Exception as e:
+        logger.warning("intel 驳回负反馈记录失败 (%s): %s", item_id, e)
+    updated = repo.get(item_id)
+    if updated is None:
+        raise NotFoundException(f"情报 {item_id} 不存在")
+    return _to_dict(updated)
+
+
+def update_payload(
+    item_id: str, payload: dict[str, Any], *, repo: IntelRepository | None = None
+) -> dict[str, Any]:
+    """修正草案 payload (仅 draft); 重新做实体校验。"""
+    repo = repo or IntelRepository()
+    row = _require_draft(repo, item_id)
+    if not isinstance(payload, dict) or not payload:
+        raise InvalidParamException("payload 必须是非空 JSON 对象")
+    cleaned, reasons = validate_entities(row["intel_domain"], payload)
+    reasons.append("人工修正（无匹配画像）")
+    repo.update_payload(
+        item_id,
+        cleaned,
+        confidence=_clamp_confidence(cleaned.get("confidence")),
+        match_reasons=reasons,
+    )
+    updated = repo.get(item_id)
+    if updated is None:
+        raise NotFoundException(f"情报 {item_id} 不存在")
+    return _to_dict(updated)
+
+
+def list_items(
+    *,
+    status: str | None = None,
+    intel_domain: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+    repo: IntelRepository | None = None,
+) -> dict[str, Any]:
+    """列表 + 计数; status/domain 幂等校验, 非法值抛 InvalidParamException。"""
+    repo = repo or IntelRepository()
+    if status is not None:
+        status = IntelItemStatus.from_str(status).value
+    if intel_domain is not None:
+        intel_domain = IntelDomain.from_str(intel_domain).value
+    limit = max(1, min(int(limit), 200))
+    offset = max(0, int(offset))
+    rows = repo.list_items(status=status, intel_domain=intel_domain, limit=limit, offset=offset)
+    counts: dict[str, dict[str, int]] = {}
+    for row in repo.count_by_status_domain():
+        counts.setdefault(row["status"], {})[row["intel_domain"]] = row["cnt"]
+    return {"items": [_to_dict(r) for r in rows], "counts": counts}
+
+
+def list_hotspot_candidates(
+    *, since_iso: str, limit: int = 10, repo: IntelRepository | None = None
+) -> list[dict[str, Any]]:
+    """近窗口内属于四域且尚无情报的资讯 (供提取 job 消费)。"""
+    repo = repo or IntelRepository()
+    return [dict(r) for r in repo.list_hotspot_candidates(since_iso, limit)]
+
+
+__all__ = [
+    "confirm",
+    "create_draft_from_hotspot",
+    "create_manual",
+    "extract_payload",
+    "list_hotspot_candidates",
+    "list_items",
+    "load_skill_template",
+    "reject",
+    "update_payload",
+    "validate_entities",
+]

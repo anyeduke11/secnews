@@ -82,6 +82,26 @@ describe("JSONL 持久化", () => {
   });
 });
 
+describe("工具事件别名", () => {
+  it("SDK 实名 tool_execution_* 映射为服务契约 tool_call/tool_result, 并保留原始名", async () => {
+    const { toSessionEvent } = await import("../src/types.js");
+
+    expect(toSessionEvent("tool_execution_start", { toolCallId: "c1", toolName: "read" })).toEqual({
+      type: "tool_call",
+      payload: { toolCallId: "c1", toolName: "read", rawType: "tool_execution_start" },
+    });
+    expect(toSessionEvent("tool_execution_update", { toolCallId: "c1", partialResult: "x" })).toEqual({
+      type: "tool_call_update",
+      payload: { toolCallId: "c1", partialResult: "x", rawType: "tool_execution_update" },
+    });
+    // 非对象 payload 也要能被承载, 不能静默丢事件
+    expect(toSessionEvent("tool_execution_end", "done")).toEqual({
+      type: "tool_result",
+      payload: { rawType: "tool_execution_end", data: "done" },
+    });
+  });
+});
+
 describe("未知事件类型", () => {
   it("保留原始事件名，type 记为 unknown", async () => {
     const { toSessionEvent } = await import("../src/types.js");

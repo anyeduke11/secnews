@@ -33,6 +33,7 @@ TRUSTED_LLM_HOSTS: frozenset[str] = frozenset({
     "api.minimax.chat",     # pool preset: minimax
     "api.siliconflow.cn",   # pool preset: siliconflow
     "api.hunyuan.cloud.tencent.com",  # pool preset: hunyuan
+    "apihub.agnes-ai.com",  # agnes (v0.8.10 P2: 常驻 provider, config/llm.yaml)
 })
 
 _ENV_EXTRA = "HOTSPOT_LLM_ALLOWED_HOSTS"

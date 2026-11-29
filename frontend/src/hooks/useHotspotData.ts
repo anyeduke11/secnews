@@ -36,6 +36,8 @@ interface UseHotspotDataReturn {
   latestIngestionAt: string | null;
   /** DEV-0176 T0.4: 本次排序加权所用的兴趣域 (来自响应 interest_domains; 空数组 = 无画像) */
   interestDomains: string[];
+  /** v0.8.10 P1: 当前时间窗下各归域条数 (5 枚举恒存在; 供首页域 chips 计数) */
+  intelDomainCounts: Record<string, number>;
 }
 
 /**
@@ -51,6 +53,7 @@ export function useHotspotData(
   timeRange: string,
   keyword: string,
   source?: string,  // v1.9.1: 来源精确筛选 (点击条目来源触发)
+  intelDomain?: string,  // v0.8.10 P1: 归域筛选 ('' / 'all' = 不筛)
 ): UseHotspotDataReturn {
   const [pageSize, _setPageSize] = useState<number>(100);
   const [page, _setPage] = useState<number>(1);
@@ -66,6 +69,8 @@ export function useHotspotData(
   const [latestIngestionAt, setLatestIngestionAt] = useState<string | null>(null);
   // DEV-0176 T0.4: 本次排序加权的兴趣域 (空数组 = 无画像)
   const [interestDomains, setInterestDomains] = useState<string[]>([]);
+  // v0.8.10 P1: 各归域条数 (响应 intel_domain_counts)
+  const [intelDomainCounts, setIntelDomainCounts] = useState<Record<string, number>>({});
   const abortRef = useRef<AbortController | null>(null);
 
   // 同步缓存到 ref, 让 fetchPage 闭包能拿到最新的 page-1 数据
@@ -114,6 +119,7 @@ export function useHotspotData(
             keyword: keyword || undefined,
             cursor: cursor || undefined,
             source: source || undefined,
+            intel_domain: intelDomain || undefined,
           },
           { signal: controller.signal },
         );
@@ -128,6 +134,7 @@ export function useHotspotData(
           setTotal(data.total || 0);
           setCategoryCounts(data.category_counts || {});
           setInterestDomains(data.interest_domains || []);
+          setIntelDomainCounts(data.intel_domain_counts || {});
           setLastUpdated(data.fetched_at);
           // Phase 39: 最新一轮 run_once() 的产出
           setLatestIngestionCount(data.latest_ingestion_count ?? 0);
@@ -141,7 +148,7 @@ export function useHotspotData(
         else setLoadingPage(false);
       }
     },
-    [category, timeRange, keyword, source, pageSize]
+    [category, timeRange, keyword, source, intelDomain, pageSize]
   );
 
   // P0.2: 同步 fetchPage 到 ref (每次渲染都更新, 无需 effect)
@@ -162,7 +169,7 @@ export function useHotspotData(
     _setPage(1);
     // P0.2: 显式触发第 1 页请求 (因为 page 可能没变, useEffect [page] 不会触发)
     fetchPageRef.current(1);
-  }, [category, timeRange, keyword, source, pageSize]);
+  }, [category, timeRange, keyword, source, intelDomain, pageSize]);
 
   // P0.2 修复: useEffect 依赖只保留 [page]
   // - 用 pageDataRef.current 读缓存 (不触发 effect)
@@ -231,5 +238,7 @@ export function useHotspotData(
     latestIngestionAt,
     // DEV-0176 T0.4
     interestDomains,
+    // v0.8.10 P1
+    intelDomainCounts,
   };
 }

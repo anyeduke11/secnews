@@ -85,6 +85,9 @@ def register_extensions(app: FastAPI) -> None:
     # v1.0 T15: Signal API (Intel 入口真实化, 复用 T05 v1_signals)
     from backend.api import v1_signals_api
     app.include_router(v1_signals_api.router, tags=["v1-signals"])
+    # v0.8.10 P2: 情报链 API (无条件 core — 引擎关闭时人工路径仍可用)
+    from backend.api import intel_api
+    app.include_router(intel_api.router, tags=["intel"])
     # MP-2 (DEV-0218): 事件类型实例化 — 候选 2 文件拆分 (≤150 行守卫)
     from backend.api import event_technique_api, event_types_api
     app.include_router(event_technique_api.router, tags=["event-technique"])

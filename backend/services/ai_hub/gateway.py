@@ -16,6 +16,7 @@ import asyncio
 import json
 import logging
 import time
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +40,9 @@ from .prompts import (
 from .usage import record_llm_call, record_llm_error
 
 log = logging.getLogger("hotspot.ai_hub")
+
+# 能真流式且兼容 OpenAI 工具协议的 provider 类型 (v0.8.10 P1 C5/C6 能力过滤)
+_STREAM_TOOL_TYPES = ("openai", "openai_compatible", "ollama")
 
 
 def _ai_key_source(provider_name: str) -> str:
@@ -83,6 +87,52 @@ def _format_status(status_code: str, *, error: str | None = None) -> str:
         {"status_code": status_code, "error": error or ""},
         ensure_ascii=False,
     )
+
+
+def _parse_stream_delta(provider_type: str, line: str) -> dict[str, Any] | None:
+    """解析一行流式响应 → ``{"content": str|None, "tool_calls": list|None}``。
+
+    非内容行 / 结束标记 / 坏 JSON → ``None``。openai 兼容 = SSE
+    (``choices[0].delta.content`` / ``delta.tool_calls`` 增量); ollama = NDJSON
+    (``message.content`` / ``message.tool_calls`` 整对象)。
+    tool_calls 原样透传, 不做形状改写 —— provider 增量语义由帧层保持。
+    """
+    if provider_type == "ollama":
+        if not line.strip():
+            return None
+        try:
+            data = json.loads(line)
+        except ValueError:
+            return None
+        msg = data.get("message") or {}
+        content = msg.get("content") or None
+        calls = msg.get("tool_calls") or None
+        if not content and not calls:
+            return None
+        return {"content": content, "tool_calls": calls}
+    if not line.startswith("data:"):
+        return None
+    body = line[5:].strip()
+    if not body or body == "[DONE]":
+        return None
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return None
+    choices = data.get("choices") or []
+    if not choices:
+        return None
+    delta = choices[0].get("delta") or {}
+    content = delta.get("content") or None
+    calls = delta.get("tool_calls") or None
+    if not content and not calls:
+        return None
+    return {"content": content, "tool_calls": calls}
+
+
+def _parse_stream_line(provider_type: str, line: str) -> str:
+    """纯文本增量视图 (兼容旧契约): 只看 content, 忽略 tool_calls。"""
+    return (_parse_stream_delta(provider_type, line) or {}).get("content") or ""
 
 
 class LLMService:
@@ -493,6 +543,8 @@ class LLMService:
         max_tokens: int | None = None,
         temperature: float | None = None,
         cancel_event: Any | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: Any | None = None,
     ) -> str:
         """v1.0 T10: 多消息 chat 接口 — 保留所有 role (含 tool)。
 
@@ -511,7 +563,16 @@ class LLMService:
             ``tool_call_id`` 字段也原样保留 (round-trip 可被引用);
           - provider 内部截断/合并消息是 provider 行为, 本接口不擅自做;
           - cache key 基于 messages 整体哈希 — 不同 tool_call_id 不同 cache。
+
+        工具声明 (v0.8.10 P1 C6):
+          - ``tools`` / ``tool_choice`` 需要结构化的 ``tool_calls`` 回执, 本轮
+            **非流式未实现** → 显式 ``ValueError`` (fail loud, 不静默丢弃);
+            工具回合请走 :meth:`chat_stream_events` (pi-ai 强制 stream=true)。
         """
+        if tools:
+            raise ValueError(
+                "chat(tools=...) 未实现非流式工具回执; 请用 chat_stream_events (pi-ai 契约)"
+            )
         # 取消信号优先检查 — F09: 取消不算 timeout
         if cancel_event is not None and _is_cancelled(cancel_event):
             return _format_status("cancelled", error="cancelled before call")
@@ -571,6 +632,262 @@ class LLMService:
                 )
                 continue
         return _format_status("error", error=last_error or "all providers failed")
+
+    async def chat_stream(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        task: str = "chat",
+        model: str | None = None,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        cancel_event: Any | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: Any | None = None,
+    ) -> AsyncIterator[str]:
+        """逐 token 流式 chat 的纯文本视图 — 只 yield 内容增量。
+
+        需要工具调用帧 (``tool_calls``) 时用 :meth:`chat_stream_events`;
+        本方法丢弃 tool_call 事件 (不静默错误: 调用方需自行选择正确方法)。
+        """
+        async for ev in self.chat_stream_events(
+            messages, task=task, model=model, max_tokens=max_tokens,
+            temperature=temperature, cancel_event=cancel_event,
+            tools=tools, tool_choice=tool_choice,
+        ):
+            if ev["type"] == "content":
+                yield ev["text"]
+
+    async def chat_stream_events(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        task: str = "chat",
+        model: str | None = None,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        cancel_event: Any | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: Any | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """逐增量流式 chat (v0.8.10 P1 C5/C6) — 事件流, 不 yield 帧。
+
+        事件形状 (两种):
+          - ``{"type": "content", "text": str}`` — 文本增量;
+          - ``{"type": "tool_call", "tool_call": {...}}`` — provider 原始
+            tool_calls 增量, 原样透传 (OpenAI 兼容: index/id/type/function;
+            ollama: 整对象, 无 id)。
+
+        与 :meth:`chat` 的契约差异 (调用方必须按此判定):
+          - **不读不写整轮 cache** — 流式无整轮产物, 缓存会吞掉增量;
+          - **provider 能力过滤**: ``tools`` 非空时只尝试能真流式且兼容
+            OpenAI 工具协议的 provider (openai / openai_compatible / ollama);
+            无可用项 → 显式 ``RuntimeError`` (不静默丢弃工具声明);
+          - ``tools`` 为空时: 真流式 provider 优先 (逐 token), 其后才回退
+            anthropic / pi「非流式整段 → 单 chunk」(语义同 :meth:`chat`);
+          - openai / openai_compatible → 真 SSE 流 (``stream: true``, 解析
+            ``data:`` 行的 ``choices[0].delta``); ollama → NDJSON 流;
+          - 失败语义: 首个事件前失败 → 内部按尝试顺序换下一家, 全失败后抛
+            原始异常 (调用方可在开流前 fail-closed 映射 504/503);
+            已 yield 过事件后失败 → 直接上抛 (流已开, 无法换 provider 或
+            改状态码, 调用方按传输层截断 fail loud)。
+        健康窗口 / 用量记账与 :meth:`chat` 同口径, 每次尝试记一条。
+        """
+        if cancel_event is not None and _is_cancelled(cancel_event):
+            raise RuntimeError("cancelled before call")
+        if not self.enabled:
+            raise RuntimeError("ai_hub disabled")
+        try:
+            messages_key = json.dumps(messages, ensure_ascii=False, sort_keys=True)
+        except (TypeError, ValueError):
+            messages_key = repr(messages)
+        if tools:
+            # cache 无整轮产物, 但记账需要区分工具回合 — 只记形状, 不记内容
+            messages_key = f"{messages_key}|tools={len(tools)}"
+
+        order = self._try_order(task)
+        if tools:
+            # 工具回合只走能真流式 + 兼容 OpenAI 工具协议的 provider;
+            # anthropic / pi 回退路径无法透传 tools, 静默降级会产出
+            # "看似成功但没有 tool_calls" 的假成功 —— 这里 fail loud。
+            order = [p for p in order if self._supports_stream_tools(p)]
+            if not order:
+                raise RuntimeError(
+                    "chat_stream_events(tools=...): 无可用流式工具 provider "
+                    "(需要 openai / openai_compatible / ollama 类型)"
+                )
+        else:
+            # 无工具时优先真流式 (逐 token), 再把非流式回退置于尾部
+            native = [p for p in order if self._supports_stream_tools(p)]
+            order = native + [p for p in order if p not in native]
+
+        last_exc: Exception | None = None
+        for provider_name in order:
+            if not self._provider_allowed(provider_name):
+                log.warning("provider %s skipped (breaker open), trying next", provider_name)
+                continue
+            if cancel_event is not None and _is_cancelled(cancel_event):
+                raise RuntimeError("cancelled mid-fallback")
+            cfg = self._config.providers[provider_name]
+            resolved_model = model or self._resolve_model(provider_name, task)
+            t0 = time.monotonic()
+            parts: list[str] = []
+            started = False
+            try:
+                async for delta in self._iter_provider_chat_stream(
+                    cfg, resolved_model, messages,
+                    max_tokens=max_tokens, temperature=temperature,
+                    provider_name=provider_name, tools=tools, tool_choice=tool_choice,
+                ):
+                    started = True
+                    if delta.get("content"):
+                        parts.append(delta["content"])
+                        yield {"type": "content", "text": delta["content"]}
+                    for call in delta.get("tool_calls") or []:
+                        yield {"type": "tool_call", "tool_call": call}
+            except Exception as e:
+                last_exc = e
+                log.warning("Provider %s chat_stream failed: %s", provider_name, e)
+                record_llm_error("chat_stream", provider_name, str(e))
+                record_llm_call(
+                    provider=provider_name, model=resolved_model, task=task or "chat",
+                    prompt=messages_key, ok=False, error=str(e),
+                    latency_ms=(time.monotonic() - t0) * 1000,
+                    scene="chat",
+                    config_source=self._config_source_for(task, provider_name),
+                    key_source=_ai_key_source(provider_name),
+                )
+                if started:
+                    raise
+                continue
+            record_llm_call(
+                provider=provider_name, model=resolved_model, task=task or "chat",
+                prompt=messages_key, response="".join(parts), ok=True,
+                latency_ms=(time.monotonic() - t0) * 1000,
+                scene="chat",
+                config_source=self._config_source_for(task, provider_name),
+                key_source=_ai_key_source(provider_name),
+            )
+            return
+        raise last_exc or RuntimeError("all providers failed")
+
+    def _supports_stream_tools(self, provider_name: str) -> bool:
+        """该 provider 是否支持真流式 + OpenAI 工具协议 (P1 C5/C6)。
+
+        anthropic / pi 只能走「非流式整段 → 单 chunk」回退, 且工具协议不同 —
+        带 tools 的回合不得路由到它们 (否则会静默丢弃 tool_calls)。
+        """
+        cfg = self._config.providers.get(provider_name) if self._config else None
+        return cfg is not None and cfg.type in _STREAM_TOOL_TYPES
+
+    async def _iter_provider_chat_stream(
+        self,
+        cfg: ProviderConfig,
+        model: str,
+        messages: list[dict[str, Any]],
+        *,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        provider_name: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: Any | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """provider 级流式迭代: 能真流式的走 HTTP 增量, 其余回退单 chunk。
+
+        回退路径 (anthropic / pi) 不支持 OpenAI 工具协议 —— 带 ``tools`` 调用
+        会显式 ``RuntimeError`` (fail loud), 不静默丢弃工具声明。
+        """
+        if cfg.type in _STREAM_TOOL_TYPES:
+            async for delta in self._iter_http_chat_stream(
+                cfg, model, messages,
+                max_tokens=max_tokens, temperature=temperature,
+                provider_name=provider_name, tools=tools, tool_choice=tool_choice,
+            ):
+                yield delta
+            return
+        if tools:
+            raise RuntimeError(
+                f"provider type={cfg.type!r} 不支持流式工具调用 (需要 "
+                "openai / openai_compatible / ollama); 拒绝静默丢弃 tools"
+            )
+        text = await self._call_provider_chat(
+            cfg, model, messages,
+            max_tokens=max_tokens, temperature=temperature,
+            provider_name=provider_name,
+        )
+        if text:
+            yield {"content": text, "tool_calls": None}
+
+    async def _iter_http_chat_stream(
+        self,
+        cfg: ProviderConfig,
+        model: str,
+        messages: list[dict[str, Any]],
+        *,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        provider_name: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: Any | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """OpenAI 兼容 SSE / Ollama NDJSON 增量解析 (无 cache, messages 原样)。"""
+        from backend.utils.concurrency import get_semaphore
+
+        api_key = self._get_api_key(cfg.api_key_env, provider_name)
+        headers = {"Content-Type": "application/json"}
+        if cfg.type == "ollama":
+            base_url = cfg.base_url or "http://127.0.0.1:11434"
+            url = f"{base_url.rstrip('/')}/api/chat"
+            payload: dict = {
+                "model": model, "messages": messages, "stream": True,
+                "options": {
+                    "temperature": temperature if temperature is not None else 0.0,
+                    "num_predict": max_tokens if max_tokens else 500,
+                },
+            }
+            if tools:
+                payload["tools"] = tools
+                if tool_choice is not None:
+                    payload["tool_choice"] = tool_choice
+        else:
+            base_url = cfg.base_url or "https://api.openai.com/v1"
+            check_credential_egress(base_url)
+            url = f"{base_url.rstrip('/')}/chat/completions"
+            payload = {
+                "model": model, "messages": messages, "stream": True,
+                "temperature": temperature if temperature is not None else 0.0,
+            }
+            if max_tokens:
+                payload["max_tokens"] = max_tokens
+            if tools:
+                payload["tools"] = tools
+                if tool_choice is not None:
+                    payload["tool_choice"] = tool_choice
+            if cfg.extra_request_body:
+                payload.update(cfg.extra_request_body)
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        # provider 级并发背压与 _call_provider 同口径 (饱和 ≠ 失败, 不计健康窗口)
+        try:
+            mc = int(getattr(cfg, "max_concurrent", 0) or 0)
+        except (TypeError, ValueError):
+            mc = 0
+        sem = get_semaphore(f"llm:{provider_name or cfg.type}", size=mc if mc >= 1 else None)
+        try:
+            async with sem:
+                async with httpx.AsyncClient(timeout=cfg.timeout_seconds) as client:
+                    async with client.stream("POST", url, json=payload, headers=headers) as resp:
+                        resp.raise_for_status()
+                        async for line in resp.aiter_lines():
+                            delta = _parse_stream_delta(cfg.type, line)
+                            if delta:
+                                yield delta
+        except Exception:
+            if provider_name:
+                self._record_result(provider_name, False)
+            raise
+        if provider_name:
+            self._record_result(provider_name, True)
 
     # ── Provider 调用 ─────────────────────────────────────────────
 

@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from backend.cache import detail_cache, list_cache, static_cache
-from backend.domain.enums import Category, TimeRange
+from backend.domain.enums import Category, IntelDomain, TimeRange
 from backend.domain.models import HotspotItem
 from backend.exceptions import InvalidParamException, NotFoundException
 from backend.logging_config import logger
@@ -274,6 +274,7 @@ class HotspotService:
         boost_practice_domains: list[str] | None = None,  # DEV-0176 T0.4: 兴趣域加权 (降权不删)
         practice_multiplier: dict[str, float] | None = None,  # DEV-0182: 兴趣引擎连续乘子 (优先于 boost)
         content_preferences: dict | None = None,  # DEV-0315: 内容偏好 (类目/来源) 第二轴因子
+        intel_domain: str | None = None,  # v0.8.10 P1: 资讯四域筛选
     ) -> dict:
         """列表查询。
 
@@ -295,6 +296,8 @@ class HotspotService:
         _validate_category(category)
         tr = _validate_time_range(time_range)
         limit = min(max(1, limit), self.MAX_LIMIT)
+        # v0.8.10 P1: 四域筛选白名单校验 (非法值 → InvalidParamException)
+        dom_value = IntelDomain.from_str(intel_domain).value if intel_domain else None
 
         # balanced 模式: 只在 cursor=None (首页) 且 category=="all" 时启用
         # 翻页 (cursor 有值) 时回退到原行为, 避免分类均衡的 cursor 实现复杂度
@@ -303,6 +306,7 @@ class HotspotService:
             and not keyword
             and not source
             and category == "all"
+            and not dom_value
         )
 
         mult_key = (
@@ -317,6 +321,7 @@ class HotspotService:
             f":{','.join(sorted(boost_practice_domains)) if boost_practice_domains else ''}"
             f":{mult_key}"
             f":{pref_key}"
+            f":{dom_value or ''}"
             f":{'bal' if balanced else 'raw'}"
         )
         if cache_key in list_cache:
@@ -347,6 +352,7 @@ class HotspotService:
                 limit=limit,
                 source=source,
                 exclude_category=exclude_category,
+                intel_domain=dom_value,
             )
 
         # Phase 9 修复:同 url 多条 → 保留 winner
@@ -382,7 +388,8 @@ class HotspotService:
         # 导致 "X / 841" 而 X 远小于 841, 分页器提前显示 "已是最后一页"
         cat_for_count = None if category == "all" else category
         true_total = _hrepo.count_unique_urls_in_range(
-            tr, category=cat_for_count, keyword=keyword, exclude_category=exclude_category
+            tr, category=cat_for_count, keyword=keyword, exclude_category=exclude_category,
+            intel_domain=dom_value,
         )
 
         # Phase 39: 最近一次采集的产出
@@ -399,6 +406,8 @@ class HotspotService:
             "time_range": tr.value,
             "keyword": keyword,
             "category_counts": cat_counts,  # 本周 (D7) — 与 Grid time_range 解耦
+            # v0.8.10 P1: 四域 tab 计数 (同一 time_range 口径)
+            "intel_domain_counts": self.count_by_intel_domain(tr),
             # DEV-0176 T0.4: 本次加权所用的兴趣域 (前端徽标高亮用)
             "interest_domains": sorted(boost_set),
             "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -627,6 +636,16 @@ class HotspotService:
         if cache_key in static_cache:
             return static_cache[cache_key]
         result = _hrepo.count_by_category(time_range=time_range)
+        static_cache[cache_key] = result
+        return result
+
+    # ------------------------------------------------------------------
+    def count_by_intel_domain(self, time_range: TimeRange = TimeRange.D7) -> dict[str, int]:
+        """v0.8.10 P1: 四域计数 (随 time_range 口径, static_cache)。"""
+        cache_key = f"hotspots:count_by_intel_domain:{time_range.value}"
+        if cache_key in static_cache:
+            return static_cache[cache_key]
+        result = _hrepo.count_by_intel_domain(time_range=time_range)
         static_cache[cache_key] = result
         return result
 

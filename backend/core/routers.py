@@ -69,6 +69,7 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "observability_audit_api",
     "legacy_migrate_api", "legacy_items_migrate_api", "legacy_migrate_v1_api",
     "v1_signals_api",
+    "intel_api",  # v0.8.10 P2: 情报链 (无条件注册, 引擎关闭时人工路径可用)
     "event_technique_api", "event_types_api",
     "cubox_import_api", "auto_intake_api",
     # v0.8.10 P0-a: agents_api (pi/agent_bridge 执行层可用性面板) 随 dsh 退役

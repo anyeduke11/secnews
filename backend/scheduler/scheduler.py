@@ -418,6 +418,23 @@ class HotspotScheduler:
             name="attention event aggregation (every 1800s)",
             replace_existing=True,
         )
+        # v0.8.10 P1: 四域归域兜底回填 (每 6h, 50 条/批, LLM fail-open)
+        self.scheduler.add_job(
+            jobs.intel_domain_backfill_job,
+            trigger=IntervalTrigger(hours=6, start_date=_now_utc),
+            id="intel_domain_backfill",
+            name="intel domain backfill (every 6h)",
+            replace_existing=True,
+        )
+        # v0.8.10 P2: 情报提取 (每 1h; agent_engine gate 关闭时不调度)
+        if _is_job_enabled("intel_extraction"):
+            self.scheduler.add_job(
+                jobs.intel_extraction_job,
+                trigger=IntervalTrigger(hours=1, start_date=_now_utc),
+                id="intel_extraction",
+                name="intel extraction (every 1h)",
+                replace_existing=True,
+            )
 
     def _register_security_jobs(self, _now_utc: datetime) -> None:
         """安全图谱域: MITRE 同步 + CVE 同步 + security↔knowledge 实体统一。"""

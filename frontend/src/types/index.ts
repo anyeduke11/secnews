@@ -26,6 +26,8 @@ export interface HotspotItem {
   url_check_status?: 'verified' | 'mismatch' | 'pending' | string;
   // DEV-0176 T0.4: 实践域即时打标 (Workbench Focus P0; 非安全内容为 null)
   practice_domain?: string | null;
+  // v0.8.10 P1: 资讯归域轴 (compliance_regulatory / security_tech / vulnerability / threat_intel / other)
+  intel_domain?: string;
 }
 
 /** DEV-0176/0181: 实践域中文标签 — 与 backend/services/auto_classifier.py PRACTICE_DOMAIN_LABELS 同源 */
@@ -82,6 +84,8 @@ export interface HotspotResponse {
   latest_ingestion_at?: string | null;
   // DEV-0176 T0.4: 本次排序加权所用的兴趣域 (空数组 = 无画像)
   interest_domains?: string[];
+  // v0.8.10 P1: 当前时间窗下各归域的条数 (5 枚举恒存在, 供首页域 chips 计数)
+  intel_domain_counts?: Record<string, number>;
 }
 
 export interface HealthResponse {

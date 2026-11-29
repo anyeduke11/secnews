@@ -31,6 +31,19 @@ export const CHANNEL_DEFS: { id: string; label: string; color: string }[] = [
 ];
 
 /**
+ * v0.8.10 P1: 资讯归域 chips (intel_domain 轴, 与 category 频道正交 — D2=a 裁决)。
+ * 权威枚举见 backend/domain/enums.py::IntelDomain; 这里只给展示标签,
+ * `other` 是未定域兜底桶, 不作为筛选入口展示。
+ */
+export const INTEL_DOMAIN_DEFS: { id: string; label: string; hint: string; color: string }[] = [
+  { id: 'all', label: '不限域', hint: '不按归域轴筛选', color: 'var(--sn-mint)' },
+  { id: 'compliance_regulatory', label: '合规监管', hint: '等保 / 关基 / 数安法 / 监管动态', color: 'var(--sn-cat-fin)' },
+  { id: 'security_tech', label: '安全技术', hint: '攻防技术 / 工程实践 / 安全产品', color: 'var(--sn-cat-sec)' },
+  { id: 'vulnerability', label: '漏洞', hint: 'CVE / CNVD / 补丁与在野利用', color: 'var(--sn-amber)' },
+  { id: 'threat_intel', label: '威胁情报', hint: 'APT / 勒索 / 攻击者与 IOC', color: 'var(--sn-red)' },
+];
+
+/**
  * 时间窗 chips —— 权威枚举见 backend/domain/enums.py::TimeRange (仅这 4 个值)。
  * `1d` 不在枚举内 (会 400), 因此这里刻意只用 `24h`。
  * `7d` 的语义是「本周周一 00:00 起」而非滚动 7 天, 文案与 title 如实反映。

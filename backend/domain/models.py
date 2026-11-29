@@ -23,7 +23,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
-from backend.domain.enums import Category, CollectorStatus
+from backend.domain.enums import (
+    Category,
+    CollectorStatus,
+    IntelDomain,
+    IntelItemCreatedBy,
+    IntelItemStatus,
+    IntelItemType,
+)
 
 
 def _require_tz_aware(v: datetime) -> datetime:
@@ -48,6 +55,9 @@ class HotspotItem(BaseModel):
     source: str = Field(..., min_length=1, max_length=50)
     url: HttpUrl
     category: Category
+    # v0.8.10 P1: 资讯四域 (IntelDomain 值), 与 category 正交;
+    # 采集时按三级规则定域, 未定域为 "other" (回填 job 兜底)。
+    intel_domain: str = "other"
 
     # Timestamps (must be tz-aware UTC; see module docstring)
     published_at: datetime
@@ -131,4 +141,34 @@ class CollectionRun(BaseModel):
     error_msg: str | None = None
 
 
-__all__ = ["CollectionRun", "HotspotItem", "TrendPoint"]
+# ---------------------------------------------------------------------------
+# IntelItem — v0.8.10 P2 情报草案 (intel_items 表投影)。
+# ---------------------------------------------------------------------------
+class IntelItem(BaseModel):
+    """一条分型情报草案。
+
+    ``payload`` 为分型 Skill 模板定义的结构化字段 (dict); ``hotspot_ids``
+    为证据锚点集合 (P2 恒等于 ``[anchor_hotspot_id]``, 聚合留后续阶段)。
+    ``match_score`` 在 P4 画像前固定 0.0, ``match_reasons`` 记录原因。
+    """
+
+    model_config = ConfigDict(use_enum_values=False)
+
+    id: str
+    intel_domain: IntelDomain
+    item_type: IntelItemType
+    anchor_hotspot_id: str
+    hotspot_ids: list[str] = Field(default_factory=list)
+    signal_ref: str | None = None
+    payload: dict[str, object] = Field(default_factory=dict)
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    match_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    match_reasons: list[str] = Field(default_factory=list)
+    status: IntelItemStatus = IntelItemStatus.DRAFT
+    created_by: IntelItemCreatedBy = IntelItemCreatedBy.AGENT
+    reject_reason: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+__all__ = ["CollectionRun", "HotspotItem", "IntelItem", "TrendPoint"]

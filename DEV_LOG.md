@@ -1,9 +1,71 @@
 
 
-> **本文件只保留最近 31 条 DEV 记录（上限 50 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0396_DEV-0395.md`](docs/devlog/archive-DEV-0396_DEV-0395.md)。
+> **本文件只保留最近 30 条 DEV 记录（上限 50 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0399_DEV-0397.md`](docs/devlog/archive-DEV-0399_DEV-0397.md)。
 > 条目数超过 50 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0429] chore(v0.8.10): agnes 转常驻 provider — egress 白名单登记 + llm.yaml 去临时标注
+
+- **时间**: 2026-11-29
+- **类型**: 配置收口 (v0.8.10 P2 后续; owner 裁决「转常驻 provider」)
+- **关联模块**: backend:services/ai_hub/egress · config/llm.yaml
+- **关联文件**: `backend/services/ai_hub/egress.py` / `config/llm.yaml` / `backend/tests/test_llm_egress_guard.py` / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` / `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` / `PROGRESS.md`
+- **问题描述**: P2 G1 演练期 agnes 以 env `HOTSPOT_LLM_ALLOWED_HOSTS=apihub.agnes-ai.com` 临时放行（未登记代码常量），且注释标注「临时 provider」。owner 裁决转常驻后，若继续依赖 env 放行，任何未带该 env 的启动方式（含生产/定时任务/他人复跑）都会因出站门禁 fail-closed 断链。
+- **实现思路**: ① `egress.py` `TRUSTED_LLM_HOSTS` 登记 `apihub.agnes-ai.com`（代码侧常量，符合「白名单不读被保护配置」契约）；② `config/llm.yaml` 注释与 `fallback_order` 注释去「临时」措辞，位置保持第 2 位（pi 后、ollama 前）；③ 未改 `gateway._try_order` / `service._resolve_provider`（ai_hub 红线）；④ 单测 `test_real_provider_hosts_pass` 增 agnes base_url 用例，固化「yaml 带凭据 provider 必须过门禁」不变量。
+- **测试验证**:
+  - `pytest backend/tests/test_llm_egress_guard.py backend/tests/test_llm_pool.py -q` → 25 passed。
+  - 真实链路（无 env 放行，`env -u HOTSPOT_LLM_ALLOWED_HOSTS`）: `check_credential_egress("https://apihub.agnes-ai.com/v1")` 通过；`_call_provider(agnes, agnes-3.0-flash, "只回复两个字：可用")` 返回 `'可用'`，1.4s。
+  - 架构数字：无新增 router/service/job，`generate_meta` 计数不变。
+- **潜在风险**:
+  1. `agnes-3.0-flash` 生命周随平台目录变动（前身 `agnes-2.0-flash` 已下架返 500），需在模型下架时复核 `llm.yaml` agnes 段；无自动探测。
+  2. agnes 仅文本档（无 image），`task_overrides` 中 image 任务仍走 sensenova，不受本次改动影响。
+  3. 常驻不等于必用：`fallback_order` 中 pi 仍为首选，agnes 第 2 位仅在 pi 失败/不可用时承接。
+
+## [DEV-0428] feat(v0.8.10): P2 情报链 — intel_items + intel_service + 分型技能模板 + 确认卡 UI (G1 第二轮成立: Agnes 通道四域确认)
+
+- **时间**: 2026-11-29
+- **类型**: 主干功能交付 (v0.8.10 P2; D5=a 试点开启 agent_engine)
+- **关联模块**: backend:repository/intel_repo · backend:services/intel_service · backend:api/intel_api · backend:domain(enums/models) · backend:scheduler · frontend:v1/panels · frontend:sentinel
+- **关联文件**:
+  - 新建: `backend/repository/migrations/140_intel_items.sql` / `backend/repository/intel_repo.py` / `backend/services/intel_service.py` / `backend/api/intel_api.py` / `backend/config/intel_skills/{vulnerability,threat_intel,compliance_regulatory,security_tech}.md` / `frontend/src/api/intel.ts` / `frontend/src/components/v1/panels/IntelQueuePanel.tsx` / `backend/tests/test_intel_service.py` / `backend/tests/test_intel_api.py`
+  - 修改: `backend/domain/{enums,models}.py` / `backend/scheduler/{scheduler.py,jobs/{__init__,maintenance}.py}` / `backend/api/_registry_extensions.py` / `backend/core/routers.py` / `backend/extensions/__init__.py` / `frontend/src/components/sentinel/SentinelHomePage.tsx` / `scripts/retention.json` / `backend/tests/test_feature_gates.py` / `docs/ARCHITECTURE.md`
+- **问题描述**: PRD §R-3 要求四类资讯物化为情报对象 (结构化草案 + 人工确认回执), P1 只交付域轴、无情报实体。本批建表/服务/API/确认卡, 并按 D5=a 试点开启引擎做一次真实 LLM 演练以验证 G1。
+- **实现思路**:
+  1. 迁移 140 建 `intel_items` (id/anchor_hotspot_id UNIQUE/item_type/intel_domain/payload/confidence/status/created_by/reject_reason + 2 索引)。
+  2. 枚举补 `IntelItemType/IntelItemStatus/IntelItemCreatedBy`; `IntelItem` 模型。
+  3. `intel_repo` 提供 get/exists_for_anchor/list/count/候选查询/insert/update_status/update_payload, 写方法自 commit。
+  4. `intel_service`: 技能模板加载 → prompt → 引擎会话轮询 (`max_polls`) → JSON 提取 → 分域实体校验 (非法 CVE/TTP/IOC 剔除并记 reasons) → 建草案 (幂等: 同锚点已存在返回既有) / 人工创建 / confirm / reject (联动 `InterestEngineService.record_signal("dislike")`, 异常仅 warning) / update_payload (仅 draft)。
+  5. API `/api/intel` 5 端点 (list/create/confirm/reject/patch), 全部 `asyncio.to_thread`。
+  6. 调度 `intel_extraction_job` (1h, 近 2h 四域未锚定候选 ≤10 条/批, 单条 ≤45s, gate `agent_engine` 关闭即返回, 引擎不可用返回 None 不造伪成功)。
+  7. 前端 `IntelQueuePanel` 挂资讯右栏 (rail-mod 折叠 + 抽屉, 不挤压主 feed), 支持确认/驳回理由; `intel_api` 无条件注册 (core 白名单), 引擎 gate 只管 job/会话。
+  8. G1 试点: dev DB 自动应用 139/140 + `backfill_intel_domain.py --apply --no-llm` (source 256 / keyword 190 / unresolved 554); 引擎 3211 health ok; 后端 `agent_engine:true`; 四域各取最近 1 条候选调真实引擎 → 四会话均 `status=error`, events `503 ... "message":"All connection attempts failed"`; 后端日志真因 = `Provider sensenova chat_stream failed: Client error '429 Too Many Requests'` (qwen/openai 无 key, breaker open), 60s 冷却后单条 probe 仍失败 → 按 fail loud 判 **G1 无法判定 (缺口: 唯一 provider 配额 429, 无备用凭据)**; 已停引擎与后端、清理 /tmp 临时 token 与脚本, `intel_items` 保持 0 行 (无半截假情报)。**（第一轮结论；第二轮结果见下方「G1 第二轮复核（2026-11-29）」bullet：G1 = 成立。）**
+- **核心变更**: 迁移文件 137 (001-140, 缺 066-069 历史空洞) / routers 87→88 (intel_api) / services 139→140 (intel_service) / jobs 49→50 (intel_extraction, 属 agent_engine 扩展) / collectors 19 / gates 10 / core_routers 67 不变; `retention.json` 登记 `intel_items` (证据层 keep, 不自动删)。
+- **测试验证**:
+  - 新增 `test_intel_service.py` 10 例 + `test_intel_api.py` 4 例 (FakeClient/临时 DB): 成功建草案+剔除非法 CVE+幂等 / 超时无行 / error 与非 JSON 无行 / other 域不调引擎 / validate_entities 剔除非法 TTP/IOC / 人工 confirm 与二次 409 / reject dislike 注入与异常容错 / patch 仅 draft + 空 payload 400 + 确认后 409 / 404 与非法入参 400 / 候选过滤 → 合计 15 passed。
+  - `test_feature_gates.py` add_job 49→50 断言通过 (56 例)。
+  - 前端: `IntelQueuePanel.test.tsx` 5/5; 全量 vitest 685 passed / 0 failed; `tsc --noEmit` 干净; `vite build` exit 0。
+  - 门禁: `ruff check` clean; `generate_meta.py --fix` 后 `--check` 7/7 文档一致 (jobs 50 / collectors 19 / routers 88 / services 140 / core_routers 67); `harness_analyze.py --check` exit 0。
+  - **全量 backend pytest: 4779 passed / 5 skipped / 0 failed (572.52s)**。首轮 4778 passed + 1 failed = `test_db_diet::test_retention_json_covers_all_physical_tables` 报 `intel_items` 未登记 retention.json; 补登后该文件 11 passed, 再全量复跑通过。
+- **G1 第二轮复核（2026-11-29）**: 首轮「无法判定」（sensenova 429）后，owner 提供 Agnes 通道并把额度升到 Agent Plan。执行：① `agnes-2.0-flash` 已下架（`/v1/models` 不再列出，实测 500 `get_channel_failed`），改用 `agnes-3.0-flash`；② `config/llm.yaml` 新增 `agnes` provider（`https://apihub.agnes-ai.com/v1`）并置于 `fallback_order` 第 2 位；③ 出网走 env `HOTSPOT_LLM_ALLOWED_HOSTS=apihub.agnes-ai.com` 放行，**未改** `egress.py` 白名单常量（**2026-11-29 后续转常驻，见 DEV-0429**）；④ 引擎 3211 + 后端 8000（`HOTSPOT_DISABLE_SCHEDULER=1` / `agent_engine:true`）重启，网关 SSE 冒烟通过。四域各 1 条 draft 生成（4.2~14.2s，confidence 0.45~0.85），owner 确认 4 条 → `intel_items` 四域各 1 条 `confirmed`：`6476b1d8` compliance_regulatory / `c37b79ce` security_tech / `01866e1c` vulnerability / `4bc978f0` threat_intel。首轮按 `intel_domain` 标签取到的 4 条无关资讯（特斯拉收购机床商 / 24KB OS 博客 / 鸿蒙系统升级 / 手游上架）已 `reject` 并留理由。**G1 = 成立**。**新暴露缺陷（未修）**: `intel_domain` 分类器误标率高，第二轮 4 条锚点中 3 条需显式域覆盖才落正确域，需单独立项。
+- **G1 第三轮复跑（2026-11-29 同日）**: 同 Agnes 通道重启引擎 3211 + 后端 8000，网关 SSE 冒烟 200；按语义选锚（GB/T 45577—2025 / Miasma 投毒仓库 / Linux NFS 高危漏洞 / Kimsuky aNotepad C2）四域各 1 条 draft（conf 0.9/0.9/0.6/0.7），owner 确认 → `ac5598ae` / `d579291a` / `a128fda2` / `4aed349b` 均 `confirmed`，DB 四域 confirmed 各 2；首锚产出模板占位符回显（summary=「一句话技术要点（≤80字）」，conf 0.0）已 reject 换锚。**新缺陷（未修）**: `intel_service` 不校验模型回显模板占位符，需补最小内容校验。
+- **潜在风险**:
+  1. **G1 已闭环但依赖临时通道**: 确认链路走 `agnes` 临时 provider（免费档→Agent Plan），`sensenova` 仍 429；正式运行前需决定常驻 provider 并复核 `llm.yaml` 配置（`agnes` 条目是否保留、模型名是否随平台下架而失效）。
+  2. 确认卡只消费当前 feed 已渲染热点, 不覆盖全库候选队列 (翻页/深链不覆盖)。
+  3. `intel_items` 证据层 keep, 无 TTL, 体积增长需后续观测。
+  4. 技能模板靠 prompt 约束 JSON 契约; 模型输出非 JSON 时该轮 skipped (job 日志可见), 不重试不伪造。
+  5. 驳回联动 dislike 失败仅 warning, 可能少一次负反馈。
+  6. 引擎配额紧张时每小时 job 会放大 429 (10 条/批 × ≤45s); 维持 gate 默认关, 仅在授权试点开启。
+## [DEV-0427] feat(v0.8.10): P1 四域定标 + 引擎移交项 — intel_domain 三级归域 / 首页四域 tab / 真逐 token 流式 + tools 链路
+- **时间**: 2026-11-28
+- **类型**: 主干功能交付 (v0.8.10 P1; D2=a 正交域轴 + 引擎移交项 C5/C6)
+- **关联模块**: `backend:services/intel_domain_service` · `backend:repository/migrations` · `backend:collectors` · `backend:scheduler` · `backend:api/hotspots` · `backend:services/ai_hub` · `backend:agent_engine` · `agent-engine` (TS) · `frontend:sentinel/feed`
+- **关联文件**: 新建 `backend/repository/migrations/139_intel_domain.sql` · `backend/services/intel_domain_service.py` · `backend/agent_engine/streaming.py` · `scripts/backfill_intel_domain.py` · `backend/tests/test_intel_domain.py` · `backend/tests/test_ai_hub_chat_stream.py` · `docs/v0.8.10/P1_INTEL_DOMAIN_INVENTORY.md`; 修改 `backend/domain/{enums,models}.py` · `backend/collectors/item_builder.py` · `backend/repository/hotspot_repo.py` · `backend/services/hotspot_service.py` · `backend/api/hotspots.py` · `backend/scheduler/{scheduler,jobs/maintenance,jobs/__init__}.py` · `backend/services/ai_hub/gateway.py` · `backend/api/agent_engine_gateway_api.py` · `backend/agent_engine/outbound.py` · `agent-engine/src/{config,types,runtime,main}.ts` · `agent-engine/tests/{config,persistence}.test.ts` · `frontend/src/{api/hotspots.ts,types/index.ts,hooks/useHotspotData.ts}` · `frontend/src/components/sentinel/{SentinelHomePage.tsx,feed/feedModel.ts,feed/FeedControls.tsx,sentinel.css}` · `backend/tests/{test_agent_engine.py,test_feature_gates.py}` · `docs/ARCHITECTURE.md` · `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` · `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `PROGRESS.md`
+- **问题描述**: v0.8.10 PRD 要求「四类资讯 → 情报」主轴，但资讯侧只有 `category`（内容分类）而无安全从业者视角的情报域轴；引擎侧 B4 的 SSE 是「先取全文再分帧」的协议兼容层且 `tools` 被静默丢弃（DEV-0425 风险①⑤ 移交 P1）。本批按 D2=a（域轴与 category 正交）落地四域定标与首页四域 tab，并把引擎移交的「真流式 + 工具调用链路」补齐。
+- **实现思路**: ①**迁移** —— `139_intel_domain.sql` 对 `hotspots` 加 `intel_domain` 列（默认 `other`）+ 索引；schema_version 机制容忍重放; ②**域枚举与三级归域** —— `IntelDomain` 5 值（`compliance_regulatory/security_tech/vulnerability/threat_intel/other`）+ `IntelDomain.from_str` 非法值显式异常；`classify_intel_domain(source, title, summary)` 返回 `(domain, tier)`：tier① 源属性精确表 + 族规则（`Hack`/`漏洞`/`情报` 等）、tier② 标题词表、tier③ `classify_with_llm`（复用 ai_hub 单出口、fail-open 失败留 `other` 不阻断采集）；③**落库与查询** —— `item_builder` 写入时归域，`hotspot_repo.upsert` 用 `CASE WHEN` 保证重采不把已有域降级、`count_by_intel_domain`（D7 窗口 + 缓存）进 stats 的 `intel_domain_counts`，列表 API 加 `intel_domain` Query 过滤（与 `category` 正交）；④**存量回填** —— `intel_domain_backfill` job（IntervalTrigger 6h，只处理 `other` 行走 ①②③ 再判）+ `scripts/backfill_intel_domain.py` 手动入口；⑤**首页四域 tab** —— `INTEL_DOMAIN_DEFS` + `FeedDomainBar` 嵌入 `SentinelHomePage` feed 区块（不新增一级路由/不改四菜单壳），`useHotspotData` 消费 `intel_domain_counts`；⑥**真逐 token 流式** —— `gateway.chat_stream_events` 新增 SSE/NDJSON 增量解析（`_parse_stream_delta` 保留 `delta.tool_calls`）、`agent_engine/streaming.py` 首事件预取实现开流前 fail-closed（空流 503 / 超时 504）+ 占位符跨 chunk 还原（`hold_len`）；⑦**tools 链路** —— 网关 `ChatCompletionRequest` 声明 `tools`/`tool_choice`（非 stream + tools → 422），ai_hub `chat(tools=...)` 显式 `ValueError`（非流式无工具回执契约），审计记 `tools` 计数；⑧**默认链路能力过滤（复核修复）** —— `chat_stream_events` 内过滤而非改 `_try_order`：`tools` 非空时只路由能真流式且兼容 OpenAI 工具协议的 provider（openai/openai_compatible/ollama），无可用项显式 `RuntimeError`；`tools` 为空时真流式优先、pi/anthropic 仅尾部单 chunk 回退；`_iter_provider_chat_stream` 对「tools + 非流式 provider」防御性抛错，docstring 与实际行为对齐；⑨**TS 引擎桥接** —— `EngineConfig.tools`（`AGENT_ENGINE_TOOLS` 逗号白名单）→ `createAgentSession({tools})`；pi SDK 实名 `tool_execution_start/update/end` 经 `TOOL_EVENT_ALIASES` 桥接为 `tool_call/tool_call_update/tool_result`（保留 `rawType`）。
+- **核心变更**: 新增迁移 1（迁移文件 135→136）+ service 1（138→139）+ job 1（48→49）+ 脚本 1 + 前端 4 文件 + 引擎 4 源文件；routers 87 / collectors 19 / core_routers 66 / gates 10 不变；盘点表登记 19 collectors / 类常量源名 100 / 去重 95（`security_tech` 39 · `compliance_regulatory` 3 · `vulnerability` 2 · `threat_intel` 4 · `other` 52，条目口径含重复名）。
+- **测试验证**: 定向 `.venv/bin/python3 -m pytest backend/tests/test_ai_hub_chat_stream.py backend/tests/test_agent_engine.py -q` → **92 passed**；`-k "ai_hub or gateway or stream"` → **106 passed**；`test_intel_domain.py` **30 passed**（原 25 + 附记 C 5 例：`classify_with_llm` fail-open / 合法标签 / 垃圾输出 + `backfill_other_domains` dry-run 不落库 / apply 只改 `other` 行）；`test_feature_gates` 断言 job 49 同步；引擎 `npm run typecheck` 0 错 + `npm test` **29 passed** + `npm run build` OK；前端 `npx tsc --noEmit` 0 + `npx vitest run` **99 文件 / 680 passed** + `npx vite build` OK；`ruff check backend/ scripts/` clean；`generate_meta.py --check`（49/19/87/139/66）与 `harness_analyze.py --check`（errors 0 / warnings 5，均带 waiver）exit 0；**全量 backend pytest 4757 passed / 5 skipped / 0 failed（621.46s，含附记 C 新增 5 例后的全量复跑）**。`scripts/backfill_intel_domain.py` 改为**默认 dry-run**（`--apply` 才落库，`--dry-run` 显式保留且默认真，对齐 `scripts/AGENTS.md` 硬约束 3；`--help` 实测参数面正确）。**复核两轮**：第一轮 reviewer 判不可收口（三连修复：盘点表按实测重写、`ARCHITECTURE.md` 数字对齐实测、默认链路改为能力过滤 = 本条目 ⑧）；**第二轮独立复核 `reviews/B-P1.md` 6/6 成立 · 总判定可收口**（独立复算证据：`generate_meta --check` 输出 `{"jobs":49,"collectors":19,"routers":87,"services":139,"core_routers":66}` exit 0；`harness --check` errors 0 / warnings 5；三份定向测试 117 passed；盘点表 19/100/95 与域分布复算一致；`FeedDomainBar` 嵌入 `SentinelHomePage.tsx:201-206`；TS 别名桥接 `runtime.ts:74-77` 由 `persistence.test.ts:87-109` 锁定）。**附记 A/B/C 均已处理**（A 盘点表重复次数措辞改为「`安全内参` 3 次 + 3 源各 2 次」；B 脚本默认 dry-run；C 补 fail-open/回填用例）。
+- **潜在风险**: ①**无 tools 时真流式优先会改变默认 provider 选择** —— 若配置了 openai 兼容 provider，`chat_stream` 会先走它而非 `_try_order` 首位（pi）；模型质量/费用口径变化需 owner 知悉（能力过滤只改流式消费顺序，未改 `_try_order` 本体与 ai_hub 红线）；②**域 chips 与 category 计数不同轴** —— `intel_domain_counts` 为 D7 窗口聚合，与列表当前筛选（时间/频道）口径可能不一致，属预期（D2=a 正交）；③**回填 job 只扫 `intel_domain='other'`** —— 域已落定但内容后来变化不会重判（确定性优先，避免域抖动）；`examined` 计数可能重复计同一行（幂等无害）；④**tool_call arguments 无跨 chunk hold** —— 只有 content 做占位符 `hold_len` 缓冲，工具参数若被切断的占位符不还原（退化为占位符字符串，不外泄原文）；⑤**族规则副作用** —— `HackerNews` 因 `Hack` 命中落 `security_tech`（AI/HN 综合源正文多数非安全向），已在盘点表边界 4 登记，收敛留 tier②/③；⑥**`other` 不等于失败** —— 通用科技/财经/创投本就应落 `other`，不以 `other` 占比做质量指标；⑦**回填脚本依赖迁移 139 已生效** —— 本地 dev 库未重启时 `hotspots` 尚无 `intel_domain` 列，脚本会直接 `sqlite3.OperationalError` 退出（fail loud 不静默；启动服务或手工 apply `139_intel_domain.sql` 后再跑）。
+- **关联**: `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` P1 C1~C7 · `docs/v0.8.10/P1_INTEL_DOMAIN_INVENTORY.md` · `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §4.2/§8 · `docs/ARCHITECTURE.md` 数字口径 · `reviews/B-P1.md` · `DEV_LOG.md` DEV-0425 (风险①⑤ 移交) · DEV-0422 (D1=a 网关)
 ## [DEV-0426] feat(v0.8.10): P0-b B5 出站边界 GW-2/3/4 + B2.1 收拢 pi — 脱敏令牌化 / TLP 硬路由 / 审计脱敏 + 四管线冒烟 PASS
 - **时间**: 2026-11-28
 - **类型**: 引擎基座交付 (v0.8.10 P0-b B5; D1=a 出站网关 GW-2~GW-4 + B2.1 裁决落地)
@@ -359,72 +421,3 @@
 - **体积**: 首屏 JS 口径 A **92,770 → 88,279 B**（**−4,491 B / −4.8%**；index 27,697→23,208 / vendor-react 53,816 不变 / SentinelHomePage 11,255）—— 较 B0 基线 92,998 **累计 −4,719 B，首次低于基线**；全量 JS 561,200 B / **76 chunk**（+1,387 B = en-US 独立 chunk 5,926 − 入口内词条 4,489）
 - **行为变更登记**: 英文用户**首帧**短暂显示 zh-CN 词条（约 1 帧），en-US chunk 到达后切换 —— owner 已裁决接受
 - **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §12（§12.1 归因工具 / §12.2 字体 A/B / §12.3 i18n / §12.4 门禁 / §12.5 体积 / §12.6 残留）；契约 §0 R4 行 + §7.1 口径 + §6 批次表与进度表 B5.5 行；CHANGELOG B5.5 小节
-## [DEV-0399] refactor(fe): 前端重构 V1 B5.6 — 剩余 7 个超限文件拆分 + R3 契约冲突裁决（§2.1 硬规则 3 vs §2.3 保留物）
-- **时间**: 2026-11-18
-- **类型**: 绞杀者 B5.6（owner 指令「先处理那 7 个超限文件和契约冲突的裁决」）= 7 文件拆分 + R3 口径落地
-- **性质声明**: 拆分部分同 §9/§10 = **结构性拆分**，非视觉重做、非数据层重写；DOM/class/`data-testid`/aria/内联 style 值逐字保留，取数原样搬运，**未接 `hooks/useQuery`**
-- **改动面（28 新建 + 7 容器改写）**:
-  - `skills/SkillBuilder.tsx` 552 → **176**（`skills/` 8 件，步进/草稿/提交/dry-run 全留容器）
-  - `reader/DeepReaderPage.tsx` 495 → **202**（`reader/` 5 件，含 deepReaderModel 161 / DeepReaderMarkdown 113）
-  - `events/EventsReviewPage.tsx` 341 → **216**（EventsReviewBlocks 223 / eventsReviewModel 37）
-  - `dashboard/Dashboard.tsx` 341 → **110**（dashboardModel 83 / SkillMatrix 76 / HealthCard 59 / TriggerTimeline 55）
-  - `report/WeeklyReport.tsx` 369 → **146**（WeeklyReportBlocks 212 / WeeklyReportHighlights 91 / sharedBlocks 90 周月共用）
-  - `report/MonthlyReport.tsx` 368 → **138**（MonthlyReportBlocks 222 / MonthlyReportHighlights 93）
-  - `shared/NoteEditor.tsx` 334 → **155**（noteEditorModel 148 内联 style 常量 / NoteEditorList 101 / NoteEditorComposer 44）
-  - 28 个新建非测试文件最大 **223** 行、7 容器最大 **216** 行，全部 ≤300；导出名与文件路径全部不变（`WeeklyReportContent` / `MonthlyReport` / `DeepReaderPage` / `NoteEditor` / `SkillBuilder` / `Dashboard` / `EventsReviewPage`）
-- **`NoteEditor` 归属裁决**: 消费方 `components/ReviewPage.tsx` L16 import / L136 使用（路由 `/reviews`）→ 归**知识域**（此前 §10.4 记「归属待确认」）。物理位置仍在 `components/shared/`，迁移需改 import，本批不做
-- **守卫保持（本批最高风险项）**: `nav4_shell.test.tsx` 三条断言涉及本批文件，守卫文件**未改**，实测：① 「5 视图文件存在且带 colocated test」→ `EventsReviewPage.tsx` / `DeepReaderPage.tsx` **原地保留为同名容器**，两个 `.test.tsx` 原位原名未动 ② 「5 视图不得自嵌 SentinelShell」→ 两容器 grep 计数 **0** ③ 「TODO 闭环」→ `DeepReaderPage.tsx` 的 `backend not implemented` grep 计数 **0**。既有测试（`EventsReviewPage` / `DeepReaderPage` / `ReviewPage` / `SkillBuilder` / `Dashboard`）**一行未改**并通过
-- **R3 裁决（契约冲突关闭）**: §2.1 硬规则 3「单个非测试文件 ≤300 行」与 §2.3「保留物（不重写）」在契约层直接冲突。**实测事实**（非印象）：`types/index.ts` 907 行含 **569 行纯类型声明**（81 interface / 仅 7 导出函数）· `types/codegarden.ts` 453 含 338 行类型 · `contexts/I18nContext.tsx` 957 为词条表 · `api/*` 每个文件含 35–82 个「1 函数 = 1 端点」的薄封装。→ **长度来自声明式契约而非逻辑密度**，硬拆会切碎类型定义、破坏 §2.3 与 §2.1 硬规则 2（跨域 import 出口）。裁决口径 = **按文件类别分层豁免，非全站豁免**：① 契约层（`types/` `api/` `contexts/` `lib/` `hooks/realtime.ts`）豁免，改为**按文件职责拆分** ② **组件层零豁免**（`components/` `pages/` `primitives/` `shell/` 一律 ≤300），当前组件层剩余 **17 件全部归 B6**，不得以「历史遗留」留存 ③ 豁免清单逐条可查（契约 §0 R3 行 + §2.1 硬规则 3 脚注），不静默绕过
-  - **例外**：`api/settings.ts` 847 虽在豁免目录，但它是 B3 新建且已登记缺口 **G5** → G5 仍有效，B6 按子域拆分，**不因 R3 豁免而关闭**
-- **实测门禁（全绿）**:
-  - `npx tsc --noEmit` exit 0（全仓，非局部快照）
-  - `npx vitest run --coverage` **110 文件 / 783 tests 全通过，0 失败**；覆盖率 Stmts 58.64 / Branch 77.50 / Funcs 59.97 / Lines 58.64（B5 续拆批 58.61/77.58/59.59/58.61、B0 基线 57.05/76.39/57.42/57.05，阈值未下调）
-  - `npx vite build --logLevel error` exit 0；`python scripts/generate_meta.py --check` OK（56/19/99/155 · core_routers 67 · AGENTS 7/7，纯前端改动架构数字未变）
-- **体积**: 首屏 JS gzip **92,770 B**（index 27,697 + vendor-react 53,816 + SentinelHomePage 11,257）—— 较 B5 续拆批 92,776 **−6 B**（本批回落），较 D7 收口 92,758 累计 **+12 B / +0.013%**（D8 未扩大）。全量 JS 559,813 B / 75 chunk（+1,289 B，chunk 数持平）
-- **残留**: ① 组件层 17 件超限归 B6（已写入契约 §6 B6 行 + §11.3 清单）② `api/settings.ts` G5 仍有效 ③ LCP 仍未复测 ④ `NoteEditor` 物理位置未迁（迁移需改 `ReviewPage.tsx` import）
-- **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §11（§11.1 改动面 / §11.2 守卫 / §11.3 R3 裁决 / §11.4 门禁 / §11.5 残留）+ §1 批次表 + §10.4 加关闭指向；契约 §0 R3 行 + §2.1 硬规则 3 脚注 + §6 批次表 B5.6/B6 行 + 批次进度表；CHANGELOG B5.6 小节
-## [DEV-0398] refactor(fe): 前端重构 V1 B5 续拆 — 知识域 + 行动域剩余 9 个超限文件拆分达标
-- **时间**: 2026-11-18
-- **类型**: 绞杀者 B5 续拆（owner 裁决「续拆 B5 剩余 9 个」，承接 DEV-0397 §范围偏差）；退出条件同 B5（首屏区块全保留 / 单文件 ≤300 行 / 包体积不增）
-- **性质声明**: **结构性拆分**（容器 + 纯展示区块），非视觉重做、非数据层重写；DOM/class/`data-testid`/aria 逐字保留，取数逻辑原样搬运，**未接 `hooks/useQuery`**、未改任何请求 URL/顺序/次数
-- **改动面（9 容器改写 + 38 新建，均在 `frontend/src/components/`）**:
-  - `v1/CaseDetail.tsx` 784 → **226**；拆出 `v1/caseDetail/` 10 件：ActionsSection 206 / `useCaseDetailMutations.ts` 205 / KnowledgeSection 94 / JudgmentsSection 92 / CaseDetailHeader 69 / RecallKnowledgeSection 56 / EvidenceSection 42 / caseDetailModel 35 / WalkthroughPathsCard 29 / CaseBadge 22
-  - `knowledge/ReviewMode.tsx` 658 → **190**；拆出 `knowledge/review/` 5 件：ReviewFlipCard 234 / ReviewStates 100 / ReviewComplete 85 / reviewModel 58 / ReviewHeader 29
-  - `knowledge/KnowledgeImport.tsx` 538 → **234**；拆出 `knowledge/import/` 5 件：SourceCards 156 / CuboxImportCard 111 / ImportStatusBar 77 / ImportHero 45 / importModel 40
-  - `sentinel/review/ReviewOverlay.tsx` 584 → **91**；拆出 ReviewSessionView 175 / ReviewManageView 165 / reviewModel 102 / ReviewDataView 90
-  - `action/ApprovalInbox.tsx` 449 → **149**；拆出 ApprovalDraftCard 231 / ApprovalFailedList 57 / approvalModel 46 / ApprovalBadge 18
-  - `knowledge/KnowledgeCompoundingDashboard.tsx` 534 → **110**；拆出 CompoundingCards 246 / compoundingDashboardModel 234 / CompoundingStates 80
-  - `knowledge/DeepReadMode.tsx` 503 → **196**；拆出 DeepReadArticle 178 / DeepReadSidebar 126 / DeepReadHeader 52 / deepReadModeModel 33
-  - `knowledge/KnowledgePlanningPanel.tsx` 388 → **173**；拆出 PlanningActionCard 183 / planningModel 69
-  - `knowledge/AttentionHeatmap.tsx` 358 → **153**；拆出 AttentionHeatmapGrid 178 / attentionModel 91
-  - 38 个新建非测试文件最大 **246** 行、9 个容器最大 **234** 行，全部 ≤300；导出名与文件路径全部不变（`ReviewOverlay` 以 `export type { RvView }` 再导出、`CaseDetail` 以 `export { Badge }` 再导出，消费方 `SentinelActionPage` / `ReviewStackPanel` / `V1Prototype` 的 import 路径未改）
-- **实现方式**: 5 路并行子任务（行动域两件 / CaseDetail / 知识域复习+导入 / 看板+深读 / 规划+热力）。**所有门禁数字由主会话在合并态统一复测**，子任务自验仅作局部快照（实现与验证分离）
-- **契约保持点（本批最高风险项 = R19.1）**: `CaseDetail` 拆分**不得让子区块各自取数**（否则退化为 1+N）。实测：`getCaseAggregate` 仅容器一处调用，`getCase/listJudgments/listActions/listRuns/listArtifacts` 零调用；`v1/__tests__/c11_aggregate_and_sse.test.tsx`（R19.1 + c10 R14.5 mount 期 aggregate 恰 2 次）**一行未改**且通过。另：新增区块文件**零新增 echarts import**（仍经 `shared/EChart` 单一入口，契约 §2.1 硬规则 4 未破）
-- **实测门禁（全绿）**:
-  - `npx tsc --noEmit` exit 0（全仓，非局部快照）
-  - `npx vitest run --coverage` **110 文件 / 783 tests 全通过，0 失败**；覆盖率 Stmts 58.61 / Branch 77.58 / Funcs 59.59 / Lines 58.61（B5 首批 58.38/77.48/58.82/58.38、B4 态 58.16/77.36/58.39/58.16、B0 基线 57.05/76.39/57.42/57.05，阈值未下调）；**DEV-0397 披露的 `OpsRunsPanel` flaky 本轮未复现**（既有抖动登记保留，治理仍留 B6）
-  - `npx vite build --logLevel error` exit 0；`python scripts/generate_meta.py --check` OK（56/19/99/155 · core_routers 67 · AGENTS 7/7，纯前端改动架构数字未变）
-  - 组件层直调 grep（`getJSON|postJSON|apiFetch` → `lib/api`）保持 0
-- **偏差 D8 延续（负向）**: 首屏 JS gzip **92,776 B**（index 27,702 + vendor-react 53,816 + SentinelHomePage 11,258）—— 较 B5 首批 92,772 **+4 B**，较 D7 收口 92,758 **累计 +18 B / +0.019%**。「包体积不增」仍严格未达成，但归因不变：两域均为 lazy 路由，38 个新模块只改变各自路由 chunk 的图序与 import 样板，**未新增首屏关键路径代码**。入口 CSS 15,470 B；全量 JS 558,524 B / 75 chunk（较首批 +1,679 B、较 D7 累计 +3,183 B，chunk 数持平）
-- **残留（不隐藏）**: ① 两域内**仍有 7 个超限文件未拆** —— 行动域 `events/EventsReviewPage.tsx` 341 / `report/WeeklyReport.tsx` 369 / `report/MonthlyReport.tsx` 368；知识域 `skills/SkillBuilder.tsx` 552 / `reader/DeepReaderPage.tsx` 495（**被源码文本守卫直读，拆前须先处理守卫**）/ `dashboard/Dashboard.tsx` 341；`shared/NoteEditor.tsx` 334 域归属待确认 → 建议并入 B6 或另开 B5.6，**不由实现侧自行扩批** ② **契约内在冲突需 owner 裁决**：§2.1 硬规则 3「单文件 ≤300 行」与 §2.3「保留物（不重写）」在类型/API 契约层直接冲突 —— `contexts/I18nContext.tsx` 957 / `types/index.ts` 907 / `api/settings.ts` 847（= 缺口 G5）/ `api/v1.ts` 762 / `api/knowledge.ts` 572 / `types/codegarden.ts` 453 / `api/secnews.ts` 420 / `api/codegarden.ts` 375 / `hooks/realtime.ts` 315 全部 >300，须明确豁免口径而非静默绕过 ③ LCP 仍未复测（B5.5 瘦身批 + B6 收口时统一用 `perf/lcp_probe.mjs` 同脚本同夹具复测）
-- **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §10（§10.1 改动面 / §10.2 契约保持点 / §10.3 门禁实测 / §10.4 B5 残留）+ §1 批次表 B5 更新为 ◐；§9.5 范围偏差条目改为「已由 owner 裁决为 12 文件」；CHANGELOG B5 续拆小节
-## [DEV-0397] refactor(fe): 前端重构 V1 B5 — 知识域图谱 + 行动域拆分（三超限文件达标）+ R1 补挂 CaseQueuePanel
-- **时间**: 2026-11-18
-- **类型**: 绞杀者 B5（退出条件 = 首屏区块全保留 / 单文件 ≤300 行 / 包体积不增；第 3 项严格未达成 → 偏差 D8）+ owner 裁决 R1 落地
-- **性质声明**: 本批为**结构性拆分**（容器 + 纯展示区块），非视觉重做、非数据层重写；DOM/class/`data-testid`/aria 逐字保留，取数逻辑原样搬运，**未接 `hooks/useQuery`**（接线风险留给 owner 另批裁决）
-- **改动面（12 新建 + 3 容器改写，全在 `frontend/src/components/sentinel/`）**:
-  - `SentinelGraphPage.tsx` 766 → **288**；拆出 `graph/graphModel.ts` 250 / `graph/GraphSide.tsx` 157 / `graph/GraphCanvas.tsx` 108 / `graph/GraphSvg.tsx` 107 / `graph/GraphFilters.tsx` 59
-  - `SentinelActionPage.tsx` 576 → **284**；新增 `action/ReviewStackPanel.tsx` 160 / `action/JudgingQueuePanel.tsx` 123 / `action/actionModel.ts` 119 / `action/ActionFloorHeader.tsx` 32
-  - `action/RunStage.tsx` 333 → **109**；拆出 `action/RunActionRow.tsx` 191 / `action/RunFinishForm.tsx` 78 / `action/runStageModel.ts` 70（导出名与 props 签名逐字不变，消费方 `ActionCommandConsole.tsx` 与 `stages.test.tsx` 零改动）
-- **守卫零放宽（关键实现约束）**: `nav4_shell.test.tsx` 两条**源码文本守卫**直读 `SentinelGraphPage.tsx`（`const [canvasMode, setCanvasMode] = useState(false)` 字面写法 + `from '../shared/editorial/InfiniteCanvas'` + `画布模式` 文案）。本批选择**把三要素留在容器**满足守卫（实测 L36/L59 + L58/60/191），守卫文件**一字未改**，未走 B2 的聚合断言变通路径；`layer="action"`（守卫 L116）仍在容器 L223。`SentinelGraphPage.test.tsx`(389) / `stages.test.tsx`(236) / `ActionCommandConsole.test.tsx` / `PlanPanel.test.tsx` / `ApprovalInbox.test.tsx` / `CopilotCards.test.tsx` 零断言改动
-- **R1 补挂（关闭验证报告 §7.2 遗留项 D3/ACT-17）**: `<CaseQueuePanel />` 挂入 `/action` 容器 L268（`ApprovalInbox` 之后、`ExecOverviewPanel` 之前；队列含 `blocked` 而总览只取 `open/in_progress`，二者互补）；`CaseQueuePanel.tsx`(103) 本体与其测试未改；`SentinelActionPage.test.tsx` **追加** 1 条挂载守卫并做负向验证（临时删该行 → `expected null not to be null` 失败；恢复后通过），用例数 782 → 783；同步更正 `routes/ROUTE_REGISTRY.md`：`/action` 行补记 CaseQueuePanel，P1 «CaseQueue 迁入 /action ✅ 完成 (2026-09-13)» 拆分并标注**原声明不实**（`git log -S` 零挂载记录）
-- **实测门禁（全绿）**:
-  - `npx tsc --noEmit` exit 0
-  - `npx vitest run --coverage` **110 文件 / 783 tests 全通过**；覆盖率 Stmts 58.38 / Branch 77.48 / Funcs 58.82 / Lines 58.38（B4 态 58.16/77.36/58.39/58.16、B0 基线 57.05/76.39/57.42/57.05，阈值未下调）
-  - `npx vite build --logLevel error` exit 0；`python scripts/generate_meta.py --check` OK（56/19/99/155 · core_routers 67 · AGENTS 7/7）
-  - 组件层直调 grep（`getJSON|postJSON|apiFetch` → `lib/api`）**0 行**，B3 成果保持
-  - ⚠️ **flaky 披露（同 DEV-0396 型）**: 全量并发首跑 1 例失败 `components/settings/OpsRunsPanel.test.tsx` L42（断言 `失败 1` 时停在「载入中…」）。三条判定证据：单跑该文件 5/5 通过、该文件自 `7f65f1a`（B0–B3）后零改动且本批未触碰设置域、全量复跑 110/783 全绿 → 判为负载敏感型既有抖动、非本批引入；设置域抖动治理并入 B6
-- **偏差 D8（负向，需 owner 知情）**: 退出条件 3「包体积不增」严格未达成 —— 首屏 JS gzip **92,772 B**（index 27,697 + vendor-react 53,816 + SentinelHomePage 11,259）较 D7 收口 92,758 B **+14 B / +0.015%**。归因：新增 12 个模块导致入口 chunk 模块 id 与图序位移（entry +11 / 页 chunk +3），无新依赖、无新增首屏代码路径（`/action` 与 `/knowledge/graph` 均 lazy，CaseQueuePanel 落行动域 chunk）。量级在 gzip 噪声内，但按纪律登记、不声称达标。全量 JS 556,845 B / 75 chunk（+1,504 B，chunk 数持平）
-- **范围偏差（不隐藏）**: 契约 §6 的 B5 = 「知识域 `/knowledge` + 行动域 `/action` 重写」，本轮按 owner **点名的三个超限文件**执行。两域内仍有超限未覆盖 —— 行动域 `review/ReviewOverlay.tsx` 584 / `action/ApprovalInbox.tsx` 449 / `v1/CaseDetail.tsx` 784；知识域 `knowledge/ReviewMode.tsx` 658 / `KnowledgeImport.tsx` 538 / `KnowledgeCompoundingDashboard.tsx` 534 / `DeepReadMode.tsx` 503 / `KnowledgePlanningPanel.tsx` 388 / `AttentionHeatmap.tsx` 358。故 §1 批次表 B5 记 **◐ 部分达标**
-- **残留**: ① LCP 仍未复测（本批未改首屏渲染路径，但不得声称无影响）② 首屏 +14 B 与全量 +1,504 B 并入 B5.5 瘦身批（R2 裁决批次）一并处理 ③ `ROUTE_REGISTRY` 其余过渡项未动
-- **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §9（§9.1 改动面 / §9.2 守卫 / §9.3 R1 / §9.4 门禁 / §9.5 体积与偏差）；CHANGELOG B5 小节；契约 §0 R1/R2 裁决行入仓

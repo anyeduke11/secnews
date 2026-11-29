@@ -14,7 +14,7 @@
 
 ## 架构数字门禁
 
-架构数字由 `scripts/generate_meta.py` AST 反推维护 (48 jobs / 19 collectors / 87 routers / 138 services)。改动注册代码后必须同步 ARCHITECTURE.md: `python scripts/generate_meta.py --fix` (CI 有 `--check`)。
+架构数字由 `scripts/generate_meta.py` AST 反推维护 (50 jobs / 19 collectors / 88 routers / 140 services)。改动注册代码后必须同步 ARCHITECTURE.md: `python scripts/generate_meta.py --fix` (CI 有 `--check`)。
 
 ## 单一权威 PRD 维护纪律
 
@@ -25,7 +25,7 @@
 - **spec 漂移禁止**：实现与 spec 冲突时，同 commit 修正文档或代码，不允许静默漂移（V0.8.5_PLAN.md 历史教训：layer=judge vs layer=action、/cases→/judge vs /cases→/action）。
 - **审计留痕**：重大设计/计划变更须在 `docs/audit/` 留痕，文件名格式 `PRD_ALIGNMENT_AUDIT_YYYY-MM-DD.md`。
 - **DEV_LOG 联动**：PRD/spec 变更须在 DEV_LOG 追加记录（关联文件包含被修改的 PRD 文档）。
-- **DEV_LOG 三层结构**（2026-11-24 起；2026-11-28 修脚本方向性 bug）：`DEV_LOG.md` 只保留最近条目全文（当前 31 条 / ≤120KB）；全量索引见 `DEV_LOG_INDEX.md`（当前 301 行 = 全量）；历史条目归档在 `docs/devlog/archive-*.md`（当前 3 个文件，raw 条目 268 条）。查旧记录先查索引再进归档——不要假设 `DEV_LOG.md` 是全量。条目数超 50 或体积超 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project .` 重新拆分（**方向已修正**：主文件保留最新、归档承接最旧；脚本 2026-11-28 修版，仓外 `~/`，原版备份 `.bak-20261128`，指纹 `md5=de4a65b74f913f462232a30e14753ce6`）。**owner 裁决 2026-11-28：维持仓外**（不纳入仓内 `scripts/`，闭合 DEV-0424 风险①）—— 换机/重装 `~/.ai-usage` 后按上述指纹比对脚本版本。
+- **DEV_LOG 三层结构**（2026-11-24 起；2026-11-28 修脚本方向性 bug）：`DEV_LOG.md` 只保留最近条目全文（当前 30 条 / 115KB）；全量索引见 `DEV_LOG_INDEX.md`（当前 303 行 = 全量）；历史条目归档在 `docs/devlog/archive-*.md`（当前 4 个文件，raw 条目 271 条）。查旧记录先查索引再进归档——不要假设 `DEV_LOG.md` 是全量。条目数超 50 或体积超 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project .` 重新拆分（**方向已修正**：主文件保留最新、归档承接最旧；脚本 2026-11-28 修版，仓外 `~/`，原版备份 `.bak-20261128`，指纹 `md5=de4a65b74f913f462232a30e14753ce6`）。**owner 裁决 2026-11-28：维持仓外**（不纳入仓内 `scripts/`，闭合 DEV-0424 风险①）—— 换机/重装 `~/.ai-usage` 后按上述指纹比对脚本版本。
 - **DEV 号唯一性**：2026-11-24 审计发现 `DEV-0179`~`DEV-0190` 等 20 个编号在历史中重复出现（既有缺陷，非拆分引入）。新增条目必须取当前最大号 +1，不得复用历史编号；引用旧记录时用 `DEV_LOG_INDEX.md` 定位唯一条目。
 
 - **开关源**: `backend/config/feature_gates.toml` — **10 gate**: 默认开启 8 (tech_stack / security_graph / secnews + info_filter · interest_engine · semantic_filter · ai_classify · pipeline_ner); 默认关闭 2 (mcp — extension gate 只管 /api/mcp/* 调试路由, server 本体由 is_mcp_enabled() 读 config.feature_mcp, 双开关契约见 mcp_config.py docstring; crm 键已随 migration 116 整体删除。agent_engine — v0.8.10 P0-b B2 引擎基座控制面 + 出站网关, D5=a 裁决默认关)。2026-11-19 四域删除退役 6 键: codegarden / codegarden_phase2b / sync / skill_registry / trigger_gate / user_skills; **2026-11-24 dsh 键随 A5 裁决退役** (P0-a 已落地, 见 DEV_LOG DEV-0421); **2026-11-28 P0-b B2 新增 agent_engine 键** (见 DEV_LOG DEV-0422)。gate 化须随消费点同时登记 (历史遗漏先例: user_skills 曾漏登记, 该域已于 2026-11-19 退役)

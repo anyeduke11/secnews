@@ -17,6 +17,7 @@ export async function main(): Promise<void> {
   const runtime = new SdkAgentRuntime({
     sessionsDir: config.sessionsDir,
     agentDir: config.agentDir,
+    tools: config.tools,
   });
   const store = new SessionStore();
   const server = createServer({

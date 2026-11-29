@@ -9,6 +9,7 @@ enabled: true  # 总开关；false 时降级为外部 Agent 模式
 default_provider: pi  # 2026-09-27 owner 裁决: pi 升主力 (AI_PROVIDER env 可覆盖临时切回)
 fallback_order:  # 失败时降级顺序（仅 LLMService 生成类 API 使用）
   - pi           # 主力: 子进程 pi -p --mode json (claude-sonnet-4-5, 认证自管 ~/.pi/agent/auth.json)
+  - agnes        # 常驻 (v0.8.10 P2, 2026-11-29 owner 裁决): Agnes AI, 承接 sensenova 429 时的云端生成
   - ollama       # 兜底1: 本地零成本 (pi 子进程/auth 失效时首选; 离线时自动落下一项)
   - sensenova    # 兜底2: 唯一持凭据云端 provider (v0.6.3 P0-3 原注释保留: 此前三者全不可用审计)
   - qwen         # 次选国产
@@ -41,6 +42,22 @@ providers:
     #   failure_threshold: 0.4   # (0,1] 5min 窗失败率阈值
     #   min_samples: 6           # >=1 判定最小样本数 (防单发误熔断)
     #   recovery_timeout: 60     # >0  breaker OPEN 时长秒
+
+  # v0.8.10 P2 (2026-11-29 owner 裁决常驻): Agnes AI (apihub.agnes-ai.com)。
+  # OpenAI 兼容 /v1/chat/completions; 仅文本档 (无 image)。主机已登记
+  # egress.py TRUSTED_LLM_HOSTS, 无需 env 放行; 模型随平台目录变动需复核。
+  agnes:
+    type: openai_compatible
+    api_key_env: "AGNES_API_KEY"
+    base_url: "https://apihub.agnes-ai.com/v1"
+    models:
+      score: "agnes-3.0-flash"
+      tag: "agnes-3.0-flash"
+      ner: "agnes-3.0-flash"
+      summary: "agnes-3.0-flash"
+      chunk_summary: "agnes-3.0-flash"
+    timeout_seconds: 90
+    max_concurrent: 2
 
   # 2026-09-18 方案 B: pi provider (第 5 种 type) — earendil-works agent harness
   # 子进程通道 (pi -p --mode json, NDJSON 输出), 认证自管 ~/.pi/agent/auth.json,

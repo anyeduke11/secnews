@@ -42,6 +42,8 @@ export interface ListHotspotsQuery {
   tags?: string;
   /** v1.7: 标签筛选模式 */
   tag_mode?: 'and' | 'or';
+  /** v0.8.10 P1: 资讯归域筛选 (与 category 正交; 空/其它值 → 后端不筛) */
+  intel_domain?: string;
 }
 
 export interface ListHotspotsOptions {

@@ -266,6 +266,7 @@ def record_call(
     max_tokens: int | None,
     ok: bool,
     error: str | None = None,
+    tools: int = 0,
 ) -> None:
     """GW-4 调用留痕 —— 只有哈希/类别/路由原因/用量, 无 prompt 原文。"""
     append_audit(
@@ -281,6 +282,7 @@ def record_call(
             "model_requested": model,
             "stream": stream,
             "max_tokens": max_tokens,
+            "tools": tools,  # C6: 工具声明数 (不记工具名/参数)
             "tokens": {"in": None, "out": None},  # ai_hub 非流式不回用量, 未知记 null
             "ok": ok,
             "error": error,

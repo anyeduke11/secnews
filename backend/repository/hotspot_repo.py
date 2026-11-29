@@ -363,7 +363,7 @@ class HotspotRepository:
         #       (s > f > b > a), security 一次写 313 条同毫秒时把 ai/finance 挤掉
         # 解决: rowid 是 SQLite 隐式 integer 自增, 不受 TEXT 字典序影响
         sql = (
-            "SELECT id, title, summary, source, url, category, intel_domain, "
+            "SELECT id, title, summary, source, url, category, "
             "published_at, score, fetched_at, is_fallback, quality_score, "
             "quality_flags, quality_checked_at, url_check_status, ingested_at, "
             "intel_domain "
@@ -452,7 +452,7 @@ class HotspotRepository:
             params.extend([cursor_iso, cursor_iso, cursor_id])
 
         sql = (
-            "SELECT id, title, summary, source, url, category, intel_domain, "
+            "SELECT id, title, summary, source, url, category, "
             "published_at, score, fetched_at, is_fallback, quality_score, "
             "quality_flags, quality_checked_at, url_check_status, ingested_at, "
             "intel_domain "

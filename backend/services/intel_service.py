@@ -278,8 +278,8 @@ def _looks_like_template_echo(payload: dict[str, Any]) -> bool:
 
     最小判定: 任一字符串字段极短 (<48 字) 且含指令性提示词。刻意不收裸
     "json"/"schema" 等词 — 它们会误杀 "Fastjson 反序列化致 RCE" 这类真实
-    短摘要 (复核实证)。整段模板回显通常无法解析为 JSON, 已由 extract_payload
-    的非 JSON → None 兜底, 不在本函数重复覆盖。
+    短摘要 (复核实证)。模板整段回显若无法解析为 JSON, 已由 extract_payload
+    的解析失败 → None 兜底; 若被包成合法 JSON 且落入短字段, 则由本函数拦截。
     """
     for value in payload.values():
         if not isinstance(value, str):

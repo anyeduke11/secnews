@@ -24,3 +24,12 @@ D1 未覆盖全部同类漏列点（仍存在活路径丢 `intel_domain`）；D3
 ## 命令输出摘要
 - `pytest test_hotspot_repo.py test_intel_service.py -q` → 30 passed。
 - 复算脚本：`get_by_id: vulnerability / search: ['other'] / list_by_tags(or): ['other'] / list_by_tags(and): ['other']`。
+
+## 第二轮复核
+
+结论：成立，三项均闭合，无新功能缺陷。
+
+1. D1：`hotspot_repo.py` 五路径(search/list_by_tags and|or/get_by_id/query/query_in_range) SELECT 均含 intel_domain；测试 `:110-149` 覆盖余四条，缺列回退 other 故能失败。
+2. D3：Fastjson/JSON Schema → False，模板 JSON 回显 → True；注释 `:281` 与实不符。
+3. D2：monkeypatch 命中函数级 import；33 passed；45 副本 → `assert 45 == 90` 失败。
+另：5086049 致 query/query_in_range 重复列 intel_domain，无害。

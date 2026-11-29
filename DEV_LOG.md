@@ -4,6 +4,24 @@
 > 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0399_DEV-0397.md`](docs/devlog/archive-DEV-0399_DEV-0397.md)。
 > 条目数超过 50 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0430] fix(v0.8.10): P1/P2 e2e 演练与缺陷修复 — 归域读取漏列 / 模板占位符校验 / job 窗口 (复核两轮成立)
+
+- **时间**: 2026-11-29
+- **类型**: e2e 验证 + 缺陷修复 (v0.8.10 P1/P2; owner 指令「先提交 → e2e → 修所有缺陷」)
+- **关联模块**: backend:repository/hotspot_repo · backend:services/intel_service · backend:scheduler/jobs/maintenance · backend:agent_engine · reviews/B-P1P2-e2e.md
+- **关联文件**: `backend/repository/hotspot_repo.py` / `backend/services/intel_service.py` / `backend/scheduler/jobs/maintenance.py` / `backend/tests/test_hotspot_repo.py` / `backend/tests/test_intel_service.py` / `backend/tests/test_intel_extraction_job.py` / `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` / `reviews/B-P1P2-e2e.md`
+- **问题描述**: P1/P2 代码已在 `c5ca8a2` 提交并推送 origin/main。e2e 演练（后端 8000 + 引擎 3211 + agent_engine gate + Agnes 通道）暴露三类缺陷: ①`hotspot_repo` 多条窄 SELECT 漏 `intel_domain`, 详情/列表/搜索/标签接口读到的归域恒为 `other`; ②`intel_service` 不校验模型回显的技能模板提示词, 仍建 draft; ③提取耗时波动 26~105s 而 job 单条窗口仅 45s, 易漏产。
+- **实现思路**: ①五条读取路径（get_by_id / query / query_in_range / search / list_by_tags and+or）统一补列, 并去重 query/query_in_range 既有列; ②新增 `_looks_like_template_echo`（短文本 <48 字 + 指令性提示词集合, 刻意排除裸 json/schema 以防误杀真实摘要）, 命中即判提取失败; ③job `max_polls` 45→90。每项配能失败的回归用例。
+- **测试验证**:
+  - G1 复验: 四域各 1 条真实情报产出并经 owner 人工 confirm（四域 confirmed 各 3）; P1 真流式 SSE 冒烟 200 / 1.23s / 5 帧 / agnes-3.0-flash。
+  - `pytest test_hotspot_repo + test_intel_service + test_intel_extraction_job` → 33 passed; `test_intel_api + test_feature_gates` → 60 passed; ruff clean; `generate_meta --check` 7/7。
+  - 独立复核 `reviews/B-P1P2-e2e.md`: 第一轮「不成立」（search/list_by_tags 漏列、D3 误杀、用例缺口）→ 整改 `f22d9c0`/`330fc2f` → 第二轮「成立」。
+  - 提交: `5086049` → `f22d9c0` → `330fc2f`（钩子 ruff/meta/harness/gitleaks 全绿）。
+- **潜在风险**:
+  1. D4 `intel_domain` 分类器误标率高（vulnerability 域混 AI 论文、threat_intel 域几无真威胁条目、compliance 域关键词 0 命中）已裁决**单独立项**, 本轮未修; 演练锚点靠人工挑选 + 显式域修正。
+  2. e2e 未跑全量 pytest（budget 受限）, 仅针对性回归 + 既有基线。
+  3. 演练环境（后端/引擎/令牌）已停用并清理; 临时令牌文件已删除。
+
 ## [DEV-0429] chore(v0.8.10): agnes 转常驻 provider — egress 白名单登记 + llm.yaml 去临时标注
 
 - **时间**: 2026-11-29

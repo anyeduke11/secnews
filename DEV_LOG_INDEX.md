@@ -7,6 +7,7 @@
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0430] | 2026-11-29 - | fix(v0.8.10): P1/P2 e2e 演练与缺陷修复 — 归域漏列/模板占位符/job窗口 | backend:repository/hotspot_repo · backend:services/intel_service · reviews/B-P1P2-e2e.md | e2e G1 复验四域各 confirm；D1 五条读取路径补 intel_domain / D3 模板回显校验 / D2 job 45→90s；独立复核两轮（不成立→成立），提交 5086049→f22d9c0→330fc2f |
 | [DEV-0428] | 2026-11-29 - | feat(v0.8.10): P2 情报链 — intel_items + intel_servic | backend:repository/intel_repo · backend:services/intel_servi | 1. 迁移 140 建 `intel_items` (id/anchor_hotspot_id UNIQUE/item_type/intel |
 | [DEV-0427] | 2026-11-28 - | feat(v0.8.10): P1 四域定标 + 引擎移交项 — intel_domain 三级归域 | `backend:services/intel_domain_service` · `backend:repositor | ①**迁移** —— `139_intel_domain.sql` 对 `hotspots` 加 `intel_domain` 列（默认 ` |
 | [DEV-0426] | 2026-11-28 - | feat(v0.8.10): P0-b B5 出站边界 GW-2/3/4 + B2.1 收拢 pi  | `backend:agent_engine` · `backend:api/agent_engine_gateway_a | ①**GW-2 脱敏令牌化** —— 新建 `outbound.py`：`load_rules()` 每次请求读 `backend/conf |

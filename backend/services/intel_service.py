@@ -266,6 +266,27 @@ def _clamp_confidence(value: Any) -> float:
 # ---------------------------------------------------------------------------
 # 写路径
 # ---------------------------------------------------------------------------
+_TEMPLATE_ECHO_HINTS = (
+    "一句话", "≤80", "≤ 80", "JSON", "json", "schema", "Schema",
+    "占位", "请填写", "示例", "placeholder", "TODO", "{{", "<%",
+)
+
+
+def _looks_like_template_echo(payload: dict[str, Any]) -> bool:
+    """模型原样回显技能模板提示词 (而非真实情报) 时判提取失败。
+
+    特征: 主文本字段极短 (<48 字) 且含指令性提示词。真实短摘要不含这些词,
+    故不误杀 (回归用例双向覆盖)。
+    """
+    for key in ("summary", "title", "description"):
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip():
+            text = value.strip()
+            if len(text) < 48 and any(hint in text for hint in _TEMPLATE_ECHO_HINTS):
+                return True
+    return False
+
+
 def create_draft_from_hotspot(
     hotspot: Mapping[str, Any],
     *,
@@ -288,6 +309,9 @@ def create_draft_from_hotspot(
         hotspot, domain, client=client, poll_interval=poll_interval, max_polls=max_polls, sleep=sleep
     )
     if not payload:
+        return None
+    if _looks_like_template_echo(payload):
+        logger.warning("intel 提取回显模板提示词, 判失败 anchor=%s domain=%s", anchor, domain)
         return None
     cleaned, reasons = validate_entities(domain, payload)
     reasons.append("画像未配置（P4 前无 match 依据）")

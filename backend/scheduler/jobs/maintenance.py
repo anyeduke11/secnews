@@ -81,7 +81,7 @@ async def intel_domain_backfill_job() -> None:
 
 
 async def intel_extraction_job() -> None:
-    """v0.8.10 P2: 资讯 → 情报草案提取 (每 1h, 10 条/批, 单条 ≤45s)。
+    """v0.8.10 P2: 资讯 → 情报草案提取 (每 1h, 10 条/批, 单条 ≤90s)。
 
     仅消费近 2h 内属于四域且尚无情报草案的资讯; ``agent_engine`` gate 关闭时
     直接返回 (人工创建路径不受影响)。引擎不可用时 service 返回 None,
@@ -104,7 +104,7 @@ async def intel_extraction_job() -> None:
                 intel_service.create_draft_from_hotspot,
                 hotspot,
                 poll_interval=1.0,
-                max_polls=45,
+                max_polls=90,
             )
             if item is not None:
                 created += 1

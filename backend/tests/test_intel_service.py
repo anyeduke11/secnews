@@ -114,6 +114,31 @@ def test_extract_error_and_non_json_return_none(repo) -> None:
     assert repo.list_items() == []
 
 
+def test_extract_template_echo_returns_none(repo) -> None:
+    """模型原样回显技能模板提示词 → 判提取失败, 不留草案 (上轮演练实际踩中)。"""
+    payload = {"summary": "一句话技术要点（≤80字）", "confidence": 0.0}
+    client = FakeClient(status="idle", text=json.dumps(payload))
+
+    assert intel_service.create_draft_from_hotspot(
+        _hotspot(hid="tpl-1"), repo=repo, client=client, sleep=_no_sleep
+    ) is None
+    assert repo.list_items() == []
+
+
+def test_extract_short_real_summary_still_succeeds(repo) -> None:
+    """短但真实的情报摘要不含提示词 → 不误杀。"""
+    payload = {"summary": "OpenSSH 预认证 RCE", "confidence": 0.8}
+
+    item = intel_service.create_draft_from_hotspot(
+        _hotspot(hid="short-1"),
+        repo=repo,
+        client=FakeClient(status="idle", text=json.dumps(payload)),
+        sleep=_no_sleep,
+    )
+
+    assert item is not None and item["status"] == "draft"
+
+
 def test_extract_skips_other_domain_without_engine(repo) -> None:
     """非四域 (other) → 不调引擎。"""
     client = FakeClient(text=json.dumps({"summary": "x"}))

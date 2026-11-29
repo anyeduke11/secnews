@@ -60,6 +60,7 @@ def _make_item(
     published_at: datetime | None = None,
     is_fallback: bool = False,
     source: str = "unit-test",
+    intel_domain: str = "other",
     quality_flags: list[str] | None = None,
 ) -> HotspotItem:
     """构造一个 tz-aware 时间戳的 HotspotItem；默认时间 = now - 1h
@@ -72,6 +73,7 @@ def _make_item(
         source=source,
         url=f"https://example.com/{id_}",
         category=category,
+        intel_domain=intel_domain,
         published_at=published_at,
         fetched_at=published_at,
         is_fallback=is_fallback,
@@ -103,6 +105,22 @@ def test_upsert_update_existing(repo):
     # 总行数仍为 1（不是 2）
     counts = repo.count_by_category()
     assert counts["ai"] == 1
+
+
+def test_get_by_id_and_query_preserve_intel_domain(repo):
+    """归域值经 get_by_id / query 读回不丢失。
+
+    回归 P1 缺陷: 三处窄 SELECT 曾漏 ``intel_domain`` 列, 使所有读取路径
+    (详情 + 列表) 把已定域资讯回退成 other, P2 提取因此拿不到域。
+    """
+    item = _make_item("dom-1", Category.AI, intel_domain="vulnerability")
+    repo.upsert_many([item])
+
+    got = repo.get_by_id("dom-1")
+    assert got is not None and got.intel_domain == "vulnerability"
+
+    rows, _ = repo.query(Category.AI, time_range=TimeRange.D7, limit=10)
+    assert [r.intel_domain for r in rows] == ["vulnerability"]
 
 
 # ---------------------------------------------------------------------------

@@ -4,6 +4,20 @@
 > 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0399_DEV-0397.md`](docs/devlog/archive-DEV-0399_DEV-0397.md)。
 > 条目数超过 50 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0431] fix(v0.8.10): 全量门禁暴露测试漂移 — pi fallback_order 锚断言未随 agnes 常驻更新
+
+- **时间**: 2026-11-29
+- **类型**: 缺陷修复 (DEV-0429 遗留; 全量 pytest 门禁捕获)
+- **关联模块**: backend:tests/test_pi_primary_config
+- **关联文件**: `backend/tests/test_pi_primary_config.py` / `config/llm.yaml`
+- **问题描述**: DEV-0429 把 agnes 置 `fallback_order` 第 2 位（pi 后、ollama 前）时漏更新配置锚测试, `test_pi_leads_fallback_order` 仍断言 `order[1] == "ollama"`, 全量 pytest 报 `1 failed / 4784 passed / 5 skipped`。属「改配置未同步断言」的测试漂移, 非功能缺陷。
+- **实现思路**: 断言改为 `order[0]=="pi" / order[1]=="agnes" / order[2]=="ollama"`, docstring 契约段同步 DEV-0429 裁决与 spec §2.2「降级不删除」语义; 未动 `config/llm.yaml` 与 `_try_order`/`_resolve_provider`（ai_hub 红线）。
+- **测试验证**:
+  - `pytest backend/tests/test_pi_primary_config.py -q` → 3 passed。
+  - 受 `llm.yaml`/`fallback_order` 影响面定向复跑 18 个文件 → 256 passed（其余在首轮全量跑中已全绿）。
+  - ruff clean。
+- **潜在风险**: 该锚仅锁顺序前 3 位; agnes 之后的相对次序变动不会被拦（可接受: 兜底链尾序不影响主链路）。
+
 ## [DEV-0430] fix(v0.8.10): P1/P2 e2e 演练与缺陷修复 — 归域读取漏列 / 模板占位符校验 / job 窗口 (复核两轮成立)
 
 - **时间**: 2026-11-29

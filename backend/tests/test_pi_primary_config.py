@@ -1,7 +1,8 @@
 """pi 主力化配置锚 (2026-09-27 owner 裁决) — 防 fallback 链回退漂移。
 
-契约: pi 是 default_provider 且 fallback_order 首位; 既有四 provider 保留
-为兜底 (spec §2.2: 降级不删除, 见 docs/superpowers/specs/2026-09-27-pi-primary-engine-design.md)。
+契约: pi 是 default_provider 且 fallback_order 首位; agnes 常驻第 2 位
+(v0.8.10 P2 / DEV-0429 owner 裁决「转常驻 provider」), ollama 及其余 provider
+保留为兜底 (spec §2.2: 降级不删除)。
 锚定仓库内真实 config/llm.yaml, 防"改回 sensenova 主力而无人知晓"。
 """
 from pathlib import Path
@@ -24,7 +25,9 @@ def test_pi_is_default_provider():
 def test_pi_leads_fallback_order():
     order = _load_repo_llm_yaml().fallback_order
     assert order[0] == "pi"
-    assert order[1] == "ollama"  # 本地零成本为第一兜底
+    # 第 2 位 = agnes (DEV-0429 常驻); ollama 本地零成本仍紧随其后
+    assert order[1] == "agnes"
+    assert order[2] == "ollama"
 
 
 def test_legacy_providers_kept_as_fallback():

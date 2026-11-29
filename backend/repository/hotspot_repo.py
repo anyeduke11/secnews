@@ -511,7 +511,7 @@ class HotspotRepository:
         fts_query = f'"{safe_keyword}"'
 
         sql = (
-            "SELECT h.id, h.title, h.summary, h.source, h.url, h.category, "
+            "SELECT h.id, h.title, h.summary, h.source, h.url, h.category, h.intel_domain, "
             "h.published_at, h.score, h.fetched_at, h.is_fallback, "
             "h.quality_score, h.quality_flags, h.quality_checked_at, "
             "h.url_check_status, h.ingested_at "
@@ -1119,9 +1119,9 @@ class HotspotRepository:
         if mode == "and":
             sql = f"""
                 SELECT h.id, h.title, h.summary, h.source, h.url, h.category,
-                       h.published_at, h.score, h.fetched_at, h.is_fallback,
-                       h.quality_score, h.quality_flags, h.quality_checked_at,
-                       h.url_check_status, h.ingested_at
+                       h.intel_domain, h.published_at, h.score, h.fetched_at,
+                       h.is_fallback, h.quality_score, h.quality_flags,
+                       h.quality_checked_at, h.url_check_status, h.ingested_at
                 FROM hotspots h
                 JOIN hotspot_tags ht ON h.id = ht.hotspot_id
                 WHERE ht.tag_id IN ({placeholders})
@@ -1134,9 +1134,9 @@ class HotspotRepository:
         else:
             sql = f"""
                 SELECT DISTINCT h.id, h.title, h.summary, h.source, h.url, h.category,
-                       h.published_at, h.score, h.fetched_at, h.is_fallback,
-                       h.quality_score, h.quality_flags, h.quality_checked_at,
-                       h.url_check_status, h.ingested_at
+                       h.intel_domain, h.published_at, h.score, h.fetched_at,
+                       h.is_fallback, h.quality_score, h.quality_flags,
+                       h.quality_checked_at, h.url_check_status, h.ingested_at
                 FROM hotspots h
                 JOIN hotspot_tags ht ON h.id = ht.hotspot_id
                 WHERE ht.tag_id IN ({placeholders})

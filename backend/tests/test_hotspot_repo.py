@@ -123,6 +123,32 @@ def test_get_by_id_and_query_preserve_intel_domain(repo):
     assert [r.intel_domain for r in rows] == ["vulnerability"]
 
 
+def test_search_and_list_by_tags_preserve_intel_domain(repo):
+    """search / list_by_tags 两条活路径同样不得丢归域 (独立复核补充覆盖)。"""
+    now = datetime.now(timezone.utc).isoformat()
+    repo.upsert_many([
+        _make_item("dom-2", Category.AI, title="OpenSSH 预认证 RCE",
+                   intel_domain="vulnerability"),
+        _make_item("dom-3", Category.AI, title="另一条无关资讯", intel_domain="threat_intel"),
+    ])
+    conn = db.get_connection()
+    conn.execute(
+        "INSERT INTO tags (id, label, type, created_at) VALUES ('t1','测试','topic',?)", (now,)
+    )
+    conn.execute(
+        "INSERT INTO hotspot_tags (hotspot_id, tag_id, confidence, created_at) "
+        "VALUES ('dom-2','t1',1.0,?)", (now,)
+    )
+
+    hits = repo.search("OpenSSH")
+    assert [h.intel_domain for h in hits] == ["vulnerability"]
+
+    or_rows = repo.list_by_tags(["t1"], mode="or")
+    assert [r.intel_domain for r in or_rows] == ["vulnerability"]
+    and_rows = repo.list_by_tags(["t1"], mode="and")
+    assert [r.intel_domain for r in and_rows] == ["vulnerability"]
+
+
 # ---------------------------------------------------------------------------
 # query — 分类 / 时间 / 关键词
 # ---------------------------------------------------------------------------

@@ -267,23 +267,26 @@ def _clamp_confidence(value: Any) -> float:
 # 写路径
 # ---------------------------------------------------------------------------
 _TEMPLATE_ECHO_HINTS = (
-    "一句话", "≤80", "≤ 80", "JSON", "json", "schema", "Schema",
-    "占位", "请填写", "示例", "placeholder", "TODO", "{{", "<%",
+    "一句话", "（≤80", "(≤80", "只输出", "请输出", "请只输出", "输出格式",
+    "按以下格式", "字段说明", "占位", "请填写", "示例：", "placeholder",
+    "TODO", "{{", "<%",
 )
 
 
 def _looks_like_template_echo(payload: dict[str, Any]) -> bool:
     """模型原样回显技能模板提示词 (而非真实情报) 时判提取失败。
 
-    特征: 主文本字段极短 (<48 字) 且含指令性提示词。真实短摘要不含这些词,
-    故不误杀 (回归用例双向覆盖)。
+    最小判定: 任一字符串字段极短 (<48 字) 且含指令性提示词。刻意不收裸
+    "json"/"schema" 等词 — 它们会误杀 "Fastjson 反序列化致 RCE" 这类真实
+    短摘要 (复核实证)。整段模板回显通常无法解析为 JSON, 已由 extract_payload
+    的非 JSON → None 兜底, 不在本函数重复覆盖。
     """
-    for key in ("summary", "title", "description"):
-        value = payload.get(key)
-        if isinstance(value, str) and value.strip():
-            text = value.strip()
-            if len(text) < 48 and any(hint in text for hint in _TEMPLATE_ECHO_HINTS):
-                return True
+    for value in payload.values():
+        if not isinstance(value, str):
+            continue
+        text = value.strip()
+        if text and len(text) < 48 and any(hint in text for hint in _TEMPLATE_ECHO_HINTS):
+            return True
     return False
 
 

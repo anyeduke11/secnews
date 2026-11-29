@@ -139,6 +139,22 @@ def test_extract_short_real_summary_still_succeeds(repo) -> None:
     assert item is not None and item["status"] == "draft"
 
 
+def test_extract_real_summary_containing_json_word_still_succeeds(repo) -> None:
+    """含 json/schema 字样的真实短摘要不得因子串匹配被误杀 (复核实证)。"""
+    for hid, summary in (
+        ("real-json-1", "Fastjson 反序列化致 RCE"),
+        ("real-json-2", "JSON Schema 校验绕过致越权"),
+    ):
+        payload = {"summary": summary, "confidence": 0.8}
+        item = intel_service.create_draft_from_hotspot(
+            _hotspot(hid=hid),
+            repo=repo,
+            client=FakeClient(status="idle", text=json.dumps(payload)),
+            sleep=_no_sleep,
+        )
+        assert item is not None, summary
+
+
 def test_extract_skips_other_domain_without_engine(repo) -> None:
     """非四域 (other) → 不调引擎。"""
     client = FakeClient(text=json.dumps({"summary": "x"}))

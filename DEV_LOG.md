@@ -1,9 +1,84 @@
 
 
-> **本文件只保留最近 30 条 DEV 记录（上限 50 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0399_DEV-0397.md`](docs/devlog/archive-DEV-0399_DEV-0397.md)。
+> **本文件只保留最近 31 条 DEV 记录（上限 50 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0406_DEV-0400.md`](docs/devlog/archive-DEV-0406_DEV-0400.md)。
 > 条目数超过 50 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0436] docs(v0.8.10): 项目进展全面梳理 + 文档口径漂移修正 — 汇报文档 + 5 处 spec 漂移清偿
+
+- **时间**: 2026-11-29
+- **类型**: 进展盘点 + 文档联动 (无代码变更)
+- **关联模块**: docs:v0.8.10 · docs:HOTSPOT_SECURITY_AI_WORKBENCH_PRD · docs:CHANGELOG · PROGRESS · DEV_LOG_INDEX
+- **关联文件**: `docs/v0.8.10/STATUS_REPORT_2026-11-29.md`（新） / `docs/v0.8.10/V0.8.10_PRD.md` / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` / `docs/CHANGELOG.md` / `PROGRESS.md` / `DEV_LOG.md` / `DEV_LOG_INDEX.md`
+- **产出**: 六维度进展汇报文档（已完成清单 / 在途 / 待启动排序 / 阻塞与风险 / 里程碑偏差 / 下一阶段计划），全部数字取自仓库事实源 + 真实库现场查询（`intel_items` 17 = confirmed 12 四域各 3 / `v1_knowledge` 6 / `org_profiles` 1 / `advice_drafts` 3 / `v1_cases` 11 / `v1_runs` 4 / `v1_artifacts` 3 / `hotspots` 9529 其中 `intel_domain='other'` 8918）+ `git status`（72 项未提交 = 40 未跟踪 + 32 已修改）。
+- **清偿的 5 处 spec 漂移（均已落盘，同批修）**: ① P5 迁移文件名 `143_p5_workflow.sql` → `143_p5_workflow_sla_brief.sql`（与磁盘一致，DEV_LOG/PROGRESS/CHANGELOG 三处）② `/api/v1/workflow/*` 端点数 11 → **10**（与 `workflow_api.py` 实测 `@router` 数一致，PROGRESS/V0.8.10_PRD/权威 PRD 三处）③ CHANGELOG 端点清单由 11 项别名写法收敛为实际 10 条路径 ④ 权威 PRD §6.1 架构数字 routers 91→**92** / services 143→**146** / jobs 50→**52** / migrations 补 143 说明 ⑤ `V0.8.10_PRD.md` §3.2 模块总览图：删除已随 2026-11-19 四域删除退役的「Skills 目录卡」，`AgentEngineCard` 标注「未交付」。
+- **顺带回写（PRD/权威 PRD 状态补齐）**: `V0.8.10_PRD.md` §8 补 P3 / P5 行的交付状态与 G2 / G4 达成证据；权威 PRD §阅读前提「实施状态」段补 P5 交付与 G4 证据。
+- **盘点中登记的 6 项未落地承诺（不掩盖，写入汇报 §3.2 / §5.2b）**: B-1 Agent 工具 HTTP 回调面（`agent_engine_api` 现仅 9 端点，全仓 `create_intel`/`create_knowledge_draft`/`create_advice`/`create_case_draft` 零命中）· B-2 GW-5 `agent_sessions` 表 + `/settings` 成本卡（migrations 无该表）· B-3 D4 `intel_domain` 分类器精度专项（`other` 占比 93.6%）· B-4 `/settings` AgentEngineCard（frontend 零 agent-engine 引用）· B-5 SLA 规则「可覆盖」（现为 `sla_tracker_service.py` 模块级硬编码常量）· B-6 `/compliance` 合规秘书模板与三类 SOP Skills。
+- **门禁**: `python scripts/generate_meta.py --check` exit 0（`{"jobs": 52, "collectors": 19, "routers": 92, "services": 146, "core_routers": 71}` + AGENTS.md 数字一致性 7/7 + 版本一致性通过）· `python scripts/codegen_v1_ts.py --check` exit 0 · `python scripts/harness_analyze.py --check` errors=0 / warnings=5。**纯文档改动，未触碰后端/前端代码，故未重跑 pytest/vitest**（沿用 P5 终态：全量 pytest 4825 passed / 5 skipped、vitest 701 passed）。
+- **顺带维护（DEV_LOG 三层结构回落 120KB 上限）**: `DEV_LOG.md` 体积达 148KB（HEAD 时已 123.9KB）超出 AGENTS.md 规定的 120KB 上限 → 按规则跑仓外脚本 `python3 ~/.ai-usage/scripts/split_devlog.py --project .`：主文件 38 条 → **保留 31 条（118KB）**，归档 7 条至新文件 `docs/devlog/archive-DEV-0406_DEV-0400.md`；**拆分前后条目集合逐条 diff 完全一致（302 条零丢失）**；`DEV_LOG_INDEX.md` 由脚本重生成为 311 行 / 共 302 条（主文件 31 + 归档 271）；`AGENTS.md` DEV_LOG 计数声明同步（30 条/115KB·303 行·4 文件 271 条 → 31 条/118KB·311 行·5 文件 278 条）。
+- **数字口径**: 本批零架构数字变更（routers 92 / services 146 / core_routers 71 / jobs 52 / gates 10 / MCP 21 / 迁移 001-143 = 139 文件）。
+## [DEV-0435] feat(v0.8.10): P5 跟踪与理解收口 — 投影/漏斗 + 三类 SLA + Watchdog 日报 + G4 实测达成
+
+- **时间**: 2026-11-29
+- **类型**: 主干功能交付 + 验收演练 + 文档联动 (v0.8.10 P5; owner 裁决 Q1=A / Q2=A / Q3=B / Q4=A / Q5=A)
+- **关联模块**: backend:services/workflow_service · backend:services/sla_tracker_service · backend:services/workflow_brief_service · backend:api/workflow_api · backend:scheduler/jobs/workflow_sla · frontend:sentinel/workflow/WorkflowOverviewPanel
+- **关联文件**: `backend/repository/migrations/143_p5_workflow_sla_brief.sql`（新） / `backend/repository/workflow_sla_repo.py`（新） / `backend/repository/workflow_brief_repo.py`（新） / `backend/services/workflow_service.py`（新） / `backend/services/sla_tracker_service.py`（新） / `backend/services/workflow_brief_service.py`（新） / `backend/config/workflow_skills/reporter.md`（新） / `backend/api/workflow_api.py`（新） / `backend/scheduler/jobs/workflow_sla.py`（新） / `backend/scheduler/scheduler.py` / `backend/extensions/__init__.py` / `backend/core/routers.py` / `scripts/retention.json` / `backend/tests/test_workflow_service.py`（新） / `backend/tests/test_sla_tracker_service.py`（新） / `backend/tests/test_workflow_brief_service.py`（新） / `backend/tests/test_feature_gates.py` / `frontend/src/api/workflow.ts`（新） / `frontend/src/components/sentinel/workflow/WorkflowOverviewPanel.tsx`（新） / `frontend/src/components/sentinel/workflow/WorkflowOverviewPanel.test.tsx`（新） / `frontend/src/components/sentinel/SentinelActionPage.tsx` / `docs/v0.8.10/V0.8.10_PRD.md` / `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` / `docs/CHANGELOG.md` / `PROGRESS.md` / `DEV_LOG_INDEX.md`
+- **能力区块（无新一级入口）**: `/action` 挂 `WorkflowOverviewPanel`（`AdviceQueuePanel` 之后；Q5=A 默认折叠、首次展开懒加载；漏斗/积压/SLA/最新日报 + 重算 SLA / 评估逾期 / 生成日报 / 回填 5 期 四动作）。
+- **实现要点**: `workflow_service`（投影 8 段链 `hotspot→intel→knowledge→advice→case→run→artifact→回流知识`、`_row_dict` 归一真实 `sqlite3.Row`；三段漏斗 + `triage_latency`；四组积压）+ `sla_tracker_service`（Q3=B 三类：vuln_fix 按 payload.severity 24/72/168/720h、obligation_deadline 按画像合规义务周期 PCI90/GDPR365/等保·MLPS180/数安法180/缺省90d、advice_due 按 emergency24/detection72/protection168h；sync 幂等 upsert + 退场 closed；evaluate 逾期落 `observability_alerts`（`level=warn`，ref+日去重）+ 临期 SSE `workflow.sla_reminder` 仅一次）+ `workflow_brief_service`（Q1=A ai_hub 同步直调 `task="workflow_watchdog"` + `reporter.md`，**不依赖 `agent_engine` gate**；AI 失败降级确定性统计、首行标注；一天一期 + `period_no=max+1` 幂等；Q4=A `backfill(5)` 真实数据 `source=backfill` 可区分）+ job（`workflow_sla_tick` 受 `agent_engine` gate / `workflow_watchdog` core 每日 08:00）。
+- **G4 实测（真实库副本 `/tmp/p5_g4/hotspot.db`，生产库零写入）**: 迁移 applied=143 且 `workflow_slas`/`workflow_briefs` 两表存在；投影 8 段链真实 `sqlite3.Row` 无异常（present=[hotspot,intel]）；漏斗 `资讯→情报 12/611=1.96%` · `情报→知识或建议 0/12=0.0%` · `建议→Case 0/0=null`；积压 total=21 [pending_intel 12, open_cases 9]；`sync#1` desired=3 created=3、`sync#2` 全 0（幂等）；三类 SLA 合成补齐后分布 advice_due 1 / obligation_deadline 2 / vuln_fix 3；强制一条 vuln_fix 逾期 → `evaluate#1` scanned=3 overdue=0 reminded=2 sse=2、`evaluate#2` overdue=1 alerts=1 sse=1（alert 落 `observability_alerts`）、`evaluate#3` overdue=0 alerts=0（去重生效）；`backfill#1` 生成 period 1..5 `source=backfill` `created=True×5`、`backfill#2` 全 `created=False` → **G4 三项全达成**。
+- **门禁**: **全量 pytest 4825 passed / 5 skipped / 753.40s** · 定向 P5 三文件 15 passed · `test_feature_gates` 58 passed · 前端 tsc 0 + vitest **701 passed（104 文件）** + build OK · ruff clean · `generate_meta.py --check` OK（52 jobs / 19 collectors / 92 routers / 146 services / 71 core）· `codegen_v1_ts.py --check` exit 0 · `harness_analyze.py --check` errors=0 / warnings=5。
+- **F5 复核（`reviews/B-P5.md`）: 0 阻断 · 9 建议 · P5 可收口**。收口前处理：①（高）`sla_tracker_service` 告警 `level="warning"` 不在观测枚举 {warn,critical}（横幅无配色 / warn_count 不计）→ 改 `warn` + 用例断言；② 逾期「按 ref 去重」用例原 fake 不落库使 `assert stats2["alerts"]==0` 永真 → fake 改为真实写 `observability_alerts` 行，去重路径可失败（Rule 9）；③ spec 漂移同批对齐实现（`/api/v1/workflow`、`task="workflow_watchdog"`、`source=watchdog|deterministic|backfill`、`evaluate` 返回 `{scanned,overdue,reminded,alerts,sse}`、投影 `{chain,next_hint}` 无 upstream/downstream、简报 stats=funnel/backlog/sla/当日动作；采集源失败统计列为后续增强）；④ 其余建议（`alerts` vs `alerts_sent` 命名、`SentinelActionPage` 行数、ack 后同日可重复告警）已按实现收窄或记录不改。
+- **测试计数修正**: `test_feature_gates::test_registered_job_count_matches_scheduler` 硬编码 job 数 50 → **52**（P5 新增 workflow_sla_tick + workflow_watchdog）。
+- **数字口径**: 迁移 142→143 / routers 91→92 / services 143→146 / core_routers 70→71 / jobs 50→52；collectors 19 / MCP 21 / gates 10 不变。
+## [DEV-0434] feat(v0.8.10): P4 画像与建议收口 — 画像 CRUD + 三类建议 + 升格 Case + G3 实测达成
+
+- **时间**: 2026-11-29
+- **类型**: 主干功能交付 + 验收演练 + 文档联动 (v0.8.10 P4; owner 裁决 Q1=A / Q2=A / Q3=A / Q4=A)
+- **关联模块**: backend:services/org_profile_service · backend:services/advice_service · backend:api/org_profile_api · backend:api/advice_api · frontend:settings/OrgProfileCard · frontend:sentinel/advice/AdviceQueuePanel
+- **关联文件**: `backend/repository/migrations/142_p4_org_profile_advice.sql`（新） / `backend/repository/org_profile_repo.py`（新） / `backend/repository/advice_repo.py`（新） / `backend/services/org_profile_service.py`（新） / `backend/services/advice_service.py`（新） / `backend/config/advice_skills/advisor.md`（新） / `backend/api/org_profile_api.py`（新） / `backend/api/advice_api.py`（新） / `backend/domain/v1_0_models.py` / `backend/api/_registry_extensions.py` / `backend/core/routers.py` / `scripts/retention.json` / `scripts/codegen_v1_ts.py` / `backend/tests/test_org_profile_service.py`（新） / `backend/tests/test_advice_service.py`（新） / `frontend/src/api/orgProfile.ts`（新） / `frontend/src/api/advice.ts`（新） / `frontend/src/components/settings/OrgProfileCard.tsx`（新） / `frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx`（新） / `frontend/src/components/settings/OrgProfileCard.test.tsx`（新） / `frontend/src/components/sentinel/advice/AdviceQueuePanel.test.tsx`（新） / `frontend/src/components/settings/SettingsPage.tsx` / `frontend/src/components/sentinel/SentinelActionPage.tsx` / `docs/v0.8.10/V0.8.10_PRD.md` / `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` / `docs/CHANGELOG.md` / `PROGRESS.md` / `docs/ARCHITECTURE.md`
+- **能力区块（无新一级入口）**: `/settings` 通用区挂 `OrgProfileCard`（`ContentPreferencesCard` 之后）；`/action` 挂 `AdviceQueuePanel`（`CaseQueuePanel` 之后）。
+- **G3 实测（真实库 `backend/hotspot.db`，非桩）**: 真实维护画像 1 条（`BEH2ZJ343PMRATS7JIEKLLLZN5`「某零售支付机构安全运营中心」，确定性 `match_score`=0.5 命中阈值）；对 confirmed 情报 `b8561c2f`（CVE-2024-49138 POS 支付终端提权）经 ai_hub 真实生成 **protection/detection/emergency 三类各 1 条** → 三类全部 confirm；protection 升格复用 `case_service.create_case` → Case `DG2U5ZY42PQNAD7BJFWWWIOM5R`（`tags=[protection,intel_ref]`、`scope=profile:{id}`、status=open），建议回填 `case_id` 且 status 维持 `confirmed`；对同情报复跑生成 → **0 新增**（幂等锚生效）→ **G3 三项全达成**。
+- **首轮门禁 2 failed 已修（如实留痕）**: ① `test_db_diet` 要求全物理表登记 `scripts/retention.json` → 补登 `org_profiles`/`advice_drafts`（证据层 keep）；② `test_v1_0_models` 锁定 `DOMAIN_MODELS` 九对象契约 → 将 P4 两模型移出 `DOMAIN_MODELS`（保留 class 定义；codegen 经 `_load_domain_models` 引入以自动导出其枚举，模型 interface 由前端 api 客户端手写），契约不破。修后全量复跑绿。
+- **门禁**: **全量 pytest 4808 passed / 5 skipped / 568.60s**（修复轮后复跑） · 定向 `test_org_profile_service` 6 + `test_advice_service` 9 = 15 passed · ruff clean · `generate_meta.py --check` OK（91/143/70）· `codegen_v1_ts.py --check` exit 0 · `harness_analyze.py --check` errors=0 · 前端 tsc 0 + vitest **696 passed（103 文件）** + build OK。
+- **F5 首轮复核不成立（7 项）已修（2026-11-29 修复轮，如实留痕）**: ① 三类风险标注由服务端 `_normalize_body` 确定性写 `body.notice`（detection=「AI 草稿，需验证」/ emergency=「仅限授权环境」/ protection 无）+ `advisor.md` 指令 + `AdviceQueuePanel` 展示 + 真实库 3 条 body 回填；② `generate_for_intel` 插入异常由 `except Exception` 收窄为 `sqlite3.IntegrityError`（并发重复跳过），其余异常 fail-loud 抛出；③ `match_score` ASCII 词改词边界正则（`AI` 不再命中 `said`）、CJK 子串，新增回归 `test_match_score_ascii_word_boundary`；④ codegen 诚实化：移除死代码 `_MODEL_OUTPUT_ORDER` 内 P4 两模型，注释/文档改为「枚举自动导出、interface 前端手写」；⑤ 权威 PRD §4.5 对齐 Q1=A/Q2=A/Q3=A（直调+模板 / 仅人工 CRUD / `case_service.create_case`）；⑥ 测试计数更正 `test_org_profile_service` 6 + `test_advice_service` 9 = 15；⑦ 迁移 142 删冗余 `idx_advice_drafts_intel`（唯一锚最左前缀），dev 库 `DROP INDEX`。
+- **修复轮门禁**: ruff clean · 定向 `test_org_profile_service/test_advice_service/test_v1_0_models/test_db_diet` 50 passed · `codegen_v1_ts.py --check`/`generate_meta.py --check`/`harness_analyze.py --check` exit 0 · 前端 tsc 0 / `AdviceQueuePanel` 6 passed；**修复后全量复跑 4808 passed / 5 skipped / 568.60s + vitest 696 passed（103 文件）+ build OK**。
+- **F5 复核结论（第二轮 · 换视角 · 只读）**: 另一位无本批次上下文的 reviewer 逐项实证首轮 7 项，**7/7 成立 → P4 可收口**（记录 `reviews/B-P4.md`，含首轮「不成立」原记录作留痕）；门禁实证 `.venv/bin/python3 -m pytest test_org_profile_service test_advice_service test_v1_0_models test_db_diet -q` → 50 passed。
+- **数字口径**: 迁移 141→142 / routers 89→91 / services 141→143 / core_routers 68→70；jobs 50 / collectors 19 / MCP 21 / gates 10 不变。
+## [DEV-0433] test(v0.8.10): P3 G2 实测达成 — 真实情报沉淀 5 条/发布 2/幂等 + loguru 日志修复 + 文档收口
+
+- **时间**: 2026-11-29
+- **类型**: 验收演练 + 缺陷修复 + 文档联动 (v0.8.10 P3 收口)
+- **关联模块**: backend:services/knowledge_intake_service · frontend:domain/v1_0 · docs:v0.8.10
+- **关联文件**: `backend/services/knowledge_intake_service.py` / `frontend/src/domain/v1_0.ts`（生成器重跑覆盖） / `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` / `docs/CHANGELOG.md` / `PROGRESS.md` / `docs/ARCHITECTURE.md` / `CLAUDE.md`
+- **缺陷修复**: `knowledge_intake_service` 两处日志占位符 `%s` → `{}`（`backend.logging_config.logger` 是 loguru，`%s` 被当字面量输出并吞掉真实异常）；修复后暴露真因 = 模型偶发输出非法 JSON（`ValueError: dsh response not valid JSON ...`），已按 fail-open 处理、不新增修复（措辞含 dsh 属历史遗留，不阻断）。
+- **G2 实测（真实库 `backend/hotspot.db`，非桩）**: 对 confirmed 情报直接调用 `generate_from_intel` → intake 知识共 **5 条**、四域各 ≥1（compliance_regulatory / security_tech / threat_intel / vulnerability）、**published=2**（wiki 落盘 + status=published）；5 条 `json_array_length(evidence_refs_json)=1` 均指向本条情报 material；对 `4bc978f0…` 重复调 → `idempotent=True` 且 total=5 不变 → **G2 四项全达成**。
+- **生成物重生成**: `scripts/codegen_v1_ts.py` 重跑覆盖 `frontend/src/domain/v1_0.ts`（含 3 新 kind + `source_intel_id?`），`--check` exit 0（SHA256 d683d0c04b122ebb…）。
+- **文档联动**: 实施计划 P3 段「G2 实测结果」回写 + 交付状态改「已达成」；权威 PRD §0 实施状态行末改「G2 已实测达成」；CHANGELOG 新增 P3 小节；PROGRESS 活跃段补 P3 条目；ARCHITECTURE 数字口径更新（迁移 138 文件·编号至 141 / routers 89 / services 141 / core_routers 68）；CLAUDE 迁移注释补 139/140/141。
+- **门禁**: 定向 `test_knowledge_intake_service + test_knowledge_service + test_intel_service` 37 passed · ruff clean · `generate_meta.py --check` OK（89/141/68）· `codegen_v1_ts.py --check` exit 0 · `harness_analyze.py --check` errors=0 · 前端 tsc 0 + vitest 通过 + build OK。
+## [DEV-0432] feat(v0.8.10): P3 知识沉淀链 — kind 扩展 + 情报溯源 + intake 服务/API/区块
+
+- **时间**: 2026-11-29
+- **类型**: 主干功能交付 (v0.8.10 P3; owner 裁决 Q1=a / Q2=a / Q3=新增 3 kind + 四域映射)
+- **关联模块**: backend:services/knowledge_intake_service · backend:api/v1_knowledge_intake_api · backend:repository/v1_knowledge_repo · backend:services/knowledge_evidence_bridge · frontend:v1/KnowledgeIntakeBlock
+- **关联文件**: `backend/services/knowledge_intake_service.py`（新） / `backend/api/v1_knowledge_intake_api.py`（新） / `backend/config/knowledge_skills/knowledge-editor.md`（新） / `backend/repository/migrations/141_p3_knowledge_intake.sql`（新） / `backend/services/knowledge_common.py` / `backend/domain/v1_0_models.py` / `backend/repository/v1_knowledge_repo.py` / `backend/services/knowledge_evidence_bridge.py` / `backend/api/_registry_extensions.py` / `backend/core/routers.py` / `backend/tests/test_knowledge_intake_service.py`（新） / `frontend/src/api/knowledgeIntake.ts`（新） / `frontend/src/components/v1/KnowledgeIntakeBlock.tsx`（新） / `frontend/src/components/v1/KnowledgeIntakeBlock.test.tsx`（新） / `frontend/src/components/v1/V1PrototypeKnowledgeView.tsx` / `frontend/src/domain/v1_0.ts` / `frontend/src/api/v1.ts` / `docs/v0.8.10/V0.8.10_IMPLEMENTATION_PLAN.md` / `docs/v0.8.10/V0.8.10_PRD.md` / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`
+- **问题描述**: v0.8.10 P2 已有 confirmed 情报（intel_items），但「情报 → 知识」不是一等链路：既有 `create_with_ai` 强绑 case/judgment/action 且 evidence 强绑 `v1_materials`，无「从 confirmed 情报一键沉淀 draft + 强制溯源」的入口；验收 G2 要求 draft ≥5 / 发布 ≥2 且全部带情报溯源。
+- **实现思路**:
+  1. **kind 扩展**：`KnowledgeKind` +3（`intel_brief` / `detection_pattern` / `compliance_obligation`），后端 enum + `_VALID_KIND`、前端 `domain/v1_0.ts` + `api/v1.ts`；四域映射 vulnerability→detection_pattern / threat_intel→intel_brief / compliance_regulatory→compliance_obligation / security_tech→playbook。
+  2. **溯源登记**：`ensure_intel_material` 把 confirmed 情报登记为 `v1_materials(source_kind='intel_item')`，material id 固定 `intel_<id>`、hash=sha256(规范化 payload JSON)，`INSERT OR IGNORE` 幂等，`content_ref=intel:<id>`。
+  3. **生成**：`knowledge_intake_service.generate_from_intel` 复用 `knowledge-editor` 模板 + ai_hub 同步直调（task=`knowledge_intake`，不新增常驻 runtime / 定时 job），解析 JSON → 复用 create 校验 → `insert_knowledge_draft` 落 draft；`evidence_refs` **系统强制写入**该 material（不采信模型引用）；review_at/expiry_at 缺省 +90d；AI/解析/校验任一失败 fail-open 返回 None，不落半截。
+  4. **幂等**：migration 141 加 `v1_knowledge.source_intel_id` + 部分唯一索引 `ux_v1_knowledge_source_intel`；service 先 `get_by_source_intel` 短路返回既有 draft。
+  5. **API/UI**：`/api/v1/knowledge/intake` 三端点（candidates / generate / queue，core 无条件注册）；`/knowledge` 顶部 `KnowledgeIntakeBlock` 区块（候选→沉淀、队列→发布，无新一级入口）。
+- **测试验证**:
+  - `pytest backend/tests/test_knowledge_intake_service.py` → 8 passed（四域映射 / 溯源强制且 hash 可复算 / 候选与队列互斥 / 同情报幂等 / 非 confirmed 拒绝 / 不存在 NotFound / AI 异常与校验失败 fail-open）。
+  - 知识链相关 `test_knowledge_intake_service + test_knowledge_service + test_intel_service` → 37 passed。
+  - 前端 `npx tsc --noEmit` 通过；`npx vitest run` 全量通过；`npx vite build` 通过。
+  - `ruff check backend/` 通过；`generate_meta.py --check` 通过（routers 88→89 / services 140→141 / core_routers 67→68 / 迁移 141）；`harness_analyze.py --check` errors=0。
+  - **G2 未演练**：draft ≥5（四域各 ≥1）+ 发布 ≥2 待真实 confirmed 情报 + 可用 provider 执行，本轮未做，不得记 PASS。
+- **潜在风险**:
+  1. 依赖 `intel_domain` 归域质量；D4 分类器误标率高已裁决单独立项，误标会经四域映射选错 kind（可人工改 kind）。
+  2. publish 不查 evidence：溯源强制靠创建期系统写入保证，若后续有绕过 intake 写 draft 的路径则不受此约束。
+  3. `case_id=""` 时 V1EvidenceService intent 为 `v1-knowledge--{kind}-{hash}`（best-effort，失败仅 warning）。
+  4. 产物在 `/knowledge` 顶部单区块，队列 limit 200 / 候选 20，未做分页（单人量级足够）。
 ## [DEV-0431] fix(v0.8.10): 全量门禁暴露测试漂移 — pi fallback_order 锚断言未随 agnes 常驻更新
 
 - **时间**: 2026-11-29
@@ -17,7 +92,6 @@
   - 受 `llm.yaml`/`fallback_order` 影响面定向复跑 18 个文件 → 256 passed（其余在首轮全量跑中已全绿）。
   - ruff clean。
 - **潜在风险**: 该锚仅锁顺序前 3 位; agnes 之后的相对次序变动不会被拦（可接受: 兜底链尾序不影响主链路）。
-
 ## [DEV-0430] fix(v0.8.10): P1/P2 e2e 演练与缺陷修复 — 归域读取漏列 / 模板占位符校验 / job 窗口 (复核两轮成立)
 
 - **时间**: 2026-11-29
@@ -35,7 +109,6 @@
   1. D4 `intel_domain` 分类器误标率高（vulnerability 域混 AI 论文、threat_intel 域几无真威胁条目、compliance 域关键词 0 命中）已裁决**单独立项**, 本轮未修; 演练锚点靠人工挑选 + 显式域修正。
   2. e2e 未跑全量 pytest（budget 受限）, 仅针对性回归 + 既有基线。
   3. 演练环境（后端/引擎/令牌）已停用并清理; 临时令牌文件已删除。
-
 ## [DEV-0429] chore(v0.8.10): agnes 转常驻 provider — egress 白名单登记 + llm.yaml 去临时标注
 
 - **时间**: 2026-11-29
@@ -52,7 +125,6 @@
   1. `agnes-3.0-flash` 生命周随平台目录变动（前身 `agnes-2.0-flash` 已下架返 500），需在模型下架时复核 `llm.yaml` agnes 段；无自动探测。
   2. agnes 仅文本档（无 image），`task_overrides` 中 image 任务仍走 sensenova，不受本次改动影响。
   3. 常驻不等于必用：`fallback_order` 中 pi 仍为首选，agnes 第 2 位仅在 pi 失败/不可用时承接。
-
 ## [DEV-0428] feat(v0.8.10): P2 情报链 — intel_items + intel_service + 分型技能模板 + 确认卡 UI (G1 第二轮成立: Agnes 通道四域确认)
 
 - **时间**: 2026-11-29
@@ -354,102 +426,3 @@
 - **新登记缺口（勘察 R-2 剩余面时发现，DESIGN.md §5 R-2 真实范围远未完成）**: **G7**（R-2 词汇表替换未完成：18 个文件自写 `<table>` · 108 个文件自写四态 · 7 处域内标签）+ **G8**（6 件孤儿原语 `AsyncState`/`DataTable`/`Inspector`/`Panel`/`SplitPane`/`Toolbar` 生产消费者 = 0）→ 盘点与分批处置建议见验证报告 §20.6，**本批不硬改**（`Inspector` 假设右侧抽屉 vs 域内中心模态，替换等于重设计）
 - **未做（显式声明）**: ① 人工视觉走查仍留白给 owner（机检只覆盖 6 个改动页，非全站）；② R-2 剩余面按 §20.6 建议分域分批推进；③ `ToolPageHeader` 的长名截断用 `truncate` prop 表达（参数化，非第三种版式）；④ 未做移动端/弱网口径
 - **留痕**: 契约 §6 批次表 + 进度表 B9 行；验证报告 §20.1–§20.7 + §4 缺口表新增 G7 / G8 + §1 批次总览新增 B9 行；CHANGELOG B9 小节
-## [DEV-0406] refactor(fe): 前端重构 V1 B8 — 缺口收口批（G3 / G4 / G5 补做）
-- **时间**: 2026-11-19
-- **类型**: 缺口收口批（承接 B7 独立复核 §18 的发现：G3 / G4 / G5 三项缺口承诺关闭时点为 B6，B6 已关闭而三项实测仍在 → 2026-11-19 复核时改判「未按期关闭」，owner 指令「继续任务」后按推荐路径**补做**而非豁免）
-- **批次性质**: 机械搬移 + import 改指，零行为变更；DOM / class / data-testid / aria / 端点 URL / method / body 逐字保留
-- **a（G4 关闭）— SentinelShell 兼容桥物理删除**:
-  - `components/sentinel/SentinelShell.tsx`（9 行 re-export 兼容桥）**物理删除**
-  - 6 处生产 import 全量改指：`PageLayout` / `v1/CaseDetailPage` / `sentinel/SentinelActionPage` / `SentinelGraphPage` / `SentinelHomePage` → `../shell/AppShell`（或 `../../shell/AppShell`）；`usePipeReloadOnSse`（两页）与 `usePipe`（`SentinelHomeAux`）拆独立 import 指向 `shell/pipe`
-  - 测试迁移：`components/sentinel/SentinelShell.test.tsx` → **`shell/AppShell.test.tsx`**（git mv，import 路径随深度调整，10 个用例逐字未改）
-  - 注释同步：`hooks/realtime.ts` 的 SSE 消费者清单（`src/shell/pipe.tsx`）、`nav4_shell.test.tsx` 头注释与 menuOf 段注释
-  - **守卫零变动**：`nav4_shell` 的 `SHELL_FILES` 本就指向 `src/shell/*` 六文件，桥删除不触及任何断言；页面级 `toContain("<SentinelShell")` 三处因组件名未变而原样通过
-- **b（G3 关闭）— 四件原语迁入 L1 `primitives/`**:
-  - `EmptyState`（109 行）/ `Toast`（237）/ `ErrorBoundary`（112）/ `Icon`（35）+ 各自 colocated test 共 8 文件迁移
-  - **86 处 import 说明符在 81 个文件改指**，用脚本按各文件所在目录深度精确计算相对路径（`./primitives/*` / `../primitives/*` / `../../primitives/*` / `../../../primitives/*`），**非文本替换**，避免深浅目录混改
-  - 分层纪律核验：迁入件内部依赖仅 `react` + 同目录 `./Icon`（`Toast` / `ErrorBoundary` 引用 Icon，迁后同目录相对路径不变）→ 满足 B1「每原子 ≥1 测试；无业务依赖」
-- **c（G5 关闭）— 设置域 API 单体按子域拆分**:
-  - `src/api/settings.ts` **847 行 → 22 行薄 barrel + 11 个子模块**（`overview` 89 / `sync` 117 / `proxy` 83 / `prefs` 134 / `mcp` 48 / `models` 92 / `secrets` 126 / `intake` 40 / `ops` 118 / `knowledge` 33 / `skillRegistry` 59），按**原文件自身的章节注释边界**切分，函数体逐字未改
-  - **零丢失校验（机械比对）**：导出函数 82 → 82，函数名全集 `diff` 一致；导出 `interface` / `type` 全集 `diff` 一致
-  - barrel 用 `export *` 转发 → **126 处 `from '../api/settings'` 的消费方 import 路径全部不变**（含 `type FeatureGate` / `type MCPTool` / `type AutoIntakeConfig` / `type SecretsStatusPayload` / `PoolPlatform` / `PoolRouting` / `PoolSnapshot`）
-  - **守卫改造（条目与强度不变）**：`nav4_shell` 的「MaintPage 走 `/api/maintenance/*` 真实端点」用例原直读 `api/settings.ts` 找端点 URL，拆分后端点正文在 `settings/ops.ts` → 改为对「域模块集合」（barrel + 11 子模块）拼接后断言，5 条断言逐条保留（同 B6-d CSS 拼接先例）
-- **门禁**: `tsc --noEmit` exit 0 · 全量 **110 文件 / 784 tests 全通过**（三子批均为搬移，用例零增删）· `vite build` exit 0 · `generate_meta.py --check` OK（56/19/99/155 · core_routers 67 · AGENTS 7/7）
-- **覆盖率**: **58.67 / 77.42 / 60.43 / 58.67**（Stmts/Branch/Funcs/Lines）—— B7 原未登记覆盖率数字，本次用**独立 worktree 复现 235d9bf 构建**补测得基线 58.70 / 77.51 / 60.30 / 58.70，Δ −0.03 / −0.09 / +0.13 / −0.03 pp，四项仍全部高于 `vite.config.ts` 阈值（57.05 / 76.39 / 57.42），阈值未下调
-- **体积（观测项，口径 A）**: 首屏 JS gzip **88,346 → 88,413 B（+67 B，累计 −4,585 B / −4.93%）**，首屏 CSS 12,754 B 零增长；全量 564,612 → **565,046 B / 77 → 81 chunk**
-  - **chunk 变化归因**（产物 diff + 独立 worktree 复现 B7 构建对照）：新增 5 个共享 chunk（`ops` 436 / `overview` 307 / `secrets` 465 / `skillRegistry` 266 / `sync` 383 = 1,857 B，settings 子模块被多路由共享 → Rollup 按共享边界拆出）− 消失 1 个（`settings` 1,848 B，原单体模块）；SettingsPage chunk +362（子模块正文内联至此）；入口 +67（barrel 的 `export *` 语句）。**代码总量仅 +434 B gzip（+0.08%）**，chunk 数非契约门禁项（§7.1 门禁 = LCP 单指标 + 首屏 JS 观测项）
-- **LCP 复测（R4 唯一判定指标）**: `node perf/lcp_ab.mjs --runs=3` × 2 会话（生产 `dist` + `vite preview` 1440×900 冷缓存 + `perf/lcp-api-fixture.json` 固定回放）—— with_fonts 中位 **140 / 152** ms、no_fonts 中位 **124 / 160** ms，LCP 元素均 `h1.headline`；基线 252 ms、目标 ≤ 201.6 ms → **全部达标**（较基线降 36%–51%）
-- **缺口表收口**: 验证报告 §4 的 G3 / G4 / G5 三行同步改判为「✅ 已关闭 2026-11-19（B8-x）」，各附证据节号，不留悬空承诺
-- **未做（显式声明）**: ① 拆成 11 个子模块后 chunk 数 +4，若后续关注请求数可合并为 4–5 个子模块（行数仍 ≤300），本批按「1 章节 = 1 子模块」的最可核对口径执行；② 未做人工视觉截图回归（仓库无视觉基线），本批为纯搬移，DOM 逐字未变
-- **留痕**: 契约 §6 批次表 + 进度表 B8 行；验证报告 §19.1–§19.7（及 §4 缺口表 / §1 批次总览同步更新）；CHANGELOG B8 小节
-## [DEV-0405] refactor(fe): redesign-v1 落地 B7（R-1 token 对齐 + R-2 组件词汇表种子）
-- **时间**: 2026-11-19
-- **类型**: 蓝本接入（`design/redesign-v1/DESIGN.md` §5 落地路线 R-1 / R-2）；承接 B6 关闭后 owner 指令「检查 UI 重构情况，参考 redesign-v1，直接完成改造」
-- **勘察结论（先查后改）**: L0 token 与 demo 约 95% 同源；**L1 primitives 8 件已建但全仓 `primitives/` 引用数 = 0（孤儿原语，从未被页面消费）**；L2 壳（报头 / 版面条 / 印务条 / 命令栏）已与 demo 同构，R-4 实质已完成；L3 `domains/` 不存在；L4 21 个页面手写 `<h1>`，但其中 6 个已用 `shared/editorial/pages.css` 的 `.ed-*` 编辑部词汇（ed-head / ed-h1 / ed-sechead / ed-card / ed-table / ed-btn / ed-tabs）
-- **返工记录（Rule 7 / DESIGN.md §5「禁止平行新增」）**: 首版按 demo 类名新建了 `.pg-head` / `.sec-title` / `.card` / `.stamp` / `.empty4`（137 行），随后 grep 发现 `.ed-*` 已是仓库成熟词汇（ed-head ≈ pg-head、ed-sechead ≈ sec-title、ed-card ≈ card），且 `.empty-panel` 已在 shell.css、`Stamp.tsx` 已在 shared/editorial —— **判定为平行双轨，全部撤回**，`primitives.css` 缩减为 26 行、只留 `.ed-*` 真缺的状态徽章一族
-- **R-1 改动（`tokens/tokens.css`，纯别名不加新色值）**: 新增 `--shell-w:1580px` / `--dur-fast|normal|slow`（→ `--duration-*`）/ `--info`（→ `--color-info`）/ `--accent-weak|mint-weak|amber-weak|red-weak|info-weak`（→ 既有 `*-soft` / `*-dim`，随 `var()` 三态自动跟随）；`--line-strong` 对齐 demo：light `0.26→0.28`、dark `0.26→0.30`、paper `#d6cfc2→#cfc6b4`。**未引入 `--cat-*`**：生产已用 `--color-*` 三态分类色板，另建一套色相不同 = 双轨冲突（Rule 7 取一边）
-- **R-2 改动（新增 `primitives/primitives.css`，26 行；由 `StatusBadge.tsx` 自带 import，与 6 个既有页面引入 pages.css 同款仓内约定）**: 仅补 `.sentinel .badge` + `.b-ok|b-part|b-none|b-disc|b-red` 五档语义徽章（`.ed-*` 家族唯一缺口）；长写 border 属性、零阴影、色值 100% 取自 tokens
-- **R-2 消费**: ①`PageHeader.tsx` 改为**直接复用 `.ed-head / .ed-h1 / .ed-sub`** 并自带 `import '../components/shared/editorial/pages.css'`，原子 API、`h1`、面包屑 `nav[aria-label=面包屑]`、无描述不渲染 `<p>` 四条断言全保留；补 `kicker`（`.ed-kicker` 眉标）与 `footer`（描述下尾注，承载数据源印章）两个可选 prop，使「手写 `.ed-head` 四行」的页面可原样收敛进原子；②`StatusBadge.tsx` 改吃 `.badge + .b-*`（`data-tone` 与文字标签纪律保留，tone 映射 ok→b-ok / info→b-part / warn→b-none / risk→b-red / neutral→b-disc）；③实页接入 **6 处**：`/dashboard`（去自有 `p-6` 双重边距、保留 `dashboard-title`/`dashboard-back` testid）、`/maint`（原 `text-2xl font-semibold` + subtitle 手写头）、`/quality`（PROOFROOM 校对室）、`/knowledge/library`（CATALOG ROOM 编目室）、`/knowledge`（KNOWLEDGE HUB 资料库前厅）、`/events`（WIRE DESK 通稿审核）——后四者原为手写 `<header class="ed-head">` + kicker + h1 + sub + 印章，收敛后 DOM 顺序与类名逐字不变（kicker→h1→sub→印章）
-- **测试**: `PageHeader.test.tsx` 由 4 → 5 tests，新增「kicker 渲染 `.ed-kicker` / footer 渲染 / kicker→h1 顺序」断言
-- **明确不改（Rule 7 两种页头体例并存，不强行统一）**: `/tags` `/search` `/extract` 采用紧凑工具页头（`text-sm` + 2px 下边线 + 返回按钮，`TAG-` / `FIND-` / `EXT-` 前缀），属高密度工具语义，换成 24–32px 衬线大标题是**视觉倒退**；`/action`（`ac-h1`）与 `/settings`（`st-title`）已有各自设计好的域内版式，同理不动
-- **返工二（孤儿原语，收尾审计抓出并修复）**: 首版 `StatusBadge.tsx` 全仓**零生产消费者**（仅自带 test 引用），Vite tree-shake 后整模块连同 `primitives.css` 被丢弃 —— 静态核验构建产物 6 个 CSS chunk 全部 `badge.b-ok:false`，即 R-2 徽章词汇「声明了但没发布」。修复：①`components/sync/SyncStatusBadge.tsx` 改为 `primitives/StatusBadge` 薄封装（success→ok / error→risk / skipped→warn / unknown→neutral，文案与导出面不变，`SyncStatusPanel` / `SyncHistory` 零改动），使徽章进入真实构建图；②化解类名冲突：`components/TodoItem.tsx` 的分类 chip 由裸 `className="badge"` 改为 `tag`（demo §3 分类标签语义，`/action` 视觉零变化）
-- **门禁**: `tsc --noEmit` exit 0 · 全量 **110 文件 / 784 tests 全通过** · `vite build` exit 0 · 构建产物复验 `.badge.b-ok` 出现于 `index-Cm1W9lCe.css`（306 B gzip，仅 `/sync` 动态加载）
-- **体积（观测项，口径 A）**: 首屏 JS gzip **88,294 → 88,346 B**（+52 B；index 23,257 + vendor-react 53,816 + SentinelHomePage 11,273），较 B0 基线 92,998 累计 **−4,652 B（−5.00%）**；全量 JS 564,612 B / 77 chunk；首屏 CSS **12,754 B 不变**（`pages.css` 独立 chunk 1,361 B、徽章 chunk 306 B 均按需加载）
-- **未做（显式声明）**: ① LCP 未复测 —— 本轮无新增首屏 JS 依赖、首屏 CSS 零增长；② 其余手写 `<h1>` 未接入：`ReviewPage` 内联 topBar 体例（返回 / 标题 / 刷新三分布局）、skills 三页 `text-lg` 工具头、knowledge 两处紧凑头、`FeedMustRead` 头条、`/action` `ac-h1`、`/settings` `st-title`（见「明确不改」）；③ R-3 印章组件化 —— `shared/editorial/Stamp.tsx` 已存在且 token 引用（`--ok/--warn/--err/--ff-mono`）实测有效，R-3 实质已完成；④ R-4 未动 —— 壳层已同构，无改动价值
-- **留痕**: 契约 §6 批次进度表 B7 行（批次关闭）；验证报告 §17（17.1 先查后改 / 17.2 R-2 返工 / 17.3 改动清单 / 17.4 R-3·R-4 / 17.5 门禁 / 17.6 体积 / 17.7 未做 / 17.8 孤儿原语返工）；CHANGELOG B7 小节
-## [DEV-0404] refactor(fe): 前端重构 V1 B6-c — 工具页容器统一（去双重 padding，B6 四子批收口）
-- **时间**: 2026-11-19
-- **类型**: 绞杀者 B6 子批 c（B6 最后一个子批；owner 裁定口径 A「最小」）
-- **病灶**: `PageLayout` 已提供 `max-w-[1580px] mx-auto px-4 sm:px-6 pt-4 pb-16` 容器，但 3 个 skills 工具页各自再套 `p-4 md:p-6` → 双重内边距（桌面 24+24 / 移动 16+16），留白口径不一致
-- **改动（3 文件，手术式）**: `skills/SkillStore.tsx` L115 / `skills/SkillDetail.tsx` L80 / `skills/SkillBuilder.tsx` L89 各删 `p-4 md:p-6` 一处，保留自身内容列宽（1400 / 900 / 800）与 `mx-auto w-full`；其余工具页实测无自有 padding / max-w（全仓 `p-4 md:p-6` 仅这 3 处），零改动
-- **口径说明**: 内容列宽（阅读型窄列）属业务语义，由各页保留；页边距统一由 PageLayout 提供 —— 与 owner 口径 A 一致，不引入新抽象（口径 B `primitives/ToolPage` / 口径 C PageLayout 独占宽度未采纳）
-- **门禁**: `tsc` exit 0 · skills 域 40 tests · 全量 **110 文件 / 783 tests 全通过** · `vite build` exit 0 · `generate_meta.py --check` OK
-- **体积（观测项）**: 首屏 JS gzip **88,314 → 88,294 B**（−20 B；index 23,205 + vendor-react 53,816 + SentinelHomePage 11,273），较 B0 基线 92,998 累计 **−4,704 B**；全量 JS 563,689 B / 76 chunk（−25 B）；首屏 CSS 12,759 → 12,754（−5 B）
-- **LCP（R4 唯一判定指标）**: 同脚本同夹具复测，with_fonts 中位 156 / 136 ms（两次测量），no_fonts 中位 124 / 128 ms —— 均 ≤ 201.6 ms，**达标**
-- **未做（显式声明）**: 无人工视觉截图比对（改动为纯删除重复 padding；如需可补 `preview` 逐页截图）
-- **留痕**: 验证报告 §16；契约 §6 批次进度表 B6 行（四子批全部交付）；CHANGELOG B6-c 小节
-## [DEV-0403] refactor(fe): 前端重构 V1 B6-d — 壳层 / 资讯域 CSS 拆分（打破壳层硬性）
-- **时间**: 2026-11-19
-- **类型**: 绞杀者 B6 子批 d（承接 B6-a；旧三份 CSS 按 owner 口径「按业务流和逻辑重构，打破壳层硬性」处置）
-- **病灶与解法**: `sentinel.css` 607 行被 `shell/AppShell.tsx` 全局 import → 设置域 / 工具页被迫加载全部资讯域样式。拆为两份：**新建 `shell/shell.css` 275 行**（壳层 + 全站共享原子：`--sn-*` 别名层 / 元素重置 / masthead / cmdbar / bandnav / pressbar / 空态骨架 / 心跳漏斗 / 壳层响应式），**`sentinel.css` 358 行**（仅资讯域：controlbar / headline / rail / flash / news-alert / data-mode 四态 / 资讯响应式）；`AppShell.tsx` 改 import `./shell.css`
-- **行数对账**: 607 → 275 + 358 = 633（+26 = 文件头 16 + 两条 1080px 联合规则 `@media` 各留一份 7 + 分节注释 3）。剥注释 / 空行后逐行多重集比对，唯一差异是 `.pressbar,.bandnav` 与 `.controlbar` 的联合规则按归属拆成两条
-- **归属零交叉（grep 实测）**: shell.css 含 `.masthead{` / `.bandnav{` / `.pressbar{` 共 7 处、**不含** `.controlbar` / `.headline` / `.rail{` / `.news-alert-list`；sentinel.css 反之
-- **守卫改造（强度不变）**: `nav4_shell.test.tsx` 原直读单份 CSS 源码 → 改读 `SHELL_CSS + SENTINEL_CSS_FILE` 拼接后断言，断言条目与强度一字未减；`nav4_shell` 61 tests 全绿
-- **代码分割证据**: 构建产物 `index-*.css` 60,951 B 含 `masthead` 不含 `headline`；`sentinel-*.css` 16,306 B 反之；`SettingsPage-*.css` 17,645 B **两者皆无** —— 设置域已不再加载资讯域样式（「壳层硬性」实测拆除）
-- **门禁**: `tsc` exit 0 · nav4 守卫 61/61 · 全量 **110 文件 / 783 tests 全通过** · `vite build` exit 0 · `generate_meta.py --check` OK
-- **体积（观测项，口径 A）**: 首屏 JS gzip **88,272 → 88,314 B**（+42 B / +0.05%；index 23,225 + vendor-react 53,816 + SentinelHomePage 11,273），较 B0 基线 92,998 累计 **−4,684 B**；全量 JS 563,714 B / 76 chunk（+143 B）；CSS 由单份资讯域样式拆为按域 3 份（index 12,759 / sentinel 3,306 / SettingsPage 3,142 gzip）
-- **未做（显式声明）**: ① `--sn-*` 别名层**保留不删** —— 它是 `.sentinel` 作用域内的语义转发层，与壳层硬性无关；删除需机械改写 1000+ 处 `var(--sn-*)` 且零功能收益，违反 Rule 2（简单优先）/ Rule 3（手术式改动）。契约 §8 风险表「B6 才删除」条目据此按 Rule 7 改判并登记；② 全站 `st-*` 原子去前缀**不做**（同属纯改名、零功能收益）；③ `sentinel-action.css`(453) / `sentinel-graph.css`(219) **不搬目录** —— 二者本就是页级 scoped（仅被行动页 / 图谱页 import），无壳层硬性，搬动属零收益 churn
-- **留痕**: 验证报告 §15（15.1 拆分归属 / 15.2 守卫改造 / 15.3 门禁 / 15.4 构建产物分流 / 15.5 未做与残留）；契约 §6 批次进度表 B6 行 + §8 风险表；CHANGELOG B6-d 小节
-## [DEV-0402] refactor(fe): 前端重构 V1 B6-a — 组件层剩余 8 件超限文件拆分（全站组件层超限清零）
-- **时间**: 2026-11-18
-- **类型**: 绞杀者 B6 子批 a（承接 B6-b；8 件清单源自验证报告 §13.6 ③）
-- **结果**: 组件层（`components/` `routes/` `shell/`）非测试超限文件 **8 → 0**，新增 23 文件，主文件最大 261 行 / 新文件最大 223 行，全部 ≤300
-- **拆分明细（原 → 现）**: `MaintPage` 522→189（+5）/ `ItemDetailDialog` 453→249（+4）/ `DeepReadPage` 428→138（+3）/ `v1/V1Prototype` 411→47（+3）/ `HistoryPage` 407→261（+4）/ `layout/LayerCard` 385→139（+2）/ `TodoItem` 376→253（+1）/ `secrets/SecretsPage` 320→246（+1）
-- **口径**: 纯搬迁 —— DOM / className / data-testid / i18n key / hooks 顺序逐字保留；导出面零变更（`LayerCard` 8 个导出经 `export { … } from './LayerCardParts'` 原样转发）；调用方零改动
-- **剩余超限 10 件全部为 R3 契约层**: `types/index.ts` 907 · `api/settings.ts` 847 · `api/v1.ts` 762 · `api/knowledge.ts` 572 · `types/codegarden.ts` 453 · `lib/i18n/messages.zh-CN.ts` 428 · `messages.en-US.ts` 428 · `api/secnews.ts` 420 · `api/codegarden.ts` 375 · `hooks/realtime.ts` 315 —— 按职责拆分、不按行数，不入本批
-- **门禁**: `tsc` exit 0 · **110 文件 / 783 tests 全通过** · 覆盖率 **58.69 / 77.45 / 60.30 / 58.69**（四项仍高于阈值 57.05/76.39/57.42；较 B6-b 回落 −0.23/−0.16/−0.31/−0.23 pp，归因拆分后 V8 按文件重置分母且 `LayerCard`/`TodoItem` 两族无测试，未触阈值）· `vite build` exit 0 · `generate_meta.py --check` OK
-- **专项测试未改动**: `MaintPage.test` 11/11 · `DeepReadPage.test` 10/10 · `secrets` 域 11/11 · `v1_url_builder.test` 7/7（静态读 `V1Prototype.tsx` 断言无 `MOCK_`，47 行主文件仍满足）
-- **体积**: 首屏 JS 口径 A 88,292 → **88,272 B**（−20 B，属 gzip 分块边界抖动，非优化收益；较 B0 累计 −4,726 B）；全量 JS 563,571 B / 76 chunk（+1,116，来自新增 import/export 包装）
-- **未做（显式声明）**: ① `LayerCard` 与 `TodoItem` 在 `src/` 内已无实际 import（实测 grep 零引用），导出面按约束完整保留，**未删除** —— 删代码属独立决策，超出「拆到 ≤300 行」范围，待 owner 定夺；② `V1Prototype.tsx` 文件名与导出名 `KnowledgeV1Page` 不一致属既有约定，未改名
-- **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §14（14.1 拆分表 / 14.2 全站扫描 / 14.3 门禁 / 14.4 体积 / 14.5 未做与残留）；契约 §6 批次进度表 B6 行；CHANGELOG B6-a 小节
-## [DEV-0401] refactor(fe): 前端重构 V1 B6-b — 设置域 /settings 按业务流重排 IA + 9 件超限文件拆分（settings 域超限清零）
-- **时间**: 2026-11-18
-- **类型**: 绞杀者 B6 子批 b（B6 拆 a 组件层超限 / b 设置域 / c 工具页容器 / d 旧 CSS 收尾，owner 裁决**从 b 起**）
-- **IA 重排（owner 口径「按业务流和逻辑重构」）**: `settings/sections.tsx` 107 → 114 行，5 组（含无名 overview + c8 遗留两组）重划为 **3 个业务流组 + 无名总览** —— `ingest` 数据接入（`collection`/`network`）/ `intelligence` AI 与偏好（`models`/`general`）/ `system` 系统与运维（`connectivity`/`ops`）；`SECTIONS` 声明顺序同步为 总览→采集→网络→模型→通用→集成→运维。**cat 键不变** → `?cat=` 深链天然兼容、`SettingsPage` 零改动。顺带纠正两处归属错位：`general` 原挂「管道与门控」→ AI 与偏好；`connectivity` 原挂「数据源」→ 系统与运维
-- **超限拆分 9 件（全部 ≤300；settings 域超限 17 → 0）**: `DatabaseMaintenance` 470→216（+5 文件）/ `quality/SecretsPanel` 427→282（+4）/ `secnews/settings/InfoFilterCard` 375→217（+4）/ `quality/CustomRulesPanel` 348→233（+3）/ `ModelPoolPanel` 341→239（+1）/ `ContentPreferencesCard` 335→274（+1）/ `ProxySettings` 328→181（+1）/ `SettingsDashboard` 311→231（+2）/ `secnews/settings/DshControlCard` 303→223（+3）；共 20 个新文件，最大 282 行。导出签名（named + default）全保持，调用方零改动
-- **测试口径变更（显式登记）**: `settings/sections.test.ts` 原断言「5 组标签 + 旧组键归属」，IA 重排后实测 2 例红。处理 = **更新测试到新契约**（业务流三组标题 / 每段必有归属且 overview 例外 / 关键能力归属映射），不是回滚 IA —— 该测试编码的是导航分组这一产品契约，owner 已改判
-- **门禁**: `tsc` exit 0 · **110 文件 / 783 tests 全通过** · 覆盖率 **58.92 / 77.61 / 60.61 / 58.92**（Stmts/Branch/Funcs/Lines，四项均高于 `vite.config.ts` 阈值 57.05/76.39/57.42；Branch 较 B5.5 的 77.67 **−0.06pp**，归因拆分新增提前返回/空态分支，非门槛回退）· `vite build` exit 0 · `generate_meta.py --check` OK
-- **体积**: 首屏 JS 口径 A 88,279 → **88,292 B**（+13 B / +0.015%，较 B0 基线 92,998 累计 **−4,706 B**）；全量 JS 562,455 B / 76 chunk（+1,255，`SettingsPage` 为路由级懒加载 chunk，不进首屏）
-- **未做（显式声明）**: ① `settings-shell.css` **未去 `.settings-shell` 前缀、未删 `--sn-*` 别名** —— 它是设置域自身样式而非壳层样式，`st-*` 实测无跨域碰撞（域外唯一使用者 `shared/editorial/Stamp.tsx` 的 `st-*` 系与 settings 原子零重叠），去前缀属全站原子统一，留 B6-d；② `SettingsDashboard.QUICK_JUMPS` 硬编码顺序与新侧边栏不完全一致，本批要求零 DOM 变更未动
-- **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §13（§13.1 IA / §13.2 拆分 / §13.3 测试口径 / §13.4 门禁 / §13.5 体积 / §13.6 未做与残留）；契约 §6 批次进度表 B6-b 行；CHANGELOG B6-b 小节
-## [DEV-0400] perf(fe): 前端重构 V1 B5.5 — 首屏瘦身专项（归因工具入仓 + 字体非阻塞 LCP 128ms 达标 + i18n 按 locale 动态加载 + R4 口径降级）
-- **时间**: 2026-11-18
-- **类型**: 绞杀者 B5.5（owner 裁决「开始 B5.5 首屏瘦身专项」）= 性能专项，非视觉重做、非结构拆分
-- **方法（归因先行）**: 先建三个可复用工具再动手 —— `frontend/perf/chunk_attrib.mjs`（sourcemap VLQ + **genCol 区间**归因；产物 minify 后仅 1–3 行，行级归因会把整 chunk 记给首个 source，首跑即复现该错）、`lcp_ab.mjs`（LCP A/B）、`lcp_diag.mjs`（字体是否阻塞 load）。**归因结论**：入口 chunk 中 `I18nContext.tsx` 占 **43.8%**（33,937 raw），两份词条表 gzip 合计 13,770 B（zh 7,329 + en 6,441）≈ 入口 chunk 的一半；`vendor-react` 中 `react-dom` 占 **79.1%**（不可压缩）
-- **改动一 · Google Fonts 非阻塞（LCP 主抓手）**: `frontend/index.html` 字体 `<link rel="stylesheet">` 是渲染阻塞资源且指向外部 CDN。A/B 实测留字体中位 **448 ms**、区间 [0, **7,556**]（方差 7.5 s）；拦字体中位 **120 ms**、区间 [100,124]。改为 `media="print"` + `onload="this.media='all'"` + `<noscript>` 回退 → 5 轮 `[124,136,148,128,108]` **中位 128 ms**（基线 252 ms，目标 ≤201.6 ms，**达标**），方差收敛到 40 ms。附带修掉一个生产级单点故障：字体 CDN 慢时首屏不再挂起数秒
-- **改动二 · i18n 词条按 locale 动态加载**: `contexts/I18nContext.tsx` **957 → 131 行**，词条外移为 `lib/i18n/messages.zh-CN.ts`（426 行 / 390 keys，静态常驻 = 默认语种 + 跨语种 fallback 源）+ `messages.en-US.ts`（426 行 / 389 keys，动态 `import()`）+ `index.ts`（18 行）。en-US 成独立 chunk `messages.en-US-*.js` = **5,926 B gzip**，仅 locale=en-US 时请求。**等价性校验**：779 个 key 的 key + value 逐条比对**全等 PASS**（en 表本就少 1 条 key，未"修正"）
-- **测试改动（语义不变）**: **9 例**（`I18nContext.test.tsx` 5 + `dashboard/Dashboard.test.tsx` 4）全部为「加 `async` + `waitFor`」，断言目标文案逐字未改；根因是 jsdom `navigator.language='en-US'` 而 en 表改为异步到达，已由 owner 裁决「接受异步 + 改 await」
-- **R4 裁决（口径降级，写入契约 §0 + §7.1）**: 口径 A 目标 74,398 B 中 `vendor-react` 独占 53,816 B（72.3%），应用代码预算仅 20,582 B 而 B4 完成态 38,942 B（需再砍 47%）→ **JS 侧 20% 架构上结构性不可达**（与 R2 前置结论一致，经本批实测确认）。裁定 **LCP ≤ 基线 80% 为唯一判定指标**；首屏 JS 体积**降为观测项**但每批须登记且不得高于基线；并记录原 LCP 基线 252 ms 采于字体 CDN 恰好快响应的偶然条件，B6 复测须带/不带字体各测一组
-- **门禁**: `tsc` exit 0 · **110 文件 / 783 tests 全通过** · 覆盖率 **58.75 / 77.67 / 59.95 / 58.75**（复测 58.73 / 77.64 / 60.00 / 58.73，差异 ≤0.05 为异步用例时序抖动；均 ≥ B5.6 与 B0 基线，阈值未降）· `vite build` exit 0 · `generate_meta.py --check` OK
-- **体积**: 首屏 JS 口径 A **92,770 → 88,279 B**（**−4,491 B / −4.8%**；index 27,697→23,208 / vendor-react 53,816 不变 / SentinelHomePage 11,255）—— 较 B0 基线 92,998 **累计 −4,719 B，首次低于基线**；全量 JS 561,200 B / **76 chunk**（+1,387 B = en-US 独立 chunk 5,926 − 入口内词条 4,489）
-- **行为变更登记**: 英文用户**首帧**短暂显示 zh-CN 词条（约 1 帧），en-US chunk 到达后切换 —— owner 已裁决接受
-- **留痕**: 验证报告 `docs/audit/FRONTEND_REWRITE_VERIFY_2026-11-17.md` §12（§12.1 归因工具 / §12.2 字体 A/B / §12.3 i18n / §12.4 门禁 / §12.5 体积 / §12.6 残留）；契约 §0 R4 行 + §7.1 口径 + §6 批次表与进度表 B5.5 行；CHANGELOG B5.5 小节

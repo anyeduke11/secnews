@@ -1,14 +1,20 @@
 # DEV_LOG 全量索引
 
-> 共 294 条（主文件 30 条 + 归档 264 条）；最后更新 2026-11-29 09:38。
+> 共 302 条（主文件 31 条 + 归档 271 条）；最后更新 2026-11-29 23:39。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 30 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 301 个 = 解析条目 294 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 31 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 309 个 = 解析条目 302 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
-| [DEV-0431] | 2026-11-29 - | fix(v0.8.10): 全量门禁暴露测试漂移 — pi fallback_order 锚未随 agnes 常驻更新 | backend:tests/test_pi_primary_config | DEV-0429 把 agnes 置 fallback_order 第 2 位漏更断言致全量 pytest 1 failed；锚改 pi/agnes/ollama 三位 + 定向复跑 256 passed |
-| [DEV-0430] | 2026-11-29 - | fix(v0.8.10): P1/P2 e2e 演练与缺陷修复 — 归域漏列/模板占位符/job窗口 | backend:repository/hotspot_repo · backend:services/intel_service · reviews/B-P1P2-e2e.md | e2e G1 复验四域各 confirm；D1 五条读取路径补 intel_domain / D3 模板回显校验 / D2 job 45→90s；独立复核两轮（不成立→成立），提交 5086049→f22d9c0→330fc2f |
+| [DEV-0436] | 2026-11-29 - | docs(v0.8.10): 项目进展全面梳理 + 文档口径漂移修正 — 汇报文档 + 5 处 sp | docs:v0.8.10 · docs:HOTSPOT_SECURITY_AI_WORKBENCH_PRD · docs | - |
+| [DEV-0435] | 2026-11-29 - | feat(v0.8.10): P5 跟踪与理解收口 — 投影/漏斗 + 三类 SLA + Watch | backend:services/workflow_service · backend:services/sla_tra | - |
+| [DEV-0434] | 2026-11-29 - | feat(v0.8.10): P4 画像与建议收口 — 画像 CRUD + 三类建议 + 升格 Ca | backend:services/org_profile_service · backend:services/advi | - |
+| [DEV-0433] | 2026-11-29 - | test(v0.8.10): P3 G2 实测达成 — 真实情报沉淀 5 条/发布 2/幂等 + l | backend:services/knowledge_intake_service · frontend:domain/ | - |
+| [DEV-0432] | 2026-11-29 - | feat(v0.8.10): P3 知识沉淀链 — kind 扩展 + 情报溯源 + intake  | backend:services/knowledge_intake_service · backend:api/v1_k | 1. **kind 扩展**：`KnowledgeKind` +3（`intel_brief` / `detection_pattern`  |
+| [DEV-0431] | 2026-11-29 - | fix(v0.8.10): 全量门禁暴露测试漂移 — pi fallback_order 锚断言未随 | backend:tests/test_pi_primary_config | 断言改为 `order[0]=="pi" / order[1]=="agnes" / order[2]=="ollama"`, docstr |
+| [DEV-0430] | 2026-11-29 - | fix(v0.8.10): P1/P2 e2e 演练与缺陷修复 — 归域读取漏列 / 模板占位符校验 | backend:repository/hotspot_repo · backend:services/intel_ser | ①五条读取路径（get_by_id / query / query_in_range / search / list_by_tags and |
+| [DEV-0429] | 2026-11-29 - | chore(v0.8.10): agnes 转常驻 provider — egress 白名单登记  | backend:services/ai_hub/egress · config/llm.yaml | ① `egress.py` `TRUSTED_LLM_HOSTS` 登记 `apihub.agnes-ai.com`（代码侧常量，符合「白名 |
 | [DEV-0428] | 2026-11-29 - | feat(v0.8.10): P2 情报链 — intel_items + intel_servic | backend:repository/intel_repo · backend:services/intel_servi | 1. 迁移 140 建 `intel_items` (id/anchor_hotspot_id UNIQUE/item_type/intel |
 | [DEV-0427] | 2026-11-28 - | feat(v0.8.10): P1 四域定标 + 引擎移交项 — intel_domain 三级归域 | `backend:services/intel_domain_service` · `backend:repositor | ①**迁移** —— `139_intel_domain.sql` 对 `hotspots` 加 `intel_domain` 列（默认 ` |
 | [DEV-0426] | 2026-11-28 - | feat(v0.8.10): P0-b B5 出站边界 GW-2/3/4 + B2.1 收拢 pi  | `backend:agent_engine` · `backend:api/agent_engine_gateway_a | ①**GW-2 脱敏令牌化** —— 新建 `outbound.py`：`load_rules()` 每次请求读 `backend/conf |

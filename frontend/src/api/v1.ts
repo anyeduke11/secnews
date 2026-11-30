@@ -419,7 +419,9 @@ export function rejectArtifact(id: string, body: RejectArtifactBody): Promise<Ap
 // ===========================================================================
 
 // Knowledge
-export type KnowledgeKind = 'principle' | 'pattern' | 'anti_pattern' | 'reference' | 'playbook' | 'checklist';
+export type KnowledgeKind = 'principle' | 'pattern' | 'anti_pattern' | 'reference' | 'playbook' | 'checklist'
+  // v0.8.10 P3: 情报沉淀链新增 3 值 (与 domain/v1_0.ts 一致)
+  | 'intel_brief' | 'detection_pattern' | 'compliance_obligation';
 export type KnowledgeStatus = 'draft' | 'published' | 'deprecated' | 'retracted';
 
 export interface Knowledge {
@@ -437,6 +439,8 @@ export interface Knowledge {
   wiki_path?: string | null;
   content_hash?: string | null;
   published_at?: string | null;
+  /** v0.8.10 P3: 溯源情报 ID (情报沉淀链产物) */
+  source_intel_id?: string | null;
   deprecation_reason?: string | null;
   replacement_knowledge_id?: string | null;
   retraction_reason?: string | null;

@@ -25,9 +25,10 @@ class V1KnowledgeRepository:
             "INSERT INTO v1_knowledge "
             "(id, kind, title, body, prerequisites_json, counter_examples_json, evidence_refs_json, "
             " expiry_at, review_at, status, revision, wiki_path, content_hash, published_at, "
+            " source_intel_id, "
             " deprecation_reason, replacement_knowledge_id, retraction_reason, "
             " allowed_actions_json, reason, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 k["id"], k["kind"], k["title"], k["body"],
                 json.dumps(k.get("prerequisites", []), ensure_ascii=False),
@@ -36,6 +37,7 @@ class V1KnowledgeRepository:
                 k.get("expiry_at"), k.get("review_at"),
                 k.get("status", "draft"), k.get("revision", 1),
                 k.get("wiki_path"), k.get("content_hash"), k.get("published_at"),
+                k.get("source_intel_id"),
                 k.get("deprecation_reason"), k.get("replacement_knowledge_id"),
                 k.get("retraction_reason"),
                 json.dumps(k.get("allowed_actions", [])),
@@ -106,6 +108,23 @@ class V1KnowledgeRepository:
             (*params, limit, offset),
         ).fetchall()
         return [self._row_to_dict(r) for r in rows], total
+
+    def list_intake_drafts(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        """P3: 由情报沉淀而来、仍待发布的 draft (按创建时间倒序)."""
+        rows = self._c().execute(
+            "SELECT * FROM v1_knowledge "
+            "WHERE status = 'draft' AND source_intel_id IS NOT NULL "
+            "ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    def get_by_source_intel(self, source_intel_id: str) -> dict[str, Any] | None:
+        """P3 幂等: 同一条情报最多沉淀一条知识."""
+        row = self._c().execute(
+            "SELECT * FROM v1_knowledge WHERE source_intel_id = ?", (source_intel_id,),
+        ).fetchone()
+        return self._row_to_dict(row) if row else None
 
     def list_published_due_for_review(self, now_iso: str) -> list[dict[str, Any]]:
         """SK-06: review_due job 扫 review_at <= now AND status='published'."""

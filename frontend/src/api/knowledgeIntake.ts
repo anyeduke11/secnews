@@ -1,0 +1,48 @@
+/**
+ * v0.8.10 P3 知识沉淀链 API 客户端.
+ *
+ * 与 backend/api/v1_knowledge_intake_api.py 对齐:
+ *   GET  /api/v1/knowledge/intake/candidates
+ *   POST /api/v1/knowledge/intake/generate
+ *   GET  /api/v1/knowledge/intake/queue
+ */
+
+import type { Knowledge } from './v1';
+import { getJSON, postJSON } from '../lib/api';
+
+/** 已确认且尚未沉淀为知识的情报候选 (含四域建议 kind). */
+export interface IntakeCandidate {
+  id: string;
+  intel_domain: string;
+  item_type: string;
+  anchor_hotspot_id: string;
+  summary: string | null;
+  confidence: number;
+  suggested_kind: string;
+  updated_at: string;
+}
+
+export interface GenerateIntakeResponse {
+  version: string;
+  knowledge: Knowledge;
+  /** 同一条情报重复点击时 true (返回既有 draft). */
+  idempotent: boolean;
+}
+
+export function listIntakeCandidates(limit = 20): Promise<{ version: string; items: IntakeCandidate[] }> {
+  return getJSON(`/api/v1/knowledge/intake/candidates?limit=${limit}`);
+}
+
+export function generateKnowledge(
+  intelId: string,
+  kind?: string,
+): Promise<GenerateIntakeResponse> {
+  return postJSON('/api/v1/knowledge/intake/generate', {
+    intel_id: intelId,
+    ...(kind ? { kind } : {}),
+  });
+}
+
+export function listIntakeQueue(limit = 50): Promise<{ version: string; items: Knowledge[] }> {
+  return getJSON(`/api/v1/knowledge/intake/queue?limit=${limit}`);
+}

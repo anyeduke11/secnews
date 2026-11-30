@@ -22,6 +22,7 @@ from backend.services.knowledge_common import (
 def insert_knowledge_draft(
     *, case_id: str, kind: str, parsed: dict[str, Any],
     submitted_by: str, source_judgment_id: str, source_action_id: str,
+    source_intel_id: str | None = None,
     repo: V1KnowledgeRepository | None = None,
     ref_repo: KnowledgeRefRepository | None = None,
 ) -> dict[str, Any]:
@@ -46,6 +47,7 @@ def insert_knowledge_draft(
         "expiry_at": parsed.get("expiry_at"), "review_at": parsed["review_at"],
         "status": "draft", "revision": 1,
         "wiki_path": None, "content_hash": ch, "published_at": None,
+        "source_intel_id": source_intel_id,
         "deprecation_reason": None, "replacement_knowledge_id": None, "retraction_reason": None,
         "allowed_actions": _KNOWLEDGE_ALLOWED_ACTIONS["draft"],
         "reason": None, "created_at": now, "updated_at": now,

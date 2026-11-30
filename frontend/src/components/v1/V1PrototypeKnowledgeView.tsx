@@ -12,6 +12,7 @@ import {
 import { useToast } from '../../primitives/Toast';
 import { SectionTitle } from './V1PrototypeParts';
 import { KnowledgeCard } from './V1PrototypeKnowledgeCard';
+import { KnowledgeIntakeBlock } from './KnowledgeIntakeBlock';
 
 // ---------------------------------------------------------------------------
 // 知识 (Knowledge) — 目录 + 采用 + 生命周期 + 复查
@@ -162,6 +163,7 @@ export function KnowledgeView() {
   return (
     <div className="space-y-4">
       <SectionTitle path="knowledge">经验库 {loading && <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>加载中…</span>}</SectionTitle>
+      <KnowledgeIntakeBlock onChanged={loadKnowledge} />
       {error && (
         <div className="text-sm p-3 rounded" style={{ background: 'var(--bg-warning, var(--color-warning))', color: 'var(--text-primary)' }}>
           加载失败: {error}

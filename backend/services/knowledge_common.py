@@ -60,7 +60,11 @@ _KNOWLEDGE_ALLOWED_ACTIONS: dict[str, list[str]] = {
     "legacy": ["promote", "retract"],   # C13: 仅 promote (走后台 job) / retract
 }
 
-_VALID_KIND = {"principle", "pattern", "anti_pattern", "reference", "playbook", "checklist"}
+_VALID_KIND = {
+    "principle", "pattern", "anti_pattern", "reference", "playbook", "checklist",
+    # P3 知识沉淀链新增 3 值 (owner 裁决 2026-11-29)
+    "intel_brief", "detection_pattern", "compliance_obligation",
+}
 _VALID_STATUS = set(_KNOWLEDGE_ALLOWED_ACTIONS.keys())
 
 _TITLE_MAX_BYTES = 200

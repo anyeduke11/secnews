@@ -168,6 +168,10 @@ class KnowledgeKind(str, Enum):
     reference = "reference"
     playbook = "playbook"
     checklist = "checklist"
+    # v0.8.10 P3: 情报沉淀专用 kind
+    intel_brief = "intel_brief"
+    detection_pattern = "detection_pattern"
+    compliance_obligation = "compliance_obligation"
 
 
 class KnowledgeStatus(str, Enum):
@@ -183,6 +187,23 @@ class SignalStatus(str, Enum):
     verified = "verified"
     retracted = "retracted"
     superseded = "superseded"
+
+
+class OrgProfileStatus(str, Enum):
+    active = "active"
+    archived = "archived"
+
+
+class AdviceType(str, Enum):
+    protection = "protection"
+    detection = "detection"
+    emergency = "emergency"
+
+
+class AdviceStatus(str, Enum):
+    draft = "draft"
+    confirmed = "confirmed"
+    dismissed = "dismissed"
 
 
 # ---------------------------------------------------------------------------
@@ -442,6 +463,47 @@ class Knowledge(BaseModel):
     wiki_path: str | None = None
     content_hash: str | None = None
     published_at: datetime | None = None
+    # v0.8.10 P3: 溯源锚点 — 本知识由哪条已确认情报 (intel_items.id) 沉淀而来
+    source_intel_id: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    allowed_actions: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# v0.8.10 P4 画像与场景化建议
+# ---------------------------------------------------------------------------
+
+class OrgProfile(BaseModel):
+    """企业场景画像 (PRD §4.5) — /settings 维护, 建议匹配的输入."""
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(pattern=r"^[A-Z2-7]{26}$")
+    name: str = Field(min_length=1, max_length=200)
+    industry: str | None = None
+    tech_stack: list[str] = Field(default_factory=list)
+    compliance_obligations: list[str] = Field(default_factory=list)
+    environment: str | None = None
+    tlp_preference: str | None = None
+    status: OrgProfileStatus = Field(default=OrgProfileStatus.active)
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdviceDraft(BaseModel):
+    """三类建议草稿 (PRD §4.5) — draft→confirmed|dismissed, 升格回填 case_id."""
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(pattern=r"^[A-Z2-7]{26}$")
+    profile_ref: str
+    intel_ref: str
+    knowledge_refs: list[str] = Field(default_factory=list)
+    advice_type: AdviceType
+    body: dict[str, Any] = Field(default_factory=dict)
+    match_score: float = Field(ge=0.0, default=0.0)
+    status: AdviceStatus = Field(default=AdviceStatus.draft)
+    case_id: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -463,6 +525,9 @@ DOMAIN_MODELS: list[type[BaseModel]] = [
     Artifact,
     Knowledge,
 ]
+# 注: OrgProfile / AdviceDraft 是 v0.8.10 P4 支撑模型, 不属于 v1.0 九领域对象契约,
+# 不登记 DOMAIN_MODELS (九对象契约见 test_v1_0_models); codegen 经 _load_domain_models
+# 引入两模型仅为自动导出其枚举, 模型 interface 由前端 api 客户端按契约手写.
 
 # 按 contracts 约定输出的文件名映射 (model class name → filename stem)
 _MODEL_OUTPUT_ORDER: list[str] = [

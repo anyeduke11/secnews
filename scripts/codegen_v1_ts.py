@@ -48,12 +48,14 @@ def _load_domain_models() -> dict[str, type[BaseModel]]:
     sys.path.insert(0, str(REPO_ROOT / "backend"))
     from domain.v1_0_models import (  # type: ignore[import]
         Action,
+        AdviceDraft,
         Artifact,
         Case,
         EvidenceRef,
         Judgment,
         Knowledge,
         Material,
+        OrgProfile,
         Run,
         Signal,
         Step,
@@ -71,6 +73,8 @@ def _load_domain_models() -> dict[str, type[BaseModel]]:
         "Run": Run,
         "Artifact": Artifact,
         "Knowledge": Knowledge,
+        "OrgProfile": OrgProfile,
+        "AdviceDraft": AdviceDraft,
     }
 
 

@@ -24,6 +24,7 @@ import { ModeSwitcher } from './ModeSwitcher';
 import { GeneralSettings } from './GeneralSettings';
 import { PracticeDomainsCard } from './PracticeDomainsCard';
 import { ContentPreferencesCard } from './ContentPreferencesCard';
+import { OrgProfileCard } from './OrgProfileCard';
 import { FeatureGatesCard } from './FeatureGatesCard';
 import { ModelsSettings } from './ModelsSettings';
 import { CollectionScheduleInfo } from './CollectionScheduleInfo';
@@ -72,6 +73,8 @@ export function SettingsPage() {
             <PracticeDomainsCard />
             {/* DEV-0315: A(噪音抑制)+B(显式开关) 整合 — 内容偏好 (类目/来源) 第二轴 */}
             <ContentPreferencesCard />
+            {/* v0.8.10 P4: 组织画像 (场景化建议的匹配输入, 仅人工 CRUD) */}
+            <OrgProfileCard />
             <FeatureGatesCard />
           </div>
         );

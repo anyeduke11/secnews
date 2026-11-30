@@ -10,6 +10,10 @@
 
 export type ActionStatus = 'planned' | 'approved' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'rejected';
 
+export type AdviceStatus = 'draft' | 'confirmed' | 'dismissed';
+
+export type AdviceType = 'protection' | 'detection' | 'emergency';
+
 export type ArtifactFormat = 'md' | 'json' | 'csv' | 'png' | 'pdf' | 'txt' | 'zip';
 
 export type ArtifactKind = 'report' | 'file' | 'data' | 'chart' | 'code_patch' | 'message';
@@ -30,9 +34,11 @@ export type JudgmentConfidence = 'low' | 'medium' | 'high' | 'proved';
 
 export type JudgmentStatus = 'draft' | 'published' | 'superseded' | 'retracted';
 
-export type KnowledgeKind = 'principle' | 'pattern' | 'anti_pattern' | 'reference' | 'playbook' | 'checklist';
+export type KnowledgeKind = 'principle' | 'pattern' | 'anti_pattern' | 'reference' | 'playbook' | 'checklist' | 'intel_brief' | 'detection_pattern' | 'compliance_obligation';
 
 export type KnowledgeStatus = 'draft' | 'published' | 'deprecated' | 'retracted';
+
+export type OrgProfileStatus = 'active' | 'archived';
 
 export type RunProtocol = 'dsh' | 'pi' | 'direct' | 'mock';
 
@@ -262,6 +268,7 @@ export interface Knowledge {
   wiki_path?: string | null;
   content_hash?: string | null;
   published_at?: string | null;
+  source_intel_id?: string | null;
   created_at: string;
   updated_at: string;
   allowed_actions?: string[];

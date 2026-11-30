@@ -1,0 +1,198 @@
+"""v0.8.10 P4 组织画像服务 — 人工 CRUD (owner 裁决 Q2=A: 本批不做 AI 补项)。
+
+职责:
+  - 字段规范化与校验 (name 必填 ≤200; 列表字段去空去重 ≤50 项, 单项 ≤200 字);
+  - status 仅 active / archived (归档后不再参与建议匹配);
+  - 输出统一 model_dump(mode="json") 形态, 供 API 透传。
+异常契约与 P2/P3 一致: InvalidParamException(400) / NotFoundException(404)。
+"""
+from __future__ import annotations
+
+import json
+import string
+import uuid
+from typing import Any
+
+from backend.domain.v1_0_models import OrgProfile, OrgProfileStatus
+from backend.exceptions import InvalidParamException, NotFoundException
+from backend.repository.org_profile_repo import OrgProfileRepository
+
+_ULID_ALPHABET = string.ascii_uppercase + "234567"
+
+
+def _new_ulid() -> str:
+    raw = uuid.uuid4().hex.upper()
+    return "".join(
+        _ULID_ALPHABET[(ord(c) + i) % 32] for i, c in enumerate(raw[:26])
+    ).ljust(26, "A")[:26]
+
+
+def _clean_list(value: Any, label: str, *, max_items: int = 50) -> list[str]:
+    """列表字段: 允许 list[str], 去空白 / 去空项 / 保序去重。"""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise InvalidParamException(f"{label} must be a list of strings")
+    seen: set[str] = set()
+    out: list[str] = []
+    for raw in value:
+        if not isinstance(raw, str):
+            raise InvalidParamException(f"{label} items must be strings")
+        item = raw.strip()
+        if not item:
+            continue
+        if len(item) > 200:
+            raise InvalidParamException(f"{label} item exceeds 200 chars")
+        if item in seen:
+            continue
+        seen.add(item)
+        out.append(item)
+    if len(out) > max_items:
+        raise InvalidParamException(f"{label} exceeds {max_items} items")
+    return out
+
+
+def _clean_optional_str(value: Any, label: str, *, max_len: int = 200) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise InvalidParamException(f"{label} must be a string")
+    text = value.strip()
+    if not text:
+        return None
+    if len(text) > max_len:
+        raise InvalidParamException(f"{label} exceeds {max_len} chars")
+    return text
+
+
+def _validate_status(value: Any) -> str:
+    if value is None:
+        return OrgProfileStatus.active.value
+    try:
+        return OrgProfileStatus(str(value).strip().lower()).value
+    except ValueError:
+        raise InvalidParamException(
+            f"unknown status {value!r}; valid values: 'active', 'archived'"
+        ) from None
+
+
+def row_to_model(row: Any) -> OrgProfile:
+    payload = dict(row)
+    return OrgProfile(
+        id=payload["id"],
+        name=payload["name"],
+        industry=payload.get("industry"),
+        tech_stack=json.loads(payload.get("tech_stack_json") or "[]"),
+        compliance_obligations=json.loads(
+            payload.get("compliance_obligations_json") or "[]"
+        ),
+        environment=payload.get("environment"),
+        tlp_preference=payload.get("tlp_preference"),
+        status=payload.get("status") or "active",
+        created_at=payload["created_at"],
+        updated_at=payload["updated_at"],
+    )
+
+
+def create_profile(
+    *,
+    name: Any,
+    industry: Any = None,
+    tech_stack: Any = None,
+    compliance_obligations: Any = None,
+    environment: Any = None,
+    tlp_preference: Any = None,
+    repo: OrgProfileRepository | None = None,
+) -> dict[str, Any]:
+    """新建画像。name 必填; 其余字段可选。"""
+    clean_name = _clean_optional_str(name, "name", max_len=200)
+    if not clean_name:
+        raise InvalidParamException("name is required")
+    profile = {
+        "id": _new_ulid(),
+        "name": clean_name,
+        "industry": _clean_optional_str(industry, "industry"),
+        "tech_stack": _clean_list(tech_stack, "tech_stack"),
+        "compliance_obligations": _clean_list(
+            compliance_obligations, "compliance_obligations"
+        ),
+        "environment": _clean_optional_str(environment, "environment", max_len=500),
+        "tlp_preference": _clean_optional_str(tlp_preference, "tlp_preference"),
+        "status": OrgProfileStatus.active.value,
+    }
+    r = repo or OrgProfileRepository()
+    r.insert(profile)
+    row = r.get(profile["id"])
+    return row_to_model(row).model_dump(mode="json")
+
+
+def list_profiles(
+    *, status: str | None = None, repo: OrgProfileRepository | None = None
+) -> dict[str, Any]:
+    r = repo or OrgProfileRepository()
+    if status:
+        status = _validate_status(status)
+    rows = r.list_profiles(status=status)
+    items = [row_to_model(row).model_dump(mode="json") for row in rows]
+    return {"items": items, "total": len(items)}
+
+
+def get_profile(
+    profile_id: str, *, repo: OrgProfileRepository | None = None
+) -> dict[str, Any]:
+    r = repo or OrgProfileRepository()
+    row = r.get(profile_id)
+    if row is None:
+        raise NotFoundException(f"org profile {profile_id} not found")
+    return row_to_model(row).model_dump(mode="json")
+
+
+def update_profile(
+    profile_id: str,
+    fields: dict[str, Any],
+    *,
+    repo: OrgProfileRepository | None = None,
+) -> dict[str, Any]:
+    """局部更新; 未提供的字段保持不变。"""
+    r = repo or OrgProfileRepository()
+    if r.get(profile_id) is None:
+        raise NotFoundException(f"org profile {profile_id} not found")
+
+    patch: dict[str, Any] = {}
+    if "name" in fields:
+        name = _clean_optional_str(fields.get("name"), "name", max_len=200)
+        if not name:
+            raise InvalidParamException("name cannot be empty")
+        patch["name"] = name
+    if "industry" in fields:
+        patch["industry"] = _clean_optional_str(fields.get("industry"), "industry")
+    if "environment" in fields:
+        patch["environment"] = _clean_optional_str(
+            fields.get("environment"), "environment", max_len=500
+        )
+    if "tlp_preference" in fields:
+        patch["tlp_preference"] = _clean_optional_str(
+            fields.get("tlp_preference"), "tlp_preference"
+        )
+    if "tech_stack" in fields:
+        patch["tech_stack"] = _clean_list(fields.get("tech_stack"), "tech_stack")
+    if "compliance_obligations" in fields:
+        patch["compliance_obligations"] = _clean_list(
+            fields.get("compliance_obligations"), "compliance_obligations"
+        )
+    if "status" in fields:
+        patch["status"] = _validate_status(fields.get("status"))
+    if not patch:
+        raise InvalidParamException("no updatable fields provided")
+
+    r.update(profile_id, patch)
+    return get_profile(profile_id, repo=r)
+
+
+def delete_profile(
+    profile_id: str, *, repo: OrgProfileRepository | None = None
+) -> dict[str, Any]:
+    r = repo or OrgProfileRepository()
+    if r.delete(profile_id) == 0:
+        raise NotFoundException(f"org profile {profile_id} not found")
+    return {"deleted": True, "id": profile_id}

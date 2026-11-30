@@ -4,6 +4,20 @@
 > 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0406_DEV-0400.md`](docs/devlog/archive-DEV-0406_DEV-0400.md)。
 > 条目数超过 50 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0438] feat(v0.8.9 观测窗): 观测加固四项 — M-10 A/B 实测 + 满窗报告器 + G1 归因 + Watchdog 观测心跳
+
+- **时间**: 2026-11-30
+- **类型**: 观测加固（v0.8.9 观测窗遗留问题修复；owner 批准「F1+F2 立即实施 / F3 归因核查 / F4 心跳加固」）
+- **关联模块**: scripts:v0.8.9 观测 · backend:services/workflow_brief_service · backend:tests
+- **关联文件**: `scripts/drill_v089_m10.py`（新） / `scripts/report_v089_window.py`（新） / `backend/services/workflow_brief_service.py` / `backend/tests/test_workflow_brief_service.py`
+- **背景（发布门门 10 关联复算发现）**: M-10（埋点开销 ≤2%，口径=开关对照）**从未实现测量机制**，不随数据积累自动出数；M-9 五段样本薄（case=5/claim=8/run=16/artifact=3/knowledge=2）；G1 活体 runs=4/artifacts=3 距目标 ≥10/≥5 缺口大；11-30「疑似无数据」经复核为 UTC/UTC+8 时差误读（实际 gap 0.8 天，无中断）。
+- **F1 M-10 开关对照脚本 `scripts/drill_v089_m10.py`（隔离临时库 + 只读探测生产库 item p50，5 轮 on/off 交错 A/B）**: 实测 **口径A 墙钟比 1.53%**（逐轮 1.42~1.65%）· **口径B 净增 0.031ms/span ÷ item p50 3ms = 1.03%** → **双口径 ≤2%，M-10 预跑 PASS**（满窗判定可直接引用；复现 `.venv/bin/python3 scripts/drill_v089_m10.py`）。
+- **F2 满窗判定报告器 `scripts/report_v089_window.py`（只读，零写入）**: 一条命令出判定四件套 —— M-9 七段 n/p50/p95/max（nearest-rank，**n<100 自动标低置信、不判 PASS/FAIL**；覆盖口径=七段全可测）+ status 分布 + G1 活体计数 + 观测连续性（最近 span gap，>2 天标红）。今日基线：M-9 7/7 可测（item/signal 置信 ok）、G1 runs=4 ❌ / artifacts=3 ❌ / yield 1.00 ✅、gap 0.8 天 ok。
+- **F3 G1 缺口归因（只读核查）**: run 唯一入口 = `action_service.start`（需 approved action → `run_orchestrator.create_run_for_action_start`），**无 scheduled/自动路径**；4 个 run 全部产自 11-14/15 演练期，其后 15 天链上无人驱动（上游 v1_actions 仅 5 条：3 succeeded/1 planned/1 failed）。结论：**G1 属人工演练驱动依赖，非缺陷**；12-14 满窗前需主动安排 3~4 次执行链演练补量（每次 ≥2 run），未达标则如实标「观测中」不假达标。
+- **F4 Watchdog 观测心跳（`workflow_brief_service.py`）**: `_stats_for` 新增 `trunk_span_24h`（audit_log 纯 SELECT COUNT，零新表零新机制；cutoff 定宽 strftime 保证与 `_now_iso` 字典序可比）；`_sections` 新增「## 观测心跳」节，**0 增量显式标「⚠️ 主干链路无活动 (观测中断或空转)」**——单机停机/空转次日即知。
+- **测试（Rule 9 意图编码）**: `test_brief_counts_only_recent_24h_trunk_spans`（48h 前旧 span 不得计入，防「历史存量伪装活跃」使告警永不触发）+ `test_brief_flags_observation_interruption_when_no_spans`（无增量必须显式 ⚠️，不得静默出 0）——**workflow_brief 6 passed** · `-k "workflow or brief or trunk"` 回归 **47 passed** · 触达文件 ruff clean。
+- **数字口径**: 零架构数字变更（services 146 不变——`workflow_brief_service` 为既有服务内修改；scripts/ 不入 AST 计数）。
+- **未纳入本批（如实）**: M-10 读数回填 `V089_RELEASE_GATE_2026-11-17.md` 与 G1 补量演练排期待 owner 后续指示；v0.8.9 tag（C7-2）仍挂起待满窗判定。
 ## [DEV-0437] feat(v0.8.10): P6 收口 — T3 红线演练归档 + 引擎 fail-closed + 版本 0.8.10 置位 + 发布门预审
 
 - **时间**: 2026-11-30

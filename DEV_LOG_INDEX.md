@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 303 条（主文件 32 条 + 归档 271 条）；最后更新 2026-11-30。
+> 共 304 条（主文件 33 条 + 归档 271 条）；最后更新 2026-11-30。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 31 条全文，其余见 `docs/devlog/`。
 > 口径说明：raw `## [` header 共 309 个 = 解析条目 302 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0438] | 2026-11-30 - | feat(v0.8.9 观测窗): 观测加固四项 — M-10 A/B 实测 + 满窗报告器 +  | scripts:v0.8.9 观测 · backend:services/workflow_brief_service | - |
 | [DEV-0437] | 2026-11-30 - | feat(v0.8.10): P6 收口 — T3 红线演练归档 + 引擎 fail-closed + 版本 0 | backend:agent_engine/supervisor · agent-engine:config/runtime · d | - |
 | [DEV-0436] | 2026-11-29 - | docs(v0.8.10): 项目进展全面梳理 + 文档口径漂移修正 — 汇报文档 + 5 处 sp | docs:v0.8.10 · docs:HOTSPOT_SECURITY_AI_WORKBENCH_PRD · docs | - |
 | [DEV-0435] | 2026-11-29 - | feat(v0.8.10): P5 跟踪与理解收口 — 投影/漏斗 + 三类 SLA + Watch | backend:services/workflow_service · backend:services/sla_tra | - |

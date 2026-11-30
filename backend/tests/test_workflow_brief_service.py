@@ -89,3 +89,35 @@ def test_backfill_five_periods_then_idempotent() -> None:
     again = backfill(days=5, end_date="2026-11-20", ai_caller=lambda p: "回填")
     assert all(r["created"] is False for r in again)
     assert len(list_briefs(limit=10)) == 5
+
+
+def test_brief_counts_only_recent_24h_trunk_spans() -> None:
+    """观测心跳 (F4) 意图: 只统计近 24h 的 trunk span — 超窗旧数据不得
+    伪装成「链路仍活跃」, 否则中断告警永远不触发。"""
+    from datetime import datetime, timedelta, timezone
+
+    from backend.observability_records import record_stage_span
+    from backend.repository.db import get_connection
+
+    now = datetime.now(timezone.utc)
+    for i in range(4):
+        record_stage_span("item", ok=True, started_at=now.isoformat(),
+                          duration_ms=5, target=f"item:hb_{i}")
+    # 把最后一条推到 48h 前 (模拟历史存量, 不应计入)
+    get_connection().execute(
+        "UPDATE audit_log SET occurred_at = ? WHERE id = ("
+        "SELECT MAX(id) FROM audit_log WHERE actor='trunk')",
+        ((now - timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%S.%f+00:00"),),
+    )
+    brief = generate_daily(brief_date="2026-11-13", ai_caller=lambda p: "x")
+    assert brief["stats"]["trunk_span_24h"] == 3
+    assert "## 观测心跳" in brief["body_md"]
+    assert "trunk span 近 24h 增量: 3" in brief["body_md"]
+    assert "⚠️" not in brief["body_md"].split("## 观测心跳")[1]
+
+
+def test_brief_flags_observation_interruption_when_no_spans() -> None:
+    """无 24h span → 必须显式标「观测中断或空转」, 不得静默出「增量: 0」了事。"""
+    brief = generate_daily(brief_date="2026-11-14", ai_caller=lambda p: "x")
+    assert brief["stats"]["trunk_span_24h"] == 0
+    assert "⚠️ 主干链路无活动 (观测中断或空转)" in brief["body_md"]

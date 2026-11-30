@@ -57,12 +57,24 @@ def _stats_for(brief_date: str) -> dict[str, Any]:
         "(SELECT COUNT(*) FROM v1_artifacts WHERE date(created_at) = ?) AS artifacts_created",
         (day, day, day, day, day),
     ).fetchone()
+    # v0.8.9 观测窗加固 (F4): 七段主干 span 近 24h 增量 — 观测中断次日即知
+    # (单机服务停机/未跑批时窗口空转, 此前无人知晓; 纯 SELECT, 零新表)。
+    # 定宽 strftime 保证与 audit_log.occurred_at (_now_iso) 字典序可比。
+    cutoff_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).strftime(
+        "%Y-%m-%dT%H:%M:%S.%f+00:00"
+    )
+    trunk_span_24h = get_connection().execute(
+        "SELECT COUNT(*) FROM audit_log "
+        "WHERE actor = 'trunk' AND occurred_at >= ?",
+        (cutoff_24h,),
+    ).fetchone()[0]
     return {
         "brief_date": day,
         "funnel": funnel,
         "backlog": backlog,
         "sla": sla,
         "today": dict(today) if today else {},
+        "trunk_span_24h": int(trunk_span_24h),
     }
 
 
@@ -107,6 +119,11 @@ def _sections(stats: dict[str, Any]) -> str:
             f"新建 Case {stats['today'].get('cases_created', 0)}",
             f"- 成功执行 {stats['today'].get('runs_succeeded', 0)} / "
             f"新增产物 {stats['today'].get('artifacts_created', 0)}",
+            "",
+            "## 观测心跳",
+            f"- trunk span 近 24h 增量: {stats.get('trunk_span_24h', 0)}"
+            + (" ⚠️ 主干链路无活动 (观测中断或空转)"
+               if not stats.get("trunk_span_24h") else ""),
         ]
     )
     return "\n".join(lines)

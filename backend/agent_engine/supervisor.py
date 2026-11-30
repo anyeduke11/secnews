@@ -36,6 +36,8 @@ def _env(cfg: EngineConfig) -> dict[str, str]:
     env["AGENT_ENGINE_PORT"] = str(cfg.port)
     env["AGENT_ENGINE_SESSIONS_DIR"] = str(cfg.sessions_dir)
     env["AGENT_ENGINE_AGENT_DIR"] = str(cfg.agent_dir)
+    # T3 ① fail-closed: 后端默认不向引擎放行任何工具; 需要时由 operator 显式设白名单覆盖
+    env.setdefault("AGENT_ENGINE_TOOLS", "none")
     return env
 
 

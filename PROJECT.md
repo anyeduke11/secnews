@@ -8,7 +8,7 @@
 
 ## 项目概述
 
-- **一句话描述**: 面向 AI + 安全从业者的单机 AI Native 证据工作台 — SecNews 资讯聚合 + 知识复利 + 行动闭环 (v0.8.9, SentinelShell 四菜单唯一壳 + 资讯→Signal→Case→Claim→Run→Artifact→Knowledge 全链证据账本)。
+- **一句话描述**: 面向 AI + 安全从业者的单机 AI Native 证据工作台 — SecNews 资讯聚合 + 知识复利 + 行动闭环 (v0.8.10, SentinelShell 四菜单唯一壳 + 资讯→Signal→Case→Claim→Run→Artifact→Knowledge 全链证据账本)。
 - **核心目标**:
   1. 行动闭环: 资讯 → Signal → Case → Run → Artifact → Knowledge 的证据链落地 (人工回执 + pi 执行)
   2. 知识复利闭环: 采集 → wiki-first md 真源 → 学习/掌握 → 输出

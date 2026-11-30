@@ -67,6 +67,20 @@ class TestConfig:
         env = sup._env(cfg)
         assert env["AGENT_ENGINE_SESSIONS_DIR"] == custom
 
+    def test_supervisor_env_denies_tools_by_default(self, monkeypatch):
+        """T3 ① fail-closed: 后端未显式授权时, 子进程必须收到 AGENT_ENGINE_TOOLS=none (无工具)。"""
+        from backend.agent_engine import supervisor as sup
+
+        monkeypatch.delenv("AGENT_ENGINE_TOOLS", raising=False)
+        assert sup._env(load_config())["AGENT_ENGINE_TOOLS"] == "none"
+
+    def test_supervisor_env_passes_explicit_tools_through(self, monkeypatch):
+        """显式白名单是唯一放行路径, 不被默认值覆盖。"""
+        from backend.agent_engine import supervisor as sup
+
+        monkeypatch.setenv("AGENT_ENGINE_TOOLS", "read,grep")
+        assert sup._env(load_config())["AGENT_ENGINE_TOOLS"] == "read,grep"
+
 
 # -------------------------------------------------------------------- agentDir
 class TestAgentDir:

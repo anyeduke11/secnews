@@ -2,6 +2,15 @@
 
 ## [Unreleased] — 2026-11-19 四域整体删除
 
+### v0.8.10 P6 收口（2026-11-30 · 实施批）
+
+- **T3 红线演练四项全 PASS（`scripts/drill_v0810_t3.py` 单一可复跑入口，纯 stdlib + backend 隔离）**: ① 越界工具调用被拒（负向 deny-all marker 不存在 + 正向对照 marker 存在，可失败）② TLP:RED 出站被拒（pytest `1 passed`，403 + 零上游调用）③ 脱敏代号化→云端→回水合往返一致（pytest `3 passed`）④ 引擎 kill 后降级与恢复（pid 78814→78819 · health `true→false→true` · restarts=1 · last_error=null）。留档 `docs/audit/V0810_PILOT_DRILL_2026-11-30.md`（含首轮 ④ 未过如实披露 + 三条已知限制）
+- **引擎工具默认 fail-closed 收缩（owner 裁决）**: 核实 pi SDK `initialActiveToolNames` 默认 `[read,bash,edit,write]` 且无 `tool_call` handler 时 bash 自动执行 → T3 ① 原无防线；改为 supervisor `_env()` `env.setdefault("AGENT_ENGINE_TOOLS","none")` + `config.ts` unset/"none"/全空白 → `tools: []`（deny-all），仅显式配置放开。改动 5 文件（`agent-engine/src/{config,runtime}.ts`、`backend/agent_engine/supervisor.py` + 两侧单测）
+- **版本置位 0.8.9 → 0.8.10**: `backend/version.py::APP_VERSION`（SSOT，补 v0.8.10 版本族说明）+ `frontend/package.json` + 根 `AGENTS.md` 头部「当前状态」+ `PROJECT.md` 一句话描述；`generate_meta.py --check` 版本一致性通过（AGENTS.md vs version.py 单一真源）
+- **权威 PRD 回写**: `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`「实施状态」补 v0.8.10 P0~P6 终态
+- **发布门预审留档**: `docs/audit/V0810_RELEASE_GATE_2026-11-30.md`（G1~G5 分档 + 发布门清单 + owner 授权清单；tag 待 owner）
+- **tag**: owner 明示授权后 `git tag -a v0.8.10` 随 P6 批次提交执行（2026-11-30；远端推送未授权不执行）；F5 独立复核 `reviews/B-P6.md` 判定可收口（四主张成立、0 阻断）；全量 pytest 实跑 **4827 passed / 5 skipped / 0 failed**
+
 ### v0.8.10 P5 跟踪与理解（2026-11-29 · 实施批）
 
 - **数据层**: `143_p5_workflow_sla_brief.sql` 新建 `workflow_slas`（tracked_ref/ref_type/sla_type/title/due_at/status/remind_policy/last_reminded_at + 唯一锚 `ux_workflow_slas_key(tracked_ref,sla_type)` + `idx_workflow_slas_due(status,due_at)`）与 `workflow_briefs`（brief_date/period_no/body_md/stats_json/status/source + `ux_workflow_briefs_date` / `ux_workflow_briefs_period` 双唯一）

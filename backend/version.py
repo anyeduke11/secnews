@@ -131,8 +131,26 @@ Run→Artifact→Knowledge"全链真实流动, 补齐 v0.8.6 遗留的执行链�
 版本族文档 = docs/v0.8.9/V0.8.9_PRD.md + V0.8.9_IMPLEMENTATION_PLAN.md; 权威 PRD =
 docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md。
 
+v0.8.10 (2026-11-30): AI Native 单人安全从业者助手 — Pi 引擎嵌入 + 资讯→情报→知识→
+场景化建议→工作流理解跟踪 (P0~P6 收口)。二轮/三轮裁决: dsh 整体退役 (P0-a) + pi 核心
+AI 能力保留; D1=a 网关拓扑 / D2=a 正交域轴 / D4=a monorepo / D5=a gate 默认关 / B2.1=收拢
+pi; 锁版本 pi CLI 1.5.2 + SDK @earendil-works/* 1.7.0。
+- P0-a dsh 退役: 运行时/控制面/gate/MCP 工具/前端卡全删, 生成路径收敛 ai_hub 直调,
+  argv 守卫迁 backend/services/command_guard.py (routers 88→85 / MCP 23→21 / gates 10→9)。
+- P0-b B2 引擎基座: backend/agent_engine/ 受管子进程控制面 + 出站网关 (TLP/脱敏/白名单),
+  feature gate agent_engine 默认关 (D5=a); B3 SDK 升 1.7.0 + SessionManager 重定向核验。
+- P1 情报域④列定标 + 情报提取/确认 (intel_domain/intel_items); P2 情报→知识沉淀
+  (knowledge_intake, 系统强制溯源 + 幂等 source_intel_id); P3/P4 企业画像 + 三类建议
+  (org_profiles/advice_drafts, 确定性 match_score + 人工草稿纪律); P5 工作流理解跟踪
+  (workflow_slas/workflow_briefs, SLA 三类 + 每日 Watchdog 只读简报 core job)。
+- T3 红线演练四项全 PASS (越界工具 deny-all fail-closed / TLP:RED 出站拒 / 脱敏往返一致 /
+  引擎 kill 降级恢复), 留档 docs/audit/V0810_PILOT_DRILL_2026-11-30.md。
+- 引擎工具默认 fail-closed: AGENT_ENGINE_TOOLS unset/"none" → 不暴露任何工具, 仅显式配置放开。
+版本族文档 = docs/v0.8.10/V0.8.10_PRD.md + V0.8.10_IMPLEMENTATION_PLAN.md; 权威 PRD =
+docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md。
+
 
 """
 
-APP_VERSION = "0.8.9"
+APP_VERSION = "0.8.10"
 

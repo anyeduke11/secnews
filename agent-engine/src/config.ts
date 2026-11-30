@@ -12,8 +12,8 @@ export interface EngineConfig {
   sessionsDir: string;
   /** pi 的 agentDir: models.json / settings.json / auth.json 所在目录 (由后端物料化) */
   agentDir: string;
-  /** 工具白名单 (AGENT_ENGINE_TOOLS 逗号分隔); undefined = 沿用 SDK 默认工具集 */
-  tools?: string[];
+  /** 工具白名单 (AGENT_ENGINE_TOOLS 逗号分隔); 空数组 = 不暴露任何工具 (fail-closed 默认) */
+  tools: string[];
   version: string;
   sdkVersion: string;
 }
@@ -73,9 +73,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
   const sessionsDir = (env.AGENT_ENGINE_SESSIONS_DIR ?? "").trim() || defaultSessionsDir();
   const agentDir = (env.AGENT_ENGINE_AGENT_DIR ?? "").trim() || defaultAgentDir();
 
-  // 未设置或全为空白项 → undefined: 不向 SDK 传 tools, 保持其默认工具集;
-  // 显式传空数组会禁用 MCP 工具, 语义不同, 不能作为 "未配置" 的兜底。
+  // fail-closed: 未配置 / "none" / 全空白 → 空数组 = 不暴露任何工具 (SDK allowedToolNames 语义)。
+  // 只有显式逗号白名单才放开, 杜绝默认落到 SDK 的 [read, bash, edit, write] 编码工具集。
   const rawTools = (env.AGENT_ENGINE_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  const tools = rawTools.length === 1 && rawTools[0].toLowerCase() === "none" ? [] : rawTools;
 
   return {
     host: HOST,
@@ -83,7 +84,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
     token,
     sessionsDir,
     agentDir,
-    ...(rawTools.length > 0 ? { tools: rawTools } : {}),
+    tools,
     version: engineVersion(),
     sdkVersion: sdkVersion(),
   };

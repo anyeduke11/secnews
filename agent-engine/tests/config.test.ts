@@ -75,9 +75,10 @@ describe("配置加载", () => {
     expect(config.tools).toEqual(["read", "bash", "grep"]);
   });
 
-  it("AGENT_ENGINE_TOOLS 未设置或全空白时保持 undefined (不传给 SDK)", () => {
-    // 传空数组给 SDK 会禁用 MCP 工具, 与 "未配置" 语义不同, 故不能用 [] 兜底
-    expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest" }).tools).toBeUndefined();
-    expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest", AGENT_ENGINE_TOOLS: " , " }).tools).toBeUndefined();
+  it("AGENT_ENGINE_TOOLS 未设置 / 'none' / 全空白一律解析为空数组 (fail-closed 无工具)", () => {
+    // 空数组 = SDK allowedToolNames 空列表 = 不暴露任何工具; 绝不落到默认 [read, bash, edit, write]
+    expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest" }).tools).toEqual([]);
+    expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest", AGENT_ENGINE_TOOLS: "none" }).tools).toEqual([]);
+    expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest", AGENT_ENGINE_TOOLS: " , " }).tools).toEqual([]);
   });
 });

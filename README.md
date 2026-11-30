@@ -1,7 +1,7 @@
 # SecNews · AI + 安全 知识工作站
 
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="SecNews v0.8.9 — 单人本地 AI Native 证据工作台: Sentinel 四菜单壳 (资讯/知识/行动/设置) + 21 MCP 工具">
+  <img src="./assets/readme/hero.svg" width="100%" alt="SecNews v0.8.10 — 单人本地 AI Native 证据工作台: Sentinel 四菜单壳 (资讯/知识/行动/设置) + Pi 引擎受管子进程 + 21 MCP 工具">
 </p>
 
 > **SecNews**（开发代号 `hotspot`）是面向 **AI + 安全从业者** 的**单机 AI Native 证据工作台**。
@@ -124,7 +124,7 @@ stdio 配置（粘到你的 AI Agent 配置）：
 ## 路线图
 
 <p align="center">
-  <img src="./assets/readme/roadmap.svg" width="100%" alt="SecNews 路线图: v0.4.3 软分层 → v0.5.0 LLM-Wiki → v0.6.0 统一工作台 → v0.7.0 Sentinel Terminal → v0.8.0 Skills → v0.8.5 NAV4 四菜单壳 → v0.8.6 AI Native 证据工作台 → v0.8.7 公开仓库交付收口 → v0.8.8 质量版重构收口 → v0.8.9 主干流量 + 四域删除, v1.0 规划中">
+  <img src="./assets/readme/roadmap.svg" width="100%" alt="SecNews 路线图: v0.4.3 软分层 → v0.5.0 LLM-Wiki → v0.6.0 统一工作台 → v0.7.0 Sentinel Terminal → v0.8.0 Skills → v0.8.5 NAV4 四菜单壳 → v0.8.6 AI Native 证据工作台 → v0.8.7 公开仓库交付收口 → v0.8.8 质量版重构收口 → v0.8.9 主干流量 + 四域删除 → v0.8.10 AI Native 引擎版 (Pi 嵌入 + 情报→知识→建议→跟踪), v1.0 规划中">
 </p>
 
 ## 历史版本（GitHub Releases）
@@ -133,6 +133,7 @@ stdio 配置（粘到你的 AI Agent 配置）：
 
 | 版本 | 发布日期 | 关键里程碑 | 源码归档 |
 |------|----------|------------|----------|
+| **v0.8.10** | 2026-11-30 | AI Native 引擎版：Pi 引擎受管子进程嵌入（`backend/agent_engine/` + 出站网关，gate 默认关，工具 fail-closed）+ 四类资讯→情报→知识→场景化三类建议→工作流理解跟踪（P0~P6 收口；T3 红线演练四项全 PASS 归档）；dsh 认知大脑整体退役（2026-11-24） | tag `v0.8.10` @ 39ad159（本地；GitHub release 待远端推送后生成） |
 | **v0.8.9** | 2026-11-17 | 主干流量专项：P1 人工回执闭环（首个 closed case）+ P2 观测口径修复 + P3 边界协议 + P4 pi 执行 + P5 L3 沙箱加固 + P6 Case 闭环与知识回流（演练①~⑥ 全 PASS）；四域整体删除（工坊 / 技能库 / 密钥 / 跨端同步） | [Source code (zip)](https://github.com/anyeduke11/secnews/releases/tag/v0.8.9) |
 | **v0.8.8** | 2026-11-14 | 质量版重构收口：P3 零消费链路退役 + P2.5 数据热冷分层（794→111MB）+ P4 七段埋点/幂等语义 + P4.5 四段指挥台与孤儿清理 | _(含于 v0.8.9 归档)_ |
 | **v0.8.7** | 2026-10-14 | 公开仓库交付收口：PII 卫生清理（本机路径/个人标识中性化）+ 版本/文档/资产全链对齐（v0.8.6 主干零改动） | [Source code (zip)](https://github.com/anyeduke11/secnews/releases/tag/v0.8.7) |
@@ -148,17 +149,17 @@ stdio 配置（粘到你的 AI Agent 配置）：
 | v0.5.0 | 2026-08-23 | LLM-Wiki 2.0 · kl_pipeline 5 阶段 · md 真源 | [Source code (zip)](https://github.com/anyeduke11/secnews/releases/tag/v0.5.0) |
 | v0.4.3 | 2026-08-19 | 软分层 / Feature Gates · core/exec 边界 | [Source code (zip)](https://github.com/anyeduke11/secnews/releases/tag/v0.4.3) |
 
-> **main 分支动态**：v0.8.9（主干流量专项 + 四域删除收口）已发布，tag `v0.8.9` @ e544273（2026-11-20 打附注，2026-11-21 安全收口后迁 tag）。
+> **main 分支动态**：v0.8.10（AI Native 引擎版：Pi 引擎嵌入 + 情报→知识→建议→工作流跟踪全链）已收口，annotated tag `v0.8.10` @ 39ad159（2026-11-30；远端推送与 GitHub release 待 owner）。前代 v0.8.9 tag @ e544273。
 
 ## 测试
 
 ```bash
-# 后端（4,727 passed / 5 skipped / 0 failed @ 2026-11-20）
+# 后端（4,827 passed / 5 skipped / 0 failed @ 2026-11-30, v0.8.10）
 python -m pytest backend/tests/ --tb=short -q
 python -m pytest backend/tests/ -k "pipeline"        # 单一域筛选
 python -m py_compile backend/services/auto_classifier.py
 
-# 前端（674 passed @ 2026-11-20）
+# 前端（701 passed @ 2026-11-30）
 cd frontend
 npx vitest run
 npx tsc --noEmit
@@ -254,6 +255,7 @@ Copy `proxy_config.example.json` → `proxy_config.json` first; the real file is
 
 | Version | Date | Milestone |
 | ------- | ---- | --------- |
+| v0.8.10 | 2026-11-30 | AI Native engine release: embedded Pi engine as managed subprocess (`backend/agent_engine/` + outbound gateway, gate off by default, tools fail-closed) + four-domain news → intelligence → knowledge → scenario advice → workflow tracking (P0~P6 closeout; T3 red-line drills 4/4 PASS); dsh cognitive brain fully retired (2026-11-24) |
 | v0.8.7 | 2026-10-14 | Public-repo delivery closeout: PII hygiene sweep (machine-local paths / personal identifiers neutralized) + version/doc/asset alignment (v0.8.6 trunk unchanged) |
 | v0.8.8 | 2026-11-14 | Quality release: zero-consumer chain retirement + hot/cold data tiering (794→111MB) + trunk tracing & idempotency semantics + four-stage action console & orphan cleanup |
 | v0.8.9 | 2026-11-17 | Main-trunk traffic release: P1 manual receipt loop (first closed case) + P2 observability metric fix + P3 boundary protocol + P4 pi execution + P5 L3 sandbox hardening + P6 case closeout & knowledge feedback (drills ①~⑥ all PASS) |
@@ -269,7 +271,7 @@ Copy `proxy_config.example.json` → `proxy_config.json` first; the real file is
 | v0.5.0 | 2026-08-23 | LLM-Wiki 2.0 · kl_pipeline 5-stage · md as source of truth |
 | v0.4.3 | 2026-08-19 | Soft core/exec partitioning · Feature Gates (TOML) |
 
-> **main branch**: v0.8.9 (main-trunk traffic release + four-domain removal closeout) published as tag `v0.8.9` @ e544273 (annotated 2026-11-20, moved after the security cleanup on 2026-11-21).
+> **main branch**: v0.8.10 (AI Native engine release: embedded Pi engine + intelligence→knowledge→advice→workflow chain) closed out with annotated tag `v0.8.10` @ 39ad159 (2026-11-30; remote push & GitHub release pending owner). Previous: v0.8.9 @ e544273.
 
 ### License
 

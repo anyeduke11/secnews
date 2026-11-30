@@ -237,6 +237,46 @@ python scripts/audit_practice_domain_sample.py --grade reports/practice_domain_r
 - 月度附加: 跑一次无偏人评采样 (`audit_practice_domain_sample.py --sample 40`),
   准确率 <80% 时优先修词表再动引擎。
 
+## Agent 引擎（Pi，v0.8.10）运维
+
+引擎默认**关闭**（gate `agent_engine`，裁决 D5=a），且工具**fail-closed**——
+`AGENT_ENGINE_TOOLS` 未配置 / `"none"` / 全空白时引擎**不暴露任何工具**，
+仅显式配置（如 `AGENT_ENGINE_TOOLS=bash,read`）才放开。启用与排查：
+
+```bash
+# 1. 引擎产物必须存在 (缺失先构建)
+ls agent-engine/dist/main.js || (cd agent-engine && pnpm build)
+
+# 2. 开 gate (默认关; env 覆盖优先级高于 feature_gates.toml)
+HOTSPOT_FEATURE_GATES='{"extensions": {"agent_engine": true}}' python run.py
+
+# 3. 健康/状态: supervisor 受管子进程 (max_restarts=3, poll 触发有限重启)
+curl -s http://127.0.0.1:8000/api/agent-engine/status   # 进程快照 (last_error/log_tail)
+curl -s http://127.0.0.1:8000/api/agent-engine/health
+
+# 4. 红线演练复跑 (隔离临时库, 无外网; exit 0=四项全 PASS)
+.venv/bin/python3 scripts/drill_v0810_t3.py --json
+
+# 5. 出站链路: 引擎模型请求全部经本机出站网关 (TLP 拦截 + 脱敏),
+#    agentDir models.json baseUrl = AGENT_ENGINE_GATEWAY_URL; 网关 403 =
+#    TLP:RED 命中 (设计行为, 见 docs/audit/V0810_PILOT_DRILL_2026-11-30.md)
+```
+
+- 引擎 kill 后由 `supervisor.status()` 内部 poll 触发有限自动重启（无人轮询不自愈，属已知语义）。
+- 引擎日志/取证：`supervisor.status()` 返回 `last_error` + `log_tail`。
+
+## 观测窗（v0.8.9 遗留判定，2026-12-14 满窗）
+
+```bash
+# 满窗判定四件套 (只读): M-9 七段 p95 + status 分布 + G1 计数 + span gap
+.venv/bin/python3 scripts/report_v089_window.py
+
+# M-10 埋点开销 A/B 对照 (隔离临时库; 2026-11-30 预跑 PASS 1.53%/1.03%)
+.venv/bin/python3 scripts/drill_v089_m10.py
+```
+
+Watchdog 日报含「观测心跳」节（trunk span 24h 增量，0 增量显式 ⚠️ 中断告警）。
+
 ## 测试
 
 ```bash

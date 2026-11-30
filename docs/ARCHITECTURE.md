@@ -1,10 +1,10 @@
 # SecNews（hotspot）· 现状架构文档
 
-> 📜 **状态标注 (2026-11-20)**: hotspot 活跃开发中 — 当前代码 **v0.8.9**（tag `v0.8.9`，四域删除后收口）。
+> 📜 **状态标注 (2026-11-30)**: hotspot 活跃开发中 — 当前代码 **v0.8.10**（tag `v0.8.10` @ 39ad159，AI Native 引擎版收口：Pi 引擎嵌入 + 情报→知识→建议→工作流跟踪；远端推送待 owner）。
 > **版本演进**见 [`docs/CHANGELOG.md`](CHANGELOG.md) 与 `git log`；历史 spec / 一次性审计见 `docs/archived/`。
 > 本文档描述 **当前代码** 的真实架构，供新开发者快速理解系统。
 > **定位**：现状导览（≤ 200 行）；下方「模块地图」指向 `docs/code-wiki/`（**注意：该目录为 v0.7.4 基线快照，非现行架构**）。
-> 数字口径：迁移 139 文件（编号至 142，缺号 066-069）/ routers 91 / jobs 50 / collectors 19 / services 143 / core_routers 70 / MCP 21 / pytest 4,80x / vitest 695（2026-11-29 实测; P0-a dsh 退役 −3 routers / −2 MCP; P0-b B2 引擎基座 +2 routers / +1 gate; P1 +1 job / +1 service / +1 迁移; P2 +1 job / +1 router / +1 service / +1 迁移; P3 +1 router / +1 service / +1 core_router / +1 迁移; P4 +2 router / +2 service / +2 core_router / +1 迁移）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖。
+> 数字口径：迁移 140 文件（编号至 143，缺号 066-069）/ routers 92 / jobs 52 / collectors 19 / services 146 / core_routers 71 / MCP 21 / pytest 4,827+5skip / vitest 701（2026-11-30 v0.8.10 收口实测; P0-a dsh 退役 −3 routers / −2 MCP; P0-b B2 引擎基座 +2 routers / +1 gate; P1 +1 job / +1 service / +1 迁移; P2 +1 job / +1 router / +1 service / +1 迁移; P3 +1 router / +1 service / +1 core_router / +1 迁移; P4 +2 router / +2 service / +2 core_router / +1 迁移; P5 workflow SLA/日报 +1 job / +1 迁移）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖。
 
 ---
 
@@ -20,6 +20,7 @@
 | 03 | **Action 行动闭环** | 案件队列 · 执行总览 · 事件审核 · 周报/月报 | `/action` |
 | 04 | **Settings 设置** | 6 分区: 总览 / 通用 / 模型 / 采集 / 网络 / 运维 · pi agent | `/settings` |
 | 05 | **Security Graph** | MITRE ATT&CK · NVD CVE · 等保/关基/数安法 | `/knowledge/process` |
+| 06 | **Pi 引擎 (v0.8.10)** | `backend/agent_engine/` 受管子进程 + 出站网关 (TLP 拦截 / 脱敏往返 / 工具白名单 **fail-closed**) · gate `agent_engine` 默认关 | `/api/agent-engine/*` |
 
 ```
 ┌──────────────────────────────────────────────────────────────┐

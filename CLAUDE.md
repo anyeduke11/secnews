@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 产品定位
 
-hotspot 是面向 **AI + 安全从业者** 的单机 AI Native 证据工作台（v0.8.9）。知识域以 `llm-wiki-2.0/` md 文件为唯一真相源（wiki-first 哲学），SQLite 仅做投影索引；AI 调用经 `backend/services/ai_hub/` 包单出口；SecNews 壳为 **SentinelShell 四菜单**（`/` 资讯 → `/knowledge` 知识 → `/action` 行动 → `/settings` 设置，唯一壳，工具页经 `PageLayout` 挂入）；pi 执行 agent 经 `/api/agents/*`（dsh 认知大脑已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调）。架构数字由 `scripts/generate_meta.py` AST 反推维护（当前 52 jobs / 19 collectors / 92 routers / 146 services）。**工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync 四域已于 2026-11-19 整体删除**（含前端页面与路由、后端 router/service/repo、feature gate、数据库表、技能域内部运行时；ai_hub 密钥解析改 env-only，工作区根改 `workspace/`）。唯一权威 PRD 见 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`，详细机制见 `docs/ARCHITECTURE.md`，跑测试与生成迁移见 `backend/requirements*.txt` 与 `backend/repository/migrations/`。历史设计见 `docs/archived/`。
+hotspot 是面向 **AI + 安全从业者** 的单机 AI Native 证据工作台（v0.8.10）。知识域以 `llm-wiki-2.0/` md 文件为唯一真相源（wiki-first 哲学），SQLite 仅做投影索引；AI 调用经 `backend/services/ai_hub/` 包单出口；SecNews 壳为 **SentinelShell 四菜单**（`/` 资讯 → `/knowledge` 知识 → `/action` 行动 → `/settings` 设置，唯一壳，工具页经 `PageLayout` 挂入）；**v0.8.10 Pi 执行引擎**经 `backend/agent_engine/`（受管子进程 + 出站网关，feature gate `agent_engine` **默认关**；**工具 fail-closed**：`AGENT_ENGINE_TOOLS` unset/`"none"` → 零工具暴露，仅显式配置放开——勿假设引擎默认带 read/bash/edit/write）；pi 执行 agent 经 `/api/agents/*`（dsh 认知大脑已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调）。架构数字由 `scripts/generate_meta.py` AST 反推维护（当前 52 jobs / 19 collectors / 92 routers / 146 services）。**工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync 四域已于 2026-11-19 整体删除**（含前端页面与路由、后端 router/service/repo、feature gate、数据库表、技能域内部运行时；ai_hub 密钥解析改 env-only，工作区根改 `workspace/`）。唯一权威 PRD 见 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`，详细机制见 `docs/ARCHITECTURE.md`，跑测试与生成迁移见 `backend/requirements*.txt` 与 `backend/repository/migrations/`。历史设计见 `docs/archived/`。
 
 ## Commands
 
@@ -36,7 +36,7 @@ cd frontend && npx tsc --noEmit           # 类型检查
 
 ## Architecture
 
-### Five Subsystems (v0.8.9)
+### Five Subsystems (v0.8.10)
 
 | # | Subsystem | 入口 | 说明 |
 |---|-----------|------|------|
@@ -80,7 +80,7 @@ backend/
 │   └── *_gate.py   # ai_quality, author_verification, category_match, content_quality, custom_rules, duplicate, final_url, noise_content, recency, schema, source_reputation, title_summary, url_content, url_validity
 ├── repository/     # SQLite DAO layer (46 repo 模块, one per table)
 │   ├── db.py       # init_db, get_connection (thread-local, autocommit)
-│   ├── migrations/ # 139 SQL migration files (001-142, 缺号 066-069 为历史空洞; 137 = 四域 DROP, 138 = dsh settings DROP, 139 = P1 intel_domain, 140 = P2 intel_items, 141 = P3 knowledge intake source_intel_id, 142 = P4 org_profiles + advice_drafts)
+│   ├── migrations/ # 140 SQL migration files (001-143, 缺号 066-069 为历史空洞; 137 = 四域 DROP, 138 = dsh settings DROP, 139 = P1 intel_domain, 140 = P2 intel_items, 141 = P3 knowledge intake source_intel_id, 142 = P4 org_profiles + advice_drafts, 143 = P5 workflow_slas + workflow_briefs)
 │   ├── security_repo.py  # Security Knowledge Graph + Terminology
 │   └── knowledge_repo.py
 ├── scheduler/      # APScheduler jobs (collection, trends, security)
@@ -99,7 +99,7 @@ backend/
 │   ├── attention_scorer.py    # v0.3.0 Phase 17: 5 维度注意力评分
 │   ├── planning_service.py    # v0.3.0 Phase 13: 规划动作
 ├── crypto.py       # Fernet encryption, master key derivation
-├── config.py       # Pydantic Settings (env prefix HOTSPOT_)
+├── config/         # Pydantic Settings 包 (env prefix HOTSPOT_; BASE_DIR=backend/)
 └── main.py         # FastAPI app entry, CORS, middleware
 ```
 
@@ -169,7 +169,7 @@ llm-wiki-2.0/
 
 ### Testing
 
-- **Backend**: 4,727 tests @ 2026-11-20 (5 环境性 skip), pytest with `tmp_path` + `monkeypatch` for DB isolation
+- **Backend**: 4,827 passed / 5 skipped @ 2026-11-30 (v0.8.10; 5 环境性 skip), pytest with `tmp_path` + `monkeypatch` for DB isolation
 - **Frontend**: Vitest + jsdom, tests colocated with components, 0 失败为新常态
 - **New tests (no DB)**: `test_auto_classifier.py`, `test_knowledge_watcher.py`, `test_kl_pipeline.py`, `test_secnews_dashboard.py` — pure function tests, fastest to run
 - **CI**: `.github/workflows/ci.yml` — Python compile + pytest + tsc + vitest + vite build + `generate_meta.py --check` + `harness_analyze.py --check`
@@ -177,6 +177,7 @@ llm-wiki-2.0/
 ### Key Design Decisions
 
 - **Single-user**: no multi-user auth, no Redis/PostgreSQL/Celery/Docker
+- **Pi engine (v0.8.10)**: `backend/agent_engine/` 受管子进程控制面（supervisor + 出站网关 TLP/脱敏/白名单）；gate `agent_engine` 默认关（D5=a）；工具 **fail-closed**（`AGENT_ENGINE_TOOLS` unset/"none" → `tools: []`）；红线演练 `scripts/drill_v0810_t3.py`，证据 `docs/audit/V0810_PILOT_DRILL_2026-11-30.md`
 - **SQLite WAL mode**: single worker (WORKERS=1) to avoid lock contention
 - **Proxy required**: `backend/proxy_config.json` (in `.gitignore`, must self-configure on first install) needed for security/github collectors — see README for the minimal config
 - **Master key**: PBKDF2-derived Fernet key（密钥 vault 与 sync bundle 已于 2026-11-19 随四域删除退役，密钥来源改为 env-only）

@@ -110,6 +110,10 @@ from backend.scheduler.jobs.legacy_promote import (
     legacy_migrate_resume_job,  # v1.0 C13: job 57 失败/中断 resume (每 30min)
     legacy_promote_due_job,  # v1.0 C13: job 56 legacy→published promote (每小时)
 )
+from backend.scheduler.jobs.workflow_sla import (
+    workflow_sla_tick_job,  # v0.8.10 P5: SLA 重算+评估 (每小时, agent_engine gate)
+    workflow_watchdog_job,  # v0.8.10 P5: Watchdog 日简报 (每日 08:00, core)
+)
 
 
 def __getattr__(name: str):
@@ -192,4 +196,6 @@ __all__.extend([
     "url_full_check_job",
     "wiki_archiver_job",
     "wiki_projection_rebuild_job",
+    "workflow_sla_tick_job",  # v0.8.10 P5
+    "workflow_watchdog_job",  # v0.8.10 P5
 ])

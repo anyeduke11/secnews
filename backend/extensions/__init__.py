@@ -99,6 +99,7 @@ EXTENSION_JOBS: dict[str, list[str]] = {
     ],
     "agent_engine": [
         "intel_extraction",                 # v0.8.10 P2 情报提取 (3600s, gate 关则不调度)
+        "workflow_sla_tick",                # v0.8.10 P5 SLA 重算+评估 (3600s, gate 关则不调度)
     ],
 }
 

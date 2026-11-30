@@ -1,0 +1,220 @@
+"""v0.8.10 P5 Watchdog 日报 — 统计聚合 + AI 摘要 + 5 期回填。
+
+流程 (实施计划 P5 C4, owner 裁决 Q1=A / Q2=A / Q4=A):
+  1. ``generate_daily``: 聚合当日漏斗 / 积压 / SLA 统计, ai_hub 同步直调
+     (``task="workflow_watchdog"`` + ``reporter.md``) 写摘要; AI 失败走
+     确定性统计模板, 正文首行标注「AI 摘要不可用, 以下为确定性统计」。
+  2. ``backfill(days=5)``: 逐日回填, brief_date 已存在则幂等返回既有行。
+  3. period_no = MAX(period_no) + 1, 单调递增; 一天一期 (唯一索引)。
+
+本服务不依赖 ``agent_engine`` gate — 手动/定时触发均可直调 ai_hub。
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Callable
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from backend.logging_config import logger
+from backend.repository.db import get_connection
+from backend.repository.workflow_brief_repo import (
+    WorkflowBriefRepository,
+    row_to_brief,
+)
+from backend.services.sla_tracker_service import SlaTrackerService
+from backend.services.workflow_service import WorkflowService
+
+_log = logger.bind(component="workflow_brief")
+
+REPORTER_SKILL_PATH = (
+    Path(__file__).resolve().parents[1] / "config" / "workflow_skills" / "reporter.md"
+)
+AI_Caller = Callable[[str], str]
+FALLBACK_NOTICE = "**AI 摘要不可用，以下为确定性统计**"
+
+
+def _today() -> date:
+    return datetime.now(timezone.utc).date()
+
+
+def _stats_for(brief_date: str) -> dict[str, Any]:
+    """确定性统计: 漏斗 / 积压 / SLA / 当日动作。"""
+    day = brief_date
+    funnel = WorkflowService().funnel()
+    backlog = WorkflowService().backlog()
+    sla = SlaTrackerService().summary()
+    today = get_connection().execute(
+        "SELECT "
+        "(SELECT COUNT(*) FROM intel_items WHERE status = 'confirmed' "
+        " AND date(created_at) = ?) AS intel_confirmed, "
+        "(SELECT COUNT(*) FROM advice_drafts WHERE date(created_at) = ?) AS advice_created, "
+        "(SELECT COUNT(*) FROM v1_cases WHERE date(created_at) = ?) AS cases_created, "
+        "(SELECT COUNT(*) FROM v1_runs WHERE status = 'succeeded' "
+        " AND date(created_at) = ?) AS runs_succeeded, "
+        "(SELECT COUNT(*) FROM v1_artifacts WHERE date(created_at) = ?) AS artifacts_created",
+        (day, day, day, day, day),
+    ).fetchone()
+    return {
+        "brief_date": day,
+        "funnel": funnel,
+        "backlog": backlog,
+        "sla": sla,
+        "today": dict(today) if today else {},
+    }
+
+
+def _sections(stats: dict[str, Any]) -> str:
+    funnel = stats["funnel"]
+    backlog = stats["backlog"]
+    sla = stats["sla"]
+
+    def _rate(value: Any) -> str:
+        return "—" if value is None else f"{float(value) * 100:.1f}%"
+
+    latency = funnel.get("triage_latency") or {}
+    lines = [
+        "## 链路漏斗",
+        f"- 资讯→情报确认率: {_rate(funnel['stages'][0]['rate'])} "
+        f"({funnel['stages'][0]['numerator']}/{funnel['stages'][0]['denominator']})",
+        f"- 情报→知识或建议转化率: {_rate(funnel['stages'][1]['rate'])} "
+        f"({funnel['stages'][1]['numerator']}/{funnel['stages'][1]['denominator']})",
+        f"- 建议→Case 升格率: {_rate(funnel['stages'][2]['rate'])} "
+        f"({funnel['stages'][2]['numerator']}/{funnel['stages'][2]['denominator']})",
+        f"- signal→case 分诊时延: P50 {latency.get('p50_seconds')} / "
+        f"P90 {latency.get('p90_seconds')} 秒 (样本 {latency.get('samples', 0)})",
+        "",
+        "## 在途积压",
+    ]
+    for item in backlog["items"]:
+        age = item["oldest_age_hours"]
+        lines.append(
+            f"- {item['key']}: {item['count']} 项"
+            + (f"，最老 {age} 小时 ({item['oldest_ref']})" if age is not None else "")
+        )
+    lines.extend(
+        [
+            "",
+            "## SLA",
+            "- 状态分布: "
+            + (", ".join(f"{k} {v}" for k, v in sorted(sla.items())) or "无跟踪项"),
+            "",
+            "## 当日动作",
+            f"- confirmed 情报 {stats['today'].get('intel_confirmed', 0)} / "
+            f"新增建议 {stats['today'].get('advice_created', 0)} / "
+            f"新建 Case {stats['today'].get('cases_created', 0)}",
+            f"- 成功执行 {stats['today'].get('runs_succeeded', 0)} / "
+            f"新增产物 {stats['today'].get('artifacts_created', 0)}",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _default_ai_caller(prompt: str) -> str:
+    from backend.services.ai_hub.service import ai_service
+
+    return asyncio.run(
+        ai_service.generate_text(
+            messages=[{"role": "user", "content": prompt}],
+            task="workflow_watchdog",
+            max_tokens=600,
+            temperature=0.2,
+        )
+    )
+
+
+def _build_prompt(stats: dict[str, Any]) -> str:
+    try:
+        template = REPORTER_SKILL_PATH.read_text(encoding="utf-8")
+    except OSError:
+        template = "根据统计数据写一段中文工作流日报摘要。"
+    return template.replace("{{STATS}}", json.dumps(stats, ensure_ascii=False))
+
+
+def generate_daily(
+    *,
+    brief_date: str | None = None,
+    repo: WorkflowBriefRepository | None = None,
+    ai_caller: AI_Caller | None = None,
+    source_tag: str | None = None,
+) -> dict[str, Any]:
+    """生成一期日报; 同日已存在则幂等返回既有行。
+
+    ``source_tag`` 仅覆盖 AI 成功时的来源标记 (backfill 传 "backfill");
+    AI 失败时仍如实标记 "deterministic" (Q4=A 决策口径)。
+    """
+    brief_repo = repo or WorkflowBriefRepository()
+    day = brief_date or _today().isoformat()
+    existing = brief_repo.get_by_date(day)
+    if existing is not None:
+        return {**row_to_brief(existing), "created": False}
+
+    stats = _stats_for(day)
+    period = brief_repo.next_period()
+    summary = None
+    try:
+        summary = (ai_caller or _default_ai_caller)(_build_prompt(stats)).strip()
+    except Exception as e:
+        _log.warning(f"brief ai summary failed: {e}")
+
+    header = f"# 工作流日报 {day} (第 {period} 期)"
+    if summary:
+        body = f"{header}\n\n## 摘要\n{summary[:2000]}\n\n{_sections(stats)}"
+        source = source_tag or "watchdog"
+    else:
+        body = f"{FALLBACK_NOTICE}\n\n{header}\n\n## 摘要\n本期 AI 摘要不可用。\n\n{_sections(stats)}"
+        source = "deterministic"
+    brief = {
+        "id": f"wb-{day}",
+        "brief_date": day,
+        "period_no": period,
+        "body_md": body,
+        "stats": stats,
+        "status": "published",
+        "source": source,
+    }
+    brief_repo.insert(brief)
+    return {**brief, "created": True}
+
+
+def backfill(
+    *,
+    days: int = 5,
+    end_date: str | None = None,
+    repo: WorkflowBriefRepository | None = None,
+    ai_caller: AI_Caller | None = None,
+) -> list[dict[str, Any]]:
+    """从 end_date 往前回填 days 期 (含当日); 已存在日期幂等复用。"""
+    brief_repo = repo or WorkflowBriefRepository()
+    end = date.fromisoformat(end_date) if end_date else _today()
+    results = []
+    for offset in range(days - 1, -1, -1):
+        day = (end - timedelta(days=offset)).isoformat()
+        results.append(
+            generate_daily(
+                brief_date=day, repo=brief_repo, ai_caller=ai_caller, source_tag="backfill"
+            )
+        )
+    return results
+
+
+def list_briefs(*, limit: int = 10, repo: WorkflowBriefRepository | None = None) -> list[dict[str, Any]]:
+    brief_repo = repo or WorkflowBriefRepository()
+    return [row_to_brief(r) for r in brief_repo.list_briefs(limit=limit)]
+
+
+def get_brief(brief_id: str, *, repo: WorkflowBriefRepository | None = None) -> dict[str, Any] | None:
+    brief_repo = repo or WorkflowBriefRepository()
+    row = brief_repo.get(brief_id)
+    return row_to_brief(row) if row else None
+
+
+__all__ = [
+    "FALLBACK_NOTICE",
+    "backfill",
+    "generate_daily",
+    "get_brief",
+    "list_briefs",
+]

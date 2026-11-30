@@ -606,6 +606,26 @@ class HotspotScheduler:
             replace_existing=True,
         )
 
+    def _register_workflow_jobs(self, _now_utc: datetime) -> None:
+        """v0.8.10 P5 跟踪与理解域: SLA tracker + Watchdog 日报。"""
+        # tracker 每小时 (agent_engine gate 关闭时不调度; sync+evaluate 幂等)
+        if _is_job_enabled("workflow_sla_tick"):
+            self.scheduler.add_job(
+                jobs.workflow_sla_tick_job,
+                trigger=IntervalTrigger(seconds=3600, start_date=_now_utc),
+                id="workflow_sla_tick",
+                name="workflow SLA sync + evaluate (every 3600s)",
+                replace_existing=True,
+            )
+        # Watchdog 日简报每日 08:00 Asia/Shanghai (core, ai_hub 直调)
+        self.scheduler.add_job(
+            jobs.workflow_watchdog_job,
+            trigger=CronTrigger(hour=8, minute=0, timezone=SHANGHAI_TZ),
+            id="workflow_watchdog",
+            name="workflow watchdog daily brief (08:00 Shanghai)",
+            replace_existing=True,
+        )
+
     def start(self) -> None:
         """启动调度器 + 立即触发 collect_all"""
         if self.scheduler is not None:
@@ -628,6 +648,7 @@ class HotspotScheduler:
         self._register_security_jobs(_now_utc)
         self._register_digest_jobs(_now_utc)
         self._register_maintenance_jobs(_now_utc)
+        self._register_workflow_jobs(_now_utc)
 
         # v0.8.6 P0-5 (run record 统一 / 审计 R2): 注册口统一补插桩 —
         # 未挂 @instrument_job 的 job (58 个中曾占 50 个) 失败只进日志,

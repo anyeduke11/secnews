@@ -42,6 +42,8 @@ import { ApprovalInbox } from '../action/ApprovalInbox';
 import { CopilotCards } from '../action/CopilotCards';
 import { CaseQueuePanel } from '../v1/panels/CaseQueuePanel';
 import { ExecOverviewPanel } from '../v1/panels/ExecOverviewPanel';
+import { AdviceQueuePanel } from './advice/AdviceQueuePanel';
+import { WorkflowOverviewPanel } from './workflow/WorkflowOverviewPanel';
 import { ActionCommandConsole } from './action/ActionCommandConsole';
 import { ActionFloorHeader } from './action/ActionFloorHeader';
 import { ReviewStackPanel } from './action/ReviewStackPanel';
@@ -266,6 +268,12 @@ export function SentinelActionPage() {
 
         {/* R1 补挂 (2026-11-18): v1.0 能力区块 · Case 队列 (blocked 置顶, → /cases/:id 研判) */}
         <CaseQueuePanel />
+
+        {/* v0.8.10 P4 能力区块: 场景化建议队列 (三类建议 → 确认 → 升格 Case) */}
+        <AdviceQueuePanel />
+
+        {/* v0.8.10 P5 能力区块: 工作流总览 (可折叠: 漏斗/积压/SLA/日报) */}
+        <WorkflowOverviewPanel />
 
         {/* v0.8.5 能力区块: 执行与验收总览 (SK-03/04, 待批准/运行中/待验收; → /cases/:id?section=actions) */}
         <ExecOverviewPanel />

@@ -790,6 +790,58 @@
       "notes": "v0.8.10 P2 情报项: draft/confirmed/rejected 状态与人工确认回执是业务证据层, 不自动删除"
     },
     {
+      "table": "org_profiles",
+      "temp": "HOT",
+      "layer": "db",
+      "ts_column": "created_at",
+      "ts_format": "iso",
+      "retention_days": null,
+      "action": "keep",
+      "source": "event",
+      "recovery": "evidence",
+      "scheduled_in": "none",
+      "notes": "v0.8.10 P4 组织画像: 仅人工维护的匹配输入, 属业务证据层, 不自动删除"
+    },
+    {
+      "table": "advice_drafts",
+      "temp": "HOT",
+      "layer": "db",
+      "ts_column": "created_at",
+      "ts_format": "iso",
+      "retention_days": null,
+      "action": "keep",
+      "source": "event",
+      "recovery": "evidence",
+      "scheduled_in": "none",
+      "notes": "v0.8.10 P4 三类建议草稿: draft/confirmed/dismissed 与升格 case_id 回执是业务证据层, 不自动删除"
+    },
+    {
+      "table": "workflow_slas",
+      "temp": "HOT",
+      "layer": "db",
+      "ts_column": "created_at",
+      "ts_format": "iso",
+      "retention_days": null,
+      "action": "keep",
+      "source": "event",
+      "recovery": "evidence",
+      "scheduled_in": "none",
+      "notes": "v0.8.10 P5 SLA 跟踪: 时限与提醒/逾期状态是业务证据层, 不自动删除"
+    },
+    {
+      "table": "workflow_briefs",
+      "temp": "HOT",
+      "layer": "db",
+      "ts_column": "created_at",
+      "ts_format": "iso",
+      "retention_days": null,
+      "action": "keep",
+      "source": "event",
+      "recovery": "evidence",
+      "scheduled_in": "none",
+      "notes": "v0.8.10 P5 Watchdog 日简报: 期号正文与统计快照是业务证据层, 不自动删除"
+    },
+    {
       "table": "job_runs",
       "temp": "HOT",
       "layer": "db",

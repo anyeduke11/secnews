@@ -88,6 +88,16 @@ def register_extensions(app: FastAPI) -> None:
     # v0.8.10 P2: 情报链 API (无条件 core — 引擎关闭时人工路径仍可用)
     from backend.api import intel_api
     app.include_router(intel_api.router, tags=["intel"])
+    # v0.8.10 P3: 知识沉淀链 API (confirmed 情报 → knowledge draft, 无条件 core)
+    from backend.api import v1_knowledge_intake_api
+    app.include_router(v1_knowledge_intake_api.router, tags=["v1-knowledge"])
+    # v0.8.10 P4: 画像与场景化建议 (人工 CRUD + 建议队列, 无条件 core)
+    from backend.api import advice_api, org_profile_api
+    app.include_router(org_profile_api.router, tags=["org-profile"])
+    app.include_router(advice_api.router, tags=["advice"])
+    # v0.8.10 P5: 跟踪与理解 (投影/漏斗/积压/SLA/日报, 无条件 core)
+    from backend.api import workflow_api
+    app.include_router(workflow_api.router, tags=["workflow"])
     # MP-2 (DEV-0218): 事件类型实例化 — 候选 2 文件拆分 (≤150 行守卫)
     from backend.api import event_technique_api, event_types_api
     app.include_router(event_technique_api.router, tags=["event-technique"])

@@ -70,6 +70,10 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "legacy_migrate_api", "legacy_items_migrate_api", "legacy_migrate_v1_api",
     "v1_signals_api",
     "intel_api",  # v0.8.10 P2: 情报链 (无条件注册, 引擎关闭时人工路径可用)
+    "v1_knowledge_intake_api",  # v0.8.10 P3: 情报 → 知识沉淀 (无条件注册)
+    "org_profile_api",  # v0.8.10 P4: 组织画像 CRUD (无条件注册)
+    "advice_api",  # v0.8.10 P4: 场景化建议 (无条件注册)
+    "workflow_api",  # v0.8.10 P5: 跟踪与理解 (投影/漏斗/积压/SLA/日报, 无条件注册)
     "event_technique_api", "event_types_api",
     "cubox_import_api", "auto_intake_api",
     # v0.8.10 P0-a: agents_api (pi/agent_bridge 执行层可用性面板) 随 dsh 退役

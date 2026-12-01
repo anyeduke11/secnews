@@ -1,9 +1,10 @@
 # PROGRESS.md — 执行进度台账（仅活跃段）
 
-> **当前阶段 (2026-12-01)**: **v0.8.12 AI 原生工作台已交付**（DEV-0451~0458，B1~B4 四批 + F5 复核 `reviews/B-v0.8.12-B4.md` 成立；后端 4,929 passed / 5 skipped / 0 failed，前端 758 passed / tsc + vite build exit 0）。
+> **当前阶段 (2026-12-02)**: **v0.9.0 进行中** —— 立项批（DEV-0460，PRD 全面改写：三内核 K1/K2/K3 + 分期 V1~V5）已交付；**V1「K3 学习回路真生效」代码已交付**（DEV-0461）：`INTEL_DOMAIN_BOOST_BRIDGE` 桥（mean 聚合）+ `_rank_by_interest` 三计数、`active_suppression()` 生成前回读（含画像集覆盖过期）、job `intel_backlog_sweep` + 创建侧背压。真库取证 `boost_applied=14` / 消融 `ordering_changed=True` / `draft 161→50 = 26.04% (<30%)`；**全量后端测试 4,945 passed / 5 skipped / 0 failed（829.58s，5 skip 已逐项披露，其中 `test_c03_startup_health` 暴露 `/api/health` 缺 `components.exec` → 转 V2/V4 输入）**；**jobs 53→54**。**V1 收口仍待** F5 `reviews/B-V1.md` + 分批 commit。〔上一里程碑 v0.8.12（2026-12-01，DEV-0451~0458，后端 4,929 passed / 5 skipped，前端 758 passed / tsc + build exit 0）〕
 > **v0.8.10 → v0.8.11 → v0.8.12 收口要点**：v0.8.11 Pi 引擎活化（session_key 持久化 / skill 注入 / `builtin_fetch` 白名单取数）+ gate `agent_engine` **默认开**（R1 覆盖 D5=a，三重闸保留）+ **NAV4 → NAV3 三菜单**（R4：`/` 资讯 → `/work` 工作台 → `/settings` 设置）；v0.8.12 工作台 KPI 面板 K1~K5（`GET /api/v1/workbench/kpi`）+ `advice_suppressions` 阻断可审计（migration 145）+ 降 `knowledge:ai_fail`（3 次尝试 + 失败留档）+ θ=0.6 周抽检口径入 RUNBOOK。
-> **进行中**: **G1 内部试点即日启动**（owner 单机 1 周、只观察不采纳；退出条件 K1 ≥90% / 抽检 10 条误推 ≤2 / 阻断记录 100% 可查）；AC-13 正式 n=30 消融并入 G1 观察；**全部改动未 commit**（167 脏文件）。
-> **下一版本**: v0.9.0 — owner 2026-12-01 裁决「放开前期限制、以安全资讯 AI Agent 为方向重构、启动 Mac DMG（Electron 壳 + 内嵌后端）」。
+> **进行中**: **V1 收口**（代码 + 真库三判据已达成，改动分批 commit；剩 F5 `reviews/B-V1.md` + 全量 pytest 披露 + 重启后端使 `intel_backlog_sweep` 进调度器）；**G1 内部试点即日启动**（owner 单机 1 周、只观察不采纳；退出条件 K1 ≥90% / 抽检 10 条误推 ≤2 / 阻断记录 100% 可查）；AC-13 / V1-5 正式 n=30 消融并入 G1 观察（本批以真库 14 条池消融 + 单测翻转对替代，未声称金标集完成）。
+> **下一批次**: **V2「K2 有回执的行动」** —— Pi 引擎 B1~B4 边界落地（唯一权威 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` §1）+ migration 146+ + `pi_executor_enabled` 语义对齐（`backend/config/__init__.py:135`）+ `sessions.py`/`skills.py` 接生产；退出 `auto_run_7d ≥ 5` / `run_receipt_rate = 100%` / 无 queued > 24h。待 owner 确认项 = `AGENT_ENGINE_ALLOWED_PATHS` 首发目录清单。
+> **v0.9.0 方向来源**: owner 2026-12-01 裁决「放开前期限制、以安全资讯 AI Agent 为方向重构、启动 Mac DMG（Electron 壳 + 内嵌后端）」→ 2026-12-02 DEV-0460 立项。
 > **历史遗留待办**: v0.8.9 `git tag` 仍待 **2026-12-14** 观测窗满窗判定（M-9/M-10 + G1 计数 + T8 三主题走查，预审 `docs/audit/V089_RELEASE_GATE_2026-11-17.md`）；v0.8.10 发布门预审 `docs/audit/V0810_RELEASE_GATE_2026-11-30.md`（远端推送与 GitHub release 待 owner）。
 > 版本交付流水见 `docs/CHANGELOG.md`；更早日志见 git log、`DEV_LOG_INDEX.md` 与 `docs/progress-archive/`。
 > 接手顺序: 根 `AGENTS.md` → `PROJECT.md` → 本文件活跃段。历史完整段见 `docs/progress-archive/`，docs/ 全景见 `docs/README.md`。

@@ -386,10 +386,10 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | # | 断点 | 根因 | 实测证据 |
 |---|---|---|---|
-| 1 | **boost 轴错配 → 恒 1.0**（范围限定：**仅 advice 排序节点**） | 权重表按 `PRACTICE_DOMAINS`（10 实践域）建键，`maintenance._rank_by_interest` 消费点用 `intel_domain`（枚举 5 值 = 4 真实域 + `other`）查键，**交集为空** → 默认值 1.0 且无日志。注意键名陷阱：实践域 `compliance` ≠ 情报域 `compliance_regulatory`，字面不同故交集确实为空。 | `backend/scheduler/jobs/maintenance.py:201`；`backend/services/interest_engine_service.py:252,258`；复跑 `.venv/bin/python3 -c "from backend.services.auto_classifier import PRACTICE_DOMAINS;print(set(PRACTICE_DOMAINS)&{'vulnerability','threat_intel','compliance_regulatory','security_tech'})"` → `set()` |
+| 1 | **boost 轴错配 → 恒 1.0**（范围限定：**仅 advice 排序节点**）〔**✅ V1-1/V1-2 已修 2026-12-02 DEV-0461**：新增 `INTEL_DOMAIN_BOOST_BRIDGE` 唯一桥 + `get_intel_domain_boost_map()`（聚合口径 = mean），`_rank_by_interest` 改查桥表并落 `boost_applied/boost_uniform/key_miss` 三计数。真库实测 `boost_applied=14 / key_miss=0`、boost 乘子 `{compliance_regulatory: 1.0628, security_tech: 1.0025, vulnerability: 0.9073, threat_intel: 1.06}`、消融后 `ordering_changed=True`〕 | 权重表按 `PRACTICE_DOMAINS`（10 实践域）建键，`maintenance._rank_by_interest` 消费点用 `intel_domain`（枚举 5 值 = 4 真实域 + `other`）查键，**交集为空** → 默认值 1.0 且无日志。注意键名陷阱：实践域 `compliance` ≠ 情报域 `compliance_regulatory`，字面不同故交集确实为空。 | `backend/scheduler/jobs/maintenance.py:201`；`backend/services/interest_engine_service.py:252,258`；复跑 `.venv/bin/python3 -c "from backend.services.auto_classifier import PRACTICE_DOMAINS;print(set(PRACTICE_DOMAINS)&{'vulnerability','threat_intel','compliance_regulatory','security_tech'})"` → `set()` |
 | 1b | **同一 boost 表其余 3 个消费点正常**（收窄说明） | `get_boost_map()` 另有 feed / digest / pick 三处消费，键轴均为 `practice_domain`，命中正常 → **不可外推为「学习回路整体空转」** | `backend/api/hotspots.py:79`、`backend/services/digest_service.py:206-236`、`backend/services/pick_service.py:60-66` |
-| 2 | **suppression 不回灌生成回路**（非「只写不读」） | 生成链 `generate_for_intel` 内确实只有 `_record_suppression` → `repo.record()` = INSERT，无任何按 `intel_ref` 回读以影响下一轮排序/判定的代码 → 学习闭环未合上。**但全仓读消费点不止展示 API**：KPI 聚合与服务层回转都读 | 写侧 `backend/services/advice_service.py:255,315,410`；展示/回转 `backend/api/advice_api.py:137,156,182` + `advice_service.py:647,649`（`get` / `UPDATE reverted`）；**指标消费 `backend/services/workbench_kpi_service.py:96-98` 裸 SQL SELECT，`suppressed_ai` 参与 K1 分子（L105-109）与 K5**，经 `backend/api/workbench_kpi_api.py:30-31` 暴露 |
-| 3 | **draft 积压 83%** | 155 条情报中 draft 129，AI 提取产出速度 > 人验收速度，且无降级/过期机制 | `sqlite3 -readonly backend/hotspot.db "select status,count(*) from intel_items group by 1"` |
+| 2 | **suppression 不回灌生成回路**（非「只写不读」）〔**✅ V1-3 已修 2026-12-02 DEV-0461**：新增 `advice_service.active_suppression(intel_ref)` 作**唯一判定口**（服务层 + advice tick 共用），生成前剔除未回转的 `no_relevant_profile` 记录，AI 调用配额真实省下。判定含**画像集覆盖过期**：仅当「当前 active 画像集 ⊆ 记录判定时覆盖集」才继续阻断，画像新增后旧阻断记录自动失效（防「先挡后配」永久静默）。真库实测 `suppress_refs=17 / blocking_now=17 / stale_expired=0`（当前仅 1 个 active 画像）〕 | 生成链 `generate_for_intel` 内确实只有 `_record_suppression` → `repo.record()` = INSERT，无任何按 `intel_ref` 回读以影响下一轮排序/判定的代码 → 学习闭环未合上。**但全仓读消费点不止展示 API**：KPI 聚合与服务层回转都读 | 写侧 `backend/services/advice_service.py:255,315,410`；展示/回转 `backend/api/advice_api.py:137,156,182` + `advice_service.py:647,649`（`get` / `UPDATE reverted`）；**指标消费 `backend/services/workbench_kpi_service.py:96-98` 裸 SQL SELECT，`suppressed_ai` 参与 K1 分子（L105-109）与 K5**，经 `backend/api/workbench_kpi_api.py:30-31` 暴露 |
+| 3 | **draft 积压 83%**〔**✅ V1-4 已修 2026-12-02 DEV-0461**：新增调度 job `intel_backlog_sweep`（6h 间隔）= (a) 超龄低置信自动确认 (b) 过期草案降级 `archived` (c) 超出有界评审队列 `HOTSPOT_INTEL_DRAFT_QUEUE_CAP`（默认 50）按「低置信优先、同级取最旧」溢出降级；`intel_extraction_job` 创建侧加同款背压（draft > cap → 本轮跳过投料并 WARN）。真库实跑 `draft 161→50 / total=192 / backlog_rate=0.2604` → **<30% 成立**；SQL 复核 `archived 82 / confirmed 55 / draft 50 / rejected 5`。降级用 `archived` 而非 `rejected` 三点差异见 DEV-0461〕 | 155 条情报中 draft 129（**立项时点值**），AI 提取产出速度 > 人验收速度，且无降级/过期机制 | `sqlite3 -readonly backend/hotspot.db "select status,count(*) from intel_items group by 1"` |
 | 4 | **相关性门实为词面压线** | 先算确定性 `match_score`，`<0.5` 才试 AI；现存 3 条草稿全部 `=0.5000` | `backend/services/advice_service.py:334-351`；`sqlite3 -readonly backend/hotspot.db "select match_score,count(*) from advice_drafts group by 1"` |
 
 **静默失败清单（v0.9.0 必须逐条变为可见，V4 验收项）**：
@@ -414,7 +414,7 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | 期 | 闭合的内核 | 内容 | 前置 | 可数退出条件 | 来源 |
 |---|---|---|---|---|---|
-| **V1** | K3 | **仅 advice 回路**接线修复（feed/digest/pick 键轴正常，不动）：boost 权重表键轴由 `PRACTICE_DOMAINS` 改挂 `intel_domain`（owner 裁决 2026-12-02：新增 intel_domain 维度查表而非改全局键轴，见 `V0.9.0_PI_SCOPE.md` §3）；`advice_suppressions` 由"生成路径不回读"改为真参与下一轮生成（同 ref 再生成前置过滤）；draft 积压加过期/降级策略 | 无 | `boost_applied > 0` 且 7 天内非零；删除 boost 后金标集排序发生变化（消融）；`intel_items` draft 积压率 <30%（当前 129/155=83%） | P0-1 · P1-1 · P1-2 |
+| **V1** | K3 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0461；收口待 F5 `reviews/B-V1.md`〕仅 advice 回路**接线修复（feed/digest/pick 键轴正常，不动）：不改全局键轴，新增 `INTEL_DOMAIN_BOOST_BRIDGE`（`IntelDomain → PRACTICE_DOMAINS` 一对多，聚合口径 mean）作唯一桥，`_rank_by_interest` 经 `get_intel_domain_boost_map()` 查 intel_domain 轴（owner 2026-12-02 会话内裁决：**新增 intel_domain 维度查表而非改全局键轴**；此处旧引 `V0.9.0_PI_SCOPE.md §3` 有误 —— 该节只讲 allowlist 目录清单，已更正）；`advice_suppressions` 由"生成路径不回读"改为生成前经 `active_suppression()` 真过滤（含画像集覆盖过期）；draft 积压加 `intel_backlog_sweep`（超龄确认 / 过期降级 archived / 有界评审队列溢出）+ 创建侧背压 | 无 | `boost_applied > 0` 且 7 天内非零 ✅（真库 `boost_applied=14`）；删除 boost 后排序发生变化（消融）✅（真库 `ordering_changed=True` + 单测翻转对）；**金标集 n≥30 消融 ❌ 未落地**（遗留项，不以此替代判据、亦不声称完成）；`intel_items` draft 积压率 <30% ✅（`50/192 = 26.04%`，立项时点 129/155=83%） | P0-1 · P1-1 · P1-2 |
 | **V2** | K2 | 执行体接通：pi 工具面按 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` B1~B4 放开（目录 allowlist + command_guard 黑名单 + env 白名单载体 + 全工具审计/快照）；`escalate → run` 自动化；`v1_runs` 接执行器（migration 146+） | V1（回灌可见才谈回执） | `auto_run_7d ≥ 5`（当前 0）；`run_receipt_rate = 100%`（run+artifact+receipt 三件套齐）；无 `queued` 悬挂 >24h；`tool-snapshots/` 对每次写操作有前后摘要 | P0-2 |
 | **V3** | K1 | 知识主线调度化 + 本体收敛：`knowledge_intake` 挂调度（当前仅人工 HTTP 端点）；四轴收敛（`hotspots` 供给 / `intel_items` 工作 / `v1_knowledge` 经验 / md 真源）；`v1_materials`/`v1_signals`/`v1_subjects` 停写或转只读投影；HOT 真死表 6 张 + WARM 孤儿 2 张清单化处置 | V1 | 资讯→知识转化率 ≥1%（当前 0.06%）；`v1_knowledge` 周增量 >0 且全部由 job 产生；每条知识 `evidence_refs` 溯源率 100%；九对象表"唯一写入者/唯一消费者/自动化程度"三列无空值 | P0-3 · P0-4 · P2-1 |
 | **V4** | 交付形态（三内核可用性的呈现层） | NAV3 三菜单职责重构：`/` 资讯=轮询供给、`/work` 工作台=知识与行动聚焦、`/settings`=功能设置 + 能力补齐（引擎状态/allowlist/token 缺口显式提示）；§3.6 静默失败清单逐条可见；首页降级原因上屏 | V2 · V3 | 静默失败 5 条各有可见位（UI 或 `observability_alerts`）；`AGENT_ENGINE_TOKEN` 缺失时 `/settings` 有明确红字而非静默降级；不新增一级入口/新壳 | P1-2 · P2-3 |
@@ -424,13 +424,13 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 ### V1 详细任务（学习回路接线）
 
-| 任务 | 优先级 | 说明 |
-|---|---|---|
-| V1-1 | P0 | `interest_engine_service.get_boost_map` 键轴改为 `intel_domain` 值域（或显式建 `PRACTICE_DOMAINS ↔ IntelDomain` 映射表并让映射成为唯一桥），杜绝静默落默认 1.0 |
-| V1-2 | P0 | `maintenance.py:201` 查键失配时告警而非静默取默认；补一条 `boost_applied` 计数到 `workflow_briefs` 或观测表 |
-| V1-3 | P0 | `advice_service` 生成前读 `advice_suppressions`，对同 `intel_ref + advice_type` 已挡条目直接跳过（真阻断，不只是留痕） |
-| V1-4 | P1 | `intel_items` draft 加 TTL/降级：超 N 天未验收自动标注 `stale` 并从建议生成候选中剔除 |
-| V1-5 | P1 | 金标集 n≥30 落地为可复跑脚本，支撑"删除 boost 即排序变化"的消融断言（P1-3） |
+| 任务 | 优先级 | 说明 | 状态（DEV-0461） |
+|---|---|---|---|
+| V1-1 | P0 | 显式建 `IntelDomain → PRACTICE_DOMAINS` 映射表并让映射成为**唯一桥**，杜绝静默落默认 1.0（不改全局键轴，owner 裁决） | ✅ `INTEL_DOMAIN_BOOST_BRIDGE` + `get_intel_domain_boost_map()`（`interest_engine_service.py:384`），mean 聚合 |
+| V1-2 | P0 | advice 排序节点查键失配不再静默取默认；补 `boost_applied` 计数 | ✅ `_rank_by_interest`（`maintenance.py:351`）落 `boost_applied / boost_uniform / key_miss` 三计数并写 tick 日志。**口径偏离**：计数落 advice tick 返回值与日志，**未**入 `workflow_briefs`/观测表 —— 持久化观测面并入 V4（避免为单指标先动表） |
+| V1-3 | P0 | `advice_service` 生成前读 `advice_suppressions`，已挡条目直接跳过（真阻断，不只是留痕） | ✅ `active_suppression()`（`advice_service.py:282`）为唯一判定口；粒度为 `intel_ref` 级（非 `intel_ref + advice_type`，画像无关则三类同免），判定含**画像集覆盖过期** |
+| V1-4 | P1 | `intel_items` draft 加 TTL/降级并从候选中剔除 | ✅ job `intel_backlog_sweep`（6h）+ `intel_service.archive()`；**降级态用既有 `archived` 而非新增 `stale`**（`IntelItemStatus` 四态无 stale，避免 migration）。溢出队列是 TTL 之外的第二条收敛路径 —— 单靠年龄无法收敛，见 DEV-0461 实测 |
+| V1-5 | P1 | 金标集 n≥30 落地为可复跑脚本，支撑"删除 boost 即排序变化"的消融断言（P1-3） | ❌ **未完成**（本批仅交付单测翻转对 + 真库 14 条池消融复跑，脚本与 n≥30 金标集仍缺，与 AC-13 同源遗留） |
 
 ### V2 详细任务（执行体接通）
 
@@ -514,10 +514,10 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 | **Routers / core_routers** | **94 / 73** | AST 反推，2026-12-02 复跑 `python3 scripts/generate_meta.py`（历史增量叙述 92@11-29 → v0.8.11/v0.8.12 批次 +2 已并入，滚动值不再逐批罗列） |
 | **Services** | **151** | 同上复跑命令；2026-11-29 记 146，v0.8.11/v0.8.12 批次 +5 |
 | **Migrations** | 142 | 001-145 (142 个 .sql 文件, 缺号 066-069 为历史编号空洞 informational 勿改名); 137 = 四域 DROP · 138 = dsh settings DROP · 139 = intel_domain · 140 = intel_items · 141 = P3 knowledge intake · 142 = P4 org_profile/advice · 143 = P5 workflow_slas/workflow_briefs · 144 = nav_events (v0.8.11 B3) · 145 = advice_suppressions (v0.8.12 B1) |
-| **Jobs** | **53** | APScheduler，2026-12-02 复跑 `python3 scripts/generate_meta.py`（2026-11-29 记 52，v0.8.11/v0.8.12 批次 +1；四域删除 −8 / dsh −1 / P1 `intel_domain_backfill` +1 / P2 `intel_extraction` +1 / P5 `workflow_sla_tick`+`workflow_watchdog` +2 为历史增量，逐批明细见 `DEV_LOG.md`） |
+| **Jobs** | **54** | APScheduler，2026-12-02 复跑 `python3 scripts/generate_meta.py`（2026-11-29 记 52，v0.8.11/v0.8.12 批次 +1；**v0.9.0 V1 +1 = `intel_backlog_sweep`**（DEV-0461）；四域删除 −8 / dsh −1 / P1 `intel_domain_backfill` +1 / P2 `intel_extraction` +1 / P5 `workflow_sla_tick`+`workflow_watchdog` +2 为历史增量，逐批明细见 `DEV_LOG.md`） |
 | **Collectors** | 19 | SSRF 防护走 url_safety (2026-11-14 实测) |
 | **Feature Gates** | 10 | 2026-11-19: codegarden / codegarden_phase2b / sync / skill_registry 四 gate 随域删除 |
-| **Tests** | **4,928 passed / 5 skipped** | `.venv/bin/python3 -m pytest backend/tests/ -q`（2026-12-01 v0.8.12 B4 收口口径；5 skip 为环境性，非回归） |
+| **Tests** | **4,945 passed / 5 skipped / 0 failed** | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short`（2026-12-02 v0.9.0 V1 批实测，829.58s；5 skip 逐项原因见 `DEV_LOG.md` DEV-0461「门禁」行 —— 4 例 `test_import.py` 依赖已不存在的 `backend/cache_data.json`，1 例 `test_c03_startup_health.py` 因 `/api/health` 无 `components.exec` 字段而跳过（**该项为 V2/V4 输入，不是纯环境噪音**）） |
 | **MCP Tools** | 21 | 14 读 + 7 写 (2026-11-21; dsh_analyze/dsh_session 2 读随 dsh 退役删除) |
 
 ### 6.2 前端
@@ -620,10 +620,10 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 |---|---|---|
 | Routers / core_routers | 94 / 73 | `python3 scripts/generate_meta.py` 输出 |
 | Services | 151 | 同上 |
-| Jobs / Collectors | 53 / 19 | 同上 |
+| Jobs / Collectors | **54** / 19 | 同上（v0.9.0 V1 +1 job `intel_backlog_sweep`，DEV-0461） |
 | Migrations | 142 文件（编号至 145，缺号 066–069） | `ls backend/repository/migrations/*.sql \| wc -l` |
 | Feature gates | 10（默认开 9 / 默认关 1 = mcp） | `backend/config/feature_gates.toml` |
-| pytest | 4,928 passed / 5 skipped（2026-12-01 v0.8.12 B4 收口） | `docs/ARCHITECTURE.md` L7 |
+| pytest | **4,945 passed / 5 skipped / 0 failed**（2026-12-02 v0.9.0 V1 批全量实测 829.58s） | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` |
 | Vitest | v0.8.10 收口 701 passed / 104 文件；v0.8.12 数值以 `docs/CHANGELOG.md` 最新条目为准 | `docs/CHANGELOG.md` |
 | ~~技能域三行（builtin/v1/total skills）~~ | 已删除 | 2026-11-19 技能域整体退役 |
 

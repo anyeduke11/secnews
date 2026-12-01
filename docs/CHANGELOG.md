@@ -1,5 +1,44 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 V1 学习回路真生效（2026-12-02，DEV-0461，未发版）
+
+K3 内核接线修复，三条可数退出条件全部真库取证；`backend/version.py` 仍 0.8.12，无 migration。
+
+### Added
+- **`INTEL_DOMAIN_BOOST_BRIDGE` + `get_intel_domain_boost_map()`**（`interest_engine_service.py`）：
+  `IntelDomain → PRACTICE_DOMAINS` 一对多唯一桥，聚合口径 **mean**（`max` 令负反馈永不生效、`min` 单域误伤）。
+- **job `intel_backlog_sweep`**（6h）：超龄低置信自动确认 / 过期草案降级 `archived` / draft 超出有界评审队列
+  `HOTSPOT_INTEL_DRAFT_QUEUE_CAP`（默认 50）按「低置信优先、同级取最旧」溢出降级。jobs 53 → **54**。
+- **`intel_extraction_job` 创建侧背压**：draft > cap → 本轮跳过投料并 WARN（不再只产不收）。
+- **`intel_service.archive()`**：降级复用既有 `ARCHIVED` 态（不记 dislike 负反馈 / 不联动 dismiss / 不计人工驳回）。
+- **`advice_service.active_suppression()`**：生成前回读 `advice_suppressions`（唯一判定口，tick 与服务层共用），
+  含**画像集覆盖过期**（当前 active 画像集 ⊄ 记录覆盖集 → 记录失效），杜绝「先挡后配」永久静默。
+
+### Changed
+- `_rank_by_interest` 改查 intel_domain 轴并落 `boost_applied / boost_uniform / key_miss` 三计数；未入桥条目按
+  base 分计 `key_miss`（不再静默取默认 1.0）。advice tick 在 LLM 之前剔除活跃阻断条目（省配额）。
+
+### Fixed
+- advice 排序节点 boost 恒 1.0 空转（`PRACTICE_DOMAINS ∩ IntelDomain = set()`）→ 真库 `boost_applied=14`、
+  消融 `ordering_changed=True`。
+- `intel_items` draft 积压 83%（129/155）→ 实跑 `draft 161→50 / backlog_rate=0.2604`（<30% 判据成立）。
+- PRD §4 V1 行对 `V0.9.0_PI_SCOPE.md §3` 的误引（该节为 allowlist 清单，与键轴无关）。
+
+### Verification（门禁，附复跑命令）
+- 全量后端：`.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` → **4,945 passed / 5 skipped / 0 failed（829.58s）**；
+  定向：`-k "intel or advice or interest or scheduler or job or meta or suppress or workbench"` → 391 passed；
+  `test_advice_suppression.py` + `test_advice_auto_tick.py` → 37 passed。
+- 架构门：`python3 scripts/generate_meta.py --check` → OK `{"jobs":54,"collectors":19,"routers":94,"services":151,"core_routers":73}`；
+  `.venv/bin/ruff check <touched files>` → All checks passed。
+- 真库：`.backup` 一致性快照 `/tmp/hotspot-pre-v1-20261202-0544.db`（131,661,824 B）先行留存，再实跑 sweep 取证。
+- Rule 12 跳过项（5）逐项披露见 `DEV_LOG.md` DEV-0461「门禁」行；其中 `test_c03_startup_health.py` 暴露
+  `GET /api/health` 无 `components.exec` 分量 → 转 V2/V4 输入。
+
+### Known gaps（fail loud）
+金标集 n≥30 消融脚本（V1-5 / AC-13）未落地；`intel_domain` 分类 `other` 占比 93.6% 误标率高；`boost_applied`
+未持久化到观测表（可见性归 V4）；运行中后端需重启才注册新 job（作业注册已有测试证据：
+`test_registered_job_count_matches_scheduler` == 54 / `test_core_jobs_never_gated` 含 `intel_backlog_sweep`）。
+
 ## [Unreleased] — v0.9.0 立项（2026-12-02，DEV-0460，未发版）
 
 纯文档/治理批次，业务代码零改动（`backend/version.py` 仍 0.8.12）。

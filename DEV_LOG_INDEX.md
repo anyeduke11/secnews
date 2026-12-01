@@ -1,12 +1,14 @@
 # DEV_LOG 全量索引
 
-> 共 325 条（主文件 25 条 + 归档 300 条）；最后更新 2026-12-02 01:09。
+> 共 327 条（主文件 25 条 + 归档 302 条）；最后更新 2026-12-02 05:54。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 25 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 332 个 = 解析条目 325 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 334 个 = 解析条目 327 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0461] | 2026-12-02 - | v0.9.0 V1: K3 学习回路真生效（boost 桥 / suppression 回读 / d | backend:scheduler/jobs · backend:services · backend:reposito | - |
+| [DEV-0460] | 2026-12-02 - | v0.9.0 立项: 权威 PRD 全面改写（三内核 / V1~V5 分期 / 事实基线复跑 / 九 | docs:权威PRD · docs:archived · docs:audit · reviews | - |
 | [DEV-0459] | 2026-12-01 - | v0.8.12 收口增强①②③: 版本真源对齐 / KPI 代理口径注记 / 路由断言约定固化 | backend.version · docs.changelog · docs.progress · frontend. | - |
 | [DEV-0458] | 2026-12-01 - | v0.8.12 B4: 观测与打磨收尾 (KPI 面板 K1~K5 / 降 knowledge:ai | backend.services.workbench_kpi · backend.api.workbench_kpi · | - |
 | [DEV-0457] | 2026-12-01 - | v0.8.12 B3: 前端 /work 收口 (派生状态四态 / 「已挡条目」区 / 采纳并立项单 | frontend.components.sentinel · frontend.api | - |

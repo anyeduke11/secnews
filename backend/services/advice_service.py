@@ -296,7 +296,8 @@ def active_suppression(
       - 仅 ``reverted=0`` 生效 —— ``revert_suppression`` (「我不同意」回转) 置位后
         自动恢复生成, 回转链路由此获得真实语义;
       - **画像集覆盖判定** (V1-3 追加): 记录只覆盖判定时那批 active 画像
-        (写入侧 ``len(blocked) == len(profiles)``, 见 L450), 若之后新增了画像,
+        (写入侧 ``len(blocked) == len(profiles)``, 见 ``generate_for_intel``
+        内 ``_record_suppression`` 调用点), 若之后新增了画像,
         旧结论对新画像无发言权 → 记录过期, 不阻断。没有这一条, 「先挡 13 条,
         后配新画像」会让这些情报永久静默 —— 正是本版本要消灭的静默失败;
       - 返回最近一条活跃阻断记录 (供 tick 计数 / API 呈现), 无则 None。

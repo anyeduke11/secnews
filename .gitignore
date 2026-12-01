@@ -191,3 +191,9 @@ workspace/p6-drill/
 # 未入仓的不入 (但已入库的演练①产物必须保留跟踪 — 故只忽略未跟踪的新文件)。
 backend/data/run_artifacts/*.md
 !backend/data/run_artifacts/run_4QMMNC767QOXWEC4TAS3OK5CQL.md
+
+# v0.9.0 立项期本地探索产物 (2026-12-02, F5 reviews/B-V1.md #12):
+# sentinel 原型页与取数脚本, 是设计草稿而非源码/交付物 (权威口径已入 PRD)。
+sentinel-v9.html
+/docs/sentinel-v9/
+/_inspect_sentinel/

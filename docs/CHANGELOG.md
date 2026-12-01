@@ -7,8 +7,11 @@ K3 内核接线修复，三条可数退出条件全部真库取证；`backend/ve
 ### Added
 - **`INTEL_DOMAIN_BOOST_BRIDGE` + `get_intel_domain_boost_map()`**（`interest_engine_service.py`）：
   `IntelDomain → PRACTICE_DOMAINS` 一对多唯一桥，聚合口径 **mean**（`max` 令负反馈永不生效、`min` 单域误伤）。
-- **job `intel_backlog_sweep`**（6h）：超龄低置信自动确认 / 过期草案降级 `archived` / draft 超出有界评审队列
-  `HOTSPOT_INTEL_DRAFT_QUEUE_CAP`（默认 50）按「低置信优先、同级取最旧」溢出降级。jobs 53 → **54**。
+- **job `intel_backlog_sweep`**（6h）三步（口径与 `_run_intel_backlog_sweep()` 一致）：
+  (a) `confidence ≥ θ`（`HOTSPOT_INTEL_AUTO_CONFIRM_CONF`，默认 0.6，钳位 [0,1]）**即自动确认，无年龄条件**；
+  (b) `created_at` 超 `HOTSPOT_INTEL_BACKLOG_AGE_DAYS`（默认 7，`≤0` 钳为 1）**且** conf < θ → 降级 `archived`；
+  (c) draft 超出有界评审队列 `HOTSPOT_INTEL_DRAFT_QUEUE_CAP`（默认 50，`≤0` 关闭该步）按「低置信优先、同级取最旧」溢出降级。
+  jobs 53 → **54**。
 - **`intel_extraction_job` 创建侧背压**：draft > cap → 本轮跳过投料并 WARN（不再只产不收）。
 - **`intel_service.archive()`**：降级复用既有 `ARCHIVED` 态（不记 dislike 负反馈 / 不联动 dismiss / 不计人工驳回）。
 - **`advice_service.active_suppression()`**：生成前回读 `advice_suppressions`（唯一判定口，tick 与服务层共用），
@@ -19,9 +22,11 @@ K3 内核接线修复，三条可数退出条件全部真库取证；`backend/ve
   base 分计 `key_miss`（不再静默取默认 1.0）。advice tick 在 LLM 之前剔除活跃阻断条目（省配额）。
 
 ### Fixed
-- advice 排序节点 boost 恒 1.0 空转（`PRACTICE_DOMAINS ∩ IntelDomain = set()`）→ 真库 `boost_applied=14`、
-  消融 `ordering_changed=True`。
-- `intel_items` draft 积压 83%（129/155）→ 实跑 `draft 161→50 / backlog_rate=0.2604`（<30% 判据成立）。
+- advice 排序节点 boost 恒 1.0 空转（`PRACTICE_DOMAINS ∩ IntelDomain = set()`）→ 真库 `boost_applied=14`
+  （测点 2026-12-02 05:44，sweep **前**滚动 24h 确认池 pool=14）、消融 `ordering_changed=True`。复跑（只读）：
+  `.venv/bin/python3 -c "from backend.scheduler.jobs import maintenance as m; s={}; p=m._recent_confirmed_intel(24); r=m._rank_by_interest(p, stats=s); print(len(p), s, r[:5]!=p[:5])"`
+  —— 该池为滚动窗口，sweep 新确认 29 条后现值 **pool=45 / boost_applied=45**（测点 06:30 +0800）。
+- `intel_items` draft 积压 **立项基线 83%（129/155，测点 2026-12-02 05:00 sweep 前）** → 实跑 `draft 161→50 / backlog_rate=0.2604`（<30% 判据成立）。
 - PRD §4 V1 行对 `V0.9.0_PI_SCOPE.md §3` 的误引（该节为 allowlist 清单，与键轴无关）。
 
 ### Verification（门禁，附复跑命令）
@@ -35,9 +40,15 @@ K3 内核接线修复，三条可数退出条件全部真库取证；`backend/ve
   `GET /api/health` 无 `components.exec` 分量 → 转 V2/V4 输入。
 
 ### Known gaps（fail loud）
-金标集 n≥30 消融脚本（V1-5 / AC-13）未落地；`intel_domain` 分类 `other` 占比 93.6% 误标率高；`boost_applied`
-未持久化到观测表（可见性归 V4）；运行中后端需重启才注册新 job（作业注册已有测试证据：
-`test_registered_job_count_matches_scheduler` == 54 / `test_core_jobs_never_gated` 含 `intel_backlog_sweep`）。
+金标集 n≥30 消融脚本（V1-5 / AC-13）未落地；`intel_domain` 分类 `other` 占比 **93.6%（测点 2026-11-29，
+`docs/v0.8.10/STATUS_REPORT_2026-11-29.md#L87` = 8,918/9,529）**，2026-12-02 06:32 +0800 复测
+**86.9% = 8,941/10,286**（复跑：`sqlite3 -readonly backend/hotspot.db "select intel_domain,count(*) from hotspots group by 1;"`，
+采集器仍在写入，值随时间漂移），误标率高 → 桥收益被上游分类质量封顶，归 V3；`boost_applied` 未持久化到观测表（可见性归 V4）；
+**运行中后端为旧代码需重启才注册新 job**，故提取 job 仍在投料而 sweep 未运行 —— 复跑
+`sqlite3 -readonly backend/hotspot.db "select status,count(*) from intel_items group by 1;"`（测点 06:32 +0800）
+= `archived 82 / confirmed 57 / draft 58 / rejected 5`，**draft 积压 58/202 = 28.7%**（sweep 后 26.04% → 26.7% → 28.7%），
+仍 <30% 但**持续上升**，重启是 V1 运行期前置。
+作业注册已有测试证据：`test_registered_job_count_matches_scheduler` == 54 / `test_core_jobs_never_gated` 含 `intel_backlog_sweep`。
 
 ## [Unreleased] — v0.9.0 立项（2026-12-02，DEV-0460，未发版）
 

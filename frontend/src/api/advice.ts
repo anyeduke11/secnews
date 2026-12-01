@@ -3,6 +3,7 @@
  *
  * 路径前缀 /api/v1/advice; 列表返回 {version, items, counts},
  * 变更返回 {version, advice} / {version, items, failed}。
+ * v0.8.12 B3 追加: adopt (FR-P1-01 采纳并立项) / suppressions 查询与回转 (FR-P0-03)。
  * 复用 lib/api 统一封装, 错误透传后端 message。
  */
 
@@ -62,7 +63,7 @@ export interface ListAdviceParams {
   offset?: number;
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
+function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
   const qs = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') qs.set(key, String(value));
@@ -85,14 +86,92 @@ export function generateAdvice(
   });
 }
 
+/** 批量生成 (≤10 条/次, 后端幂等锚防重复; DEV-0441)。 */
+export interface GenerateAdviceBatchResponse {
+  version: string;
+  processed: number;
+  created: number;
+  failed: string[];
+}
+
+export function generateAdviceBatch(
+  profileRef?: string,
+  limit = 10,
+): Promise<GenerateAdviceBatchResponse> {
+  return postJSON<GenerateAdviceBatchResponse>('/api/v1/advice/generate-batch', {
+    profile_ref: profileRef,
+    limit,
+  });
+}
+
 export function confirmAdvice(id: string): Promise<AdviceResponse> {
   return postJSON<AdviceResponse>(`/api/v1/advice/${encodeURIComponent(id)}/confirm`, {});
 }
 
-export function dismissAdvice(id: string): Promise<AdviceResponse> {
-  return postJSON<AdviceResponse>(`/api/v1/advice/${encodeURIComponent(id)}/dismiss`, {});
+export function dismissAdvice(id: string, reason?: string): Promise<AdviceResponse> {
+  return postJSON<AdviceResponse>(`/api/v1/advice/${encodeURIComponent(id)}/dismiss`, reason ? { reason } : {});
 }
 
 export function escalateAdvice(id: string): Promise<AdviceResponse> {
   return postJSON<AdviceResponse>(`/api/v1/advice/${encodeURIComponent(id)}/escalate`, {});
+}
+
+/** FR-P1-01 采纳并立项 (confirm+escalate 组合)。escalate 失败 = HTTP 200 + ok:false + retry:true。 */
+export interface AdoptAdviceResponse {
+  version: string;
+  ok: boolean;
+  phase: 'done' | 'confirm' | 'escalate';
+  retry: boolean;
+  error: string | null;
+  advice: AdviceDraft;
+}
+
+export function adoptAdvice(id: string): Promise<AdoptAdviceResponse> {
+  return postJSON<AdoptAdviceResponse>(`/api/v1/advice/${encodeURIComponent(id)}/adopt`, {});
+}
+
+/** FR-P0-03 阻断记录 (advice_suppressions 行, migration 145 schema)。 */
+export type SuppressDecision = 'no_relevant_profile' | 'no_profile' | 'other';
+export type SuppressJudgedBy = 'ai' | 'literal_fallback';
+
+export interface AdviceSuppression {
+  id: number;
+  intel_ref: string;
+  candidate_profiles: string[];
+  decision: SuppressDecision;
+  reason_summary: string | null;
+  judged_by: SuppressJudgedBy;
+  reverted: boolean;
+  created_at: string;
+}
+
+export interface SuppressionListResponse {
+  version: string;
+  /** 后端归一的查询日 (YYYY-MM-DD, UTC; 缺省=今天) */
+  date: string;
+  items: AdviceSuppression[];
+}
+
+export interface ListSuppressionsParams {
+  date?: string;
+  include_reverted?: boolean;
+  limit?: number;
+}
+
+/** 按日查看「已挡条目」(AC-06, /work 已挡区数据源); 缺省 date=今天 UTC。 */
+export function listSuppressions(params: ListSuppressionsParams = {}): Promise<SuppressionListResponse> {
+  return getJSON<SuppressionListResponse>(
+    `/api/v1/advice/suppressions${buildQuery({ ...params })}`,
+  );
+}
+
+export interface RevertSuppressionResponse {
+  version: string;
+  reverted: boolean;
+  suppression: AdviceSuppression | null;
+}
+
+/** 「我不同意」回转: 置 reverted=1, 行不删 (审计留行)。 */
+export function revertSuppression(id: number): Promise<RevertSuppressionResponse> {
+  return postJSON<RevertSuppressionResponse>(`/api/v1/advice/suppressions/${id}/revert`, {});
 }

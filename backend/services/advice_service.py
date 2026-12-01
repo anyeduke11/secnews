@@ -8,7 +8,14 @@
      生成 protection / detection / emergency 三类, 每类独立落一行;
   4. 幂等锚点 (intel_ref, profile_ref, advice_type) — dismissed 后可重生成;
   5. AI 失败 fail-open 返回 None (不阻断确认链路), 由 API 层呈现;
-  6. ``escalate`` 仅 confirmed → CaseService.create_case(source="advice") → 回填 case_id。
+  6. ``escalate`` 仅 confirmed → CaseService.create_case(source="advice") → 回填 case_id;
+  7. v0.8.12 FR-P0-03: 「判定无相关画像 → 不生成建议」落 ``advice_suppressions``
+     阻断记录 (judged_by ∈ ai / literal_fallback), 记录失败 fail-soft 不阻断主链;
+  8. v0.8.12 B2 FR-P0-08: ``dismiss_for_intel`` — 情报驳回联动, 引用它的非 dismissed
+     建议全部转 dismissed (留痕 ``intel_rejected``, 闭合 E-10);
+  9. v0.8.12 B2 FR-P1-01: ``adopt`` — 「采纳并立项」= 先 confirm 后 escalate,
+     escalate 失败保留 confirmed + 可重试标记 (AC-09); ``revert_suppression`` —
+     阻断记录「我不同意」回转 (置位不删行)。
 """
 from __future__ import annotations
 
@@ -19,16 +26,22 @@ import sqlite3
 import string
 import uuid
 from collections.abc import Callable
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from backend.domain.v1_0_models import AdviceStatus, AdviceType, OrgProfile
-from backend.exceptions import ConflictException, NotFoundException
+from backend.exceptions import ConflictException, InvalidParamException, NotFoundException
 from backend.logging_config import logger
 from backend.repository.advice_repo import AdviceRepository
+from backend.repository.advice_suppress_repo import AdviceSuppressRepository
+from backend.repository.advice_suppress_repo import (
+    row_to_dict as suppress_row_to_dict,
+)
 from backend.repository.intel_repo import IntelRepository
 from backend.repository.org_profile_repo import OrgProfileRepository
 from backend.repository.v1_knowledge_repo import V1KnowledgeRepository
+from backend.services.ai_failure_archive import archive_failure
 from backend.services.org_profile_service import row_to_model as profile_row_to_model
 
 # 确定性匹配阈值 (owner 裁决 Q4=A; 命中词数 / 画像词数 ≥ 0.5 视为相关)
@@ -49,6 +62,8 @@ ADVISOR_SKILL_PATH = (
 _SPLIT_RE = re.compile(r"[\s,;/|、，；／]+")
 
 AI_Caller = Callable[[str], str]
+# v0.8.12: 确定性匹配不足时由 AI 判定「该画像是否应关注此情报」的注入点
+RelevanceCaller = Callable[[OrgProfile, dict[str, Any]], bool]
 
 
 # ---------------------------------------------------------------------------
@@ -223,6 +238,31 @@ def _allowed_actions(status: str) -> list[str]:
     return []
 
 
+def _record_suppression(
+    intel_ref: str,
+    *,
+    decision: str,
+    judged_by: str,
+    candidate_profiles: list[str],
+    reason_summary: str,
+    repo: AdviceSuppressRepository | None = None,
+) -> None:
+    """FR-P0-03 阻断记录落库 (migration 145); 写失败 fail-soft 不阻断主链。
+
+    仅落画像 **id** 列表与人可读摘要 — 不落 LLM prompt / 原文响应 (PRD §5.3)。
+    """
+    try:
+        (repo or AdviceSuppressRepository()).record(
+            intel_ref=intel_ref,
+            decision=decision,
+            judged_by=judged_by,
+            candidate_profiles=candidate_profiles,
+            reason_summary=reason_summary[:300],
+        )
+    except Exception as exc:  # 审计记录失败不得影响建议生成 (fail-soft)
+        logger.warning("阻断记录写入失败 intel={}: {}", intel_ref, exc)
+
+
 def generate_for_intel(
     intel_ref: str,
     *,
@@ -231,9 +271,19 @@ def generate_for_intel(
     profile_repo: OrgProfileRepository | None = None,
     intel_repo: IntelRepository | None = None,
     knowledge_repo: V1KnowledgeRepository | None = None,
+    suppress_repo: AdviceSuppressRepository | None = None,
     ai_caller: AI_Caller | None = None,
+    relevance_caller: RelevanceCaller | None = None,
 ) -> list[dict[str, Any]] | None:
-    """为一条 confirmed 情报生成建议; AI 失败返回 None (fail-open)。"""
+    """为一条 confirmed 情报生成建议; AI 失败返回 None (fail-open)。
+
+    ``relevance_caller`` (v0.8.12 AI 原生自动推进): 确定性 ``match_score`` 低于
+    阈值时, 由 AI 判断该画像是否仍应生成建议 (语义相关 > 字面命中)。缺省 None
+    时维持原行为 (仅确定性匹配), 不影响既有调用方。
+
+    ``suppress_repo`` (v0.8.12 FR-P0-03): 整条情报因「无画像 / 判定均无关」而未产出
+    任何建议时, 向 ``advice_suppressions`` 落一条可审计阻断记录。
+    """
     advice_repo = repo or AdviceRepository()
     profiles_repo = profile_repo or OrgProfileRepository()
     intel_repository = intel_repo or IntelRepository()
@@ -261,6 +311,15 @@ def generate_for_intel(
             for row in profiles_repo.list_profiles(status="active")
         ]
     if not profiles:
+        # B2 分支: 无 active 画像 → 建议阶段整体跳过 (判定来自确定性代码, 非 LLM)
+        _record_suppression(
+            intel_ref,
+            decision="no_profile",
+            judged_by="literal_fallback",
+            candidate_profiles=[],
+            reason_summary="未配置 active 组织画像, 无法判定相关性",
+            repo=suppress_repo,
+        )
         return []
 
     knowledge_row = knowledge_repository.get_by_source_intel(intel_ref)
@@ -268,10 +327,28 @@ def generate_for_intel(
 
     caller = ai_caller or _default_ai_caller
     created: list[dict[str, Any]] = []
+    blocked: list[str] = []      # 相关性判定挡下的画像 id (FR-P0-03)
+    blocked_by_ai = True         # 挡下是否全部出自 AI 语义判定
+    fallback_note = ""           # 非 AI 挡下的具体成因 (F5-B1 问题1: 判定异常不得含糊记成 AI)
     for profile in profiles:
         score = match_score(profile, intel["payload"], intel.get("item_type"))
         if score < MATCH_THRESHOLD:
-            continue
+            relevant = False
+            if relevance_caller is not None:
+                try:
+                    relevant = bool(relevance_caller(profile, intel))
+                except Exception as exc:  # fail-open: AI 判定异常按不相关处理
+                    logger.warning("AI 相关性判定失败 intel={} profile={}: {}", intel_ref, profile.id, exc)
+                    relevant = False
+                    # 判定异常按字面兜底口径留痕 (PRD §7 E-03)
+                    blocked_by_ai = False
+                    fallback_note = "AI 相关性判定异常, 按不相关处理"
+            if not relevant:
+                blocked.append(profile.id)
+                if relevance_caller is None:
+                    blocked_by_ai = False
+                    fallback_note = f"字面 match_score (<{MATCH_THRESHOLD})"
+                continue
         missing = [
             advice_type
             for advice_type in ADVICE_TYPES
@@ -285,14 +362,26 @@ def generate_for_intel(
         if not missing:
             continue
         prompt = _build_prompt(load_advisor_template(), intel, profile)
-        try:
-            raw = caller(prompt)
-        except Exception as exc:  # fail-open, 不阻断确认链路
-            logger.warning("scenario_advice 生成失败 intel={} profile={}: {}", intel_ref, profile.id, exc)
-            return None
-        parsed = _extract_json_object(raw or "")
+        parsed = None
+        for attempt in range(2):  # 一次重试: LLM 偶发非严格 JSON, 重试可减少假失败
+            try:
+                raw = caller(prompt)
+            except Exception as exc:  # fail-open, 不阻断确认链路
+                logger.warning("scenario_advice 生成失败 intel={} profile={}: {}", intel_ref, profile.id, exc)
+                archive_failure("advice", f"{intel_ref}/{profile.id}", prompt, None, exc)
+                return None
+            parsed = _extract_json_object(raw or "")
+            if parsed is not None:
+                break
+            logger.warning(
+                "scenario_advice 输出不可解析 (尝试 {}/2) intel={} profile={}",
+                attempt + 1, intel_ref, profile.id,
+            )
         if parsed is None:
-            logger.warning("scenario_advice 输出不可解析 intel={} profile={}", intel_ref, profile.id)
+            # FR-P1-03: 重试耗尽仍不可解析 → 失败样本留档 (语义不变, 仍返回 None)
+            archive_failure(
+                "advice", f"{intel_ref}/{profile.id}", prompt, raw, "json_unparseable"
+            )
             return None
         for advice_type in missing:
             body = _normalize_body(advice_type, parsed.get(advice_type))
@@ -316,6 +405,20 @@ def generate_for_intel(
             row = advice_repo.get(draft["id"])
             if row is not None:
                 created.append(_row_to_draft(row))
+    # B3 分支: 全部候选画像均被判无关 → 整条情报进「已挡」区 (可查、可回转)
+    if not created and len(blocked) == len(profiles) and blocked:
+        _record_suppression(
+            intel_ref,
+            decision="no_relevant_profile",
+            judged_by="ai" if blocked_by_ai else "literal_fallback",
+            candidate_profiles=blocked,
+            reason_summary=(
+                f"{len(blocked)} 个画像经"
+                + ("AI 语义判定" if blocked_by_ai else (fallback_note or "兜底判定"))
+                + " 均判与本情报无关"
+            ),
+            repo=suppress_repo,
+        )
     return created
 
 
@@ -382,16 +485,20 @@ def confirm(
 
 
 def dismiss(
-    advice_id: str, *, repo: AdviceRepository | None = None
+    advice_id: str, *, reason: str | None = None, repo: AdviceRepository | None = None
 ) -> dict[str, Any]:
-    """draft|confirmed → dismissed; 已 dismissed 409."""
+    """draft|confirmed → dismissed; 已 dismissed 409。
+
+    B3.1 (AC-07 入口): 可选人工理由, 留痕 body_json (dismiss_reason='manual');
+    不传理由时行为与旧版一致 (仅转状态)。
+    """
     advice_repo = repo or AdviceRepository()
     row = advice_repo.get(advice_id)
     if row is None:
         raise NotFoundException(f"advice {advice_id} not found")
     if row["status"] == AdviceStatus.dismissed.value:
         raise ConflictException(f"advice {advice_id} is already dismissed")
-    advice_repo.set_status(advice_id, AdviceStatus.dismissed.value)
+    advice_repo.dismiss_manual(advice_id, reason=reason)
     return get_draft(advice_id, repo=advice_repo)
 
 
@@ -441,3 +548,132 @@ def escalate(
     )
     advice_repo.set_case_id(advice_id, case.id)
     return get_draft(advice_id, repo=advice_repo)
+
+
+# ---------------------------------------------------------------------------
+# v0.8.12 B2 — 联动与决策动作
+# ---------------------------------------------------------------------------
+INTEL_REJECTED_REASON = "intel_rejected"
+INTEL_REJECTED_NOTE = "依据情报已被驳回"
+
+
+def dismiss_for_intel(
+    intel_ref: str,
+    *,
+    reason: str = INTEL_REJECTED_REASON,
+    repo: AdviceRepository | None = None,
+) -> int:
+    """FR-P0-08 (E-10): 情报被驳回 → 引用它的非 dismissed 建议全部转 dismissed。
+
+    留痕写 ``body_json`` 的 ``dismiss_reason`` (= ``intel_rejected``), 不新增列;
+    已 dismissed 行不改写其理由链路。幂等: 重复调用返回 0 变更。
+    不支持反向回转 (PRD §6.2: ``confirmed → draft`` 非法)。
+    """
+    advice_repo = repo or AdviceRepository()
+    changed = advice_repo.dismiss_open_by_intel(
+        intel_ref, reason=reason, note=INTEL_REJECTED_NOTE
+    )
+    if changed:
+        logger.info(
+            "情报驳回联动: intel={} → {} 条建议转 dismissed (reason={})",
+            intel_ref, len(changed), reason,
+        )
+    return len(changed)
+
+
+def adopt(
+    advice_id: str,
+    *,
+    repo: AdviceRepository | None = None,
+    case_service: Any | None = None,
+) -> dict[str, Any]:
+    """FR-P1-01 (D1 拍板升 P0): 采纳并立项 = 先 ``confirm`` 再 ``escalate``。
+
+    边界 (PRD §5.4 FR-P1-01 卡):
+      - 「采纳」仍是人做的, 不触碰 N1; 不改 ``escalate`` 既有幂等语义 (只复用);
+      - ``escalate`` 抛错或未回填 ``case_id`` → 建议**保持 confirmed**, 返回
+        ``{"ok": False, "phase": "escalate", "retry": True}`` —— 不吞错、不假成功,
+        消灭 AC-09 反例「已采纳但无 Case 且无提示」;
+      - 重复调用幂等: 已 confirmed 跳过 confirm, escalate 复用既有 Case 不再造第二个;
+      - dismissed 不可采纳 → 409。
+    """
+    advice_repo = repo or AdviceRepository()
+    row = advice_repo.get(advice_id)
+    if row is None:
+        raise NotFoundException(f"advice {advice_id} not found")
+    if row["status"] == AdviceStatus.dismissed.value:
+        raise ConflictException(
+            f"advice {advice_id} is dismissed, cannot be adopted"
+        )
+    if row["status"] == AdviceStatus.draft.value:
+        confirm(advice_id, repo=advice_repo)
+
+    draft: dict[str, Any] | None = None
+    try:
+        draft = escalate(advice_id, repo=advice_repo, case_service=case_service)
+    except Exception as exc:  # 立项失败: 采纳结果保留, 明确可重试 (fail-soft 但不静默)
+        logger.warning("adopt 立项失败 advice={}: {}", advice_id, exc)
+        return _adopt_unconfirmed(advice_id, advice_repo, str(exc))
+    if not draft or not draft.get("case_id"):
+        logger.warning("adopt 立项未回填 case_id advice={}", advice_id)
+        return _adopt_unconfirmed(advice_id, advice_repo, "escalate 未返回 case_id")
+    return {"ok": True, "phase": "done", "retry": False, "error": None, "advice": draft}
+
+
+def _adopt_unconfirmed(
+    advice_id: str, repo: AdviceRepository, error: str
+) -> dict[str, Any]:
+    """adopt 的 escalate 失败返回体: 建议已 confirmed, 提示可重试 (AC-09)。"""
+    return {
+        "ok": False,
+        "phase": "escalate",
+        "retry": True,
+        "error": error[:200],
+        "advice": get_draft(advice_id, repo=repo),
+    }
+
+
+def revert_suppression(
+    suppress_id: int, *, repo: AdviceSuppressRepository | None = None
+) -> dict[str, Any]:
+    """FR-P0-03「我不同意」回转: 阻断记录置 ``reverted=1``, **行不删** (审计链保留)。
+
+    不在此处重跑生成: 回转只是撤销「已挡」标记, 重新出建议是显式动作 —— 由 B3
+    前端「已挡条目」区点击后调既有 ``POST /api/v1/advice/generate``。若在回转内隐式
+    触发 AI, 同一 intel 会因判定不变再落一条新阻断记录, 回转结果反被污染。
+    记录不存在 → 404。
+    """
+    suppress_repo = repo or AdviceSuppressRepository()
+    if suppress_repo.get(suppress_id) is None:
+        raise NotFoundException(f"advice suppression {suppress_id} not found")
+    suppress_repo.mark_reverted(suppress_id)
+    row = suppress_repo.get(suppress_id)
+    logger.info("阻断记录回转: suppression={} (行留存)", suppress_id)
+    return {
+        "reverted": True,
+        "suppression": suppress_row_to_dict(row) if row is not None else None,
+    }
+
+
+def list_suppressions(
+    date_str: str | None = None,
+    *,
+    include_reverted: bool = True,
+    limit: int = 200,
+    repo: AdviceSuppressRepository | None = None,
+) -> dict[str, Any]:
+    """FR-P0-03「已挡条目」区按日查询 (B3 前端消费); 缺省今天 (UTC)。
+
+    ``include_reverted=False`` 只看未回转条目 —— 回转是「我不同意」状态位,
+    审计链保留, 默认仍可见。非法日期格式 → 400 (不静默回退今天, 防前端
+    传错日期却拿到另一天的数据)。
+    """
+    suppress_repo = repo or AdviceSuppressRepository()
+    day = (date_str or "").strip() or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        rows = suppress_repo.list_by_date(
+            day, include_reverted=include_reverted, limit=max(1, min(limit, 500))
+        )
+    except ValueError as exc:
+        raise InvalidParamException(f"date 格式须为 YYYY-MM-DD: {date_str}") from exc
+    return {"date": day, "items": [suppress_row_to_dict(r) for r in rows]}

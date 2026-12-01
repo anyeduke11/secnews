@@ -2,11 +2,11 @@
 
 > **就近作用域**:此文件仅承载 `backend/api/` 子树进入时即时需要的约束。
 > 跨项目路由、设计技能选择、根级命令、Feature Gates 总览见根 `AGENTS.md`。
-> 架构数字(`92 routers`)由 `scripts/generate_meta.py` AST 反推维护,不要手改。
+> 架构数字(`94 routers`)由 `scripts/generate_meta.py` AST 反推维护,不要手改。
 
 ## 子树身份
 
-FastAPI 路由层(92 routers,`include_router` 注册入口),**唯一对外 HTTP 入口**。
+FastAPI 路由层(94 routers,`include_router` 注册入口),**唯一对外 HTTP 入口**。
 位于 `services/` 之上、`main.py` 之下,通过 `register_routers(app)` 一次性挂载。
 所有 `__init__.py` 内的 import 必须 lazy,否则会触发循环。
 
@@ -24,7 +24,7 @@ FastAPI 路由层(92 routers,`include_router` 注册入口),**唯一对外 HTTP 
   ```bash
   python -m pytest backend/tests/ --tb=short -q -k "test_<feature>_api"    # 单路由回归
   python -m pytest backend/tests/ --tb=short -q                             # 全量回归
-   python scripts/generate_meta.py --check                                    # CI 校验 92 routers 计数
+   python scripts/generate_meta.py --check                                    # CI 校验 94 routers 计数
   ```
 - **本地起服务**: 根 AGENTS.md 已列 `python run.py` / `uvicorn backend.main:app`。
   修改后访问 `http://127.0.0.1:8000/docs` 看 Swagger 是否列出新路由。
@@ -50,8 +50,22 @@ FastAPI 路由层(92 routers,`include_router` 注册入口),**唯一对外 HTTP 
    守卫后才 `app.include_router(xxx.router)`;否则关闭后仍 200,违反设计意图。
 6. **Pydantic model 就近**: 路由专属的 `BaseModel` 必须定义在该路由文件顶部,
    不要放 `backend/types/` 全局目录(已废用)。
-7. **`core/` 71 个 core router 白名单**: 任何新 router 不允许与
+7. **`core/` 73 个 core router 白名单**: 任何新 router 不允许与
    `backend/core/routers.py` 内已声明路径前缀重叠,否则启动时断言失败。
+8. **路由可达性断言必须走 `app.openapi()["paths"]`** — 新增路由若只在裸
+   `FastAPI()` 上 `include_router` 测试,只能证明 handler 口径正确,**不能证明**
+   生产装配可达 (漏改 `register_routers` / `_registry_extensions` /
+   `core/routers.py` 白名单时 6 例仍全绿而线上 404)。补一条 `backend.main.app`
+   断言即可闭合:
+   ```python
+   from backend.main import app
+   paths = app.openapi()["paths"]
+   assert "/api/v1/<feature>" in paths, "<feature> 未进入生产 app 装配"
+   ```
+   **严禁**用 `{r.path for r in app.routes}` 取路径 — 本版本 `include_router` 生成
+   `_IncludedRouter` 节点 (实测 90 个, 无 `.path` 属性), 该写法**假阴性**
+   (实测 97 routes 仅得 8 个 distinct path), 会把「已注册」误判为「未注册」。
+   参考 `backend/tests/test_workbench_kpi_api.py::TestRealAppRegistration`。
 
 ## 命名约定互斥速查
 

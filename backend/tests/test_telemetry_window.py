@@ -76,18 +76,25 @@ def _counts(conn) -> dict[str, int]:
 # ---------------------------------------------------------------------------
 # 台账加载
 # ---------------------------------------------------------------------------
-def test_load_telemetry_specs_returns_three_tables():
-    """retention.json 打了 telemetry_window 标签的表应恰好是遥测三件套。"""
+def test_load_telemetry_specs_returns_telemetry_tables():
+    """retention.json 打了 telemetry_window 标签的表应恰好是遥测滚动清理集。
+
+    v0.8.11 B3 起集合含 nav_events (导航埋点, 90 天) — 台账是唯一事实源,
+    新增 telemetry_window 表须同步本断言 (不可静默漂移)。
+    """
     specs = ms.load_telemetry_specs()
     names = {s["table"] for s in specs}
-    assert names == {"quality_check_logs", "crawler_runs", "raw_items"}
+    assert names == {"quality_check_logs", "crawler_runs", "raw_items", "nav_events"}
     # 窗口语义: truncate 两件 7d (SPEC §18.2); qcl 三档模型 21d = 3档×7
     # (DEV-0322 — weekly 每次恰滚出最旧一档; 档宽/档数变更须同步 retention.json)
+    # nav_events 90d (v0.8.11 §7, 前端重采即恢复)
     by_name = {s["table"]: s["retention_days"] for s in specs}
     assert by_name["crawler_runs"] == 7 and by_name["raw_items"] == 7
     assert by_name["quality_check_logs"] == 21, (
         "DEV-0322: qcl 保留窗口 = 3 档 × 档宽 7 = 21 天"
     )
+    assert by_name["nav_events"] == 90, "B3: nav_events 90 天滚动清理"
+
 
 
 # ---------------------------------------------------------------------------

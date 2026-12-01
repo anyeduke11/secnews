@@ -1,9 +1,11 @@
 /**
- * NAV4 四菜单壳守卫 (spec: docs/NAV4_IA_REDESIGN_2026-09-12.md + docs/v0.8.5/V0.8.5_PLAN.md 修订注③)
+ * NAV 壳守卫 (B4 NAV3 口径, spec: docs/v0.8.11/V0.8.11_PLAN.md §4/§9)
  *
- * 方向锁 (2026-09-13 裁决): SentinelShell 唯一壳改为四菜单 (资讯/知识/行动/设置);
- * /judge → /, /cases → /action, /judge/graph → /knowledge/graph。
- * 任何会话想再换壳/复活平行入口, 此测试先红。
+ * 方向锁演进: 2026-09-13 四菜单 (资讯/知识/行动/设置) → 2026-12-01 owner 裁决 R4
+ * 三菜单 (资讯/工作台/设置)。只合并导航层, 不动路由树:
+ * /knowledge /action /deep /report /tags /search 等旧路径全部保留直达,
+ * /judge → /, /cases → /action, /judge/graph → /knowledge/graph 重定向不变。
+ * 任何会话想再换壳/复活平行入口/恢复四 tab, 此测试先红。
  */
 
 import { describe, it, expect } from "vitest";
@@ -43,11 +45,10 @@ function routeLine(path: string): string | undefined {
   return ROUTES_TSX.split("\n").find(l => l.includes(`path="${path}"`));
 }
 
-describe("NAV4 §5: 四菜单 SentinelShell", () => {
+describe("NAV3 §4 (B4): 三菜单 SentinelShell", () => {
   const menus: Array<[string, string, RegExp]> = [
     ["/", "data", /SentinelHomePage/],
-    ["/knowledge", "knowledge", /KnowledgePage/],
-    ["/action", "action", /SentinelActionPage/],
+    ["/work", "work", /WorkbenchPage/],
     ["/settings", "settings", /SettingsPage/],
   ];
   for (const [path, _layer, pageRe] of menus) {
@@ -58,14 +59,28 @@ describe("NAV4 §5: 四菜单 SentinelShell", () => {
     });
   }
 
-  it("SentinelShell 四菜单导航必须指向 / /knowledge /action /settings", () => {
+  it("旧直达路由保留 (R4: 只并导航层, 不动路由树)", () => {
+    for (const [path, pageRe] of [
+      ["/knowledge", /KnowledgePage/],
+      ["/action", /SentinelActionPage/],
+    ] as Array<[string, RegExp]>) {
+      const line = routeLine(path);
+      expect(line).toBeTruthy();
+      if (line) expect(line).toMatch(pageRe);
+    }
+  });
+
+  it("SentinelShell 三菜单导航必须指向 / /work /settings, 且无第四 tab", () => {
     const block = /const LAYER_DEFS[\s\S]*?^\];/m.exec(SHELL_TSX);
     expect(block).toBeTruthy();
     if (block) {
       expect(block[0]).toMatch(/layer: 'data',[^\n]*to: '\/'/);
-      expect(block[0]).toMatch(/layer: 'knowledge',[^\n]*to: '\/knowledge'/);
-      expect(block[0]).toMatch(/layer: 'action',[^\n]*to: '\/action'/);
+      expect(block[0]).toMatch(/layer: 'work',[^\n]*to: '\/work'/);
       expect(block[0]).toMatch(/layer: 'settings',[^\n]*to: '\/settings'/);
+      expect(block[0]).toMatch(/layer: 'work',[\s\S]*layer: 'settings'/);
+      // 四菜单时代映射必须从 LAYER_DEFS 消失
+      expect(block[0]).not.toMatch(/layer: 'knowledge',/);
+      expect(block[0]).not.toMatch(/layer: 'action',/);
       // 旧三层映射必须消失
       expect(block[0]).not.toMatch(/to: '\/judge'/);
     }
@@ -120,11 +135,13 @@ describe("NAV4 §5: 旧路径重定向 (透传 query)", () => {
   });
 });
 
-describe("NAV4 §5: 页面壳高亮归属", () => {
+describe("NAV3 §4 (B4): 页面壳高亮归属", () => {
   const expectLayer: Array<[string, string]> = [
     ["src/components/sentinel/SentinelHomePage.tsx", 'layer="data"'],
-    ["src/components/sentinel/SentinelActionPage.tsx", 'layer="action"'],
-    ["src/components/v1/CaseDetailPage.tsx", 'layer="action"'],
+    ["src/components/sentinel/SentinelActionPage.tsx", 'layer="work"'],
+    ["src/components/sentinel/WorkbenchPage.tsx", 'layer="work"'],
+    ["src/components/sentinel/SentinelGraphPage.tsx", 'layer="work"'],
+    ["src/components/v1/CaseDetailPage.tsx", 'layer="work"'],
   ];
   for (const [file, layer] of expectLayer) {
     it(`${file} 必须使用 ${layer}`, () => {
@@ -304,22 +321,19 @@ describe("NAV4 §5: menuOf 全分支归属守卫 (21 个未测分支)", () => {
     expect(SHELL_TSX).not.toMatch(/startsWith\(['"]\/codegarden['"]\)/);
   });
 
-  it("data 分支覆盖 / /judge /cases /history /quality", () => {
-    // line 161: / /judge /cases → data
+  it("data 分支覆盖 / /judge /history /quality; /cases 改归 work (redirect → /action)", () => {
     expect(SHELL_TSX).toMatch(/pathname\s*===\s*['"]\/['"]/);
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/judge['"]\)/);
-    expect(SHELL_TSX).toMatch(/startsWith\(['"]\/cases['"]\)/);
-    // line 168: /quality /history → data
+    // NAV3: /cases → work (行动队列深链域)
+    expect(SHELL_TSX).toMatch(/startsWith\(['"]\/cases['"]\)\)\s*return\s*'work'/);
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/quality['"]\)/);
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/history['"]\)/);
   });
 
-  it("secnews 子视图 4 归属: feed/pipeline/analytics→data, knowledge→knowledge, analyze→action, observability→settings", () => {
-    // 4 个子字符串必须存在 (顺序不强制, 文本层断言)
-    expect(SHELL_TSX).toMatch(/feed['"]\s*\|\|\s*sub\s*===\s*['"]pipeline['"]\s*\|\|\s*sub\s*===\s*['"]analytics['"]/);
-    expect(SHELL_TSX).toMatch(/sub\s*===\s*['"]knowledge['"]/);
-    expect(SHELL_TSX).toMatch(/sub\s*===\s*['"]analyze['"]/);
+  it("secnews 子视图归属 (NAV3): knowledge/analyze→work, observability→settings, 其余→data", () => {
+    expect(SHELL_TSX).toMatch(/sub\s*===\s*['"]knowledge['"]\s*\|\|\s*sub\s*===\s*['"]analyze['"]/);
     expect(SHELL_TSX).toMatch(/sub\s*===\s*['"]observability['"]/);
+    expect(SHELL_TSX).toMatch(/return\s+'data'/);
   });
 
   it("/oauth-callback 等未命中路径 → menuOf 返回 null (兜底分支)", () => {
@@ -359,16 +373,28 @@ describe("Phase 2 编辑部形态: masthead + bandnav + pressbar (DEV-0181)", ()
     expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.pipeline\b/);
   });
 
-  it("BANDNAV_DEFS 覆盖四菜单, gate chip 与路由 features.* 条件同源", () => {
-    expect(SHELL_TSX).toMatch(/const BANDNAV_DEFS: Record<SentinelLayer, BandItem\[\]>/);
-    for (const key of ["data", "knowledge", "action", "settings"]) {
-      const block = new RegExp(`${key}: \\[[\\s\\S]*?\\],`).exec(SHELL_TSX);
+  it("BANDNAV_DEFS 覆盖三菜单, gate chip 与路由 features.* 条件同源", () => {
+    expect(SHELL_TSX).toMatch(/const BANDNAV_DEFS: Record<PrimaryLayer, BandItem\[\]>/);
+    for (const key of ["data", "work", "settings"]) {
+      const block = new RegExp(`\\n  ${key}: \\[[\\s\\S]*?\\],`).exec(SHELL_TSX);
       expect(block, `BANDNAV_DEFS.${key} 缺失`).toBeTruthy();
     }
+    // 四菜单残留 key 必须清空
+    expect(SHELL_TSX).not.toMatch(/\n  knowledge: \[/);
+    expect(SHELL_TSX).not.toMatch(/\n  action: \[/);
+    expect(SHELL_TSX).not.toMatch(/\n  judge: \[/);
     expect(SHELL_TSX).toMatch(/gate: 'secnews'/);
     // 2026-11-19: codegarden / sync 域已删除, 其 gate chip 不再存在
     expect(SHELL_TSX).not.toMatch(/gate: 'codegarden'/);
     expect(SHELL_TSX).not.toMatch(/gate: 'sync'/);
+  });
+
+  it("NAV3 bandnav chip 总数 ≤ 10 (spec §4 收编清单)", () => {
+    const block = /const BANDNAV_DEFS[\s\S]*?^\};/m.exec(SHELL_TSX);
+    expect(block).toBeTruthy();
+    const chips = [...(block?.[0] ?? '').matchAll(/\{ label:/g)];
+    expect(chips.length).toBeLessThanOrEqual(10);
+    expect(chips.length).toBeGreaterThanOrEqual(8);
   });
 
   it("bandnav current 判定走 chipIsCurrent 前缀匹配; 归属复用 menuOf (工具页自动高亮)", () => {
@@ -400,11 +426,19 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/reader['"]\)/);
   });
 
-  it("bandnav chips 指向新视图 (前厅/编目室/通稿审核/质量校对)", () => {
+  it("NAV3 收编 (spec §4): khub/library/events 退出 bandnav, 直达路由保留且经 /work 落地页可达", () => {
+    // chip 层收编: 三个旧 chip 不再出现在 BANDNAV_DEFS
     for (const chip of ["/knowledge/khub", "/knowledge/library", "/action/events"]) {
-      expect(SHELL_TSX).toContain(`to: '${chip}'`);
+      expect(SHELL_TSX).not.toContain(`to: '${chip}'`);
     }
-    expect(SHELL_TSX).toMatch(/label: '质量校对', to: '\/quality'/);
+    // 路由层不动: khub 页仍在, events 子路由仍在
+    expect(ROUTES_TSX).toMatch(/path="\/knowledge\/khub"/);
+    expect(ROUTES_TSX).toMatch(/path="\/action\/events"/);
+    // /work 能力卡承接: 通稿审核 / 质量校对 / 发行统计 经落地页导航卡进入
+    const work = readFileSync(join(ROOT, "src/components/sentinel/WorkbenchPage.tsx"), "utf-8");
+    for (const to of ["/action/events", "/quality", "/secnews/analytics"]) {
+      expect(work).toContain(`to: '${to}'`);
+    }
   });
 
   it("5 个视图组件文件存在且带 colocated test", () => {
@@ -451,6 +485,67 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
     for (const key of ["khub", "library", "events", "reader", "quality"]) {
       expect(ledger).toContain(key);
     }
+  });
+});
+
+describe("NAV3 §4/§7 (B4): /action 子路由拆分 + 埋点接线 + R3 前端侧对应项", () => {
+  it("/action 拆 3 子路由: index 队列 / overview / console 均在 /action 父路由下挂载", () => {
+    const line = routeLine("/action");
+    expect(line).toBeTruthy();
+    expect(line).toMatch(/SentinelActionPage/);
+    // 父路由闭合标签内必须有子路由声明 (layout + Outlet 模式)
+    const actionBlock = /path="\/action"[\s\S]*?<\/Route>/.exec(ROUTES_TSX);
+    expect(actionBlock, "/action 未以嵌套路由声明").toBeTruthy();
+    expect(actionBlock?.[0]).toMatch(/<Route\s+index\s+element=/);
+    expect(actionBlock?.[0]).toMatch(/path="overview"/);
+    expect(actionBlock?.[0]).toMatch(/path="console"/);
+    const view = (f: string) => readFileSync(join(ROOT, "src/components/sentinel/action", f), "utf-8");
+    expect(view("ActionQueueView.tsx")).toMatch(/JudgingQueuePanel|ApprovalInbox/);
+    expect(view("ActionOverviewView.tsx")).toMatch(/ExecOverviewPanel|WorkflowOverviewPanel/);
+    expect(view("ActionConsoleView.tsx")).toMatch(/ActionCommandConsole|ReviewStackPanel/);
+  });
+
+  it("SentinelActionPage 变布局壳: 自带 Outlet, 原 11 块内容迁出", () => {
+    const layout = readFileSync(join(ROOT, "src/components/sentinel/SentinelActionPage.tsx"), "utf-8");
+    expect(layout).toMatch(/<Outlet\s*\/>/);
+    expect(layout).not.toMatch(/ReviewStackPanel/);
+    expect(layout).not.toMatch(/ApprovalInbox/);
+  });
+
+  it("埋点接线 (spec §7): 壳层 page_view, masthead tab/chip 点击走 trackNav", () => {
+    const appShell = readFileSync(join(ROOT, "src/shell/AppShell.tsx"), "utf-8");
+    const menuNav = readFileSync(join(ROOT, "src/shell/MenuNav.tsx"), "utf-8");
+    expect(appShell).toMatch(/trackNav\('page_view'/);
+    expect(menuNav).toMatch(/trackNav\('tab_click'/);
+    expect(menuNav).toMatch(/trackNav\('chip_click'/);
+    // masthead aria-label 改「主导航」, 四菜单字样在壳源码清零
+    expect(menuNav).toMatch(/aria-label="主导航"/);
+    expect(SHELL_TSX).not.toMatch(/四菜单导航/);
+  });
+
+  it("首屏推手轨 (spec §4): AdviceDigestCard / AiPulseCard 挂首页 rail 且点击接 trackNav", () => {
+    const home = readFileSync(join(ROOT, "src/components/sentinel/SentinelHomePage.tsx"), "utf-8");
+    expect(home).toMatch(/<AiPushTrack\s*\/>/);
+    const digest = readFileSync(join(ROOT, "src/components/sentinel/ai-push/AdviceDigestCard.tsx"), "utf-8");
+    const pulse = readFileSync(join(ROOT, "src/components/sentinel/ai-push/AiPulseCard.tsx"), "utf-8");
+    expect(digest).toMatch(/trackNav\('card_click'/);
+    expect(pulse).toMatch(/trackNav\('card_click'/);
+    // IntelQueuePanel 链路徽标 (采集→知识→建议)
+    const intel = readFileSync(join(ROOT, "src/components/v1/panels/IntelQueuePanel.tsx"), "utf-8");
+    expect(intel).toMatch(/intel-chain-badge/);
+  });
+
+  it("R3 前端侧对应项: trackNav 只打 /api/v1/nav/events 白名单端点, 无其它写端点", () => {
+    const track = readFileSync(join(ROOT, "src/lib/navTrack.ts"), "utf-8");
+    expect(track).toContain("/api/v1/nav/events");
+    // navTrack 内不得出现其它 API 路径 (埋点是唯一写出口)
+    const apiPaths = [...track.matchAll(/['"]\/api\/[^'"]+/g)].map(m => m[0].slice(1));
+    expect([...new Set(apiPaths)]).toEqual(["/api/v1/nav/events"]);
+  });
+
+  it("normalizeLayer: knowledge/action/judge 兼容别名归一主层 (B4 迁移期护栏)", () => {
+    const menuSrc = readFileSync(join(ROOT, "src/shell/menuOf.ts"), "utf-8");
+    expect(menuSrc).toMatch(/export function normalizeLayer/);
   });
 });
 

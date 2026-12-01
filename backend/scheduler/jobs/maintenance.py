@@ -80,38 +80,225 @@ async def intel_domain_backfill_job() -> None:
         _logger.error(f"intel_domain_backfill crashed: {e}")
 
 
-async def intel_extraction_job() -> None:
-    """v0.8.10 P2: 资讯 → 情报草案提取 (每 1h, 10 条/批, 单条 ≤90s)。
+_INTEL_AUTO_CONFIRM_DEFAULT = 0.6
 
-    仅消费近 2h 内属于四域且尚无情报草案的资讯; ``agent_engine`` gate 关闭时
-    直接返回 (人工创建路径不受影响)。引擎不可用时 service 返回 None,
-    本 job 不报错、不造伪成功 — 下一轮再试。
+
+def _intel_auto_confirm_conf() -> float:
+    """AI 自动确认情报的 confidence 门槛 (env 覆盖, 默认 0.6)。
+
+    v0.8.12 AI 原生自动推进: 拆除「人工确认情报」节点 —— 草案 confidence 达到
+    门槛即自动 confirmed, 供下游 advice tick 消费。低于门槛保留 draft 等人工复核,
+    不造伪成功。``HOTSPOT_INTEL_AUTO_CONFIRM_CONF`` 可覆盖。
     """
-    from backend.extensions import is_extension_enabled
+    raw = os.environ.get("HOTSPOT_INTEL_AUTO_CONFIRM_CONF")
+    try:
+        return max(0.0, min(1.0, float(raw))) if raw is not None else _INTEL_AUTO_CONFIRM_DEFAULT
+    except (TypeError, ValueError):
+        return _INTEL_AUTO_CONFIRM_DEFAULT
 
-    if not is_extension_enabled("agent_engine"):
-        return
+
+async def intel_extraction_job() -> None:
+    """资讯 → 情报草案提取 (每 1h, 10 条/批, 单条 ≤90s) — 推手链路第一段。
+
+    仅消费近 2h 内属于四域且尚无情报草案的资讯。B2 / DEV-0446 起**不再因
+    ``agent_engine`` gate 关闭而早退** (旧行为 gate 关即整条提取停摆): gate 关 /
+    引擎不可用时, ``create_draft_from_hotspot`` 走 ai_hub 可见降级路径 (R2, 引擎
+    优先语义保留于服务层)。单条失败仅记日志不中断整批, 不造伪成功 — 下一轮再试。
+
+    v0.8.12: 草案 confidence ≥ 门槛即 **自动 confirmed** (AI 自主决策, 无人工),
+    打通「情报确认」这一人工节点, 让下游 advice tick 无需人工确认即可消费。
+    """
     try:
         from backend.services import intel_service
 
+        auto_conf = _intel_auto_confirm_conf()
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
         candidates = await asyncio.to_thread(
             intel_service.list_hotspot_candidates, since_iso=cutoff, limit=10
         )
-        created = 0
+        created = confirmed = 0
         for hotspot in candidates:
-            item = await asyncio.to_thread(
-                intel_service.create_draft_from_hotspot,
-                hotspot,
-                poll_interval=1.0,
-                max_polls=90,
-            )
-            if item is not None:
-                created += 1
+            try:
+                item = await asyncio.to_thread(
+                    intel_service.create_draft_from_hotspot,
+                    hotspot,
+                    poll_interval=1.0,
+                    max_polls=90,
+                )
+            except Exception as e:  # 单条失败不中断整批 (fail-soft)
+                _logger.warning("intel_extraction: 建草案失败 %s: %s", hotspot.get("id"), e)
+                continue
+            if item is None:
+                continue
+            created += 1
+            try:
+                conf = float(item.get("confidence") or 0.0)
+            except (TypeError, ValueError):
+                conf = 0.0
+            if conf >= auto_conf:
+                try:
+                    await asyncio.to_thread(intel_service.confirm, item["id"])
+                    confirmed += 1
+                except Exception as e:  # 确认失败不阻断整批, 留 draft 待人工/下轮
+                    _logger.warning("intel_extraction: 自动确认失败 %s: %s", item.get("id"), e)
         if candidates:
-            _logger.info(f"intel_extraction: {created}/{len(candidates)} drafts created")
+            _logger.info(
+                f"intel_extraction: {created}/{len(candidates)} drafts created, "
+                f"{confirmed} auto-confirmed (门槛 {auto_conf})"
+            )
     except Exception as e:
         _logger.error(f"intel_extraction crashed: {e}")
+
+
+# ── advice_auto_tick (B2 / spec §3, 每 30min) ──────────────────────────────
+# 推手链路「情报→建议」自动段。core 域无条件跑 (同 DEV-0439/0440 workflow 先例)。
+_ADVICE_TICK_WINDOW_HOURS = 24   # 只看近 N 小时有活动 (含确认) 的已确认情报
+_ADVICE_TICK_TOP = 10            # interest 加权后每轮最多处理条数
+_ADVICE_TICK_FAIL_LIMIT = 3      # 连续失败达此数 → 本 tick 熔断
+_ADVICE_TICK_FAIL_KEY = "advice_auto_tick_fail_count"  # settings KV 计数键
+
+
+def _recent_confirmed_intel(hours: int, limit: int = 200) -> list[dict]:
+    """取近 ``hours`` 小时有更新 (含确认) 的已确认情报原始列表 (未排序)。
+
+    复用 intel_service.list_items (已按最近活动倒序); 以 ``updated_at`` 作为活跃
+    时间锚 —— 刚被确认的老情报也会进入本轮候选。
+    """
+    from backend.services import intel_service
+
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+    data = intel_service.list_items(status="confirmed", limit=limit)
+    picked: list[dict] = []
+    for item in data.get("items", []):
+        ts = item.get("updated_at") or item.get("created_at") or ""
+        if str(ts) >= cutoff:
+            picked.append(item)
+    return picked
+
+
+def _rank_by_interest(items: list[dict]) -> list[dict]:
+    """interest_engine 加权排序 (域 boost × 情报基础相关度), 取 top≤10。
+
+    兴趣引擎不可用 / 无 boost 时按上游「最近优先」原序截断 (不阻断本轮)。
+    """
+    if not items:
+        return []
+    try:
+        from backend.services.interest_engine_service import InterestEngineService
+
+        boost_map = InterestEngineService().get_boost_map() or {}
+    except Exception as e:  # 兴趣引擎不可用 → 降级原序
+        _logger.warning("advice_auto_tick: 兴趣加权不可用 (%s), 按默认序处理", e)
+        return items[:_ADVICE_TICK_TOP]
+    if not boost_map:
+        return items[:_ADVICE_TICK_TOP]
+
+    def _weight(it: dict) -> float:
+        base = max(
+            float(it.get("confidence") or 0.0),
+            float(it.get("match_score") or 0.0),
+        )
+        boost = float(boost_map.get(it.get("intel_domain") or "", 1.0))
+        return base * boost
+
+    return sorted(items, key=_weight, reverse=True)[:_ADVICE_TICK_TOP]
+
+
+def _run_advice_tick() -> dict:
+    """同步执行一轮 advice 生成 (在 asyncio.to_thread 内跑)。
+
+    候选 → 逐条 ``generate_for_intel`` (服务层 find_active_anchor 内部去重)
+    → 连续失败计数 (settings KV) 达阈值即本 tick 熔断; 任一条成功清零计数。
+
+    v0.8.12 AI 原生自动推进: LLM 通道优先用 pi 适配层 (不可用则交回默认 ai_hub),
+    并按 AI 语义相关性选画像 (替代对新闻型情报不可达的字面匹配)。生成结果仍保持
+    **draft** 供人工事后审核 (owner 裁决: 行动层建议不自动确认)。
+    """
+    from backend.repository.settings_repo import SettingsRepository
+    from backend.services import advice_service
+
+    # LLM 通道: pi 可用则用 pi, 否则退回 generate_for_intel 默认 ai_hub 路径
+    caller = None
+    try:
+        from backend.services import llm_pi_service
+
+        if llm_pi_service.available():
+            caller = llm_pi_service.call
+    except Exception as e:  # pi 适配层不可用不阻断 (退回 ai_hub)
+        _logger.debug("advice_auto_tick: pi 通道不可用 (%s), 退回默认 ai_hub", e)
+
+    settings = SettingsRepository()
+    fail_count = int(settings.get(_ADVICE_TICK_FAIL_KEY, 0) or 0)
+    if fail_count >= _ADVICE_TICK_FAIL_LIMIT:
+        _logger.error(
+            "advice_auto_tick 熔断开启 (连续 %s 次失败 ≥%s), 本轮跳过并等待成功清零",
+            fail_count, _ADVICE_TICK_FAIL_LIMIT,
+        )
+        return {"skipped": "circuit_open", "generated": 0, "fail_count": fail_count}
+
+    ranked = _rank_by_interest(_recent_confirmed_intel(_ADVICE_TICK_WINDOW_HOURS))
+    generated = attempted = 0
+    for item in ranked:
+        intel_ref = item.get("id")
+        if not intel_ref:
+            continue
+        attempted += 1
+        # AI 语义相关性选画像 (一次 LLM 覆盖全部 active 画像); 不可用则交回确定性匹配
+        relevance_caller = None
+        if caller is not None:
+            try:
+                from backend.services import workbench_pilot_service
+
+                selected = workbench_pilot_service.ai_relevant_profile_ids(item, caller)
+                relevance_caller = lambda p, _i, _s=selected: p.id in _s  # noqa: E731
+            except Exception as e:  # 判定失败退回确定性匹配
+                _logger.warning("advice_auto_tick: AI 相关性判定失败 intel=%s: %s", intel_ref, e)
+        try:
+            drafts = advice_service.generate_for_intel(
+                intel_ref, ai_caller=caller, relevance_caller=relevance_caller
+            )
+        except Exception as e:  # 异常并入失败计数 (下方 None 分支统一处理)
+            _logger.warning("advice_auto_tick: generate_for_intel 异常 intel=%s: %s", intel_ref, e)
+            drafts = None
+        # None = AI 不可用 / 生成失败; [] = 成功但无匹配或已去重 (幂等跳过)
+        if drafts is None:
+            fail_count += 1
+            settings.set(_ADVICE_TICK_FAIL_KEY, fail_count)
+            _logger.warning(
+                "advice_auto_tick: 生成失败 intel=%s (连续第 %s 次)",
+                intel_ref, fail_count,
+            )
+            if fail_count >= _ADVICE_TICK_FAIL_LIMIT:
+                _logger.error("advice_auto_tick 熔断: 连续 %s 次失败, 本轮停止", fail_count)
+                break
+            continue
+        # 成功 → 连续失败计数清零
+        fail_count = 0
+        settings.set(_ADVICE_TICK_FAIL_KEY, 0)
+        generated += len(drafts)
+    return {
+        "candidates": len(ranked), "attempted": attempted,
+        "generated": generated, "fail_count": fail_count,
+    }
+
+
+async def advice_auto_tick_job() -> None:
+    """每 30min (B2 / spec §3): 近 24h 已确认情报 → advice 草案 (推手链路第二段)。
+
+    interest_engine 加权取 top≤10, 去重由 ``advice_service.generate_for_intel``
+    内部 find_active_anchor 保证 (同 intel+profile+type 不重复产), 连续 3 次失败
+    本 tick 熔断并 error log (计数存 settings KV, 成功清零)。无候选即静默成功。
+    """
+    try:
+        result = await asyncio.to_thread(_run_advice_tick)
+        if result.get("skipped") == "circuit_open":
+            return
+        _logger.info(
+            "advice_auto_tick done: candidates=%s attempted=%s generated=%s",
+            result.get("candidates"), result.get("attempted"), result.get("generated"),
+        )
+    except Exception as e:
+        _logger.error("advice_auto_tick job failed: %s", e)
 
 
 async def source_reputation_rebuild_job() -> None:

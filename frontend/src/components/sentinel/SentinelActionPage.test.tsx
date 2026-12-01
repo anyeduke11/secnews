@@ -1,20 +1,24 @@
 /**
- * SentinelActionPage — 行动层「今日行动」测试
+ * SentinelActionPage — 行动域布局壳 + 三子路由测试 (B4 NAV3 拆分)
  *
  * 测试意图:
- *  - 双栏契约 (复习 / 判读待办) 必须来自真实接口, 不接受示意稿
- *  - **写操作是本屏核心**: 推进判读待办 → PUT .../status 且必须两步链
+ *  - /action 拆为 queue(判读/案件/建议/审批) · console(指挥台/副驾/复习栈) · overview(执行总览),
+ *    壳层只保留 SentinelShell(layer=work) + 今日收录取数 + <Outlet />。
+ *  - **写操作是本域核心**: 推进判读待办 → PUT .../status 且必须两步链
  *    (pending→in_progress→completed); 复习评分 → POST /api/reviews/{type}/{id}/grade。
  *    全部断言乐观更新 + 失败回滚。
- *  - planning_actions / reviews 空数据 → 如实渲染空态, 不造假数据
+ *  - planning_actions / reviews 空数据 → 各视图如实渲染空态, 不造假数据
  *  - 全程 mock fetch, 不发真实网络请求、不写库
- *  - R-13: 待办清单 (/api/todos) 已退役, 本屏不再有该数据源与写操作
+ *  - R-13: 待办清单 (/api/todos) 已退役, 本域不再有该数据源与写操作
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 import { SentinelActionPage } from './SentinelActionPage';
+import { ActionQueueView } from './action/ActionQueueView';
+import { ActionConsoleView } from './action/ActionConsoleView';
+import { ActionOverviewView } from './action/ActionOverviewView';
 
 const DAY = (offsetDays: number, base = new Date()) =>
   new Date(base.getTime() + offsetDays * 86400000).toISOString();
@@ -123,9 +127,26 @@ function makeFetch(opts: {
   return { fn, calls };
 }
 
-const render_ = () => render(<MemoryRouter><SentinelActionPage /></MemoryRouter>);
+/** 按 B4 路由树挂载: /action 布局壳 + index/console/overview 三子视图 */
+function renderAt(path: '/action' | '/action/console' | '/action/overview') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/action" element={<SentinelActionPage />}>
+          <Route index element={<ActionQueueView />} />
+          <Route path="console" element={<ActionConsoleView />} />
+          <Route path="overview" element={<ActionOverviewView />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
 
-describe('SentinelActionPage — 行动层今日行动', () => {
+const renderQueue = () => renderAt('/action');
+const renderConsole = () => renderAt('/action/console');
+const renderOverview = () => renderAt('/action/overview');
+
+describe('SentinelActionPage 布局壳 (/action index → 行动队列)', () => {
   let api: ReturnType<typeof makeFetch>;
 
   beforeEach(() => {
@@ -139,26 +160,26 @@ describe('SentinelActionPage — 行动层今日行动', () => {
     vi.restoreAllMocks();
   });
 
-  it('渲染双栏骨架 + ACTION FLOOR kicker + 壳层导航 (layer=action)', async () => {
-    const { container } = render_();
+  it('渲染判读队列骨架 + ACTION FLOOR kicker + 壳层导航 (layer=work 高亮工作台)', async () => {
+    const { container } = renderQueue();
     await waitFor(() => expect(screen.getByText('判读待办')).toBeInTheDocument());
 
     expect(screen.getByText('ACTION FLOOR')).toBeInTheDocument();
-    for (const h of ['ac-h-review', 'ac-h-out']) {
-      expect(container.querySelector(`#${h}`)).toBeInTheDocument();
-    }
-    expect(container.querySelector('.ac-grid')).toBeInTheDocument();
+    expect(container.querySelector('#ac-h-out')).toBeInTheDocument();
+    // B4 拆分: 复习栈不在队列路由, 只在 /action/console
+    expect(container.querySelector('#ac-h-review')).toBeNull();
+    expect(container.querySelector('.ac-panel')).toBeInTheDocument();
     // R-13: 待办清单已退役 → 不再有 todos 面板与七日强度点阵
     expect(container.querySelector('#ac-h-todo')).toBeNull();
     expect(container.querySelector('.ac-days')).toBeNull();
-    expect(screen.getByText('复习栈')).toBeInTheDocument();
+    expect(screen.queryByText('复习栈')).toBeNull();
     screen.getByText('判读待办');
-    // 壳: 行动菜单 active (Phase 2 编辑部导航 .nv, active = accent 下划线)
-    expect(container.querySelector('.nv.active')).toHaveTextContent('行动');
+    // 壳: NAV3 三菜单, 行动域归工作台 (R4 只并导航层)
+    expect(container.querySelector('.nv.active')).toHaveTextContent('工作台');
   });
 
-  it('真实数据驱动: 判读队列/复习卡片与今日收录均来自接口', async () => {
-    const { container } = render_();
+  it('真实数据驱动: 判读队列与今日收录均来自接口', async () => {
+    renderQueue();
     await waitFor(() => expect(screen.getByText('2 PENDING')).toBeInTheDocument());
 
     // planning_actions 顶层数组直接消费
@@ -167,11 +188,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
     expect(screen.getByText('P8')).toBeInTheDocument();
     expect(screen.getByText('kl:raw → kl:refine')).toBeInTheDocument();
 
-    // 复习卡: 接口只有 entity_id, 如实渲染实体标识
-    expect(screen.getByText('concept-gamma')).toBeInTheDocument();
-    expect(container.querySelectorAll('.ac-card')).toHaveLength(2);
-
-    // 今日收录来自 /api/secnews/stats
+    // 今日收录来自 /api/secnews/stats (布局壳取数喂心跳条)
     expect(screen.getByText('18 篇')).toBeInTheDocument();
 
     // R-13: 退役的待办域不再发起请求
@@ -179,7 +196,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
   });
 
   it('完成判读待办走服务端状态机两步链 pending→in_progress→completed', async () => {
-    render_();
+    renderQueue();
     await waitFor(() => expect(screen.getByText('精读入库: PDF 解析库内存越界')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('checkbox', { name: /^完成：精读入库/ }));
@@ -200,7 +217,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
         return hits === 2; // 第一步成功, 第二步失败
       },
     }).fn);
-    render_();
+    renderQueue();
     await waitFor(() => expect(screen.getByText('精读入库: PDF 解析库内存越界')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('checkbox', { name: /^完成：精读入库/ }));
@@ -209,7 +226,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
   });
 
   it('暂缓判读待办同样两步链到 dismissed', async () => {
-    render_();
+    renderQueue();
     await waitFor(() => expect(screen.getByText('产出输出: 本周边防简报')).toBeInTheDocument());
 
     // 队列每行都有「暂缓」按钮 → 用该行 <li> 精确定位, 不用全局 name 查询
@@ -223,11 +240,55 @@ describe('SentinelActionPage — 行动层今日行动', () => {
     expect(puts.every(c => c.init?.method === 'PUT')).toBe(true);
   });
 
+  it('判读队列为空 → 如实空态, 不渲染假卡片', async () => {
+    vi.stubGlobal('fetch', makeFetch({ actions: [] }).fn);
+    const { container } = renderQueue();
+    await waitFor(() => expect(screen.getByText('判读队列已清空')).toBeInTheDocument());
+    expect(screen.queryByText(/ATT&CK/)).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.ac-card')).toHaveLength(0);
+  });
+
+  it('判读数据源不可用 → 顶部 amber 提示但页面不崩', async () => {
+    vi.stubGlobal('fetch', makeFetch({
+      fail: url => url.startsWith('/api/kl/planning-actions'),
+    }).fn);
+    renderQueue();
+    await waitFor(() => {
+      const banner = document.querySelector('.ac-banner');
+      expect(banner).not.toBeNull();
+      expect(banner!.textContent).toContain('个数据源本次未返回');
+    });
+    expect(screen.getByText('判读待办')).toBeInTheDocument();
+  });
+
+  it('R1 补挂: 队列路由挂 CaseQueuePanel, 执行总览已迁至 /action/overview', async () => {
+    const { container } = renderQueue();
+    await waitFor(() => expect(screen.getByText('判读待办')).toBeInTheDocument());
+
+    expect(container.querySelector('[data-testid="case-queue-panel"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="exec-overview-panel"]')).toBeNull();
+  });
+});
+
+describe('ActionConsoleView (/action/console 指挥台)', () => {
+  let api: ReturnType<typeof makeFetch>;
+
+  beforeEach(() => {
+    api = makeFetch();
+    vi.stubGlobal('fetch', api.fn);
+    try { localStorage.removeItem('hotspot-theme'); } catch {}
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('复习评分 → POST /api/reviews/{type}/{id}/grade {grade} 并把卡片移出到期队列', async () => {
     const inner = makeFetch();
     const spy = vi.fn((input: RequestInfo | URL, init?: RequestInit) => inner.fn(input, init));
     vi.stubGlobal('fetch', spy);
-    render_();
+    renderConsole();
     // 顶层卡 = 队列第一张 (hotspot / ai_小互AI_...)
     await waitFor(() => expect(screen.getByText('ai_小互AI_1b8d52a1396d')).toBeInTheDocument());
 
@@ -254,29 +315,26 @@ describe('SentinelActionPage — 行动层今日行动', () => {
       .getByRole('button', { name: /记得牢/ })).toBeInTheDocument();
   });
 
-  it('复习与判读队列为空 → 如实空态, 不渲染假卡片', async () => {
+  it('复习队列为空 → 如实空态, 不渲染假卡片', async () => {
     vi.stubGlobal('fetch', makeFetch({
-      actions: [],
       reviews: { version: 'test', count: 0, items: [] },
     }).fn);
-    render_();
+    const { container } = renderConsole();
     await waitFor(() => expect(screen.getByText('今日复习栈已清空')).toBeInTheDocument());
-    expect(screen.getByText('判读队列已清空')).toBeInTheDocument();
-    expect(screen.queryByText(/ATT&CK/)).not.toBeInTheDocument();
-    expect(document.querySelectorAll('.ac-card')).toHaveLength(0);
+    expect(container.querySelectorAll('.ac-card')).toHaveLength(0);
   });
 
-  it('某数据源不可用 → 顶部 amber 提示但页面不崩', async () => {
+  it('复习数据源不可用 → ac-banner 提示但页面不崩', async () => {
     vi.stubGlobal('fetch', makeFetch({
-      fail: url => url.startsWith('/api/secnews/stats'),
+      fail: url => url.startsWith('/api/reviews/due') || url.startsWith('/api/reviews/stats'),
     }).fn);
-    render_();
+    renderConsole();
     await waitFor(() => {
       const banner = document.querySelector('.ac-banner');
       expect(banner).not.toBeNull();
       expect(banner!.textContent).toContain('个数据源本次未返回');
     });
-    expect(screen.getByText('判读待办')).toBeInTheDocument();
+    expect(screen.getByText('复习栈')).toBeInTheDocument();
   });
 
   /* ============ 复习栈能力丰富 (migration 120) ============ */
@@ -295,7 +353,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
 
   it('enrich 命中 → 卡片显示真实标题, entity_id 降为副行, 查看原文外链', async () => {
     vi.stubGlobal('fetch', makeFetch({ reviews: ENRICHED_REVIEWS }).fn);
-    const { container } = render_();
+    const { container } = renderConsole();
     await waitFor(() => expect(screen.getByText('AI 安全周报：供应链攻击抬头')).toBeInTheDocument());
 
     // 主行 = 标题; 副行 = 裸 entity_id; 外链走 safeHref 白名单
@@ -308,7 +366,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
   });
 
   it('评分后出现 "下次 N 天后见" 反馈与 5 秒撤销窗, 撤销触发 POST undo', async () => {
-    render_();
+    renderConsole();
     await waitFor(() => expect(screen.getByText('ai_小互AI_1b8d52a1396d')).toBeInTheDocument());
 
     const topRow = document.querySelector('.ac-card.top') as HTMLElement;
@@ -328,7 +386,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
   });
 
   it('键盘 1/3/5 快捷评分 (面板态, 非输入框聚焦)', async () => {
-    render_();
+    renderConsole();
     await waitFor(() => expect(screen.getByText('ai_小互AI_1b8d52a1396d')).toBeInTheDocument());
 
     fireEvent.keyDown(window, { key: '3' });
@@ -341,7 +399,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
   });
 
   it('输入框内按键不触发快捷评分', async () => {
-    render_();
+    renderConsole();
     await waitFor(() => expect(screen.getByText('ai_小互AI_1b8d52a1396d')).toBeInTheDocument());
 
     // R-13: 页面级「快速捕获」输入框已随待办域退役, 改用复习栈弹层内的搜索框守卫同一意图
@@ -354,7 +412,7 @@ describe('SentinelActionPage — 行动层今日行动', () => {
   });
 
   it('复习栈底部入口 → 打开 ReviewOverlay 三视图弹层 (零新增路由)', async () => {
-    render_();
+    renderConsole();
     await waitFor(() => expect(screen.getByText('ai_小互AI_1b8d52a1396d')).toBeInTheDocument());
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -374,24 +432,30 @@ describe('SentinelActionPage — 行动层今日行动', () => {
     fireEvent.click(screen.getByRole('button', { name: '关闭复习栈' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
-
-  /* ============ R1 补挂 (2026-11-18): v1 Case 队列能力区块 ============ */
-
-  it('行动页挂载 CaseQueuePanel 能力区块, 且排在执行总览之前 (R1 裁决)', async () => {
-    const { container } = render_();
-    await waitFor(() => expect(screen.getByText('判读待办')).toBeInTheDocument());
-
-    const queue = container.querySelector('[data-testid="case-queue-panel"]');
-    const exec = container.querySelector('[data-testid="exec-overview-panel"]');
-    expect(queue).not.toBeNull();
-    expect(exec).not.toBeNull();
-    // 相邻顺序契约: 队列 (含 blocked) 在前, 执行总览 (仅 open/in_progress) 在后
-    const blocks = [...container.querySelectorAll(
-      '[data-testid="case-queue-panel"], [data-testid="exec-overview-panel"]',
-    )];
-    expect(blocks).toHaveLength(2);
-    expect(blocks[0]).toBe(queue);
-    expect(blocks[1]).toBe(exec);
-  });
 });
 
+describe('ActionOverviewView (/action/overview 执行总览)', () => {
+  let api: ReturnType<typeof makeFetch>;
+
+  beforeEach(() => {
+    api = makeFetch();
+    vi.stubGlobal('fetch', api.fn);
+    try { localStorage.removeItem('hotspot-theme'); } catch {}
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('总览路由挂执行总览/工作流面板, 不再挂判读队列 (B4 拆分)', async () => {
+    const { container } = renderOverview();
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="exec-overview-panel"]')).not.toBeNull());
+
+    expect(container.querySelector('[data-testid="case-queue-panel"]')).toBeNull();
+    expect(container.querySelector('#ac-h-out')).toBeNull();
+    // 壳层仍常驻
+    expect(container.querySelector('.nv.active')).toHaveTextContent('工作台');
+  });
+});

@@ -98,8 +98,9 @@ EXTENSION_JOBS: dict[str, list[str]] = {
         "secnews_liveness_sweep",           # 书签存活三态批扫 (Sun 02:00 UTC) — S1-3
     ],
     "agent_engine": [
-        "intel_extraction",                 # v0.8.10 P2 情报提取 (3600s, gate 关则不调度)
-        "workflow_sla_tick",                # v0.8.10 P5 SLA 重算+评估 (3600s, gate 关则不调度)
+        # intel_extraction 已移出 (2026-12-01 B2 / DEV-0446): 推手链路须无条件跑,
+        #   gate 关时服务层走 ai_hub 可见降级 (R2), 故 job 不再随 gate 停摆, 归 core。
+        # workflow_sla_tick 已移出 (2026-11-30 DEV-0439): 确定性 DB 计算无引擎依赖, 归 core 无条件
     ],
 }
 

@@ -12,10 +12,11 @@ import type { RecentCve } from '../../../api/secnews';
 import { CveHeatmap } from '../CveHeatmap';
 import { AttackNavigator } from '../AttackNavigator';
 import { ComplianceMatrix } from '../ComplianceMatrix';
+import { NavEfficiencyCard } from './NavEfficiencyCard';
 import { StatCard, StatStrip } from '../../shared/editorial/StatCard';
 import type { FrameworkOption } from '../FrameworkFilter';
 
-type Tab = 'heatmap' | 'attack' | 'compliance';
+type Tab = 'heatmap' | 'attack' | 'compliance' | 'nav';
 
 const FRAMEWORKS: FrameworkOption[] = [
   { id: 'dengbao', name: '等保 2.0' },
@@ -50,6 +51,7 @@ export function SecNewsAnalytics() {
     { key: 'heatmap', label: 'CVE 热力图' },
     { key: 'attack', label: 'ATT&CK 映射' },
     { key: 'compliance', label: '合规矩阵' },
+    { key: 'nav', label: '导航效率' },
   ];
 
   return (
@@ -128,6 +130,8 @@ export function SecNewsAnalytics() {
           <ComplianceMatrix frameworks={FRAMEWORKS} />
         </div>
       )}
+
+      {tab === 'nav' && <NavEfficiencyCard />}
     </div>
   );
 }

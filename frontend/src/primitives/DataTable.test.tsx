@@ -69,10 +69,14 @@ describe('DataTable', () => {
     expect(trs[1].className).toContain('is-warn');
   });
 
-  it('dense 紧凑行: 单元格 py-0.5 替代默认 py-1 (B14 LayerTable compact 消费需求)', () => {
+  it('dense 紧凑行: 单元格 py-1 替代默认 py-[11px] (R2 demo .tbl 密度契约: 默认 44px 行, dense 收紧)', () => {
     const { container } = render(
       <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} dense />
     );
-    expect(container.querySelector('tbody td')).toHaveClass('py-0.5');
+    expect(container.querySelector('tbody td')).toHaveClass('py-1');
+    const normal = render(
+      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />
+    );
+    expect(normal.container.querySelector('tbody td')).toHaveClass('py-[11px]');
   });
 });

@@ -98,6 +98,12 @@ def register_extensions(app: FastAPI) -> None:
     # v0.8.10 P5: 跟踪与理解 (投影/漏斗/积压/SLA/日报, 无条件 core)
     from backend.api import workflow_api
     app.include_router(workflow_api.router, tags=["workflow"])
+    # v0.8.11 B3: 导航效率埋点 (接收 + 统计, 无条件 core)
+    from backend.api import nav_api
+    app.include_router(nav_api.router, tags=["nav"])
+    # v0.8.12 B4.1: 工作台 KPI 面板 K1~K5 日粒度 (FR-P1-02 / AC-15, 无条件 core)
+    from backend.api import workbench_kpi_api
+    app.include_router(workbench_kpi_api.router, tags=["workbench-kpi"])
     # MP-2 (DEV-0218): 事件类型实例化 — 候选 2 文件拆分 (≤150 行守卫)
     from backend.api import event_technique_api, event_types_api
     app.include_router(event_technique_api.router, tags=["event-technique"])

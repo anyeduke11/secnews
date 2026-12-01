@@ -1,48 +1,51 @@
 /**
- * shell/menuOf — 四菜单定义 + 版面条 chip 定义 + 路径归属判定
+ * shell/menuOf — 三菜单定义 + 版面条 chip 定义 + 路径归属判定
  *
- * 2026-11-17 结构性拆分自 components/sentinel/SentinelShell.tsx, 逻辑逐字搬出 (零行为变更)。
+ * 2026-11-17 结构性拆分自 components/sentinel/SentinelShell.tsx。
+ * 2026-12-01 B4 (v0.8.11 NAV3, owner 裁决 R4): 四菜单合并为三菜单 —
+ * 只合并导航层, 不动路由树 (/knowledge /action 等旧路径全部保留直达)。
  */
 import type { BandItem, SentinelLayer } from './types';
 
-/** NAV4 (2026-09-13): 四菜单壳 — 资讯 / 知识 / 行动 / 设置
- *  - 资讯 → / (情报流 + 质量区 + 深读 + 历史)
- *  - 知识 → /knowledge (知识库 + 图谱 + 能力资产 + 加工工具 + 复习)
- *  - 行动 → /action (今日行动 + 案件队列 + 待办 + 报告 + 泳道)
+/** NAV3 主层 id (LAYER_DEFS / BANDNAV_DEFS 的唯一键集) */
+export type PrimaryLayer = 'data' | 'work' | 'settings';
+
+/** NAV3 (B4, 2026-12-01): 三菜单壳 — 资讯 / 工作台 / 设置
+ *  - 资讯 → / (情报流 + 质量区 + 采集管道 + 历史)
+ *  - 工作台 → /work (知识 + 行动聚合落地页: 能力区块导航卡 + 近期建议 + 增量摘要)
  *  - 设置 → /settings (全局配置 + 维护诊断 + 扩展域)
- *  守卫 = routes/__tests__/nav4_shell.test.tsx
+ *  守卫 = routes/__tests__/nav4_shell.test.tsx (NAV3 口径)
  *  Phase 2 编辑部形态 (DEV-0181): 导航改排版式 nv (衬线 + accent 下划线), 不再用图标
  */
-export const LAYER_DEFS: { layer: SentinelLayer; label: string; sub: string; to: string }[] = [
+export const LAYER_DEFS: { layer: PrimaryLayer; label: string; sub: string; to: string }[] = [
   { layer: 'data', label: '资讯', sub: '看什么 — 情报流、质量筛选、采集管道', to: '/' },
-  { layer: 'knowledge', label: '知识', sub: '沉淀什么 — 知识库、图谱、能力资产', to: '/knowledge' },
-  { layer: 'action', label: '行动', sub: '做什么 — 案件、待办、今日行动、产出', to: '/action' },
+  { layer: 'work', label: '工作台', sub: '沉淀与做什么 — 知识库、图谱、行动、产出', to: '/work' },
   { layer: 'settings', label: '设置', sub: '怎么配 — 全局配置、维护诊断、扩展域', to: '/settings' },
 ];
 
-/** 版面条 (bandnav, 方案A 原型) — 当前菜单的二级域 chip。
- *  gate 项与 routes/index.tsx 的 features.* 条件注册同源: gate 关闭的 chip 不渲染。 */
-export const BANDNAV_DEFS: Record<SentinelLayer, BandItem[]> = {
-  // 'judge' 是三层时代遗留 union 成员 (menuOf 已不返回, 路由已重定向) — 无二级域
-  judge: [],
+/** 兼容别名 → 主层归一 ('judge' 属资料层遗留, 'knowledge'/'action' 归工作台) */
+export function normalizeLayer(layer: SentinelLayer): PrimaryLayer {
+  if (layer === 'settings') return 'settings';
+  if (layer === 'knowledge' || layer === 'action' || layer === 'work') return 'work';
+  return 'data';
+}
+
+/** 版面条 (bandnav, 方案A 原型) — 当前菜单的二级域 chip (NAV3: 总数 ≤10)。
+ *  gate 项与 routes/index.tsx 的 features.* 条件注册同源: gate 关闭的 chip 不渲染。
+ *  B4 收编: knowledge 6→3 (khub/library/review 并入 KnowledgeTabs 既有 tab);
+ *  data 5→3 (quality 并入管道页口径, analytics 经 /work 落地页卡进入);
+ *  action 组随 work 菜单 (通稿审核 /action/events 经 /action 子路由/落地页进入)。 */
+export const BANDNAV_DEFS: Record<PrimaryLayer, BandItem[]> = {
   data: [
     { label: '情报流', to: '/' },
     { label: '采集管道', to: '/secnews/pipeline', gate: 'secnews' },
-    { label: '发行统计', to: '/secnews/analytics', gate: 'secnews' },
-    { label: '质量校对', to: '/quality' },
     { label: '历史', to: '/history' },
   ],
-  knowledge: [
+  work: [
     { label: '知识库', to: '/knowledge' },
-    { label: '前厅', to: '/knowledge/khub' },
-    { label: '编目室', to: '/knowledge/library' },
     { label: '图谱', to: '/knowledge/graph' },
-    { label: '复习', to: '/knowledge/review' },
     { label: '检索', to: '/search' },
-  ],
-  action: [
-    { label: '今日行动', to: '/action' },
-    { label: '通稿审核', to: '/action/events' },
+    { label: '行动', to: '/action' },
     { label: '报告', to: '/report' },
   ],
   settings: [
@@ -77,27 +80,29 @@ export function writeBandnavCollapsed(v: boolean): void {
 }
 
 /**
- * 路径 → 菜单归属 (NAV4: 四菜单壳 active 态判定).
+ * 路径 → 菜单归属 (NAV3: 三菜单壳 active 态判定, B4 口径).
+ * 原 knowledge/action 域 (含 /knowledge /action /deep /report /tags /search 等)
+ * 全部归 work; 只合并导航层, 路由树不变。
  * 优先级: 精确匹配 > 前缀匹配; 未命中返回 null.
  */
-export function menuOf(pathname: string): SentinelLayer | null {
-  // 精确匹配 / action / knowledge / settings → 直接归属
-  if (pathname === '/' || pathname.startsWith('/judge') || pathname.startsWith('/cases')) return 'data';
-  if (pathname.startsWith('/knowledge') || pathname.startsWith('/deep') || pathname.startsWith('/reviews') || pathname.startsWith('/reader')) return 'knowledge';
-  if (pathname.startsWith('/action')) return 'action';
-  if (pathname.startsWith('/settings') || pathname.startsWith('/maint')) return 'settings';
-  // 工具页按语义归属
-  if (pathname.startsWith('/report')) return 'action';
-  if (pathname.startsWith('/tags') || pathname.startsWith('/extract') || pathname.startsWith('/search')) return 'knowledge';
+export function menuOf(pathname: string): PrimaryLayer | null {
+  // 资讯域: '/' 首页 + 兼容 redirect 源路径 (/judge → /) + 资料工具页
+  if (pathname === '/' || pathname.startsWith('/judge')) return 'data';
   if (pathname.startsWith('/quality') || pathname.startsWith('/history')) return 'data';
+  // 设置域先判 (含 secnews/observability 之前的精确前缀)
+  if (pathname.startsWith('/settings') || pathname.startsWith('/maint')) return 'settings';
+  // 工作台域: 落地页 + 原知识域 + 原行动域 (/cases 深链 redirect → /action)
+  if (pathname.startsWith('/work') || pathname.startsWith('/knowledge') || pathname.startsWith('/cases')) return 'work';
+  if (pathname.startsWith('/deep') || pathname.startsWith('/reviews') || pathname.startsWith('/reader')) return 'work';
+  if (pathname.startsWith('/action')) return 'work';
+  if (pathname.startsWith('/report')) return 'work';
+  if (pathname.startsWith('/tags') || pathname.startsWith('/extract') || pathname.startsWith('/search')) return 'work';
   if (pathname.startsWith('/secnews')) {
-    // secnews 子视图按内容归属: feed/pipeline/analytics→data, knowledge→knowledge, analyze→action, observability→settings
+    // secnews 子视图按内容归属: feed/pipeline/analytics→data, knowledge/analyze→work, observability→settings
     const sub = pathname.replace(/^\/secnews\/?/, '') || 'feed';
-    if (sub === 'feed' || sub === 'pipeline' || sub === 'analytics') return 'data';
-    if (sub === 'knowledge') return 'knowledge';
-    if (sub === 'analyze') return 'action';
+    if (sub === 'knowledge' || sub === 'analyze') return 'work';
     if (sub === 'observability') return 'settings';
-    return 'data'; // 默认归资讯
+    return 'data'; // feed / pipeline / analytics 及默认归资讯
   }
   return null;
 }

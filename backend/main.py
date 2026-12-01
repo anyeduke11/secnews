@@ -136,7 +136,7 @@ async def _run_startup(app: FastAPI) -> None:
     except Exception as e:  # pragma: no cover
         log.warning(f"MCP switch diagnostic failed (ignored): {e}")
 
-    # v0.8.10 P0-b B2: 引擎基座受管子进程 — gate agent_engine 默认关;
+    # v0.8.10 P0-b B2: 引擎基座受管子进程 — gate agent_engine v0.8.11 R1 起默认开;
     # 开启时 autostart (token/entry/argv 三前置校验失败只告警, 不阻断宿主启动,
     # 也可随后经 /api/agent-engine/start 手动拉起并读到 last_error)。
     try:

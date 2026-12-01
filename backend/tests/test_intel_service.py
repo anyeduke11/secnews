@@ -12,6 +12,7 @@ import json
 
 import pytest
 
+import backend.extensions as extensions
 from backend.exceptions import ConflictException, InvalidParamException, NotFoundException
 from backend.repository import db
 from backend.services import intel_service
@@ -302,3 +303,88 @@ def test_list_hotspot_candidates_filters_domain_and_anchored(temp_db) -> None:
         intel_domain="vulnerability", anchor_hotspot_id="h-vuln", payload={"summary": "x"}
     )
     assert intel_service.list_hotspot_candidates(since_iso="2000-01-01T00:00:00+00:00") == []
+
+
+# ---------------------------------------------------------------------------
+# B2 / R2 路由: 引擎优先 (gate 开) vs ai_hub 可见降级 (gate 关)
+# ---------------------------------------------------------------------------
+def _stub_ai_hub(monkeypatch, payload: dict) -> dict:
+    """把 ai_hub 直调换成可控桩, 返回 {task: 调用次数}。"""
+    from backend.services.ai_hub.service import ai_service
+
+    calls: dict[str, int] = {}
+
+    async def _fake(**kwargs):
+        task = str(kwargs.get("task"))
+        calls[task] = calls.get(task, 0) + 1
+        return json.dumps(payload, ensure_ascii=False)
+
+    monkeypatch.setattr(ai_service, "generate_text", _fake)
+    return calls
+
+
+def test_gate_off_falls_back_to_ai_hub_and_still_drafts(repo, monkeypatch) -> None:
+    """gate 关 → 不得创建引擎客户端, 走 ai_hub 直调并照样产出草案。"""
+    monkeypatch.setattr(extensions, "is_extension_enabled", lambda _name: False)
+
+    def _no_engine():
+        raise AssertionError("gate 关闭时不应创建引擎客户端")
+
+    monkeypatch.setattr("backend.agent_engine.client.client_from_config", _no_engine)
+    calls = _stub_ai_hub(monkeypatch, {
+        "summary": "OpenSSH 预认证 RCE, 影响 9.x 版本",
+        "cve_ids": ["CVE-2024-6387"],
+        "severity": "high",
+        "confidence": 0.8,
+    })
+
+    item = intel_service.create_draft_from_hotspot(
+        _hotspot(hid="h-gate-off"), repo=repo, sleep=_no_sleep
+    )
+
+    assert item is not None and item["status"] == "draft"
+    assert item["payload"]["cve_ids"] == ["CVE-2024-6387"]
+    assert calls.get("intel_extraction") == 1
+
+
+def test_gate_on_prefers_engine_and_skips_ai_hub(repo, monkeypatch) -> None:
+    """gate 开 → 引擎链被调 (intel 会话 + 用完关闭), ai_hub 直调不得触达。"""
+    monkeypatch.setattr(extensions, "is_extension_enabled", lambda _name: True)
+    client = FakeClient(status="idle", text=json.dumps(
+        {"summary": "Fastjson 反序列化致 RCE", "confidence": 0.7}, ensure_ascii=False
+    ))
+    monkeypatch.setattr("backend.agent_engine.client.client_from_config", lambda: client)
+    calls = _stub_ai_hub(monkeypatch, {"summary": "不该出现", "confidence": 0.9})
+
+    item = intel_service.create_draft_from_hotspot(
+        _hotspot(hid="h-gate-on"), repo=repo, sleep=_no_sleep
+    )
+
+    assert item is not None and item["created_by"] == "agent"
+    assert client.roles == ["intel"]
+    assert client.closed is True
+    assert calls == {}
+
+
+def test_engine_error_falls_back_visibly_to_ai_hub(repo, monkeypatch) -> None:
+    """gate 开但引擎不可达 (EngineClientError) → 降级 ai_hub, 仍出草案 (R2 不静默)。"""
+    from backend.agent_engine.client import EngineClientError
+
+    monkeypatch.setattr(extensions, "is_extension_enabled", lambda _name: True)
+
+    class _BoomClient(FakeClient):
+        def create_session(self, role: str) -> dict:
+            raise EngineClientError("engine unreachable")
+
+    monkeypatch.setattr(
+        "backend.agent_engine.client.client_from_config",
+        lambda: _BoomClient(status="idle", text=None),
+    )
+    calls = _stub_ai_hub(monkeypatch, {"summary": "SaltStack 目录遍历", "confidence": 0.6})
+
+    item = intel_service.create_draft_from_hotspot(
+        _hotspot(hid="h-engine-err"), repo=repo, sleep=_no_sleep
+    )
+
+    assert item is not None
+    assert calls.get("intel_extraction") == 1

@@ -816,6 +816,19 @@
       "notes": "v0.8.10 P4 三类建议草稿: draft/confirmed/dismissed 与升格 case_id 回执是业务证据层, 不自动删除"
     },
     {
+      "table": "advice_suppressions",
+      "temp": "HOT",
+      "layer": "db",
+      "ts_column": "created_at",
+      "ts_format": "iso",
+      "retention_days": null,
+      "action": "keep",
+      "source": "event",
+      "recovery": "evidence",
+      "scheduled_in": "none",
+      "notes": "v0.8.12 B1 FR-P0-03 阻断记录: 「判定无相关画像 → 不生成建议」的审计证据 (已挡条目按日查看、我不同意回转锚点、K5 与 prompt 校准样本), 不自动删除; 表内无 prompt/原文, 量级 ≤3 条/日 tick"
+    },
+    {
       "table": "workflow_slas",
       "temp": "HOT",
       "layer": "db",
@@ -1152,6 +1165,19 @@
       "recovery": "unrecoverable",
       "scheduled_in": "none",
       "notes": ""
+    },
+    {
+      "table": "nav_events",
+      "temp": "HOT",
+      "layer": "db",
+      "ts_column": "ts",
+      "ts_format": "iso",
+      "retention_days": 90,
+      "action": "truncate",
+      "source": "telemetry",
+      "recovery": "unrecoverable",
+      "scheduled_in": "telemetry_window",
+      "notes": "v0.8.11 B3 导航埋点: 90 天滚动截断 (route/page 级遥测, 前端重采即恢复, 无下游依赖)"
     },
     {
       "table": "observability_alerts",

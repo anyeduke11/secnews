@@ -51,7 +51,7 @@ export function CaseDetailPage() {
   }, [case_, searchParams]);
 
   return (
-    <SentinelShell layer="action">
+    <SentinelShell layer="work">
       <main className="sentinel-main">
         <div className="max-w-6xl mx-auto p-6" data-testid="case-detail-page">
           {!caseId && (

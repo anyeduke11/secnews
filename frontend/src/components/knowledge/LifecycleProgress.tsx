@@ -16,6 +16,8 @@ export const STAGE_LABELS: Record<string, string> = {
   'kl:publish': '发布',
 };
 
+// token-exception: KL 五阶段数据身份色 (raw→publish 进度语义), 刻意三主题恒定
+// — 阶段识别不随明暗漂移 (design/redesign-v1 §2 数据可视化口径; ECharts/canvas 不解析 CSS var)。
 export const STAGE_COLORS: Record<string, string> = {
   'kl:raw': '#6b7280',
   'kl:refine': '#3b82f6',

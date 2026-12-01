@@ -76,6 +76,8 @@ if _ISOLATION_GUARDED:
     os.environ["HOTSPOT_LOG_DIR"] = str(_ISOLATION_ROOT / "logs")
     os.environ["HOTSPOT_DATA_DIR"] = str(_ISOLATION_ROOT / "data")
     os.environ["HOTSPOT_WIKI_ROOT"] = str(_ISOLATION_ROOT / "llm-wiki-2.0")
+    # v0.8.12 FR-P1-03: AI 失败样本留档根同样指向隔离根 (防测试写真实 workspace/)
+    os.environ["HOTSPOT_AI_FAILURE_ARCHIVE_DIR"] = str(_ISOLATION_ROOT / "ai-failures")
 
 # 哨兵对象 = 真实数据根 (与上方 env 无关, 永远指向仓库实际位置)。
 # 目录根: p == root 或 p 前缀 = root + sep; 文件根: p == root 或 p 前缀 = root

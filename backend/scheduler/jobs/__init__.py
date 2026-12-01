@@ -83,6 +83,7 @@ from backend.scheduler.jobs.digest import (
     scheduled_summary_job,
 )
 from backend.scheduler.jobs.maintenance import (
+    advice_auto_tick_job,
     attention_aggregate_job,
     db_diet_job,
     export_rebuild_job,
@@ -129,6 +130,8 @@ def __getattr__(name: str):
 
 
 __all__ = [
+    # B2 / DEV-0446: 已确认情报 → advice 草案 (每 30min, core 无条件)
+    "advice_auto_tick_job",
     # 存量 bug 清扫补齐 (此前 import 了但 __all__ 漏登记, *-import 拿不到):
     "auto_extract_alert_job",
     "collect_all_job",

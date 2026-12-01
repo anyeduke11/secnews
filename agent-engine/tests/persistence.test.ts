@@ -53,6 +53,28 @@ describe("JSONL 持久化", () => {
     expect((events[0]!.payload as { message: { role: string } }).message.role).toBe("user");
   });
 
+  it("SessionManager.open 续接既有 JSONL: 上下文可读回 (session_key 多轮的地基)", () => {
+    const sessionsDir = mkdtempSync(join(tmpdir(), "agent-engine-sessions-"));
+    const manager = SessionManager.create(sessionsDir, sessionsDir);
+    manager.appendCustomEntry("hotspot.session", { role: "analyst" });
+    manager.appendMessage({ role: "user", content: "第一轮: CVE-2024-1234", timestamp: Date.now() });
+    manager.appendMessage({ role: "assistant", content: "已记录", timestamp: Date.now() });
+    const sessionFile = manager.getSessionFile()!;
+    const firstSessionId = manager.getSessionId();
+
+    // 重建 (进程重启 / 内存态丢失) 后按文件续接: 同一 session id, 历史消息在 LLM 上下文里
+    const reopened = SessionManager.open(sessionFile, sessionsDir, sessionsDir);
+    expect(reopened.getSessionId()).toBe(firstSessionId);
+    const context = reopened.buildSessionContext() as { messages: { role: string; content: unknown }[] };
+    const texts = JSON.stringify(context.messages);
+    expect(texts).toContain("CVE-2024-1234");
+    expect(texts).toContain("已记录");
+
+    // 续接后追加消息仍落同一文件 (多轮累积)
+    reopened.appendMessage({ role: "user", content: "第二轮: 影响面", timestamp: Date.now() });
+    expect(readFileSync(sessionFile, "utf8")).toContain("第二轮: 影响面");
+  });
+
   it("内存事件为空时 SessionStore 回读持久化文件", () => {
     const sessionsDir = mkdtempSync(join(tmpdir(), "agent-engine-sessions-"));
     const manager = SessionManager.create(sessionsDir, sessionsDir);

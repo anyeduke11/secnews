@@ -1,7 +1,7 @@
 """引擎进程监督 — 复用 ``process_supervisor.ProcessSupervisor`` 启停受管子进程。
 
 - 启动命令固定 ``node agent-engine/dist/main.js``, argv[0] 经 command_guard 白名单
-- token / 端口 / 会话目录 / agentDir 经 env 注入子进程 (与 ``src/config.ts::loadConfig`` 同名)
+- token / 端口 / 会话目录 / agentDir / 端点白名单经 env 注入子进程 (与 ``src/config.ts::loadConfig`` 同名)
 - 启动前 ``ensure_agent_dir`` 物化 models.json/settings.json (D1=a: 模型指向本机出站网关)
 - token 缺失或引擎产物缺失时不 spawn, 由 ``last_error`` 如实回报 (fail-loud)
 - gate ``agent_engine`` 关闭时 autostart 为 no-op (路由本身也不注册)
@@ -36,6 +36,10 @@ def _env(cfg: EngineConfig) -> dict[str, str]:
     env["AGENT_ENGINE_PORT"] = str(cfg.port)
     env["AGENT_ENGINE_SESSIONS_DIR"] = str(cfg.sessions_dir)
     env["AGENT_ENGINE_AGENT_DIR"] = str(cfg.agent_dir)
+    # B1: builtin_fetch 端点白名单 / 取数基址 / 审计通道 (与 agent-engine/src/config.ts 同名)
+    env["AGENT_ENGINE_TOOL_REGISTRY"] = str(cfg.tool_registry_path)
+    env["AGENT_ENGINE_BACKEND_BASE_URL"] = cfg.backend_base_url
+    env["AGENT_ENGINE_AUDIT_LOG"] = str(cfg.audit_log)
     # T3 ① fail-closed: 后端默认不向引擎放行任何工具; 需要时由 operator 显式设白名单覆盖
     env.setdefault("AGENT_ENGINE_TOOLS", "none")
     return env

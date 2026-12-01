@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Knowledge } from '../../api/v1';
 import { publishKnowledge } from '../../api/v1';
 import {
-  listIntakeCandidates, generateKnowledge, listIntakeQueue,
+  listIntakeCandidates, generateKnowledge, generateKnowledgeBatch, listIntakeQueue,
   type IntakeCandidate,
 } from '../../api/knowledgeIntake';
 import { useToast } from '../../primitives/Toast';
@@ -32,6 +32,7 @@ export function KnowledgeIntakeBlock({ onChanged }: { onChanged?: () => void }) 
   const [queue, setQueue] = useState<Knowledge[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [batching, setBatching] = useState(false);
   const toast = useToast();
 
   const refresh = useCallback(async () => {
@@ -68,6 +69,27 @@ export function KnowledgeIntakeBlock({ onChanged }: { onChanged?: () => void }) 
     }
   };
 
+  const onGenerateBatch = async () => {
+    setBatching(true);
+    try {
+      const r = await generateKnowledgeBatch();
+      toast.show({
+        type: r.failed.length ? 'error' : 'success',
+        message: r.processed === 0
+          ? '暂无待沉淀候选'
+          : `批量沉淀：新增 ${r.created} 条草稿` +
+            (r.idempotent ? ` · 幂等跳过 ${r.idempotent}` : '') +
+            (r.failed.length ? ` · ${r.failed.length} 条失败` : ''),
+      });
+      await refresh();
+      onChanged?.();
+    } catch (e) {
+      toast.show({ type: 'error', message: e instanceof Error ? e.message : '批量沉淀失败' });
+    } finally {
+      setBatching(false);
+    }
+  };
+
   const onPublish = async (k: Knowledge) => {
     setBusyId(k.id);
     try {
@@ -91,6 +113,16 @@ export function KnowledgeIntakeBlock({ onChanged }: { onChanged?: () => void }) 
         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
           {candidates.length} 条候选 · {queue.length} 条待发布
         </span>
+        <button
+          type="button"
+          data-testid="intake-generate-batch"
+          className="px-3 py-1 text-xs rounded shrink-0"
+          style={{ background: 'var(--mint)', color: 'var(--text-on-light)' }}
+          disabled={batching || loading || candidates.length === 0}
+          onClick={() => void onGenerateBatch()}
+        >
+          {batching ? '批量沉淀中…' : '批量沉淀 (≤10 条)'}
+        </button>
       </div>
 
       {candidates.length === 0 ? (

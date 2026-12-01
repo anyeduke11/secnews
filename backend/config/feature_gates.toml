@@ -20,10 +20,13 @@ interest_engine = true # DEV-0182 Workbench Focus — 内容门禁 L3 × 兴趣�
 semantic_filter = true   # 2026-09-18 方案 B — 采集语义门禁 (info_filter 规则 neutral 时 LLM verdict-only 判别; 2026-09-19 开闸)
 ai_classify = true       # 2026-09-18 方案 B — 智能分类增援 (auto_classifier 规则 miss 时 LLM 补 domain; 2026-09-19 开闸)
 pipeline_ner = true      # 2026-09-18 方案 B — NER 实体抽取 (t1 score 成功后 extract_entities 落库; 2026-09-19 开闸)
-agent_engine = false     # v0.8.10 P0-b B2 — 引擎基座 (agent-engine 受管子进程控制面 + 出站网关)。
-                   # D5=a 裁决默认关: 关闭时 /api/agent-engine/* 路由不注册、main.py 不 autostart。
-                   # 开启后端启停受管子进程 (node agent-engine/dist/main.js), 模型仍由 ai_hub 单出口
-                   # 经 /api/agent-engine/v1/chat/completions 回调 (D1=a 网关拓扑)。
+agent_engine = true      # v0.8.10 P0-b B2 引擎基座 (受管子进程 + 出站网关); v0.8.11 R1 裁决默认开。
+                   # R1 覆盖 D5=a: 开启时 /api/agent-engine/* 路由注册 + main.py autostart
+                   # (node agent-engine/dist/main.js), 模型仍由 ai_hub 单出口经
+                   # /api/agent-engine/v1/chat/completions 回调 (D1=a 网关拓扑)。
+                   # 双开关: 本 gate 控控制面, AGENT_ENGINE_TOKEN 缺失即 fail-closed 拒绝 spawn;
+                   # 工具面另有第三道闸 AGENT_ENGINE_TOOLS 默认 "none" → 零工具 (fail-closed 不变)。
+                   # 一键回关 = 回 v0.8.10 行为 (路由 404 + 不 autostart)。
 # agent_loop / playbook_engine / skill_eval 三个死配置键已移除 (v0.8.2 X-B3 治理):
 # 三者服务本体不受 gate 控制 (无 router / 无 job / 无 API 消费点), TOML 键被
 # _load_gates 过滤属无效配置。gate 化须随消费点同时登记 (user_skills 先例)。

@@ -237,6 +237,47 @@ python scripts/audit_practice_domain_sample.py --grade reports/practice_domain_r
 - 月度附加: 跑一次无偏人评采样 (`audit_practice_domain_sample.py --sample 40`),
   准确率 <80% 时优先修词表再动引擎。
 
+## 工作台 θ 周抽检 (v0.8.12 FR-P1-03 / OQ-04 校准机制)
+
+与词表/兴趣周审计同周期执行（建议周一早上）; 全程 DB 只读, 审计是"人看"的动作,
+不做调度自动化。θ 现状: 默认 0.6（`_INTEL_AUTO_CONFIRM_DEFAULT`），
+`HOTSPOT_INTEL_AUTO_CONFIRM_CONF` env 覆盖（越界值 clamp 到 [0,1]）; 存量 `created_by='agent'`
+情报 97 条 confidence 呈双峰, 0.6 处自然分界（**取证快照 2026-12-01**, 数字随采集增长,
+以当次 SQL 实测为准, 见 PRD §13 OQ-04）。
+
+```bash
+# 1. 采样: 近 7 天被自动确认的情报随机 10 条
+sqlite3 -header -column backend/hotspot.db "
+SELECT id, confidence, intel_domain,
+       json_extract(payload,'$.summary') AS summary, created_at
+FROM intel_items
+WHERE created_by='agent' AND status='confirmed'
+  AND created_at >= date('now','-7 day')
+ORDER BY RANDOM() LIMIT 10;"
+
+# 2. 反向抽检 (配合 S2 判据): 近 7 天 AI 判"画像均无关"的阻断条目
+sqlite3 -header -column backend/hotspot.db "
+SELECT id, intel_ref, decision, judged_by, reason_summary, created_at
+FROM advice_suppressions
+WHERE decision='no_relevant_profile' AND reverted=0
+  AND created_at >= date('now','-7 day')
+ORDER BY RANDOM() LIMIT 10;"
+```
+
+- **记录表**: 每周落 `reports/theta_weekly_<ISO周号>.md`，列:
+  `周次 | intel_id/suppression_id | confidence | 摘要(截断) | 人工判定(正确/误确认|误挡) | 误判成因(抽取失真/无关/重复/其他) | 备注`。
+- **判据与动作**（对齐 PRD §10.4）:
+  - 正向误确认 ≥3/10（误判率 >20%，AC-03 退出线）→ 召开 θ 评审：上调
+    `HOTSPOT_INTEL_AUTO_CONFIRM_CONF` 或修抽取 prompt（θ 改动即调推送面）。
+  - 反向（S2）抽检 10 条中 ≥3 条实为相关 → 关闭语义判定回退字面 `match_score`
+    （pi 置不可用即自然回退, `relevance_caller=None` 路径）。
+  - S1（驳回率 >50% 连续 5 工作日）/ S6（审核耗时 >30 分钟/日 连续 3 日）→ 分别
+    暂停自动生成 / 提高 θ 或收紧相关性。
+- **回滚底线**: `HOTSPOT_INTEL_AUTO_CONFIRM_CONF=1.0` ≈ 停自动确认回人工
+  （即 v0.8.11 行为）。**非绝对全停**: 判定为 `conf >= θ`，θ=1.0 时 confidence 恰为 1.0
+  的条目仍会被自动确认（快照 2026-12-01 实测该类 0 行；若抽取侧出现 1.0 满分需改用
+  `> 1.0` 之外的手段，如关 job）。
+
 ## Agent 引擎（Pi，v0.8.10）运维
 
 引擎默认**关闭**（gate `agent_engine`，裁决 D5=a），且工具**fail-closed**——

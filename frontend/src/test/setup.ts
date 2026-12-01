@@ -29,3 +29,19 @@ if (typeof globalThis.localStorage === 'undefined' || globalThis.localStorage ==
     value: storage,
   });
 }
+
+// R0 (2026-11-30 视觉重做): jsdom 无 matchMedia — ThemeContext 'system' 意图的
+// prefers-color-scheme 探测需防御式降级 (matches=false → light)。
+// 测试需要控制明暗时在用例内 vi.stubGlobal 覆盖本 mock。
+if (typeof globalThis.window !== 'undefined' && typeof window.matchMedia !== 'function') {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}

@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listSignals, type V1Signal } from '../../../api/v1';
+import { plainSummary } from '../../../types';
 
 export function SignalPanelCompact() {
   const navigate = useNavigate();
@@ -42,7 +43,9 @@ export function SignalPanelCompact() {
         <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {signals.map(s => (
             <li key={s.id} style={{ padding: '9px 0', borderBottom: '1px solid var(--sn-line)' }}>
-              <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--sn-ink)' }}>{s.summary}</div>
+              {/* v1_signals.summary 直接拷贝 hotspot RSS 摘要 (v1_signal_bridge L258),
+                  可带 HTML 残留 — 展示位一律过 plainSummary (全站 E2E 2026-12-01 缺陷回归点) */}
+              <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--sn-ink)' }}>{plainSummary(s.summary)}</div>
               <div style={{ fontSize: 10.5, fontFamily: 'var(--sn-mono)', color: 'var(--sn-ink-3)', marginTop: 3 }}>
                 {s.occurred_at} · {s.confidence} · {s.subject_name || s.subject_id}
               </div>

@@ -136,6 +136,7 @@ export function TodoItem({
         borderLeft: `4px solid ${qInfo.color}`,
         borderRadius: 6,
         // 极轻 outer shadow + 极轻 inner 模拟纸片感
+        // token-exception: 中性纸感阴影 (4% 黑), 主题无关的极弱层次提示
         boxShadow: isDone
           ? 'inset 0 1px 2px rgba(0,0,0,0.04)'
           : '0 1px 0 rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.6)',

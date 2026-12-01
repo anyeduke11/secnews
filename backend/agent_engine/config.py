@@ -17,6 +17,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from .tools_registry import REGISTRY_FILENAME
+
 DEFAULT_PORT = 3211
 HOST = "127.0.0.1"
 TOKEN_ENV = "AGENT_ENGINE_TOKEN"
@@ -24,8 +26,16 @@ PORT_ENV = "AGENT_ENGINE_PORT"
 SESSIONS_DIR_ENV = "AGENT_ENGINE_SESSIONS_DIR"
 AGENT_DIR_ENV = "AGENT_ENGINE_AGENT_DIR"
 GATEWAY_URL_ENV = "AGENT_ENGINE_GATEWAY_URL"
+TOOL_REGISTRY_ENV = "AGENT_ENGINE_TOOL_REGISTRY"
+BACKEND_BASE_URL_ENV = "AGENT_ENGINE_BACKEND_BASE_URL"
+AUDIT_LOG_ENV = "AGENT_ENGINE_AUDIT_LOG"
+SESSION_INDEX_ENV = "AGENT_ENGINE_SESSION_INDEX"
+# 系统提示词前缀 (B1 四要素之"系统提示词"): 与 skill 正文一起组装成会话 systemPrompt
+SYSTEM_PREFIX_ENV = "AE_SYSTEM_PREFIX"
 # 出站网关默认地址: 本机 FastAPI 回环 + 网关路由前缀 (backend/api/agent_engine_gateway_api.py)
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:8000/api/agent-engine/v1"
+# builtin_fetch 取数基址 (R3: 回环限定, 引擎侧 INTERNAL_HOSTS 二次把关)
+DEFAULT_BACKEND_BASE_URL = "http://127.0.0.1:8000"
 
 
 def repo_root() -> Path:
@@ -47,6 +57,33 @@ class EngineConfig:
     gateway_url: str
     entry: Path
     cwd: Path
+    #: builtin_fetch 取数基址 (本机回环 API)
+    backend_base_url: str
+    #: 下列三项是 env 原值 (空 = 跟随 agent_dir 派生), 见同名 property
+    tool_registry_env: str
+    audit_log_env: str
+    session_index_env: str
+
+    # registry / 审计 / 会话索引默认都落在 agentDir 及其上层 data 目录内, 因此按
+    # agent_dir 派生而非在 load_config 里算死 —— `dataclasses.replace(cfg, agent_dir=…)`
+    # 是本模块测试的常规写法, 派生值若固化成字段会残留生产路径 (写盘越界)。
+    @property
+    def tool_registry_path(self) -> Path:
+        """builtin_fetch 端点白名单文件 (ensure_agent_dir 物化; 引擎经 env 读取)。"""
+        return Path(self.tool_registry_env) if self.tool_registry_env \
+            else self.agent_dir / REGISTRY_FILENAME
+
+    @property
+    def audit_log(self) -> Path:
+        """取数 / 出站审计 JSONL (与 outbound 网关同一通道)。"""
+        return Path(self.audit_log_env) if self.audit_log_env \
+            else self.agent_dir.parent / "gateway-audit.jsonl"
+
+    @property
+    def session_index_path(self) -> Path:
+        """session_key → 会话索引 (named session 落盘)。"""
+        return Path(self.session_index_env) if self.session_index_env \
+            else self.agent_dir.parent / "session-keys.json"
 
     @property
     def token_configured(self) -> bool:
@@ -87,14 +124,24 @@ def load_config(environ: dict[str, str] | None = None) -> EngineConfig:
         gateway_url=gateway_url,
         entry=engine / "dist" / "main.js",
         cwd=engine,
+        backend_base_url=(env.get(BACKEND_BASE_URL_ENV) or "").strip() or DEFAULT_BACKEND_BASE_URL,
+        tool_registry_env=(env.get(TOOL_REGISTRY_ENV) or "").strip(),
+        audit_log_env=(env.get(AUDIT_LOG_ENV) or "").strip(),
+        session_index_env=(env.get(SESSION_INDEX_ENV) or "").strip(),
     )
 
 
 __all__ = [
     "AGENT_DIR_ENV",
+    "AUDIT_LOG_ENV",
+    "BACKEND_BASE_URL_ENV",
+    "DEFAULT_BACKEND_BASE_URL",
     "DEFAULT_GATEWAY_URL",
     "DEFAULT_PORT",
     "GATEWAY_URL_ENV",
+    "SESSION_INDEX_ENV",
+    "SYSTEM_PREFIX_ENV",
+    "TOOL_REGISTRY_ENV",
     "EngineConfig",
     "engine_dir",
     "load_config",

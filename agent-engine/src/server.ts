@@ -13,6 +13,8 @@ export interface ServerDeps {
 
 const SESSION_ID_PATH = /^\/v1\/sessions\/([^/]+)$/;
 const PROMPT_PATH = /^\/v1\/sessions\/([^/]+)\/prompt$/;
+/** 后端组装的系统提示词上限 (AE_SYSTEM_PREFIX + skill 正文); 超限 400 而非截断, 不静默 */
+const MAX_SYSTEM_PROMPT_CHARS = 32_000;
 
 /** 构造 HTTP 服务但不 listen，便于测试直接拿到 server 实例 */
 export function createServer(deps: ServerDeps): Server {
@@ -53,10 +55,13 @@ async function handle(deps: ServerDeps, req: IncomingMessage, res: ServerRespons
       const input = asObject(body, "body");
       const role = asNonEmptyString(input.role, "role");
       const cwd = input.cwd === undefined ? process.cwd() : asNonEmptyString(input.cwd, "cwd");
-      const created = await runtime.createSession({ role, cwd });
+      // session: 既有 JSONL 路径 → 续接上下文; systemPrompt: 后端组装的前缀 + skill 正文
+      const sessionFile = input.session === undefined ? undefined : asNonEmptyString(input.session, "session");
+      const systemPrompt = input.systemPrompt === undefined ? undefined : asSystemPrompt(input.systemPrompt);
+      const created = await runtime.createSession({ role, cwd, sessionFile, systemPrompt });
       const record = store.create({ id: created.id, role });
       store.setSessionFile(created.id, created.sessionFile);
-      sendJson(res, 201, sessionView(record));
+      sendJson(res, 201, { ...sessionView(record), resumed: created.resumed });
       return;
     }
     if (req.method === "GET") {
@@ -161,6 +166,16 @@ function asObject(value: unknown, field: string): Record<string, unknown> {
 function asNonEmptyString(value: unknown, field: string): string {
   if (typeof value !== "string" || !value.trim()) {
     throw new HttpError(400, `${field} must be a non-empty string`);
+  }
+  return value;
+}
+
+function asSystemPrompt(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new HttpError(400, "systemPrompt must be a non-empty string");
+  }
+  if (value.length > MAX_SYSTEM_PROMPT_CHARS) {
+    throw new HttpError(400, `systemPrompt exceeds ${MAX_SYSTEM_PROMPT_CHARS} chars`);
   }
   return value;
 }

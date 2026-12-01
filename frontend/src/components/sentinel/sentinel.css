@@ -366,3 +366,30 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 /* B10: `.ftag-outline` 描边变体随之删除 (次级重点区改用 `.tag` + 行内 transparent 背景)。 */
 /* URL 导入输入框定宽 */
 .sentinel .sn-import-input{width:260px}
+
+/* B4 (2026-12-01) /work 工作台落地页: 能力区块导航卡 + 建议摘要 (NAV3) */
+.sentinel .wb-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sentinel .wb-card{
+  display:flex;flex-direction:column;gap:3px;padding:12px 14px;
+  border:1px solid var(--sn-line);border-radius:8px;background:var(--sn-bg);
+  text-decoration:none;transition:background .15s ease,border-color .15s ease;
+}
+.sentinel .wb-card:hover{background:var(--sn-bg-hover);border-color:var(--sn-line-strong)}
+.sentinel .wb-card-title{font-size:13.5px;font-weight:600;color:var(--sn-ink)}
+.sentinel .wb-card:hover .wb-card-title{color:var(--sn-accent)}
+.sentinel .wb-card-desc{font-size:11.5px;color:var(--sn-ink-3)}
+.sentinel .wb-empty{font-size:12px;color:var(--sn-ink-3);padding:6px 0}
+.sentinel .wb-advice{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sentinel .wb-advice a{
+  display:flex;align-items:baseline;gap:8px;padding:8px 12px;
+  border:1px solid var(--sn-line);border-radius:8px;background:var(--sn-bg);
+  text-decoration:none;transition:background .15s ease;
+}
+.sentinel .wb-advice a:hover{background:var(--sn-bg-hover)}
+.sentinel .wb-advice-type{
+  flex:none;font-family:var(--sn-mono);font-size:10.5px;letter-spacing:.05em;
+  color:var(--sn-accent);border:1px solid var(--sn-line-strong);border-radius:4px;padding:1px 5px;
+}
+.sentinel .wb-advice-title{font-size:12.5px;color:var(--sn-ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sentinel .wb-advice-score{flex:none;font-family:var(--sn-mono);font-size:11px;color:var(--sn-ink-3)}
+@media (min-width:1100px){.sentinel .wb-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}

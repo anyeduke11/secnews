@@ -1,12 +1,32 @@
 # DEV_LOG 全量索引
 
-> 共 304 条（主文件 31 条 + 归档 273 条）；最后更新 2026-11-30 14:17。
-> 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 31 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 311 个 = 解析条目 304 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 共 324 条（主文件 29 条 + 归档 295 条）；最后更新 2026-12-01。
+> 由 `~/.ai-usage/scripts/split_devlog.py` 生成（DEV-0458 为手工补行，待下次脚本重排自动对齐）。
+> `DEV_LOG.md` 保留最近 29 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 328 个 = 解析条目 321 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0458] | 2026-12-01 - | v0.8.12 B4: 观测与打磨收尾 (KPI 面板 K1~K5 / 降 knowledge:ai_fail / θ 周抽检口径) | backend.services.workbench_kpi·ai_failure_archive · backend.api.workbench_kpi · backend.services.knowledge_intake · frontend.sentinel.advice · docs.RUNBOOK/ARCHITECTURE | - |
+| [DEV-0457] | 2026-12-01 - | v0.8.12 B3: 前端 /work 收口 (派生状态四态 / 已挡条目区 / 采纳并立项 + B3.1 dismiss 理由闭合) | frontend:api/advice · sentinel/advice · backend:advice_repo/service/api(B3.1) | - |
+| [DEV-0456] | 2026-12-01 - | v0.8.12 B2: 联动与决策动作 (FR-P0-08 驳回联动 / FR-P1-01  | backend.services · backend.api · backend.tests | - |
+| [DEV-0455] | 2026-12-01 - | v0.8.12 B1: advice_suppressions 阻断可审计 (migration 1 | backend.repository · backend.services · scripts · docs.v0.8. | - |
+| [DEV-0454] | 2026-12-01 - | docs(v0.8.12): V0.8.12_DEV_PLAN.md — 开发计划（B1~B4 批次 | `docs/v0.8.12/V0.8.12_DEV_PLAN.md` | - |
+| [DEV-0453] | 2026-12-01 - | docs(v0.8.12 PRD): v1.1→v1.2 — §13 OQ-01~05 全部闭合（o | `docs/v0.8.12/V0.8.12_PRD.md` | - |
+| [DEV-0452] | 2026-12-01 - | docs(v0.8.12 PRD): V0.8.12_PRD.md v1.0→v1.1 — vibe | docs:v0.8.12 | - |
+| [DEV-0451] | 2026-12-01 - | feat(v0.8.12 AI 原生工作台): 第一性原理剥离三个人工节点 + pi 真实 LLM  | backend.services(pi 适配层 / pilot 推进器 / advice 增量) · backend.s | - |
+| [DEV-0450] | 2026-12-01 - | fix(v0.8.11 遗留): Signal 摘要 HTML 泄漏 — 展示位统一过 plainS | - | - |
+| [DEV-0449] | 2026-12-01 - | test(v0.8.11 B5 全站 E2E): NAV3 壳/推手轨/埋点四类浏览器实测 + Ai | frontend:components/sentinel/ai-push · 验收面 shell/routes/nav  | - |
+| [DEV-0448] | 2026-12-01 - | docs(v0.8.11 B5 治理收尾): spec §0/§2/§3/§6 口径对齐实装 + N | docs:spec · docs:PRD · docs:audit · frontend:lib · backend:s | - |
+| [DEV-0447] | 2026-12-01 | feat(v0.8.11 B3 埋点): nav_events 表 + nav API + 前端 n | backend:repository · backend:services · backend:api · fronte | - |
+| [DEV-0446] | 2026-12-01 | feat(v0.8.11 B2 推手链路): gate 早退删除 + advice_auto_tic | backend:scheduler · backend:services · backend:extensions ·  | - |
+| [DEV-0445] | 2026-12-01 - | feat(v0.8.11 B4 前端重构): NAV4→NAV3 三菜单壳 + /work 落地页  | frontend:shell · frontend:routes · frontend:components/senti | - |
+| [DEV-0444] | 2026-12-01 - | feat(v0.8.11 B1 引擎活化): session_key 持久化 + skill 注入  | backend:agent_engine · agent-engine:src · backend:config · s | - |
+| [DEV-0443] | 2026-11-30 - | feat(frontend 视觉重做): redesign-v1 全站落地 R0-R5 — syst | frontend:contexts · frontend:shell · frontend:tokens · front | - |
+| [DEV-0442] | 2026-11-30 - | docs(v0.8.10 易用性): 审计报告 6 项行动清单落地 — 台账 155 项 + 三态补 | docs:v0.8.10 · docs:audit · reviews | - |
+| [DEV-0441] | 2026-11-30 - | fix(v0.8.10 易用性): 批量生成端点 + Run 回执提示 + 文档台账修正 — 报告  | backend:api · frontend:sentinel · frontend:v1 · frontend:api | - |
+| [DEV-0440] | 2026-11-30 - | fix(v0.8.10 易用性): workflow_sla_tick 移出 agent_engin | backend:scheduler/jobs · backend:extensions · backend:tests  | - |
+| [DEV-0439] | 2026-11-30 - | docs(audit): V0810 易用性分析方案批判性审查 — F1 八发现 + F5 断言复核 | docs:audit · docs:v0.8.10 · reviews | - |
 | [DEV-0438] | 2026-11-30 - | feat(v0.8.9 观测窗): 观测加固四项 — M-10 A/B 实测 + 满窗报告器 + G | scripts:v0.8.9 观测 · backend:services/workflow_brief_service  | - |
 | [DEV-0437] | 2026-11-30 - | feat(v0.8.10): P6 收口 — T3 红线演练归档 + 引擎 fail-closed  | backend:agent_engine/supervisor · agent-engine:config/runtim | - |
 | [DEV-0436] | 2026-11-29 - | docs(v0.8.10): 项目进展全面梳理 + 文档口径漂移修正 — 汇报文档 + 5 处 sp | docs:v0.8.10 · docs:HOTSPOT_SECURITY_AI_WORKBENCH_PRD · docs | - |

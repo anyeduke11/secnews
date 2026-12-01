@@ -28,6 +28,7 @@ import { usePipeReloadOnSse } from '../../shell/pipe';
 import { RailWithPipe, SignalPanelLazy } from './SentinelHomeAux';
 import { SignalPanelCompact } from '../v1/panels/SignalPanelCompact';
 import { IntelQueuePanel } from '../v1/panels/IntelQueuePanel';
+import { AiPushTrack } from './ai-push/AiPushTrack';
 import { FeedModeBar, FeedDomainBar, FeedSearchBar } from './feed/FeedControls';
 import { FeedErrorPanel, FeedEmptyPanel, FeedSkeleton } from './feed/FeedStates';
 import { FeedMustRead } from './feed/FeedMustRead';
@@ -279,6 +280,8 @@ export function SentinelHomePage() {
 
         {/* 右栏 */}
         <aside className="rail">
+          {/* B4 (v0.8.11): AI 推手轨 — 抽取轻量条 + 最新行动计划卡 (可折叠, 不打扰主 feed) */}
+          <AiPushTrack />
           {/* R-15: 今日 Signal 摘要 (同一 signals 数据源, 无数据为空态) */}
           <SignalPanelCompact />
           {/* v0.8.10 P2: 情报待确认 (与 intelDomain 筛选联动) */}

@@ -28,6 +28,7 @@ export interface PlanningAction {
 // Action type config
 // ---------------------------------------------------------------------------
 
+// token-exception: 规划动作类型身份色 (与 KL 阶段色同源), 刻意三主题恒定。
 export const ACTION_CONFIG: Record<string, { color: string; label: string }> = {
   read:   { color: '#3b82f6', label: '阅读' },
   review: { color: '#8b5cf6', label: '评审' },

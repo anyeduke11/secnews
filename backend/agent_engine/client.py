@@ -73,8 +73,21 @@ class AgentEngineClient:
     def health_check(self) -> dict[str, Any]:
         return self._request("GET", "/health")
 
-    def create_session(self, role: str) -> dict[str, Any]:
-        return self._request("POST", "/v1/sessions", {"role": role})
+    def create_session(
+        self,
+        role: str,
+        *,
+        session_file: str | None = None,
+        system_prompt: str | None = None,
+    ) -> dict[str, Any]:
+        """建会话。``session_file`` = 既有 JSONL 路径 → 引擎续接上下文 (多轮/崩溃重建);
+        ``system_prompt`` = 后端组装的前缀+skill 正文。两者缺省即不发送 (旧调用语义不变)。"""
+        body: dict[str, Any] = {"role": role}
+        if session_file:
+            body["session"] = session_file
+        if system_prompt:
+            body["systemPrompt"] = system_prompt
+        return self._request("POST", "/v1/sessions", body)
 
     def list_sessions(self) -> dict[str, Any]:
         return self._request("GET", "/v1/sessions")
@@ -87,6 +100,21 @@ class AgentEngineClient:
 
     def delete_session(self, session_id: str) -> None:
         self._request("DELETE", f"/v1/sessions/{session_id}")
+
+    # ------------------------------------------------------------------
+    # session_key 命名会话 (B1: 多轮上下文复用; 实现在 sessions.py, 此处只是消费入口)
+    def use_session(
+        self,
+        key: str,
+        role: str,
+        *,
+        skill: str | None = None,
+        system_prompt: str | None = None,
+    ) -> dict[str, Any]:
+        """按 ``session_key`` 取会话: live 复用 → resume 续接 → create 新建。"""
+        from .sessions import resolve_session  # 延迟导入: sessions 依赖本模块
+
+        return resolve_session(self, key, role, skill=skill, system_prompt=system_prompt)
 
 
 def client_from_config(cfg: EngineConfig | None = None) -> AgentEngineClient:

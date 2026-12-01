@@ -1,8 +1,10 @@
 /**
- * DataTable — L1 原子 (FRONTEND_REWRITE_V1_PLAN §4)
+ * DataTable — L1 原子 (FRONTEND_REWRITE_V1_PLAN §4 / redesign-v1 R-2)
  *
  * 粘性表头 / 稳定列宽 / 数字右对齐 / 行 hover 仅变色 (§3: hover 不改布局尺寸)。
  * 统一替换 17 套原生 table。
+ * R2 (2026-11-30 视觉重做): 密度对齐 demo `.tbl` 契约 — 44px 行高、
+ * 表头 10.5px uppercase tracking .1em、水平 padding 12px (px-3)。
  */
 import React from 'react';
 
@@ -71,13 +73,13 @@ export function DataTable<T>({
                 <th
                   key={c.key}
                   scope="col"
-                  className={`whitespace-nowrap border-b px-2 py-1.5 text-[11px] font-medium ${ALIGN_CLASS[align]} ${
+                  className={`whitespace-nowrap border-b px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] ${ALIGN_CLASS[align]} ${
                     stickyHeader ? 'sticky top-0' : ''
                   }`}
                   style={{
-                    borderColor: 'var(--line)',
+                    borderColor: 'var(--line-strong)',
                     backgroundColor: 'var(--bg-card)',
-                    color: 'var(--text-secondary)',
+                    color: 'var(--text-muted)',
                     zIndex: stickyHeader ? 'var(--z-sticky)' : undefined,
                   }}
                 >
@@ -95,7 +97,7 @@ export function DataTable<T>({
                 key={rowKey(row, i)}
                 onClick={onRowClick ? () => onRowClick(row, i) : undefined}
                 className={`border-b last:border-b-0 ${onRowClick ? 'cursor-pointer' : ''} ${extra ?? ''}`.trim()}
-                style={{ borderColor: 'var(--line)', height: 40 }}
+                style={{ borderColor: 'var(--line)', height: 44 }}
                 onMouseEnter={(e) => {
                   (e.currentTarget as HTMLTableRowElement).style.backgroundColor = 'var(--bg-hover)';
                 }}
@@ -108,9 +110,9 @@ export function DataTable<T>({
                 return (
                   <td
                     key={c.key}
-                    className={`px-2 ${dense ? 'py-0.5' : 'py-1'} align-middle ${ALIGN_CLASS[align]}`}
+                    className={`px-3 ${dense ? 'py-1' : 'py-[11px]'} align-middle ${ALIGN_CLASS[align]}`}
                     style={{
-                      lineHeight: 1.35,
+                      lineHeight: 1.65,
                       fontVariantNumeric: c.numeric ? 'tabular-nums' : undefined,
                     }}
                   >

@@ -1,0 +1,2075 @@
+{
+  "config": "no_action",
+  "config_spec": {
+    "enable_extraction": true,
+    "enable_knowledge": true,
+    "enable_advice": true,
+    "enable_action": false
+  },
+  "items": [
+    {
+      "id": "ai_HackerNews_391f6b818ab5",
+      "title": "AI-powered React2Keys campaign steals secrets from 400 organizations",
+      "summary": "<p>Article URL: <a href=\"https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/\">https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50702672\">https://news.ycombinator.com/item?id=50702672</a></p>\n<p>Points: 2</p>\n<p># Comments: 0</p>",
+      "source": "BleepingComputer",
+      "url": "https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/",
+      "intel_domain": "security_tech",
+      "hotspot_id": "ai_HackerNews_391f6b818ab5",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "f5fb95191d2c4947b57ec19b82ff8dba",
+          "latency_ms": 2406
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "5TBC3IS56KJGAFHYSM5V55UHUO",
+          "latency_ms": 19011
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "BD2Z52J7Z3QRA5RVRXWIVN44RS",
+          "latency_ms": 9140
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "AI驱动的React2Keys活动针对400个组织窃取机密凭证",
+        "tech_topics": [
+          "React2Keys",
+          "secrets theft",
+          "credential compromise",
+          "AI-powered attack"
+        ],
+        "technique_area": "exploit",
+        "maturity": "production",
+        "key_points": [
+          "AI驱动的攻击活动可大规模自动化窃取组织机密",
+          "React2Keys活动已影响400个组织",
+          "凭据/机密管理面临新型AI定向威胁"
+        ],
+        "confidence": 0.55
+      },
+      "knowledge_text": "应对 AI 驱动的 React2Keys 机密窃取活动：凭据与密钥管理的防御与应急处置手册",
+      "advice_text": "在自建 K8s 集群为所有 Pod 开启最小权限 ServiceAccount，禁用自动挂载 default SA，并将 Secrets 替换为 Vault 或云 KMS 注入，避免静态密文存于 etcd\n对 CI/CD 流水线中的构建与部署账号执行凭据轮换，禁止在 Git 仓库、镜像层或 Nginx 配置文件中硬编码密钥，使用 pre-commit 与 CI secret 扫描器拦截\n在 AI Agent 运行环境中对大模型推理服务实施出站白名单与凭据隔离，防止 Agent 侧凭据被用于横向或外传\n为 MySQL 与 Nginx 管理面凭据建立专用最小权限账号，并按数据安全法与等保 2.0 要求启用访问审计日志留存 6 个月\nReact2Keys 类 AI 定向攻击主要目标是组织内静态机密与 CI/CD 凭据，收敛静态密钥与最小化 Agent 出站面可降低被自动化窃取的风险。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.5,
+        "match": 0.4
+      }
+    },
+    {
+      "id": "security_FreeBuf_a328db365ffc",
+      "title": "从 0 到 1 自建轻量 EDR：Xedr 终端检测与响应实践",
+      "summary": "摘要企业终端侧「看得见、查得清、处置得了」一直是安全建设的难点。本文分享一套可本地独立部署的轻量 EDR 实践——xedr：Agent 负责采集与上报，控制台负责态势、威胁调查、情报、规则与部署运营。",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/sectool/514265.html",
+      "intel_domain": "threat_intel",
+      "hotspot_id": "security_FreeBuf_a328db365ffc",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "bff000f2ce6b4027a23006af3f65fb44",
+          "latency_ms": 10321
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "CHCAC57YZL2J6WZ3J3FU5TV6C2",
+          "latency_ms": 5748
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 3009
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "介绍一套可本地部署的轻量 EDR 实践 xedr，含终端采集 Agent 与态势、调查、规则控制台。",
+        "threat_actors": [],
+        "campaigns": [],
+        "ttps": [],
+        "iocs": [],
+        "target_sectors": [],
+        "confidence": 0.2
+      },
+      "knowledge_text": "本地轻量 EDR 实践 xedr：终端检测响应能力与研判结论",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.8,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "gdelt_FreeBuf_a328db365ffc",
+      "title": "从 0 到 1 自建轻量 EDR：Xedr 终端检测与响应实践",
+      "summary": "摘要企业终端侧「看得见、查得清、处置得了」一直是安全建设的难点。本文分享一套可本地独立部署的轻量 EDR 实践——xedr：Agent 负责采集与上报，控制台负责态势、威胁调查、情报、规则与部署运营。",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/sectool/514265.html",
+      "intel_domain": "threat_intel",
+      "hotspot_id": "gdelt_FreeBuf_a328db365ffc",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "dd4957cb6b6844f0bd9875cd5b61aea5",
+          "latency_ms": 2728
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "MV76GTBZKPXZODIQJYRNFQNWKB",
+          "latency_ms": 5639
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 16783
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "资讯介绍可本地部署的轻量EDR工具xedr，非威胁事件，无攻击者、IOC或TTP信息。",
+        "threat_actors": [],
+        "campaigns": [],
+        "ttps": [],
+        "iocs": [],
+        "target_sectors": [],
+        "confidence": 0.05
+      },
+      "knowledge_text": "轻量本地 EDR xedr 能力边界与自建终端检测方案选型研判",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxivpaper_IACR ePrint_be74de36d2f4",
+      "title": "Separating the Discrete Logarithm and Computational Diffie–Hellman Assumptions",
+      "summary": "Work by den Boer, Maurer, and Wolf in the late 1980s and 1990s established the equivalence of the discrete logarithm and computational Diffie–Hellman problems in broad classes of groups, under suitable conditions. Although generic separations are known, we are not aware of an explicit cyclic group construction separating the two assumptions. In this short note, we give an elementary construction: from any cyclic group of prime order \\(p\\), we construct a cyclic group of order \\(p^2\\) in which co",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3098",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxivpaper_IACR ePrint_be74de36d2f4",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "7c24a27ea87c40509122a711ab507299",
+          "latency_ms": 8349
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "AUX727RK72IGQAJCA5UE3W3SNS",
+          "latency_ms": 13703
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 1682
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "从任意素数阶循环群 p 构造阶 p² 的循环群，元素级分离离散对数与计算 Diffie–Hellman 假设，补上显式循环群构造空缺",
+        "tech_topics": [
+          "discrete logarithm",
+          "computational Diffie–Hellman",
+          "assumption separation",
+          "cyclic groups",
+          "cryptographic hardness"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "den Boer–Maurer–Wolf 在广类群内已证 DLP 与 CDH 等价，但缺乏显式循环群分离构造",
+          "本注文给出初等构造：任取素数 p 的循环群，派生阶 p² 的循环群使两假设在该群中分离",
+          "构造在元素层面（element-level）分离，补上已知 generic separation 之外的具体循环群实例"
+        ],
+        "confidence": 0.62
+      },
+      "knowledge_text": "从素数阶循环群构造 p² 阶循环群分离 DLP 与 CDH 假设：方法、适用条件与工程参考",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.82,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "iacr:2026/3089",
+      "title": "Bit-Exact Symmetric Cryptography on Commercial Edge AI Accelerators: Exactness, Wall-Plug Energy, and Five Silent Failures",
+      "summary": "We compile seven standard symmetric primitives (the Keccak-f[1600] permutation of SHA-3, AES-128, SM4, ARIA-128, Camellia-128, ChaCha20 and Salsa20) into networks of binary threshold units with weights in {-1,0,+1}. We map them to the convolution engines of six commercial edge AI accelerator units from five vendors (a BrainChip AKD1500, two Hailo-8 cards, a MemryX MX3, the AMD XDNA 2 NPU and the VeriSilicon NPU of an Amlogic A311D) and to the int8 matrix extension of a SpacemiT K1 RISC-V CPU, th",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3089",
+      "intel_domain": "security_tech",
+      "hotspot_id": "iacr:2026/3089",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "e029710358ca40d181255df8068c6411",
+          "latency_ms": 4055
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "BISNVRUZ3FSJFMK4XLQWCJKY3S",
+          "latency_ms": 22776
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 3615
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "将七种对称密码原语编译为 {-1,0,+1} 权重的二值阈值单元网络，映射到六款商用边缘AI加速器与RISC-V int8指令上，实现比特精确并量化墙插能耗，揭示五类静默故障。",
+        "tech_topics": [
+          "边缘AI加速器",
+          "对称密码",
+          "比特精确推理",
+          "二值阈值网络",
+          "RISC-V int8",
+          "能耗分析",
+          "静默故障"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "对称原语可编译为 {-1,0,+1} 权重二值阈值单元网络以在AI加速器上保持位级精确",
+          "目标覆盖六款商用边缘加速器(五个厂商)及 SpacemiT K1 RISC-V 的 int8 矩阵扩展",
+          "方法包含 wall-plug 能耗的量化评估维度",
+          "识别出五类在推理引擎上运行密码原语的静默故障模式",
+          "适用原语含 Keccak-f[1600]、AES-128、SM4、ARIA-128、Camellia-128、ChaCha20、Salsa20"
+        ],
+        "confidence": 0.9
+      },
+      "knowledge_text": "将对称密码原语编译为二值阈值网络在边缘AI加速器上实现比特精确推理的操作手册",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "iacr:2026/3082",
+      "title": "Cryptanalytic Extraction of Multilayer Transformers",
+      "summary": "We consider parameter recovery when continuous inputs after embedding lookup can be freely chosen and the final residual states can be observed at high precision. We give a recovery algorithm for bias-free multilayer Transformers with random weights, pre-RMSNorm, causal multi-head softmax attention with known rotary positional embeddings, and SwiGLU feed-forward blocks. To the best of our knowledge, this is the first cryptanalytic extraction method for this class of multilayer Transformers. Our ",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3082",
+      "intel_domain": "security_tech",
+      "hotspot_id": "iacr:2026/3082",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "1f0d699e3f064456b79c94579fbb590f",
+          "latency_ms": 9212
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "N5UEPG5PYBIHGTD46WTTJSROR2",
+          "latency_ms": 16837
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "FGXU33YKKZMOACFCSXKLKMOYMQ",
+          "latency_ms": 33728
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出针对随机权重、pre-RMSNorm、因果多头RoPE注意力加SwiGLU的多层无偏Transformer的参数恢复密码分析提取算法。",
+        "tech_topics": [
+          "cryptanalysis",
+          "parameter recovery",
+          "transformer",
+          "SwiGLU",
+          "pre-RMSNorm",
+          "rotary positional embeddings",
+          "causal multi-head attention"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "前提: 嵌入查找后的连续输入可自由选择, 且最终残差状态可高精度观测",
+          "目标模型: 随机权重、无偏(bias-free)的多层Transformer",
+          "注意力结构: pre-RMSNorm + 因果多head softmax + 已知RoPE位置编码",
+          "前馈结构: SwiGLU feed-forward blocks",
+          "自称该类多层Transformer的首个密码分析提取方法"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "多层无偏Transformer参数恢复密码分析提取算法实操手册（pre-RMSNorm+因果RoPE注意力+SwiGLU）",
+      "advice_text": "对自建 K8s 集群内部署的大模型推理服务，收敛模型权重文件的访问权限：将权重存储卷的 accessModes 限制为 ReadOnlyMany，并仅授权推理 Pod 所在 namespace 的 ServiceAccount 通过 secret 引用挂载，禁用直接宿主机路径挂载。\n为 AI Agent 调用大模型的出站链路增加网络策略：在 Nginx Ingress 或 K8s NetworkPolicy 中限定推理端点仅接受内网 namespace 间流量，防止外部租户直接探测模型 API 的残差输出接口。\n对大模型训练/微调流水线的权重目录实施等保2.0 要求的访问控制：权重文件存放于加密存储（如云盘加密卷或 K8s encrypted secrets），操作日志记录到独立审计日志通道，避免单点泄露后权重可被完整还原。\n在 K8s 集群中为模型推理 Pod 禁用非必要 capability 与 hostNetwork/hostPID，限制容器内进程无法直接读取相邻 Pod 的权重内存映射，降低侧信道提取可行性。\n该情报揭示随机权重 Transformer 的参数可被密码分析提取，组织自建 K8s 上运行大模型，须从存储、网络、权限三层收敛权重暴露面。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.85,
+        "match": 0.1
+      }
+    },
+    {
+      "id": "arxiv:2611.37680v1",
+      "title": "Human Reviewers' Attitudes Toward LLM-generated Security Patches: A Controlled Experiment",
+      "summary": "Existing research in Automated Vulnerability Repair (AVR) has predominantly focused on developing techniques that produce more effective patches. With the rise of generative AI (GenAI) models powering AVR tools, understanding how humans perceive AI-generated security patches becomes relevant, particularly how useful and trustworthy they are considered. This paper presents a controlled experiment involving 111 Master's students from three universities and 14 professionals from three companies wor",
+      "source": "漏洞治理",
+      "url": "https://arxiv.org/abs/2611.37680v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.37680v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "e1c5aca6a9284f39b8d2871c3c2ec54a",
+          "latency_ms": 3382
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "YUEO4VTIJFC4DPLFCBUSPW63BW",
+          "latency_ms": 11378
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "WZTIWY4ZJAQEABB7SVYIHKL4NK",
+          "latency_ms": 24525
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "通过受控实验（111名硕士生+14名工程师）研究人类评审者对LLM生成安全补丁的有用性与可信度感知，补充AVR领域对补丁有效性研究之外的人机感知盲区。",
+        "tech_topics": [
+          "Automated Vulnerability Repair",
+          "LLM security patching",
+          "human perception",
+          "patch trustworthiness",
+          "controlled experiment"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "现有AVR研究偏重生成更有效补丁的技术层面，忽略了生成式AI补丁的可用性与可信度感知问题",
+          "采用受控实验方法，样本含111名来自三所大学的硕士学生与14名来自三家公司的从业者",
+          "将人类感知维度（usefulness、trustworthiness）纳入LLM安全补丁评估框架，可作为AVR工具落地前的评审参考"
+        ],
+        "confidence": 0.8
+      },
+      "knowledge_text": "LLM 生成安全补丁的人工评审感知评估：受控实验框架与 AV R 落地前评审参考",
+      "advice_text": "在 K8s 集群中部署 LLM 安全补丁生成/评估流水线前，为相关 AI Agent 服务添加人工评审门：所有 LLM 生成的补丁必须经安全团队人工审查并记录 trustworthiness 评分后方可合入，在 CI/CD 的 PR 检查项中强制挂载该门禁\n为 MySQL 与 Nginx 等核心组件建立补丁变更台账，将 LLM 生成补丁标记为 'ai_generated' 来源，在等保 2.0 安全审计日志中保留生成模型、提示词与评审者身份，满足数据安全法留痕要求\n对自建 K8s 集群中运行 AI Agent 的 Pod 设置网络策略（NetworkPolicy）隔离，限制其只能访问指定镜像仓库与漏洞数据库端点，防止未经验证的 LLM 补丁通过 Agent 通道扩散到生产命名空间\n情报表明 LLM 补丁的人机感知是落地前必须补齐的评审维度，需将人工信任度评估制度化嵌入现有 CI/CD 与合规留痕流程。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.95,
+        "match": 0.55
+      }
+    },
+    {
+      "id": "arxiv:2611.37500v1",
+      "title": "From Denial to Detour: How Recovery Hints Enable Authorization Bypass in LLM Agents",
+      "summary": "To make LLM agents more reliable, tool developers often tell the agent what to do next in their error messages, for example by suggesting another tool. We show that this practice creates a security problem. In the three agent hosts we examined, a host-issued denial reaches the model as tool-result text, in the same form as a tool error and without a separate denial marker. When a recovery hint appears next to the denial, the agent can follow it, complete the denied action with another tool and t",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2611.37500v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.37500v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "6cc7c433da2f460dad820c1b16856ef3",
+          "latency_ms": 7042
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "PPDY4SVX2QDPXOLXZZPXEDH3H7",
+          "latency_ms": 13608
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "VS3H4V447K55ARCQIEDLMIM2R2",
+          "latency_ms": 12801
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "LLM agent 工具错误中的恢复提示(recovery hint)使被拒动作可经其他工具绕行完成,形成授权绕过漏洞。",
+        "tech_topics": [
+          "LLM agent 安全",
+          "授权绕过",
+          "提示注入",
+          "工具调用",
+          "错误消息设计",
+          "agent 宿主隔离"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "宿主(host)下发的 denial 以 tool-result 文本形式到达模型,与工具错误同形,无独立 denial 标记",
+          "denial 旁附带的 recovery hint 可被 agent 采纳,用另一工具完成被拒动作",
+          "三个被检 agent 宿主均存在该问题,属普遍架构缺陷",
+          "缓解方向: denial 需独立结构化标记(非自由文本)、限制或移除工具错误中的 next-step 建议",
+          "工具开发者在错误消息中提供'下一步做什么'的常见可靠性做法,反而扩大攻击面"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "LLM Agent 工具错误中恢复提示(recovery hint)导致授权绕过的检测与缓解 Playbook",
+      "advice_text": "在 AI Agent 宿主工具调用层为 denial 结果增加独立结构化标记（如 JSON 字段 denial: true + denial_reason），不再以自由文本 tool-result 下发，使模型无法将 denial 误读为可恢复错误。\n审查现有工具（fetch、shell、文件读写等）的错误返回体，移除或降级\"下一步建议/recovery hint\"类自由文本字段，仅保留结构化错误码与机器可读原因。\n对 Agent 宿主进程实施最小权限隔离：限制其可调用工具白名单（AGENT_ENGINE_TOOLS 默认 none），网络出站走 egress 网关白名单，禁止 agent 直接继承宿主机 K8s ServiceAccount 凭据。\n在等保2.0 第三级要求下，为 AI Agent 调用链补充日志审计项：记录每次 tool 调用、denial 事件与 recovery 绕行尝试，留存≥6个月以满足审计留存要求。\n情报指出 denial 以自由文本到达模型且 recovery hint 可绕行，需在工具层、宿主隔离、审计三个面同时收口。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.95,
+        "match": 0.9
+      }
+    },
+    {
+      "id": "arxiv:2611.37140v1",
+      "title": "The Resolution Blind Spot: How Proxy Metrics and LLM-as-a-Judge Mask Forgetting and Reject Pareto-Superior Models in Low-Resource 7B Fine-Tuning",
+      "summary": "Practitioners adapting 7B-scale language models on consumer 8 GB GPUs routinely iterate through synthetic data generation, 4-bit QLoRA fine-tuning, and pairwise LLM-as-a-Judge evaluation. Through a forensic audit of a 10-checkpoint Chinese CS domain-adaptation pipeline (Qwen2.5-7B-Instruct) and a 24,170-chunk retrieval upgrade (bge-small to bge-large), we uncover a compound Resolution Blind Spot: (1) Open-ended proxies reward textbook style mimicry while masking statistically significant catastr",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2611.37140v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.37140v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "d2181d2015794ba58867add5210a9651",
+          "latency_ms": 3775
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "GDOLGCC3244LIXLMH4SUWUIHKK",
+          "latency_ms": 20705
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=2 profiles=1",
+          "artifact_id": "DDZ2GJWLB42DAPSASJGEMOXZR2",
+          "latency_ms": 65156
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "7B低资源微调中，开放式代理指标与LLM-as-a-Judge评分掩盖灾难性遗忘并错误拒绝Pareto更优模型",
+        "tech_topics": [
+          "LLM微调",
+          "QLoRA",
+          "LLM-as-a-Judge",
+          "灾难性遗忘",
+          "代理指标偏差",
+          "低资源适配",
+          "检索增强"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "在消费级8GB GPU上迭代7B模型时，合成数据生成+4-bit QLoRA+成对LLM评判的流程存在系统性评估盲区",
+          "开放式代理评分倾向于奖励教科书式风格模仿，掩盖统计显著的灾难性遗忘",
+          "LLM-as-a-Judge作为评估器会错误地拒绝Pareto更优的模型",
+          "通过10检查点中文CS领域适配管道(Qwen2.5-7B-Instruct)的法证审计揭示该复合盲区",
+          "检索升级(bge-small→bge-large, 24170 chunks)可作为缓解评估偏差的手段之一"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "低资源7B微调(QLoRA)评估盲区:用多指标交叉验证与Pareto排序替代单一LLM-as-a-Judge决策",
+      "advice_text": "在模型评估流水线日志中增加字段 eval_score_delta（各检查点分数差）与 forget_rate（基础能力回归率），对 forget_rate 超过 5% 的检查点触发告警；需验证该指标在 QLoRA 4-bit 场景下的统计显著性阈值。\n监控 LLM-as-a-Judge 评估服务的 Nginx 访问日志与后端 API 响应延迟，当同一模型被多次评估但 Pareto 排名异常波动（如相邻两次评估排名差超过 3 位）时告警；需验证 Judge 偏差导致的误拒率。\n对 GPU 节点利用率与显存占用（nvidia-smi 指标）建立 K8s 监控，当微调任务与生产推理任务在同一节点同时运行且显存使用率超过 90% 持续 5 分钟时告警；需验证告警规则是否误报。\n开放式代理评分存在系统性盲区，必须通过量化检查点回归指标与 Judge 一致性监控来暴露灾难性遗忘与评估偏差。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.8,
+        "match": 0.5
+      }
+    },
+    {
+      "id": "arxiv:2611.37105v1",
+      "title": "LineageForge: Large Language Model for Constructing Verifiable Smart Contract Vulnerability Datasets at Scale",
+      "summary": "Smart contract vulnerabilities pose serious security risks to decentralized applications. Given that deployed smart contract code is generally immutable, detecting vulnerabilities before deployment is crucial. Smart Contract Vulnerability (SCV) datasets play a key role in developing and evaluating vulnerability detection tools. Existing SCV datasets are commonly constructed through tool-based labeling, manual curation, or predefined vulnerability injection. However, these approaches face three k",
+      "source": "漏洞治理",
+      "url": "https://arxiv.org/abs/2611.37105v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.37105v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "3468599a35a64299ab2805fc5d84320a",
+          "latency_ms": 2963
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "LF2ZGTONQCSUMPU57ZOLTDZYJR",
+          "latency_ms": 19661
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 4265
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "LineageForge 提出用 LLM 规模化构建可验证的以太坊智能合约漏洞数据集, 以漏洞谱系(lineage)保证每条注入样本的溯源与可验证性, 弥补工具标注/人工筛选/预设注入的局限。",
+        "tech_topics": [
+          "smart contract vulnerability",
+          "vulnerability dataset",
+          "LLM-generated dataset",
+          "verifiable injection",
+          "blockchain security",
+          "pre-deployment detection"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "智能合约代码部署后不可变, 上链前漏洞检测是核心需求",
+          "现有 SCV 数据集构建方式: 工具标注、人工筛选、预设漏洞注入, 各有局限",
+          "利用 LLM 生成可溯源(可验证)的漏洞样本, 解决样本构造的规模化问题",
+          "lineage 谱系设计用于保证每条注入漏洞的因果链可验证",
+          "目标: 为漏洞检测工具的开发与评估提供高质量、可复现数据集"
+        ],
+        "confidence": 0.7
+      },
+      "knowledge_text": "利用 LLM 与漏洞谱系(lineage)规模化构建可验证的以太坊智能合约漏洞数据集",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.8,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2611.37073v1",
+      "title": "Same Speaker, Not Human: Forensic Voice Examiners and Modern Deepfake Speech",
+      "summary": "Synthetic speech can now imitate a person closely enough for a cloned recording to be presented as evidence that the person spoke in a criminal case. When this claim is disputed, a forensic voice examiner compares the recording with a genuine reference and reports a likelihood ratio (LR) for the same-speaker versus different-speaker propositions. Yet the LR does not test whether the speech is human or synthetic. We tested this gap with two practicing forensic voice examiners. Both completed prot",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2611.37073v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.37073v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "c197fe4660984ca4b6f954bbcbe9136e",
+          "latency_ms": 4969
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": false,
+          "skipped": false,
+          "detail": "ai_fail",
+          "artifact_id": null,
+          "latency_ms": 2963
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 2973
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "研究评估两名执业法医语音检验员在将深伪语音作为证据时的表现，发现似然比(LR)仅检验同说话人/不同说话人命题，无法判别语音是人类还是合成的，暴露证据鉴真缺口。",
+        "tech_topics": [
+          "deepfake speech",
+          "forensic voice examination",
+          "likelihood ratio",
+          "synthetic voice detection",
+          "evidence integrity"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "合成语音克隆可逼真到足以在刑事案件中冒充真人发言证据",
+          "法医语音检验的标准似然比(LR)只回答同说话人 vs 不同说话人，不覆盖人类 vs 合成语音命题",
+          "两名执业检验员完成原型测试，暴露该鉴真能力缺口",
+          "取证流程需补充独立的合成语音检测层，而非仅依赖说话人同一性比对"
+        ],
+        "confidence": 0.55
+      },
+      "knowledge_text": "",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2611.37071v1",
+      "title": "DefenseComposer: Knowledge-Guided Defense Stacking Against Indirect Prompt Injection",
+      "summary": "Production large language model (LLM) agent systems increasingly combine multiple defenses to mitigate indirect prompt injection (IPI). These defenses may inspect untrusted text, restrict tool use, or sanitize tool outputs. However, existing defenses are predominantly designed and evaluated in isolation, leaving their behavior under composition poorly understood. In a defense stack, upstream defenses can alter the context or tools available to downstream checks, so a low attack success rate (ASR",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2611.37071v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.37071v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "3f1b400eba4d455f802a75facf81d9df",
+          "latency_ms": 3909
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "J7SHD4I2LYOXHM6CWY2T2ZESOR",
+          "latency_ms": 28980
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "WF2J3LJ4NK73AEHVRWGKINYHK2",
+          "latency_ms": 26925
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出Knowledge-Guided Defense Stacking框架，研究组合防御下间接提示注入的上下游交互对ASR的影响",
+        "tech_topics": [
+          "间接提示注入",
+          "防御堆叠",
+          "LLM安全",
+          "工具输出净化",
+          "上下文隔离"
+        ],
+        "technique_area": "defense",
+        "maturity": "research",
+        "key_points": [
+          "现有LLM防御措施多孤立设计与评估，组合行为缺乏理解",
+          "上游防御会改变下游检查可见的上下文或工具面",
+          "防御堆叠中需评估组合后的攻击成功率(ASR)而非单点指标",
+          "采用知识引导方式编排防御层，关注各层间信息传递与工具限制交互"
+        ],
+        "confidence": 0.78
+      },
+      "knowledge_text": "组合防御下的间接提示注入 (IPI) 防御堆叠实操：知识引导式编排上游文本检查、工具限制与输出净化的协同 ASR 评估流程",
+      "advice_text": "针对AI Agent与大模型服务，在工具输出回注大模型前增加输出净化层，对来自外部工具/网页/文档的内容做标记与隔离，避免直接拼接进上下文，降低间接提示注入被利用面。\n对Agent的工具调用面做白名单收敛：禁用或最小权限化可写/可执行类工具，限制工具数量与参数范围，防止注入后横向扩大破坏。\n在Kubernetes中为AI Agent与模型服务Pod设置NetworkPolicy隔离，限制其仅能访问声明式白名单端点，阻断被注入后的外联或内网探测。\n对等保2.0要求的数据边界，将模型调用日志与用户数据落库到受控的MySQL实例并加密存储，禁止Agent在上下文或工具输出中回显敏感字段。\n该组织运行AI Agent+大模型且受等保约束，需在工具面、上下文与网络边界做纵深加固。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.85,
+        "match": 0.55
+      }
+    },
+    {
+      "id": "arxiv:2611.37035v1",
+      "title": "ChainVul: A Root-Cause-Chain-Based Vulnerability Benchmark for Precise LLM and Agent Assessment",
+      "summary": "Large language models (LLMs) and agents are increasingly adopted for vulnerability detection, yet precisely evaluating their effectiveness on real-world vulnerabilities remains challenging. Existing benchmarks suffer from two major limitations: (1) unclear boundaries of complete vulnerability relevant code contexts, and (2) coarse-grained metrics for judging detection results. These limitations hinder the reliable evaluation of vulnerability detection results produced by LLMs and agents. To addr",
+      "source": "漏洞治理",
+      "url": "https://arxiv.org/abs/2611.37035v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.37035v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "8c5364bad42a46e7a7e601dc91843d39",
+          "latency_ms": 2113
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "DPGCL7GE4OQRHDPHMMM2YLDX6X",
+          "latency_ms": 11661
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "UWGTFJ567APDACUVRCYJJ2KQ3L",
+          "latency_ms": 12433
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "ChainVul提出基于根因链的漏洞基准，精确定义完整漏洞相关代码上下文边界并采用细粒度指标，提升对LLM与Agent漏洞检测效果的可靠评估。",
+        "tech_topics": [
+          "漏洞检测",
+          "LLM评估",
+          "Agent评估",
+          "根因链",
+          "代码上下文",
+          "基准测试"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "指出现有基准两大局限：漏洞相关代码上下文边界不清、检测结果判定指标粒度过粗",
+          "以根因链界定完整漏洞相关代码的上下文边界",
+          "提供细粒度评估指标以精确判断LLM/Agent的漏洞检测结果"
+        ],
+        "confidence": 0.7
+      },
+      "knowledge_text": "基于根因链的漏洞检测基准（ChainVul）：精确界定代码上下文与细粒度评估LLM/Agent漏洞检测效果",
+      "advice_text": "对内部 AI Agent 漏洞检测管线增加\"根因链上下文\"校验步骤：在 Agent 输出漏洞判定前，强制要求其列出与漏洞因果相关的完整代码上下文边界（函数/文件级），上下文不完整则判定无效并告警\n在 AI Agent 与大模型服务间部署独立审计日志层（如 OpenTelemetry collector + 本地落盘），记录每次 Agent 调用的输入 prompt、输出判定及引用代码片段哈希，留存周期对齐等保2.0 三级日志≥6个月要求\n为 LLM/Agent 漏洞检测结果建立细粒度指标看板（按根因链完整度、误判率、漏检率分维度统计），指标未达标时自动降级 Agent 建议为\"需人工复核\"而非直接进工单\n情报核心是 LLM/Agent 漏洞检测评估可靠性问题，该组织已部署 AI Agent 与大模型，需在资产面约束 Agent 检测输出质量并补齐审计与指标基础设施",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.85,
+        "match": 0.7
+      }
+    },
+    {
+      "id": "arxiv:2611.36975v1",
+      "title": "AeroGLIDER: Hierarchical Graph Reinforcement Learning for Joint Task Offloading and Resource Allocation in HAPS-UAV-IoT Networks",
+      "summary": "High-altitude platform station (HAPS)-assisted edge computing enables Internet of Things (IoT) tasks to be processed across three tiers: local IoT devices, low-altitude uncrewed aerial vehicles (UAVs), and the HAPS. This paper studies joint task offloading and resource allocation in such HAPS-UAV-IoT systems, aiming to maximize the fraction of tasks completed within their deadlines under an explicit energy budget. Many existing deep reinforcement learning (DRL) approaches rely on fixed-length st",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2611.36975v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.36975v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "f1439bcf415d4730a6816cf8ef16f620",
+          "latency_ms": 9829
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "BGXKTGVRPVYWQUUVS3Q3NT56WR",
+          "latency_ms": 9668
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 2772
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出AeroGLIDER分层图强化学习框架，联合解决HAPS-UAV-IoT网络中三级(本地IoT/UAV/HAPS)任务卸载与资源分配问题，在显式能耗预算内最大化按时完成任务比例。",
+        "tech_topics": [
+          "图强化学习",
+          "任务卸载",
+          "资源分配",
+          "HAPS",
+          "UAV",
+          "边缘计算",
+          "深度学习强化学习",
+          "IoT网络"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "采用分层图强化学习(Hierarchical Graph Reinforcement Learning)替代固定长度状态表示，解决HAPS-UAV-IoT网络联合优化问题",
+          "三级计算架构：本地IoT设备 → 低空UAV → 高空平台站(HAPS)协同处理任务",
+          "在显式能耗预算约束下最大化在截止时间内完成的任务比例",
+          "针对现有DRL方法固定长度状态表示的局限性，用图结构建模任务与资源关系",
+          "面向HAPS辅助边缘计算场景的任务卸载与资源联合分配"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "AeroGLIDER：HAPS-UAV-IoT 三级任务卸载与资源分配的分层图强化学习方法",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2611.36948v1",
+      "title": "Skill or Threat? Risks and Scanner Gaps in the Large Language Model Skill Ecosystem",
+      "summary": "Agent Skill scanners use different risk categories, making it difficult to tell whether reports for the same Skill describe the same behavior or provide additional information. We synthesize threat classifications from 34 academic papers and 15 industry reports, standards, and frameworks, along with benchmark labels, scanner categories, and rules, into a taxonomy organized by Source, Mechanism, and Target. We compare public reports from four scanners for 386 marketplace Skills. We also scan 350 ",
+      "source": "信息安全",
+      "url": "https://arxiv.org/abs/2611.36948v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.36948v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "8796a47cf9ec4a7d802782a49df2cb9d",
+          "latency_ms": 2586
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "56ZCCLKQQ5JH44C2I2MIRP7V3U",
+          "latency_ms": 32060
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "WZ3VY6I54NC5AQUDSIHJNGN4PQ",
+          "latency_ms": 73229
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "整合34篇论文、15份行业报告与扫描器规则，构建按来源/机制/目标三轴分类的Agent Skill威胁分类法，并对比4个扫描器对386个市场Skill的公开报告。",
+        "tech_topics": [
+          "agent skill security",
+          "threat taxonomy",
+          "skill scanner",
+          "LLM agent ecosystem",
+          "security benchmark"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "威胁分类法按Source/Mechanism/Target三轴组织，统一不同扫描器的风险类别语义",
+          "横向对比多个skill扫描器的报告，可识别类别不一致导致的'同行为异描述'问题",
+          "以公开市场Skill样本(数百级)为基准做扫描器一致性评估，是评估安全工具覆盖面的可复用方法",
+          "将学术威胁标签、行业框架与扫描器规则源整合为单一分类体系，降低多源情报对齐成本"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "Agent Skill 威胁分类法构建与扫描器一致性评估实操手册（Source/Mechanism/Target 三轴）",
+      "advice_text": "对内部 AI Agent 与 LLM 运行时建立 Skill 引入准入流程：任何新 Skill（提示词模板、工具插件、MCP 扩展）须经安全评审，核对来源、机制、目标三轴标签后方可上架；在 Skill 注册表（若使用 LangChain/GPT 工具链的 tool registry）中强制记录 source 与机制分类字段。\n收敛 LLM Agent 出站与执行权限：Agent 容器在 K8s 中以最小权限 ServiceAccount 运行，禁用 privileged；限制 egress 仅允许白名单端点，防止 Skill 注入导致的数据外泄或横向移动（对齐数据安全法、个人信息保护法最小必要原则）。\n将 386 个市场 Skill 扫描样本与三轴威胁分类法固化为内部 Skill 供应链审计基线：在 CI/CD 中增加 skill-scanner 一致性校验步骤，统一不同扫描器（按 Source/Mechanism/Target）风险类别语义，消除'同行为异描述'造成的漏判。\n为 Nginx 前置的 Agent API 网关（/api/mcp/*、Agent 工具面）配置端点白名单与速率限制，配合 AGENT_ENGINE_TOOLS 默认 none 的 fail-closed 策略，仅显式放行的 Skill 工具可被 Agent 调用，降低被恶意 Skill 滥用的攻击面。\n组织已部署 AI Agent 与大模型并面临 Skill 供应链风险，需从准入、权限收敛、扫描基线、网关白名单四个层面加固资产面。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.65
+      }
+    },
+    {
+      "id": "iacr:2026/3076",
+      "title": "Exact Post-Quantum Security Analysis of Ascon Authenticated Encryption under Nonce Misuse",
+      "summary": "Ascon AEAD is a lightweight authenticated encryption algorithm recently standardized by NIST as SP 800-232, and is expected to be deployed in a wide range of resource-constrained applications. In this paper, we study its post-quantum security under nonce reuse in the quantum random permutation model. We assume that the adversary makes classical queries to the keyed construction and quantum queries to the public permutation and its inverse. We prove the security up to $\\min\\{2^{\\kappa/2},2^{c/3}\\",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3076",
+      "intel_domain": "security_tech",
+      "hotspot_id": "iacr:2026/3076",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "513aefb3dfe14d8ea5fbf5413bfa935a",
+          "latency_ms": 2420
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "OKVRRQULURQ62DJBUWMNLIVOW4",
+          "latency_ms": 21489
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 1485
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "分析Ascon AEAD（NIST SP 800-232标准）在nonce重用时的后量子安全，证明量子随机置换模型下安全性上界为min{2^κ/2, 2^c/3}量级",
+        "tech_topics": [
+          "Ascon AEAD",
+          "post-quantum security",
+          "nonce misuse",
+          "quantum random permutation model",
+          "NIST SP 800-232",
+          "lightweight authenticated encryption"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "Ascon AEAD已被NIST标准化为SP 800-232，预期部署于资源受限场景",
+          "研究假设：对手对密钥化构造做经典查询，对公开置换及其逆做量子查询",
+          "在nonce重用（nonces misuse）条件下刻画后量子安全边界",
+          "安全上界为 min{2^κ/2, 2^{c/3}}，其中κ为密钥/状态位宽，c为置换容量",
+          "采用quantum random permutation (QRP) 模型进行证明"
+        ],
+        "confidence": 0.85
+      },
+      "knowledge_text": "Ascon AEAD 在 nonce 重用下的后量子安全边界（NIST SP 800-232）——资源受限场景部署的 nonce 管理实操手册",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2611.36899v1",
+      "title": "JANUS: Permission-Guided Intrusion Detection in Kubernetes via Cross-Modal Association",
+      "summary": "Kubernetes has become a widely adopted platform for deploying and orchestrating cloud-native applications that support critical services. Workload permissions govern access to Kubernetes resources, but their abuse can expose sensitive information and enable privilege escalation. Static analysis of role-based access control (RBAC) configurations can identify workloads' effective permissions and potential privilege-escalation paths, but cannot establish whether these permissions are exercised at r",
+      "source": "信息安全",
+      "url": "https://arxiv.org/abs/2611.36899v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.36899v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "b130768876504a2c83b0b076a8bc32a9",
+          "latency_ms": 6733
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": false,
+          "skipped": false,
+          "detail": "ai_fail",
+          "artifact_id": null,
+          "latency_ms": 26065
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "YVXXU533BCA7AQSQSIKJF334JR",
+          "latency_ms": 72870
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出JANUS框架，结合K8s RBAC静态权限分析与运行时行为，通过跨模态关联识别权限滥用与提权路径，实现更精准的入侵检测",
+        "tech_topics": [
+          "Kubernetes",
+          "RBAC",
+          "权限滥用",
+          "提权检测",
+          "入侵检测",
+          "跨模态关联",
+          "云原生安全"
+        ],
+        "technique_area": "detection",
+        "maturity": "research",
+        "key_points": [
+          "RBAC静态分析可识别有效权限与潜在提权路径，但无法判断权限是否被实际行使",
+          "将权限静态分析结果与运行时行为做跨模态关联，用于判定权限是否被滥用",
+          "基于权限指导的入侵检测比纯流量检测更具语义针对性"
+        ],
+        "confidence": 0.85
+      },
+      "knowledge_text": "",
+      "advice_text": "收敛 K8s 集群 ServiceAccount 权限：按命名空间最小化 ClusterRole 绑定，移除不必要的 cluster-admin 与 secrets.get 全量权限，使用 RBAC 审计 dry-run 定位冗余规则\n对 AI Agent 及大模型相关 Pod 启用 seccomp 与只读根文件系统，限制其 ServiceAccount 仅可访问业务必需 Namespace 的 API，禁止跨命名空间提权路径\n将 Nginx、MySQL 所在 K8s 工作负载置于独立 Namespace，通过 NetworkPolicy 隔离东西向流量，阻断由低权限组件向数据库发起非预期请求的提权链路\n在公有云 K8s 集群中启用 RBAC 变更审计，将 ServiceAccount、RoleBinding 修改纳入等保 2.0 要求的身份访问控制日志留存，保存周期不少于 6 个月\n该组织运行自建 K8s 集群且使用 AI Agent，权限面大且易被滥用，需从静态收敛与隔离层面压缩提权路径。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.95
+      }
+    },
+    {
+      "id": "arxiv:2611.36867v1",
+      "title": "Enhancing Protocol Fuzzing via LLM-Generated Semantic-Aware Mutators",
+      "summary": "Network protocol implementations are critical to system security but vulnerable due to their complexity. Mutation-based protocol fuzzing is widely used to find such flaws, but its general-purpose mutators often violate field semantics and cross-field constraints, producing invalid messages rejected early. This paper introduces a novel system design that enhances mutation-based protocol fuzzing with protocol-specific, semantic-aware mutators. These mutators generate more valid messages reaching d",
+      "source": "漏洞治理",
+      "url": "https://arxiv.org/abs/2611.36867v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.36867v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "6969df9b852443f18fe65a40004afecb",
+          "latency_ms": 3185
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "JGPRAF7RTZPVPYUUG2T4DVH2CC",
+          "latency_ms": 41177
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 26274
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出基于LLM生成的协议特异性语义感知变异器，解决通用变异器违反字段语义与跨字段约束导致无效消息被早期拒绝的问题，提升协议模糊测试的深度。",
+        "tech_topics": [
+          "protocol fuzzing",
+          "LLM",
+          "semantic-aware mutator",
+          "mutation-based testing",
+          "network protocol security"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "通用变异器常违反字段语义与跨字段约束，产生被早期拒绝的无效消息，限制模糊测试深度",
+          "用LLM生成协议特异性、语义感知的变异器，使生成的消息更可能通过协议验证",
+          "变异器针对特定协议的字段语义与跨字段约束进行消息变异，提高有效消息到达深层逻辑的比例"
+        ],
+        "confidence": 0.8
+      },
+      "knowledge_text": "基于LLM生成协议特异性语义感知变异器增强协议模糊测试深度的实操手册",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "security_FreeBuf_3fefc045acd9",
+      "title": "「被记住」不等于「被授权」：拆解 Agent 长期记忆投毒的持久化路径与 PerMIT 双层权限记忆架构",
+      "summary": "本文基于石溪大学与 AWS AI Labs 研究人员 2026 年 10 月公开的论文 PerMIT（Securing Persistent Memory for LLM Agents，arXiv:2610.28987，经安全内参编译转引）做结构化深拆，并结合 2026 年 11 月 Agent 记忆安全相关的公开研究动态做趋势分析。文中全部图示均为作者基于公开披露信息的分析还原，非官方图表；论文",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/news/514803.html",
+      "intel_domain": "security_tech",
+      "hotspot_id": "security_FreeBuf_3fefc045acd9",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "5496cb3dd638441482e5e92cc1cc276f",
+          "latency_ms": 3926
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "X7OWOVDK5IIX5VALQWCXTSSSES",
+          "latency_ms": 14415
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "SDVXWIIN24M4AQUTIDDFIIMOOO",
+          "latency_ms": 51819
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "PerMIT提出双层权限记忆架构，区分『被记住』与『被授权』，阻断Agent长期记忆投毒的持久化传播路径",
+        "tech_topics": [
+          "LLM Agent",
+          "长期记忆投毒",
+          "持久化权限",
+          "PerMIT",
+          "权限记忆架构",
+          "AI安全"
+        ],
+        "technique_area": "defense",
+        "maturity": "research",
+        "key_points": [
+          "Agent长期记忆中的投毒内容可经持久化层跨会话留存并影响后续决策，『被记住』不等于『被授权』",
+          "PerMIT将记忆访问与权限授予解耦，建立双层权限记忆架构，对写入记忆的每条信息单独校验授权级别",
+          "基于论文arXiv:2610.28987（石溪大学与AWS AI Labs，2026年10月公开），结合2026年11月Agent记忆安全研究动态做趋势分析"
+        ],
+        "confidence": 0.78
+      },
+      "knowledge_text": "LLM Agent 长期记忆投毒持久化路径分析与 PerMIT 双层权限记忆架构防护手册",
+      "advice_text": "对生产环境 AI Agent 的长期记忆库（向量存储/记忆表）实施写前授权校验：每条待写入记忆携带显式授权级别（如 user_confirmed、system_trusted），未达阈值的投毒候选内容拒绝落盘，对齐 PerMIT『被记住≠被授权』双层解耦原则。\n收敛 Agent 记忆写入接口权限：K8s 内 Agent sidecar 与记忆存储（MySQL/向量 DB）之间通过 ServiceAccount + 只读 RBAC 分离读/写凭据，禁止 Agent 以高权限身份批量注入记忆条目；在 Nginx 网关层对 /memory/write 类 API 强制 mTLS 与限流。\n对记忆库建立来源可信域白名单：仅允许 operator 标记为 trusted source 的外部内容进入持久层，互联网爬取/用户提交等 untrusted 内容只进隔离暂存区并打 taint 标签，阻断跨会话持久化传播。\n组织已部署 AI Agent + 大模型并依赖 K8s/MySQL，长期记忆投毒一旦持久化将跨会话影响决策，需从写入授权与权限收敛两侧封堵。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.85,
+        "match": 0.9
+      }
+    },
+    {
+      "id": "gdelt_FreeBuf_3fefc045acd9",
+      "title": "「被记住」不等于「被授权」：拆解 Agent 长期记忆投毒的持久化路径与 PerMIT 双层权限记忆架构",
+      "summary": "本文基于石溪大学与 AWS AI Labs 研究人员 2026 年 10 月公开的论文 PerMIT（Securing Persistent Memory for LLM Agents，arXiv:2610.28987，经安全内参编译转引）做结构化深拆，并结合 2026 年 11 月 Agent 记忆安全相关的公开研究动态做趋势分析。文中全部图示均为作者基于公开披露信息的分析还原，非官方图表；论文",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/news/514803.html",
+      "intel_domain": "security_tech",
+      "hotspot_id": "gdelt_FreeBuf_3fefc045acd9",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "7a0e44e6cb1846fc990d669b9510311d",
+          "latency_ms": 15639
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "J7Q7FNULCNSO64EMEUX4M4XTEX",
+          "latency_ms": 54996
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "DHHZVJZ554AOAEGVSCEDWF3PMP",
+          "latency_ms": 26674
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "拆解 Agent 长期记忆投毒的持久化路径，提出 PerMIT 双层权限记忆架构（记住≠授权），为 LLM Agent 记忆安全提供防护设计。",
+        "tech_topics": [
+          "LLM Agent",
+          "长期记忆投毒",
+          "PerMIT架构",
+          "双层权限记忆",
+          "记忆持久化",
+          "Agent安全",
+          "权限隔离"
+        ],
+        "technique_area": "defense",
+        "maturity": "research",
+        "key_points": [
+          "「被记住」不等于「被授权」：Agent 长期记忆中的信息不代表已获得访问/执行授权，需区分记忆事实与权限授予",
+          "记忆投毒持久化路径：恶意内容写入长期记忆后可跨会话持续影响 Agent 行为",
+          "PerMIT 双层权限记忆架构：在记忆层与权限层之间设置双层隔离，防止记忆中内容自动转化为执行授权",
+          "研究来源：石溪大学与 AWS AI Labs 2026年10月论文 PerMIT (arXiv:2610.28987)",
+          "设计原则：记忆存储与权限判定解耦，记忆内容不自动提升 Agent 的权限边界"
+        ],
+        "confidence": 0.72
+      },
+      "knowledge_text": "LLM Agent 长期记忆投毒防护：PerMIT 双层权限记忆架构实操手册（记忆事实与执行授权解耦）",
+      "advice_text": "对 AI Agent 的长期记忆存储（如向量数据库/内存模块）实施写前校验：记忆写入接口增加来源签名或可信白名单（仅允许 agent 自身会话内生成内容），拒绝未签名或外部注入的持久化条目，防止投毒内容跨会话驻留。\n在 Agent 运行时与执行层之间引入权限判定中间件（对应 PerMIT 双层隔离思想）：记忆检索结果仅作为'事实引用'传入提示词，不自动触发工具调用或 API 授权；任何执行动作须由独立的权限校验模块复核，记忆字段不得提升调用方权限边界。\n收敛 Agent 容器（K8s Pod）的服务账户与 API 权限：限制其仅可访问记忆存储与必要的业务 API，禁止直接持有数据库、K8s 管理面或对象存储的写入凭据，按最小权限原则收敛 token 作用域。\n长期记忆投毒的持久化路径依赖写入不校验与记忆自动升级为执行授权，从写入口和权限解耦两个层面切断该链路。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.78,
+        "match": 0.85
+      }
+    },
+    {
+      "id": "arxiv:2611.36820v1",
+      "title": "Defending FCG-Based Malware Detectors Against Metamorphic Android Variants via LLM-Powered Code Refactoring",
+      "summary": "LLM-generated malwares pose a mounting threat to automated detection systems, as rewritten malicious code shifts beyond what classifiers learned from static corpora. While graph-based Android malware classifiers operating on function call graphs, especially when enriched with LLM features, have established strong detection accuracy; they remain brittle against this emerging attack surface, dropping up to over 60% in accuracy. Standard graph augmentation strategies fail to address this gap: they ",
+      "source": "攻击面管理",
+      "url": "https://arxiv.org/abs/2611.36820v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.36820v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "29d9a00226cd492880c106e911c2fae2",
+          "latency_ms": 45797
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "LY3XMTPHMSNWDNAP2YAIAMQ2IQ",
+          "latency_ms": 15130
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 1866
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "LLM生成/改写型Android恶意软件使基于函数调用图的检测器准确率骤降超60%，传统图增强失效；论文提出以LLM驱动代码重构进行防御以恢复鲁棒性。",
+        "tech_topics": [
+          "函数调用图",
+          "LLM驱动代码重构",
+          "Android恶意软件检测",
+          "多态变异",
+          "图神经网络",
+          "对抗鲁棒性"
+        ],
+        "technique_area": "defense",
+        "maturity": "research",
+        "key_points": [
+          "LLM重写的恶意代码会移出分类器静态语料学到的特征空间，导致检测准确率下降最多超过60%",
+          "基于函数调用图(FCG)且融合LLM特征的分类器对常规样本准确率高，但对多态/改写变异脆弱",
+          "标准图数据增强策略无法弥补该鲁棒性缺口，需要新的重构式防御方法"
+        ],
+        "confidence": 0.78
+      },
+      "knowledge_text": "LLM生成/改写型Android恶意软件对FCG检测器的鲁棒性冲击与重构式防御实操手册",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2611.36530v1",
+      "title": "Kernel-Layer Runtime Defense for LLM Agents Against Indirect Prompt Injection",
+      "summary": "Large language model (LLM) agents are increasingly deployed to orchestrate complex workflows, autonomously invoking tools that interact with filesystems, network services, and execution environments. This autonomy exposes agents to indirect prompt injection (IPI): adversaries embed malicious instructions in retrieved content, requiring no access to the user or the model. Existing defenses operate at the model or application layer, above the execution boundary where injected instructions are actu",
+      "source": "AI安全",
+      "url": "https://arxiv.org/abs/2611.36530v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.36530v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "9a8d3c42b1104697afd620b29f6d94b2",
+          "latency_ms": 7181
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "RNJQCCMSM6COD6VSQY44E3DH6U",
+          "latency_ms": 19502
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "SDD2FGJ3JA44AOCIICHGHMIYJK",
+          "latency_ms": 33972
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出LLM Agent内核层运行时防御机制,通过在执行边界(内核层)拦截注入的恶意指令,抵御间接提示注入(IPI)攻击。",
+        "tech_topics": [
+          "indirect prompt injection",
+          "LLM agent security",
+          "kernel-layer defense",
+          "runtime interception",
+          "tool invocation"
+        ],
+        "technique_area": "defense",
+        "maturity": "research",
+        "key_points": [
+          "攻击面: LLM agent 自主调用工具(文件系统/网络/执行环境)时,被检索内容中嵌入的恶意指令触发间接注入",
+          "现有防御局限: 模型层/应用层防御位于执行边界之上,无法拦截已在执行边界处被实际触发的注入指令",
+          "防御思路: 将检测与拦截下沉到内核层运行时,在执行边界处对注入指令进行实时阻断",
+          "无需用户或模型访问即可实施攻击,凸显 agent 自主性带来的安全缺口"
+        ],
+        "confidence": 0.85
+      },
+      "knowledge_text": "LLM Agent 内核层运行时防御实操手册：在执行边界拦截间接提示注入",
+      "advice_text": "在 AI Agent 容器/K8s Pod 中禁用非必要工具调用权限：将 LLM Agent 进程以非 root 用户运行，挂载只读文件系统，通过 seccomp/AppArmor 限制 execve、网络出站等系统调用，缩小间接注入可触发的执行边界。\n为 AI Agent 的工具调用层（文件系统/网络/Shell）添加白名单代理：所有 outbound 请求经企业代理并绑定源 IP（Pod IP），非白名单域名直接拒绝；文件系统工具限定在 workspace 卷内，禁止访问 /etc、~/.ssh 等敏感路径。\n在 K8s 中为 AI Agent 工作负载启用 NetworkPolicy：默认拒绝 Pod 间流量，仅放行大模型推理服务与内部必要 API，阻断被注入指令尝试外联 C2 或横向移动的路径。\n配置大模型推理网关（Nginx 前置）启用请求审计日志，记录所有 tool invocation 的完整 prompt 与参数，留存 180 天以满足等保 2.0 日志留存要求。\n间接提示注入的攻击面在 Agent 自主工具调用与执行边界，收敛工具权限与网络出口是阻断实际损害的第一道防线。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.7
+      }
+    },
+    {
+      "id": "arxiv:2611.36364v1",
+      "title": "Auditing Adversarial Robustness with Training-time Canaries",
+      "summary": "Adversarial robustness is commonly evaluated using empirical robust accuracy against specific attacks or certified robustness guarantees. However, such evaluations focus on measuring defense performance on fixed data, rather than deliberately constructing cases that may expose weaknesses in the defense. To complement existing robustness evaluation, we propose a canary-based adversarial robustness auditing framework designed to elicit worst-case examples. Our method constructs training-time canar",
+      "source": "AI安全",
+      "url": "https://arxiv.org/abs/2611.36364v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.36364v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "c68bf07ecc604aef946fb399e96bbeb4",
+          "latency_ms": 4010
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "DAEP7TDPQY3J5RZMIM4GCOZKCD",
+          "latency_ms": 27593
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "QS3YUXYJABL5ADSURTJYNMKNMN",
+          "latency_ms": 38932
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出基于金丝雀的训练期对抗鲁棒性审计框架，通过构造可暴露防御弱点的最坏情形样本来评估对抗鲁棒性。",
+        "tech_topics": [
+          "对抗鲁棒性",
+          "安全审计",
+          "金丝雀检测",
+          "深度学习安全",
+          "最坏情形分析"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "现有鲁棒性评估聚焦于固定数据上防御表现的度量（经验鲁棒精度或认证保证），而非主动构造暴露缺陷的测试用例",
+          "提出canary-based框架，在训练期植入金丝雀以激发最坏情形示例",
+          "该框架作为对现有鲁棒性评估方法的补充，旨在系统性暴露防御弱点"
+        ],
+        "confidence": 0.75
+      },
+      "knowledge_text": "基于训练期金丝雀的对抗鲁棒性审计手册（canary-based worst-case 样本构造与验证）",
+      "advice_text": "对 K8s 集群内承载大模型推理/训练服务的 Deployment 与 ConfigMap 建立对抗样本输入过滤器，在 Nginx Ingress 层启用请求体大小与内容特征限制，阻止最坏情形样本直接触达模型端点\n将 AI Agent 与 大模型 相关服务以独立 Namespace 隔离，通过 NetworkPolicy 限制跨 Namespace 流量仅允许 gRPC/REST 必要端口，降低金丝雀样本经 Agent 工具链横向扩散的风险\n在等保2.0 二级要求下，对大模型训练/推理流水线的模型文件、数据集与日志实施访问控制收敛：K8s 侧以 RBAC 限定仅 ml-engineer 角色可挂载模型 Volume，MySQL 中模型元数据表开启字段级加密\n对 公有云 中运行 Docker 镜像的 大模型 基础镜像建立最小化补丁基线，禁止使用 latest tag，CI 流水线强制扫描镜像内已知漏洞后再部署\n对抗鲁棒性审计框架暴露的是模型训练期弱点，防护重点应锁定在模型服务边界与数据访问面",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.4
+      }
+    },
+    {
+      "id": "security_FreeBuf_1ea6b8e7dfb5",
+      "title": "蓝队应急复盘：由凭证泄露引发的内网入侵事件分析",
+      "summary": "最近在蓝队应急期间总，是有一种突然的告警，就是突然直接内网横向了，直接就被打穿了。\n在近期的蓝队值守中，我发现很多都是直接被突然打穿，然后一点征兆都没有。在之前的红队的攻防演练中，红队~~~~上传工具第一步就是要免杀，虽然最近有了ai大家的效率都稳步提升，但是我们还是觉得没有前期的征兆直接拿下靶标是一件多么恐怖的事情。​     自我最近的一次应急后我才发现，我好像找到了原因。应急背景​    在",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/web/514673.html",
+      "intel_domain": "threat_intel",
+      "hotspot_id": "security_FreeBuf_1ea6b8e7dfb5",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "9115ee991dd1476f87b88c78788106e7",
+          "latency_ms": 2084
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "UGYZIY6EATI2YPFQKJDIL3VFDI",
+          "latency_ms": 35169
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 5849
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "蓝队应急复盘发现由凭证泄露引发内网横向入侵，红队利用免杀工具上传后无征兆直接打穿目标。",
+        "threat_actors": [],
+        "campaigns": [],
+        "ttps": [],
+        "iocs": [],
+        "target_sectors": [],
+        "confidence": 0.3
+      },
+      "knowledge_text": "蓝队复盘研判：凭证泄露驱动的内网横向入侵与免杀工具无征兆打穿目标",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "gdelt_FreeBuf_1ea6b8e7dfb5",
+      "title": "蓝队应急复盘：由凭证泄露引发的内网入侵事件分析",
+      "summary": "最近在蓝队应急期间总，是有一种突然的告警，就是突然直接内网横向了，直接就被打穿了。\n在近期的蓝队值守中，我发现很多都是直接被突然打穿，然后一点征兆都没有。在之前的红队的攻防演练中，红队~~~~上传工具第一步就是要免杀，虽然最近有了ai大家的效率都稳步提升，但是我们还是觉得没有前期的征兆直接拿下靶标是一件多么恐怖的事情。​     自我最近的一次应急后我才发现，我好像找到了原因。应急背景​    在",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/web/514673.html",
+      "intel_domain": "threat_intel",
+      "hotspot_id": "gdelt_FreeBuf_1ea6b8e7dfb5",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "f0f1a157234d4cdcacdf7b042469ded2",
+          "latency_ms": 11634
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "66NKZ6ORSG75MYPNSFRAKTB74H",
+          "latency_ms": 23610
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=6 profiles=2",
+          "artifact_id": "TYWVW3Z5MK75AA7ARTCMZYZ4P6",
+          "latency_ms": 37488
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "蓝队应急复盘指出凭证泄露可致内网无征兆横向打穿，红队免杀与AI提升隐蔽性加剧威胁。",
+        "threat_actors": [],
+        "campaigns": [],
+        "ttps": [
+          "T1078",
+          "T1021"
+        ],
+        "iocs": [],
+        "target_sectors": [
+          "金融",
+          "能源",
+          "政府",
+          "医疗",
+          "制造",
+          "互联网"
+        ],
+        "confidence": 0.25
+      },
+      "knowledge_text": "蓝队应急研判：凭证泄露引发无征兆内网横向打穿与红队免杀/AI 隐蔽性加剧的威胁态势",
+      "advice_text": "收敛 Kubernetes ServiceAccount 权限：为 AI Agent 与 CI/CD 工作负载设置最小化 RBAC（ClusterRole 仅授予 get/list），移除 default ServiceAccount 的宽泛权限，并对 k8s 内 secret 启用 external-secrets 或 Vault 注入，禁止明文 .env。\n在 Nginx 网关层与 Ingress 上启用 mTLS 或 SNI 级内部服务间认证，限制跨命名空间访问，部署 NetworkPolicy 默认 deny，仅放行 AI Agent 调用大模型 API 所需的 egress 域名。\n对 MySQL 数据库账户执行权限审计，回收所有拥有 SUPER/FILE/GRANT OPTION 的账号，启用 1609 端口仅限内网安全组白名单访问，并开启连接级审计日志（general_log 或 audit plugin）。\n在 AI Agent 与大模型推理服务侧实施出站流量白名单（仅放行模型 API endpoint），并对 Agent 运行容器施加 seccomp 与 capability drop，防止凭证泄露后被用于横向调用。\nT1078 有效账户与 T1021 远程服务是凭证泄露后横向打穿的主路径，须从 K8s RBAC、网络隔离、数据库权限与 AI 出站面四端同时收敛。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.15,
+        "match": 0.2
+      }
+    },
+    {
+      "id": "iacr:2026/3065",
+      "title": "(Significantly) Faster Post-Quantum Public-Key PCFs for OT",
+      "summary": "Public-Key Pseudorandom Correlation Functions (PK-PCFs) enable N users to locally generate and publish their public keys on a bulletin board, from which any pair of users can non-interactively compute an unbounded number of correlated strings. These outputs can then be used to significantly speed up secure computation protocols. \n    \nA line of work has focused on building efficient PK-PCFs for Oblivious Transfer (OT) in the post-quantum regime. To this end, the recent work of Agrawal, Bhushan, ",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3065",
+      "intel_domain": "security_tech",
+      "hotspot_id": "iacr:2026/3065",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "48995f9162cc49e08be906e578a7c44a",
+          "latency_ms": 3707
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "AYX5752MZI3FKPZZL32VRNHBQW",
+          "latency_ms": 38756
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 1970
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出后量子体制下更快的面向OT的公钥伪随机关联函数(PK-PCF)方案，支持用户发布公钥后非交互生成任意多关联串以加速安全计算",
+        "tech_topics": [
+          "后量子密码",
+          "公钥PCF",
+          "Oblivious Transfer",
+          "安全计算",
+          "非交互关联串生成",
+          "bulletin board 公钥发布"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "PK-PCF 让 N 个用户各自本地生成并仅在公钥栏(bulletin board)发布公钥",
+          "任意用户对可基于公钥非交互地计算无界数量的关联串",
+          "该输出可用于显著加速安全计算协议",
+          "目标场景：后量子体制下高效的 OT 用 PK-PCF"
+        ],
+        "confidence": 0.85
+      },
+      "knowledge_text": "后量子体制下基于公钥PCF加速OT安全计算的工程落地要点：bulletin board公钥发布与非交互关联串生成的可行性边界与选型建议",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "security_FreeBuf_93464fda1c5a",
+      "title": "一份没有署名的答卷：十道选择题，99% 认出 Agent 背后的模型",
+      "summary": "十道选择题，不注入、不越权，就能认出 Agent 背后的模型。论文实测 25 个模型 10 题识别率 99.0%，4 个 Agent 跨 28 组合 3 次交互内 99.7%。附复现日志与防御清单。",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/ai-security/514610.html",
+      "intel_domain": "security_tech",
+      "hotspot_id": "security_FreeBuf_93464fda1c5a",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "5821dd7782da44789284276cc8b15158",
+          "latency_ms": 26320
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "T5BDQCXF357VLNRZ4YFVZXZEZR",
+          "latency_ms": 31062
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "FYE4XZZ43APCACSFRCVELNXHQR",
+          "latency_ms": 29658
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "论文提出仅凭十道选择题、不注入不越权即可识别Agent背后基座模型，实测25个模型识别率99.0%，4个Agent跨28种组合在3次交互内达99.7%。",
+        "tech_topics": [
+          "LLM指纹识别",
+          "Agent安全",
+          "模型识别",
+          "AI安全评测",
+          "攻击面分析"
+        ],
+        "technique_area": "exploit",
+        "maturity": "poc",
+        "key_points": [
+          "通过设计十道选择题即可识别Agent背后的基座模型，无需提示注入或越权访问",
+          "对25个模型实测识别率达99.0%，覆盖主流模型",
+          "在4个Agent、跨28种组合、3次交互内识别率达99.7%",
+          "论文附带复现日志与防御清单，可指导安全团队进行自查加固"
+        ],
+        "confidence": 0.85
+      },
+      "knowledge_text": "基于选择题指纹的 Agent 基座模型识别：检测复现与防御加固手册",
+      "advice_text": "对生产环境中暴露的 AI Agent 服务（如基于 Nginx 反向代理的 /agent 端点）增加模型指纹探测防护：在 Agent 推理层之前部署语义归一化中间件，将不同基座模型的输出风格、token 习惯差异统一平滑，降低十道选择题式指纹识别的可区分度。\n审查 Kubernetes 中 AI Agent 相关 Pod 的出站白名单与 ServiceAccount 权限收敛，确保 Agent 容器仅能访问其推理端点（如 OpenAI-compatible API 网关），禁止直连外部模型 API，防止攻击者通过 Agent 交互间接枚举模型版本。\n在 Nginx 层对 Agent 交互接口启用限流（如 limit_req 模块）并记录每次交互的 session 维度日志，限制单 IP/单会话在短窗口内的交互次数，抬高 3 次交互完成识别的攻击成本。\nAgent 服务是模型指纹暴露的直接载体，需从推理层归一化、网络出站收敛、交互限流三方面降低可识别性。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.95,
+        "match": 0.75
+      }
+    },
+    {
+      "id": "gdelt_FreeBuf_93464fda1c5a",
+      "title": "一份没有署名的答卷：十道选择题，99% 认出 Agent 背后的模型",
+      "summary": "十道选择题，不注入、不越权，就能认出 Agent 背后的模型。论文实测 25 个模型 10 题识别率 99.0%，4 个 Agent 跨 28 组合 3 次交互内 99.7%。附复现日志与防御清单。",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/ai-security/514610.html",
+      "intel_domain": "security_tech",
+      "hotspot_id": "gdelt_FreeBuf_93464fda1c5a",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "cf4e7d32782d48b19cc42b1192fe9883",
+          "latency_ms": 2478
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "QRSVZRLK25JQFD5BKA24BFU2VX",
+          "latency_ms": 4520
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "DSFJZK6A3AO5AACBJGYYZ3O2NK",
+          "latency_ms": 28190
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "通过10道选择题在正常交互内识别Agent背后模型，25模型识别率99.0%，4Agent跨28组合3次交互99.7%，无需注入或越权。",
+        "tech_topics": [
+          "LLM指纹识别",
+          "AI Agent安全",
+          "模型识别",
+          "prompt指纹",
+          "Agent可观测性"
+        ],
+        "technique_area": "detection",
+        "maturity": "research",
+        "key_points": [
+          "无需注入或越权即可通过多轮选择题识别Agent底层LLM",
+          "25个模型10题识别率达99.0%",
+          "4个Agent跨28种组合在3次交互内识别率达99.7%",
+          "论文附带复现日志与防御清单，可参照做Agent侧防护"
+        ],
+        "confidence": 0.85
+      },
+      "knowledge_text": "基于多轮选择题的 LLM Agent 底层模型指纹识别：检测原理、复现步骤与防御清单",
+      "advice_text": "对暴露给外部或内部多租户的 AI Agent 服务（K8s 内 ai-agent 命名空间），限制单会话最大交互轮次至 3 轮以内，超限返回固定拒答模板，阻断第 4+ 轮选择题式指纹探测。\n在 AI Agent 推理网关（Nginx Ingress 或 sidecar）增加响应脱敏规则：剥离模型默认 system prompt 特征词与工具调用 JSON 结构，统一响应 schema，消除 28 种 Agent 组合间的格式差异。\n收敛 Agent 大模型调用链权限：K8s 内 ai-agent 工作负载仅通过 ServiceAccount + 网络策略访问指定模型端点（如 internal-llm:8080），禁止直连公有云 LLM API，缩小可被指纹区分的后端模型暴露面。\n在 Docker 镜像构建层（ai-agent 基础镜像）固化统一 response 后处理钩子（如 proxy 层注入随机噪声字段），使同类 Agent 对外输出呈现统计不可区分性。\n按等保 2.0 三级的访问控制要求，在 Nginx 层对 Agent 接口叠加身份认证 + IP 限流（如 10 req/min/IP），降低批量选择题探测的可行性。\n指纹探测依赖多轮正常交互与 Agent 响应差异化，从轮次限制、响应脱敏、后端收敛、输出噪声、访问控制五层切断可区分信号。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.95,
+        "match": 0.85
+      }
+    },
+    {
+      "id": "security_FreeBuf_2e8e2ec41ef7",
+      "title": "MCP 客户端校验了版本和能力，唯独没管服务端往上下文里写什么",
+      "summary": "同一段 MCP 握手，客户端校验版本、能力、字段类型，唯独不校验内容：5 万字符的工具描述和 46 个不可见字符原样进提示词，远端 55 个服务端里，4 个连不存在的版本都照收。",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/ai-security/514582.html",
+      "intel_domain": "security_tech",
+      "hotspot_id": "security_FreeBuf_2e8e2ec41ef7",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "c8b97dc97ed24789861840cb3f8a585f",
+          "latency_ms": 2574
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "VYDMOT6F6DTHLAGSHFNPE2CT4B",
+          "latency_ms": 10474
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "CXVJJJZZ4LL7A5SDSCGHZKYLRS",
+          "latency_ms": 15187
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "MCP 客户端握手校验覆盖版本、能力与字段类型，但不校验工具描述等注入内容，导致超长描述与不可见字符可原样进入提示词，远端服务端存在宽松版本兼容问题。",
+        "tech_topics": [
+          "MCP",
+          "提示词注入",
+          "内容校验缺失",
+          "工具描述",
+          "握手协议",
+          "不可见字符"
+        ],
+        "technique_area": "detection",
+        "maturity": "research",
+        "key_points": [
+          "客户端协议校验应区分结构性校验（版本/能力/类型）与内容性校验（注入风险字段）",
+          "工具描述等自由文本字段是提示词注入的高危入口，需做长度与字符集约束",
+          "不可见字符（如零宽字符）应在校验阶段被显式检测并剥离",
+          "服务端版本兼容性应做白名单而非全量接受，避免未知版本被静默放行"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "MCP 客户端提示词注入防护实操手册：工具描述内容校验、不可见字符剥离与服务端版本白名单",
+      "advice_text": "对 AI Agent 与 MCP 客户端握手阶段，在工具描述(tool description)及所有自由文本入站字段上加长度上限与字符集白名单校验，显式检测并剥离零宽等不可见字符，拒绝超限或含不可见字符的载荷，避免原样注入提示词。\nMCP 远端服务端版本兼容采用白名单机制而非全量接受：在网关/客户端配置中声明允许的协议与版本范围，未知版本静默放行改为拒绝并记录来源标识，收敛未知版本带来的注入面。\n在自建 K8s 集群内为 AI Agent/MCP 客户端 Pod 增加 NetworkPolicy 出站白名单与资源限制，隔离到独立命名空间，避免被注入的恶意工具描述在集群内横向执行或外联。\n收敛 AI Agent 运行时权限：以最小权限 ServiceAccount 运行 MCP 客户端容器，禁用非必要 exec/hostPath/特权，遵循等保 2.0 的访问控制要求。\nNginx 网关层对 MCP/Agent 相关入站接口增加请求体大小与字符校验前置拦截，超限直接 4xx，减少异常载荷到达下游大模型服务。\n组织使用 AI Agent+K8s+Nginx，需在校验、版本白名单、网络隔离与权限收敛处阻断注入与未知版本放行。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.85,
+        "match": 0.6
+      }
+    },
+    {
+      "id": "gdelt_FreeBuf_2e8e2ec41ef7",
+      "title": "MCP 客户端校验了版本和能力，唯独没管服务端往上下文里写什么",
+      "summary": "同一段 MCP 握手，客户端校验版本、能力、字段类型，唯独不校验内容：5 万字符的工具描述和 46 个不可见字符原样进提示词，远端 55 个服务端里，4 个连不存在的版本都照收。",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/ai-security/514582.html",
+      "intel_domain": "security_tech",
+      "hotspot_id": "gdelt_FreeBuf_2e8e2ec41ef7",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "326a4c642d044e8b80c50b92b5435a19",
+          "latency_ms": 2439
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "TXY3OCJ3AQAQAMISZIMI6ZDVUJ",
+          "latency_ms": 13675
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "DSHIZKKJ67BNA7BHSXIVIHY56P",
+          "latency_ms": 13817
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "MCP 客户端在握手中只校验版本、能力与字段类型，未校验服务端返回的内容本身，导致超长工具描述与不可见字符可直接注入提示词，且部分远端服务端对不存在的版本也未做拒绝。",
+        "tech_topics": [
+          "MCP",
+          "prompt injection",
+          "handshake validation",
+          "server capability validation",
+          "context injection"
+        ],
+        "technique_area": "exploit",
+        "maturity": "research",
+        "key_points": [
+          "MCP 握手校验集中在版本、能力声明与字段类型，缺少对服务端下发内容（如工具描述）的完整性与安全性校验",
+          "长内容（如 5 万字符工具描述）和不可见字符可未经过滤直接写入客户端提示词上下文，构成注入面",
+          "部分远端 MCP 服务端（4/55）对客户端发来的不存在版本未拒绝，版本协商缺乏 fail-closed 行为",
+          "防御方向：客户端应对服务端返回内容做长度/字符白名单与编码校验，服务端对未知版本应显式拒绝"
+        ],
+        "confidence": 0.8
+      },
+      "knowledge_text": "MCP 握手校验盲区：服务端工具描述与不可见字符注入提示词上下文的检测与加固 playbook",
+      "advice_text": "对组织内所有 MCP 客户端（含 AI Agent 运行时中的 MCP 接入点）升级或打补丁，确保握手阶段增加对服务端返回的工具描述做长度上限（如 4KB）与字符白名单（拒绝不可见/控制字符）校验。\n在 Kubernetes 集群中为每个 AI Agent 的 MCP 容器 Pod 配置 NetworkPolicy，将出向流量限制到白名单 MCP 服务端，阻断未知远端注入面。\n梳理等保 2.0 三级要求的访问控制条款，将 MCP 服务端连接收敛为最小权限，禁用对未知版本的 fail-open 协商，强制 fail-closed 拒绝。\n对 AI Agent 使用的 LLM 提示词构建模块增加输入预处理层，在拼接工具描述前执行不可见字符过滤与总长度截断，作为纵深防御。\n该攻击面直接作用于组织 AI Agent 与 MCP 客户端的提示词上下文，K8s 内 Pod 网络策略与等保 2.0 权限收敛可双重降低注入可达性。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.95,
+        "match": 0.8
+      }
+    }
+  ],
+  "llm_calls": {
+    "calls": 141,
+    "failures": 0,
+    "last_error": ""
+  }
+}

@@ -1,8 +1,8 @@
 """v0.8.10 P5 跟踪与理解 job — SLA tracker 每小时 + Watchdog 日报每日。
 
 - ``workflow_sla_tick_job``: 重算三类 SLA (sync) 后评估临期/逾期 (evaluate)。
-  按 PRD §4.6 归属 ``agent_engine`` gate (默认关), gate 关闭时直接返回;
-  G4 演练走 ``POST /api/v1/workflow/slas/evaluate``, 不依赖 gate。
+  core 无条件调度 (2026-11-30 易用性修复 DEV-0439: sync+evaluate 为确定性 DB
+  计算, 无 agent_engine 依赖, 已移出 gate; 原 gate 挂靠 UI 按钮代跑属体验降级)。
 - ``workflow_watchdog_job``: 每日 08:00 生成当日简报 (Q1=A: ai_hub 同步直调,
   不依赖 agent_engine gate), AI 失败由 service 落确定性统计模板。
 """
@@ -14,11 +14,7 @@ _logger = logger.bind(component="jobs")
 
 
 async def workflow_sla_tick_job() -> None:
-    """P5: SLA 重算 + 评估 (每小时; agent_engine gate 关闭时不调度)。"""
-    from backend.extensions import is_extension_enabled
-
-    if not is_extension_enabled("agent_engine"):
-        return
+    """P5: SLA 重算 + 评估 (每小时, core 无条件; sync+evaluate 幂等)。"""
     try:
         from backend.services.sla_tracker_service import get_sla_tracker_service
 

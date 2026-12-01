@@ -1,0 +1,203 @@
+{
+  "config": "full",
+  "config_spec": {
+    "enable_extraction": true,
+    "enable_knowledge": true,
+    "enable_advice": true,
+    "enable_action": true
+  },
+  "items": [
+    {
+      "id": "ai_HackerNews_391f6b818ab5",
+      "title": "AI-powered React2Keys campaign steals secrets from 400 organizations",
+      "summary": "<p>Article URL: <a href=\"https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/\">https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50702672\">https://news.ycombinator.com/item?id=50702672</a></p>\n<p>Points: 2</p>\n<p># Comments: 0</p>",
+      "source": "BleepingComputer",
+      "url": "https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/",
+      "intel_domain": "security_tech",
+      "hotspot_id": "ai_HackerNews_391f6b818ab5",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "962a059c98ad47768f4492730cf007f6",
+          "latency_ms": 4372
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "KQNXZB3MZBZBTJASTFDS3EGSH6",
+          "latency_ms": 19611
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "GHS24Y44AZCMA7QTIKJDLWPPI5",
+          "latency_ms": 10664
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": false,
+          "detail": "escalated",
+          "artifact_id": "GHS24Y44AZCMA7QTIKJDLWPPI5",
+          "latency_ms": 2
+        }
+      },
+      "payload": {
+        "summary": "攻击者利用 AI 驱动的 React2Keys 活动从 400 家组织窃取密钥。",
+        "tech_topics": [
+          "密钥窃取",
+          "AI 驱动攻击",
+          "供应链/前端窃取",
+          "React",
+          "凭证泄露",
+          "React2Keys"
+        ],
+        "technique_area": "exploit",
+        "maturity": "production",
+        "key_points": [
+          "该活动为 AI 驱动的大规模密钥窃取行动，已波及约 400 家组织。",
+          "名为 React2Keys，与 React 生态相关。",
+          "具体攻击手法、载体与检测指标在给定资讯中未提供。"
+        ],
+        "confidence": 0.45
+      },
+      "knowledge_text": "React2Keys 供应链密钥窃取活动的应急响应与密钥轮换手册",
+      "advice_text": "对 CI/CD 流水线与前端构建环节（React 生态相关 npm 依赖）启用依赖锁定与来源校验（checksum + registry 白名单），在 Dockerfile 构建与 GitHub Actions workflow 中限制 npm install 仅从私有 registry/lockfile 解析，阻断 React2Keys 类供应链投毒进入前端制品\n收敛 K8s 集群与 CI 环境中的密钥暴露面：将硬编码在环境变量、ConfigMap 中的 API Key/云凭证迁移至 Vault 或 KMS 注入的 short-lived token，审计 Secret 挂载的 Pod 清单并对非必要 Pod 移除 secret 挂载\n对 AI Agent 与大模型调用链的服务凭证（推理网关 token、向量库 AK/SK）启用最小权限与按 Agent 身份签发，禁用共享长期凭证，防止密钥经 AI 工具链横向扩散\n情报指向 React 生态供应链与 AI 驱动的大规模密钥窃取，组织同时运行 K8s 与 AI Agent，需锁定前端依赖来源并收敛云/AI 服务长期凭证",
+      "case_id": "GHS24Y44AZCMA7QTIKJDLWPPI5",
+      "grade": {
+        "accuracy": 0.75,
+        "match": 0.85
+      }
+    },
+    {
+      "id": "security_FreeBuf_a328db365ffc",
+      "title": "从 0 到 1 自建轻量 EDR：Xedr 终端检测与响应实践",
+      "summary": "摘要企业终端侧「看得见、查得清、处置得了」一直是安全建设的难点。本文分享一套可本地独立部署的轻量 EDR 实践——xedr：Agent 负责采集与上报，控制台负责态势、威胁调查、情报、规则与部署运营。",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/sectool/514265.html",
+      "intel_domain": "threat_intel",
+      "hotspot_id": "security_FreeBuf_a328db365ffc",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "4c86b0dd1a9b452dab1dda4822b879cb",
+          "latency_ms": 1960
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "FKDT3QIXO3QEZKANYBJLC3V72Y",
+          "latency_ms": 17020
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 1749
+        },
+        "action": {
+          "stage": "action",
+          "ok": false,
+          "skipped": true,
+          "detail": "no_advice",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "资讯为自建轻量EDR实践分享，未涉及具体威胁情报",
+        "threat_actors": [],
+        "campaigns": [],
+        "ttps": [],
+        "iocs": [],
+        "target_sectors": [],
+        "confidence": 0.0
+      },
+      "knowledge_text": "轻量EDR自建设施研判：无具体威胁情报的可复现端侧检测与响应工程实践（Xedr）",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "gdelt_FreeBuf_a328db365ffc",
+      "title": "从 0 到 1 自建轻量 EDR：Xedr 终端检测与响应实践",
+      "summary": "摘要企业终端侧「看得见、查得清、处置得了」一直是安全建设的难点。本文分享一套可本地独立部署的轻量 EDR 实践——xedr：Agent 负责采集与上报，控制台负责态势、威胁调查、情报、规则与部署运营。",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/sectool/514265.html",
+      "intel_domain": "threat_intel",
+      "hotspot_id": "gdelt_FreeBuf_a328db365ffc",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "cdd75f043eb7406885dc07eee6ab06cd",
+          "latency_ms": 15252
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "TBY3SI7QJ4B7OG53JYAHJWCCYG",
+          "latency_ms": 25929
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 2279
+        },
+        "action": {
+          "stage": "action",
+          "ok": false,
+          "skipped": true,
+          "detail": "no_advice",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "文章分享轻量EDR（xedr）的自建实践，含Agent采集上报与控制台态势、调查、情报、规则及部署能力，非特定威胁事件。",
+        "threat_actors": [],
+        "campaigns": [],
+        "ttps": [],
+        "iocs": [],
+        "target_sectors": [],
+        "confidence": 0.0
+      },
+      "knowledge_text": "自建轻量EDR（xedr）能力边界与落地评估：Agent采集上报 + 控制台态势/调查/情报/规则/部署的可行性与风险",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 1.0,
+        "match": 0.0
+      }
+    }
+  ],
+  "llm_calls": {
+    "calls": 13,
+    "failures": 0,
+    "last_error": ""
+  }
+}

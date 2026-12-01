@@ -426,15 +426,15 @@ class HotspotScheduler:
             name="intel domain backfill (every 6h)",
             replace_existing=True,
         )
-        # v0.8.10 P2: 情报提取 (每 1h; agent_engine gate 关闭时不调度)
-        if _is_job_enabled("intel_extraction"):
-            self.scheduler.add_job(
-                jobs.intel_extraction_job,
-                trigger=IntervalTrigger(hours=1, start_date=_now_utc),
-                id="intel_extraction",
-                name="intel extraction (every 1h)",
-                replace_existing=True,
-            )
+        # v0.8.10 P2 / B2 DEV-0446: 情报提取 (每 1h) — 推手链路第一段, core 无条件
+        # 注册。gate 关时服务层走 ai_hub 可见降级 (R2), 不再随 agent_engine 停摆。
+        self.scheduler.add_job(
+            jobs.intel_extraction_job,
+            trigger=IntervalTrigger(hours=1, start_date=_now_utc),
+            id="intel_extraction",
+            name="intel extraction (every 1h)",
+            replace_existing=True,
+        )
 
     def _register_security_jobs(self, _now_utc: datetime) -> None:
         """安全图谱域: MITRE 同步 + CVE 同步 + security↔knowledge 实体统一。"""
@@ -608,21 +608,29 @@ class HotspotScheduler:
 
     def _register_workflow_jobs(self, _now_utc: datetime) -> None:
         """v0.8.10 P5 跟踪与理解域: SLA tracker + Watchdog 日报。"""
-        # tracker 每小时 (agent_engine gate 关闭时不调度; sync+evaluate 幂等)
-        if _is_job_enabled("workflow_sla_tick"):
-            self.scheduler.add_job(
-                jobs.workflow_sla_tick_job,
-                trigger=IntervalTrigger(seconds=3600, start_date=_now_utc),
-                id="workflow_sla_tick",
-                name="workflow SLA sync + evaluate (every 3600s)",
-                replace_existing=True,
-            )
+        # tracker 每小时 (core 无条件: 确定性 DB 计算无引擎依赖, 2026-11-30 DEV-0439 移出 gate; sync+evaluate 幂等)
+        self.scheduler.add_job(
+            jobs.workflow_sla_tick_job,
+            trigger=IntervalTrigger(seconds=3600, start_date=_now_utc),
+            id="workflow_sla_tick",
+            name="workflow SLA sync + evaluate (every 3600s)",
+            replace_existing=True,
+        )
         # Watchdog 日简报每日 08:00 Asia/Shanghai (core, ai_hub 直调)
         self.scheduler.add_job(
             jobs.workflow_watchdog_job,
             trigger=CronTrigger(hour=8, minute=0, timezone=SHANGHAI_TZ),
             id="workflow_watchdog",
             name="workflow watchdog daily brief (08:00 Shanghai)",
+            replace_existing=True,
+        )
+        # B2 / DEV-0446 推手链路第二段: 已确认情报 → advice 草案 (每 30min, core 无条件;
+        # interest 加权 top≤10, 服务层去重, 连续 3 败本 tick 熔断)
+        self.scheduler.add_job(
+            jobs.advice_auto_tick_job,
+            trigger=IntervalTrigger(seconds=1800, start_date=_now_utc),
+            id="advice_auto_tick",
+            name="advice auto tick (every 1800s)",
             replace_existing=True,
         )
 

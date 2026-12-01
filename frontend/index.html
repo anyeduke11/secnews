@@ -2,6 +2,23 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <!-- R0 防首屏闪烁 (2026-11-30 视觉重做): 先于 CSS 解析与 React 挂载写 data-theme「解析值」。
+         localStorage 'hotspot-theme' 存意图 (light|dark|paper|system);
+         system/非法值按 prefers-color-scheme 解析 → data-theme 只落 light|dark|paper,
+         与 contexts/ThemeContext.tsx 的 resolveTheme 同一映射, React 首帧不再二次改写 attribute。
+         storage/matchMedia 不可用时静默跳过, 落 CSS :root 默认亮色。 -->
+    <script>
+      (function () {
+        try {
+          var m = localStorage.getItem('hotspot-theme') || 'light';
+          if (m !== 'light' && m !== 'dark' && m !== 'paper' && m !== 'system') m = 'light';
+          if (m === 'system') {
+            m = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+          }
+          document.documentElement.setAttribute('data-theme', m);
+        } catch (e) { /* 隐私模式/禁用 storage: 走 CSS 默认 */ }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>热点地图 - SecNews</title>
@@ -35,7 +52,7 @@
       >
     </noscript>
   </head>
-  <body class="bg-dark-bg text-text-main font-sans antialiased">
+  <body class="font-sans antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -19,10 +19,10 @@ interface StampProps {
 }
 
 const COLOR_MAP: Record<StampColor, { bg: string; text: string; border: string }> = {
-  ok: { bg: 'var(--ok)', text: '#fff', border: 'var(--ok)' },
-  warn: { bg: 'var(--warn)', text: '#fff', border: 'var(--warn)' },
-  err: { bg: 'var(--err)', text: '#fff', border: 'var(--err)' },
-  info: { bg: 'var(--info)', text: '#fff', border: 'var(--info)' },
+  ok: { bg: 'var(--ok)', text: 'var(--text-on-color)', border: 'var(--ok)' },
+  warn: { bg: 'var(--warn)', text: 'var(--text-on-color)', border: 'var(--warn)' },
+  err: { bg: 'var(--err)', text: 'var(--text-on-color)', border: 'var(--err)' },
+  info: { bg: 'var(--info)', text: 'var(--text-on-color)', border: 'var(--info)' },
 };
 
 export const Stamp: React.FC<StampProps> = ({

@@ -149,8 +149,42 @@ pi; 锁版本 pi CLI 1.5.2 + SDK @earendil-works/* 1.7.0。
 版本族文档 = docs/v0.8.10/V0.8.10_PRD.md + V0.8.10_IMPLEMENTATION_PLAN.md; 权威 PRD =
 docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md。
 
+v0.8.11 (2026-12-01): Pi 引擎活化 + NAV3 三菜单收口 (B1~B5, DEV-0444~0450)。
+- B1 引擎活化 (DEV-0444): `backend/agent_engine/sessions.py` session_key 命名会话持久化 +
+  `skills.py` skill 注入组装 systemPrompt (源 `backend/config/{intel,advice,workflow,knowledge}_skills/`)
+  + `tools_registry.py` builtin_fetch 受控只读取数 (端点白名单 / GET-only / 回环 / 64KB / 审计);
+  **R1 裁决覆盖 v0.8.10 D5=a** — feature gate `agent_engine` 默认关 → **默认开** (一键回关即回
+  v0.8.10 行为); 三重闸保留 = gate 控控制面注册+autostart / `AGENT_ENGINE_TOKEN` 缺失 fail-closed
+  拒 spawn / `AGENT_ENGINE_TOOLS` 默认 "none" 零工具。T3 红线重演练 6/6 PASS
+  (docs/audit/V0811_T3_REDRILL_2026-12-01.md)。
+- B2 推手链路 (DEV-0446): advice 生成链 gate 早退删除 + `advice_auto_tick` 新 job +
+  interest 加权 top≤10 + 连续 3 败熔断 + 链路 e2e。
+- B3 埋点 (DEV-0447): migration 144 `nav_events` 表 + nav API + 前端 navTrack +
+  导航效率卡 + 90 天保留。
+- B4 前端重构 (DEV-0445): **NAV4 四菜单反转为 NAV3 三菜单** (`/` 资讯 → `/work` 工作台 →
+  `/settings` 设置; `/knowledge` `/action` 路由树原样保留直达, 仅并菜单归属层) +
+  /work 落地页 + 首屏 AI 推手轨 + /action 三子路由 + 埋点接线。
+- B5 收口 (DEV-0448/0449/0450): 全站 E2E 四类浏览器实测 + spec §0/§2/§3/§6 口径对齐实装 +
+  Signal 摘要 HTML 泄漏修复 (展示位统一过 plainSummary)。
+版本族文档 = docs/v0.8.11/V0.8.11_PLAN.md; 权威 PRD =
+docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md。
+
+v0.8.12 (2026-12-01): AI 原生工作台 — 第一性原理剥离人工节点 + 观测打磨 (B1~B4, DEV-0451~0458)。
+- 前置 (DEV-0451~0454): 第一性原理剥离三个人工节点 + pi 真实 LLM 通道 + 消融实验全矩阵
+  (5 配置 × n=30) + 四指标量化; PRD v1.0→v1.2 (§13 OQ-01~05 全闭合, θ=0.6 维持) +
+  V0.8.12_DEV_PLAN.md (B1~B4 / M1~M5)。
+- B1 (DEV-0455): migration 145 `advice_suppressions` 阻断可审计表 + harness K1/K3 口径修正。
+- B2 (DEV-0456): 联动与决策动作 — FR-P0-08 驳回联动 / FR-P1-01 adopt /
+  FR-P0-03 阻断回转与按日查询。
+- B3 (DEV-0457): 前端 /work 收口 — 派生状态四态 / 「已挡条目」区 / 采纳并立项单按钮 (零后端)。
+- B4 (DEV-0458): 观测与打磨收尾 — 工作台 KPI 面板 K1~K5 日粒度
+  (`GET /api/v1/workbench/kpi`, 口径 notes 后端下发前端透传) + 降 `knowledge:ai_fail`
+  (prompt 契约 + 3 次尝试 + `ai_failure_archive` 留档) + θ=0.6 试点周抽检口径入 RUNBOOK;
+  收口补强 = 生产装配断言 (`app.openapi()["paths"]`) + E2E 浏览器走查 PASS + G1 内部试点就绪。
+版本族文档 = docs/v0.8.12/V0.8.12_PRD.md + V0.8.12_DEV_PLAN.md; 权威 PRD =
+docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md。
 
 """
 
-APP_VERSION = "0.8.10"
+APP_VERSION = "0.8.12"
 

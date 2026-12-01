@@ -1,0 +1,55 @@
+{
+  "corpus_size": 3,
+  "configs": [
+    "full"
+  ],
+  "metrics": {
+    "full": {
+      "n_items": 3,
+      "decision_completion_rate": 1.0,
+      "decisions": {
+        "case": 1,
+        "suppressed": 2,
+        "open": 0,
+        "fail": 0
+      },
+      "automation_rate": 0.8,
+      "stage_success": "8/10",
+      "skipped_stages": 2,
+      "full_chain_success_rate": 0.3333,
+      "full_chain_success_rate_deprecated": true,
+      "knowledge_accuracy": 0.8833,
+      "advice_match_overall": 0.2833,
+      "advice_match_with_advice": 0.85,
+      "advice_match_with_advice_n": 1,
+      "advice_match": 0.2833,
+      "advice_coverage": 0.3333,
+      "action_coverage": 0.3333,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 9,
+      "llm_calls": {
+        "calls": 13,
+        "failures": 0,
+        "last_error": ""
+      }
+    }
+  },
+  "accuracy_by_knowledge": {
+    "knowledge_on": {
+      "configs": [
+        "full"
+      ],
+      "mean": 0.8833
+    },
+    "knowledge_off": {
+      "configs": [],
+      "mean": null
+    }
+  },
+  "metric_notes": {
+    "decision_completion_rate": "K1 = (产出 Case ∪ AI 明确判定无相关) ÷ 参与条目 (主表指标)",
+    "full_chain_success_rate": "deprecated: 留一配置下恒为 0, 不可跨配置比较",
+    "advice_match_overall": "K3 整体口径 (无建议条目计 0)",
+    "advice_match_with_advice": "K3 有建议口径 (条件均值, 与整体不可混用)"
+  }
+}

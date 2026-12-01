@@ -3,15 +3,18 @@
  *
  * 数据: GET /api/v1/advice (列表 + counts) / GET /api/org-profiles?status=active (画像下拉)。
  * 写: POST /api/v1/advice/generate (按已确认情报 + 画像生成三类建议) /
- *     {id}/confirm · {id}/dismiss · {id}/escalate (升格 Case, 回填 case_id)。
+ *     {id}/adopt (v0.8.12 FR-P1-01 采纳并立项) · {id}/dismiss · {id}/escalate (立项重试)。
  * 三类建议 = 防护 protection / 检测 detection / 应急 emergency (确定性匹配 + ai_hub)。
+ * 状态展示 = PRD §6.3 派生四态 (待审/已采纳·未立项/已立项/已驳回) —
+ * 「已立项」判定必须用 case_id, 不看 status (escalate 只回填 case_id 不改 status, AC-08/R-08)。
  */
 import { useCallback, useEffect, useState } from 'react';
 import {
-  confirmAdvice,
+  adoptAdvice,
   dismissAdvice,
   escalateAdvice,
   generateAdvice,
+  generateAdviceBatch,
   listAdvice,
   type AdviceDraft,
   type AdviceStatus,
@@ -30,16 +33,22 @@ const TYPE_COLOR: Record<AdviceType, string> = {
   detection: 'var(--color-success)',
   emergency: 'var(--color-error)',
 };
-const STATUS_LABEL: Record<AdviceStatus, string> = {
-  draft: '草稿',
-  confirmed: '已确认',
-  dismissed: '已忽略',
-};
-const STATUS_COLOR: Record<AdviceStatus, string> = {
-  draft: 'var(--color-warning)',
-  confirmed: 'var(--color-success)',
-  dismissed: 'var(--text-muted)',
-};
+
+/** PRD §6.3 派生状态定义表 (UI 展示用): 判定含 case_id, 不得只看 status。 */
+export interface DerivedAdviceState {
+  label: string;
+  color: string;
+}
+
+export function deriveAdviceState(d: AdviceDraft): DerivedAdviceState {
+  if (d.status === 'draft') return { label: '待你审', color: 'var(--color-warning)' };
+  if (d.status === 'dismissed') {
+    return { label: '已驳回（可重新生成）', color: 'var(--text-muted)' };
+  }
+  // confirmed: escalate 不改 status, 只回填 case_id → 已立项必须用 case_id 派生 (AC-08)
+  if (d.case_id) return { label: `已立项 ${d.case_id}`, color: 'var(--color-success)' };
+  return { label: '已采纳，可立项', color: 'var(--color-info)' };
+}
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -52,9 +61,13 @@ export function AdviceQueuePanel() {
   const [intelRef, setIntelRef] = useState('');
   const [profileRef, setProfileRef] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [batching, setBatching] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 驳回理由引导 (PRD §6.3「可选但强引导」): 点驳回先展开理由输入, 不强校验
+  const [dismissTarget, setDismissTarget] = useState<string | null>(null);
+  const [dismissReason, setDismissReason] = useState('');
 
   const load = useCallback(async () => {
     setError(null);
@@ -104,6 +117,26 @@ export function AdviceQueuePanel() {
     }
   };
 
+  const generateBatch = async () => {
+    setBatching(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await generateAdviceBatch(profileRef || undefined);
+      setNotice(
+        res.processed === 0
+          ? '暂无已确认情报可批量生成'
+          : `批量生成完成：处理 ${res.processed} 条情报 · 新增 ${res.created} 条建议` +
+            (res.failed.length ? ` · ${res.failed.length} 条 AI 失败` : ''),
+      );
+      await load();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBatching(false);
+    }
+  };
+
   const act = async (
     id: string,
     fn: (draftId: string) => Promise<unknown>,
@@ -113,9 +146,34 @@ export function AdviceQueuePanel() {
     setBusyId(id);
     setError(null);
     setNotice(null);
+    setDismissTarget(null);
+    setDismissReason('');
     try {
       await fn(id);
       setNotice(done);
+      await load();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** FR-P1-01 / AC-09: 采纳并立项。escalate 失败保留 confirmed + 可重试提示, 不静默吞。 */
+  const adopt = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await adoptAdvice(id);
+      if (res.ok) {
+        setNotice(`已采纳并立项 ${res.advice?.case_id ?? ''}`.trim());
+      } else if (res.retry) {
+        setNotice(`已采纳，立项失败可重试${res.error ? `：${res.error}` : ''}`);
+      } else {
+        setError(res.error || '采纳失败');
+      }
       await load();
     } catch (e) {
       setError(errText(e));
@@ -140,9 +198,9 @@ export function AdviceQueuePanel() {
           aria-label="建议状态筛选"
         >
           <option value="">全部</option>
-          <option value="draft">草稿</option>
-          <option value="confirmed">已确认</option>
-          <option value="dismissed">已忽略</option>
+          <option value="draft">待审</option>
+          <option value="confirmed">已采纳 / 已立项</option>
+          <option value="dismissed">已驳回</option>
         </select>
       </header>
 
@@ -179,6 +237,16 @@ export function AdviceQueuePanel() {
         >
           {generating ? '生成中…' : '生成建议'}
         </button>
+        <button
+          type="button"
+          className="text-xs px-3 py-1 rounded border font-medium"
+          style={{ borderColor: 'var(--sn-line, var(--line))', color: 'var(--sn-ink, var(--text-primary))' }}
+          onClick={() => { void generateBatch(); }}
+          disabled={batching || generating}
+          data-testid="advice-generate-batch-btn"
+        >
+          {batching ? '批量生成中…' : '批量生成 (≤10 条已确认情报)'}
+        </button>
       </div>
 
       {notice && <div className="text-xs mb-2" style={{ color: 'var(--sn-ink-2, var(--text-secondary))' }}>{notice}</div>}
@@ -196,7 +264,9 @@ export function AdviceQueuePanel() {
         </div>
       ) : (
         <ul className="space-y-2">
-          {items.map(d => (
+          {items.map(d => {
+            const st = deriveAdviceState(d);
+            return (
             <li
               key={d.id}
               className="p-3 rounded border"
@@ -212,54 +282,67 @@ export function AdviceQueuePanel() {
                 </span>
                 <span
                   className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
-                  style={{ background: `color-mix(in srgb, ${STATUS_COLOR[d.status]} 14%, transparent)`, color: STATUS_COLOR[d.status] }}
+                  style={{ background: `color-mix(in srgb, ${st.color} 14%, transparent)`, color: st.color }}
+                  data-testid="advice-state"
                 >
-                  {STATUS_LABEL[d.status]}
+                  {st.label}
                 </span>
                 <span className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
                   匹配 {d.match_score.toFixed(2)} · 情报 {d.intel_ref}
                 </span>
                 <div className="flex items-center gap-1 ml-auto">
                   {d.status === 'draft' && (
-                    <>
-                      <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
-                        disabled={busyId === d.id}
-                        onClick={() => { void act(d.id, confirmAdvice, '建议已确认'); }}
-                        data-testid="advice-confirm">
-                        确认
-                      </button>
-                      <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
-                        disabled={busyId === d.id}
-                        onClick={() => { void act(d.id, dismissAdvice, '建议已忽略'); }}
-                        data-testid="advice-dismiss">
-                        忽略
-                      </button>
-                    </>
+                    <button type="button" className="text-xs px-2 py-0.5 rounded font-medium"
+                      style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--sn-bg, #fff)' }}
+                      disabled={busyId === d.id}
+                      onClick={() => { void adopt(d.id); }}
+                      data-testid="advice-adopt">
+                      采纳并立项
+                    </button>
                   )}
-                  {d.status === 'confirmed' && (
-                    <>
-                      {d.case_id ? (
-                        <span className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
-                          已升格 Case {d.case_id}
-                        </span>
-                      ) : (
-                        <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
-                          disabled={busyId === d.id}
-                          onClick={() => { void act(d.id, escalateAdvice, '已升格为 Case'); }}
-                          data-testid="advice-escalate">
-                          升格 Case
-                        </button>
-                      )}
-                      <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
-                        disabled={busyId === d.id}
-                        onClick={() => { void act(d.id, dismissAdvice, '建议已忽略'); }}
-                        data-testid="advice-dismiss">
-                        忽略
-                      </button>
-                    </>
+                  {d.status === 'confirmed' && !d.case_id && (
+                    <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
+                      disabled={busyId === d.id}
+                      onClick={() => { void act(d.id, escalateAdvice, '已立项'); }}
+                      data-testid="advice-escalate">
+                      立项
+                    </button>
+                  )}
+                  {d.status !== 'dismissed' && (
+                    <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
+                      disabled={busyId === d.id}
+                      onClick={() => { setDismissTarget(d.id); setDismissReason(''); }}
+                      data-testid="advice-dismiss">
+                      驳回
+                    </button>
                   )}
                 </div>
               </div>
+              {dismissTarget === d.id && (
+                <div className="flex items-center gap-2 mt-1 flex-wrap">
+                  <input
+                    className="text-xs flex-1 min-w-[180px] px-2 py-1 rounded border"
+                    style={{ borderColor: 'var(--sn-line, var(--line))', background: 'transparent', color: 'var(--sn-ink, var(--text-primary))' }}
+                    placeholder="驳回理由（可选，建议填写：为何与本画像无关 / 不需要）"
+                    value={dismissReason}
+                    onChange={e => setDismissReason(e.target.value)}
+                    aria-label="驳回理由"
+                    data-testid="advice-dismiss-reason"
+                  />
+                  <button type="button" className="text-xs px-2 py-0.5 rounded font-medium"
+                    style={{ background: 'var(--color-error, #b91c1c)', color: '#fff' }}
+                    disabled={busyId === d.id}
+                    onClick={() => { void act(d.id, (i) => dismissAdvice(i, dismissReason.trim() || undefined), '建议已驳回（可重新生成）'); }}
+                    data-testid="advice-dismiss-confirm">
+                    确认驳回
+                  </button>
+                  <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
+                    onClick={() => { setDismissTarget(null); setDismissReason(''); }}
+                    data-testid="advice-dismiss-cancel">
+                    取消
+                  </button>
+                </div>
+              )}
               {Array.isArray(d.body?.items) && d.body.items.length > 0 && (
                 <ul className="text-sm list-disc pl-5 space-y-0.5" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>
                   {d.body.items.map((it, i) => <li key={i}>{it}</li>)}
@@ -280,7 +363,8 @@ export function AdviceQueuePanel() {
                 </div>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

@@ -75,6 +75,13 @@ export function RunStage({
       {caseId && !loading && error && (
         <p style={{ ...STAGE_EMPTY, color: 'var(--sn-amber)' }}>执行账本不可用：{error}</p>
       )}
+      {/* 易用性提示 (2026-11-30 DEV-0441): 自动执行体默认关 (env pi_executor_enabled),
+          在途 run 不自行推进 — 如实说明人工回执路径, 避免 queued 静默积压被误读为故障 */}
+      {caseId && !loading && !error && runs.some(r => r.status === 'queued' || r.status === 'claimed') && (
+        <p data-testid="run-stage-executor-hint" style={{ ...STAGE_EMPTY, color: 'var(--sn-ink-3)' }}>
+          自动执行默认关闭，运行通过人工回执推进：认领 → 开工 → 登记结果。
+        </p>
+      )}
       {caseId && !loading && !error && actions.length === 0 && (
         <p style={STAGE_EMPTY}>该案件暂无 Action（需先发布 Claim 生成执行动作）。</p>
       )}

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_BACKEND_BASE_URL } from "./builtins.js";
 
 export const DEFAULT_PORT = 3211;
 /** 只监听回环地址，不暴露到局域网 */
@@ -14,6 +15,12 @@ export interface EngineConfig {
   agentDir: string;
   /** 工具白名单 (AGENT_ENGINE_TOOLS 逗号分隔); 空数组 = 不暴露任何工具 (fail-closed 默认) */
   tools: string[];
+  /** builtin_fetch 端点白名单文件 (后端 agentdir 物化的 tools-registry.json) */
+  toolRegistryPath: string;
+  /** builtin_fetch 取数的后端基址 (必须是回环地址, 由 builtins.INTERNAL_HOSTS 二次把关) */
+  backendBaseUrl: string;
+  /** 取数审计 JSONL (与出站网关同一通道) */
+  auditLogPath: string;
   version: string;
   sdkVersion: string;
 }
@@ -58,6 +65,16 @@ export function defaultAgentDir(): string {
   return fileURLToPath(new URL("../../data/agent-engine/agent/", import.meta.url));
 }
 
+/** 默认端点白名单文件: agentDir/tools-registry.json (由后端 agentdir.ensure_agent_dir 物化) */
+export function defaultToolRegistryPath(agentDir: string): string {
+  return `${agentDir.replace(/\/+$/, "")}/tools-registry.json`;
+}
+
+/** 默认审计文件: <repo>/data/agent-engine/gateway-audit.jsonl (与后端 outbound 同路径) */
+export function defaultAuditLog(): string {
+  return fileURLToPath(new URL("../../data/agent-engine/gateway-audit.jsonl", import.meta.url));
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
   const token = (env.AGENT_ENGINE_TOKEN ?? "").trim();
   if (!token) {
@@ -85,6 +102,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
     sessionsDir,
     agentDir,
     tools,
+    toolRegistryPath: (env.AGENT_ENGINE_TOOL_REGISTRY ?? "").trim() || defaultToolRegistryPath(agentDir),
+    backendBaseUrl: (env.AGENT_ENGINE_BACKEND_BASE_URL ?? "").trim() || DEFAULT_BACKEND_BASE_URL,
+    auditLogPath: (env.AGENT_ENGINE_AUDIT_LOG ?? "").trim() || defaultAuditLog(),
     version: engineVersion(),
     sdkVersion: sdkVersion(),
   };

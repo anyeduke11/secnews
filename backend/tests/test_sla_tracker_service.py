@@ -237,3 +237,32 @@ def test_evaluate_reminds_once_before_due(monkeypatch) -> None:
     stats2 = SlaTrackerService().evaluate(now=now)
     assert stats2["reminded"] == 0
     assert stats2["sse"] == 0
+
+
+@pytest.mark.asyncio
+async def test_workflow_sla_tick_job_runs_with_gate_off(monkeypatch) -> None:
+    """DEV-0439 意图锚: SLA tick 是确定性 DB 计算, 不得因 agent_engine gate 关闭而静默。
+
+    若有人把 gate 挂回 (job 体内自查或 EXTENSION_JOBS 归属), gate 关时 sync/evaluate
+    不会被调用 → 本测试失败 → 临期/逾期提醒默认配置下全静默的缺陷回归即被拦截。
+    """
+    from backend.scheduler.jobs.workflow_sla import workflow_sla_tick_job
+
+    calls: list[str] = []
+
+    class _Stub:
+        def sync(self):
+            calls.append("sync")
+            return {"created": 0, "updated": 0}
+
+        def evaluate(self):
+            calls.append("evaluate")
+            return {"overdue": 0, "reminded": 0, "sse": 0}
+
+    import backend.services.sla_tracker_service as sla_mod
+
+    monkeypatch.setattr(sla_mod, "get_sla_tracker_service", lambda: _Stub())
+    # agent_engine 关闭: job 仍必须执行 sync+evaluate
+    monkeypatch.setattr("backend.extensions._load_gates", lambda: {"agent_engine": False, "mcp": False})
+    await workflow_sla_tick_job()
+    assert calls == ["sync", "evaluate"]

@@ -4,14 +4,16 @@
 > **版本演进**见 [`docs/CHANGELOG.md`](CHANGELOG.md) 与 `git log`；历史 spec / 一次性审计见 `docs/archived/`。
 > 本文档描述 **当前代码** 的真实架构，供新开发者快速理解系统。
 > **定位**：现状导览（≤ 200 行）；下方「模块地图」指向 `docs/code-wiki/`（**注意：该目录为 v0.7.4 基线快照，非现行架构**）。
-> 数字口径：迁移 140 文件（编号至 143，缺号 066-069）/ routers 92 / jobs 52 / collectors 19 / services 146 / core_routers 71 / MCP 21 / pytest 4,827+5skip / vitest 701（2026-11-30 v0.8.10 收口实测; P0-a dsh 退役 −3 routers / −2 MCP; P0-b B2 引擎基座 +2 routers / +1 gate; P1 +1 job / +1 service / +1 迁移; P2 +1 job / +1 router / +1 service / +1 迁移; P3 +1 router / +1 service / +1 core_router / +1 迁移; P4 +2 router / +2 service / +2 core_router / +1 迁移; P5 workflow SLA/日报 +1 job / +1 迁移）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖。
+> 数字口径：迁移 142 文件（编号至 145，缺号 066-069；144 = nav_events，145 = advice_suppressions）/ routers 94 / jobs 53 / collectors 19 / services 151 / core_routers 73 / MCP 21 / pytest 4,928+5skip / vitest 见 `docs/CHANGELOG.md`（2026-12-01 v0.8.12 B4 收口实测; v0.8.10 收口 4,827+5skip / vitest 701；P0-a dsh 退役 −3 routers / −2 MCP; P0-b B2 引擎基座 +2 routers / +1 gate; P1 +1 job / +1 service / +1 迁移; P2 +1 job / +1 router / +1 service / +1 迁移; P3 +1 router / +1 service / +1 core_router / +1 迁移; P4 +2 router / +2 service / +2 core_router / +1 迁移; P5 workflow SLA/日报 +1 job / +1 迁移; v0.8.12 B4.1 工作台 KPI +1 router / +1 service / +1 core_router）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖（**注**：门禁只核对上述五类槽位，本行叙述与「模块地图」图内数字须人工同步，见 DEV-0458）。
 
 ---
 
 ## 一、系统总览
 
 面向 **AI + 安全从业者** 的单机本地工作站：一个人 · 一台电脑 · 零外部服务。
-全部能力共享同一个 FastAPI 进程与 SQLite 数据库，由 **SentinelShell 四菜单** 唯一壳承载：
+全部能力共享同一个 FastAPI 进程与 SQLite 数据库，由 **SentinelShell NAV3 三菜单** 唯一壳承载
+（`/` 资讯 → `/work` 工作台 → `/settings` 设置；2026-12-01 R4 由四菜单收口，下表 `/knowledge`
+`/action` 路由树保留**直达**、仅菜单归属层并入三菜单）：
 
 | # | 子系统 | 说明 | 入口 |
 |---|--------|------|------|
@@ -20,22 +22,22 @@
 | 03 | **Action 行动闭环** | 案件队列 · 执行总览 · 事件审核 · 周报/月报 | `/action` |
 | 04 | **Settings 设置** | 6 分区: 总览 / 通用 / 模型 / 采集 / 网络 / 运维 · pi agent | `/settings` |
 | 05 | **Security Graph** | MITRE ATT&CK · NVD CVE · 等保/关基/数安法 | `/knowledge/process` |
-| 06 | **Pi 引擎 (v0.8.10)** | `backend/agent_engine/` 受管子进程 + 出站网关 (TLP 拦截 / 脱敏往返 / 工具白名单 **fail-closed**) · gate `agent_engine` 默认关 | `/api/agent-engine/*` |
+| 06 | **Pi 引擎 (v0.8.10 / v0.8.11 B1)** | `backend/agent_engine/` 受管子进程 + 出站网关 (TLP 拦截 / 脱敏往返 / 工具白名单 **fail-closed**) · gate `agent_engine` **v0.8.11 R1 起默认开** (TOKEN 缺失仍拒 spawn / TOOLS 默认 none 零工具) | `/api/agent-engine/*` |
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  Browser (React SPA, :8898) — SentinelShell 四菜单 + sentinel + knowledge/
+│  Browser (React SPA, :8898) — SentinelShell NAV3 + sentinel + knowledge/
 └───────────────┬──────────────────────────────────────────────┘
                 │ HTTP / JSON / SSE
 ┌───────────────▼──────────────────────────────────────────────┐
-│  FastAPI 单进程 (uvicorn, :8000) — 92 router / 146 services   │
+│  FastAPI 单进程 (uvicorn, :8000) — 94 router / 151 services   │
 │  ┌──────────────┐  ┌──────────────┐  ┌───────────────────┐   │
-│  │ collectors/  │→│ quality/     │→│ scheduler/ 52 jobs │   │
+│  │ collectors/  │→│ quality/     │→│ scheduler/ 53 jobs │   │
 │  │ 19 BaseColl.  │  │ 14 gates     │  │ APScheduler         │   │
 │  └──────┬───────┘  └──────┬───────┘  └─────────┬─────────┘   │
 │         │                │                    │             │
 │  ┌──────▼───────┐  ┌──────▼────────┐  ┌────────▼────────┐  │
-│  │ api/ 92 router│  │ services/ 146 │  │ repository/ 48  │  │
+│  │ api/ 94 router│  │ services/ 151 │  │ repository/ 53  │  │
 │  │ (lazy 注册)   │  │ (业务编排)     │  │ (SQLite DAO)    │  │
 │  └──────────────┘  └──────┬────────┘  └─────────────────┘  │
 └─────────────────────────┬──────────────────────────────────┘

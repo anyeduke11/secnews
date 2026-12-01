@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import EngineConfig
+from .tools_registry import write_registry
 
 PROVIDER_ID = "hotspot"
 MODEL_ID = "hotspot-chat"
@@ -65,10 +66,12 @@ def _write_if_changed(path: Path, payload: dict[str, Any]) -> Path:
 
 
 def ensure_agent_dir(cfg: EngineConfig) -> Path:
-    """物化 agentDir; 返回目录 (供 supervisor 注入 env)。"""
+    """物化 agentDir (models.json / settings.json / builtin_fetch 端点白名单); 返回目录。"""
     cfg.agent_dir.mkdir(parents=True, exist_ok=True)
     _write_if_changed(cfg.agent_dir / "models.json", models_payload(cfg))
     _write_if_changed(cfg.agent_dir / "settings.json", settings_payload())
+    # registry 默认落在 agentDir 内 (cfg.tool_registry_path), 引擎经同名 env 读取
+    write_registry(cfg.tool_registry_path)
     return cfg.agent_dir
 
 

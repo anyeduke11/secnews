@@ -8,6 +8,9 @@ Q2=A (情报落 v1_materials 作溯源素材), Q3=新增 3 个 kind 并按域映
   - 溯源强制: ``evidence_refs`` 固定指向本条情报的 material
     (``source_kind='intel_item'``, hash = sha256(规范化情报 JSON)), 不采信模型自报;
   - fail-open: 模型/解析/校验任一失败 → None, 绝不产半截知识;
+  - FR-P1-03 (v0.8.12): 模型/解析失败最多重试 2 次 (单条总调用 ≤3, pi 串行无 sleep),
+    解析先走 ai_hub 容错、再按首个平衡 ``{...}`` 鲁棒提取; 重试耗尽仍失败 →
+    原始输出留档 ``ai_failure_archive`` 供复盘;
   - publish 仍走既有 ``KnowledgeService.publish`` (CAS + wiki 落盘), 本模块不写 wiki.
 """
 from __future__ import annotations
@@ -26,6 +29,7 @@ from backend.repository import db
 from backend.repository.hotspot_repo import HotspotRepository
 from backend.repository.intel_repo import IntelRepository
 from backend.repository.v1_knowledge_repo import V1KnowledgeRepository
+from backend.services.ai_failure_archive import archive_failure
 from backend.services.ai_hub.prompts import parse_knowledge_publish_response
 from backend.services.knowledge_common import _utcnow_iso
 from backend.services.knowledge_evidence_bridge import insert_knowledge_draft
@@ -145,8 +149,35 @@ def _build_prompt(
         )
     lines.append(f"- 溯源 material_id: {material['material_id']} (hash 由系统填写)")
     lines.append("")
-    lines.append("只输出 JSON 对象。")
+    lines.extend(
+        [
+            "只输出一个 JSON 对象 — 输出契约 (FR-P1-03 更严约束):",
+            "- 第一个非空白字符必须是 `{`, 最后一个必须是 `}`;",
+            "- 禁止 ``` 代码围栏, 禁止 JSON 前后的任何说明、思考或解释文字;",
+            "- 顶层键固定: title / body / prerequisites / counter_examples /"
+            " evidence_refs / review_at (expiry_at 可选);",
+            "- prerequisites 为非空字符串数组, counter_examples 为字符串数组 (可为空),",
+            "  review_at 为 ISO8601 字符串 (如 2026-03-01).",
+        ]
+    )
     return "\n".join(lines)
+
+
+# FR-P1-03: 单条知识抽取总调用 ≤3 (1 + 最多 2 次重试; pi 串行, 重试间无 sleep)
+_MAX_ATTEMPTS = 3
+
+
+def _parse_output(raw: str) -> dict[str, Any]:
+    """鲁棒解析: 先走 ai_hub 容错解析; 失败再截取首个平衡 ``{...}`` 重试解析."""
+    try:
+        return parse_knowledge_publish_response(raw)
+    except ValueError:
+        from backend.services import intel_service  # lazy: 避免模块级环依赖
+
+        obj = intel_service._extract_json_object(raw or "")
+        if obj is None:
+            raise
+        return parse_knowledge_publish_response(json.dumps(obj, ensure_ascii=False))
 
 
 def _default_ai_caller(prompt: str) -> str:
@@ -228,11 +259,23 @@ def generate_from_intel(
     material = ensure_intel_material(intel, hotspot)
 
     prompt = _build_prompt(intel, resolved_kind, material, hotspot)
-    try:
-        raw = (ai_caller or _default_ai_caller)(prompt)
-        parsed = parse_knowledge_publish_response(raw)
-    except Exception as exc:  # 模型/解析失败 → 不产半截知识
-        logger.warning("knowledge intake 生成失败 intel={} err={}", intel_id, exc)
+    caller = ai_caller or _default_ai_caller
+    parsed: dict[str, Any] | None = None
+    raw = ""
+    last_exc: BaseException | None = None
+    for attempt in range(_MAX_ATTEMPTS):  # FR-P1-03: 调用异常/解析失败重试 ≤2 次
+        try:
+            raw = caller(prompt)
+            parsed = _parse_output(raw)
+            break
+        except Exception as exc:  # 仍失败 → 重试; 耗尽 → 不产半截知识
+            last_exc = exc
+            logger.warning(
+                "knowledge intake 生成失败 (尝试 {}/{}) intel={} err={}",
+                attempt + 1, _MAX_ATTEMPTS, intel_id, exc,
+            )
+    if parsed is None:
+        archive_failure("knowledge", intel_id, prompt, raw, last_exc)
         return None
 
     # 溯源不采信模型: 强制指向本条情报素材
@@ -256,6 +299,7 @@ def generate_from_intel(
         svc._validate_evidence_hashes(parsed["evidence_refs"])
     except Exception as exc:
         logger.warning("knowledge intake 校验失败 intel={} err={}", intel_id, exc)
+        archive_failure("knowledge_validate", intel_id, prompt, raw, exc)
         return None
 
     draft = insert_knowledge_draft(

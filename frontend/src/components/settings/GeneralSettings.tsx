@@ -14,6 +14,7 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; aria: string }[] = [
   { mode: 'light', label: '日报版', aria: '日报版 (light)' },
   { mode: 'dark', label: '夜读版', aria: '夜读版 (dark)' },
   { mode: 'paper', label: '纸面版', aria: '纸面版 (paper)' },
+  { mode: 'system', label: '跟随系统', aria: '跟随系统 (system)' },
 ];
 
 export function GeneralSettings({
@@ -35,7 +36,7 @@ export function GeneralSettings({
           <div className="st-rule">
             <div>
               <p className="st-label">当前主题</p>
-              <p className="st-key">{theme === 'dark' ? 'dark mode' : theme === 'paper' ? 'paper mode' : 'light mode'}</p>
+              <p className="st-key">{theme === 'dark' ? 'dark mode' : theme === 'paper' ? 'paper mode' : theme === 'system' ? 'system mode (跟随 OS 偏好)' : 'light mode'}</p>
             </div>
             <div className="st-ctrl">
               <div className="st-ctrlrow" data-testid="theme-chip-group">

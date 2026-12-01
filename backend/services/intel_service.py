@@ -4,8 +4,11 @@
   - 本模块**只编排**情报链 (取模板 / 组 prompt / 调引擎 / 轮询 / 校验 /
     落库 / 状态迁移), 不自维护引擎连接池 (由 ``client_from_config`` 提供,
     单测可注入 fake client)。
-  - **引擎不可用不产情报**: 任何异常 / 超时 / 非 JSON 一律返回 ``None``
-    (fail-open), 不抛错、不写半截数据。人工创建 / 修正路径不依赖引擎。
+  - **引擎优先 → ai_hub 回退 (B2 / R2)**: ``extract_payload`` 先走 Pi 引擎;
+    gate 关闭 / 客户端不可建 / EngineClientError 视为「引擎不可用」, 降级到
+    ai_hub 直调 (可见降级, 每次都 ``logger.warning`` 一次, 不静默)。引擎**跑通**
+    但判定非情报 (非 JSON / 模板回显 / 超时) 时返回 ``None``, 不再降级——引擎
+    已给出确定判定。任何路径失败均不抛错、不写半截数据 (fail-open)。
   - **幂等**: ``anchor_hotspot_id`` UNIQUE, 已存在则跳过。
   - **状态机**: draft → confirmed / rejected; payload 仅 draft 可修正。
   - ``match_score`` 在 P4 画像前固定 0.0, ``match_reasons`` 记录原因。
@@ -16,6 +19,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -142,7 +146,24 @@ def _parse_events(events: list[dict[str, Any]]) -> dict[str, Any] | None:
     return None
 
 
-def extract_payload(
+# 引擎是否「跑通并给出确定判定」与「引擎不可用需降级」是两回事:
+# 引擎运行但判定非情报 (非 JSON / 超时 / 回显) → 直接返回 None, 不再降级;
+# 引擎 gate 关闭 / 客户端建不起来 / EngineClientError → 返回该哨兵, 触发 ai_hub 回退。
+_ENGINE_UNAVAILABLE = object()
+
+
+def _agent_engine_enabled() -> bool:
+    """Pi 引擎 gate 是否开启 (默认开; 关闭时提取链走 ai_hub 降级)。"""
+    try:
+        from backend.extensions import is_extension_enabled
+
+        return bool(is_extension_enabled("agent_engine"))
+    except Exception as e:  # gate 读取异常按未启用处理, 交给 ai_hub 兜底
+        logger.warning("读取 agent_engine gate 失败, 按引擎不可用处理: %s", e)
+        return False
+
+
+def _engine_extract(
     hotspot: Mapping[str, Any],
     domain: str,
     *,
@@ -150,17 +171,19 @@ def extract_payload(
     poll_interval: float = 1.0,
     max_polls: int = 60,
     sleep: Callable[[float], None] = time.sleep,
-) -> dict[str, Any] | None:
-    """调引擎提取分型 payload; 引擎不可用 / 超时 / 非 JSON 一律返回 None。"""
+) -> Any:
+    """引擎优先提取。返回 payload dict / None (引擎判定非情报) / _ENGINE_UNAVAILABLE。"""
+    if not _agent_engine_enabled():
+        return _ENGINE_UNAVAILABLE
     from backend.agent_engine.client import EngineClientError, client_from_config
 
     owns_client = client is None
     if client is None:
         try:
             client = client_from_config()
-        except Exception as e:  # 配置缺失不视为致命
-            logger.warning("intel 引擎客户端创建失败: %s", e)
-            return None
+        except Exception as e:  # 配置缺失 → 引擎不可用, 触发 ai_hub 降级
+            logger.warning("intel 引擎客户端创建失败 (%s), 转 ai_hub 降级", e)
+            return _ENGINE_UNAVAILABLE
     try:
         created = client.create_session("intel")
         session_id = created["id"]
@@ -175,18 +198,68 @@ def extract_payload(
                 return _parse_events(session.get("events") or [])
         logger.warning("intel 会话 %s 轮询超时 (>%ss), 本次不产情报", session_id, poll_interval * max_polls)
         return None
-    except EngineClientError as e:
-        logger.warning("intel 引擎调用失败 (%s), 本次不产情报", e)
-        return None
-    except Exception as e:  # 防御: 契约漂移 / 形状异常
-        logger.warning("intel 提取异常 (%s), 本次不产情报", e)
-        return None
+    except EngineClientError as e:  # 引擎不可达 → 降级 (B2 / R2 可见降级路径)
+        logger.warning("intel 引擎调用失败 (%s), 转 ai_hub 降级", e)
+        return _ENGINE_UNAVAILABLE
+    except Exception as e:  # 防御: 契约漂移 / 形状异常按引擎不可用降级
+        logger.warning("intel 引擎提取异常 (%s), 转 ai_hub 降级", e)
+        return _ENGINE_UNAVAILABLE
     finally:
         if owns_client and client is not None:
             try:
                 client.close()
             except Exception:
                 pass
+
+
+def _ai_hub_extract(hotspot: Mapping[str, Any], domain: str) -> dict[str, Any] | None:
+    """ai_hub 直调降级路径: 复用同模板 / prompt / JSON 解析, 与引擎结果同构。
+
+    仅由 ``extract_payload`` 在「引擎不可用」时调用 (R2: 可见降级)。ai_hub
+    不可用 / 输出非 JSON 一律返回 None (fail-open, 不写半截数据)。
+    """
+    logger.warning(
+        "intel 提取降级 ai_hub (agent_engine 关闭或不可用): domain=%s", domain
+    )
+    try:
+        from backend.services.ai_hub.service import ai_service
+
+        prompt = _build_prompt(load_skill_template(domain), hotspot)
+        raw = asyncio.run(
+            ai_service.generate_text(
+                messages=[{"role": "user", "content": prompt}],
+                task="intel_extraction",
+                max_tokens=2000,
+                temperature=0.2,
+            )
+        )
+    except Exception as e:
+        logger.warning("intel ai_hub 降级调用失败 (%s), 本次不产情报", e)
+        return None
+    return _extract_json_object(raw or "") if raw else None
+
+
+def extract_payload(
+    hotspot: Mapping[str, Any],
+    domain: str,
+    *,
+    client: Any | None = None,
+    poll_interval: float = 1.0,
+    max_polls: int = 60,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, Any] | None:
+    """提取分型 payload: 引擎优先, 引擎不可用时降级 ai_hub (B2 / R2)。
+
+    引擎**跑通**但未产出有效情报 (非 JSON / 超时 / 回显) → 返回 None (不再降级);
+    引擎 gate 关闭 / 不可达 → 走 ai_hub 直调并记一次 warn。两路皆失败返回 None。
+    """
+    outcome = _engine_extract(
+        hotspot, domain, client=client, poll_interval=poll_interval,
+        max_polls=max_polls, sleep=sleep,
+    )
+    if outcome is _ENGINE_UNAVAILABLE:
+        return _ai_hub_extract(hotspot, domain)
+    return outcome
 
 
 # ---------------------------------------------------------------------------
@@ -411,7 +484,11 @@ def reject(
     repo: IntelRepository | None = None,
     interest: Any | None = None,
 ) -> dict[str, Any]:
-    """驳回草案; 对锚点资讯记 interest dislike (负反馈, 失败仅 warning)。"""
+    """驳回草案; 对锚点资讯记 interest dislike (负反馈, 失败仅 warning)。
+
+    v0.8.12 FR-P0-08: 联动引用该情报的非 dismissed 建议转 dismissed (留痕
+    ``intel_rejected``, 闭合 E-10); 联动失败 fail-soft, 不回滚情报驳回本身。
+    """
     repo = repo or IntelRepository()
     row = _require_draft(repo, item_id)
     repo.update_status(item_id, IntelItemStatus.REJECTED.value, (reason or "").strip() or None)
@@ -423,6 +500,14 @@ def reject(
             engine.record_signal(hotspot_id, "dislike")
     except Exception as e:
         logger.warning("intel 驳回负反馈记录失败 (%s): %s", item_id, e)
+    # FR-P0-08 (E-10): 驳回后不得再展示「依据已驳回情报的建议」—— 已发生缺陷,
+    # 无联动时 draft/confirmed 建议会一直挂在待审队列里误导决策。
+    try:
+        from backend.services import advice_service
+
+        advice_service.dismiss_for_intel(item_id)
+    except Exception as e:
+        logger.warning("intel 驳回联动建议失败 (%s): %s", item_id, e)
     updated = repo.get(item_id)
     if updated is None:
         raise NotFoundException(f"情报 {item_id} 不存在")

@@ -6,6 +6,7 @@
 路由:
   GET  /api/v1/knowledge/intake/candidates  已确认且尚未沉淀的情报候选
   POST /api/v1/knowledge/intake/generate    指定情报生成知识 draft (fail-open)
+  POST /api/v1/knowledge/intake/generate-batch  批量沉淀候选 (≤10 条/次, 易用性 DEV-0441)
   GET  /api/v1/knowledge/intake/queue       待发布队列 (draft + source_intel_id)
 """
 from __future__ import annotations
@@ -52,6 +53,45 @@ async def generate(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         "version": API_VERSION,
         "knowledge": result["knowledge"],
         "idempotent": result["idempotent"],
+    }
+
+
+@router.post("/generate-batch", response_model=None)
+async def generate_batch(body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """批量沉淀候选为知识 draft (≤10 条/次)。
+
+    单条 AI 失败不中断整批 (fail-open, 记入 failed); source_intel_id 幂等锚
+    保证复跑命中 idempotent 不产重复。
+    """
+    limit = max(1, min(int(body.get("limit") or 10), 10))
+    candidates = await asyncio.to_thread(
+        knowledge_intake_service.list_intake_candidates, limit=limit
+    )
+    created = 0
+    idempotent = 0
+    failed: list[str] = []
+    for c in candidates:
+        intel_id = str(c["id"])
+        try:
+            result = await asyncio.to_thread(
+                knowledge_intake_service.generate_from_intel,
+                intel_id,
+                kind=c.get("suggested_kind"),
+            )
+        except Exception:
+            result = None
+        if result is None:
+            failed.append(intel_id)
+        elif result["idempotent"]:
+            idempotent += 1
+        else:
+            created += 1
+    return {
+        "version": API_VERSION,
+        "processed": len(candidates),
+        "created": created,
+        "idempotent": idempotent,
+        "failed": failed,
     }
 
 

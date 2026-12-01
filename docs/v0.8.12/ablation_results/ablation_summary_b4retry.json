@@ -1,0 +1,192 @@
+{
+  "corpus_size": 5,
+  "configs": [
+    "full",
+    "no_extraction",
+    "no_knowledge",
+    "no_advice",
+    "no_action"
+  ],
+  "metrics": {
+    "full": {
+      "n_items": 5,
+      "decision_completion_rate": 0.6,
+      "decisions": {
+        "case": 2,
+        "suppressed": 1,
+        "open": 0,
+        "fail": 2,
+        "config_or_error": 0
+      },
+      "automation_rate": 0.8235,
+      "stage_success": "14/17",
+      "skipped_stages": 3,
+      "full_chain_success_rate": 0.4,
+      "full_chain_success_rate_deprecated": true,
+      "knowledge_accuracy": 0.704,
+      "advice_match_overall": 0.28,
+      "advice_match_with_advice": 0.7,
+      "advice_match_with_advice_n": 2,
+      "advice_match": 0.28,
+      "advice_coverage": 0.4,
+      "advice_coverage_denominator": "judged",
+      "action_coverage": 0.4,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 15,
+      "llm_calls": {
+        "calls": 24,
+        "failures": 0,
+        "last_error": ""
+      }
+    },
+    "no_extraction": {
+      "n_items": 5,
+      "decision_completion_rate": 0.8,
+      "decisions": {
+        "case": 2,
+        "suppressed": 2,
+        "open": 0,
+        "fail": 1,
+        "config_or_error": 0
+      },
+      "automation_rate": 0.8235,
+      "stage_success": "14/17",
+      "skipped_stages": 3,
+      "full_chain_success_rate": 0.4,
+      "full_chain_success_rate_deprecated": true,
+      "knowledge_accuracy": 0.38,
+      "advice_match_overall": 0.12,
+      "advice_match_with_advice": 0.3,
+      "advice_match_with_advice_n": 2,
+      "advice_match": 0.12,
+      "advice_coverage": 0.4,
+      "advice_coverage_denominator": "judged",
+      "action_coverage": 0.4,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 15,
+      "llm_calls": {
+        "calls": 19,
+        "failures": 0,
+        "last_error": ""
+      }
+    },
+    "no_knowledge": {
+      "n_items": 5,
+      "decision_completion_rate": 1.0,
+      "decisions": {
+        "case": 4,
+        "suppressed": 1,
+        "open": 0,
+        "fail": 0,
+        "config_or_error": 0
+      },
+      "automation_rate": 0.9286,
+      "stage_success": "13/14",
+      "skipped_stages": 6,
+      "full_chain_success_rate": 0.0,
+      "full_chain_success_rate_deprecated": true,
+      "knowledge_accuracy": 0.78,
+      "advice_match_overall": 0.56,
+      "advice_match_with_advice": 0.7,
+      "advice_match_with_advice_n": 4,
+      "advice_match": 0.56,
+      "advice_coverage": 0.8,
+      "advice_coverage_denominator": "judged",
+      "action_coverage": 0.8,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 15,
+      "llm_calls": {
+        "calls": 19,
+        "failures": 0,
+        "last_error": ""
+      }
+    },
+    "no_advice": {
+      "n_items": 5,
+      "decision_completion_rate": 0.0,
+      "decisions": {
+        "case": 0,
+        "suppressed": 0,
+        "open": 0,
+        "fail": 5,
+        "config_or_error": 0
+      },
+      "automation_rate": 1.0,
+      "stage_success": "10/10",
+      "skipped_stages": 10,
+      "full_chain_success_rate": 0.0,
+      "full_chain_success_rate_deprecated": true,
+      "knowledge_accuracy": 0.85,
+      "advice_match_overall": 0.0,
+      "advice_match_with_advice": null,
+      "advice_match_with_advice_n": 0,
+      "advice_match": 0.0,
+      "advice_coverage": null,
+      "advice_coverage_denominator": "none_judged",
+      "action_coverage": 0.0,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 15,
+      "llm_calls": {
+        "calls": 15,
+        "failures": 0,
+        "last_error": ""
+      }
+    },
+    "no_action": {
+      "n_items": 5,
+      "decision_completion_rate": 0.4,
+      "decisions": {
+        "case": 0,
+        "suppressed": 2,
+        "open": 3,
+        "fail": 0,
+        "config_or_error": 0
+      },
+      "automation_rate": 0.8667,
+      "stage_success": "13/15",
+      "skipped_stages": 5,
+      "full_chain_success_rate": 0.0,
+      "full_chain_success_rate_deprecated": true,
+      "knowledge_accuracy": 0.85,
+      "advice_match_overall": 0.41,
+      "advice_match_with_advice": 0.6833,
+      "advice_match_with_advice_n": 3,
+      "advice_match": 0.41,
+      "advice_coverage": 0.6,
+      "advice_coverage_denominator": "judged",
+      "action_coverage": 0.0,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 15,
+      "llm_calls": {
+        "calls": 23,
+        "failures": 0,
+        "last_error": ""
+      }
+    }
+  },
+  "accuracy_by_knowledge": {
+    "knowledge_on": {
+      "configs": [
+        "full",
+        "no_extraction",
+        "no_advice",
+        "no_action"
+      ],
+      "mean": 0.696
+    },
+    "knowledge_off": {
+      "configs": [
+        "no_knowledge"
+      ],
+      "mean": 0.78
+    }
+  },
+  "metric_notes": {
+    "decision_completion_rate": "K1 = (产出 Case ∪ AI 明确判定无相关) ÷ 参与条目 (主表指标)",
+    "full_chain_success_rate": "deprecated: 留一配置下恒为 0, 不可跨配置比较",
+    "advice_match_overall": "K3 整体口径 (无建议条目计 0)",
+    "advice_match_with_advice": "K3 有建议口径 (条件均值, 与整体不可混用)",
+    "advice_coverage": "K2 = 有建议 ÷ 参与判定条目 (advice 未 skipped; B1 起改口径)",
+    "k1_caveat": "B1 前旧数据 (n=30 基线) detail 无成因标记, suppressed 可能混入无画像/判定异常 → 其 K1 为启发式上界; B1 后新跑精确分类"
+  }
+}

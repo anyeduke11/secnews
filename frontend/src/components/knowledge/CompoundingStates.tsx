@@ -33,7 +33,7 @@ export function CompoundingError({ error, onRetry }: { error: string; onRetry: (
       style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
       data-compounding-dashboard="error"
     >
-      <div className="flex items-center justify-center gap-2 mb-2" style={{ color: '#ef4444' }}>
+      <div className="flex items-center justify-center gap-2 mb-2" style={{ color: 'var(--color-error)' }}>
         <Icon size={16}>
           <circle cx="12" cy="12" r="10" />
           <line x1="12" y1="8" x2="12" y2="12" />

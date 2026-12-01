@@ -1,10 +1,11 @@
 /**
- * AdviceQueuePanel 测试 — 覆盖列表渲染 / 生成入口 / 确认 → 升格 Case 动作链。
+ * AdviceQueuePanel 测试 — 覆盖列表渲染 / 生成入口 / PRD §6.3 派生四态 / adopt 动作链。
  * mock global.fetch, 用可变内存台账模拟后端状态迁移 (对齐 v1 panels 测试范式)。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { AdviceQueuePanel } from './AdviceQueuePanel';
+import { AdviceQueuePanel, deriveAdviceState } from './AdviceQueuePanel';
+import type { AdviceDraft } from '../../../api/advice';
 
 const mockFetch = vi.fn();
 global.fetch = mockFetch as unknown as typeof fetch;
@@ -39,7 +40,10 @@ function draft(id: string, adviceType: AdviceType, status: AdviceStatus, caseId:
   };
 }
 
-function mockStore(initial: any[] = []) {
+function mockStore(
+  initial: AdviceDraft[] = [],
+  opts: { adoptFails?: boolean } = {},
+) {
   let advice = [...initial];
   mockFetch.mockImplementation((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
@@ -51,18 +55,31 @@ function mockStore(initial: any[] = []) {
       advice = [created, ...advice];
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [created], failed: false }) });
     }
-    const m = url.match(/^\/api\/v1\/advice\/([^/?]+)\/(confirm|dismiss|escalate)$/);
+    const m = url.match(/^\/api\/v1\/advice\/([^/?]+)\/(confirm|dismiss|escalate|adopt)$/);
     if (m && method === 'POST') {
       const [, id, action] = m;
       advice = advice.map(d => (d.id === id ? {
         ...d,
         status: action === 'dismiss' ? 'dismissed' : 'confirmed',
-        case_id: action === 'escalate' ? 'CASE-9' : d.case_id,
+        case_id:
+          action === 'escalate' ? 'CASE-9'
+            : action === 'adopt' ? (opts.adoptFails ? d.case_id : 'CASE-9')
+              : d.case_id,
       } : d));
+      const row = advice.find(d => d.id === id);
+      if (action === 'adopt') {
+        // AC-09 后端契约: escalate 失败 = HTTP 200 + ok:false + retry:true
+        return Promise.resolve(opts.adoptFails
+          ? { ok: true, json: () => Promise.resolve({ version: 'v1', ok: false, phase: 'escalate', retry: true, error: 'case service unavailable', advice: row }) }
+          : { ok: true, json: () => Promise.resolve({ version: 'v1', ok: true, phase: 'done', retry: false, error: null, advice: row }) });
+      }
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ version: 'v1', advice: advice.find(d => d.id === id) }),
+        json: () => Promise.resolve({ version: 'v1', advice: row }),
       });
+    }
+    if (url.startsWith('/api/v1/advice/suppressions')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
     }
     if (url.startsWith('/api/v1/advice') && method === 'GET') {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: advice, counts: {} }) });
@@ -74,14 +91,14 @@ function mockStore(initial: any[] = []) {
 describe('AdviceQueuePanel', () => {
   beforeEach(() => { mockFetch.mockReset(); });
 
-  it('渲染三类建议中的草稿 (类型 / 状态 / 条目 / 动作)', async () => {
+  it('渲染三类建议中的草稿 (类型 / 派生态「待你审」/ 条目 / 采纳并立项按钮)', async () => {
     mockStore([draft('A1', 'protection', 'draft')]);
     render(<AdviceQueuePanel />);
     await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
     expect(screen.getByText('防护')).toBeInTheDocument();
-    expect(screen.getByText('草稿', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByText('待你审', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText('protection 建议条目')).toBeInTheDocument();
-    expect(screen.getByTestId('advice-confirm')).toBeInTheDocument();
+    expect(screen.getByTestId('advice-adopt')).toBeInTheDocument();
   });
 
   it('空列表展示引导文案', async () => {
@@ -120,15 +137,63 @@ describe('AdviceQueuePanel', () => {
     expect(notices).toEqual(expect.arrayContaining(['AI 草稿，需验证', '仅限授权环境']));
   });
 
-  it('确认 → 升格 Case 动作链: 状态迁移 + 回填 case_id', async () => {
+  // ── T1 / AC-08 派生状态四态 (R-08) ──────────────────────────────
+  // WHY: escalate 只回填 case_id 不改 status (后端事实), 若 UI 只看 status,
+  // 已立项建议会被误显示为「待审/可立项」→ 用户重复立项。判定必须用 case_id。
+  it('派生四态定义 (PRD §6.3): draft/confirmed±case_id/dismissed', () => {
+    const d = (status: AdviceStatus, caseId: string | null) =>
+      draft('X', 'protection', status, caseId) as unknown as AdviceDraft;
+    expect(deriveAdviceState(d('draft', null)).label).toBe('待你审');
+    expect(deriveAdviceState(d('confirmed', null)).label).toBe('已采纳，可立项');
+    expect(deriveAdviceState(d('confirmed', 'CASE-7')).label).toBe('已立项 CASE-7');
+    expect(deriveAdviceState(d('dismissed', null)).label).toBe('已驳回（可重新生成）');
+  });
+
+  it('回归: confirmed + case_id 行显示「已立项 CASE-9」而非待审/可立项', async () => {
+    mockStore([draft('A1', 'protection', 'confirmed', 'CASE-9')]);
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    expect(screen.getByTestId('advice-state')).toHaveTextContent('已立项 CASE-9');
+    expect(screen.queryByText('待你审')).not.toBeInTheDocument();
+    expect(screen.queryByText('已采纳，可立项')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('advice-escalate')).not.toBeInTheDocument();
+  });
+
+  it('采纳并立项成功: POST /adopt → 行转「已立项 CASE-9」', async () => {
     mockStore([draft('A1', 'detection', 'draft')]);
     render(<AdviceQueuePanel />);
     await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('advice-adopt'));
+    await waitFor(() => expect(screen.getByTestId('advice-state')).toHaveTextContent('已立项 CASE-9'));
+    expect(screen.getByText(/已采纳并立项 CASE-9/)).toBeInTheDocument();
+    const post = mockFetch.mock.calls.find(([url, init]) => url === '/api/v1/advice/A1/adopt' && init?.method === 'POST');
+    expect(post).toBeTruthy();
+  });
 
-    fireEvent.click(screen.getByTestId('advice-confirm'));
-    await waitFor(() => expect(screen.getByText('已确认')).toBeInTheDocument());
+  it('AC-09: adopt 失败 (ok:false+retry:true) → 提示「已采纳，立项失败可重试」且保留立项入口', async () => {
+    mockStore([draft('A1', 'detection', 'draft')], { adoptFails: true });
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('advice-adopt'));
+    await waitFor(() => expect(screen.getByText(/已采纳，立项失败可重试/)).toBeInTheDocument());
+    expect(screen.getByText(/case service unavailable/)).toBeInTheDocument();
+    // 行保持 confirmed 未立项态, 仍有「立项」重试按钮 — 不得静默吞中间态
+    expect(screen.getByTestId('advice-state')).toHaveTextContent('已采纳，可立项');
+    expect(screen.getByTestId('advice-escalate')).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByTestId('advice-escalate'));
-    await waitFor(() => expect(screen.getByText(/已升格 Case CASE-9/)).toBeInTheDocument());
+  it('驳回引导填理由: 点驳回出现理由输入, 确认后 POST dismiss', async () => {
+    mockStore([draft('A1', 'protection', 'draft')]);
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('advice-dismiss'));
+    const reason = screen.getByTestId('advice-dismiss-reason');
+    fireEvent.change(reason, { target: { value: '与本单位技术栈无关' } });
+    fireEvent.click(screen.getByTestId('advice-dismiss-confirm'));
+    await waitFor(() => expect(screen.getByTestId('advice-state')).toHaveTextContent('已驳回'));
+    const post = mockFetch.mock.calls.find(([url, init]) => url === '/api/v1/advice/A1/dismiss' && init?.method === 'POST');
+    expect(post).toBeTruthy();
+    // B3.1/AC-07: 理由必须随请求体发出 —— 只断言 POST 不断言 body 会放过"理由被静默丢弃"的断线
+    expect(JSON.parse(String(post![1].body))).toEqual({ reason: '与本单位技术栈无关' });
   });
 });

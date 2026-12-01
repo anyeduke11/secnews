@@ -16,6 +16,21 @@ export const SentinelGraphPage = React.lazy(() =>
 export const SentinelActionPage = React.lazy(() =>
   import('../components/sentinel/SentinelActionPage').then(m => ({ default: m.SentinelActionPage }))
 );
+// B4 (v0.8.11 NAV3): /action 拆 3 子路由视图 (队列 / 总览 / 指挥台)
+export const ActionQueueView = React.lazy(() =>
+  import('../components/sentinel/action/ActionQueueView').then(m => ({ default: m.ActionQueueView }))
+);
+export const ActionOverviewView = React.lazy(() =>
+  import('../components/sentinel/action/ActionOverviewView').then(m => ({ default: m.ActionOverviewView }))
+);
+export const ActionConsoleView = React.lazy(() =>
+  import('../components/sentinel/action/ActionConsoleView').then(m => ({ default: m.ActionConsoleView }))
+);
+// B4 (v0.8.11 NAV3): /work 工作台落地页 (knowledge+action 聚合入口;
+// 与 V1Prototype 里已摘路由的旧 WorkbenchPage 无关)
+export const WorkbenchPage = React.lazy(() =>
+  import('../components/sentinel/WorkbenchPage').then(m => ({ default: m.WorkbenchPage }))
+);
 
 // 全局工具页
 export const SettingsPage = React.lazy(() =>

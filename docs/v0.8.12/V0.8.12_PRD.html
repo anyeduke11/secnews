@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Hotspot v0.8.12 · AI 原生自动推进 PRD</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">:root{
+--bg:#f7fafc; --surface:#ffffff; --ink:#12212e; --ink-2:#41566b; --ink-3:#6b8298;
+--brand:#1f6feb; --brand-soft:#e8f1ff; --line:#dde7f0; --warn:#b45309; --warn-bg:#fff7ed;
+--ok:#0f766e; --ok-bg:#ecfdf5; --danger:#b91c1c; --danger-bg:#fef2f2;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+margin:0; padding:0 0 64px; background:var(--bg); color:var(--ink);
+font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+font-size:15px; line-height:1.75; letter-spacing:.01em;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+body>h1:first-of-type{
+max-width:1080px;margin:0 auto 6px;padding:40px 28px 0;font-size:30px;line-height:1.3;
+color:var(--ink);font-weight:700;
+}
+h1{font-size:26px;margin:48px 0 14px;padding-top:18px;border-top:2px solid var(--line);font-weight:700}
+h2{font-size:20px;margin:34px 0 12px;color:var(--ink);font-weight:650;
+padding-left:11px;border-left:4px solid var(--brand)}
+h3{font-size:16.5px;margin:26px 0 10px;color:var(--ink);font-weight:650}
+h4{font-size:15px;margin:20px 0 8px;color:var(--ink-2);font-weight:600}
+p{margin:10px 0;color:var(--ink-2)}
+strong{color:var(--ink);font-weight:650}
+em{color:var(--ink-3);font-style:normal;font-size:.95em}
+a{color:var(--brand);text-decoration:none;border-bottom:1px solid rgba(31,111,235,.3)}
+a:hover{border-bottom-color:var(--brand)}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+blockquote{
+margin:16px 0;padding:12px 16px;background:var(--brand-soft);
+border-left:3px solid var(--brand);border-radius:0 8px 8px 0;color:#1e3a5f;
+}
+blockquote p{margin:5px 0;color:#1e3a5f;font-size:14.5px}
+table{
+width:100%;border-collapse:separate;border-spacing:0;margin:16px 0 22px;
+background:var(--surface);border:1px solid var(--line);border-radius:10px;
+overflow:hidden;font-size:13.6px;box-shadow:0 1px 2px rgba(16,40,64,.04);
+}
+thead th{
+background:#eef4fb;color:var(--ink);font-weight:650;text-align:left;
+padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+tbody td{padding:9px 12px;border-bottom:1px solid #edf2f7;color:var(--ink-2);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even) td{background:#fbfdff}
+tbody tr:hover td{background:#f4f9ff}
+code{
+background:#eef2f7;color:#0b4f9e;padding:1.5px 5px;border-radius:4px;
+font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.6px;
+}
+pre{
+background:#0f1c2a;color:#dbe7f3;padding:16px 18px;border-radius:10px;overflow-x:auto;
+font-size:12.6px;line-height:1.6;box-shadow:0 2px 8px rgba(16,40,64,.12);
+}
+pre code{background:none;color:inherit;padding:0;font-size:12.6px}
+ul,ol{padding-left:22px;margin:10px 0}
+li{margin:5px 0;color:var(--ink-2)}
+li>strong:first-child{color:var(--ink)}
+.title,.subtitle{max-width:1080px;margin:0 auto;padding:0 28px}
+header#title-block-header{max-width:1080px;margin:0 auto;padding:36px 28px 8px}
+header#title-block-header h1.title{
+font-size:30px;border:0;padding:0;margin:0 0 8px;line-height:1.3;
+}
+header#title-block-header p.subtitle{color:var(--ink-3);font-size:14px;margin:0}
+header#title-block-header .date{color:var(--ink-3);font-size:13px}
+@media print{
+body{background:#fff;font-size:11pt}
+h1{border-top-color:#ccc;page-break-after:avoid}
+h2,h3{page-break-after:avoid}
+table{page-break-inside:avoid;box-shadow:none}
+pre{background:#f5f5f5;color:#111;box-shadow:none;border:1px solid #ddd}
+a{color:#111;border:0}
+}
+</style>
+</head>
+<body>
+<h1 id="hotspot-v0812--ai-原生自动推进-prd">Hotspot v0.8.12 · AI
+原生自动推进 PRD</h1>
+<blockquote>
+<p><strong>版本</strong>: v1.0（定稿候选）　<strong>日期</strong>:
+2026-12-01　<strong>角色</strong>: 产品 <strong>上位文档</strong>: <a href="../HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md"><code>docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md</code></a>（产品级唯一权威，冲突以它为准）
+<strong>输入材料</strong>:
+<code>V0.8.12_FIRST_PRINCIPLES.md</code>（架构论证）/
+<code>V0.8.12_IMPLEMENTATION.md</code>（实现方案）/
+<code>V0.8.12_ABLATION_REPORT.md</code> +
+<code>ablation_results/</code>（消融数据） <strong>本文职责</strong>:
+把&quot;技术方案已落地&quot;翻译成&quot;产品该承诺什么、验收什么、什么情况必须回滚&quot;。技术实现细节不在本文重复。</p>
+</blockquote>
+<h2 id="读前必读三条口径声明">读前必读：三条口径声明</h2>
+<ol type="1">
+<li><strong>数字来源</strong>：本文所有数字来自消融报告与工作树代码核对，逐条标注【事实】；推断标注【假设】，未验证目标标注【目标】。<strong>无一处估算市场数据</strong>（本项目为单机工具，无
+TAM 可算，也不算）。</li>
+<li><strong>统计效力</strong>：消融 n=30，单一 LLM
+评审，<strong>不构成统计结论</strong>。本文不据此宣称&quot;准确率提升
+X%&quot;，只采用 Δ 幅度大且机制可解释的结论。</li>
+<li><strong>两种口径不可混用</strong>（混用即错）：
+<ul>
+<li><strong>生产默认口径</strong> = 建议保持
+<code>draft</code>，人工审核后才对外 → 人工 <strong>2
+次/条</strong>；</li>
+<li><strong>pilot full 上限口径</strong> = 消融内连建议确认也自动 → 人工
+<strong>0
+次/条</strong>，<strong>仅代表自动化上限，不等于产品承诺</strong>。</li>
+</ul></li>
+</ol>
+<hr />
+<h2 id="0-一页决策摘要">0. 一页决策摘要</h2>
+<h3 id="01-一句话结论">0.1 一句话结论</h3>
+<p><strong>该做，但价值定位必须修正</strong>：v0.8.12
+的真实价值不是&quot;把人工降到
+0&quot;，而是**&quot;把人工从&#39;逐条读资讯&#39;挪到&#39;只审对外承诺&#39;&quot;——用 2 次点击换掉 3
+次点击，同时保证每条决策都可追溯**。</p>
+<h3 id="02-做这件事的三条依据">0.2 做这件事的三条依据</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>依据</th>
+<th>证据等级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>v0.8.11 的&quot;资讯→行动&quot;链路<strong>在建议环节实际断链</strong>：ai_hub
+三个 provider 全不可用（agnes 401 / sensenova 429 / ollama
+未启动），生产环境根本无法生成建议</td>
+<td>【事实·消融报告 §5】</td>
+</tr>
+<tr>
+<td>2</td>
+<td>情报确认是<strong>认知闸门被错做成人工闸门</strong>：人逐条确认的本质是&quot;是否信任这次抽取&quot;，一个校准过的置信阈值不比人更差，且流量上升后人工不可持续</td>
+<td>【事实·第一性原理 §2.1】+【假设：阈值 0.6
+的校准尚未经真实误判率检验】</td>
+</tr>
+<tr>
+<td>3</td>
+<td>相关性判定用字面 <code>match_score</code>
+对跨表述/跨语言/同义技术栈漏判严重，历史 smoke 实测建议覆盖率曾为 0</td>
+<td>【事实·消融报告 §4.3】</td>
+</tr>
+</tbody>
+</table>
+<h3 id="03-必须同时承认的三条反面事实不能只讲好的">0.3
+必须同时承认的三条反面事实（不能只讲好的）</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>反面事实</th>
+<th>产品含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>建议覆盖率仅 <strong>60%</strong>（18/30），有建议的条目匹配度
+<strong>0.617</strong>（0~1 分）</td>
+<td>换算成用户语言是&quot;<strong>基本相关、能用，但不能照抄</strong>&quot;。这不是&quot;AI
+已可替代人判断&quot;，而是&quot;AI 已能承担初稿&quot;</td>
+</tr>
+<tr>
+<td>2</td>
+<td>30 条里 <strong>12 条（40%）被 AI
+判定&quot;与本组织无关&quot;而不推送</strong></td>
+<td>宁缺毋滥是对的，但<strong>这 12
+条目前没有任何落库记录</strong>（仅在运行结果
+<code>detail=&quot;drafts=0 profiles=0&quot;</code> 字符串里）→ 用户无法知道 AI
+替他挡了什么，也无法校准信任。<strong>这是本版最大的产品缺口</strong></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>knowledge_accuracy</code> 对 knowledge
+模块<strong>不敏感</strong>（关掉 knowledge 仍 0.8117 ≈ full
+0.8133）</td>
+<td>该指标只能证明 extraction
+的贡献。<strong>本版不得以&quot;知识沉淀提升准确率&quot;作为卖点</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="04-什么算成功一句话">0.4 什么算成功（一句话）</h3>
+<blockquote>
+<p>一位安全从业者早上打开 <code>/work</code>，<strong>在 15
+分钟内</strong>处理完昨夜自动生成的待审建议：能看懂每条&quot;为什么推给我&quot;、能一键驳回并说明理由、能对认可的条目直接立项；<strong>并且能看到
+AI 昨夜挡掉了哪些、为什么挡</strong>。</p>
+</blockquote>
+<h3 id="05-三个必须由-owner-拍板的点不拍板则按推荐项执行">0.5 三个必须由
+owner 拍板的点（不拍板则按推荐项执行）</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>争议点</th>
+<th>推荐</th>
+<th>影响面</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D1</td>
+<td>&quot;确认建议&quot;与&quot;立项&quot;是否合并为一个原子动作</td>
+<td><strong>合并为「采纳并立项」</strong>（人工 2 次→1
+次，不越&quot;对外承诺留人&quot;的边界）</td>
+<td>人工干预 KPI、前端交互、<code>escalate</code> 前置校验</td>
+</tr>
+<tr>
+<td>D2</td>
+<td>AI 判定&quot;无相关&quot;是否必须落库可查</td>
+<td><strong>必须</strong>（本版 P0，见 FR-P0-03）</td>
+<td>数据 schema（新增表或复用审计表）、<code>/work</code> 新增区块</td>
+</tr>
+<tr>
+<td>D3</td>
+<td>对外是否宣称&quot;全自动&quot;</td>
+<td><strong>不宣称</strong>。对外口径固定为&quot;AI
+完成理解与初稿，人只审对外承诺&quot;</td>
+<td>宣传文案、试点验收口径</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="1-问题与背景">1. 问题与背景</h2>
+<h3 id="11-现状事实v0811-基线">1.1 现状事实（v0.8.11 基线）</h3>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>谁在做</th>
+<th>问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>采集 + 14 质量门禁</td>
+<td>脚本（19 采集器）</td>
+<td>已自动，无需改动</td>
+</tr>
+<tr>
+<td>结构化抽取</td>
+<td>LLM → 产 <code>draft</code> 情报</td>
+<td>已自动，但<strong>下一步要人工逐条点确认</strong></td>
+</tr>
+<tr>
+<td><strong>情报确认</strong></td>
+<td><strong>人工在 <code>/work</code> 点击</strong></td>
+<td>流量稍大即不可持续；人的判断并不比校准阈值更准</td>
+</tr>
+<tr>
+<td>知识沉淀</td>
+<td><code>knowledge_intake_service</code></td>
+<td>依赖 confirmed 情报，上游卡住则全停</td>
+</tr>
+<tr>
+<td>建议生成</td>
+<td><code>advice_auto_tick_job</code> 调 LLM</td>
+<td><strong>通道实际全不可用 →
+生产无法生成</strong>（链路真实断点）</td>
+</tr>
+<tr>
+<td>相关性判定</td>
+<td>字面 <code>match_score ≥ 0.5</code></td>
+<td>漏判严重，跨表述即失效</td>
+</tr>
+<tr>
+<td>建议确认 / 立项</td>
+<td>人工点击</td>
+<td>应保留（对外承诺），但当前是&quot;两步串行点击&quot;</td>
+</tr>
+</tbody>
+</table>
+<h3 id="12-问题的本质">1.2 问题的本质</h3>
+<blockquote>
+<p>现行链路把「<strong>理解</strong>（这条资讯在说什么）」与「<strong>关联</strong>（跟我这个组织有没有关系）」这两个<strong>纯认知环节</strong>，错误地做成了<strong>人工闸门</strong>。</p>
+</blockquote>
+<p>而真正需要人的不是认知，是<strong>承诺</strong>——&quot;我要不要按这条建议去动生产环境/对外发通知&quot;。这两件事被混在同一批点击里，导致：认知环节拖慢吞吐，承诺环节又缺少足够上下文。</p>
+<h3 id="13-为什么是现在">1.3 为什么是现在</h3>
+<ul>
+<li>pi CLI 已实测可用（1.7.0），能承担真实生成，不必再依赖不可用的
+ai_hub provider 组合；【事实】</li>
+<li>消融 harness
+已建成，<strong>任何自动化改动第一次可以被量化验证</strong>（此前只能靠感觉）；【事实】</li>
+<li>单机本地部署、单用户，<strong>没有并发与多租户约束</strong>，可以先跑通闭环再谈规模。【事实】</li>
+</ul>
+<hr />
+<h2 id="2-定位与用户">2. 定位与用户</h2>
+<h3 id="21-一句话定位">2.1 一句话定位</h3>
+<blockquote>
+<p><strong>面向单一安全从业者的&quot;资讯→决策&quot;自动推进器</strong>：以「组织画像」为过滤器，把每天上百条安全资讯压缩成少数几条&quot;与你有关、现在能做&quot;的建议草稿，人只审对外承诺。</p>
+</blockquote>
+<p>关键差异（与资讯聚合器的分界）：<strong>不追求&quot;看得全&quot;，追求&quot;该看的没漏、不该推的不推&quot;</strong>。</p>
+<h3 id="22-用户分层">2.2 用户分层</h3>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>画像</th>
+<th>核心诉求</th>
+<th>本版是否服务</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>P1 主用户</strong></td>
+<td>甲方/乙方一线安全运营、安全顾问（1 人管多家客户环境）</td>
+<td>每天 15 分钟内知道&quot;今天有什么必须动&quot;</td>
+<td>✅ 主要服务对象</td>
+</tr>
+<tr>
+<td>P2 次用户</td>
+<td>安全团队负责人 / CISO 视角</td>
+<td>要能追溯&quot;这条判断依据是什么&quot;，用于向上汇报</td>
+<td>✅ 通过可辩护性设计服务</td>
+</tr>
+<tr>
+<td>P3 非用户</td>
+<td>泛技术爱好者、想&quot;追 AI 新闻&quot;的人</td>
+<td>看热闹</td>
+<td>❌ 明确不服务（见 §3 非目标）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键设计约束</strong>：推送单位不是&quot;用户&quot;，是**「组织画像」**（<code>org_profiles</code>）。一个用户可以有多份画像（如&quot;我司&quot;+&quot;客户
+A 银行&quot;），建议必须绑定画像 —— 没有画像就没有相关性判定，整条 advice
+链会跳过。</p>
+<h3 id="23-三个核心场景">2.3 三个核心场景</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>场景</th>
+<th>触发</th>
+<th>当前怎么做</th>
+<th>本版怎么做</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1</td>
+<td><strong>早间 triage</strong></td>
+<td>每天上班前</td>
+<td>翻 RSS/公众号，凭经验挑</td>
+<td>打开 <code>/work</code>，看昨夜 3~8 条待审建议 + 被挡清单</td>
+</tr>
+<tr>
+<td>S2</td>
+<td><strong>监管新规响应</strong></td>
+<td>监管发文/行业通报</td>
+<td>人工读全文 → 判断是否适用 → 想动作</td>
+<td>自动出&quot;防护/检测/应急&quot;三类建议草稿，人核适用范围后立项</td>
+</tr>
+<tr>
+<td>S3</td>
+<td><strong>高危漏洞跟踪</strong></td>
+<td>CVE/在野利用爆发</td>
+<td>判断自家技术栈是否命中</td>
+<td>按画像技术栈过滤，命中才推，附检测思路</td>
+</tr>
+</tbody>
+</table>
+<h3 id="24-关键术语全文统一">2.4 关键术语（全文统一）</h3>
+<table>
+<thead>
+<tr>
+<th>术语</th>
+<th>数据载体</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>资讯</td>
+<td><code>hotspots</code></td>
+<td>采集到的原始条目</td>
+</tr>
+<tr>
+<td>情报</td>
+<td><code>intel_items</code>（<code>status</code>:
+draft/confirmed/rejected）</td>
+<td>结构化抽取后的事实</td>
+</tr>
+<tr>
+<td>知识</td>
+<td><code>v1_knowledge</code> + <code>llm-wiki-2.0/*.md</code>（md
+为真源）</td>
+<td>可复用的事实条目</td>
+</tr>
+<tr>
+<td>建议</td>
+<td><code>advice_drafts</code>（<code>status</code>:
+draft/confirmed/dismissed，类型：防护/检测/应急）</td>
+<td>面向某画像的可执行草稿</td>
+</tr>
+<tr>
+<td>立项</td>
+<td><code>v1_cases</code>（由 <code>escalate</code>
+生成，<code>priority=p2</code>, <code>source=advice</code>）</td>
+<td>可追踪工作项（Case）</td>
+</tr>
+<tr>
+<td>画像</td>
+<td><code>org_profiles</code>（<code>status=active</code>）</td>
+<td>组织上下文：行业/技术栈/合规要求</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-非目标明确不做与排除理由">3. 非目标（明确不做）与排除理由</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>不做</th>
+<th>排除理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N1</td>
+<td><strong>不做全自动对外承诺</strong>（自动 confirm 建议 / 自动发布 /
+自动执行处置）</td>
+<td>合规与责任边界：对外动作的责任主体是人。owner
+已裁决&quot;人工事后审核&quot;；本版不越界。<code>pilot full</code> 的自动 confirm
+<strong>仅存在于消融环境</strong></td>
+</tr>
+<tr>
+<td>N2</td>
+<td>不做多用户 / 多租户 / 云端托管</td>
+<td>产品是单机本地 SQLite 单进程（见 ARCHITECTURE
+§一）；引入多租户等于推翻数据模型与全部权限假设，与本版目标无关</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>不新增 feature gate</td>
+<td>回滚改用环境变量（<code>HOTSPOT_INTEL_AUTO_CONFIRM_CONF</code> /
+<code>HOTSPOT_PI_BIN</code>），gate
+会增加状态空间与测试成本，且本版默认行为就是&quot;新行为&quot;</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>不改 <code>ai_hub</code> 内部（<code>gateway._try_order</code> /
+<code>service._resolve_provider</code>）</td>
+<td>全局红线：provider 解析与顺序为全站共享，改动影响面不可控。pi
+适配层为<strong>平级新增通道</strong></td>
+</tr>
+<tr>
+<td>N5</td>
+<td>不把 harness 改造成通用评测平台</td>
+<td>本版只需修口径（§9.1 三项），通用化没有用户</td>
+</tr>
+<tr>
+<td>N6</td>
+<td>不做实时流式推进</td>
+<td>无证据表明用户需要秒级；定时 tick 已满足&quot;早间
+triage&quot;。实时化会显著抬高成本与失败面</td>
+</tr>
+<tr>
+<td>N7</td>
+<td>不引入向量库 / 图数据库</td>
+<td><code>llm-wiki-2.0</code> md 真源 + SQLite FTS5 在 n=10²~10³
+量级足够；引入即增加本地部署负担</td>
+</tr>
+<tr>
+<td>N8</td>
+<td>不做跨组织画像对比 / 行业基准</td>
+<td>需要多租户聚合数据，与 N2 冲突，且存在合规风险</td>
+</tr>
+<tr>
+<td>N9</td>
+<td>不追求 <code>automation_rate = 100%</code></td>
+<td>见 §4.3：该指标会把&quot;AI
+主动阻断&quot;计为失败，<strong>追求它会系统性地奖励误推</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="4-需求池与优先级">4. 需求池与优先级</h2>
+<h3 id="41-需求池含真伪判定">4.1 需求池（含真伪判定）</h3>
+<p>判别三问对每条需求都过了一遍：<strong>现在怎么解决 / 多久发生一次 /
+愿付什么代价</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>需求</th>
+<th>分层（Kano）</th>
+<th>真伪判定</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RQ-01</td>
+<td>情报自动确认（置信阈值）</td>
+<td>基础型（不做会骂）</td>
+<td><strong>真</strong></td>
+<td>频次=每条；当前替代方案=人工点击（代价随流量线性上升）</td>
+</tr>
+<tr>
+<td>RQ-02</td>
+<td>AI 语义相关性判定</td>
+<td>基础型</td>
+<td><strong>真</strong></td>
+<td>字面匹配实测覆盖率可低至 0，属&quot;当前方案已坏&quot;而非&quot;锦上添花&quot;</td>
+</tr>
+<tr>
+<td>RQ-03</td>
+<td>建议自动生成（draft）</td>
+<td>基础型</td>
+<td><strong>真</strong></td>
+<td>生产通道不可用 = 链路断点，不是优化项</td>
+</tr>
+<tr>
+<td>RQ-04</td>
+<td>知识幂等沉淀</td>
+<td>期望型</td>
+<td><strong>真</strong>（但价值不是准确率）</td>
+<td>关闭后建议覆盖率 −13.3pp；价值在&quot;建议可执行性&quot;，非&quot;准确率&quot;</td>
+</tr>
+<tr>
+<td>RQ-05</td>
+<td>建议→Case 升格（脚本）</td>
+<td>期望型</td>
+<td><strong>真</strong></td>
+<td>成本为零（无 LLM），决定&quot;建议是否可追踪&quot;</td>
+</tr>
+<tr>
+<td>RQ-06</td>
+<td>事后审核队列 + 反馈回灌</td>
+<td>期望型</td>
+<td><strong>真</strong></td>
+<td>owner 裁决的必要环节；反馈驱动下一轮排序</td>
+</tr>
+<tr>
+<td>RQ-07</td>
+<td><strong>阻断可审计</strong>（AI 挡了什么、为什么）</td>
+<td>期望型</td>
+<td><strong>真（本版新增）</strong></td>
+<td>无它则信任不可校准、prompt 无法校准、抽检无样本</td>
+</tr>
+<tr>
+<td>RQ-08</td>
+<td>四 KPI 常态可见</td>
+<td>兴奋型</td>
+<td><strong>真但低优</strong></td>
+<td>用于发现&quot;自动化悄悄退化&quot;，非用户主动需求</td>
+</tr>
+<tr>
+<td>RQ-09</td>
+<td>采纳动作合并（确认+立项一步）</td>
+<td>兴奋型</td>
+<td><strong>真</strong></td>
+<td>当前 2 次串行点击，语义上是一次决策</td>
+</tr>
+<tr>
+<td>RQ-10</td>
+<td>已立项状态可见（区分&quot;已确认待立项&quot;与&quot;已立项&quot;）</td>
+<td>期望型</td>
+<td><strong>真</strong></td>
+<td><code>escalate</code> 只回填 <code>case_id</code> <strong>不改
+<code>status</code></strong> → UI 若只看 status
+无法区分，属真实可用性缺陷【事实·代码核对】</td>
+</tr>
+<tr>
+<td>RQ-11</td>
+<td>降低 <code>knowledge:ai_fail</code>（8 次/全矩阵，4 次/full）</td>
+<td>基础型</td>
+<td><strong>真</strong></td>
+<td>偶发空输出/非严格 JSON，已加一次重试仍未清零</td>
+</tr>
+<tr>
+<td>RQ-12</td>
+<td>pi 调用并发化</td>
+<td>兴奋型</td>
+<td><strong>暂缓</strong></td>
+<td>当前单用户日处理量下非瓶颈（估算见 §10.3），n 扩到 100+
+时才成立</td>
+</tr>
+<tr>
+<td>RQ-13</td>
+<td>第二评审模型交叉打分</td>
+<td>兴奋型</td>
+<td><strong>暂缓</strong></td>
+<td>解决的是&quot;研发度量偏差&quot;，不是用户体验问题</td>
+</tr>
+</tbody>
+</table>
+<h3 id="42-rice-评分含取值理由与置信标注">4.2 RICE
+评分（含取值理由与置信标注）</h3>
+<p>R = Reach（受影响条目占比，%）；I = Impact（1 低 / 2 中 / 3 高）；C =
+Confidence；E = Effort（1 小 / 2 中 / 3 大）。RICE = R × I × C ÷ E。</p>
+<table>
+<thead>
+<tr>
+<th>需求</th>
+<th>R</th>
+<th>I</th>
+<th>C</th>
+<th>E</th>
+<th>RICE</th>
+<th>取值理由（哪些是事实/估算）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RQ-03 建议自动生成</td>
+<td>60%【事实：覆盖率 0.60】</td>
+<td>3</td>
+<td>0.6</td>
+<td>1</td>
+<td><strong>108</strong></td>
+<td>C 降到 0.6 因匹配度仅 0.617，质量未达&quot;可直接采用&quot;</td>
+</tr>
+<tr>
+<td>RQ-01 情报自动确认</td>
+<td>100%【事实】</td>
+<td>2</td>
+<td>0.9</td>
+<td>1</td>
+<td><strong>180</strong></td>
+<td>已落地 + 消融验证；E=1 因代码已存在</td>
+</tr>
+<tr>
+<td>RQ-02 AI 语义相关性</td>
+<td>100%</td>
+<td>2</td>
+<td>0.7</td>
+<td>1</td>
+<td><strong>140</strong></td>
+<td>C=0.7：有效但可能偏保守（40% 判无相关）</td>
+</tr>
+<tr>
+<td>RQ-04 知识沉淀</td>
+<td>60%</td>
+<td>2</td>
+<td>0.8</td>
+<td>1</td>
+<td><strong>96</strong></td>
+<td>依据：关闭后覆盖率 −13.3pp、Case −4</td>
+</tr>
+<tr>
+<td>RQ-09 采纳动作合并</td>
+<td>60%</td>
+<td>2</td>
+<td>0.8</td>
+<td>1</td>
+<td><strong>96</strong></td>
+<td>纯交互收敛，无算法风险</td>
+</tr>
+<tr>
+<td>RQ-07 阻断可审计</td>
+<td>40%【事实：12/30】</td>
+<td>2</td>
+<td>0.95</td>
+<td>1</td>
+<td><strong>76</strong></td>
+<td>需新增落库点，工作量小但改 schema</td>
+</tr>
+<tr>
+<td>RQ-05 升格 Case</td>
+<td>60%</td>
+<td>2</td>
+<td>0.9</td>
+<td>1</td>
+<td><strong>108</strong></td>
+<td>零 LLM 成本（实测 141 vs 143 调用差 2）</td>
+</tr>
+<tr>
+<td>RQ-10 已立项可见</td>
+<td>60%</td>
+<td>1</td>
+<td>0.95</td>
+<td>1</td>
+<td><strong>57</strong></td>
+<td>前端派生字段，纯展示</td>
+</tr>
+<tr>
+<td>RQ-08 四 KPI 面板</td>
+<td>100%</td>
+<td>1</td>
+<td>0.9</td>
+<td>2</td>
+<td><strong>45</strong></td>
+<td>观测价值，非体验价值</td>
+</tr>
+<tr>
+<td>RQ-11 降 ai_fail</td>
+<td>13%【事实：4/30】</td>
+<td>2</td>
+<td>0.7</td>
+<td>1</td>
+<td><strong>18</strong></td>
+<td>影响面小但影响可信度</td>
+</tr>
+<tr>
+<td>RQ-12 pi 并发化</td>
+<td>100%</td>
+<td>1</td>
+<td>0.6</td>
+<td>3</td>
+<td><strong>20</strong></td>
+<td>当前非瓶颈（§10.3 估算）</td>
+</tr>
+<tr>
+<td>RQ-13 双模型交叉</td>
+<td>n/a</td>
+<td>1</td>
+<td>0.5</td>
+<td>3</td>
+<td>—</td>
+<td>研发度量问题，不影响用户</td>
+</tr>
+</tbody>
+</table>
+<p><strong>敏感性说明</strong>：</p>
+<ul>
+<li>若 RQ-03 的 C 从 0.6 降到 0.4（试点发现建议不可用），RICE
+108→72，仍高于 RQ-07 的 76 以下各项，<strong>排序不变</strong> →
+说明&quot;先把建议跑通&quot;的决策对该假设不敏感，稳。</li>
+<li>若 RQ-12 的 E 从 3 降到 1（pi 支持批量模式），RICE 20→60，会跃升至
+RQ-07 之下、RQ-10 之上 → <strong>该假设变化会改变排序，需在 P1
+阶段末复核 pi 是否支持批量</strong>。</li>
+</ul>
+<h3 id="43-moscow-收口明确取舍">4.3 MoSCoW 收口（明确取舍）</h3>
+<table>
+<thead>
+<tr>
+<th>级别</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Must</strong>（本版必须）</td>
+<td>RQ-01 / RQ-02 / RQ-03 / RQ-04 / RQ-05 / RQ-06 /
+<strong>RQ-07</strong> / RQ-10 / 口径修正（§9.1）</td>
+</tr>
+<tr>
+<td><strong>Should</strong>（本版争取）</td>
+<td>RQ-09 采纳合并 / RQ-08 KPI 面板 / RQ-11 降 ai_fail</td>
+</tr>
+<tr>
+<td><strong>Could</strong>（下版）</td>
+<td>RQ-12 并发化 / RQ-13 双模型 / 相关性 prompt 系统化校准</td>
+</tr>
+<tr>
+<td><strong>Won&#39;t</strong>（明确不做）</td>
+<td>全自动对外承诺 / 多租户 / 向量库 / 实时流 / 行业基准（见 §3）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>被砍掉的三个&quot;看起来该做&quot;的需求</strong>（防止团队反复讨论）：</p>
+<ol type="1">
+<li><strong>&quot;把 automation_rate 做到 100%&quot;→ 砍。</strong> 该指标把 AI
+主动阻断计为失败。追求它等于奖励误推，直接违背&quot;宁缺毋滥&quot;。</li>
+<li><strong>&quot;低置信情报直接丢弃&quot;→ 砍。</strong>
+丢弃即失去可辩护性（用户无法复核 AI 判错的部分）。正确做法是保留
+<code>draft</code> 待人工，而非删除。</li>
+<li><strong>&quot;给建议加置信度百分比&quot;→ 砍（本版）。</strong> 当前 LLM
+自评置信未经校准，展示 0.73
+这类数字是<strong>伪精确</strong>，会误导用户按数字做决策。等有校准样本再加。</li>
+</ol>
+<hr />
+<h2 id="5-功能范围与用户故事">5. 功能范围与用户故事</h2>
+<h3 id="51-用户故事">5.1 用户故事</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>用户故事</th>
+<th>优先级</th>
+<th>验收锚点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>US-01</td>
+<td>作为安全从业者，我要<strong>不再逐条确认情报</strong>，以便把时间留给真正需要判断的事</td>
+<td>Must</td>
+<td>AC-01</td>
+</tr>
+<tr>
+<td>US-02</td>
+<td>作为管多个客户环境的人，我要<strong>按组织画像区分推送</strong>，以便不把
+A 客户的漏洞推给 B 客户</td>
+<td>Must</td>
+<td>AC-02</td>
+</tr>
+<tr>
+<td>US-03</td>
+<td>作为一线运营，我要<strong>只收到与我技术栈相关的建议</strong>，以便不被泛
+AI 资讯淹没</td>
+<td>Must</td>
+<td>AC-02 / AC-03</td>
+</tr>
+<tr>
+<td>US-04</td>
+<td>作为决策者，我要<strong>看到每条建议的依据（引用了哪条情报、哪条知识）</strong>，以便向上解释</td>
+<td>Must</td>
+<td>AC-05</td>
+</tr>
+<tr>
+<td>US-05</td>
+<td>作为用户，我要<strong>知道 AI
+昨夜挡掉了什么、为什么挡</strong>，以便判断它是否漏判</td>
+<td>Must</td>
+<td>AC-06</td>
+</tr>
+<tr>
+<td>US-06</td>
+<td>作为用户，我要<strong>一键驳回并说明理由</strong>，以便系统下次更懂我</td>
+<td>Must</td>
+<td>AC-07</td>
+</tr>
+<tr>
+<td>US-07</td>
+<td>作为用户，我要<strong>一步完成采纳并立项</strong>，以便不点两次做一件事</td>
+<td>Should</td>
+<td>AC-09</td>
+</tr>
+<tr>
+<td>US-08</td>
+<td>作为用户，我要<strong>区分&quot;已确认待立项&quot;与&quot;已立项&quot;</strong>，以便知道哪些还没落地</td>
+<td>Must</td>
+<td>AC-08</td>
+</tr>
+<tr>
+<td>US-09</td>
+<td>作为运维者，我要<strong>在 AI
+出问题时一条命令回滚</strong>，以便不阻塞工作</td>
+<td>Must</td>
+<td>AC-12</td>
+</tr>
+</tbody>
+</table>
+<h3 id="52-功能清单按优先级">5.2 功能清单（按优先级）</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>功能</th>
+<th>优先级</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-P0-01</td>
+<td>情报置信自动确认</td>
+<td>P0</td>
+<td><code>confidence ≥ HOTSPOT_INTEL_AUTO_CONFIRM_CONF</code>（默认
+0.6）→ 自动 <code>confirmed</code>；<code>created_by=agent</code>
+留痕</td>
+</tr>
+<tr>
+<td>FR-P0-02</td>
+<td>AI 语义相关性判定</td>
+<td>P0</td>
+<td>一次 LLM 调用返回相关画像 id 集；空集=不推</td>
+</tr>
+<tr>
+<td>FR-P0-03</td>
+<td><strong>阻断可审计</strong>（本版新增）</td>
+<td>P0</td>
+<td>每次&quot;判定无相关&quot;落库：条目 id / 画像集 / 判定时间 / 判定来源（AI
+或字面兜底）/ 原因摘要</td>
+</tr>
+<tr>
+<td>FR-P0-04</td>
+<td>知识幂等沉淀</td>
+<td>P0</td>
+<td><code>source_intel_id</code> 为锚点，重复触发不重复建条目</td>
+</tr>
+<tr>
+<td>FR-P0-05</td>
+<td>建议自动生成（三类型，保持 draft）</td>
+<td>P0</td>
+<td>防护/检测/应急；<code>knowledge_refs</code>
+注入；生成后<strong>不自动 confirm</strong></td>
+</tr>
+<tr>
+<td>FR-P0-06</td>
+<td>建议→Case 升格（脚本）</td>
+<td>P0</td>
+<td>仅 <code>confirmed</code> 可升格；<code>case_id</code>
+回填；重复调用幂等</td>
+</tr>
+<tr>
+<td>FR-P0-07</td>
+<td>待审队列（<code>/work</code> 唯一人工面）</td>
+<td>P0</td>
+<td>按画像聚合、按兴趣加权排序；包含&quot;待审建议&quot;与&quot;被挡条目&quot;两区</td>
+</tr>
+<tr>
+<td>FR-P1-01</td>
+<td>采纳并立项（合并动作）</td>
+<td>P1</td>
+<td>一次点击 = confirm + escalate；失败可原子回退（先 confirm 后
+escalate，escalate 失败保留 confirmed 待重试）</td>
+</tr>
+<tr>
+<td>FR-P1-02</td>
+<td>四 KPI 面板</td>
+<td>P1</td>
+<td>决策完成率 / 建议覆盖率 / 人工干预频次 / 阻断率（日粒度）</td>
+</tr>
+<tr>
+<td>FR-P1-03</td>
+<td>降 <code>knowledge:ai_fail</code></td>
+<td>P1</td>
+<td>更严 JSON 约束 + 2 次重试 + 失败样本留档</td>
+</tr>
+<tr>
+<td>FR-P2-01</td>
+<td>pi 调用并发化</td>
+<td>P2</td>
+<td>按画像/条目分片；前提是 pi 支持批量</td>
+</tr>
+<tr>
+<td>FR-P2-02</td>
+<td><code>intel_domain</code> 历史错标校正</td>
+<td>P2</td>
+<td>恢复按域统计能力（当前实测严重错标）</td>
+</tr>
+<tr>
+<td>FR-P2-03</td>
+<td>第二评审模型交叉打分</td>
+<td>P2</td>
+<td>消除单一评审风格偏差</td>
+</tr>
+</tbody>
+</table>
+<h3 id="53-功能详细定义">5.3 功能详细定义</h3>
+<p><strong>FR-P0-01 情报置信自动确认</strong></p>
+<ul>
+<li>输入：<code>intel_extraction_job</code> 产出的 draft 情报。</li>
+<li>规则：<code>confidence ≥ θ</code>（θ 默认 0.6，env 可调）→
+<code>confirmed</code>；<code>&lt; θ</code> → 停留
+<code>draft</code>。</li>
+<li>输出：状态变更 + 计数日志（本轮自动确认 N 条 / 保留 M 条）。</li>
+<li>约束：单条确认失败不阻断整批，留 draft 待下轮。</li>
+</ul>
+<p><strong>FR-P0-02 AI 语义相关性判定</strong></p>
+<ul>
+<li>输入：单条情报（标题+结构化 payload）、全部 <code>active</code>
+画像（id/名称/行业/技术栈/合规）。</li>
+<li>输出：相关画像 id 集合。</li>
+<li>双路径兜底（<strong>必须分清</strong>）：
+<ul>
+<li>生产：pi 不可用或判定异常 → 回落字面 <code>match_score</code>
+阈值（<code>relevance_caller=None</code>）；</li>
+<li>pilot 消融：不兜底，空集即&quot;无相关&quot;（fail-closed，宁缺毋滥）。</li>
+</ul></li>
+</ul>
+<p><strong>FR-P0-03 阻断可审计（新增，本版核心缺口补丁）</strong></p>
+<ul>
+<li>问题：当前 12/30 条阻断只体现为运行内存里的
+<code>detail=&quot;drafts=0 profiles=0&quot;</code>，<strong>无持久化</strong>。【事实·代码核对】</li>
+<li>要求：每次阻断写入可查记录，至少含 <code>intel_ref</code> /
+<code>candidate_profiles</code> / <code>decision</code> /
+<code>reason_summary</code> / <code>judged_by</code>（<code>ai</code> |
+<code>literal_fallback</code>）/ <code>created_at</code>。</li>
+<li>用户可见：<code>/work</code>
+新增「已挡条目」区，可按日查看、可「我不同意」一键回转为待审。</li>
+<li>不做什么：不记录 LLM 完整 prompt 与原文响应（避免
+PII/内部信息落库，沿用既有脱敏纪律）。</li>
+</ul>
+<p><strong>FR-P0-05 建议自动生成</strong></p>
+<ul>
+<li>每条 <code>confirmed</code> 情报 × 相关画像 →
+生成三类建议（防护/检测/应急），落 <code>draft</code>。</li>
+<li>必须带
+<code>knowledge_refs</code>（来自已沉淀知识）；无知识可引时允许为空，但
+UI 需标注&quot;无知识支撑&quot;。</li>
+<li>生成后<strong>保持 draft</strong>，不自动
+confirm/escalate（N1）。</li>
+</ul>
+<p><strong>FR-P1-01 采纳并立项（D1 待 owner 拍板）</strong></p>
+<ul>
+<li>交互：单按钮「采纳并立项」→ 事务语义：先 <code>confirm</code>，再
+<code>escalate</code>；<code>escalate</code> 失败则保留
+<code>confirmed</code> 并提示&quot;已采纳，立项失败可重试&quot;。</li>
+<li>理由：当前 confirm 与 escalate
+是同一决策的两步（<code>_allowed_actions</code> 显示
+draft→[confirm,dismiss]、confirmed→[escalate,dismiss]），拆两次点击是交互税而非风控点。</li>
+<li>边界：<strong>&quot;采纳&quot;仍是人做的</strong>，不触碰 N1。</li>
+</ul>
+<hr />
+<h2 id="6-主流程与状态机">6. 主流程与状态机</h2>
+<h3 id="61-端到端主流程">6.1 端到端主流程</h3>
+<pre><code>07:00  scheduler tick
+  │
+  ├─[1 采集]  19 collectors → 14 gates → hotspots
+  │
+  ├─[2 理解]  LLM 抽取 → intel_items(draft) ──confidence≥0.6──▶ confirmed
+  │                                              └─&lt;0.6──▶ 停留 draft（人工复核）
+  │
+  ├─[3 关联]  AI 语义判定 → 相关画像集
+  │              ├─ 空集 ──▶ 写阻断记录 (FR-P0-03) ──▶ /work「已挡条目」
+  │              └─ 非空 ──▶ 继续
+  │
+  ├─[4 沉淀]  knowledge_intake → v1_knowledge(draft)  [幂等]
+  │
+  ├─[5 决策]  三类建议 → advice_drafts(draft)   ← 停在这里，等人
+  │
+  └─[6 承诺]  人：/work 待审队列
+                ├─ 采纳并立项 ──▶ confirm + escalate ──▶ v1_cases(open, p2)
+                ├─ 驳回 + 理由 ──▶ dismissed ──▶ feedback→兴趣加权
+                └─ 忽略        ──▶ 保持 draft（T+3 自动下沉）</code></pre>
+<p><strong>AI 决策 vs 脚本执行 vs 人 ——
+三方边界（不可越界）</strong></p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>AI（LLM）决定</th>
+<th>脚本（确定性）执行</th>
+<th>人（事后）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>理解</td>
+<td>结构化字段、置信度</td>
+<td>实体校验、落库、阈值判定</td>
+<td>—</td>
+</tr>
+<tr>
+<td>关联</td>
+<td>该情报是否与某画像相关</td>
+<td>落阻断记录、过滤</td>
+<td>可推翻阻断（&quot;我不同意&quot;）</td>
+</tr>
+<tr>
+<td>沉淀</td>
+<td>知识正文</td>
+<td>幂等写、锚点绑定</td>
+<td>—</td>
+</tr>
+<tr>
+<td>决策</td>
+<td>三类建议正文</td>
+<td>阈值过滤、落 draft、风险标注</td>
+<td>—</td>
+</tr>
+<tr>
+<td>承诺</td>
+<td>—</td>
+<td>升格 Case、回填 case_id</td>
+<td><strong>审核 / 驳回 / 立项</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="62-状态机-aintel_items">6.2 状态机
+A：<code>intel_items</code></h3>
+<table>
+<thead>
+<tr>
+<th>当前状态</th>
+<th>事件</th>
+<th>触发者</th>
+<th>前置条件</th>
+<th>下一状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>（无）</td>
+<td>抽取成功</td>
+<td>脚本</td>
+<td><code>validate_entities</code> 通过</td>
+<td><code>draft</code></td>
+</tr>
+<tr>
+<td>（无）</td>
+<td>抽取失败</td>
+<td>脚本</td>
+<td>LLM 异常</td>
+<td><code>draft</code>（规则兜底，<code>confidence=0.3</code>）</td>
+</tr>
+<tr>
+<td><code>draft</code></td>
+<td>置信达标</td>
+<td>脚本 job</td>
+<td><code>confidence ≥ θ</code></td>
+<td><code>confirmed</code></td>
+</tr>
+<tr>
+<td><code>draft</code></td>
+<td>置信不达标</td>
+<td>脚本 job</td>
+<td><code>confidence &lt; θ</code></td>
+<td><code>draft</code>（停留，待人工）</td>
+</tr>
+<tr>
+<td><code>draft</code></td>
+<td>人工确认</td>
+<td>人</td>
+<td>—</td>
+<td><code>confirmed</code></td>
+</tr>
+<tr>
+<td><code>draft</code></td>
+<td>人工驳回</td>
+<td>人</td>
+<td>需 <code>reject_reason</code></td>
+<td><code>rejected</code></td>
+</tr>
+<tr>
+<td><code>confirmed</code></td>
+<td>—</td>
+<td>—</td>
+<td>终态（可被建议引用）</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>rejected</code></td>
+<td>—</td>
+<td>—</td>
+<td>终态</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>非法流转</strong>：<code>confirmed → draft</code>（不支持回退；如需撤回走新建）；<code>rejected → confirmed</code>（需重新抽取）。</p>
+<h3 id="63-状态机-badvice_drafts">6.3 状态机
+B：<code>advice_drafts</code></h3>
+<table>
+<thead>
+<tr>
+<th>当前状态</th>
+<th>事件</th>
+<th>触发者</th>
+<th>前置条件</th>
+<th>下一状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>（无）</td>
+<td>生成</td>
+<td>AI + 脚本</td>
+<td>情报 <code>confirmed</code> 且 画像相关 且 body 合法</td>
+<td><code>draft</code></td>
+</tr>
+<tr>
+<td><code>draft</code></td>
+<td>采纳</td>
+<td>人</td>
+<td>—</td>
+<td><code>confirmed</code></td>
+</tr>
+<tr>
+<td><code>draft</code></td>
+<td>驳回</td>
+<td>人</td>
+<td>建议填理由（可选但强引导）</td>
+<td><code>dismissed</code></td>
+</tr>
+<tr>
+<td><code>confirmed</code></td>
+<td>立项</td>
+<td>人</td>
+<td>—</td>
+<td><code>confirmed</code> + <code>case_id</code>
+回填（<strong>注意：status 不变</strong>）</td>
+</tr>
+<tr>
+<td><code>confirmed</code></td>
+<td>驳回</td>
+<td>人</td>
+<td>—</td>
+<td><code>dismissed</code></td>
+</tr>
+<tr>
+<td><code>dismissed</code></td>
+<td>重新生成</td>
+<td>脚本</td>
+<td>唯一索引已排除 dismissed</td>
+<td><strong>新行</strong> <code>draft</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>关键设计风险（必须在 UI
+层修正）</strong>：<code>escalate</code> 只写
+<code>case_id</code>，<strong>不改变
+<code>status</code></strong>。【事实·代码核对】 因此&quot;是否已立项&quot;必须由
+<code>case_id IS NOT NULL</code> 派生，<strong>不能看
+status</strong>。若前端只按 status
+展示，会出现&quot;已立项仍显示待立项&quot;的错误。→ 落在 FR-P0-07 / RQ-10 /
+AC-08。</p>
+</blockquote>
+<p><strong>派生状态定义（UI 展示用）</strong></p>
+<table>
+<thead>
+<tr>
+<th>派生状态</th>
+<th>判定</th>
+<th>用户看到的文案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>待审</td>
+<td><code>status=draft</code></td>
+<td>待你审</td>
+</tr>
+<tr>
+<td>已采纳·未立项</td>
+<td><code>status=confirmed AND case_id IS NULL</code></td>
+<td>已采纳，可立项</td>
+</tr>
+<tr>
+<td>已立项</td>
+<td><code>status=confirmed AND case_id IS NOT NULL</code></td>
+<td>已立项 <code>CASE-xxxx</code></td>
+</tr>
+<tr>
+<td>已驳回</td>
+<td><code>status=dismissed</code></td>
+<td>已驳回（可重新生成）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="64-状态机-cv1_cases">6.4 状态机 C：<code>v1_cases</code></h3>
+<table>
+<thead>
+<tr>
+<th>当前</th>
+<th>事件</th>
+<th>下一状态</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>（无）</td>
+<td><code>escalate</code></td>
+<td><code>open</code></td>
+<td><code>priority=p2</code>、<code>source=advice</code>、<code>tags=[advice_type, intel_ref]</code>；【事实·代码核对】</td>
+</tr>
+<tr>
+<td><code>open</code></td>
+<td>开始处理</td>
+<td><code>in_progress</code></td>
+<td>沿用既有 Case 生命周期</td>
+</tr>
+<tr>
+<td><code>in_progress</code></td>
+<td>关闭</td>
+<td><code>closed</code></td>
+<td>沿用既有守卫（研究型可无 Action 关闭）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="65-关键分支8-条逐条闭环">6.5 关键分支（8 条，逐条闭环）</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>分支</th>
+<th>结果</th>
+<th>是否阻断后续</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B1</td>
+<td>置信不足</td>
+<td>情报停 draft，不进知识/建议</td>
+<td>是（该条）</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>无 active 画像</td>
+<td>建议阶段 <code>skipped no_profile</code>，写阻断记录</td>
+<td>是（全局）</td>
+</tr>
+<tr>
+<td>B3</td>
+<td>AI 判无相关</td>
+<td>不生成建议，写阻断记录，进「已挡」区</td>
+<td>是（该条）</td>
+</tr>
+<tr>
+<td>B4</td>
+<td>LLM 抽取失败</td>
+<td>规则兜底（<code>confidence=0.3</code>）→ 必低于阈值 → 停 draft</td>
+<td>是（该条）</td>
+</tr>
+<tr>
+<td>B5</td>
+<td>知识生成失败</td>
+<td><code>knowledge:ai_fail</code>，建议继续生成但缺
+<code>knowledge_refs</code></td>
+<td>否（fail-open，但需标注）</td>
+</tr>
+<tr>
+<td>B6</td>
+<td>建议 JSON 非严格</td>
+<td>一次重试；仍失败 → 该条 <code>ai_fail</code>，不落半成品</td>
+<td>是（该条）</td>
+</tr>
+<tr>
+<td>B7</td>
+<td>幂等命中</td>
+<td>已有同 <code>(intel, profile, type)</code> 非 dismissed 草稿 →
+跳过</td>
+<td>是（该条）</td>
+</tr>
+<tr>
+<td>B8</td>
+<td>建议被驳回后重跑</td>
+<td>允许新生（唯一索引排除 dismissed）</td>
+<td>否</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="7-异常与边界逐条编号含用户可见提示">7.
+异常与边界（逐条编号，含用户可见提示）</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>触发</th>
+<th>系统行为</th>
+<th>用户可见提示</th>
+<th>兜底</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E-01</td>
+<td>置信 <code>0.4</code> &lt; θ</td>
+<td>停留 <code>draft</code>，不推送</td>
+<td>「置信 0.42 未达自动确认线 0.60，待你复核」</td>
+<td>人工确认入口</td>
+</tr>
+<tr>
+<td>E-02</td>
+<td>LLM 抽取超时/空输出</td>
+<td>回退规则抽取（摘要复制，<code>confidence=0.3</code>）</td>
+<td>「本条为规则降级抽取，字段可能不完整」</td>
+<td>必低于阈值，不会误推</td>
+</tr>
+<tr>
+<td>E-03</td>
+<td>判定返回非 JSON</td>
+<td>生产：回落字面 <code>match_score</code>；pilot：按无相关</td>
+<td>日志 warning + 阻断记录标
+<code>judged_by=literal_fallback</code></td>
+<td>双路径已定义</td>
+</tr>
+<tr>
+<td>E-04</td>
+<td>AI 判无相关</td>
+<td>不生成建议，写阻断记录</td>
+<td>「AI 判定与当前画像无关（可点&quot;我不同意&quot;回转）」</td>
+<td>人工可推翻</td>
+</tr>
+<tr>
+<td>E-05</td>
+<td>无 <code>active</code> 画像</td>
+<td>建议阶段跳过</td>
+<td>「未配置组织画像，无法判定相关性——先去设置建一份」</td>
+<td>引导建画像</td>
+</tr>
+<tr>
+<td>E-06</td>
+<td>知识生成失败</td>
+<td><code>knowledge:ai_fail</code>，继续生成建议</td>
+<td>建议卡标「无知识支撑（本次沉淀失败）」</td>
+<td>fail-open</td>
+</tr>
+<tr>
+<td>E-07</td>
+<td>建议正文 JSON 非法（重试后）</td>
+<td>该条 <code>ai_fail</code>，不落草稿</td>
+<td>「本条建议生成失败，已跳过；可手动重试」</td>
+<td>不落半成品</td>
+</tr>
+<tr>
+<td>E-08</td>
+<td>幂等命中</td>
+<td>跳过</td>
+<td>无提示（避免噪声）</td>
+<td>—</td>
+</tr>
+<tr>
+<td>E-09</td>
+<td>同一情报多画像</td>
+<td>每画像独立建议</td>
+<td>按情报聚合展示，展开看画像维度</td>
+<td>防刷屏</td>
+</tr>
+<tr>
+<td>E-10</td>
+<td>情报被驳回但已生成建议</td>
+<td><strong>应为</strong>：联动
+<code>dismissed</code>；<strong>当前</strong>：未见联动【待核 →
+OQ-02】</td>
+<td>若未联动会展示&quot;依据已驳回情报的建议&quot;（严重误导）</td>
+<td>需补实现</td>
+</tr>
+<tr>
+<td>E-11</td>
+<td>pi 不可用</td>
+<td>回退 ai_hub；若 ai_hub 亦全不可用</td>
+<td>「自动生成通道不可用，本轮未生成」</td>
+<td>不静默失败</td>
+</tr>
+<tr>
+<td>E-12</td>
+<td>tick 连续 3 次失败触发熔断</td>
+<td>本轮停止，等成功清零</td>
+<td>「自动生成已暂停（连续失败），恢复后将自动继续」</td>
+<td>已有熔断</td>
+</tr>
+<tr>
+<td>E-13</td>
+<td><code>escalate</code> 重复调用</td>
+<td>幂等返回既有 case</td>
+<td>「已立项，跳转 CASE-xxxx」</td>
+<td>已有</td>
+</tr>
+<tr>
+<td>E-14</td>
+<td>驳回后同内容反复重推</td>
+<td>唯一索引允许新生 → <strong>可能重复打扰</strong></td>
+<td>无</td>
+<td>下版加&quot;曾被驳回&quot;标记（P2）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="8-验收标准given--when--then">8. 验收标准（Given / When /
+Then）</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>场景</th>
+<th>验收标准</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>AC-01</strong></td>
+<td>情报自动确认生效</td>
+<td><strong>Given</strong> 一条新抽取情报
+<code>confidence=0.82</code>、θ=0.6，<strong>When</strong> 调度 job
+运行完毕，<strong>Then</strong> 该情报 <code>status=confirmed</code> 且
+<code>created_by=agent</code>，日志计入自动确认数</td>
+</tr>
+<tr>
+<td><strong>AC-02</strong></td>
+<td>AI 判定正确阻断无关资讯</td>
+<td><strong>Given</strong>
+画像为&quot;某银行·等保三级&quot;，资讯为纯学术论文，<strong>When</strong>
+生成流程运行，<strong>Then</strong>
+不产出建议，且写入阻断记录（<code>judged_by=ai</code>）</td>
+</tr>
+<tr>
+<td><strong>AC-03</strong></td>
+<td>相关资讯不被漏推</td>
+<td><strong>Given</strong>
+资讯命中画像技术栈（同义表述，非字面相同），<strong>When</strong>
+运行，<strong>Then</strong> 产出至少 1 条建议 draft</td>
+</tr>
+<tr>
+<td><strong>AC-04</strong></td>
+<td>建议必为草稿</td>
+<td><strong>Given</strong> 生产默认配置，<strong>When</strong>
+建议生成完毕，<strong>Then</strong> 所有新建议
+<code>status=draft</code>，无一条 <code>confirmed</code></td>
+</tr>
+<tr>
+<td><strong>AC-05</strong></td>
+<td>建议可追溯</td>
+<td><strong>Given</strong> 任一条建议，<strong>When</strong>
+展开详情，<strong>Then</strong> 可见其
+<code>intel_ref</code>（含标题）与全部
+<code>knowledge_refs</code>（或明确标注&quot;无知识支撑&quot;）</td>
+</tr>
+<tr>
+<td><strong>AC-06</strong></td>
+<td>阻断可查</td>
+<td><strong>Given</strong> 当日有 12 条被挡，<strong>When</strong> 打开
+<code>/work</code>「已挡条目」，<strong>Then</strong> 列出 12
+条及各自理由与判定时点，且可单条&quot;我不同意&quot;回转至待审</td>
+</tr>
+<tr>
+<td><strong>AC-07</strong></td>
+<td>驳回带理由回灌</td>
+<td><strong>Given</strong> 一条建议被驳回并填理由，<strong>When</strong>
+下一轮 tick 运行，<strong>Then</strong>
+该画像的兴趣权重发生变化（<code>_rank_by_interest</code>
+排序可观测差异）</td>
+</tr>
+<tr>
+<td><strong>AC-08</strong></td>
+<td>已立项状态正确</td>
+<td><strong>Given</strong> 一条建议已
+<code>escalate</code>，<strong>When</strong>
+在列表查看，<strong>Then</strong> 显示「已立项
+CASE-xxxx」而<strong>非</strong>「待审」；系统判定依据为
+<code>case_id IS NOT NULL</code></td>
+</tr>
+<tr>
+<td><strong>AC-09</strong></td>
+<td>采纳并立项原子性</td>
+<td><strong>Given</strong> 一条 draft 建议，<strong>When</strong>
+点击「采纳并立项」，<strong>Then</strong> 建议变 <code>confirmed</code>
+且生成 Case 并回填 <code>case_id</code>；若 <code>escalate</code>
+失败，<strong>Then</strong> 建议保持 <code>confirmed</code>
+并提示可重试（不出现&quot;已采纳但无 Case 且无提示&quot;）</td>
+</tr>
+<tr>
+<td><strong>AC-10</strong></td>
+<td>幂等不重复</td>
+<td><strong>Given</strong> 同一情报×画像×类型已有非 dismissed
+草稿，<strong>When</strong> 再次触发 tick，<strong>Then</strong>
+不新增草稿行</td>
+</tr>
+<tr>
+<td><strong>AC-11</strong></td>
+<td>知识幂等</td>
+<td><strong>Given</strong> 同一情报已沉淀知识，<strong>When</strong>
+重复触发，<strong>Then</strong> 不新增知识条目</td>
+</tr>
+<tr>
+<td><strong>AC-12</strong></td>
+<td>一条命令回滚</td>
+<td><strong>Given</strong> 需回滚自动确认，<strong>When</strong> 设
+<code>HOTSPOT_INTEL_AUTO_CONFIRM_CONF=1.0</code>
+并重启，<strong>Then</strong> 新情报全部停留 draft，行为等同
+v0.8.11</td>
+</tr>
+<tr>
+<td><strong>AC-13</strong></td>
+<td>失败不静默</td>
+<td><strong>Given</strong> 任一阶段失败，<strong>When</strong>
+查看运行结果与日志，<strong>Then</strong> 存在明确的 <code>detail</code>
+值（<code>ai_fail</code> / <code>error:*</code> /
+<code>fallback_rule:*</code>），无空 detail</td>
+</tr>
+<tr>
+<td><strong>AC-14</strong></td>
+<td>fail-open 不断链</td>
+<td><strong>Given</strong> 知识阶段失败，<strong>When</strong>
+继续运行，<strong>Then</strong>
+建议阶段仍执行（标注&quot;无知识支撑&quot;）而非整条中止</td>
+</tr>
+<tr>
+<td><strong>AC-15</strong></td>
+<td>指标口径已修正</td>
+<td><strong>Given</strong> 运行评测，<strong>When</strong>
+查看报告，<strong>Then</strong> 主表使用「决策完成率」而非
+<code>full_chain_success_rate</code>，且 accuracy 按「knowledge
+有无」分组披露</td>
+</tr>
+<tr>
+<td><strong>AC-16</strong></td>
+<td>用户 15 分钟内可审完</td>
+<td><strong>Given</strong> 一夜生成 8 条待审建议，<strong>When</strong>
+用户逐条处理（含 2 条驳回填理由 + 3 条立项），<strong>Then</strong> 全程
+≤15
+分钟且无需切换页面（<strong>需真实用户计时验证，非自评</strong>）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="9-rtm-追踪矩阵">9. RTM 追踪矩阵</h2>
+<table>
+<thead>
+<tr>
+<th>需求</th>
+<th>功能</th>
+<th>用户故事</th>
+<th>验收标准</th>
+<th>指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RQ-01</td>
+<td>FR-P0-01</td>
+<td>US-01</td>
+<td>AC-01, AC-12</td>
+<td>K4 人工干预频次</td>
+</tr>
+<tr>
+<td>RQ-02</td>
+<td>FR-P0-02</td>
+<td>US-02, US-03</td>
+<td>AC-02, AC-03, AC-13</td>
+<td>K2 建议覆盖率 / K5 阻断率</td>
+</tr>
+<tr>
+<td>RQ-03</td>
+<td>FR-P0-05</td>
+<td>US-03, US-04</td>
+<td>AC-04, AC-05, AC-13</td>
+<td>K1 决策完成率 / K3 可执行度</td>
+</tr>
+<tr>
+<td>RQ-04</td>
+<td>FR-P0-04</td>
+<td>US-04</td>
+<td>AC-11, AC-14</td>
+<td>K3 可执行度（知识关闭时 −13.3pp 为对照）</td>
+</tr>
+<tr>
+<td>RQ-05</td>
+<td>FR-P0-06</td>
+<td>US-07</td>
+<td>AC-09, AC-10</td>
+<td>K1 决策完成率</td>
+</tr>
+<tr>
+<td>RQ-06</td>
+<td>FR-P0-07</td>
+<td>US-06</td>
+<td>AC-07, AC-16</td>
+<td>K4 / 驳回率</td>
+</tr>
+<tr>
+<td>RQ-07</td>
+<td>FR-P0-03</td>
+<td>US-05</td>
+<td>AC-06</td>
+<td>K5 阻断可审计率</td>
+</tr>
+<tr>
+<td>RQ-09</td>
+<td>FR-P1-01</td>
+<td>US-07</td>
+<td>AC-09</td>
+<td>K4</td>
+</tr>
+<tr>
+<td>RQ-10</td>
+<td>FR-P0-07</td>
+<td>US-08</td>
+<td>AC-08</td>
+<td>—</td>
+</tr>
+<tr>
+<td>RQ-08</td>
+<td>FR-P1-02</td>
+<td>—</td>
+<td>AC-15</td>
+<td>K1~K5 可见</td>
+</tr>
+<tr>
+<td>RQ-11</td>
+<td>FR-P1-03</td>
+<td>—</td>
+<td>AC-13</td>
+<td>链路可靠性</td>
+</tr>
+<tr>
+<td>口径修正</td>
+<td>评测口径</td>
+<td>—</td>
+<td>AC-15</td>
+<td>全部指标的可比性</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="10-指标体系与止损">10. 指标体系与止损</h2>
+<h3 id="101-指标定义含口径修正这是验收前提">10.1
+指标定义（含口径修正，这是验收前提）</h3>
+<table>
+<thead>
+<tr>
+<th>KPI</th>
+<th>定义</th>
+<th>与旧口径的差异</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>K1 决策完成率</strong></td>
+<td>(产出 Case ∪ AI 明确判定无相关) 的条目 ÷ 参与条目</td>
+<td><strong>替代 <code>full_chain_success_rate</code></strong> ——
+后者在留一配置下恒为 0（任何关闭阶段必 skipped），不可跨配置比较</td>
+</tr>
+<tr>
+<td><strong>K2 建议覆盖率</strong></td>
+<td>有建议条目 ÷ 参与判定条目</td>
+<td>新增，原报告无独立展示</td>
+</tr>
+<tr>
+<td><strong>K3 建议可执行度</strong></td>
+<td>有建议条目的条件匹配度（0~1）</td>
+<td>必须区分「整体」与「有建议」两种口径，<strong>只报整体会低估</strong></td>
+</tr>
+<tr>
+<td><strong>K4 人工干预频次</strong></td>
+<td>次/条（生产默认口径）</td>
+<td><strong>禁止使用 pilot full 的 0 次作为产品指标</strong></td>
+</tr>
+<tr>
+<td><strong>K5 阻断可审计率</strong></td>
+<td>有落库理由的阻断条目 ÷ 全部阻断条目</td>
+<td><strong>本版新增</strong>，当前为 0%</td>
+</tr>
+<tr>
+<td>K6 链路可靠性</td>
+<td>1 − (LLM 调用失败导致阶段失败数 ÷ 总调用)</td>
+<td>补充观测</td>
+</tr>
+</tbody>
+</table>
+<h3 id="102-基线--目标全部标注性质">10.2 基线 →
+目标（全部标注性质）</h3>
+<table>
+<thead>
+<tr>
+<th>KPI</th>
+<th>v0.8.11 基线</th>
+<th>v0.8.12 实测（full）</th>
+<th>本版目标</th>
+<th>性质</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K1 决策完成率</td>
+<td><strong>未测</strong>（建议生成不可用，链路跑不通）</td>
+<td>30/30 = 100%</td>
+<td>≥95% 连续 2 周</td>
+<td>实测值高但 n=30，目标取保守</td>
+</tr>
+<tr>
+<td>K2 建议覆盖率</td>
+<td>0（通道不可用）</td>
+<td>60.0%（18/30）</td>
+<td>≥70%</td>
+<td>【目标】需 prompt 校准后验证</td>
+</tr>
+<tr>
+<td>K3 可执行度（有建议）</td>
+<td>无</td>
+<td>0.617</td>
+<td>≥0.70</td>
+<td>【目标】</td>
+</tr>
+<tr>
+<td>K4 人工干预/条</td>
+<td>3 次</td>
+<td>2 次（30 条共 60 次）</td>
+<td>≤1 次（采纳合并后）</td>
+<td>【目标】D1 拍板后可达</td>
+</tr>
+<tr>
+<td>K5 阻断可审计率</td>
+<td>0%</td>
+<td>0%</td>
+<td>100%</td>
+<td>【目标】本版 P0</td>
+</tr>
+<tr>
+<td>K6 可靠性</td>
+<td>—</td>
+<td>1/143 = 0.7%；<code>knowledge:ai_fail</code> 4/30</td>
+<td>失败率 ≤1% 且 <code>ai_fail</code> ≤1/30</td>
+<td>【目标】</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>不存在的数字</strong>：本版没有&quot;准确率提升
+X%&quot;这类结论。<code>knowledge_accuracy</code> 0.8133
+只能读作&quot;抽取忠实度&quot;，且对 knowledge 模块不敏感（关掉 knowledge 仍
+0.8117）。任何对外材料不得引用它作为&quot;知识沉淀带来准确率提升&quot;的证据。</p>
+</blockquote>
+<h3 id="103-吞吐估算标注推导不是实测">10.3
+吞吐估算（标注推导，不是实测）</h3>
+<ul>
+<li>全矩阵 5 配置共 <strong>598 次 LLM 调用</strong>，墙钟 08:10–11:05 ≈
+175 分钟 → <strong>≈17.6
+秒/次调用</strong>。【估算：由报告墙钟与调用数相除得出】</li>
+<li>full 单条约 4.8 次调用（143÷30）→ <strong>≈85
+秒/条</strong>。【估算】</li>
+<li>日处理 100 条 → <strong>≈2.4 小时串行</strong>（pi 进程内
+Lock）。【估算】</li>
+<li>含义：<strong>当前量级不是瓶颈</strong>；若日处理量 &gt;200
+条或需小时级新鲜度，才需 FR-P2-01 并发化。→ 这也是 RQ-12 被列 &quot;Could&quot;
+的依据。</li>
+</ul>
+<h3 id="104-止损线与回滚">10.4 止损线与回滚</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>触发条件（窗口）</th>
+<th>动作</th>
+<th>回滚手段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>S1</strong></td>
+<td>建议驳回率 &gt; 50%（连续 5 个工作日，样本 ≥20 条）</td>
+<td>暂停自动生成，改人工触发</td>
+<td><code>HOTSPOT_PI_BIN</code> 指向不存在路径</td>
+</tr>
+<tr>
+<td><strong>S2</strong></td>
+<td>AI 判&quot;无相关&quot;比例 &gt; 65%（连续 3 日）<strong>且</strong> 人工抽检
+10 条中 ≥3 条实为相关</td>
+<td>关闭语义判定，回退字面 <code>match_score</code></td>
+<td>同上（pi 不可用 → <code>relevance_caller=None</code>）</td>
+</tr>
+<tr>
+<td><strong>S3</strong></td>
+<td><code>knowledge:ai_fail</code> &gt; 20%/日</td>
+<td>保持建议生成但标注&quot;无知识支撑&quot;，同时熔断重试</td>
+<td>已有 tick 熔断</td>
+</tr>
+<tr>
+<td><strong>S4</strong></td>
+<td>任一阶段出现<strong>静默失败</strong>（<code>detail</code>
+为空）</td>
+<td>立即回滚全部自动化</td>
+<td><code>HOTSPOT_INTEL_AUTO_CONFIRM_CONF=1.0</code> + pi 置空</td>
+</tr>
+<tr>
+<td><strong>S5</strong></td>
+<td>出现&quot;依据已驳回情报的建议&quot;（E-10 未修）</td>
+<td>立即停建议生成</td>
+<td>同 S1</td>
+</tr>
+<tr>
+<td><strong>S6</strong></td>
+<td>用户实际审核耗时 &gt; 30 分钟/日（连续 3 日）</td>
+<td>降低推送量（提高 θ 或收紧相关性）</td>
+<td>调 θ</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="11-依赖与风险">11. 依赖与风险</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>依赖/风险</th>
+<th>类型</th>
+<th>影响</th>
+<th>责任方</th>
+<th>应对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>R-01</strong></td>
+<td>pi CLI 依赖（单点）</td>
+<td>依赖</td>
+<td>进程内串行、偶发空输出；不可用则生成能力归零</td>
+<td>工程</td>
+<td>双通道（pi → ai_hub 回退）已实现；但<strong>ai_hub 三 provider
+实测全不可用</strong>，等于实际单点 → 需补一条可用 provider
+或接受单点</td>
+</tr>
+<tr>
+<td><strong>R-02</strong></td>
+<td>阈值 θ=0.6 未校准</td>
+<td>风险</td>
+<td>过高→情报积压；过低→脏情报进建议链</td>
+<td>产品 + 工程</td>
+<td>试点期记录误判率，按 §10.4 S1/S6 调参</td>
+</tr>
+<tr>
+<td><strong>R-03</strong></td>
+<td>相关性 prompt 偏保守</td>
+<td>风险</td>
+<td>覆盖率停在 60%，用户觉得&quot;漏了重要的&quot;</td>
+<td>产品</td>
+<td>用 FR-P0-03
+的阻断样本做抽检校准（<strong>这正是加阻断审计的第二个理由</strong>）</td>
+</tr>
+<tr>
+<td><strong>R-04</strong></td>
+<td>建议质量（0.617）尚不可直接采用</td>
+<td>风险</td>
+<td>用户若不看就采纳，可能误导处置</td>
+<td>产品</td>
+<td>UI 强制展示依据 + 标注&quot;AI 草稿，需人工核对&quot;；不提供&quot;批量全采纳&quot;</td>
+</tr>
+<tr>
+<td><strong>R-05</strong></td>
+<td>单一 LLM 自评审</td>
+<td>度量风险</td>
+<td>分数有风格偏差，对空字段宽容</td>
+<td>工程</td>
+<td>P2 交叉评审；当前用多配置对照缓解</td>
+</tr>
+<tr>
+<td><strong>R-06</strong></td>
+<td><code>intel_domain</code> 历史错标严重</td>
+<td>数据风险</td>
+<td>按域统计不可信，语料只能用白名单兜底</td>
+<td>工程</td>
+<td>FR-P2-02 回填</td>
+</tr>
+<tr>
+<td><strong>R-07</strong></td>
+<td>阻断未落库（当前）</td>
+<td>合规/信任风险</td>
+<td>无法自证&quot;为什么没推&quot;；无法校准</td>
+<td>产品</td>
+<td><strong>本版 P0（FR-P0-03）</strong></td>
+</tr>
+<tr>
+<td><strong>R-08</strong></td>
+<td><code>escalate</code> 不改 status</td>
+<td>可用性风险</td>
+<td>UI 误判&quot;未立项&quot;</td>
+<td>产品 + 前端</td>
+<td>派生状态（§6.3）</td>
+</tr>
+<tr>
+<td><strong>R-09</strong></td>
+<td>pi 与业务进程同机</td>
+<td>稳定性风险</td>
+<td>长时串行占用可能影响调度</td>
+<td>工程</td>
+<td>观测 tick 时长；超阈值告警</td>
+</tr>
+<tr>
+<td><strong>R-10</strong></td>
+<td>无多用户/无并发</td>
+<td>产品边界</td>
+<td>单机单人，超过即不适用</td>
+<td>产品</td>
+<td>明确写进定位，不做隐性承诺</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="12-上线计划">12. 上线计划</h2>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>时长</th>
+<th>范围</th>
+<th>退出条件（Gate）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>G0 口径修正</strong></td>
+<td>1 天</td>
+<td>修 harness 指标（K1/K3 口径）+ 补 AC-15</td>
+<td>报告可跨配置比较，不再出现恒为 0 的主表指标</td>
+</tr>
+<tr>
+<td><strong>G1 内部试点</strong></td>
+<td>1 周</td>
+<td>owner 单机，1~2 份画像，日处理 ≤30
+条；<strong>只观察不采纳</strong></td>
+<td>K1 ≥90%；抽检 10 条中误推 ≤2；阻断记录 100% 可查</td>
+</tr>
+<tr>
+<td><strong>G2 灰度使用</strong></td>
+<td>2 周</td>
+<td>建议 draft 进
+<code>/work</code>，<strong>全量人工审核</strong>并记录驳回理由</td>
+<td>驳回率 ≤50%；K3 ≥0.65；无 S4/S5 事件</td>
+</tr>
+<tr>
+<td><strong>G3 常态</strong></td>
+<td>—</td>
+<td>按 §10.2 目标运行；KPI 面板可见</td>
+<td>连续 2 周达标</td>
+</tr>
+</tbody>
+</table>
+<p><strong>每阶段必须留痕</strong>：CHANGELOG + 运行日志 +
+抽检记录。<strong>不接受自评 PASS</strong>（沿用主 PRD 纪律）。</p>
+<p><strong>回滚路径（三条，均已实现，按粒度递增）</strong></p>
+<ol type="1">
+<li>关自动确认：<code>HOTSPOT_INTEL_AUTO_CONFIRM_CONF=1.0</code></li>
+<li>关 AI
+通道（连带关语义相关性）：<code>HOTSPOT_PI_BIN=/nonexistent</code></li>
+<li>全停自动推进：<code>HOTSPOT_DISABLE_SCHEDULER=1</code></li>
+</ol>
+<hr />
+<h2 id="13-未决问题需-owner-或工程确认">13. 未决问题（需 owner
+或工程确认）</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>问题</th>
+<th>为什么要问</th>
+<th>阻塞对象</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OQ-01</td>
+<td>D1：是否合并&quot;采纳&quot;与&quot;立项&quot;为一个动作？</td>
+<td>影响人工 KPI 与交互；合并后 K4 可从 2 降到 1</td>
+<td>FR-P1-01</td>
+</tr>
+<tr>
+<td>OQ-02</td>
+<td>情报被驳回时，已生成的建议是否联动
+<code>dismissed</code>？当前<strong>未见联动</strong></td>
+<td>若不联动会展示&quot;依据已驳回情报的建议&quot;，属严重误导（E-10）</td>
+<td>P0 前置</td>
+</tr>
+<tr>
+<td>OQ-03</td>
+<td>阻断记录落哪张表：新建 <code>advice_suppressions</code> 还是复用既有
+<code>audit_log</code>？</td>
+<td>新建表要迁移；复用要接受查询语义不专</td>
+<td>FR-P0-03</td>
+</tr>
+<tr>
+<td>OQ-04</td>
+<td>θ 默认 0.6 是否沿用？有无历史误判率数据可校准？</td>
+<td>直接影响情报积压量</td>
+<td>FR-P0-01</td>
+</tr>
+<tr>
+<td>OQ-05</td>
+<td>pi 是否支持批量调用（决定 RQ-12 的 Effort 是 3 还是 1）</td>
+<td>影响 RICE 排序（§4.2 敏感性）</td>
+<td>FR-P2-01</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="附录-a消融报告已披露的口径缺陷本-prd-已吸收不再重犯">附录
+A：消融报告已披露的口径缺陷（本 PRD 已吸收，不再重犯）</h2>
+<table>
+<thead>
+<tr>
+<th>缺陷</th>
+<th>原表现</th>
+<th>本 PRD 的处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>full_chain_success_rate</code> 在留一消融中不可比</td>
+<td>任何关闭某阶段的配置恒为 0（<code>no_knowledge</code> 有 14 个 Case
+仍记 0.0）</td>
+<td>改用 <strong>K1 决策完成率</strong>（§10.1），AC-15 强制</td>
+</tr>
+<tr>
+<td><code>knowledge_accuracy</code> 对 knowledge 模块不敏感</td>
+<td>关掉 knowledge 仍 0.8117 ≈ full 0.8133；缺字段反而不扣分</td>
+<td><strong>不引用其作为 knowledge 收益证据</strong>（§10.2 注）；AC-15
+要求分组披露</td>
+</tr>
+<tr>
+<td><code>full</code> 的 12 次&quot;advice 失败&quot;是正确行为</td>
+<td>实为 AI 主动判定无相关（<code>drafts=0 profiles=0</code>）</td>
+<td>明确不计为故障；改为<strong>K5 阻断记录</strong>（FR-P0-03）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="附录-b本文与三份技术文档的职责边界">附录
+B：本文与三份技术文档的职责边界</h2>
+<table>
+<thead>
+<tr>
+<th>文档</th>
+<th>回答什么</th>
+<th>本文是否重复</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>V0.8.12_FIRST_PRINCIPLES.md</code></td>
+<td>为什么这样拆（本质、原子能力、边界）</td>
+<td>不重复，仅引用</td>
+</tr>
+<tr>
+<td><code>V0.8.12_IMPLEMENTATION.md</code></td>
+<td>怎么实现（文件、接口、开关）</td>
+<td>不重复，仅引用</td>
+</tr>
+<tr>
+<td><code>V0.8.12_ABLATION_REPORT.md</code></td>
+<td>实测多少（数据、口径缺陷）</td>
+<td>引用数据，<strong>但修正口径并转成产品目标</strong></td>
+</tr>
+<tr>
+<td><strong>本 PRD</strong></td>
+<td><strong>承诺什么、验收什么、何时回滚</strong></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="附录-c自检清单">附录 C：自检清单</h2>
+<ul class="task-list">
+<li><label><input type="checkbox" checked></input>说清&quot;给谁、在什么场景、解决什么问题&quot;（§2）</label></li>
+<li><label><input type="checkbox" checked></input>区分事实与假设（全文标注；§0.3
+单独列反面事实）</label></li>
+<li><label><input type="checkbox" checked></input>未编造任何数据（无市场规模估算，无准确率提升宣称）</label></li>
+<li><label><input type="checkbox" checked></input>关键判断有依据（每条 KPI
+与 RICE 取值均给理由）</label></li>
+<li><label><input type="checkbox" checked></input>明确&quot;什么算成功&quot;（§0.4，可计时验证）</label></li>
+<li><label><input type="checkbox" checked></input>有可执行的下一步（§12 G0
+明天即可做）</label></li>
+<li><label><input type="checkbox" checked></input>直说了不该做的（§3
+九条非目标 + §4.3 砍掉三个伪需求）</label></li>
+<li><label><input type="checkbox" checked></input>该出文档的任务已出文档（本文）</label></li>
+<li><label><input type="checkbox" checked></input>优先级任务给了 RICE +
+敏感性 + MoSCoW</label></li>
+<li><label><input type="checkbox" checked></input>PRD 含非目标 / 状态机 /
+RTM / GWT 验收 / 回滚条件</label></li>
+</ul>
+</body>
+</html>

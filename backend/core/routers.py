@@ -74,6 +74,8 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "org_profile_api",  # v0.8.10 P4: 组织画像 CRUD (无条件注册)
     "advice_api",  # v0.8.10 P4: 场景化建议 (无条件注册)
     "workflow_api",  # v0.8.10 P5: 跟踪与理解 (投影/漏斗/积压/SLA/日报, 无条件注册)
+    "nav_api",  # v0.8.11 B3: 导航效率埋点 (接收 + 统计, 无条件注册)
+    "workbench_kpi_api",  # v0.8.12 B4.1: 工作台 KPI 面板 K1~K5 日粒度 (无条件注册)
     "event_technique_api", "event_types_api",
     "cubox_import_api", "auto_intake_api",
     # v0.8.10 P0-a: agents_api (pi/agent_bridge 执行层可用性面板) 随 dsh 退役

@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.8.12] - 2026-12-01
+
+AI 原生工作台 — 第一性原理剥离人工节点 + 观测打磨（B1~B4 / DEV-0451~0458）。
+
+### Added
+- **工作台 KPI 面板（FR-P1-02 / AC-15）**：`GET /api/v1/workbench/kpi?days=N`（N ∈ [1,90]，越界 422）
+  输出日粒度 K1 决策完成率 / K2 建议覆盖率 / K3 可执行度（`overall` + `with_advice` 双口径）/
+  K4 人工干预代理 / K5 阻断可审计率，每格带 value + 分子/分母 + 细分；口径 notes 由后端下发、
+  前端 tooltip 原样透传（禁前端自造解释文案）。零图表库、零新路由/菜单/壳。
+- **`advice_suppressions` 阻断可审计表（migration 145）**：AI 判无关阻断留痕
+  （`decision` / `judged_by` / `reason_summary` / `candidate_profiles` / `reverted`），
+  支撑 K1/K5 口径与阻断回转。
+- **决策动作端点（B2）**：驳回联动（FR-P0-08）/ 采纳并立项（FR-P1-01）/ 阻断回转与按日查询（FR-P0-03）。
+- **`/work` 前端收口（B3）**：派生状态四态、「已挡条目」区、采纳并立项单按钮（零后端改动）。
+- **AI 失败留档（B4.2）**：`workspace/ai-failures/ai-failures-YYYY-MM-DD.jsonl`（字段白名单 +
+  写失败仅 warning + env 隔离目录），`knowledge_intake` 重试耗尽后落档用于 `knowledge:ai_fail` 归因。
+
+### Changed
+- **降 `knowledge:ai_fail`（FR-P1-03）**：抽取 prompt 更严输出契约（首字符 `{` / 末字符 `}` /
+  禁代码围栏与前后解释 / 顶层键固定 + 类型约束）+ 最多 3 次尝试 + `_parse_output` 两级鲁棒
+  （ai_hub 容错解析 → 截取首个平衡 `{...}` 再解析）。
+- **harness K1/K3 口径修正（B1）**：消融脚本与面板口径对齐（suppressed 计分子、条目级最高分均值）。
+- **文档对账**：`docs/ARCHITECTURE.md` 数字修正为 AST 实测（routers 94 / jobs 53 / services 151 /
+  core_routers 73 / repository 53，`CLAUDE.md` 同步）+ 「SentinelShell 四菜单」两行改 NAV3；
+  `docs/RUNBOOK.md` 新增「θ 自动确认周抽检」段，并纠正 `θ=1.0` 为「≈停自动确认」非绝对全停。
+
+### Notes
+- AC-13 正式 n=30 消融 **owner 裁决暂缓**，并入 G1 内部试点观察（本批以定向单测 + 短跑零 ai_fail 留档）。
+- K3/K4 为代理口径（生产 `match_score` = 画像词面确定性分；无独立人工动作台账），G1 期观察目标文案。
+- F5 复核 `reviews/B-v0.8.12-B4.md` 结论成立；后端 4,929 passed / 5 skipped / 0 failed，
+  前端 112 files / 758 passed，`tsc --noEmit` 与 `vite build` 均 exit 0。
+- 版本族文档：`docs/v0.8.12/V0.8.12_PRD.md`（v1.2）+ `V0.8.12_DEV_PLAN.md` + `V0.8.12_ABLATION_REPORT.md`。
+
+## [0.8.11] - 2026-12-01
+
+Pi 引擎活化 + NAV3 三菜单收口（B1~B5 / DEV-0444~0450）。
+
+### Added
+- **引擎活化三件（B1 / DEV-0444）**：`sessions.py` session_key 命名会话持久化（索引
+  `data/agent-engine/session-keys.json` + 会话 JSONL `data/agent-sessions/*.jsonl`）；
+  `skills.py` skill 注入组装 systemPrompt（源 `backend/config/{intel,advice,workflow,knowledge}_skills/*.md`，
+  按需单取 + `MAX_SKILL_CHARS=12000` + fail-soft）；`tools_registry.py` `builtin_fetch` 受控只读
+  取数（端点白名单 + GET-only + 回环 + 64KB 上限 + 审计）。
+- **推手链路（B2 / DEV-0446）**：`advice_auto_tick` 新 job + interest 加权 top≤10 + 连续 3 败熔断 + 链路 e2e。
+- **导航埋点（B3 / DEV-0447）**：migration 144 `nav_events` 表 + nav API + 前端 `navTrack` +
+  导航效率卡 + 90 天保留。
+- **NAV3 前端壳（B4 / DEV-0445）**：`/work` 落地页 + 首屏 AI 推手轨 + `/action` 三子路由 + 埋点接线。
+- **全站 E2E（B5 / DEV-0449）**：NAV3 壳 / 推手轨 / 埋点四类浏览器实测，附带 AiPulseCard 概念契约缺陷修复。
+
+### Changed
+- **feature gate `agent_engine` 默认关 → 默认开**（R1 裁决覆盖 v0.8.10 D5=a；一键回关即回 v0.8.10 行为）。
+  三重闸保留：gate 只控控制面（路由注册 + `main.py` autostart）/ `AGENT_ENGINE_TOKEN` 缺失
+  fail-closed 拒 spawn / `AGENT_ENGINE_TOOLS` 默认 `"none"` → 零工具暴露。
+- **NAV4 四菜单反转为 NAV3 三菜单**（R4）：`/` 资讯 → `/work` 工作台 → `/settings` 设置；
+  `/knowledge` `/action` 路由树原样保留直达，仅合并菜单归属层。
+- **Signal 摘要 HTML 泄漏修复（DEV-0450）**：展示位统一过 `plainSummary`。
+- **治理收尾（DEV-0448）**：`V0.8.11_PLAN.md` §0/§2/§3/§6 口径对齐实装（含三重闸改写、
+  声明 `settings.agent_engine.enabled` 未实现）；B2/B3 补登 DEV 号，仓内 6 处误引 `DEV-0441`
+  的 B2 注释改指 DEV-0446（原引用系「同号异事」，违反 DEV 号唯一性纪律）。
+
+### Notes
+- T3 红线重演练 6/6 PASS，证据 `docs/audit/V0811_T3_REDRILL_2026-12-01.md`；
+  演练入口 `scripts/drill_v0811_t3.py`（基线 `scripts/drill_v0810_t3.py`）。
+- 版本族文档：`docs/v0.8.11/V0.8.11_PLAN.md`。
+
 ## [Unreleased] — 2026-11-19 四域整体删除
 
 ### v0.8.10 P6 收口（2026-11-30 · 实施批）

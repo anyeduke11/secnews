@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { IntelQueuePanel } from './IntelQueuePanel';
 import type { IntelItem } from '../../../api/intel';
 
@@ -49,7 +50,7 @@ beforeEach(() => vi.clearAllMocks());
 describe('IntelQueuePanel', () => {
   it('渲染 draft 摘要, 域筛选透传给 listItems', async () => {
     mockList.mockResolvedValue(listResponse([item()]));
-    render(<IntelQueuePanel intelDomain="vulnerability" />);
+    render(<MemoryRouter><IntelQueuePanel intelDomain="vulnerability" /></MemoryRouter>);
     expect(await screen.findByText('CVE-2026-12345 RCE')).toBeTruthy();
     expect(screen.getByText(/漏洞 · 置信 0\.90/)).toBeTruthy();
     expect(mockList).toHaveBeenCalledWith({ status: 'draft', intel_domain: 'vulnerability', limit: 20 });
@@ -57,7 +58,7 @@ describe('IntelQueuePanel', () => {
 
   it('点击摘要打开抽屉并展示结构化 payload', async () => {
     mockList.mockResolvedValue(listResponse([item()]));
-    render(<IntelQueuePanel />);
+    render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
     fireEvent.click(await screen.findByText('CVE-2026-12345 RCE'));
     expect(screen.getByTestId('intel-drawer')).toBeTruthy();
     expect(screen.getByText('cve_ids')).toBeTruthy();
@@ -67,7 +68,7 @@ describe('IntelQueuePanel', () => {
   it('确认动作调用 confirmItem 后刷新并关闭抽屉', async () => {
     mockList.mockResolvedValue(listResponse([item()]));
     mockConfirm.mockResolvedValue({ version: 'v', item: item({ status: 'confirmed' }) });
-    render(<IntelQueuePanel />);
+    render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
     fireEvent.click(await screen.findByText('CVE-2026-12345 RCE'));
     fireEvent.click(screen.getByText('确认'));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith('i1'));
@@ -77,7 +78,7 @@ describe('IntelQueuePanel', () => {
   it('驳回携带理由', async () => {
     mockList.mockResolvedValue(listResponse([item()]));
     mockReject.mockResolvedValue({ version: 'v', item: item({ status: 'rejected' }) });
-    render(<IntelQueuePanel />);
+    render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
     fireEvent.click(await screen.findByText('CVE-2026-12345 RCE'));
     fireEvent.change(screen.getByLabelText('驳回理由'), { target: { value: '与安全无关' } });
     fireEvent.click(screen.getByText('驳回'));
@@ -86,7 +87,7 @@ describe('IntelQueuePanel', () => {
 
   it('接口失败 → unavailable 降级, 不伪造数据', async () => {
     mockList.mockRejectedValue(new Error('backend down'));
-    render(<IntelQueuePanel />);
+    render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
     expect(await screen.findByText(/情报接口未就绪 \(unavailable\)/)).toBeTruthy();
   });
 });

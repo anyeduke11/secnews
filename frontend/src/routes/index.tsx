@@ -26,7 +26,12 @@ import * as P from './lazy-imports';
 //  - SecNewsShell 已物理删除 (P2): 6 视图直挂 PageLayout, 由 menuOf() 按内容归属四菜单
 //    (feed/pipeline/analytics→资讯, knowledge→知识, analyze→行动, observability→设置);
 //    StatusBar 由 SentinelShell 心跳条接管
-//  - 守卫: routes/__tests__/nav4_shell.test.tsx
+// NAV3 (2026-12-01 B4, owner 裁决 R4): 四菜单并为三菜单 — 资讯 / 工作台 / 设置
+//  - 只合并导航层, 不动路由树: /knowledge /action /deep /report /tags /search 等旧路径全部保留直达
+//  - /work 工作台落地页新增 (knowledge+action 聚合入口); /action 拆 3 子路由 (队列/总览/指挥台)
+//  - menuOf() 归属: 原 knowledge/action 域 → work; secnews analytics/pipeline/feed → data,
+//    knowledge/analyze → work, observability → settings
+//  - 守卫: routes/__tests__/nav4_shell.test.tsx (NAV3 口径, 同批改写)
 
 /** 旧路由 /category/:cat 兼容 (v0.6.3: workbench 已并入 SecNews, 跳哨兵首页) */
 function CategoryRedirect() {
@@ -78,8 +83,14 @@ export function AppRoutes() {
         {/* 资料层: 有什么新的、可信的变化影响我 (判读台主体已拆入本页质量区, NAV4 2026-09-13)
          * B2 2026-11-17: ToastProvider 提到 App 根, 本路由不再单独包 Provider */}
         <Route path="/" element={<Suspense fallback={<PageFallback />}><P.SentinelHomePage /></Suspense>} />
-        {/* 行动层: 已接受的结论要如何执行、验收和沉淀 */}
-        <Route path="/action" element={<Suspense fallback={<PageFallback />}><P.SentinelActionPage /></Suspense>} />
+        {/* B4 /work 工作台落地页: 知识 + 行动聚合入口 (旧 /knowledge /action 直达仍有效) */}
+        <Route path="/work" element={<Suspense fallback={<PageFallback />}><P.WorkbenchPage /></Suspense>} />
+        {/* 行动域 (NAV3 归工作台): B4 拆 3 子路由 — 队列 (index) / 执行总览 / 指挥台 */}
+        <Route path="/action" element={<Suspense fallback={<PageFallback />}><P.SentinelActionPage /></Suspense>}>
+          <Route index element={<Suspense fallback={<PageFallback />}><P.ActionQueueView /></Suspense>} />
+          <Route path="overview" element={<Suspense fallback={<PageFallback />}><P.ActionOverviewView /></Suspense>} />
+          <Route path="console" element={<Suspense fallback={<PageFallback />}><P.ActionConsoleView /></Suspense>} />
+        </Route>
         {/* 判断层深链接: Case 详情 (URL 真相源, ?section= 定位; spec §5/§6.3) */}
         <Route path="/cases/:caseId" element={<Suspense fallback={<PageFallback />}><P.CaseDetailPage /></Suspense>} />
         {/* v0.8.8 R-14: 泳道页退役 (只读 CodeGarden 投影), 保留重定向兼容 */}

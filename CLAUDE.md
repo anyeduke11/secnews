@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 产品定位
 
-hotspot 是面向 **AI + 安全从业者** 的单机 AI Native 证据工作台（v0.8.10）。知识域以 `llm-wiki-2.0/` md 文件为唯一真相源（wiki-first 哲学），SQLite 仅做投影索引；AI 调用经 `backend/services/ai_hub/` 包单出口；SecNews 壳为 **SentinelShell 四菜单**（`/` 资讯 → `/knowledge` 知识 → `/action` 行动 → `/settings` 设置，唯一壳，工具页经 `PageLayout` 挂入）；**v0.8.10 Pi 执行引擎**经 `backend/agent_engine/`（受管子进程 + 出站网关，feature gate `agent_engine` **默认关**；**工具 fail-closed**：`AGENT_ENGINE_TOOLS` unset/`"none"` → 零工具暴露，仅显式配置放开——勿假设引擎默认带 read/bash/edit/write）；pi 执行 agent 经 `/api/agents/*`（dsh 认知大脑已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调）。架构数字由 `scripts/generate_meta.py` AST 反推维护（当前 52 jobs / 19 collectors / 92 routers / 146 services）。**工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync 四域已于 2026-11-19 整体删除**（含前端页面与路由、后端 router/service/repo、feature gate、数据库表、技能域内部运行时；ai_hub 密钥解析改 env-only，工作区根改 `workspace/`）。唯一权威 PRD 见 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`，详细机制见 `docs/ARCHITECTURE.md`，跑测试与生成迁移见 `backend/requirements*.txt` 与 `backend/repository/migrations/`。历史设计见 `docs/archived/`。
+hotspot 是面向 **AI + 安全从业者** 的单机 AI Native 证据工作台（v0.8.10）。知识域以 `llm-wiki-2.0/` md 文件为唯一真相源（wiki-first 哲学），SQLite 仅做投影索引；AI 调用经 `backend/services/ai_hub/` 包单出口；SecNews 壳为 **SentinelShell NAV3 三菜单**（`/` 资讯 → `/work` 工作台 → `/settings` 设置，唯一壳，工具页经 `PageLayout` 挂入；2026-12-01 R4 已由四菜单反转为 NAV3，`/knowledge` `/action` 路由树保留直达仅并菜单层，见 `docs/v0.8.11/V0.8.11_PLAN.md` §0 R4）；**v0.8.10 Pi 执行引擎**经 `backend/agent_engine/`（受管子进程 + 出站网关，feature gate `agent_engine` **默认开**（v0.8.11 R1 覆盖 D5=a，一键回关即回 v0.8.10 行为；`AGENT_ENGINE_TOKEN` 缺失仍 fail-closed 拒 spawn）；**工具 fail-closed**：`AGENT_ENGINE_TOOLS` unset/`"none"` → 零工具暴露，仅显式配置放开——勿假设引擎默认带 read/bash/edit/write）；pi 执行 agent 经 `/api/agents/*`（dsh 认知大脑已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调）。架构数字由 `scripts/generate_meta.py` AST 反推维护（当前 53 jobs / 19 collectors / 94 routers / 151 services）。**工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync 四域已于 2026-11-19 整体删除**（含前端页面与路由、后端 router/service/repo、feature gate、数据库表、技能域内部运行时；ai_hub 密钥解析改 env-only，工作区根改 `workspace/`）。唯一权威 PRD 见 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`，详细机制见 `docs/ARCHITECTURE.md`，跑测试与生成迁移见 `backend/requirements*.txt` 与 `backend/repository/migrations/`。历史设计见 `docs/archived/`。
 
 ## Commands
 
@@ -44,7 +44,7 @@ cd frontend && npx tsc --noEmit           # 类型检查
 | 02 | **Knowledge LLM-Wiki** | `/knowledge` | `llm-wiki-2.0/` md 真源 · kl_pipeline 五阶段 · FTS5 · 案件队列 |
 | 03 | ~~CodeGarden~~ | — | **已退役** (2026-11-19 四域整体删除, 脚手架目录 `codegarden/` 由 `workspace/` 取代) |
 | 04 | **Security Graph** | `/knowledge/process` | MITRE ATT&CK · NVD CVE · 等保 / 关基 / 数安法 |
-| 05 | **SentinelShell 四菜单** | `/` `/knowledge` `/action` `/settings` | 唯一壳 (4-tab + 管道心跳条); 工具页经 PageLayout+menuOf 挂入; v1 能力以 SignalPanel/CaseQueuePanel/ExecOverviewPanel 嵌入 |
+| 05 | **SentinelShell NAV3 三菜单** | `/` `/work` `/settings` | 唯一壳 (3-tab + 管道心跳条 + bandnav ≤10 chip); 工具页经 PageLayout+menuOf 挂入; v1 能力以 SignalPanel/CaseQueuePanel/ExecOverviewPanel 嵌入; 2026-12-01 R4 由四菜单收口, `/knowledge` `/action` 路由保留直达 |
 
 > 表内子系统的编号保留历史 03 空位; 技能库 skills / 密钥 secrets / 跨端同步 sync 三域同批删除, 不再单列。
 
@@ -52,7 +52,7 @@ cd frontend && npx tsc --noEmit           # 类型检查
 
 ```
 backend/
-├── api/            # REST routers (92 include_router, core 白名单 + 扩展按 feature_gates 条件注册)
+├── api/            # REST routers (94 include_router, core 白名单 + 扩展按 feature_gates 条件注册)
 │   ├── __init__.py # register_routers() aggregates all (lazy imports)
 │   ├── knowledge_chunks_api.py  # v0.3.0 Phase 17: 知识库 chunk 级 API + FTS5
 │   ├── attention_events_api.py  # v0.3.0 Phase 17: 注意力事件追踪
@@ -78,9 +78,9 @@ backend/
 │   ├── pipeline.py # QualityGatePipeline
 │   ├── scorer.py, config.py, jobs.py, publisher_registry.py, source_coverage.py
 │   └── *_gate.py   # ai_quality, author_verification, category_match, content_quality, custom_rules, duplicate, final_url, noise_content, recency, schema, source_reputation, title_summary, url_content, url_validity
-├── repository/     # SQLite DAO layer (46 repo 模块, one per table)
+├── repository/     # SQLite DAO layer (53 *_repo.py 模块, one per table)
 │   ├── db.py       # init_db, get_connection (thread-local, autocommit)
-│   ├── migrations/ # 140 SQL migration files (001-143, 缺号 066-069 为历史空洞; 137 = 四域 DROP, 138 = dsh settings DROP, 139 = P1 intel_domain, 140 = P2 intel_items, 141 = P3 knowledge intake source_intel_id, 142 = P4 org_profiles + advice_drafts, 143 = P5 workflow_slas + workflow_briefs)
+│   ├── migrations/ # 142 SQL migration files (001-145, 缺号 066-069 为历史空洞; 137 = 四域 DROP, 138 = dsh settings DROP, 139 = P1 intel_domain, 140 = P2 intel_items, 141 = P3 knowledge intake source_intel_id, 142 = P4 org_profiles + advice_drafts, 143 = P5 workflow_slas + workflow_briefs, 144 = nav_events, 145 = advice_suppressions)
 │   ├── security_repo.py  # Security Knowledge Graph + Terminology
 │   └── knowledge_repo.py
 ├── scheduler/      # APScheduler jobs (collection, trends, security)
@@ -89,7 +89,7 @@ backend/
 │   ├── graph.py         # SecurityGraphEngine
 │   ├── enricher.py      # CVE/ATT&CK/合规提取
 │   └── compliance.py    # 合规种子数据
-├── services/       # Business logic (146 services / 6 包, ai_hub/llm/pi/execution_plan/execution_runner/triggers)
+├── services/       # Business logic (151 services / 6 包, ai_hub/llm/pi/execution_plan/execution_runner/triggers)
 │   ├── auto_classifier.py      # Tag→domain classification
 │   ├── concept_linker.py       # Tag→concept mapping
 │   ├── soul_service.py         # SOUL profile generation
@@ -113,7 +113,7 @@ Key patterns:
 
 ```
 frontend/src/
-├── components/     # 233 个 React tsx 组件 (另有 66 个 *.test.tsx; 17 组件域) — secnews/ + sentinel 四菜单区块 (SignalPanel/CaseQueuePanel/ExecOverviewPanel)
+├── components/     # 233 个 React tsx 组件 (另有 66 个 *.test.tsx; 17 组件域) — secnews/ + sentinel NAV3 三菜单区块 (SignalPanel/CaseQueuePanel/ExecOverviewPanel)
 │   ├── Icon.tsx    # Shared SVG icon component
 │   ├── ReportPage.tsx  # v0.3.0: 日报/周报/月报 (AIHot 风格)
 │   ├── RegionFilter.tsx  # 标讯地区筛选 (Phase 8)
@@ -177,7 +177,7 @@ llm-wiki-2.0/
 ### Key Design Decisions
 
 - **Single-user**: no multi-user auth, no Redis/PostgreSQL/Celery/Docker
-- **Pi engine (v0.8.10)**: `backend/agent_engine/` 受管子进程控制面（supervisor + 出站网关 TLP/脱敏/白名单）；gate `agent_engine` 默认关（D5=a）；工具 **fail-closed**（`AGENT_ENGINE_TOOLS` unset/"none" → `tools: []`）；红线演练 `scripts/drill_v0810_t3.py`，证据 `docs/audit/V0810_PILOT_DRILL_2026-11-30.md`
+- **Pi engine (v0.8.10 → v0.8.11 B1)**: `backend/agent_engine/` 受管子进程控制面（supervisor + 出站网关 TLP/脱敏/白名单）；gate `agent_engine` 默认**开**（v0.8.11 R1 覆盖 D5=a）；工具 **fail-closed**（`AGENT_ENGINE_TOOLS` unset/"none" → `tools: []`）；B1 活化四件：session_key 命名会话（`sessions.py`）/ skill 注入（`skills.py` 组装 systemPrompt）/ `builtin_fetch` 受控只读取数（`tools_registry.py` 端点白名单，GET-only + 回环 + 64KB + 审计）；红线演练 `scripts/drill_v0810_t3.py`（基线）+ `scripts/drill_v0811_t3.py`（B1 重演练），证据 `docs/audit/V0810_PILOT_DRILL_2026-11-30.md` / `docs/audit/V0811_T3_REDRILL_2026-12-01.md`
 - **SQLite WAL mode**: single worker (WORKERS=1) to avoid lock contention
 - **Proxy required**: `backend/proxy_config.json` (in `.gitignore`, must self-configure on first install) needed for security/github collectors — see README for the minimal config
 - **Master key**: PBKDF2-derived Fernet key（密钥 vault 与 sync bundle 已于 2026-11-19 随四域删除退役，密钥来源改为 env-only）

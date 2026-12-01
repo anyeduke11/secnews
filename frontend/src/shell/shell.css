@@ -71,7 +71,7 @@
 .sentinel .mh-brand:hover .mh-title{color:var(--sn-accent)}
 .sentinel .mh-sub{font-family:var(--sn-mono);font-size:10px;letter-spacing:.14em;color:var(--sn-ink-3);text-transform:uppercase}
 
-/* 四菜单导航 (排版式 nv, 替代旧 icon chip) */
+/* 三菜单导航 NAV3 (排版式 nv, 替代旧 icon chip; B4 2026-12-01) */
 .sentinel .mh-nav{display:flex;align-items:stretch;min-width:0}
 .sentinel .nv{
   position:relative;display:flex;align-items:baseline;gap:7px;
@@ -246,7 +246,7 @@ html[data-theme="paper"] .sentinel .tb-paper{display:block}
   .sentinel .pressbar,.sentinel .bandnav{padding-left:20px;padding-right:20px}
 }
 @media (max-width:820px){
-  /* 壳统一后工具页也靠这条四菜单导航 (AppNav 汉堡抽屉已删), 窄屏改紧凑态而非原来的 display:none */
+  /* 壳统一后工具页也靠这条主导航 (AppNav 汉堡抽屉已删), 窄屏改紧凑态而非原来的 display:none */
   .sentinel .mh-sub{display:none}
   .sentinel .nv + .nv{margin-left:12px;padding-left:12px}
   .sentinel .nv-main{font-size:13px}

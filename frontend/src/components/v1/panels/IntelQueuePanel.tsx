@@ -6,7 +6,9 @@
  * - 不挤压主 feed: 只在右栏渲染一行 section, 详情走 fixed 抽屉 (SubjectDrawer 范式)。
  */
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { confirmItem, listItems, rejectItem, type IntelItem } from '../../../api/intel';
+import { trackNav } from '../../../lib/navTrack';
 
 const DOMAIN_LABEL: Record<string, string> = {
   vulnerability: '漏洞',
@@ -43,6 +45,21 @@ export function IntelQueuePanel({ intelDomain }: { intelDomain?: string }) {
           情报待确认
           <span className="rail-note">{loading ? '…' : error ? '未就绪' : `${items.length} 条`}</span>
         </h3>
+        {/* B4 链路徽标 (spec §4): 采集 → 知识 → 建议 管道可视化, 各段直达对应域 */}
+        <div className="flex items-center gap-1 text-2xs" style={{ margin: '2px 0 8px', color: 'var(--text-muted)' }}
+          data-testid="intel-chain-badge" aria-label="情报链路：采集到知识到建议">
+          <Link to="/secnews/pipeline" style={{ color: 'var(--text-muted)' }}
+            onClick={() => trackNav('card_click', { target: 'chain:collect', path: '/secnews/pipeline', layer: 'data' })}>采集</Link>
+          <span aria-hidden>→</span>
+          <Link to="/knowledge" style={{ color: 'var(--text-muted)' }}
+            onClick={() => trackNav('card_click', { target: 'chain:knowledge', path: '/knowledge', layer: 'work' })}>知识</Link>
+          <span aria-hidden>→</span>
+          <Link to="/action" style={{ color: 'var(--text-muted)' }}
+            onClick={() => trackNav('card_click', { target: 'chain:advice', path: '/action', layer: 'work' })}>建议</Link>
+          {!loading && !error && items.length > 0 && (
+            <span className="rail-note" style={{ marginLeft: 'auto' }}>{items.length} 待确认</span>
+          )}
+        </div>
         {error && <p className="rail-note" style={{ margin: '8px 0 0' }}>情报接口未就绪 (unavailable)</p>}
         {!error && !loading && items.length === 0 && (
           <p className="rail-note" style={{ margin: '8px 0 0' }}>暂无待确认情报</p>
@@ -101,7 +118,7 @@ function IntelDrawer({ item, onClose, onDone }: { item: IntelItem; onClose: () =
   return (
     <div className="fixed inset-0 flex justify-end" style={{ zIndex: 'var(--z-modal)' }}
       role="dialog" aria-label="情报详情" data-testid="intel-drawer">
-      <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={onClose} aria-label="关闭抽屉" />
+      <div className="absolute inset-0" style={{ background: 'var(--bg-overlay)' }} onClick={onClose} aria-label="关闭抽屉" />
       <aside className="relative w-full max-w-md h-full overflow-y-auto p-5"
         style={{ background: 'var(--bg-card)', borderLeft: '1px solid var(--line)' }}>
         <header className="flex items-start justify-between mb-4">

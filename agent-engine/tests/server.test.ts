@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import type { AgentRuntime, RuntimeEvent } from "../src/runtime.js";
+import type { AgentRuntime, CreateSessionInput, CreatedSession, RuntimeEvent } from "../src/runtime.js";
 import { createServer as createEngineServer } from "../src/server.js";
 import { SessionStore } from "../src/sessionStore.js";
 
@@ -12,11 +12,16 @@ class FakeRuntime implements AgentRuntime {
   private readonly pending = new Map<string, (retryFailed: boolean) => void>();
   private counter = 0;
 
-  async createSession(input: { role: string }): Promise<{ id: string; sessionFile?: string }> {
+  /** 记录 createSession 入参, 用于断言 session/systemPrompt 透传 */
+  readonly inputs: CreateSessionInput[] = [];
+
+  async createSession(input: CreateSessionInput): Promise<CreatedSession> {
     this.counter += 1;
+    this.inputs.push(input);
     const id = `fake-${this.counter}-${input.role}`;
     // 对齐生产语义: SessionManager.create 即确定 JSONL 路径, 创建即返回 (文件尚未落盘)
-    return { id, sessionFile: this.fileOf(id) };
+    // 续接语义: sessionFile 命中既有 JSONL 时沿用该文件, resumed=true
+    return { id, sessionFile: input.sessionFile ?? this.fileOf(id), resumed: Boolean(input.sessionFile) };
   }
 
   private fileOf(id: string): string {
@@ -264,6 +269,47 @@ describe("会话端点", () => {
 
     const detail = await call(base, `/v1/sessions/${created.body.id}`, { headers: auth() });
     expect(detail.body.sessionFile).toBe(created.body.sessionFile);
+  });
+
+  it("session 续接透传: body.session → runtime.sessionFile, 响应 resumed=true 且沿用原文件", async () => {
+    const { base, runtime } = await startHarness();
+    const created = await call(base, "/v1/sessions", {
+      method: "POST",
+      headers: auth({ "content-type": "application/json" }),
+      body: JSON.stringify({ role: "analyst", session: "/tmp/sessions/old.jsonl", systemPrompt: "你是情报编辑" }),
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ sessionFile: "/tmp/sessions/old.jsonl", resumed: true });
+    expect(runtime.inputs[0]).toMatchObject({ role: "analyst", sessionFile: "/tmp/sessions/old.jsonl", systemPrompt: "你是情报编辑" });
+  });
+
+  it("不带 session/systemPrompt 的旧调用保持原语义 (resumed=false)", async () => {
+    const { base, runtime } = await startHarness();
+    const created = await call(base, "/v1/sessions", {
+      method: "POST",
+      headers: auth({ "content-type": "application/json" }),
+      body: JSON.stringify({ role: "analyst" }),
+    });
+    expect(created.body.resumed).toBe(false);
+    expect(runtime.inputs[0].sessionFile).toBeUndefined();
+    expect(runtime.inputs[0].systemPrompt).toBeUndefined();
+  });
+
+  it("systemPrompt 空白 / 超 32000 字符 → 400 (不静默截断)", async () => {
+    const { base } = await startHarness();
+    const blank = await call(base, "/v1/sessions", {
+      method: "POST",
+      headers: auth({ "content-type": "application/json" }),
+      body: JSON.stringify({ role: "analyst", systemPrompt: "   " }),
+    });
+    expect(blank.status).toBe(400);
+
+    const huge = await call(base, "/v1/sessions", {
+      method: "POST",
+      headers: auth({ "content-type": "application/json" }),
+      body: JSON.stringify({ role: "analyst", systemPrompt: "x".repeat(32_001) }),
+    });
+    expect(huge.status).toBe(400);
   });
 });
 

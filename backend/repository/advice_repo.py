@@ -126,6 +126,67 @@ class AdviceRepository:
         self._c().commit()
         return cur.rowcount
 
+    def dismiss_open_by_intel(self, intel_ref: str, *, reason: str, note: str) -> list[str]:
+        """v0.8.12 FR-P0-08 联动: 引用该情报的**非 dismissed** 建议全部转 dismissed。
+
+        留痕写在既有 ``body_json`` 内 (``dismiss_reason`` / ``dismiss_note``),
+        不新增列 (PRD §5.4 改动边界)。``WHERE status != 'dismissed'`` 守卫保证
+        已驳回历史行不被改写 (不覆盖其既有理由链路)。返回被改判的建议 id 列表。
+        """
+        conn = self._c()
+        rows = conn.execute(
+            "SELECT id, body_json FROM advice_drafts "
+            "WHERE intel_ref = ? AND status != 'dismissed' ORDER BY created_at",
+            (intel_ref,),
+        ).fetchall()
+        now, changed = _utcnow_iso(), []
+        for row in rows:
+            try:
+                body = json.loads(row["body_json"] or "{}")
+            except ValueError:
+                body = {}
+            if not isinstance(body, dict):
+                body = {}
+            body["dismiss_reason"], body["dismiss_note"] = reason, note
+            cur = conn.execute(
+                "UPDATE advice_drafts SET status = 'dismissed', body_json = ?, "
+                "updated_at = ? WHERE id = ? AND status != 'dismissed'",
+                (_dumps(body), now, row["id"]),
+            )
+            if cur.rowcount:
+                changed.append(row["id"])
+        conn.commit()
+        return changed
+
+    def dismiss_manual(self, advice_id: str, *, reason: str | None = None) -> int:
+        """v0.8.12 B3.1 人工驳回 (AC-07 入口): 转 dismissed, 可选理由留痕 body_json。
+
+        与 ``dismiss_open_by_intel`` 同留痕模式 (dismiss_reason/dismiss_note, 不加列);
+        ``WHERE status != 'dismissed'`` 守卫防覆盖历史驳回行。
+        """
+        conn = self._c()
+        row = conn.execute(
+            "SELECT body_json FROM advice_drafts WHERE id = ? AND status != 'dismissed'",
+            (advice_id,),
+        ).fetchone()
+        if row is None:
+            return 0
+        try:
+            body = json.loads(row["body_json"] or "{}")
+        except ValueError:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        if reason:
+            body["dismiss_reason"], body["dismiss_note"] = "manual", reason[:500]
+        cur = conn.execute(
+            "UPDATE advice_drafts SET status = 'dismissed', body_json = ?, "
+            "updated_at = ? WHERE id = ? AND status != 'dismissed'",
+            (_dumps(body), _utcnow_iso(), advice_id),
+        )
+        conn.commit()
+        return cur.rowcount
+
     def set_case_id(self, advice_id: str, case_id: str) -> int:
         cur = self._c().execute(
             "UPDATE advice_drafts SET case_id = ?, updated_at = ? WHERE id = ?",

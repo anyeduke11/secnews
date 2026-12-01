@@ -1,6 +1,11 @@
 # PROGRESS.md — 执行进度台账（仅活跃段）
 
-> **当前阶段 (2026-11-17)**: **v0.8.9 主干流量专项 P0~P6 已交付**（人工回执闭环 + 观测收口 + 边界协议 + pi 执行 + L3 加固 + Case 闭环/知识回流；演练①~⑥ 全 PASS，artifact_yield 活体 1.0）；**P7 C7-1 已交付**（版本 0.8.9 置位 + 全链对齐 + 权威 PRD 回写）+ **M-4 包体已修**（echarts tree-shaking，577,813 B / −23.6%）；**C7-2 `git tag v0.8.9` 待 owner**（前置：观测窗 2026-11-14 → 2026-12-14 满窗判定 M-9/M-10 + G1 计数达标 + T8 三主题走查归档，预审 `docs/audit/V089_RELEASE_GATE_2026-11-17.md`）。版本交付流水见 `docs/CHANGELOG.md`；更早日志见 git log 与 `docs/progress-archive/`。
+> **当前阶段 (2026-12-01)**: **v0.8.12 AI 原生工作台已交付**（DEV-0451~0458，B1~B4 四批 + F5 复核 `reviews/B-v0.8.12-B4.md` 成立；后端 4,929 passed / 5 skipped / 0 failed，前端 758 passed / tsc + vite build exit 0）。
+> **v0.8.10 → v0.8.11 → v0.8.12 收口要点**：v0.8.11 Pi 引擎活化（session_key 持久化 / skill 注入 / `builtin_fetch` 白名单取数）+ gate `agent_engine` **默认开**（R1 覆盖 D5=a，三重闸保留）+ **NAV4 → NAV3 三菜单**（R4：`/` 资讯 → `/work` 工作台 → `/settings` 设置）；v0.8.12 工作台 KPI 面板 K1~K5（`GET /api/v1/workbench/kpi`）+ `advice_suppressions` 阻断可审计（migration 145）+ 降 `knowledge:ai_fail`（3 次尝试 + 失败留档）+ θ=0.6 周抽检口径入 RUNBOOK。
+> **进行中**: **G1 内部试点即日启动**（owner 单机 1 周、只观察不采纳；退出条件 K1 ≥90% / 抽检 10 条误推 ≤2 / 阻断记录 100% 可查）；AC-13 正式 n=30 消融并入 G1 观察；**全部改动未 commit**（167 脏文件）。
+> **下一版本**: v0.9.0 — owner 2026-12-01 裁决「放开前期限制、以安全资讯 AI Agent 为方向重构、启动 Mac DMG（Electron 壳 + 内嵌后端）」。
+> **历史遗留待办**: v0.8.9 `git tag` 仍待 **2026-12-14** 观测窗满窗判定（M-9/M-10 + G1 计数 + T8 三主题走查，预审 `docs/audit/V089_RELEASE_GATE_2026-11-17.md`）；v0.8.10 发布门预审 `docs/audit/V0810_RELEASE_GATE_2026-11-30.md`（远端推送与 GitHub release 待 owner）。
+> 版本交付流水见 `docs/CHANGELOG.md`；更早日志见 git log、`DEV_LOG_INDEX.md` 与 `docs/progress-archive/`。
 > 接手顺序: 根 `AGENTS.md` → `PROJECT.md` → 本文件活跃段。历史完整段见 `docs/progress-archive/`，docs/ 全景见 `docs/README.md`。
 
 ## 历史索引

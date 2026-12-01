@@ -5,7 +5,12 @@
  */
 import type { FeatureFlags } from '../hooks/useFeatureFlags';
 
-export type SentinelLayer = 'data' | 'judge' | 'action' | 'knowledge' | 'settings';
+/**
+ * v0.8.11 NAV3 (B4): 主层 = 'data' 资讯 | 'work' 工作台 | 'settings' 设置。
+ * 'knowledge' | 'action' | 'judge' 为 B4 兼容别名 (旧调用点可编译;
+ * 导航归属由 menuOf()/normalizeLayer() 归入 work/data 主层, 路由树不变)。
+ */
+export type SentinelLayer = 'data' | 'work' | 'settings' | 'knowledge' | 'action' | 'judge';
 
 /** 心跳条数据 — shell 拉一次, 供子页复用 (管道口径统一) */
 export interface PipeSnapshot {

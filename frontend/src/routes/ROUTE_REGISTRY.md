@@ -1,13 +1,13 @@
-# Route Registry — 前端路由映射 (NAV4 四菜单版)
+# Route Registry — 前端路由映射 (NAV3 三菜单版)
 
 > **路由真源**: [`frontend/src/routes/index.tsx`](index.tsx)（Stage 1 拆分时的约定: "路由声明 = 应用结构图"）。
 > 本表为**速查视图**，与 index.tsx 漂移时以 index.tsx 为准并回改本表。
-> 历史: P1-3 (2026-08-24) 曾建 49 路由详表; 2026-08-30 重写; v0.8.5 (2026-09-08) 第三次重写; **NAV4 (2026-09-13) 第四次重写**（四菜单壳, 守卫测试 `nav4_shell.test.tsx` 锁定）。
+> 历史: P1-3 (2026-08-24) 曾建 49 路由详表; 2026-08-30 重写; v0.8.5 (2026-09-08) 第三次重写; NAV4 (2026-09-13) 第四次重写（四菜单壳）; **NAV3 (2026-12-01, v0.8.11 B4) 第五次修订**（owner 裁决 R4: 知识/行动导航并入工作台 `/work`, **只并导航层不动路由树**——`/knowledge` `/action` 等旧路径全部保留直达; 守卫测试 `nav4_shell.test.tsx` 内容已改 NAV3 口径, spec=`docs/v0.8.11/V0.8.11_PLAN.md` §4）。
 > **P2 (2026-09-13 终稿)**: ①SentinelMoreMenu + UTILITY_GROUPS (17 项) 物理删除, 工具页"我在哪"由 `menuOf(pathname)` 自动归属四菜单; ②SecNewsShell 6 视图拆挂 PageLayout (feed/pipeline/knowledge/analyze/analytics/observability), 由子路由内容归属四菜单; ③主题模式扩 3 态 (light/dark/paper), 纸面版暖米黄纸底 + 衬线字体, 最小侵入仅覆写 6 核心 token; ④nav4_shell 守卫新增 9 用例 (32 总数, +P2 死代码 5 + 纸面 theme 4); ⑤与 `docs/v0.8.5/V0.8.5_PLAN.md §5` 修订注③一致。
 
 > **2026-11-20 (四域删除后同步)**: `/skill-store` `/dashboard` `/secrets` `/sync` `/skills` `/codegarden` 六路由随工坊/技能库/密钥/跨端同步四域整体删除; 本表已回改。
 
-## 一、前端路由（NAV4 四菜单壳）
+## 一、前端路由（NAV3 三菜单壳: 资讯 `/` · 工作台 `/work` · 设置 `/settings`）
 
 ### 资讯 `/` (默认落地)
 
@@ -21,7 +21,13 @@
 | `/history` | HistoryPage | 浏览历史 |
 | `/secnews/feed` `/secnews/pipeline` `/secnews/analytics` | SecNewsFeed / PipelineView / AnalyticsView | P1 拆挂 PageLayout（SecNewsShell 退役） |
 
-### 知识 `/knowledge`
+### 工作台 `/work`（B4 新增, NAV3 唯一一级入口）
+
+| 路径 | 组件 | 说明 |
+|---|---|---|
+| `/work` | WorkbenchPage | **工作台落地页**：能力区块导航卡（全部指向既有路由, 零新增 API）+ 近期 advice 摘要（`/api/v1/advice` draft）+ 增量摘要（`/api/knowledge/items?since`）; Logo 首页指向此 (R12) |
+
+### 知识 `/knowledge`（域路由保留直达; 导航归属工作台）
 
 | 路径 | 组件 | 说明 |
 |---|---|---|
@@ -36,13 +42,16 @@
 | `/reviews` | ReviewPage | 间隔复习 |
 | `/secnews/knowledge` | WikiBrowser | P1 拆挂 PageLayout（SecNewsShell 退役） |
 
-### 行动 `/action`
+### 行动 `/action`（域路由保留直达; 导航归属工作台; B4 拆三子路由 2026-12-01）
 
 | 路径 | 组件 | 说明 |
 |---|---|---|
-| `/action` | SentinelActionPage | **今日行动**（+ CaseQueuePanel + ExecOverviewPanel; B5 补挂, 2026-11-18） |
+| `/action` | SentinelActionPage (布局壳) + `<Outlet />` | **行动域壳**: SentinelShell(layer=work) + 今日收录取数; 导航归属工作台 |
+| `/action` (index) | ActionQueueView | **今日行动队列**：判读待办（两步链写操作）+ CaseQueuePanel（B5 补挂迁入）+ AdviceQueuePanel + ApprovalInbox |
+| `/action/overview` | ActionOverviewView | **执行总览**：WorkflowOverviewPanel + ExecOverviewPanel |
+| `/action/console` | ActionConsoleView | **指挥台**：ActionCommandConsole + CopilotCards + ReviewStackPanel + ReviewOverlay |
 | `/action/events` | EventsReviewPage | 通稿审核（MP-2 候选人工审定, 全真实端点; Phase 4） |
-| `/cases/:caseId` | CaseDetailPage | 案件详情（壳改 action 高亮） |
+| `/cases/:caseId` | CaseDetailPage | 案件详情（壳 layer=work, NAV3 工作台高亮） |
 | `/cases` | → `/action` (QueryRedirect 透传 query) | 案件列表归行动 |
 | `/todos` | → `/action` (QueryRedirect 透传 query) | 待办域已退役（R-13）, 仅保留重定向兼容 |
 | `/report` | ReportPage | 周报/月报（产出物） |
@@ -62,7 +71,7 @@
 
 | 路径 | 去向 | 说明 |
 |---|---|---|
-| `/workbench` `/intel` | → `/` | v0.8.5 旧 v1 入口，透传 query |
+| `/workbench` `/intel` | → `/` | v0.8.5 旧 v1 入口，透传 query（注意与 NAV3 新落地页 `/work` 无关, 不互转） |
 | `/cases` | → `/action` | NAV4 案件列表归行动 |
 | `/judge` | → `/` | NAV4 判断层拆解，透传 query |
 | `/judge/graph` | → `/knowledge/graph` | NAV4 图谱迁知识菜单 |
@@ -82,7 +91,8 @@
 | knowledge-master | `/api/knowledge` `/api/wiki` `/api/tags` `/api/extract` `/api/reviews` `/api/search` 等 | 有 (知识菜单 + 行动复习) | |
 | kl 管线 | `/api/kl/*` `/api/secnews/*` `/api/digests` | 有 (心跳条 + 资讯/知识/行动各视图) | `secnews` gate |
 | ai_hub | `/api/llm/*` | 有 (深读 + 分析) | |
-| pi agents | `/api/agents/*` | 有 (设置 pi agent 卡) | dsh 已于 v0.8.10 P0-a 退役 |
+| pi agents | `/api/agents/*` | 无 (仅 API 可用, 前端零入口; B5 缺口登记于 `docs/v0.8.10/STATUS_REPORT_2026-11-29.md`) | dsh 已于 v0.8.10 P0-a 退役; 2 端点 core 无条件注册 |
+| agent-engine | `/api/agent-engine/*` | 无 (仅 API 可用; gate `agent_engine` 默认关, 开启亦无 UI 入口) | v0.8.10 P0-b 引擎基座 10 端点; 工具 fail-closed |
 | **v1 领域对象** | `/api/v1/signals` `/cases` `/judgments` `/actions` `/runs` `/artifacts` `/knowledge` | 有 (资讯 SignalPanel + 行动 CaseDetail + 知识 v1 目录) | demo 零 gate |
 | MCP 专用 | `/api/mcp/*` `/api/wiki/*` `/api/profile` 等 | 无 (外部 AI Agent 经 MCP 消费) | `mcp` gate; 21 tools 见 `backend/api/mcp_types.py` |
 
@@ -105,7 +115,8 @@
 
 | 决策 | 日期 | 说明 |
 |---|---|---|
-| NAV4 四菜单壳 | 2026-09-13 | 资讯/知识/行动/设置；`SentinelShell` 唯一壳，`LAYER_DEFS` 扩展为 4 项 |
+| NAV3 三菜单壳 (R4) | 2026-12-01 | v0.8.11 B4：资讯/工作台/设置；`LAYER_DEFS` 收为 3 项，`knowledge`/`action` 降为兼容别名（`normalizeLayer`）；只并导航层不动路由树；`/action` 拆 3 子路由；bandnav 16→10 chip；Logo→`/work` (R12)；埋点经 `trackNav` 接 page_view/chip_click/tab_click/card_click（`/api/v1/nav/events`） |
+| NAV4 四菜单壳 | 2026-09-13 | 资讯/知识/行动/设置；`SentinelShell` 唯一壳，`LAYER_DEFS` 扩展为 4 项（2026-12-01 R4 收口为 NAV3） |
 | 判断层拆解 | 2026-09-13 | 「判断是动词不是房间」：判读台→资讯质量区，CaseQueue→行动，graph→知识 |
 | /cases 重定向 | 2026-09-13 | `/cases` → `/action`（案件列表归行动菜单） |
 | /judge 重定向 | 2026-09-13 | `/judge` → `/`（透传 query；判读台主体组件拆出后挂资讯质量区） |

@@ -1,0 +1,102 @@
+{
+  "corpus_size": 30,
+  "configs": [
+    "full",
+    "no_extraction",
+    "no_knowledge",
+    "no_advice",
+    "no_action"
+  ],
+  "metrics": {
+    "full": {
+      "n_items": 30,
+      "automation_rate": 0.8519,
+      "stage_success": "92/108",
+      "skipped_stages": 12,
+      "full_chain_success_rate": 0.4667,
+      "knowledge_accuracy": 0.8133,
+      "advice_match": 0.37,
+      "advice_coverage": 0.6,
+      "action_coverage": 0.6,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 90,
+      "llm_calls": {
+        "calls": 143,
+        "failures": 1,
+        "last_error": "empty stdout"
+      }
+    },
+    "no_extraction": {
+      "n_items": 30,
+      "automation_rate": 0.8991,
+      "stage_success": "98/109",
+      "skipped_stages": 11,
+      "full_chain_success_rate": 0.6333,
+      "knowledge_accuracy": 0.525,
+      "advice_match": 0.3417,
+      "advice_coverage": 0.6333,
+      "action_coverage": 0.6333,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 90,
+      "llm_calls": {
+        "calls": 115,
+        "failures": 0,
+        "last_error": ""
+      }
+    },
+    "no_knowledge": {
+      "n_items": 30,
+      "automation_rate": 0.7838,
+      "stage_success": "58/74",
+      "skipped_stages": 46,
+      "full_chain_success_rate": 0.0,
+      "knowledge_accuracy": 0.8117,
+      "advice_match": 0.2967,
+      "advice_coverage": 0.4667,
+      "action_coverage": 0.4667,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 90,
+      "llm_calls": {
+        "calls": 109,
+        "failures": 0,
+        "last_error": ""
+      }
+    },
+    "no_advice": {
+      "n_items": 30,
+      "automation_rate": 0.9667,
+      "stage_success": "58/60",
+      "skipped_stages": 60,
+      "full_chain_success_rate": 0.0,
+      "knowledge_accuracy": 0.8523,
+      "advice_match": 0.0,
+      "advice_coverage": 0.0,
+      "action_coverage": 0.0,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 90,
+      "llm_calls": {
+        "calls": 90,
+        "failures": 0,
+        "last_error": ""
+      }
+    },
+    "no_action": {
+      "n_items": 30,
+      "automation_rate": 0.8444,
+      "stage_success": "76/90",
+      "skipped_stages": 30,
+      "full_chain_success_rate": 0.0,
+      "knowledge_accuracy": 0.845,
+      "advice_match": 0.3783,
+      "advice_coverage": 0.6,
+      "action_coverage": 0.0,
+      "human_interventions": 0,
+      "manual_baseline_interventions": 90,
+      "llm_calls": {
+        "calls": 141,
+        "failures": 0,
+        "last_error": ""
+      }
+    }
+  }
+}

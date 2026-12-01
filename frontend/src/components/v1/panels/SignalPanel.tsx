@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listSignals, createCase, type V1Signal } from '../../../api/v1';
+import { plainSummary } from '../../../types';
 import { PANEL_SHELL } from './panelShell';
 import { useToast } from '../../../primitives/Toast';
 
@@ -44,7 +45,7 @@ function SubjectDrawer({ subjectId, name, onClose }: { subjectId: string; name: 
 
   return (
     <div className="fixed inset-0 flex justify-end" style={{ zIndex: 'var(--z-modal)' }} role="dialog" aria-label={`Subject 抽屉: ${name}`} data-testid="subject-drawer">
-      <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={onClose} aria-label="关闭抽屉" />
+      <div className="absolute inset-0" style={{ background: 'var(--bg-overlay)' }} onClick={onClose} aria-label="关闭抽屉" />
       <aside className="relative w-full max-w-md h-full overflow-y-auto p-5"
         style={{ background: 'var(--bg-card)', borderLeft: '1px solid var(--line)' }}>
         <header className="flex items-start justify-between mb-4">
@@ -65,7 +66,7 @@ function SubjectDrawer({ subjectId, name, onClose }: { subjectId: string; name: 
         <ul className="space-y-2">
           {items.map(s => (
             <li key={s.id} className="p-3 rounded border" style={{ borderColor: 'var(--line)' }}>
-              <div className="text-sm" style={{ color: 'var(--text-primary)' }}>{s.summary}</div>
+              <div className="text-sm" style={{ color: 'var(--text-primary)' }}>{plainSummary(s.summary)}</div>
               <div className="text-xs mt-1 font-mono flex items-center gap-2" style={{ color: 'var(--text-muted)' }}>
                 {s.occurred_at}
                 <PanelBadge tone={s.confidence === 'verified' ? 'green' : s.confidence === 'likely' ? 'blue' : 'gray'}>{s.confidence}</PanelBadge>
@@ -103,12 +104,14 @@ export function SignalPanel() {
 
   // 立项: 信号 → Case (title ≤120 / question ≤500, CreateCaseRequest 校验;
   // P1 修复: question 整体截断到 500, 仅 slice summary 时前缀+id 仍可超限)
+  // 摘要先过 plainSummary — 否则 HTML 残留标签会随立项写进 case title/question 二次泄漏 (E2E 2026-12-01)
   const openCase = async (s: V1Signal) => {
     setCreatingFor(s.id);
     try {
-      const question = `信号 ${s.id} (subject: ${s.subject_name || s.subject_id}) 是否需要研判与行动? 原始摘要: ${s.summary.slice(0, 400)}`.slice(0, 500);
+      const clean = plainSummary(s.summary);
+      const question = `信号 ${s.id} (subject: ${s.subject_name || s.subject_id}) 是否需要研判与行动? 原始摘要: ${clean.slice(0, 400)}`.slice(0, 500);
       const r = await createCase({
-        title: s.summary.slice(0, 120),
+        title: clean.slice(0, 120),
         question,
         priority: 'p2',
         source: 'signal',
@@ -147,7 +150,7 @@ export function SignalPanel() {
           {signals.map(s => (
             <li key={s.id} className="flex items-start justify-between gap-3 p-3 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium truncate" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>{s.summary}</div>
+                <div className="text-sm font-medium truncate" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>{plainSummary(s.summary)}</div>
                 <div className="text-xs mt-1 font-mono flex items-center gap-2" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
                   <span>{s.occurred_at}</span>
                   <button type="button"

@@ -38,6 +38,7 @@ export function KnowledgeCompoundingDashboard() {
     'border-color',
     'color-success',
   ]);
+  // token-exception: 末位字面兜底仅当 CSS var 与 themeColors 均缺失时生效
   const accentColor =
     getComputedStyle(document.documentElement).getPropertyValue('--area-accent').trim()
     || themeColors['color-success']

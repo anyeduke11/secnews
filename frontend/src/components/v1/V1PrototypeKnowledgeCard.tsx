@@ -49,12 +49,12 @@ export function KnowledgeCard({
       </div>
       {/* C12 R16.4: 撤回/弃用 blocker 提示 */}
       {isRetracted && (
-        <div className="mt-2 p-2 rounded text-xs" style={{ background: 'var(--color-danger)', color: '#fff' }}>
+        <div className="mt-2 p-2 rounded text-xs" style={{ background: 'var(--color-danger)', color: 'var(--text-on-color)' }}>
           ⚠️ 此经验已被撤回, 已采用此知识的活跃 Case 已挂 blocker (knowledge_retracted:{k.id.slice(0, 8)}…), 建议复审
         </div>
       )}
       {isDeprecated && (
-        <div className="mt-2 p-2 rounded text-xs" style={{ background: 'var(--color-warning)', color: '#fff' }}>
+        <div className="mt-2 p-2 rounded text-xs" style={{ background: 'var(--color-warning)', color: 'var(--text-on-color)' }}>
           ⚠️ 此经验已弃用{k.replacement_knowledge_id ? `, 替代: ${k.replacement_knowledge_id.slice(0, 8)}…` : ''}
         </div>
       )}
@@ -117,7 +117,7 @@ export function KnowledgeCard({
               onClick={() => onLifecycle(k.id, 'retract', { expected_revision: k.revision })}
               disabled={lifecycleLoading === k.id + ':retract'}
               className="px-3 py-1 text-xs rounded"
-              style={{ background: 'var(--color-error)', color: '#fff' }}
+              style={{ background: 'var(--color-error)', color: 'var(--text-on-color)' }}
             >
               {lifecycleLoading === k.id + ':retract' ? '撤回中…' : '撤回'}
             </button>

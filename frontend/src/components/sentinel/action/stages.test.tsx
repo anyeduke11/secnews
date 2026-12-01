@@ -204,6 +204,28 @@ describe('RunStage', () => {
     render(<RunStage {...base} actions={[]} runs={[]} onStart={vi.fn()} />);
     expect(screen.getByText(/该案件暂无 Action/)).toBeTruthy();
   });
+
+  it('易用性提示 (DEV-0441): 存在 queued/claimed run → 说明人工回执路径; 全终态 → 不提示', () => {
+    render(
+      <RunStage
+        {...base}
+        actions={[mkAction('a1', 'running')]}
+        runs={[mkRun('r1', 'a1', 'queued')]}
+        onStart={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('run-stage-executor-hint').textContent).toContain('人工回执');
+    render(
+      <RunStage
+        {...base}
+        actions={[mkAction('a2', 'succeeded')]}
+        runs={[mkRun('r2', 'a2', 'succeeded')]}
+        onStart={vi.fn()}
+      />,
+    );
+    // 第二次 render 后仍只有第一处 (queued) 的提示 — 全终态不得新增提示
+    expect(screen.getAllByTestId('run-stage-executor-hint').length).toBe(1);
+  });
 });
 
 // ------------------------------------------------------------- ④ Artifact

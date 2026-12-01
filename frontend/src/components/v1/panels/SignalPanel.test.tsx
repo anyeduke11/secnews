@@ -106,4 +106,43 @@ describe('SignalPanel', () => {
     render(ui(<SignalPanelCompact />));
     expect(await screen.findByText(/今日暂无受管信号/)).toBeTruthy();
   });
+
+  // 全站 E2E 2026-12-01 缺陷回归: v1_signals.summary 直接拷贝 hotspot RSS 摘要
+  // (v1_signal_bridge L258), 存量/新增均可带 HTML 残留。若展示位不过
+  // plainSummary, `<p>Article URL:…` 会作为字面文本泄漏到右栏/面板/立项 title。
+  it('HTML 残留摘要 → 展示剥离标签、立项 title 不带标签 (SignalPanel + compact 双面板)', async () => {
+    const dirty = '<p>Article URL: <a href="https://x.example/a">https://x.example/a</a></p><p>Comments URL: https://news.ycombinator.com/item?id=1</p><p>Points: 3</p>';
+    const expected = 'Article URL: https://x.example/a Comments URL: https://news.ycombinator.com/item?id=1 Points: 3';
+    mockListSignals.mockResolvedValue({
+      version: 'v1', total: 1,
+      items: [{
+        id: 'sig01HTMLLEAK000000000000A', subject_id: 'subj01HTMLLEAK000000000000A',
+        material_id: 'mat01HTMLLEAK000000000000A', summary: dirty,
+        occurred_at: '2026-12-01T08:00:00+00:00', confidence: 'unverified', status: 'unverified',
+        subject_name: '信源: hn',
+      }],
+    } as any);
+    mockCreateCase.mockResolvedValue({
+      version: 'v1',
+      item: { id: 'case01HTMLLEAK000000000000A', title: 'x', question: 'y', status: 'open', revision: 1 } as any,
+    });
+
+    const { unmount } = render(ui(<SignalPanel />));
+    const row = await screen.findByText(expected);
+    // 字面标签泄漏 = 缺陷本体; 干净文本渲染即通过
+    expect(screen.queryByText(/<p>/)).toBeNull();
+    expect(row.textContent).not.toContain('<');
+    // 立项不把脏摘要写进 case title (二次泄漏面)
+    (screen.getByTestId('signal-open-case-btn') as HTMLButtonElement).click();
+    await waitFor(() => {
+      const body = mockCreateCase.mock.calls[0][0];
+      expect(body.title).not.toContain('<');
+      expect(body.question).not.toContain('<p>');
+    });
+    unmount();
+
+    render(ui(<SignalPanelCompact />));
+    expect(await screen.findByText(expected)).toBeTruthy();
+    expect(screen.queryByText(/<p>/)).toBeNull();
+  });
 });

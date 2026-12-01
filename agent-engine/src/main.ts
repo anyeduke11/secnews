@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { createBuiltinFetchTool, loadRegistry, TOOL_NAME } from "./builtins.js";
 import { loadConfig } from "./config.js";
 import { SdkAgentRuntime } from "./runtime.js";
 import { createServer } from "./server.js";
@@ -14,10 +15,27 @@ export async function main(): Promise<void> {
     process.exit(1);
   }
 
+  // builtin_fetch 双闸: tools 白名单点名 + registry 有端点, 缺一则不注册该工具。
+  // registry 空表 = 拒绝一切取数, 故"封工具"只需后端清空 tools-registry.json。
+  const wantsFetch = config.tools.includes(TOOL_NAME);
+  const registry = wantsFetch ? loadRegistry() : [];
+  if (wantsFetch && registry.length === 0) {
+    console.warn(`[agent-engine] ${TOOL_NAME} 已点名但端点白名单为空 (${config.toolRegistryPath}) — 该工具不注册`);
+  }
   const runtime = new SdkAgentRuntime({
     sessionsDir: config.sessionsDir,
     agentDir: config.agentDir,
     tools: config.tools,
+    ...(wantsFetch && registry.length
+      ? {
+          customTools: [
+            createBuiltinFetchTool(registry, {
+              baseUrl: config.backendBaseUrl,
+              timeoutMs: Number(process.env.AGENT_ENGINE_FETCH_TIMEOUT_MS ?? 10_000),
+            }, config.auditLogPath),
+          ],
+        }
+      : {}),
   });
   const store = new SessionStore();
   const server = createServer({
@@ -30,7 +48,7 @@ export async function main(): Promise<void> {
 
   server.listen(config.port, config.host, () => {
     console.log(
-      `[agent-engine] listening on http://${config.host}:${config.port} (version ${config.version}, sessions ${config.sessionsDir}, agentDir ${config.agentDir})`,
+      `[agent-engine] listening on http://${config.host}:${config.port} (version ${config.version}, sessions ${config.sessionsDir}, agentDir ${config.agentDir}, tools ${config.tools.join(",") || "none"}, fetch endpoints ${registry.length})`,
     );
   });
 

@@ -188,18 +188,26 @@ class TestJobGating:
     def test_core_jobs_never_gated(self, monkeypatch):
         monkeypatch.setattr("backend.extensions._load_gates", lambda: ALL_OFF)
         from backend.scheduler.scheduler import _is_job_enabled
-        for core_id in ["collect_all", "trend_rebuild", "stats_daily", "digest_generator"]:
+        # workflow_sla_tick: 确定性 DB 计算 (sync+evaluate), 挂 agent_engine gate 会让
+        # 默认配置下 SLA 临期/逾期提醒全静默 (2026-11-30 DEV-0439 移出 gate) — 必须恒调度
+        # intel_extraction / advice_auto_tick: 推手链路「资讯→情报→建议」两段 (B2 DEV-0446),
+        # gate 关时服务层走 ai_hub 可见降级 (R2), 故不随 agent_engine 停摆 — 必须恒调度
+        for core_id in ["collect_all", "trend_rebuild", "stats_daily", "digest_generator",
+                        "workflow_sla_tick", "advice_auto_tick", "intel_extraction"]:
             assert _is_job_enabled(core_id), f"core job {core_id} must always run"
 
     def test_registered_job_count_matches_scheduler(self):
-        """scheduler.py 中 add_job 数 = 52。
+        """scheduler.py 中 add_job 数 = 53。
 
         演进: v0.8.8 C2.2 后为 56; 2026-11-19 四域清理退役 codegarden 4 job
         (cg_upstream_sync / cg_service_scan / cg_event_process / cg_drift_assess)
         + sync job + worker_queue_pump + secrets_rotation_check → 56-7=49;
         2026-11-24 dsh 退役 -1 → 48; v0.8.10 P1 新增 intel_domain_backfill → 49;
         v0.8.10 P2 新增 intel_extraction (agent_engine gate) → 50;
-        v0.8.10 P5 新增 workflow_sla_tick (agent_engine gate) + workflow_watchdog (core) → 52。"""
+        v0.8.10 P5 新增 workflow_sla_tick + workflow_watchdog (均 core; sla_tick
+        于 2026-11-30 DEV-0439 移出 agent_engine gate) → 52;
+        v0.8.11 B2 (DEV-0446) 新增 advice_auto_tick → 53 (intel_extraction 移入
+        core 无条件注册, add_job 数不变)。"""
         import ast
         from pathlib import Path
         src = Path("backend/scheduler/scheduler.py").read_text(encoding="utf-8")
@@ -210,7 +218,7 @@ class TestJobGating:
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == "add_job"
         )
-        assert n == 52
+        assert n == 53
 
 
 class TestFeaturesEndpoint:

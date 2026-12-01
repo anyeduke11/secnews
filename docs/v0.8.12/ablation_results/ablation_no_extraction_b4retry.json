@@ -1,0 +1,286 @@
+{
+  "config": "no_extraction",
+  "config_spec": {
+    "enable_extraction": false,
+    "enable_knowledge": true,
+    "enable_advice": true,
+    "enable_action": true
+  },
+  "items": [
+    {
+      "id": "arxiv:2611.41839v1",
+      "title": "Flowsh: An Information Flow-Controlled Shell for AI Agents",
+      "summary": "The shell empowers AI agents with filesystem, network, and code execution capabilities. However, these capabilities also create significant risks of file corruption or data leakage, for example, through prompt injection attacks or goal pressure. To mitigate these risks, agents typically request approvals by humans or AI models, both of which are prone to mistakes. The alternative is static sandboxing, which either limits utility or fails to provide strong security.\n  Information-flow control (IF",
+      "source": "信息安全",
+      "url": "https://arxiv.org/abs/2611.41839v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.41839v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "rule",
+          "artifact_id": "add4bd4a350645a889e606ab7586a6b2",
+          "latency_ms": 1
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "ZWT23NRF5NKAA4CBXSNAGFOPTN",
+          "latency_ms": 24335
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=1",
+          "artifact_id": null,
+          "latency_ms": 18822
+        },
+        "action": {
+          "stage": "action",
+          "ok": false,
+          "skipped": true,
+          "detail": "no_advice",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "Flowsh: An Information Flow-Controlled Shell for AI Agents The shell empowers AI agents with filesystem, network, and code execution capabilities. However, these capabilities also create significant risks of file corruption or data leakage, for example, through prompt injection attacks or goal pressure. To mitigate these risks, agents typically request approvals by humans or AI models, both of whi",
+        "confidence": 0.3
+      },
+      "knowledge_text": "AI Agent 执行环境的 Information-Flow-Control 沙箱落地手册（基于 Flowsh 范式）",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.3,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2611.41787v1",
+      "title": "Verifying $\\varepsilon$-Differential Privacy Bit by Bit",
+      "summary": "We propose a symbolic execution method for verifying $\\varepsilon$-differential privacy of randomized programs that use IEEE 754 floating-point arithmetic. In contrast to existing approaches, which reason over the real numbers, our method computes the exact floating-point support of the output distribution and the rational probability mass of each output. Our technique augments the probabilistic symbolic execution framework of arXiv:2209.08046 with bit-precise reasoning about floating-point arit",
+      "source": "信息安全",
+      "url": "https://arxiv.org/abs/2611.41787v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.41787v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "rule",
+          "artifact_id": "84e0eb12fedf4786a42ea4cc12a95a00",
+          "latency_ms": 0
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "QZQBEUZ67PDP3DCJXOA4ITEXID",
+          "latency_ms": 9959
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 2279
+        },
+        "action": {
+          "stage": "action",
+          "ok": false,
+          "skipped": true,
+          "detail": "no_advice",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "Verifying $\\varepsilon$-Differential Privacy Bit by Bit We propose a symbolic execution method for verifying $\\varepsilon$-differential privacy of randomized programs that use IEEE 754 floating-point arithmetic. In contrast to existing approaches, which reason over the real numbers, our method computes the exact floating-point support of the output distribution and the rational probability mass of",
+        "confidence": 0.3
+      },
+      "knowledge_text": "差分隐私浮点程序逐位验证 Playbook：基于符号执行的 ε-DP 精确浮点支持面与有理概率质量求解",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.7,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2611.41785v1",
+      "title": "LLMs Leak Secrets Through Unrelated Outputs",
+      "summary": "Privacy defenses for large language models (LLMs) generally assume that confidential context remains safe unless a response repeats or implies it. We show that secrets in a model's context also perturb its token probability distribution on unrequested tasks, creating an inference-time statistical channel we call subliminal leakage. In an open-weight setting, an adversary can rank candidate secrets directly by evaluating the teacher-forced log-likelihood of observed outputs under the victim model",
+      "source": "信息安全",
+      "url": "https://arxiv.org/abs/2611.41785v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.41785v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "rule",
+          "artifact_id": "e5f10cb968c547ed894a7cedb5705144",
+          "latency_ms": 0
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "MX3SI26OG3HCNSIERWMBR5AG6I",
+          "latency_ms": 11998
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 2597
+        },
+        "action": {
+          "stage": "action",
+          "ok": false,
+          "skipped": true,
+          "detail": "no_advice",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "LLMs Leak Secrets Through Unrelated Outputs Privacy defenses for large language models (LLMs) generally assume that confidential context remains safe unless a response repeats or implies it. We show that secrets in a model's context also perturb its token probability distribution on unrequested tasks, creating an inference-time statistical channel we call subliminal leakage. In an open-weight sett",
+        "confidence": 0.3
+      },
+      "knowledge_text": "开放权重 LLM 模型下的潜意识泄漏（subliminal leakage）防御与验证操作手册",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.5,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2611.41714v1",
+      "title": "Controlled Autonomy for Agentic AI: A Layer-by-Layer Evaluation of Policy Enforcement, Cryptographic Identity and Isolation",
+      "summary": "Agentic AI systems couple language-model reasoning with tools, credentials and data, so a security failure can become an executed action rather than a wrong answer. We present a layered architecture in which the agent only proposes actions and an external control plane decides, verifying identity, evaluating policy and contextual risk, and checking attestation before any tool executes. We evaluate a prototype by layer-by-layer ablation on 2,000 synthetic requests spanning eight attack families, ",
+      "source": "信息安全",
+      "url": "https://arxiv.org/abs/2611.41714v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2611.41714v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "rule",
+          "artifact_id": "b1f2f45f8736474cb14fccd8cd747411",
+          "latency_ms": 0
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "A4QO5N3I6E5H2FGIYP7B4GTB2S",
+          "latency_ms": 19675
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "E2WJXJLM5473ATRGSUHJLKK2ZQ",
+          "latency_ms": 16651
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": false,
+          "detail": "escalated",
+          "artifact_id": "E2WJXJLM5473ATRGSUHJLKK2ZQ",
+          "latency_ms": 4
+        }
+      },
+      "payload": {
+        "summary": "Controlled Autonomy for Agentic AI: A Layer-by-Layer Evaluation of Policy Enforcement, Cryptographic Identity and Isolation Agentic AI systems couple language-model reasoning with tools, credentials and data, so a security failure can become an executed action rather than a wrong answer. We present a layered architecture in which the agent only proposes actions and an external control plane decide",
+        "confidence": 0.3
+      },
+      "knowledge_text": "Agentic AI 分层控制平面 (Controlled Autonomy) 落地手册: 策略执行、密码学身份与隔离的分层验证与实操",
+      "advice_text": "将组织内 AI Agent 的工具调用面收敛: 禁用或最小化 AGENT_ENGINE_TOOLS 默认 none 之外的显式工具(如 builtin_fetch), 在端点白名单 registry 中只登记 Agent 必需的服务内网域名, 避免 Agent 持凭据触达 MySQL/Nginx 管理面。\n在 K8s 集群为 Agent 推理服务与工具执行面拆分命名空间与 ServiceAccount, 按等保2.0 最小权限原则为每个 Agent 容器仅授予其目标 API 的只读/受限 RBAC, 凭据经 Docker 镜像外挂载 Secret 且设置短 TTL。\n在大模型推理服务前部署策略控制面: Agent 仅生成动作提案, 由外部校验层(基于画像中的 AI Agent/大模型组件)执行 allow/deny 决策, 对涉及个人信息的动作叠加 数据安全法/个人信息保护法 的字段级脱敏与审计留痕。\nAgentic AI 的安全失败会演化为已执行动作, 需在工具/凭据/数据三层做隔离与最小化, 同时满足等保2.0 与个保法合规。",
+      "case_id": "E2WJXJLM5473ATRGSUHJLKK2ZQ",
+      "grade": {
+        "accuracy": 0.25,
+        "match": 0.5
+      }
+    },
+    {
+      "id": "ai_HackerNews_391f6b818ab5",
+      "title": "AI-powered React2Keys campaign steals secrets from 400 organizations",
+      "summary": "<p>Article URL: <a href=\"https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/\">https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50702672\">https://news.ycombinator.com/item?id=50702672</a></p>\n<p>Points: 2</p>\n<p># Comments: 0</p>",
+      "source": "BleepingComputer",
+      "url": "https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/",
+      "intel_domain": "security_tech",
+      "hotspot_id": "ai_HackerNews_391f6b818ab5",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "rule",
+          "artifact_id": "6e33ec66091a4b05ba2047e595d18c26",
+          "latency_ms": 0
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "UIJP5DWJZ5EFN3Z4CHOWJ4M4V3",
+          "latency_ms": 19336
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "UHZUXKY433Q3ARTAIDEHXXMHPJ",
+          "latency_ms": 17568
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": false,
+          "detail": "escalated",
+          "artifact_id": "UHZUXKY433Q3ARTAIDEHXXMHPJ",
+          "latency_ms": 3
+        }
+      },
+      "payload": {
+        "summary": "AI-powered React2Keys campaign steals secrets from 400 organizations <p>Article URL: <a href=\"https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/\">https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=",
+        "confidence": 0.3
+      },
+      "knowledge_text": "React2Keys AI 化窃取供应链攻击的密钥暴露处置 Playbook（400 组织受影响）",
+      "advice_text": "审查 Kubernetes 集群中 ServiceAccount 与 Pod 挂载的 secret 卷, 收敛 React 前端构建流水线(Node.js)对 .env 与 CI 密钥的读取权限, 确保 secrets 仅通过 CI 运行时注入而非提交至代码仓库\n在 Docker 镜像构建与 Nginx 反向代理层添加出站域名白名单, 阻断容器内应用向未知外部端点回传凭据; 对 AI Agent 与大模型服务的 API Key 启用独立 token 并设置 IP 来源限制\n等保 2.0 合规视角: 对 MySQL 数据库执行最小权限审计, 撤销开发/测试账户的 SUPER 与 FILE 权限; 个人敏感信息字段按《个人信息保护法》加密存储, 避免密钥与明文数据同库\n在 CI/CD 与 AI Agent 工具链部署 secret 扫描钩子(pre-commit + pipeline gate), 对 React 构建产物与依赖锁文件做密钥模式匹配, 阻断含明文凭据的制品上线\nReact2Keys 利用 AI 驱动的密钥窃取链路, 收敛 Kubernetes/Docker/CI 与 AI Agent 的密钥暴露面是核心止损点",
+      "case_id": "UHZUXKY433Q3ARTAIDEHXXMHPJ",
+      "grade": {
+        "accuracy": 0.15,
+        "match": 0.1
+      }
+    }
+  ],
+  "llm_calls": {
+    "calls": 19,
+    "failures": 0,
+    "last_error": ""
+  }
+}

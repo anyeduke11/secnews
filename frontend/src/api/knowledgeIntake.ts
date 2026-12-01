@@ -4,6 +4,7 @@
  * 与 backend/api/v1_knowledge_intake_api.py 对齐:
  *   GET  /api/v1/knowledge/intake/candidates
  *   POST /api/v1/knowledge/intake/generate
+ *   POST /api/v1/knowledge/intake/generate-batch
  *   GET  /api/v1/knowledge/intake/queue
  */
 
@@ -45,4 +46,17 @@ export function generateKnowledge(
 
 export function listIntakeQueue(limit = 50): Promise<{ version: string; items: Knowledge[] }> {
   return getJSON(`/api/v1/knowledge/intake/queue?limit=${limit}`);
+}
+
+/** 批量沉淀候选 (≤10 条/次, source_intel_id 幂等锚; DEV-0441)。 */
+export interface GenerateIntakeBatchResponse {
+  version: string;
+  processed: number;
+  created: number;
+  idempotent: number;
+  failed: string[];
+}
+
+export function generateKnowledgeBatch(limit = 10): Promise<GenerateIntakeBatchResponse> {
+  return postJSON('/api/v1/knowledge/intake/generate-batch', { limit });
 }

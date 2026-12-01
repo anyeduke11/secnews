@@ -42,6 +42,8 @@ export interface CompoundingData {
 
 /* ── Helpers ─────────────────────────────────────────────────── */
 
+// token-exception: 健康度阈值色 = 数据语义 (0=绿/低=黄/高=红), 三主题恒定;
+// ECharts 配置层需要字面色 (CSS var 不进 canvas)。
 export function healthColor(val: number): string {
   if (val === 0) return '#22c55e';
   if (val <= 5) return '#eab308';

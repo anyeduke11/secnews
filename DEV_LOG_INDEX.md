@@ -1,15 +1,16 @@
 # DEV_LOG 全量索引
 
-> 共 324 条（主文件 29 条 + 归档 295 条）；最后更新 2026-12-01。
-> 由 `~/.ai-usage/scripts/split_devlog.py` 生成（DEV-0458 为手工补行，待下次脚本重排自动对齐）。
-> `DEV_LOG.md` 保留最近 29 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 328 个 = 解析条目 321 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 共 325 条（主文件 25 条 + 归档 300 条）；最后更新 2026-12-02 01:09。
+> 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
+> `DEV_LOG.md` 保留最近 25 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 332 个 = 解析条目 325 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
-| [DEV-0458] | 2026-12-01 - | v0.8.12 B4: 观测与打磨收尾 (KPI 面板 K1~K5 / 降 knowledge:ai_fail / θ 周抽检口径) | backend.services.workbench_kpi·ai_failure_archive · backend.api.workbench_kpi · backend.services.knowledge_intake · frontend.sentinel.advice · docs.RUNBOOK/ARCHITECTURE | - |
-| [DEV-0457] | 2026-12-01 - | v0.8.12 B3: 前端 /work 收口 (派生状态四态 / 已挡条目区 / 采纳并立项 + B3.1 dismiss 理由闭合) | frontend:api/advice · sentinel/advice · backend:advice_repo/service/api(B3.1) | - |
-| [DEV-0456] | 2026-12-01 - | v0.8.12 B2: 联动与决策动作 (FR-P0-08 驳回联动 / FR-P1-01  | backend.services · backend.api · backend.tests | - |
+| [DEV-0459] | 2026-12-01 - | v0.8.12 收口增强①②③: 版本真源对齐 / KPI 代理口径注记 / 路由断言约定固化 | backend.version · docs.changelog · docs.progress · frontend. | - |
+| [DEV-0458] | 2026-12-01 - | v0.8.12 B4: 观测与打磨收尾 (KPI 面板 K1~K5 / 降 knowledge:ai | backend.services.workbench_kpi · backend.api.workbench_kpi · | - |
+| [DEV-0457] | 2026-12-01 - | v0.8.12 B3: 前端 /work 收口 (派生状态四态 / 「已挡条目」区 / 采纳并立项单 | frontend.components.sentinel · frontend.api | - |
+| [DEV-0456] | 2026-12-01 - | v0.8.12 B2: 联动与决策动作 (FR-P0-08 驳回联动 / FR-P1-01 adop | backend.services · backend.api · backend.tests | - |
 | [DEV-0455] | 2026-12-01 - | v0.8.12 B1: advice_suppressions 阻断可审计 (migration 1 | backend.repository · backend.services · scripts · docs.v0.8. | - |
 | [DEV-0454] | 2026-12-01 - | docs(v0.8.12): V0.8.12_DEV_PLAN.md — 开发计划（B1~B4 批次 | `docs/v0.8.12/V0.8.12_DEV_PLAN.md` | - |
 | [DEV-0453] | 2026-12-01 - | docs(v0.8.12 PRD): v1.1→v1.2 — §13 OQ-01~05 全部闭合（o | `docs/v0.8.12/V0.8.12_PRD.md` | - |

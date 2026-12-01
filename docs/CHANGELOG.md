@@ -1,5 +1,33 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 立项（2026-12-02，DEV-0460，未发版）
+
+纯文档/治理批次，业务代码零改动（`backend/version.py` 仍 0.8.12）。
+
+### Changed
+- **单一权威 PRD 全面改写**（`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`）：目标口径改为三内核
+  **K1 知识转化率 / K2 有回执的行动 / K3 可观测的学习回路**（G1~G5 降为派生目标）；分期
+  **F0~F5 作废 → V1~V5**，每行给可数退出条件（V1 `boost_applied>0` + 消融致排序变化 + draft 积压率<30%；
+  V2 `auto_run_7d≥5` + `run_receipt_rate=100%`；V3 转化率≥1% + 溯源率 100% + 九对象三列无空）。
+- **事实基线复跑**：§2.2/§2.3/§3.1/§3.6/附录 B 全部以 `sqlite3 -readonly backend/hotspot.db` 取证
+  （`v1_materials` 6→9,208 / `v1_signals` 5→9,200 / `v1_evidence_receipts` —→18,632 / `v1_knowledge` 6），
+  撤销「本轮未复证」blanket 免责；新增**四轴本体收敛裁决**与 §3.6 静默失败清单 5 条。
+- **§6.1 架构数字对齐当前权威口径**：routers 92→94 / core_routers 71→73 / services 146→151 / jobs 52→53；
+  §6.2 前端如实标注为 2026-11-19 未复跑快照。
+- **Pi 引擎边界放开**：`docs/v0.9.0/V0.9.0_PI_SCOPE.md` §1 B1~B4 取代原「八条底线全继承 /
+  workspace 外写不做」条款（Rule 7 显式记录冲突，不折中）。
+
+### Removed
+- PRD 文件内物理叠加的 v0.8.6 九章版（181 行）移入 `docs/archived/V0.8.6_PRD_NINE_CHAPTER_2026-09-15.md`
+  （`status: archived` + `# 已废止` 横幅），恢复「唯一权威 PRD」字面成立。
+
+### Docs
+- 新增 `docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md`（deep-audit 五框架裁决依据）、
+  `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-02.md`（AGENTS.md 要求的对齐留痕）、
+  `reviews/A-2026-12-02-断言复核.md`（无上下文只读复核 5/5 成立）。
+- DEV_LOG 三层结构：`--keep 25` 拆分（30→25 条），新归档 `docs/devlog/archive-DEV-0434_DEV-0430.md`；
+  `AGENTS.md` 状态头与 DEV_LOG 计数声明同步。
+
 ## [0.8.12] - 2026-12-01
 
 AI 原生工作台 — 第一性原理剥离人工节点 + 观测打磨（B1~B4 / DEV-0451~0458）。

@@ -14,6 +14,12 @@
   撤销「本轮未复证」blanket 免责；新增**四轴本体收敛裁决**与 §3.6 静默失败清单 5 条。
 - **§6.1 架构数字对齐当前权威口径**：routers 92→94 / core_routers 71→73 / services 146→151 / jobs 52→53；
   §6.2 前端如实标注为 2026-11-19 未复跑快照。
+- **F5 独立复核回改**（`reviews/B-PRD-2026-12-02.md`：P3 不成立 + 4 条收窄/措辞/结构/限定修正，11 处 Edit）：
+  `advice_suppressions` 断言由「只写不读」收窄为「生成路径不回读」（KPI 面板 `workbench_kpi_service.py:96-98`
+  确实读作 K1 分子 / K5）；boost 空转限定为**仅 advice 排序节点**（feed/digest/pick 键轴正常，K3 不整体判死）；
+  引擎降级由「静默」改为「日志与 API 可见但前端无 UI 入口」；`pi_executor_enabled` 与 `agent_engine` gate
+  分属两子系统，`execution_runner` 零生产调用者单列为未接线死代码 finding；`legacy_promote_due_job` 加
+  「0 行 legacy 态、无实际写入」限定语。
 - **Pi 引擎边界放开**：`docs/v0.9.0/V0.9.0_PI_SCOPE.md` §1 B1~B4 取代原「八条底线全继承 /
   workspace 外写不做」条款（Rule 7 显式记录冲突，不折中）。
 

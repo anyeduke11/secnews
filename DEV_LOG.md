@@ -27,7 +27,15 @@
 - **门禁**: `python3 scripts/generate_meta.py --check` exit 0（`{"jobs":53,"collectors":19,"routers":94,"services":151,"core_routers":73}` + 数字一致性 7/7 + 版本一致性）· `python3 scripts/harness_analyze.py --check` errors=0 / warnings=5（waived）· `.venv/bin/ruff check backend/` All checks passed。**纯文档改动未触碰代码，故未重跑 pytest/vitest**（沿用 v0.8.12 B4 终态）。
 - **DEV_LOG 三层结构维护**: 本批开工前 `DEV_LOG.md` = 118,957 B / 30 条，贴近 120KB 上限 → 跑 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md --keep 25`，主文件保留 **25 条 / 102,276 B**，归档 5 条 → 新文件 `docs/devlog/archive-DEV-0434_DEV-0430.md`。
 - **待 owner 确认（唯一未决项）**: `AGENT_ENGINE_ALLOWED_PATHS` 首发目录清单（提议 `workspace/` + `llm-wiki-2.0/` + `backend/config/*_skills/`；`docs/` 二期；`backend/` 源码树不放）。
-- **下一步**: F5 独立复核 `reviews/B-PRD-2026-12-02.md` → 创建 v0.9.0 Goal 正式启动开发。
+- **F5 复核处置（`reviews/B-PRD-2026-12-02.md`，无上下文只读 reviewer）**: 五断言结论 = P1 成立 / P2 成立但范围须收窄 / **P3 不成立** / P4 成立但措辞与结构须修正 / P5 成立但须加限定语。据此回改 PRD 11 处：
+  1. **P3 必改（事实错误）**：原「`advice_suppressions` 只写不读、消费点仅 `advice_api.py`」被反证 —— `backend/services/workbench_kpi_service.py:96-98` 有裸 SQL SELECT，`suppressed_ai` 参与 **K1 分子与 K5**，经 `backend/api/workbench_kpi_api.py:30-31` 暴露；另有 `backend/services/advice_service.py:647,649` `revert_suppression` 回转写。措辞统一收窄为「**生成路径只 INSERT 不回读 → 不参与下一轮排序/判定**」，消除与 K1 口径的自相矛盾（L68/L98/L112/L188/§3.6 #2/L417/§7 R10 共 7 处）。
+  2. **P2 收窄**：boost 空转**仅限 advice 排序节点**；`get_boost_map()` 另有 feed（`backend/api/hotspots.py:79`）/ digest（`digest_service.py:206-236`）/ pick（`pick_service.py:60-66`）三处 `practice_domain` 键轴正常 → 新增 §3.6 **#1b** 行明示「K3 不可整体判死」，并补 `compliance` ≠ `compliance_regulatory` 键名陷阱。
+  3. **P4 措辞**：引擎降级**非「无任何信号」** —— `backend/main.py:143-149` 启动 log、`backend/api/agent_engine_api.py:64-66` status 透出 `last_error/token_configured`、L89-92 手动 start 带 detail；真实缺口 = 前端无 UI 入口。判定纪律同步改为「只写日志与控制面 API 不算可见（须界面可达）」。
+  4. **P4 结构**：`pi_executor_enabled`（`execution_runner` 子系统）与 `agent_engine` gate（引擎控制面）**非同一执行体的相反语义**，§3.6 #2 与 R11 改写；并新增 **§3.6 附列 finding** —— `execution_runner` 在 api/services/scheduler 三域实测零生产调用者（仅 tests + `scripts/drill_v089_c5.py`/`c6.py`），属**未接线死代码**，V2 须显式决定接线或绕开（附复跑 grep 命令）。
+  5. **P5 限定**：`legacy_promote_due_job`（`backend/scheduler/scheduler.py:592`，经 `scripts/legacy_migrate_v1.py:692` 写 `v1_knowledge`）已注册 → 在 L66/L181 补「实测库内 0 行 legacy 态、该 job 未产生实际写入，结论不变」。
+  6. 数字对齐：`advice_suppressions` 30 → **39**、`v1_knowledge` 行数改标「复核复跑数」；§0 状态头与附录 A 复核登记新增 B-PRD 条目（4 成立含收窄 / 1 不成立）。
+- **复核后门禁复跑**: `python3 scripts/generate_meta.py --check` exit 0（`{"jobs":53,"collectors":19,"routers":94,"services":151,"core_routers":73}` + 数字一致性 7/7 + 版本一致性）。
+- **下一步**: 创建 v0.9.0 Goal 正式启动开发（V1 实现批另开会话，DEV-0461 起号）。
 
 ## [DEV-0459] v0.8.12 收口增强①②③: 版本真源对齐 / KPI 代理口径注记 / 路由断言约定固化
 

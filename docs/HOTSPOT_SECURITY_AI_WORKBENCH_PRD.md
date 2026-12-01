@@ -1,7 +1,7 @@
 # Hotspot 安全人员 AI 工作台 PRD（单一权威版本）
 
 > **日期**: 2026-12-02（2026-09-14 初稿 / 09-14 二次复审 / 11-17 前端重构 / 11-19 四域删除 / 11-21 v0.8.10 立项 各阅读前提保留于下方）  
-> **状态**: **v0.9.0 立项**。方向叙述保留；事实基线已按 2026-12-02 只读实测全面复写，免责条款撤销；分期由 F0~F5 改为 **V1~V5**（三内核闭合）。裁决依据 `docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md`，断言复核 5/5 成立见 `reviews/A-2026-12-02-断言复核.md`  
+> **状态**: **v0.9.0 立项**。方向叙述保留；事实基线已按 2026-12-02 只读实测全面复写，免责条款撤销；分期由 F0~F5 改为 **V1~V5**（三内核闭合）。裁决依据 `docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md`，断言复核 5/5 成立见 `reviews/A-2026-12-02-断言复核.md`；本批改写经 F5 独立复核 `reviews/B-PRD-2026-12-02.md`（**4 成立含收窄 / 1 不成立**），其 5 条修正要求已在本版就地吸收（§3.6 #1/#1b/#2 + 附列 finding、§2.2、§4 V1、§7 R10/R11）  
 > **真相源**: 当前工作树代码 + 可复跑命令输出。本文每个事实性数字必须随附一条复跑命令；过程文档须核对日期和后续修复，不能直接作为当前运行事实  
 > **取代**: `docs/v0.8.5/V0.8.5_PLAN.md`（路由/接口事实已更新，旧文档标注 superseded）、`docs/v1.0/V1.0.0_CLOSEOUT_PLAN.md`、`docs/WORKBENCH_FOCUS_PRD_v1.0.md`、`docs/DESIGN_P10_EXECUTOR_2026-09-13.md`、`docs/DESIGN_CODEGARDEN_PRACTICE_2026-09-13.md`、`docs/DISCUSSION_MITRE_KNOWLEDGE_2026-09-13.md`、`docs/FIRST_PRINCIPLES_ANALYSIS_2026-09-11.md`
 
@@ -54,7 +54,7 @@ owner 2026-11-21 裁决：v0.8.10 在现有基础上重新设计——**单人�
 
 owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系统，只保留优秀开发理念，一切以「安全资讯 AI Agent」开发为方向；连引擎安全闸一起放开（引擎获得写/执行能力）；启动 Mac DMG 交付形态（Electron 壳 + 内嵌后端）**。本节是本轮 PRD 改写的授权来源与事实基线，效力高于下文所有 2026-09/2026-11 叙述；冲突时以本节 + §1.2 三内核为准。
 
-- **审计依据**：[PRD 第一性原理审计](audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md)（deep-audit 五框架，基线 HEAD `a634596`）+ 独立复核 [reviews/A-2026-12-02-断言复核.md](../reviews/A-2026-12-02-断言复核.md)（无上下文只读 reviewer，5 条决定性断言 **5/5 成立，零结论回撤**）。
+- **审计依据**：[PRD 第一性原理审计](audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md)（deep-audit 五框架，基线 HEAD `a634596`）+ 独立复核 [reviews/A-2026-12-02-断言复核.md](../reviews/A-2026-12-02-断言复核.md)（无上下文只读 reviewer，5 条决定性断言 **5/5 成立，零结论回撤**）+ F5 批次复核 [reviews/B-PRD-2026-12-02.md](../reviews/B-PRD-2026-12-02.md)（对本改写的 P1~P5 复核，**推翻 1 条 / 收窄 4 条**，修正已吸收）。
 - **总判定**：旧 PRD 作为**方向叙述成立、作为可执行契约不成立** —— 事实基线失真约 3 个数量级，且自述「数字未经复证」；飞轮五环只有「感知」自动闭合。据此本轮完成三件事：① §2.2/§2.3 数字全部换为 2026-12-02 实测并重写为可执行契约；② 飞轮口径由「五环等权」改为 **K1/K2/K3 三内核承重**（§1.2）；③ §4 分期作废 F0~F5，改为 v0.9.0 主线。
 - **作废声明**：原 §2 章首「数据库行数等数字保留初稿记录，未经本轮复证」免责口径**已删除**；本文此后每个数字必须随附一条可复跑命令。凡下文出现 `Run 0 行` / `Artifact 0 行` / `v1_runs 永远 queued` / 「四菜单」/「14,503 hotspots」等 2026-09-14 口径，一律以 §2.2/§2.3 实测值覆盖。
 - **物理拆分**：本文原第 488 行起物理叠加的第二份文档（`# v0.8.6 正式版产品需求文档` 九章版）已移入 [`docs/archived/V0.8.6_PRD_NINE_CHAPTER_2026-09-15.md`](archived/V0.8.6_PRD_NINE_CHAPTER_2026-09-15.md) 并加废止横幅，本文自此恢复「单一权威」的字面成立。
@@ -63,9 +63,9 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 | 内核 | 一句话要求 | 当前实测断点 |
 |---|---|---|
-| **K1 知识转化率** | 资讯 → 结构化知识必须**自动**发生且可归因到源情报 | 主线 `intel→v1_knowledge→wiki` 在 `backend/scheduler/` **零 job 注册**（`grep -rn knowledge_intake backend/scheduler/` 空）；自动跑的 kl_pipeline（4916 md）是旁路，不建 `v1_knowledge` |
+| **K1 知识转化率** | 资讯 → 结构化知识必须**自动**发生且可归因到源情报 | 主线 `intel→v1_knowledge→wiki` 的 intake 在 `backend/scheduler/` **零 job 注册**（`grep -rn knowledge_intake backend/scheduler/` 空）；自动跑的 kl_pipeline（4916 md）是旁路，不建 `v1_knowledge`。**限定语（复核要求）**：已注册的 `legacy_promote_due_job`（`backend/scheduler/scheduler.py:592`）虽经 `scripts/legacy_migrate_v1.py:692` 的 `INSERT INTO v1_knowledge` 具备写能力，但实测库内 **0 行 legacy 态**、该 job 未产生实际写入 → 结论不变 |
 | **K2 有回执的行动** | 每条建议/Case 必须能落到一次可验证的执行产物 | `pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）；`v1_runs` 4 行且 `max(created_at)=2026-11-15`，此后自动执行 **0** |
-| **K3 可观测的学习回路** | 用户行为必须改变下一轮排序/推荐，且改变得被看见 | boost 查表轴错配（`maintenance.py:201` 用 `intel_domain` 查 `PRACTICE_DOMAINS` 键表，**交集为空集** → 恒 1.0 空转）；`attention_events` / `feedback_events` **0 行**；`advice_suppressions` 只写不读 |
+| **K3 可观测的学习回路** | 用户行为必须改变下一轮排序/推荐，且改变得被看见 | **仅 advice 排序节点** boost 轴错配（`maintenance.py:201` 用 `intel_domain` 查 `PRACTICE_DOMAINS` 键表，**交集为空集** → 该节点恒 1.0 空转；feed / digest / pick 三处用 `practice_domain` 键轴**工作正常**，故 K3 不可整体判死，见 §3.6 #1）；`attention_events` / `feedback_events` **0 行**；`advice_suppressions` **不回灌生成回路**（并非零消费：KPI 面板读它算 K1 分子 / K5，见 §3.6 #2） |
 
 **Pi 引擎作用域边界（owner 逐问答复，权威契约 = [`docs/v0.9.0/V0.9.0_PI_SCOPE.md`](v0.9.0/V0.9.0_PI_SCOPE.md)）**：B1 文件读写按 `AGENT_ENGINE_ALLOWED_PATHS` 目录 allowlist（集合内读写无限制、集合外拒绝）· B2 bash 复用 `backend/services/command_guard.py` 黑名单 · B3 放开载体走 env 显式白名单（`AGENT_ENGINE_TOOLS` 默认仍 `"none"`，删 env 即回滚）· B4 全工具入 `gateway-audit.jsonl` + 写操作落盘前后摘要快照。**唯一待 owner 点头项**：allowlist 首发目录清单（V0.9.0_PI_SCOPE §3 提议 = `workspace/` + `llm-wiki-2.0/` + `backend/config/*_skills/`；`docs/` 二期；`backend/` 与 `agent-engine/` 源码树不放）。
 
@@ -95,7 +95,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 |---|---|---|---|---|
 | **K1 知识转化率** | 资讯→知识必须**自动发生**，且每条知识可归因到源资讯/情报 | `knowledge_conversion_rate` = 近 7 日新增知识 ÷ 近 7 日新增资讯；溯源率 = `source_intel_id` 非空占比 | 主线 `intel→v1_knowledge→wiki` 在 `backend/scheduler/` **零 job 注册**（`grep -rn knowledge_intake backend/scheduler/` 无命中）；自动跑的 kl_pipeline（4916 md）是**旁路**、不建 `v1_knowledge`（6 行） | 转化率 ≥ 1%；溯源率 **100%**；知识周增量 > 0 且由 job 产生（非人工 HTTP 触发） |
 | **K2 有回执的行动** | 每条建议/Case 必须落到一次**可验证执行**（run + artifact + receipt 三件套齐） | `run_receipt_rate` = 有 artifact 的 run ÷ 全部 run；`auto_run_7d` = 7 日内非人工触发的 run 数 | `pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）；`runner.py:219-221` 未启用即抛 `ExecutorDisabledError`；`v1_runs` 4 行且 `max(created_at)=2026-11-15` | `auto_run_7d` ≥ 5；`run_receipt_rate` = 100%；无 queued 悬挂 > 24h |
-| **K3 可观测的学习回路** | 用户行为必须**改变下一轮排序**，且改变量可见、可回归对比 | 每轮 tick 落 `boost_applied`（命中 ≠1.0 权重的次数）；信号覆盖率 = 有行为信号的资讯 ÷ 全部资讯 | boost 查表**轴错配**：`maintenance.py:201` 用 `intel_domain` 去查以 `PRACTICE_DOMAINS` 为键的权重表，**两集合交集 = `set()`** → 恒 1.0 空转且无告警；`attention_events` / `feedback_events` **0 行**；`advice_suppressions` 只写不读 | `boost_applied` > 0；消融复跑证明「删除该回路 → 产出排序发生变化」；金标集 n≥30 入库并有 diff 报告 |
+| **K3 可观测的学习回路** | 用户行为必须**改变下一轮排序**，且改变量可见、可回归对比 | 每轮 tick 落 `boost_applied`（命中 ≠1.0 权重的次数）；信号覆盖率 = 有行为信号的资讯 ÷ 全部资讯 | boost 查表**轴错配**：`maintenance.py:201` 用 `intel_domain` 去查以 `PRACTICE_DOMAINS` 为键的权重表，**两集合交集 = `set()`** → 恒 1.0 空转且无告警；`attention_events` / `feedback_events` **0 行**；`advice_suppressions` 生成路径不回读（详见 §3.6 #2） | `boost_applied` > 0；消融复跑证明「删除该回路 → 产出排序发生变化」；金标集 n≥30 入库并有 diff 报告 |
 
 派生目标（保留原编号，口径已可数化）：
 
@@ -109,7 +109,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 ### 1.2.1 内核之外的判定：哪些是装饰件
 
-审计 F2/F4 结论，供后续剃刀化简直接使用（详细逐部件去留见报告 §F4）：**承重件** = 采集器 + hotspots + kl_pipeline + ai_hub + agent_engine 控制面 + intel/advice/case 三段服务；**装饰件（当前无消费者或恒空转）** = `v1_signals`/`v1_materials`/`v1_evidence_receipts` 双本体投影（2.8 万行噪声）、`advice_suppressions`（只写不读）、`feedback_events`（前端零调用）、`attention_events`（0 写入）、`security_taxonomy`（读而不填）、`favorites_snapshot`（只删不写）、6 张真死表。**真约束** = 单机 SQLite（WORKERS=1）/ 数据不出域需出站网关 / wiki md 为唯一真相源；**假想约束** = 「九领域对象必须全部落表」「四菜单壳」（已随 NAV3 与只读投影裁决松动）。
+审计 F2/F4 结论，供后续剃刀化简直接使用（详细逐部件去留见报告 §F4）：**承重件** = 采集器 + hotspots + kl_pipeline + ai_hub + agent_engine 控制面 + intel/advice/case 三段服务；**装饰件（当前无消费者或恒空转）** = `v1_signals`/`v1_materials`/`v1_evidence_receipts` 双本体投影（2.8 万行噪声）、`advice_suppressions`（生成路径不回读，仅供 KPI/回转）、`feedback_events`（前端零调用）、`attention_events`（0 写入）、`security_taxonomy`（读而不填）、`favorites_snapshot`（只删不写）、6 张真死表。**真约束** = 单机 SQLite（WORKERS=1）/ 数据不出域需出站网关 / wiki md 为唯一真相源；**假想约束** = 「九领域对象必须全部落表」「四菜单壳」（已随 NAV3 与只读投影裁决松动）。
 
 ### 1.3 飞轮模型
 
@@ -128,12 +128,12 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 | 研判（情报/判断） | AI 提取 + 人验收 | `intel_items` **155**（draft **129** / confirmed 21 / rejected 5）；`v1_judgments` 5 | ◐ 自动确认率 13.5%，**验收积压 83%** |
 | 行动（执行） | 建议→Case→Run→Artifact | `advice_drafts` **3** / `v1_cases` 11 / `v1_runs` **4（≤11-15）** / `v1_artifacts` 3 | ❌ 11-15 后自动执行 **0**，执行体默认关 |
 | 沉淀（知识） | intel→v1_knowledge→wiki | `v1_knowledge` **6**（`knowledge_*.md` **3**）vs kl_pipeline md **4916** | ◐ 主线占比 **0.06%**，靠旁路 |
-| 复利（回流成长） | 行为信号自动回灌 | `interest_signals` 17 / `attention_events` **0** / `feedback_events` **0** / 采用回执 **1** | ❌ 信号÷资讯 = **0.166%**，且 boost 恒 1.0 |
+| 复利（回流成长） | 行为信号自动回灌 | `interest_signals` 17 / `attention_events` **0** / `feedback_events` **0** / 采用回执 **1** | ❌ 信号÷资讯 = **0.166%**，且 advice 排序节点 boost 恒 1.0（feed/digest/pick 键轴正常） |
 
 **飞轮不转的三种死法（原判断 → 复诊实况）**：
 1. 感知无有效供给 —— **未发生**（供给充足，是唯一闭合环）；真问题转为「供给过剩 + 下游验收积压」。
 2. 研判无产物 —— **半发生**：产物存在但 83% 停在 draft 无人验收，且无过期/降级/清除规则（§5 需求空白）。
-3. 行动无闭环 —— **完全发生**：不是「永远 queued」，而是**执行体根本没开**（`pi_executor_enabled=False`）+ run 停写 17 天；沉淀与复利两环的断法（主线零调度、boost 恒 1.0）原三种死法未覆盖，已补为 K1/K3 验收线。
+3. 行动无闭环 —— **完全发生**：不是「永远 queued」，而是**执行体根本没开**（`pi_executor_enabled=False`）+ run 停写 17 天；沉淀与复利两环的断法（主线 intake 零调度、advice 节点 boost 恒 1.0）原三种死法未覆盖，已补为 K1/K3 验收线。
 
 ---
 
@@ -178,14 +178,14 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 | Action | ✅ 101 | ✅ | 6 端点 | **5 行** | K2 | 可生成/审批/启动/取消 |
 | Run | ✅ 101 | ✅ | 2 端点 | **4 行**（succeeded 3 / failed 1，**max created_at = 2026-11-15**） | K2 承重 | ❌ 原「0 行永远 queued」更正为「有历史成功、**11-15 后零写入**」；根因是执行体默认关（`pi_executor_enabled=False`），非状态机缺陷 |
 | Artifact | ✅ 101 | ✅ | 6 端点 | **3 行**（原记 0） | K2 承重 | 可 verify/accept/reject；run 停写导致无新产物登记 |
-| Knowledge | ✅ 102 | ✅ | 7 端点 | **6 行**（原记 1） | K1 承重 | ❌ 主线零调度：仅 `/api/v1/knowledge/intake` 人工触发；旁路 kl_pipeline md 4,916 不建本表 |
+| Knowledge | ✅ 102 | ✅ | 7 端点 | **6 行**（复核复跑数） | K1 承重 | ❌ 主线 intake 零调度：仅 `/api/v1/knowledge/intake` 人工触发；旁路 kl_pipeline md 4,916 不建本表。`legacy_promote_due_job` 虽已注册但库内 0 行 legacy 态、无实际写入（见 §3.6 限定语） |
 | v1_evidence_receipts | ✅ 096 | ✅ | — | **18,632 行** | K2 | 幂等提交正常。**表名勘误**：本文旧版写作 `evidence_receipts`（20 行），该表在生产库中不存在（实测 `no such table`） |
 | v1_knowledge_revisions | ✅ 102 | ✅ | — | **4 行**（原记 2） | K1 | append-only 正常 |
 | v1_knowledge_adoptions | ✅ 102 | ✅ | — | **1 行** | K3 承重 | 真实采用回执仅 1 条 → G4「第二个同类 Case 自动浮现知识」尚不可证 |
 
 **关联表说明（已实测闭合）**：`v1_case_judgments` = **4 行**、`v1_case_actions` = **4 行**（旧版记 0 且称「本轮未重新查询」）。结论修正：关联能力**有数据、有写路径**，不得再以历史空表推断「无关联能力」，也不得据此推断「关联已验收」。
 
-**建议/画像侧（v0.8.10 P4 域，实测）**：`advice_drafts` **3**（status 全 confirmed，3/3 `match_score=0.5000` 恰好压线 → 词面门是事实上的唯一闸门）、`advice_suppressions` **30**（全为 `no_relevant_profile|ai`，**只写不读** → 既非阻断也非学习，见 §5.4）、`org_profiles` **1**、`workflow_slas` **5**、`workflow_briefs` **1**。
+**建议/画像侧（v0.8.10 P4 域，实测）**：`advice_drafts` **3**（status 全 confirmed，3/3 `match_score=0.5000` 恰好压线 → 词面门是事实上的唯一闸门）、`advice_suppressions` **39**（无上下文复核复跑数；全为 `no_relevant_profile|ai` → 生成路径**只 INSERT 不回读**，即不参与下一轮排序/判定 = 未成学习，但该表确被 KPI 面板消费，见 §3.6 #2）、`org_profiles` **1**、`workflow_slas` **5**、`workflow_briefs` **1**。
 
 ### 2.3 数据层
 
@@ -386,20 +386,23 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | # | 断点 | 根因 | 实测证据 |
 |---|---|---|---|
-| 1 | **boost 轴错配 → 恒 1.0** | 权重表按 `PRACTICE_DOMAINS`（10 实践域）建键，消费点用 `intel_domain`（枚举 5 值 = 4 真实域 + `other`）查键，**交集为空** | `backend/scheduler/jobs/maintenance.py:201`；`backend/services/interest_engine_service.py:252,258`；复跑 `.venv/bin/python3 -c "from backend.services.auto_classifier import PRACTICE_DOMAINS;print(set(PRACTICE_DOMAINS)&{'vulnerability','threat_intel','compliance_regulatory','security_tech'})"` → `set()` |
-| 2 | **suppression 只写不读** | 生成路径内只有 `record()`，无回读；30 条 `no_relevant_profile\|ai` 不影响下一轮 | `backend/services/advice_service.py`（`generate_for_intel` 内仅 `record`）；消费点 `backend/api/advice_api.py:137,156,182` 仅展示 |
+| 1 | **boost 轴错配 → 恒 1.0**（范围限定：**仅 advice 排序节点**） | 权重表按 `PRACTICE_DOMAINS`（10 实践域）建键，`maintenance._rank_by_interest` 消费点用 `intel_domain`（枚举 5 值 = 4 真实域 + `other`）查键，**交集为空** → 默认值 1.0 且无日志。注意键名陷阱：实践域 `compliance` ≠ 情报域 `compliance_regulatory`，字面不同故交集确实为空。 | `backend/scheduler/jobs/maintenance.py:201`；`backend/services/interest_engine_service.py:252,258`；复跑 `.venv/bin/python3 -c "from backend.services.auto_classifier import PRACTICE_DOMAINS;print(set(PRACTICE_DOMAINS)&{'vulnerability','threat_intel','compliance_regulatory','security_tech'})"` → `set()` |
+| 1b | **同一 boost 表其余 3 个消费点正常**（收窄说明） | `get_boost_map()` 另有 feed / digest / pick 三处消费，键轴均为 `practice_domain`，命中正常 → **不可外推为「学习回路整体空转」** | `backend/api/hotspots.py:79`、`backend/services/digest_service.py:206-236`、`backend/services/pick_service.py:60-66` |
+| 2 | **suppression 不回灌生成回路**（非「只写不读」） | 生成链 `generate_for_intel` 内确实只有 `_record_suppression` → `repo.record()` = INSERT，无任何按 `intel_ref` 回读以影响下一轮排序/判定的代码 → 学习闭环未合上。**但全仓读消费点不止展示 API**：KPI 聚合与服务层回转都读 | 写侧 `backend/services/advice_service.py:255,315,410`；展示/回转 `backend/api/advice_api.py:137,156,182` + `advice_service.py:647,649`（`get` / `UPDATE reverted`）；**指标消费 `backend/services/workbench_kpi_service.py:96-98` 裸 SQL SELECT，`suppressed_ai` 参与 K1 分子（L105-109）与 K5**，经 `backend/api/workbench_kpi_api.py:30-31` 暴露 |
 | 3 | **draft 积压 83%** | 155 条情报中 draft 129，AI 提取产出速度 > 人验收速度，且无降级/过期机制 | `sqlite3 -readonly backend/hotspot.db "select status,count(*) from intel_items group by 1"` |
 | 4 | **相关性门实为词面压线** | 先算确定性 `match_score`，`<0.5` 才试 AI；现存 3 条草稿全部 `=0.5000` | `backend/services/advice_service.py:334-351`；`sqlite3 -readonly backend/hotspot.db "select match_score,count(*) from advice_drafts group by 1"` |
 
 **静默失败清单（v0.9.0 必须逐条变为可见，V4 验收项）**：
 
-1. `AGENT_ENGINE_TOKEN` 缺失 → supervisor fail-closed 拒 spawn → 静默降级 ai_hub，界面与 `v1_runs` 看不出差别（`backend/agent_engine/supervisor.py:81`）。
-2. `pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）与 gate `agent_engine` 默认开**语义相反**，读者误判"引擎可用"；执行请求抛 `ExecutorDisabledError`（`backend/services/execution_runner/runner.py:219-221`）。
+1. `AGENT_ENGINE_TOKEN` 缺失 → supervisor fail-closed 拒 spawn → 降级 ai_hub，`v1_runs` 看不出差别（`backend/agent_engine/supervisor.py:81`）。**可见性精确口径**：降级**不是完全无信号** —— `backend/main.py:143-149` 启动 `log.info(running=… last_error=…)`、`backend/api/agent_engine_api.py:64-66` `/api/agent-engine/status` 透出 `running/last_error/token_configured`、L89-92 手动 start 失败带错误 detail；**真实缺口在前端无 UI 入口**（`frontend/src/routes/ROUTE_REGISTRY.md:95`），即「只到日志与 API，界面不可见」。
+2. 两套执行开关互不呼应：`pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）门控 `execution_runner`，feature gate `agent_engine` 默认开（`backend/config/feature_gates.toml:23`）门控 `backend/agent_engine` 子进程控制面 —— 二者**分属不同子系统，不是同一执行体的相反开关**，但叙述上易让读者误判"引擎可用"；执行请求抛 `ExecutorDisabledError`（`backend/services/execution_runner/runner.py:219-221`）。
 3. 首页摘要 mode 字段有降级位但组件不显示降级原因（§3.4）。
 4. `feedback_events` / `attention_events` 有 router 与写路径、前端零调用 → 表 0 行且无告警（`grep -rn "/feedback" frontend/src` 零命中）。
 5. kl_pipeline 与 intake 双写知识，`knowledge_*.md` 仅 3 篇 vs md 总 4,916 — 主线占比 0.06% 在任何看板上都不可见。
 
-判定纪律：以上任一项"降级/未启用"都必须在前端或 `observability_alerts` 留一条可读痕迹；只写日志不算可见。
+**附列 finding（独立于静默失败，属未接线死代码）**：`backend/services/execution_runner/` 在 api / services / scheduler 三域**实测零生产调用者**（仅 `backend/tests/*` 与 `scripts/drill_v089_c5.py`、`c6.py` 引用），故 `pi_executor_enabled=False` 的实际影响面远小于叙述暗示 —— 它是**未接线的执行框架**，不是"接了但被关掉的执行体"。V2 建 `pi_exec` adapter 时须显式决定：接线 `execution_runner` 还是绕开直连 `backend/agent_engine/`，不得默认沿用。复跑命令：`grep -rln "execution_runner" backend/api backend/services backend/scheduler | grep -v "backend/services/execution_runner/"`。
+
+判定纪律：以上任一项"降级/未启用"都必须在前端或 `observability_alerts` 留一条可读痕迹；只写日志与控制面 API 不算可见（须界面可达）。
 
 ---
 
@@ -411,7 +414,7 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | 期 | 闭合的内核 | 内容 | 前置 | 可数退出条件 | 来源 |
 |---|---|---|---|---|---|
-| **V1** | K3 | 学习回路接线修复：boost 权重表键轴由 `PRACTICE_DOMAINS` 改挂 `intel_domain`；`advice_suppressions` 由"只写留痕"改为真参与下一轮生成（同 ref 再生成前置过滤）；draft 积压加过期/降级策略 | 无 | `boost_applied > 0` 且 7 天内非零；删除 boost 后金标集排序发生变化（消融）；`intel_items` draft 积压率 <30%（当前 129/155=83%） | P0-1 · P1-1 · P1-2 |
+| **V1** | K3 | **仅 advice 回路**接线修复（feed/digest/pick 键轴正常，不动）：boost 权重表键轴由 `PRACTICE_DOMAINS` 改挂 `intel_domain`（owner 裁决 2026-12-02：新增 intel_domain 维度查表而非改全局键轴，见 `V0.9.0_PI_SCOPE.md` §3）；`advice_suppressions` 由"生成路径不回读"改为真参与下一轮生成（同 ref 再生成前置过滤）；draft 积压加过期/降级策略 | 无 | `boost_applied > 0` 且 7 天内非零；删除 boost 后金标集排序发生变化（消融）；`intel_items` draft 积压率 <30%（当前 129/155=83%） | P0-1 · P1-1 · P1-2 |
 | **V2** | K2 | 执行体接通：pi 工具面按 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` B1~B4 放开（目录 allowlist + command_guard 黑名单 + env 白名单载体 + 全工具审计/快照）；`escalate → run` 自动化；`v1_runs` 接执行器（migration 146+） | V1（回灌可见才谈回执） | `auto_run_7d ≥ 5`（当前 0）；`run_receipt_rate = 100%`（run+artifact+receipt 三件套齐）；无 `queued` 悬挂 >24h；`tool-snapshots/` 对每次写操作有前后摘要 | P0-2 |
 | **V3** | K1 | 知识主线调度化 + 本体收敛：`knowledge_intake` 挂调度（当前仅人工 HTTP 端点）；四轴收敛（`hotspots` 供给 / `intel_items` 工作 / `v1_knowledge` 经验 / md 真源）；`v1_materials`/`v1_signals`/`v1_subjects` 停写或转只读投影；HOT 真死表 6 张 + WARM 孤儿 2 张清单化处置 | V1 | 资讯→知识转化率 ≥1%（当前 0.06%）；`v1_knowledge` 周增量 >0 且全部由 job 产生；每条知识 `evidence_refs` 溯源率 100%；九对象表"唯一写入者/唯一消费者/自动化程度"三列无空值 | P0-3 · P0-4 · P2-1 |
 | **V4** | 交付形态（三内核可用性的呈现层） | NAV3 三菜单职责重构：`/` 资讯=轮询供给、`/work` 工作台=知识与行动聚焦、`/settings`=功能设置 + 能力补齐（引擎状态/allowlist/token 缺口显式提示）；§3.6 静默失败清单逐条可见；首页降级原因上屏 | V2 · V3 | 静默失败 5 条各有可见位（UI 或 `observability_alerts`）；`AGENT_ENGINE_TOKEN` 缺失时 `/settings` 有明确红字而非静默降级；不新增一级入口/新壳 | P1-2 · P2-3 |
@@ -560,8 +563,8 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 | **R7** | 320→431 处宽泛 except Exception | 中 | 中 | error_classifier 缺（D-a，未选） | 待排期 |
 | **R8** | 生产后端绑 127.0.0.1（前端代理绕过） | 低 | 高 | dev 环境已修；生产独立部署 | 已缓解 |
 | **R9** | 3800 行旧 knowledge_items 未迁移 | 低 | 中 | T16 遗留；需授权 + 备份前置 | 待授权 |
-| **R10** | **学习回路静默空转被误判为"已成长"**：boost 恒 1.0、suppression 只写不读，看板无任何异常 | 高（已发生） | 高 | V1 修轴 + `boost_applied` 计数落表 + 消融断言入验收 | 实测确认 |
-| **R11** | **"gate 开 / 执行体关"语义相反**，`AGENT_ENGINE_TOKEN` 缺失静默降级；`v1_runs` 最新行 2026-11-15，停更无人报警 | 高（已发生） | 高 | V2-5 语义对齐 + V4-2 `/settings` 显式红字；runs 停更纳入心跳告警 | 实测确认 |
+| **R10** | **advice 回路空转被误判为"已成长"**：advice 节点 boost 恒 1.0、suppression 不回灌生成链，看板无任何异常（范围限定见 §3.6 #1/#1b/#2） | 高（已发生） | 高 | V1 修轴 + `boost_applied` 计数落表 + 消融断言入验收 | 实测确认 |
+| **R11** | **两套执行开关互不呼应 + 界面不可见**：`agent_engine` gate（引擎）与 `pi_executor_enabled`（`execution_runner`，实测零生产调用者）分属不同执行体；`AGENT_ENGINE_TOKEN` 缺失时日志与 `/api/agent-engine/status` 有 `last_error`，但**前端无 UI 入口**；`v1_runs` 最新行 2026-11-15，停更无人报警 | 高（已发生） | 高 | V2-5 语义对齐 + V4-2 `/settings` 显式红字；runs 停更纳入心跳告警 | 实测确认 |
 | **R12** | **双本体自动增长稀释全部 KPI**：约 2.8 万行 v1 投影对飞轮零贡献，转化率/信号率口径失真 | 高 | 中 | V3-2 四轴收敛（停写或转只读投影）；指标分母统一为 `hotspots` | 实测确认 |
 | **R13** | **owner 全放开裁决与历史安全条款冲突**（八条底线 / 四层防线 / 默认关 fail-closed 散落各版本族文档） | 中 | 中 | 以 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` 为唯一边界契约；冲突条款就地标注 superseded，不留双结论 | V2 前置 |
 | **R14** | **Mac DMG 内嵌后端引入新分发面**：单机 SQLite / 无鉴权假设在打包后是否仍成立未核验 | 中 | 中 | V5 开工前做打包可行性核验，不可行即回报而非临时改架构 | V5 |
@@ -589,6 +592,7 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 | `docs/archived/V0.8.6_PRD_NINE_CHAPTER_2026-09-15.md` | ❌ Superseded（2026-12-02 归档） | 原物理叠加于本文正文之后的九章版，整体移入归档；§8 F0–F5 分期已由本文第 4 章 V1–V5 取代 |
 | `docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md` | 📋 本次改写依据 | 五框架审计 + 行动清单 P0-0~P2-3；本文 §1.2/§1.3/§2/§3.1/§3.6/§4 的事实来源 |
 | `reviews/A-2026-12-02-断言复核.md` | 📋 独立复核 | 无上下文 reviewer 对 A1~A5 五条断言逐条复核，全部「成立」（含 `IntelDomain` 5 值与行数采集漂移两处口径细化） |
+| `reviews/B-PRD-2026-12-02.md` | 📋 F5 批次复核 | 对改写后 PRD 的 P1~P5 五断言复核：P1 成立、P2 成立但范围须收窄（仅 advice 节点）、**P3 不成立**（`advice_suppressions` 有 KPI 读消费点）、P4 成立但「静默」措辞与开关归属须修正、P5 成立但须加限定语。5 条修正要求已吸收进本版 |
 | `docs/v0.9.0/V0.9.0_PI_SCOPE.md` | ✅ 当前有效（边界契约） | pi 二次开发 B1~B4 作用域边界唯一权威；§4 V2 的前置 |
 
 ---

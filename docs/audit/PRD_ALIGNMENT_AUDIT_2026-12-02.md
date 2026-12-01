@@ -10,7 +10,7 @@ supersedes: docs/archived/V0.8.6_PRD_NINE_CHAPTER_2026-09-15.md（物理拆分�
 
 > AGENTS.md「单一权威 PRD 维护纪律」要求的留痕文件。**裁决依据** =
 > [第一性原理审计报告](PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md)（deep-audit 五框架，HEAD `a634596`）；
-> **断言复核** = [`reviews/A-2026-12-02-断言复核.md`](../../reviews/A-2026-12-02-断言复核.md)（A1~A5 全「成立」）；
+> **断言复核** = [`reviews/A-2026-12-02-断言复核.md`](../../reviews/A-2026-12-02-断言复核.md)（A1~A5 全「成立」）+ **F5 批次复核** [`reviews/B-PRD-2026-12-02.md`](../../reviews/B-PRD-2026-12-02.md)（P3 不成立 / 余 4 条成立含收窄，修正已吸收）；
 > **被改文档** = [`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`](../HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md)。
 > 本留痕不复述审计结论，只登记「改了什么 / 为什么 / 冲突如何处置 / 未决项」。
 
@@ -41,7 +41,7 @@ supersedes: docs/archived/V0.8.6_PRD_NINE_CHAPTER_2026-09-15.md（物理拆分�
 2. `hotspots` 10,232/10,238 少于旧记 14,503 的**原因未归因**，PRD 内保持「未证实项」表述，列为 V3-4 任务，不下结论。
 3. §6.2 前端数值未复跑（本批为文档改动，未启动前端测试）；已标注禁止作验收基线。
 4. `grep -n "未经本轮复证"` 命中 1 处 = 新写作废声明中对旧口径的**引述**，非残留免责条款。
-5. 本批 F5 独立复核产出 `reviews/B-PRD-2026-12-02.md`，无复核文件则批次不算完成（AGENTS.md 收口门禁）。
+5. ~~本批 F5 独立复核待产出~~ → **已闭环**：`reviews/B-PRD-2026-12-02.md` 结论 **P1 成立 / P2 成立但范围须收窄 / P3 不成立 / P4 成立但措辞与结构须修正 / P5 成立但须加限定语**，五条修正要求已全部回改进 PRD（11 处 Edit：§0 状态头、§1 K1/K3 行、§2.2 两处、§3.6 #1/#1b/#2 + 附列 finding + 判定纪律、§4 V1、§7 R10/R11、附录 A 复核登记）。其中 **P3 为本批唯一被推翻的事实断言**（详见 DEV-0460「F5 复核处置」段），复核后 `generate_meta.py --check` 复跑仍 exit 0。
 
 ## 4. 门禁结果
 

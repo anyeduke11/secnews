@@ -87,6 +87,7 @@ from backend.scheduler.jobs.maintenance import (
     attention_aggregate_job,
     db_diet_job,
     export_rebuild_job,
+    intel_backlog_sweep_job,
     intel_domain_backfill_job,
     intel_extraction_job,
     log_trim_job,
@@ -139,6 +140,7 @@ __all__ = [
     "db_diet_job",
     "export_rebuild_job",
     "instrument_job",
+    "intel_backlog_sweep_job",  # v0.9.0 V1-4: draft 积压清理 (每 6h, K3 退出判据)
     "intel_domain_backfill_job",
     "intel_extraction_job",
     "job_done_event",

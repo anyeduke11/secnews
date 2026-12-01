@@ -24,13 +24,13 @@ Frontend :8898 (React SPA, 路由全 lazy, 真源 routes/index.tsx, 速查 ROUTE
 FastAPI :8000
   ├─ 94 routers (66 core 白名单, 扩展按 feature gate 条件注册, lazy include)
   ├─ 151 services / 6 包 (ai_hub · llm · pi · execution_plan · execution_runner · triggers) ·
-  ├─ 19 collectors · 53 jobs (APScheduler) · MCP server (21 tools, config.feature_mcp 默认关)
+  ├─ 19 collectors · 54 jobs (APScheduler) · MCP server (21 tools, config.feature_mcp 默认关)
   └─ ai_hub (LLM 单出口, 密钥来源 env-only) · SSRF url_safety 单一真相源
         │
 Data: SQLite HOT/WARM/COLD (ATTACH, Fernet) · llm-wiki-2.0/ md 真源 (FTS5 trigram+porter, watchdog) · COLD 密文备份 (scripts/cold_db_crypto.py)
 ```
 
-- **关键路径**: `backend/main.py` → `api/__init__.py register_routers()` (core 白名单 + 扩展按 gate 条件注册) → `scheduler/scheduler.py` (53 job 集中注册, 实现在 `scheduler/jobs/` 按域拆分) → `repository/db.py` 启动期 ATTACH warm/cold。
+- **关键路径**: `backend/main.py` → `api/__init__.py register_routers()` (core 白名单 + 扩展按 gate 条件注册) → `scheduler/scheduler.py` (54 job 集中注册, 实现在 `scheduler/jobs/` 按域拆分) → `repository/db.py` 启动期 ATTACH warm/cold。
 - **feature gates**: `backend/config/feature_gates.toml` 10 gate — 开 8 (tech_stack/security_graph/secnews + info_filter/interest_engine/semantic_filter/ai_classify/pipeline_ner), 关 2 (mcp — 只管 /api/mcp/* 调试路由; server 本体走 config.feature_mcp; agent_engine — v0.8.10 P0-b B2 引擎基座控制面 + 出站网关, D5=a 默认关)。crm 键已随 migration 116 删除; 四域删除 (2026-11-19) 退役 codegarden/codegarden_phase2b/sync/skill_registry/trigger_gate/user_skills 6 键; dsh 键随 v0.8.10 P0-a (2026-11-24) 退役 (10→9), P0-b B2 加 agent_engine (9→10)。
 
 ## 模块地图
@@ -42,7 +42,7 @@ Data: SQLite HOT/WARM/COLD (ATTACH, Fernet) · llm-wiki-2.0/ md 真源 (FTS5 tri
 | — ai_hub | `backend/services/ai_hub/` (12 文件 3717 行) | LLM 单出口: gateway/_try_order + service/_resolve_provider + scenarios (deep/light/image); 密钥 env-only | 已完成 |
 | — execution | `backend/services/{execution_plan,execution_runner,pi}/` | pi 执行 agent 桥 + 计划生成 + 执行器 (工作区根 `workspace/`) | 已完成 |
 | 采集器 | `backend/collectors/` | 19 collector, SSRF 防护走 url_safety | 已完成 |
-| 调度器 | `backend/scheduler/` | 53 job 集中注册 + `_is_job_enabled()` gate 门控 | 已完成 |
+| 调度器 | `backend/scheduler/` | 54 job 集中注册 + `_is_job_enabled()` gate 门控 | 已完成 |
 | 存储层 | `backend/repository/` | 46 *_repo.py + migrations 135 个 .sql (编号至 138, 缺号 066-069) | 已完成 |
 | 前端 | `frontend/src/` | 338 ts/tsx (不含测试), 17 组件域, I18nContext; 无数据层库 (fetch+interval) | 已完成 |
 | wiki | `llm-wiki-2.0/` | md+YAML 真源, 路径只走 `backend/wiki_fs/paths.py` 单一源 | 已完成 |

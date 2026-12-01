@@ -38,12 +38,14 @@ def _patch_candidates(monkeypatch, items: list[dict]) -> None:
     monkeypatch.setattr(
         maintenance, "_recent_confirmed_intel", lambda *_a, **_k: list(items)
     )
-    monkeypatch.setattr(maintenance, "_rank_by_interest", lambda its: list(its))
+    monkeypatch.setattr(maintenance, "_rank_by_interest", lambda its, **_kw: list(its))
 
 
 def test_rank_by_interest_applies_domain_boost_and_caps_top(monkeypatch) -> None:
+    """v0.9.0 V1-2: 消费**情报轴** boost (经桥映射), 而非 practice 轴恒 1.0 空转。"""
+
     class _Engine:
-        def get_boost_map(self) -> dict[str, float]:
+        def get_intel_domain_boost_map(self, **_kw) -> dict[str, float]:
             return {"vulnerability": 1.3, "compliance": 0.5}
 
     monkeypatch.setattr(
@@ -150,6 +152,7 @@ def test_run_advice_tick_empty_list_is_dedup_skip_not_failure(temp_db, monkeypat
 
     assert result == {
         "candidates": 4, "attempted": 4, "generated": 0, "fail_count": 0,
+        "pool": 4, "suppressed": 0,
     }
     assert SettingsRepository().get(_FAIL_KEY) == 0
 
@@ -179,3 +182,274 @@ async def test_advice_auto_tick_job_swallows_tick_crash(temp_db, monkeypatch) ->
     monkeypatch.setattr(maintenance, "_run_advice_tick", _crash)
 
     await maintenance.advice_auto_tick_job()  # 不抛
+
+
+# ── v0.9.0 V1: K3 学习回路真生效 (DEV-0461) ─────────────────────────────────
+
+_ENGINE_PATH = "backend.services.interest_engine_service.InterestEngineService"
+
+
+def test_intel_domain_boost_bridge_axes_are_consistent() -> None:
+    """桥表键轴契约 (V1-1): 键 = IntelDomain 除 other 外全部取值, 值 ⊆ PRACTICE_DOMAINS。
+
+    同时断言「两轴原生交集为空」—— 这正是 V1 修复的动机, 若将来有人统一键轴,
+    本断言会失败并强制重新审视桥是否还需要存在 (不留僵尸映射)。
+    """
+    from backend.domain.enums import IntelDomain
+    from backend.services.auto_classifier import PRACTICE_DOMAINS
+    from backend.services.interest_engine_service import INTEL_DOMAIN_BOOST_BRIDGE
+
+    assert set(INTEL_DOMAIN_BOOST_BRIDGE) == {d.value for d in IntelDomain} - {
+        IntelDomain.OTHER.value
+    }
+    practice = set(PRACTICE_DOMAINS)
+    for intel_domain, domains in INTEL_DOMAIN_BOOST_BRIDGE.items():
+        assert domains, f"{intel_domain} 桥映射为空"
+        assert set(domains) <= practice, f"{intel_domain} 引用了未知 practice 域"
+    assert not practice & {d.value for d in IntelDomain}
+
+
+def test_intel_domain_boost_map_means_practice_boost(temp_db, monkeypatch) -> None:
+    """聚合口径 = mean (V1-1 决策): max 会让负反馈永不生效, min 会单域误伤。"""
+    from backend.services.interest_engine_service import InterestEngineService
+
+    monkeypatch.setattr(
+        InterestEngineService,
+        "get_boost_map",
+        lambda self, **_kw: {
+            "vuln_research": 1.3,
+            "pentest": 0.7,          # → vulnerability mean = 1.0
+            "compliance": 1.0,
+            "data_security": 0.5,    # → compliance_regulatory mean = 0.75
+            "network_security": 1.0,
+            "appsec": 1.0,
+            "crypto_security": 1.0,
+            "ai_security": 1.0,
+            "threat_hunting": 1.0,
+            "incident_response": 1.0,
+        },
+    )
+
+    boost = InterestEngineService().get_intel_domain_boost_map()
+
+    assert boost["vulnerability"] == pytest.approx(1.0)
+    assert boost["compliance_regulatory"] == pytest.approx(0.75)
+    assert "other" not in boost
+
+
+def test_boost_ablation_changes_ranking(temp_db, monkeypatch) -> None:
+    """K3 退出判据「关掉 boost 确实导致排序变化」的可复现断言 (V1-6 自动化侧)。
+
+    构造偏好足以翻转名次的一对情报: boost 开 → 低置信热域胜出; boost 关
+    (乘子恒 1.0) → 高置信冷域胜出。修复前 boost 恒 1.0, 两条路径同序。
+    """
+    from backend.services.interest_engine_service import InterestEngineService
+
+    items = [
+        {"id": "hot-lowconf", "intel_domain": "vulnerability", "confidence": 0.30, "match_score": 0.0},
+        {"id": "cold-hiconf", "intel_domain": "compliance", "confidence": 0.50, "match_score": 0.0},
+    ]
+    monkeypatch.setattr(
+        InterestEngineService, "get_intel_domain_boost_map",
+        lambda self, **_kw: {"vulnerability": 2.0, "compliance": 0.5},
+    )
+    boosted = [it["id"] for it in maintenance._rank_by_interest(items)]
+    monkeypatch.setattr(
+        InterestEngineService, "get_intel_domain_boost_map",
+        lambda self, **_kw: {"vulnerability": 1.0, "compliance": 1.0},
+    )
+    ablated = [it["id"] for it in maintenance._rank_by_interest(items)]
+
+    assert boosted == ["hot-lowconf", "cold-hiconf"]
+    assert ablated == ["cold-hiconf", "hot-lowconf"]
+    assert boosted != ablated
+
+
+def test_rank_by_interest_reports_boost_stats(temp_db, monkeypatch) -> None:
+    """stats 三字段口径 (V1-2): applied=命中且乘子≠1, key_miss=未入桥, uniform=其余。"""
+
+    class _Engine:
+        def get_intel_domain_boost_map(self, **_kw):
+            return {"vulnerability": 1.2, "compliance": 1.0}
+
+    monkeypatch.setattr(_ENGINE_PATH, lambda: _Engine())
+    items = _items(6) + [
+        {"id": "x", "intel_domain": "other", "confidence": 0.5, "match_score": 0.0}
+    ]
+    stats: dict = {}
+
+    maintenance._rank_by_interest(items, stats=stats)
+
+    assert stats == {"boost_applied": 3, "boost_uniform": 4, "key_miss": 1}
+
+
+def test_run_advice_tick_skips_and_counts_active_suppressions(temp_db, monkeypatch) -> None:
+    """V1-3: 命中活跃阻断记录的情报既不生成也不计失败 (只从 LLM 配额里剔除)。"""
+    _patch_candidates(monkeypatch, _items(3))
+    monkeypatch.setattr(
+        advice_service, "active_suppression",
+        lambda ref, **_kw: ({"id": 1, "decision": "no_relevant_profile"} if ref == "i1" else None),
+    )
+    seen: list[str] = []
+    monkeypatch.setattr(
+        advice_service, "generate_for_intel",
+        lambda ref, **_kw: (seen.append(ref), [{"id": f"a-{ref}"}])[1],
+    )
+
+    result = maintenance._run_advice_tick()
+
+    assert seen == ["i0", "i2"]
+    assert result["suppressed"] == 1
+    assert result["attempted"] == 2
+    assert result["fail_count"] == 0
+
+
+def test_active_suppression_blocks_only_live_ai_negative(temp_db) -> None:
+    """V1-3 判定口径: 仅 decision=no_relevant_profile 且 reverted=0 构成阻断。"""
+    from backend.repository.advice_suppress_repo import AdviceSuppressRepository
+    from backend.services.advice_service import active_suppression
+
+    repo = AdviceSuppressRepository()
+    assert active_suppression("intel-none", repo=repo) is None
+
+    blocked = repo.record(
+        intel_ref="intel-ai", decision="no_relevant_profile", judged_by="ai",
+        candidate_profiles=["p1"], reason_summary="画像无关",
+    )
+    env_only = repo.record(intel_ref="intel-env", decision="no_profile", judged_by="literal_fallback")
+    other = repo.record(intel_ref="intel-other", decision="other", judged_by="ai")
+
+    hit = active_suppression("intel-ai", repo=repo)
+    assert hit is not None and hit["id"] == blocked
+    # no_profile 属环境态 (画像还没建), 不永久封禁; other 同理
+    assert active_suppression("intel-env", repo=repo) is None
+    assert active_suppression("intel-other", repo=repo) is None
+
+    assert repo.mark_reverted(blocked) == 1
+    assert active_suppression("intel-ai", repo=repo) is None
+    assert env_only and other
+
+
+def test_archive_downgrades_draft_without_reject_side_effects(temp_db) -> None:
+    """V1-4: archive 走状态机但不记 dislike、不计人工驳回。"""
+    item = intel_service.create_manual(
+        intel_domain="vulnerability", anchor_hotspot_id="h-arch",
+        payload={"title": "过期草案", "severity": "high"},
+    )
+    assert item["status"] == "draft"
+
+    archived = intel_service.archive(item["id"], "auto_expired: age>7d & conf<0.6")
+
+    assert archived["status"] == "archived"
+    assert archived["reject_reason"] == "auto_expired: age>7d & conf<0.6"
+    with pytest.raises(Exception):  # 非 draft 不可重复降级
+        intel_service.archive(item["id"], "again")
+
+
+def test_run_intel_backlog_sweep_confirms_and_expires(temp_db, monkeypatch) -> None:
+    """V1-4: 高分历史 draft → confirm; 过期低分 draft → archive; 其余留队。"""
+    now = datetime.now(timezone.utc).isoformat()
+    stale = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    calls: dict[str, list] = {"confirm": [], "archive": []}
+
+    monkeypatch.setattr(intel_service, "list_items", lambda **kw: {
+        "items": [
+            {"id": "d-high", "confidence": 0.8, "created_at": stale},
+            {"id": "d-stale-low", "confidence": 0.2, "created_at": stale},
+            {"id": "d-fresh-low", "confidence": 0.2, "created_at": now},
+        ],
+        "counts": {"draft": {"vulnerability": 3}, "confirmed": {"vulnerability": 1}},
+    })
+    monkeypatch.setattr(intel_service, "confirm", lambda i, **_kw: calls["confirm"].append(i))
+    monkeypatch.setattr(
+        intel_service, "archive",
+        lambda i, reason=None, **_kw: calls["archive"].append((i, reason)),
+    )
+
+    result = maintenance._run_intel_backlog_sweep()
+
+    assert calls["confirm"] == ["d-high"]
+    assert [c[0] for c in calls["archive"]] == ["d-stale-low"]
+    assert result["confirmed"] == 1
+    assert result["archived"] == 1
+    assert result["scanned"] == 3
+    assert result["truncated"] is False
+    # draft_before=3 / total=4 → 清理后剩 1 → 积压率 0.25
+    assert result["draft_before"] == 3
+    assert result["backlog_rate"] == pytest.approx(0.25)
+
+
+@pytest.mark.asyncio
+async def test_intel_backlog_sweep_job_swallows_crash(temp_db, monkeypatch) -> None:
+    def _crash():
+        raise RuntimeError("db locked")
+
+    monkeypatch.setattr(maintenance, "_run_intel_backlog_sweep", _crash)
+
+    await maintenance.intel_backlog_sweep_job()  # 不抛
+
+
+def test_run_intel_backlog_sweep_archives_queue_overflow_low_conf_first(temp_db, monkeypatch) -> None:
+    """V1-4 (c): 存活 draft 超上限 → 低分先出队, 同分最旧先出 (可复现消融/续跑)。
+
+    三条 draft 全部 age < 7d 且 conf < θ, 故 (a)(b) 零命中 —— 若没有 (c),
+    积压率永远收敛不到 < 30% (真库实测 161 条全为单日批量产出)。
+    """
+    now = datetime.now(timezone.utc)
+    monkeypatch.setenv("HOTSPOT_INTEL_DRAFT_QUEUE_CAP", "1")
+    monkeypatch.setattr(intel_service, "list_items", lambda **kw: {
+        "items": [
+            {"id": "d-mid", "confidence": 0.3, "created_at": now.isoformat()},
+            {"id": "d-low", "confidence": 0.1, "created_at": now.isoformat()},
+            {"id": "d-low-old", "confidence": 0.1,
+             "created_at": (now - timedelta(days=1)).isoformat()},
+        ],
+        "counts": {"draft": {"vulnerability": 3}},
+    })
+    calls: list = []
+    monkeypatch.setattr(
+        intel_service, "archive",
+        lambda i, reason=None, **_kw: calls.append((i, reason)),
+    )
+    monkeypatch.setattr(intel_service, "confirm", lambda i, **_kw: None)
+
+    result = maintenance._run_intel_backlog_sweep()
+
+    assert [c[0] for c in calls] == ["d-low-old", "d-low"]  # 同分按最旧先出
+    assert all("queue_overflow" in c[1] for c in calls)
+    assert result["archived_overflow"] == 2
+    assert result["queue_cap"] == 1
+    assert result["confirmed"] == 0 and result["archived"] == 0
+    assert result["draft_remaining"] == 1
+    assert result["backlog_rate"] == pytest.approx(0.3333, abs=1e-4)  # 1/3, 四位舍入
+
+
+def test_run_intel_backlog_sweep_queue_cap_zero_disables_overflow_step(temp_db, monkeypatch) -> None:
+    """owner 回退口: ``HOTSPOT_INTEL_DRAFT_QUEUE_CAP=0`` 关闭有界队列, 不清溢出。"""
+    now = datetime.now(timezone.utc).isoformat()
+    monkeypatch.setenv("HOTSPOT_INTEL_DRAFT_QUEUE_CAP", "0")
+    monkeypatch.setattr(intel_service, "list_items", lambda **kw: {
+        "items": [{"id": f"d{n}", "confidence": 0.1, "created_at": now} for n in range(5)],
+        "counts": {"draft": {"vulnerability": 5}},
+    })
+    monkeypatch.setattr(intel_service, "archive", lambda *a, **k: None)
+
+    result = maintenance._run_intel_backlog_sweep()
+
+    assert result["queue_cap"] == 0
+    assert result["archived_overflow"] == 0
+    assert result["draft_remaining"] == 5
+
+
+@pytest.mark.asyncio
+async def test_intel_extraction_job_backpressure_skips_feeding(temp_db, monkeypatch) -> None:
+    """V1-4 创建侧背压: draft 队列已满 → 本轮不投料, 让清理侧先收敛。"""
+    monkeypatch.setenv("HOTSPOT_INTEL_DRAFT_QUEUE_CAP", "50")
+    monkeypatch.setattr(maintenance, "_intel_draft_count", lambda: 51)
+
+    def _never(*_a, **_k):  # pragma: no cover - 背压开启时不得触达
+        raise AssertionError("背压早退后不得再取候选/建草案")
+
+    monkeypatch.setattr(intel_service, "list_hotspot_candidates", _never)
+
+    await maintenance.intel_extraction_job()  # 不抛 = 早退生效

@@ -284,3 +284,83 @@ class TestDecisionActions:
         assert advice_service.list_suppressions(_today(), include_reverted=False)["items"] == []
         with pytest.raises(InvalidParamException):
             advice_service.list_suppressions("2026-13-99")
+
+
+# ---------------------------------------------------------------------------
+# v0.9.0 V1-3 — 生成路径回读阻断记录 (DEV-0461)
+# ---------------------------------------------------------------------------
+class TestSuppressionReadback:
+    def test_active_suppression_blocks_only_covered_live_records(self, temp_db) -> None:
+        """判定口三条件: decision / reverted / 画像集覆盖。"""
+        repo = AdviceSuppressRepository()
+        _make_profile(tech=["nginx"])  # 建一个真实 active 画像作为「当前画像集」锚点
+        from backend.repository.org_profile_repo import OrgProfileRepository
+
+        active_ids = [str(r["id"]) for r in OrgProfileRepository().list_profiles(status="active")]
+        assert active_ids
+
+        # 1) reverted=1 → 不阻断
+        sid = repo.record(
+            intel_ref="INT-R1", decision="no_relevant_profile", judged_by="ai",
+            candidate_profiles=active_ids,
+        )
+        assert advice_service.active_suppression("INT-R1") is not None
+        repo.mark_reverted(sid)
+        assert advice_service.active_suppression("INT-R1") is None
+
+        # 2) no_profile 属环境态 → 不永久封禁
+        repo.record(intel_ref="INT-R2", decision="no_profile", judged_by="literal_fallback")
+        assert advice_service.active_suppression("INT-R2") is None
+
+        # 3) 记录只覆盖部分当前画像 → 判定后新增了画像, 记录过期
+        sid3 = repo.record(
+            intel_ref="INT-R3", decision="no_relevant_profile", judged_by="ai",
+            candidate_profiles=active_ids,
+        )
+        assert advice_service.active_suppression("INT-R3") is not None
+        _make_profile(tech=["windows server"])  # 新增画像未被旧判定覆盖
+        assert advice_service.active_suppression("INT-R3") is None
+        # 回转旧记录后同样不再阻断 (两条路径都指向「可以再生成」)
+        repo.mark_reverted(sid3)
+        assert advice_service.active_suppression("INT-R3") is None
+
+    def test_generate_for_intel_returns_empty_when_suppressed(self, temp_db) -> None:
+        """命中活跃阻断 → 返回 [] 且**完全不触达 LLM** (配额真实省下)。"""
+        intel = _make_intel()
+        _make_profile(tech=["linux"])
+        from backend.repository.org_profile_repo import OrgProfileRepository
+
+        active_ids = [str(r["id"]) for r in OrgProfileRepository().list_profiles(status="active")]
+        AdviceSuppressRepository().record(
+            intel_ref=intel["id"], decision="no_relevant_profile", judged_by="ai",
+            candidate_profiles=active_ids,
+        )
+        ai = _FakeAI()
+
+        created = advice_service.generate_for_intel(
+            intel["id"], ai_caller=ai, relevance_caller=lambda p, i: True
+        )
+
+        assert created == []
+        assert ai.calls == 0
+
+    def test_generate_for_intel_regenerates_after_new_profile(self, temp_db) -> None:
+        """V1-3 关键回归: 旧阻断不得让「新画像」永久沉默。"""
+        intel = _make_intel()
+        p1 = _make_profile(tech=["nginx"])
+        AdviceSuppressRepository().record(
+            intel_ref=intel["id"], decision="no_relevant_profile", judged_by="ai",
+            candidate_profiles=[p1["id"]],
+        )
+        ai = _FakeAI()
+        assert advice_service.generate_for_intel(
+            intel["id"], ai_caller=ai, relevance_caller=lambda p, i: True
+        ) == []
+        assert ai.calls == 0  # 旧判定覆盖当时全部画像 → 挡在 LLM 之前
+
+        _make_profile(tech=["sap"])  # 判定后新增画像, 旧结论无发言权
+        created = advice_service.generate_for_intel(
+            intel["id"], ai_caller=ai, relevance_caller=lambda p, i: True
+        )
+        assert len(created) == 6  # 2 active 画像 × 3 类建议, 关键是从 0 恢复产出
+        assert ai.calls == 2

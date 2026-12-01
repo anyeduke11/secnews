@@ -23,6 +23,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, ClassVar
 
+from backend.domain.enums import IntelDomain
 from backend.logging_config import logger
 from backend.repository.hotspot_repo import (
     INTEREST_UNATTRIBUTED_DOMAIN,
@@ -77,6 +78,29 @@ DRIFT_TOP_N = 3              # R2 漂移检测: 行为分 top N
 DRIFT_OVERLAP_MIN = 2        # R2 漂移检测: 与勾选重合下限 (低于即提示)
 
 _INTEREST_KEY = "interest.practice_domains"
+
+# ── v0.9.0 V1-1: IntelDomain → PRACTICE_DOMAINS 唯一跨轴桥 ─────────────────
+# 事实前提: 兴趣引擎的 boost 表建在 **practice_domain 轴** (10 值, 来自
+# auto_classifier.PRACTICE_DOMAINS — 用户勾选/行为信号归因轴); 而 advice 排序
+# 节点 (scheduler/jobs/maintenance.py::_rank_by_interest) 拿 **intel_domain 轴**
+# (5 值, domain/enums.IntelDomain — 情报归域轴) 去查该表。两轴交集为空集 ⇒
+# 查表恒 miss ⇒ 乘子恒 1.0, 兴趣回路在 advice 段空转 (PRD §3.6 #1)。
+# owner 裁决 (DEV-0460): **不改全局键轴** —— feed / digest / pick 三处
+# practice_domain 消费点工作正常, 保持不动; 只在 advice 消费点新增本桥。
+# 映射口径 (一对多, 聚合见 get_intel_domain_boost_map):
+#   compliance_regulatory → 合规管理 + 数据安全 (数安法/关基/等保 的落地面)
+#   security_tech        → 防御运营 / 应用 / 密码 / AI / 数据安全 (泛技术面)
+#   vulnerability        → 漏洞挖掘 + 渗透攻防
+#   threat_intel         → 威胁狩猎 + 应急响应
+#   other                → **不映射** (归域质量不足, 不施加偏好, 保持原序)
+INTEL_DOMAIN_BOOST_BRIDGE: dict[str, tuple[str, ...]] = {
+    IntelDomain.COMPLIANCE_REGULATORY.value: ("compliance", "data_security"),
+    IntelDomain.SECURITY_TECH.value: (
+        "network_security", "appsec", "crypto_security", "ai_security", "data_security",
+    ),
+    IntelDomain.VULNERABILITY.value: ("vuln_research", "pentest"),
+    IntelDomain.THREAT_INTEL.value: ("threat_hunting", "incident_response"),
+}
 
 # ── T3 重校判定常数 (DEV_PLAN 两周判据; evaluate_recalibration_rules 消费) ──
 _CAL_FAV_DEEP_RATIO = 9.0 / 14.0   # 校准锚: favorite:deep_read 信号条数比 (2026-09-12 存量)
@@ -356,6 +380,26 @@ class InterestEngineService:
             )
             for d, v in agg.items()
         }
+
+    def get_intel_domain_boost_map(self, *, force: bool = False) -> dict[str, float]:
+        """IntelDomain 轴的 boost 表 {intel_domain: m} — advice 排序节点消费 (V1-1)。
+
+        把 practice 轴乘子经 INTEL_DOMAIN_BOOST_BRIDGE **取均值**聚合到情报轴,
+        使 ``_rank_by_interest`` 的查表键与 ``intel_items.intel_domain`` 对齐
+        (修 v0.9.0 前「两轴交集空集 → boost 恒 1.0」的空转)。
+
+        聚合口径 = mean, 理由: max 会让任一映射实践域的正反馈盖过其余域的
+        负反馈 (负反馈永不生效); min 会因单域误映射而误伤整域。mean 兼顾双向,
+        且乘子有界 [MULT_MIN, MULT_MAX], 不会因映射域数多而稀释到 0。
+        ``other`` 不入表 (调用方按「未命中 = 1.0 原序」处理)。
+        """
+        practice = self.get_boost_map(force=force)
+        out: dict[str, float] = {}
+        for intel_domain, domains in INTEL_DOMAIN_BOOST_BRIDGE.items():
+            vals = [practice[d] for d in domains if d in practice]
+            if vals:
+                out[intel_domain] = round(sum(vals) / len(vals), 4)
+        return out
 
     def reset(self) -> int:
         """清行为信号 + 行为分归零 (显式勾选保留在 settings.kv)。返回删除行数。"""

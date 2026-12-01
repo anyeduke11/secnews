@@ -9,6 +9,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 import backend.scheduler.jobs as _jobs_pkg
 from backend.logging_config import logger
@@ -83,6 +84,18 @@ async def intel_domain_backfill_job() -> None:
 _INTEL_AUTO_CONFIRM_DEFAULT = 0.6
 
 
+def _intel_draft_count() -> int:
+    """当前 draft 条数 (只读, 供创建侧背压判定; 取数失败返回 0 = 不拦投料)。"""
+    try:
+        from backend.services import intel_service
+
+        counts = (intel_service.list_items(status="draft", limit=1) or {}).get("counts") or {}
+        return sum((counts.get("draft") or {}).values())
+    except Exception as exc:  # 统计口径失败不该让提取停摆 (fail-open)
+        _logger.warning("intel_draft_count 取数失败, 跳过背压判定: %s", exc)
+        return 0
+
+
 def _intel_auto_confirm_conf() -> float:
     """AI 自动确认情报的 confidence 门槛 (env 覆盖, 默认 0.6)。
 
@@ -112,6 +125,17 @@ async def intel_extraction_job() -> None:
         from backend.services import intel_service
 
         auto_conf = _intel_auto_confirm_conf()
+        # V1-4 创建侧背压: draft 队列已达上限就先清后建, 避免「清完又涨」的空转
+        cap = _intel_draft_queue_cap()
+        if cap > 0:
+            backlog = await asyncio.to_thread(_intel_draft_count)
+            if backlog > cap:
+                _logger.warning(
+                    "intel_extraction: draft 队列已满 (%s > 上限 %s), 本轮跳过投料; "
+                    "请先跑 intel_backlog_sweep 或人工评审",
+                    backlog, cap,
+                )
+                return
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
         candidates = await asyncio.to_thread(
             intel_service.list_hotspot_candidates, since_iso=cutoff, limit=10
@@ -150,6 +174,154 @@ async def intel_extraction_job() -> None:
         _logger.error(f"intel_extraction crashed: {e}")
 
 
+# ── intel_backlog_sweep (v0.9.0 V1-4, 每 6h) ───────────────────────────────
+_INTEL_BACKLOG_AGE_DAYS_DEFAULT = 7   # draft 过期降级阈值 (天)
+_INTEL_BACKLOG_PAGE_LIMIT = 200       # list_items 单页硬上限
+_INTEL_BACKLOG_MAX_PAGES = 3          # 单轮最多扫 600 条 draft (超出下轮续, 显式披露)
+_INTEL_DRAFT_QUEUE_CAP_DEFAULT = 50   # 有界人工评审队列容量 (draft 上限)
+
+
+def _intel_draft_queue_cap() -> int:
+    """draft 队列上限 (env ``HOTSPOT_INTEL_DRAFT_QUEUE_CAP``, 默认 50; ≤0 = 关闭该步)。
+
+    为什么需要队列上限而不是只靠「年龄过期」: draft 是 hotspots 的 AI 投影,
+    单人评审带宽有限 —— 无界队列 = 没人看的堆积 (PRD §3.6 静默失败的一种)。
+    超限部分按置信度从低到高出队 (archived), 源资讯仍在 ``/`` 资讯流可复查,
+    不构成数据丢失。owner 可用 env 调整或置 0 关闭。
+    """
+    raw = os.environ.get("HOTSPOT_INTEL_DRAFT_QUEUE_CAP")
+    try:
+        return int(raw) if raw is not None else _INTEL_DRAFT_QUEUE_CAP_DEFAULT
+    except (TypeError, ValueError):
+        return _INTEL_DRAFT_QUEUE_CAP_DEFAULT
+
+
+def _intel_backlog_age_days() -> int:
+    """draft 过期降级天数 (env ``HOTSPOT_INTEL_BACKLOG_AGE_DAYS`` 覆盖, 默认 7)。"""
+    raw = os.environ.get("HOTSPOT_INTEL_BACKLOG_AGE_DAYS")
+    try:
+        return max(1, int(raw)) if raw is not None else _INTEL_BACKLOG_AGE_DAYS_DEFAULT
+    except (TypeError, ValueError):
+        return _INTEL_BACKLOG_AGE_DAYS_DEFAULT
+
+
+def _run_intel_backlog_sweep() -> dict:
+    """draft 积压清理 (V1-4) —— 三个动作, 都走既有状态机, 不新增枚举值。
+
+    (a) ``confidence ≥ θ`` 的**历史** draft → ``confirm``: 补齐
+        ``intel_extraction_job`` 只在「建草案时」判一次自动确认的缺口 ——
+        θ 之前调低过、或建草案时 LLM 降级导致低分的历史草案, 此前永不推进。
+    (b) ``created_at`` 早于 N 天且 ``confidence < θ`` 的 draft → ``archive``:
+        出队但**不**记 dislike、**不**计入人工驳回 (``intel_service.archive``
+        docstring 说明三点差异)。选 archived 而非 rejected 是刻意决策:
+        后者会污染 K4/K1 的人工干预与负反馈口径, owner 可在 UI 复原视角查看。
+
+    先只读收集候选再执行变更 (避免「边翻页边改状态」导致 OFFSET 漂移漏扫)。
+
+    (c) 存活 draft 仍超过队列上限 ``HOTSPOT_INTEL_DRAFT_QUEUE_CAP`` (默认 50)
+        → 按 confidence 升序 (同分最旧先出) 归档溢出部分, reason
+        ``queue_overflow``。仅靠 (b) 的年龄过期无法收敛: 实测 161 条 draft 全部
+        产自 2026-12-01 单日批量 (age<7d 零命中), 而提取侧每小时仍在继续投料 ——
+        无界队列 = 没人看的堆积, 正是 K3「学习回路不闭合」的形态。
+    """
+    from backend.services import intel_service
+
+    auto_conf = _intel_auto_confirm_conf()
+    age_days = _intel_backlog_age_days()
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=age_days)).isoformat()
+
+    drafts: list[dict] = []
+    counts: dict[str, dict[str, int]] = {}
+    truncated = True
+    for page in range(_INTEL_BACKLOG_MAX_PAGES):
+        data = intel_service.list_items(
+            status="draft",
+            limit=_INTEL_BACKLOG_PAGE_LIMIT,
+            offset=page * _INTEL_BACKLOG_PAGE_LIMIT,
+        )
+        counts = data.get("counts") or counts
+        batch = data["items"]
+        drafts.extend(batch)
+        if len(batch) < _INTEL_BACKLOG_PAGE_LIMIT:
+            truncated = False
+            break
+
+    confirmed = archived = failed = 0
+    survivors: list[tuple[float, str, str]] = []
+    for it in drafts:
+        intel_id = it.get("id")
+        if not intel_id:
+            continue
+        try:
+            conf = float(it.get("confidence") or 0.0)
+        except (TypeError, ValueError):
+            conf = 0.0
+        try:
+            if conf >= auto_conf:
+                intel_service.confirm(intel_id)
+                confirmed += 1
+                continue
+            created = str(it.get("created_at") or "")
+            if created and created < cutoff:
+                intel_service.archive(
+                    intel_id, f"auto_expired: age>{age_days}d & conf<{auto_conf}"
+                )
+                archived += 1
+                continue
+            survivors.append((conf, created, str(intel_id)))
+        except Exception as e:  # 单条失败不中断整批 (fail-soft, 下轮再试)
+            failed += 1
+            _logger.warning("intel_backlog_sweep: %s 处理失败: %s", intel_id, e)
+
+    # (c) 有界队列: 低分优先出队, 同分按「最旧先出」保证消融/续跑可复现
+    queue_cap = _intel_draft_queue_cap()
+    archived_overflow = 0
+    if queue_cap > 0 and len(survivors) > queue_cap:
+        for _conf, _created, intel_id in sorted(survivors)[: len(survivors) - queue_cap]:
+            try:
+                intel_service.archive(
+                    intel_id, f"queue_overflow: draft>{queue_cap} & conf<{auto_conf}"
+                )
+                archived_overflow += 1
+            except Exception as e:
+                failed += 1
+                _logger.warning("intel_backlog_sweep: %s 溢出归档失败: %s", intel_id, e)
+
+    total = sum(sum(v.values()) for v in counts.values())
+    draft_total = sum((counts.get("draft") or {}).values())
+    remaining = max(0, draft_total - confirmed - archived - archived_overflow)
+    return {
+        "scanned": len(drafts), "confirmed": confirmed, "archived": archived,
+        "archived_overflow": archived_overflow, "queue_cap": queue_cap,
+        "failed": failed, "draft_before": draft_total, "draft_remaining": remaining,
+        "total_intel": total,
+        "backlog_rate": round(remaining / total, 4) if total else 0.0,
+        "threshold": auto_conf, "age_days": age_days, "truncated": truncated,
+    }
+
+
+async def intel_backlog_sweep_job() -> None:
+    """每 6h: intel_items draft 积压清理 (v0.9.0 V1-4, K3 退出判据消费端)。
+
+    退出判据「``intel_items`` status='draft' 积压率 < 30%」由本 job 的
+    ``backlog_rate`` 直接可查; ``truncated`` 为真表示单轮未扫完 (draft > 600),
+    必须显式披露而非静默截断 (Rule 12)。
+    """
+    try:
+        result = await asyncio.to_thread(_run_intel_backlog_sweep)
+        _logger.info(
+            "intel_backlog_sweep: scanned=%s confirmed=%s archived=%s overflow=%s "
+            "(队列上限 %s) failed=%s draft %s→%s (积压率 %s, θ=%s, 过期 %s 天)%s",
+            result["scanned"], result["confirmed"], result["archived"],
+            result["archived_overflow"], result["queue_cap"],
+            result["failed"], result["draft_before"], result["draft_remaining"],
+            result["backlog_rate"], result["threshold"], result["age_days"],
+            " [TRUNCATED 单轮未扫完]" if result["truncated"] else "",
+        )
+    except Exception as e:
+        _logger.error(f"intel_backlog_sweep crashed: {e}")
+
+
 # ── advice_auto_tick (B2 / spec §3, 每 30min) ──────────────────────────────
 # 推手链路「情报→建议」自动段。core 域无条件跑 (同 DEV-0439/0440 workflow 先例)。
 _ADVICE_TICK_WINDOW_HOURS = 24   # 只看近 N 小时有活动 (含确认) 的已确认情报
@@ -176,32 +348,68 @@ def _recent_confirmed_intel(hours: int, limit: int = 200) -> list[dict]:
     return picked
 
 
-def _rank_by_interest(items: list[dict]) -> list[dict]:
-    """interest_engine 加权排序 (域 boost × 情报基础相关度), 取 top≤10。
+def _rank_by_interest(
+    items: list[dict], *, stats: dict[str, Any] | None = None
+) -> list[dict]:
+    """interest_engine 加权排序 (情报域 boost × 情报基础相关度), 取 top≤10。
 
-    兴趣引擎不可用 / 无 boost 时按上游「最近优先」原序截断 (不阻断本轮)。
+    v0.9.0 V1-2: 查表键轴改为 **intel_domain** —— 经
+    ``get_intel_domain_boost_map()`` (InterestDomain→PracticeDomain 唯一桥) 取乘子。
+    修复前直接拿 intel_domain 查 practice 轴表, 两轴交集为空 ⇒ 命中恒 0、
+    乘子恒 1.0、排序恒等原序 (PRD §3.6 #1 / K3 空转)。
+
+    ``stats`` (调用方传入的可变字典) 回填观测字段, 供 tick 日志/退出判据消费:
+      boost_applied  命中桥表且乘子 ≠ 1.0 的条数 (K3「真生效」计数 —— 修复前恒 0)
+      boost_uniform  乘子按 1.0 计数的条数 (未入桥的 other / 脏值 / 乘子恰为 1.0)
+      key_miss       intel_domain 不在桥表内的条数 (other 之外的值须显式暴露)
+    兴趣引擎不可用 / 无 boost 时按上游「最近优先」原序截断 (不阻断本轮, R2 可见降级)。
     """
     if not items:
         return []
     try:
         from backend.services.interest_engine_service import InterestEngineService
 
-        boost_map = InterestEngineService().get_boost_map() or {}
+        boost_map = InterestEngineService().get_intel_domain_boost_map() or {}
     except Exception as e:  # 兴趣引擎不可用 → 降级原序
         _logger.warning("advice_auto_tick: 兴趣加权不可用 (%s), 按默认序处理", e)
+        if stats is not None:
+            stats.update({"boost_applied": 0, "boost_uniform": len(items), "key_miss": 0})
         return items[:_ADVICE_TICK_TOP]
     if not boost_map:
+        if stats is not None:
+            stats.update({"boost_applied": 0, "boost_uniform": len(items), "key_miss": 0})
         return items[:_ADVICE_TICK_TOP]
 
-    def _weight(it: dict) -> float:
+    applied = miss = 0
+    scored: list[tuple[float, dict]] = []
+    for it in items:
+        key = it.get("intel_domain") or ""
         base = max(
             float(it.get("confidence") or 0.0),
             float(it.get("match_score") or 0.0),
         )
-        boost = float(boost_map.get(it.get("intel_domain") or "", 1.0))
-        return base * boost
+        if key not in boost_map:  # other / 脏值 → 不施加偏好 (乘子按 1.0 计入)
+            miss += 1
+            scored.append((base, it))
+            continue
+        boost = float(boost_map[key])
+        scored.append((base * boost, it))
+        if boost != 1.0:
+            applied += 1
 
-    return sorted(items, key=_weight, reverse=True)[:_ADVICE_TICK_TOP]
+    if miss:
+        _logger.warning(
+            "advice_auto_tick: %s/%s 条情报 intel_domain 未入 boost 桥 (乘子按 1.0), "
+            "请核对 IntelDomain 取值与 INTEL_DOMAIN_BOOST_BRIDGE 是否漂移",
+            miss, len(items),
+        )
+    if stats is not None:
+        stats.update(
+            {"boost_applied": applied, "boost_uniform": len(items) - applied,
+             "key_miss": miss}
+        )
+    # sorted 稳定: 同权重保持上游「最近优先」原序 —— 消融对照的可复现前提
+    return [it for _w, it in sorted(scored, key=lambda p: -p[0])][:_ADVICE_TICK_TOP]
 
 
 def _run_advice_tick() -> dict:
@@ -236,11 +444,18 @@ def _run_advice_tick() -> dict:
         )
         return {"skipped": "circuit_open", "generated": 0, "fail_count": fail_count}
 
-    ranked = _rank_by_interest(_recent_confirmed_intel(_ADVICE_TICK_WINDOW_HOURS))
-    generated = attempted = 0
+    boost_stats: dict[str, Any] = {}
+    pool = _recent_confirmed_intel(_ADVICE_TICK_WINDOW_HOURS)
+    ranked = _rank_by_interest(pool, stats=boost_stats)
+    generated = attempted = suppressed = 0
     for item in ranked:
         intel_ref = item.get("id")
         if not intel_ref:
+            continue
+        # V1-3: 活跃阻断记录回读 —— 与 advice_service 同一判定函数 (单一真相源),
+        # 此处仅用于「跳过 + 计数」; 回转 (reverted=1) 后自动恢复生成。
+        if advice_service.active_suppression(intel_ref) is not None:
+            suppressed += 1
             continue
         attempted += 1
         # AI 语义相关性选画像 (一次 LLM 覆盖全部 active 画像); 不可用则交回确定性匹配
@@ -279,6 +494,8 @@ def _run_advice_tick() -> dict:
     return {
         "candidates": len(ranked), "attempted": attempted,
         "generated": generated, "fail_count": fail_count,
+        "pool": len(pool), "suppressed": suppressed,
+        **boost_stats,
     }
 
 
@@ -288,14 +505,21 @@ async def advice_auto_tick_job() -> None:
     interest_engine 加权取 top≤10, 去重由 ``advice_service.generate_for_intel``
     内部 find_active_anchor 保证 (同 intel+profile+type 不重复产), 连续 3 次失败
     本 tick 熔断并 error log (计数存 settings KV, 成功清零)。无候选即静默成功。
+
+    v0.9.0 V1: 日志带 ``boost_applied`` (情报轴 boost 真生效条数) 与
+    ``suppressed`` (命中活跃阻断记录跳过条数) —— K3 学习回路的可观测出口,
+    判据「boost_applied > 0」由此直接可查 (PRD §4 V1 退出条件)。
     """
     try:
         result = await asyncio.to_thread(_run_advice_tick)
         if result.get("skipped") == "circuit_open":
             return
         _logger.info(
-            "advice_auto_tick done: candidates=%s attempted=%s generated=%s",
-            result.get("candidates"), result.get("attempted"), result.get("generated"),
+            "advice_auto_tick done: pool=%s candidates=%s boost_applied=%s "
+            "key_miss=%s suppressed=%s attempted=%s generated=%s",
+            result.get("pool"), result.get("candidates"), result.get("boost_applied"),
+            result.get("key_miss"), result.get("suppressed"),
+            result.get("attempted"), result.get("generated"),
         )
     except Exception as e:
         _logger.error("advice_auto_tick job failed: %s", e)

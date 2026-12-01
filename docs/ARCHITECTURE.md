@@ -4,7 +4,7 @@
 > **版本演进**见 [`docs/CHANGELOG.md`](CHANGELOG.md) 与 `git log`；历史 spec / 一次性审计见 `docs/archived/`。
 > 本文档描述 **当前代码** 的真实架构，供新开发者快速理解系统。
 > **定位**：现状导览（≤ 200 行）；下方「模块地图」指向 `docs/code-wiki/`（**注意：该目录为 v0.7.4 基线快照，非现行架构**）。
-> 数字口径：迁移 142 文件（编号至 145，缺号 066-069；144 = nav_events，145 = advice_suppressions）/ routers 94 / jobs 53 / collectors 19 / services 151 / core_routers 73 / MCP 21 / pytest 4,928+5skip / vitest 见 `docs/CHANGELOG.md`（2026-12-01 v0.8.12 B4 收口实测; v0.8.10 收口 4,827+5skip / vitest 701；P0-a dsh 退役 −3 routers / −2 MCP; P0-b B2 引擎基座 +2 routers / +1 gate; P1 +1 job / +1 service / +1 迁移; P2 +1 job / +1 router / +1 service / +1 迁移; P3 +1 router / +1 service / +1 core_router / +1 迁移; P4 +2 router / +2 service / +2 core_router / +1 迁移; P5 workflow SLA/日报 +1 job / +1 迁移; v0.8.12 B4.1 工作台 KPI +1 router / +1 service / +1 core_router）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖（**注**：门禁只核对上述五类槽位，本行叙述与「模块地图」图内数字须人工同步，见 DEV-0458）。
+> 数字口径：迁移 142 文件（编号至 145，缺号 066-069；144 = nav_events，145 = advice_suppressions）/ routers 94 / jobs 54 / collectors 19 / services 151 / core_routers 73 / MCP 21 / pytest 4,945+5skip / vitest 见 `docs/CHANGELOG.md`（2026-12-02 v0.9.0 V1 收口全量实测 4,945 passed / 5 skipped / 0 failed（829.58s；5 skip 逐项原因见 `DEV_LOG.md` DEV-0461）; 上一基线 2026-12-01 v0.8.12 B4 收口实测; v0.9.0 V1（DEV-0461）+1 job `intel_backlog_sweep`，零 migration / 零 router / 零 service 新增； v0.8.10 收口 4,827+5skip / vitest 701；P0-a dsh 退役 −3 routers / −2 MCP; P0-b B2 引擎基座 +2 routers / +1 gate; P1 +1 job / +1 service / +1 迁移; P2 +1 job / +1 router / +1 service / +1 迁移; P3 +1 router / +1 service / +1 core_router / +1 迁移; P4 +2 router / +2 service / +2 core_router / +1 迁移; P5 workflow SLA/日报 +1 job / +1 迁移; v0.8.12 B4.1 工作台 KPI +1 router / +1 service / +1 core_router）。routers/jobs/collectors/services/core_routers 受 `scripts/generate_meta.py --check` 门禁管辖（**注**：门禁只核对上述五类槽位，本行叙述与「模块地图」图内数字须人工同步，见 DEV-0458）。
 
 ---
 
@@ -32,7 +32,7 @@
 ┌───────────────▼──────────────────────────────────────────────┐
 │  FastAPI 单进程 (uvicorn, :8000) — 94 router / 151 services   │
 │  ┌──────────────┐  ┌──────────────┐  ┌───────────────────┐   │
-│  │ collectors/  │→│ quality/     │→│ scheduler/ 53 jobs │   │
+│  │ collectors/  │→│ quality/     │→│ scheduler/ 54 jobs │   │
 │  │ 19 BaseColl.  │  │ 14 gates     │  │ APScheduler         │   │
 │  └──────┬───────┘  └──────┬───────┘  └─────────┬─────────┘   │
 │         │                │                    │             │

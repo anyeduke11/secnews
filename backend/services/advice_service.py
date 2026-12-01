@@ -14,8 +14,10 @@
   8. v0.8.12 B2 FR-P0-08: ``dismiss_for_intel`` — 情报驳回联动, 引用它的非 dismissed
      建议全部转 dismissed (留痕 ``intel_rejected``, 闭合 E-10);
   9. v0.8.12 B2 FR-P1-01: ``adopt`` — 「采纳并立项」= 先 confirm 后 escalate,
-     escalate 失败保留 confirmed + 可重试标记 (AC-09); ``revert_suppression`` —
-     阻断记录「我不同意」回转 (置位不删行)。
+     escalate 失败保留 confirmed + 可重试标记 (AC-09); ``revert_suppression`` — 阻断记录「我不同意」回转 (置位不删行)。
+  10. v0.9.0 V1-3: 生成前**回读** ``advice_suppressions`` — 存在未回转的
+     ``no_relevant_profile`` 记录即跳过生成 (``active_suppression`` 为唯一判定口,
+     回转后自动恢复); ``no_profile`` 属环境态, 不永久封禁。
 """
 from __future__ import annotations
 
@@ -263,6 +265,71 @@ def _record_suppression(
         logger.warning("阻断记录写入失败 intel={}: {}", intel_ref, exc)
 
 
+def _active_profile_ids(
+    profile_repo: OrgProfileRepository | None,
+) -> set[str] | None:
+    """当前 active 画像 id 集; 读取失败返回 None (按「不过期」处理, fail-open)。"""
+    try:
+        return {
+            str(row["id"])
+            for row in (profile_repo or OrgProfileRepository()).list_profiles(status="active")
+        }
+    except Exception as exc:
+        logger.warning("active 画像集读取失败, 阻断记录按未过期处理: {}", exc)
+        return None
+
+
+def active_suppression(
+    intel_ref: str,
+    *,
+    repo: AdviceSuppressRepository | None = None,
+    profile_repo: OrgProfileRepository | None = None,
+) -> dict[str, Any] | None:
+    """回读该情报的**活跃阻断记录** (v0.9.0 V1-3, K3 学习回路闭合点)。
+
+    修复前 ``advice_suppressions`` 在生成路径上只 INSERT 不回读 (PRD §3.6 #2),
+    「判定无相关画像」这一学习信号对下一轮生成毫无影响。本函数是唯一的回读判定口:
+
+      - 仅 ``decision='no_relevant_profile'`` 构成阻断 —— 它是对「画像×情报」
+        相关性的**判定结论**; ``no_profile`` 属环境态 (尚未配置 active 画像),
+        配置补齐后必须能立即生成, 故不永久封禁;
+      - 仅 ``reverted=0`` 生效 —— ``revert_suppression`` (「我不同意」回转) 置位后
+        自动恢复生成, 回转链路由此获得真实语义;
+      - **画像集覆盖判定** (V1-3 追加): 记录只覆盖判定时那批 active 画像
+        (写入侧 ``len(blocked) == len(profiles)``, 见 L450), 若之后新增了画像,
+        旧结论对新画像无发言权 → 记录过期, 不阻断。没有这一条, 「先挡 13 条,
+        后配新画像」会让这些情报永久静默 —— 正是本版本要消灭的静默失败;
+      - 返回最近一条活跃阻断记录 (供 tick 计数 / API 呈现), 无则 None。
+    """
+    try:
+        rows = (repo or AdviceSuppressRepository()).list_by_intel(intel_ref)
+    except Exception as exc:  # 回读失败不得阻断生成 (fail-open, 与写侧对称)
+        logger.warning("阻断记录回读失败 intel={}: {}", intel_ref, exc)
+        return None
+    live = []
+    for row in rows:  # list_by_intel 已按 created_at DESC
+        rec = suppress_row_to_dict(row)
+        if not rec.get("reverted") and rec.get("decision") == "no_relevant_profile":
+            live.append(rec)
+    if not live:
+        return None
+    current: set[str] | None = None
+    for rec in live:
+        judged = {str(p) for p in rec.get("candidate_profiles") or []}
+        if not judged:  # 无画像锚点的历史/兜底记录 → 按原语义阻断
+            return rec
+        if current is None:
+            current = _active_profile_ids(profile_repo)
+        if current is None or current <= judged:
+            return rec
+        logger.info(
+            "advice: intel={} 阻断记录 id={} 已过期 (判定后画像集变化, 现 {} 个 / "
+            "记录覆盖 {} 个), 不阻断",
+            intel_ref, rec.get("id"), len(current), len(judged),
+        )
+    return None
+
+
 def generate_for_intel(
     intel_ref: str,
     *,
@@ -282,7 +349,8 @@ def generate_for_intel(
     时维持原行为 (仅确定性匹配), 不影响既有调用方。
 
     ``suppress_repo`` (v0.8.12 FR-P0-03): 整条情报因「无画像 / 判定均无关」而未产出
-    任何建议时, 向 ``advice_suppressions`` 落一条可审计阻断记录。
+    任何建议时, 向 ``advice_suppressions`` 落一条可审计阻断记录。v0.9.0 V1-3 起
+    同一仓储也用于**回读** (``active_suppression``) — 注入点两侧一致。
     """
     advice_repo = repo or AdviceRepository()
     profiles_repo = profile_repo or OrgProfileRepository()
@@ -295,6 +363,15 @@ def generate_for_intel(
     intel = dict(intel_row)
     if intel.get("status") != "confirmed":
         raise ConflictException("advice can only be generated for confirmed intel")
+    # V1-3: 活跃阻断记录 → 跳过生成 (回转后可再生成); 修复生成路径「只写不读」。
+    _blocked = active_suppression(intel_ref, repo=suppress_repo, profile_repo=profiles_repo)
+    if _blocked is not None:
+        logger.info(
+            "advice: intel={} 命中活跃阻断记录 id={} (judged_by={}), 跳过生成 "
+            "— 需再生成请对该记录做回转",
+            intel_ref, _blocked.get("id"), _blocked.get("judged_by"),
+        )
+        return []
     try:
         intel["payload"] = json.loads(intel.get("payload") or "{}")
     except ValueError:

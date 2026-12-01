@@ -426,6 +426,16 @@ class HotspotScheduler:
             name="intel domain backfill (every 6h)",
             replace_existing=True,
         )
+        # v0.9.0 V1-4: draft 积压清理 (每 6h) — 达标历史草案自动确认 + 过期未达标
+        # 降级 archived。core 无条件注册 (同 intel_extraction/advice_auto_tick 先例),
+        # 它是 K3 退出判据「draft 积压率 < 30%」的唯一自动推进点。
+        self.scheduler.add_job(
+            jobs.intel_backlog_sweep_job,
+            trigger=IntervalTrigger(hours=6, start_date=_now_utc),
+            id="intel_backlog_sweep",
+            name="intel draft backlog sweep (every 6h)",
+            replace_existing=True,
+        )
         # v0.8.10 P2 / B2 DEV-0446: 情报提取 (每 1h) — 推手链路第一段, core 无条件
         # 注册。gate 关时服务层走 ai_hub 可见降级 (R2), 不再随 agent_engine 停摆。
         self.scheduler.add_job(

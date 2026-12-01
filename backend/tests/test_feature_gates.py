@@ -193,11 +193,12 @@ class TestJobGating:
         # intel_extraction / advice_auto_tick: 推手链路「资讯→情报→建议」两段 (B2 DEV-0446),
         # gate 关时服务层走 ai_hub 可见降级 (R2), 故不随 agent_engine 停摆 — 必须恒调度
         for core_id in ["collect_all", "trend_rebuild", "stats_daily", "digest_generator",
-                        "workflow_sla_tick", "advice_auto_tick", "intel_extraction"]:
+                        "workflow_sla_tick", "advice_auto_tick", "intel_extraction",
+                        "intel_backlog_sweep"]:
             assert _is_job_enabled(core_id), f"core job {core_id} must always run"
 
     def test_registered_job_count_matches_scheduler(self):
-        """scheduler.py 中 add_job 数 = 53。
+        """scheduler.py 中 add_job 数 = 54。
 
         演进: v0.8.8 C2.2 后为 56; 2026-11-19 四域清理退役 codegarden 4 job
         (cg_upstream_sync / cg_service_scan / cg_event_process / cg_drift_assess)
@@ -207,7 +208,9 @@ class TestJobGating:
         v0.8.10 P5 新增 workflow_sla_tick + workflow_watchdog (均 core; sla_tick
         于 2026-11-30 DEV-0439 移出 agent_engine gate) → 52;
         v0.8.11 B2 (DEV-0446) 新增 advice_auto_tick → 53 (intel_extraction 移入
-        core 无条件注册, add_job 数不变)。"""
+        core 无条件注册, add_job 数不变);
+        v0.9.0 V1-4 (DEV-0461) 新增 intel_backlog_sweep (core 无条件, K3 draft
+        积压清理) → 54。"""
         import ast
         from pathlib import Path
         src = Path("backend/scheduler/scheduler.py").read_text(encoding="utf-8")
@@ -218,7 +221,7 @@ class TestJobGating:
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == "add_job"
         )
-        assert n == 53
+        assert n == 54
 
 
 class TestFeaturesEndpoint:

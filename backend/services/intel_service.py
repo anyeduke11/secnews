@@ -514,6 +514,32 @@ def reject(
     return _to_dict(updated)
 
 
+def archive(
+    item_id: str,
+    reason: str | None = None,
+    *,
+    repo: IntelRepository | None = None,
+) -> dict[str, Any]:
+    """过期草案降级为 archived (v0.9.0 V1-4 draft 积压清理)。
+
+    与 ``reject`` 的三点差异是**刻意**的, 不是漏写:
+      1. 不记 dislike 负反馈 —— 自动过期 ≠ 用户否定, 写入会污染兴趣回路 (K3);
+      2. 不联动 dismiss 建议 —— 建议只消费 confirmed 情报, draft 本就无下游;
+      3. 不计入人工驳回 —— K4/K1 的人工干预口径必须只反映真实人工动作,
+         不能被自动 sweep 稀释 (PRD §3.3 指标口径)。
+    ``reject_reason`` 列复用为「降级原因」留痕 (列名历史包袱, 语义按状态区分)。
+    """
+    repo = repo or IntelRepository()
+    _require_draft(repo, item_id)
+    repo.update_status(
+        item_id, IntelItemStatus.ARCHIVED.value, (reason or "").strip() or None
+    )
+    updated = repo.get(item_id)
+    if updated is None:
+        raise NotFoundException(f"情报 {item_id} 不存在")
+    return _to_dict(updated)
+
+
 def update_payload(
     item_id: str, payload: dict[str, Any], *, repo: IntelRepository | None = None
 ) -> dict[str, Any]:

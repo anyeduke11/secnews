@@ -67,7 +67,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 | **K2 有回执的行动** | 每条建议/Case 必须能落到一次可验证的执行产物 | `pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）；`v1_runs` 4 行且 `max(created_at)=2026-11-15`，此后自动执行 **0** |
 | **K3 可观测的学习回路** | 用户行为必须改变下一轮排序/推荐，且改变得被看见 | **仅 advice 排序节点** boost 轴错配（`maintenance.py:201` 用 `intel_domain` 查 `PRACTICE_DOMAINS` 键表，**交集为空集** → 该节点恒 1.0 空转；feed / digest / pick 三处用 `practice_domain` 键轴**工作正常**，故 K3 不可整体判死，见 §3.6 #1）；`attention_events` / `feedback_events` **0 行**；`advice_suppressions` **不回灌生成回路**（并非零消费：KPI 面板读它算 K1 分子 / K5，见 §3.6 #2） |
 
-**Pi 引擎作用域边界（owner 逐问答复，权威契约 = [`docs/v0.9.0/V0.9.0_PI_SCOPE.md`](v0.9.0/V0.9.0_PI_SCOPE.md)）**：B1 文件读写按 `AGENT_ENGINE_ALLOWED_PATHS` 目录 allowlist（集合内读写无限制、集合外拒绝）· B2 bash 复用 `backend/services/command_guard.py` 黑名单 · B3 放开载体走 env 显式白名单（`AGENT_ENGINE_TOOLS` 默认仍 `"none"`，删 env 即回滚）· B4 全工具入 `gateway-audit.jsonl` + 写操作落盘变更前全文快照（after 摘要入审计）。**唯一待 owner 点头项**：allowlist 首发目录清单（V0.9.0_PI_SCOPE §3 提议 = `workspace/` + `llm-wiki-2.0/` + `backend/config/*_skills/`；`docs/` 二期；`backend/` 与 `agent-engine/` 源码树不放）。
+**Pi 引擎作用域边界（owner 逐问答复，权威契约 = [`docs/v0.9.0/V0.9.0_PI_SCOPE.md`](v0.9.0/V0.9.0_PI_SCOPE.md)）**：B1 文件读写按 `AGENT_ENGINE_ALLOWED_PATHS` 目录 allowlist（集合内读写无限制、集合外拒绝）· B2 bash 复用 `backend/services/command_guard.py` 黑名单 · B3 放开载体走 env 显式白名单（`AGENT_ENGINE_TOOLS` 默认仍 `"none"`，删 env 即回滚）· B4 全工具入 `gateway-audit.jsonl` + 写操作落盘变更前全文快照（after 摘要入审计）。**首发 allowlist（owner 2026-12-02 配置）**：`workspace/,llm-wiki-2.0/`；`AGENT_ENGINE_TOKEN` 已配置（本地共享 secret，fail-closed 语义不变）。`backend/config/*_skills` 因 `protectedPaths`（防引擎改自身守卫）暂不可授权 —— skill 读路径由后端 `skills.py` 注入，不受影响；`docs/` 二期再议。
 
 **壳与职责重定义（NAV3 三菜单，owner 2026-12-01）**：`/` 资讯 = 轮询与供给；`/work` 工作台 = **知识与行动聚焦**（K1/K2 的唯一主战场）；`/settings` 设置 = 功能设置与**能力补齐**（含引擎边界与工具白名单配置入口）。三页职责重构列为 v0.9.0 交付项（§4 V4），壳数量仍恒为 1、禁止新一级入口。
 
@@ -485,7 +485,7 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 | **P1-0c pi 执行** | 派发 + 事件回传 + Artifact 登记 | V2-5 / V2-7 |
 | **P1-0d 加固** | 资源上限 + 越界告警 | V2-1 / V2-4 |
 
-**"不做的"清单已被 owner 2026-12-02 裁决部分推翻（冲突显式记录，Rule 7）**：原条款「workspace 外写 = 不做」现改为 **B1 目录 allowlist 内读写无限制、集合外拒绝**；`shell=True`、交互式输入、凭据传递三条**继续有效**，其中 bash 面复用 `backend/services/command_guard.py` 黑名单（B2）。唯一待 owner 确认项 = `AGENT_ENGINE_ALLOWED_PATHS` 首发目录清单（见 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` §3）。
+**"不做的"清单已被 owner 2026-12-02 裁决部分推翻（冲突显式记录，Rule 7）**：原条款「workspace 外写 = 不做」现改为 **B1 目录 allowlist 内读写无限制、集合外拒绝**；`shell=True`、交互式输入、凭据传递三条**继续有效**，其中 bash 面复用 `backend/services/command_guard.py` 黑名单（B2）。唯一待 owner 确认项 = `AGENT_ENGINE_ALLOWED_PATHS` 首发目录清单（**已确认 2026-12-02**：`workspace/,llm-wiki-2.0/`；skills 目录受 `protectedPaths` 限制暂不放；见 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` §3）。
 
 ### 5.2 ~~CodeGarden 安全实践域（4 期）~~ — 已废止
 

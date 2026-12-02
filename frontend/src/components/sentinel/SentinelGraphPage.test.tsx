@@ -157,11 +157,12 @@ describe('SentinelGraphPage — 哨兵终端 · 知识图谱', () => {
     const { container } = render(<MemoryRouter><SentinelGraphPage /></MemoryRouter>);
     await rendered();
     expect(screen.getByText('SecNews')).toBeInTheDocument();
-    expect(screen.getByText('PIPELINE LIVE')).toBeInTheDocument();
-    // 知识菜单 tab (layer=knowledge 高亮)
+    // V9-B2: 管道心跳改侧栏底部系统卡 (原通栏 pressbar「PIPELINE LIVE」)
+    expect(screen.getByText('采集管道 / PIPELINE')).toBeInTheDocument();
+    // 知识库一级菜单 (layer=knowledge 高亮侧栏项)
     const knowledgeLinks = screen.getAllByRole('link', { name: /知识/ });
     expect(knowledgeLinks.length).toBeGreaterThanOrEqual(1);
-    expect(knowledgeLinks[0].closest('.nv')).toHaveClass('active');
+    expect(knowledgeLinks[0].closest('.navitem')).toHaveClass('active');
     expect(knowledgeLinks[0]).toHaveAttribute('aria-current', 'page');
     // 今日收录口径由 /api/hotspots total 提供, 不自造数字
     expect(container.textContent).toContain('106 篇');  });

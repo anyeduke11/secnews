@@ -370,7 +370,7 @@
   .settings-shell .st-head{align-items:flex-start}
 }
 /* ===== B1 (DEV-0192): mixed 版式 — 多卡区段并排网格 =====
-   宽屏 auto-fit ≥400px 列 (1580px 容器下 2-3 列), 窄屏自动回落单列;
+   宽屏 auto-fit ≥400px 列 (1240px 容器下 2 列, V9-B2 收窄后), 窄屏自动回落单列;
    仅套在 layout='mixed' 的区段 (general/models/collection), 表格类区段保持单列。 */
 .settings-shell .set-content{min-width:0}
 .settings-shell .set-content-mixed{

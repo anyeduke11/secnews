@@ -37,16 +37,22 @@ React 18 + TypeScript + Vite 5 + Tailwind 3 SPA(后端固定 127.0.0.1:8000,
 
 ## 进入此目录的硬约束
 
-0. **v0.8.11 壳纪律 (2026-09-14 NAV4 裁决 → 2026-12-01 owner 裁决 R4 收口为 NAV3, 最高优先)** — v0.8 Sentinel **三菜单** (`/` 资讯 / `/work` 工作台 / `/settings` 设置) 是唯一壳 (SentinelShell 3-tab + 管道心跳条常驻, spec=`docs/v0.8.11/V0.8.11_PLAN.md` §4):
-   - **R4: 只并导航层, 不动路由树** — `/knowledge` `/action` (`""|overview|console` 三子路由) `/deep` `/report` `/tags` `/search` 等旧路径全部保留直达; `SentinelLayer` 的 `knowledge`/`action` 为 `work` **兼容别名** (`normalizeLayer()` 归一), 工具页归属仍由 `menuOf(pathname)` 派生;
-   - 新能力**只能以三菜单区块**进入 (区块组件 + 真实 API + `allowed_actions` 守卫);
-   - **禁止**新增一级入口、新应用壳 (V1SentinelShell 已物理删除, 不得复活; NAV4 时代 AppNav/更多菜单不再复活)、页内主导航/tab state 充当第二套导航;
-   - 新路由必须登记 `routes/ROUTE_REGISTRY.md` 并带重定向兼容; **全站不再有 AppNav** (2026-09-10 owner 裁决壳统一: 工具页 `PageLayout` 亦以 `<SentinelShell layer={null}>` 为壳, 顶部 3-tab + `menuOf(pathname)` 自动归属当前页归属三菜单; 左侧 AppNav 物理删除不得复活; 左侧栏能力归位页内 — ~~SK 能力包在 `/skill-store`~~ **已退役 (2026-11-19 四域整体删除: 工坊/技能库/密钥/同步四域页面与能力包全部移除, `/garden` 仅保留重定向到 `/action`)**, 知识管理在 `/knowledge` KnowledgeTabs);
-   - **bandnav 版面条 ≤10 chip** (NAV3: data 3 + work 5 + settings 2), chip 出口必须命中真实路由;
-   - **2026-09-13 NAV4 + P2 死代码清理** (历史, 已被 R4 收口为三菜单): 三层→四菜单→三菜单; `SentinelMoreMenu` + `UTILITY_GROUPS` (17 项) 已物理删除; `SecNewsShell` 6 视图 (feed/pipeline/knowledge/analyze/analytics/observability) 改挂 `PageLayout`, 由子路由内容归属菜单 (NAV3 口径: `/secnews/knowledge|analyze`→work, `/secnews/observability`→settings, 其余→data);
-   - **2026-09-14 P3 临时页收口**: `/maint` (复用 maintenance API) `/knowledge/canvas` (ECharts demo) 已落账, 路由归属 `menuOf()` 已覆盖;
+0. **V9 壳纪律 (2026-12-02 owner 裁决 V9-B2: NAV3 反转为 **NAV4 四菜单 + V9 左侧栏壳**, 最高优先)** — 唯一壳 = `shell/AppShell.tsx` 的 `.sentinel.sn-shell`: **232px 暗色左侧栏** (`aside.sn-sidebar`: brandmark / 一级导航 4 项 / `系统 / SYSTEM` 分组 / 底部系统心跳卡 —— **侧栏内无任何二级项**, demo `index.html` L64-73 实测只有 4 个 `.navitem`) + **60px sticky topbar** (`sn-topbar`: 面包屑 + CommandBar + 主题 + 时钟) + **topbar 之下的二级导航条** (`sn-subtabs`, V9 tab 语言) + **内容列 max-width 1240px**。设计源 = `docs/SENTINEL_V9_产品设计PRD_实现版.md` + `docs/sentinel-v9-linked-demo.zip`; **PRD 与 demo 自冲突项一律以 demo 为准** (owner 裁决)。数值口径 = demo **桌面层叠生效值** (1440px 视口): `.sidebar{width:232px}` / `.topbar{height:60px}` / `.content{max-width:1240px}` / `.navitem{font-size:14px}` / `.navitem.main-nav{margin-bottom:5px}`。
+   - **层叠纪律 (V9-B2 两轮返工换来的教训, 勿再犯)**: `@media` **不提升特异度**, 同特异度按源顺序后者胜出 → demo `index.html` **L54–L56 是后置顶层 refinement 块** (`media=[]`)、**L57 是独立 `@media` 包裹** (抽屉档), 顶掉 L8/L9/L10 基础档与 L21/L22 media 内同名属性。**「以 demo 为准」= 渲染出来的层叠结果, 不是文件里最早出现的那组声明**; 236px / 72px / 1500px 是被顶掉的**死声明**。取证必须用花括号深度 + per-level media 栈解析 (复现脚本见 DEV-0470), **禁止按行 grep** —— demo 样式整行 minified, 一条 `@media` 压缩行内含多规则, 按行读必然错判档位。
+   - **四菜单** (`menuOf.ts` `LAYER_DEFS`, 顺序即渲染顺序): `/` 资讯雷达 → `/work` 工作台 → `/knowledge` 知识库 → `/settings` 设置。**一级入口恒为 4, 第 5 个需 owner 裁决**;
+   - **本裁决推翻了 2026-12-01 R4 的 NAV3 收口** (owner 主动否决工程侧「保持 NAV3」建议), 也**推翻了 2026-09-10「左侧 AppNav 物理删除不得复活」条款** — 侧栏即壳的唯一一级导航, 但**不得**再出现第二套导航 (顶栏 tab / 页内主导航 / tab state 充当导航 仍禁止);
+   - **bandnav 吸顶圆条退役 → 二级导航渲染在 topbar 之下的 V9 tab 语言条 `.sn-subtabs`** (原「并入侧栏 `.sn-subnav`」的工程判断被 demo 原文**证伪后反转**, Rule 12 fail loud, 见 DEV-0470 判断 1): `.bandnav` markup/样式删除, `BANDNAV_DEFS` 重命名为 `SUBNAV_DEFS` 复用 (四键 3/3/5/2 = 13 条, 按层显式清单断言取代原「≤10 chip」上限); 连带**功能移除** `readBandnavCollapsed`/`writeBandnavCollapsed` 与用户偏好键 `bandnav-collapsed` (demo 无折叠; 旧值不再读写、不做迁移 — fail loud 记录于 DEV-0470);
+   - **管道心跳换位置不丢内容**: 原 `.pressbar` 通栏 → 侧栏底部 `.sn-system-card`, `PipeBar.tsx` 组件保留, **5 项指标 (管道状态/源在线/今日收录/管线漏斗/队列) 全部不丢**, 「今日收录」标签→紧邻兄弟值节点的结构契约不变;
+   - **只并导航层, 不动路由树** (继承 R4): `/action` `/deep` `/report` `/tags` `/search` `/cases` `/judge` 等旧路径全部保留直达, `SentinelLayer` 的 `action` 为 `work` 兼容别名 (`normalizeLayer()` 归一), 工具页归属仍由 `menuOf(pathname)` 派生; `/knowledge` 系列页 (`/deep` `/reviews` `/reader` `/tags` `/extract` `/search` `/knowledge/*`) 归属改为 **knowledge 层**;
+   - 新能力**只能以四菜单区块**进入 (区块组件 + 真实 API + `allowed_actions` 守卫); 附件未覆盖的功能挂既有节点扩展 (SignalPanel / CaseQueuePanel / ExecOverviewPanel / KnowledgeTabs / PageLayout 工具页);
+   - **真实后端接线不可替换**: demo 仅作视觉语言 + IA 参考, 禁止用 localStorage mock 顶替 `/api/*`;
+   - **视觉基调**: V9 暖纸 + lime (`#c5f04b`), 令牌唯一源 = `tokens/tokens.css` (V9-B1 已改写默认亮色 `:root`; `paper` 保留编辑部暖红、`dark` 保留夜巡); 壳层消费必须经 `shell/shell.css` 的 `.sentinel{--sn-*}` 转发层, 不得在组件内硬编码色值;
+   - **断点策略**: `tailwind.config.js` 用 `screens.extend` 新增 `sn-lg/sn-md/sn-sm = 1150/900/560`, **不覆盖 Tailwind 默认断点** (存量 233 组件的 `lg:`/`md:` 不得漂移); 保留 9–11px meta 小字。demo 壳层生效档 (层叠复算): `1150` 收窄档 / `900` 侧栏转 off-canvas 抽屉档 / `850` topbar 内边距 + 面包屑隐藏档 (仅 shell.css 内部使用, 不作 JSX 实用类) / `560` 内容级紧凑档 (该档**无壳层尺寸规则**, 仅隐藏 `.notification`);
+   - 新路由必须登记 `routes/ROUTE_REGISTRY.md` 并带重定向兼容; ~~SK 能力包 `/skill-store`~~ **已退役 (2026-11-19 四域整体删除)**, 知识管理在 `/knowledge` KnowledgeTabs;
+   - **历史留痕** (不再作为口径): `SentinelMoreMenu` + `UTILITY_GROUPS` 已物理删除; `SecNewsShell` 6 视图挂 `PageLayout`, 归属 `/secnews/knowledge|analyze`→**knowledge**、`/secnews/observability`→settings、其余→data; `/maint` `/knowledge/canvas` 已落账;
+   - **chip current 唯一化**: `SUBNAV_DEFS` 存在父子嵌套路径 (`/knowledge` ⊂ `/knowledge/graph`、`/action` ⊂ `/action/events`), `chipIsCurrent()` 是前缀匹配, `MenuNav` 必须取**最长匹配**渲染唯一 `.sn-subtab.current` 与面包屑, 未落任何 chip 的子路径 (`/knowledge/canvas`) 回退点亮父项 — 不得用 `find()` 首个匹配 (会父子双亮);
    - `shell/shell.css` 元素级重置 (`:where(.sentinel) a/button`) 必须保持 (0,0,1) 特异度且 border 不用简写 — 壳包住了 Tailwind 工具页, 写高一级就会剥掉按钮背景/边框;
-   - 守卫测试 `routes/__tests__/nav4_shell.test.tsx` (文件名保留历史名, 2026-12-01 B4 起内容为 **NAV3 口径**; 取代 `v085_route_shell.test.tsx`) 锁定上述口径, 违反即 CI 红。
+   - 守卫测试 `routes/__tests__/nav4_shell.test.tsx` (文件名保留历史名, **2026-12-02 V9-B2 起内容回到 NAV4 口径 + 侧栏选择器**; 取代 `v085_route_shell.test.tsx`) 锁定上述口径, 违反即 CI 红; 运行时行为由 `shell/AppShell.test.tsx` 覆盖。
 1. **不要新增未被设计技能路由过的视觉改动** — UI/样式任务必须先按根 AGENTS.md
    `Selection Precedence` 选中唯一主技能(`design-taste-frontend` 为默认,
    现有改造走 `redesign-existing-projects`)再开工。

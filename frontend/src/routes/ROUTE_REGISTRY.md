@@ -1,13 +1,13 @@
-# Route Registry — 前端路由映射 (NAV3 三菜单版)
+# Route Registry — 前端路由映射 (NAV4 四菜单 + V9 侧栏壳版)
 
 > **路由真源**: [`frontend/src/routes/index.tsx`](index.tsx)（Stage 1 拆分时的约定: "路由声明 = 应用结构图"）。
 > 本表为**速查视图**，与 index.tsx 漂移时以 index.tsx 为准并回改本表。
-> 历史: P1-3 (2026-08-24) 曾建 49 路由详表; 2026-08-30 重写; v0.8.5 (2026-09-08) 第三次重写; NAV4 (2026-09-13) 第四次重写（四菜单壳）; **NAV3 (2026-12-01, v0.8.11 B4) 第五次修订**（owner 裁决 R4: 知识/行动导航并入工作台 `/work`, **只并导航层不动路由树**——`/knowledge` `/action` 等旧路径全部保留直达; 守卫测试 `nav4_shell.test.tsx` 内容已改 NAV3 口径, spec=`docs/v0.8.11/V0.8.11_PLAN.md` §4）。
+> 历史: P1-3 (2026-08-24) 曾建 49 路由详表; 2026-08-30 重写; v0.8.5 (2026-09-08) 第三次重写; NAV4 (2026-09-13) 第四次重写（四菜单壳）; **NAV3 (2026-12-01, v0.8.11 B4) 第五次修订**（owner 裁决 R4: 知识/行动导航并入工作台 `/work`, **只并导航层不动路由树**——`/knowledge` `/action` 等旧路径全部保留直达; 守卫测试 `nav4_shell.test.tsx` 内容已改 NAV3 口径, spec=`docs/v0.8.11/V0.8.11_PLAN.md` §4）; **V9-B2 (2026-12-02) 第六次修订**（owner 裁决反转 R4: **NAV4 四菜单** `/` 资讯雷达 · `/work` 工作台 · `/knowledge` 知识库 · `/settings` 设置; 壳改为 **V9 232px 暗色侧栏 + 60px topbar + 内容 1240px**, bandnav 独立条退役为 topbar 之下的 V9 tab 语言条 `.sn-subtabs`（侧栏只放 4 个一级入口）; **仍只并导航层不动路由树**, 守卫测试同批改 NAV4 口径, 见 DEV-0470 + `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-02.md` §5）。
 > **P2 (2026-09-13 终稿)**: ①SentinelMoreMenu + UTILITY_GROUPS (17 项) 物理删除, 工具页"我在哪"由 `menuOf(pathname)` 自动归属四菜单; ②SecNewsShell 6 视图拆挂 PageLayout (feed/pipeline/knowledge/analyze/analytics/observability), 由子路由内容归属四菜单; ③主题模式扩 3 态 (light/dark/paper), 纸面版暖米黄纸底 + 衬线字体, 最小侵入仅覆写 6 核心 token; ④nav4_shell 守卫新增 9 用例 (32 总数, +P2 死代码 5 + 纸面 theme 4); ⑤与 `docs/v0.8.5/V0.8.5_PLAN.md §5` 修订注③一致。
 
 > **2026-11-20 (四域删除后同步)**: `/skill-store` `/dashboard` `/secrets` `/sync` `/skills` `/codegarden` 六路由随工坊/技能库/密钥/跨端同步四域整体删除; 本表已回改。
 
-## 一、前端路由（NAV3 三菜单壳: 资讯 `/` · 工作台 `/work` · 设置 `/settings`）
+## 一、前端路由（NAV4 四菜单壳: 资讯雷达 `/` · 工作台 `/work` · 知识库 `/knowledge` · 设置 `/settings`）
 
 ### 资讯 `/` (默认落地)
 
@@ -27,7 +27,7 @@
 |---|---|---|
 | `/work` | WorkbenchPage | **工作台落地页**：能力区块导航卡（全部指向既有路由, 零新增 API）+ 近期 advice 摘要（`/api/v1/advice` draft）+ 增量摘要（`/api/knowledge/items?since`）; Logo 首页指向此 (R12) |
 
-### 知识 `/knowledge`（域路由保留直达; 导航归属工作台）
+### 知识库 `/knowledge`（V9-B2 起恢复一级入口; 域路由与重定向不变）
 
 | 路径 | 组件 | 说明 |
 |---|---|---|
@@ -51,7 +51,7 @@
 | `/action/overview` | ActionOverviewView | **执行总览**：WorkflowOverviewPanel + ExecOverviewPanel |
 | `/action/console` | ActionConsoleView | **指挥台**：ActionCommandConsole + CopilotCards + ReviewStackPanel + ReviewOverlay |
 | `/action/events` | EventsReviewPage | 通稿审核（MP-2 候选人工审定, 全真实端点; Phase 4） |
-| `/cases/:caseId` | CaseDetailPage | 案件详情（壳 layer=work, NAV3 工作台高亮） |
+| `/cases/:caseId` | CaseDetailPage | 案件详情（壳 layer=work, 工作台高亮） |
 | `/cases` | → `/action` (QueryRedirect 透传 query) | 案件列表归行动 |
 | `/todos` | → `/action` (QueryRedirect 透传 query) | 待办域已退役（R-13）, 仅保留重定向兼容 |
 | `/report` | ReportPage | 周报/月报（产出物） |
@@ -115,6 +115,7 @@
 
 | 决策 | 日期 | 说明 |
 |---|---|---|
+| **NAV4 四菜单 + V9 侧栏壳 (V9-B2)** | 2026-12-02 | owner 裁决反转 R4：一级 = 资讯雷达 `/` · 工作台 `/work` · 知识库 `/knowledge` · 设置 `/settings`（恒为 4，第 5 个需再裁决）；壳改为 V9 232px 暗色左侧栏 + 60px sticky topbar + 内容 max-width 1240px；**bandnav 独立条退役**（二级项在 topbar 之下 `.sn-subtabs` 渲染，侧栏仅 4 个一级入口，`BANDNAV_DEFS` → `SUBNAV_DEFS` 3/3/5/2，偏好键 `bandnav-collapsed` 随功能删除）；管道心跳迁侧栏 `.sn-system-card`；仍只并导航层不动路由树（DEV-0470） |
 | NAV3 三菜单壳 (R4) | 2026-12-01 | v0.8.11 B4：资讯/工作台/设置；`LAYER_DEFS` 收为 3 项，`knowledge`/`action` 降为兼容别名（`normalizeLayer`）；只并导航层不动路由树；`/action` 拆 3 子路由；bandnav 16→10 chip；Logo→`/work` (R12)；埋点经 `trackNav` 接 page_view/chip_click/tab_click/card_click（`/api/v1/nav/events`） |
 | NAV4 四菜单壳 | 2026-09-13 | 资讯/知识/行动/设置；`SentinelShell` 唯一壳，`LAYER_DEFS` 扩展为 4 项（2026-12-01 R4 收口为 NAV3） |
 | 判断层拆解 | 2026-09-13 | 「判断是动词不是房间」：判读台→资讯质量区，CaseQueue→行动，graph→知识 |

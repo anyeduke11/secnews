@@ -54,3 +54,25 @@ python3 scripts/harness_analyze.py --check → exit 0, errors=0 / warnings=5（�
 ```
 
 纯文档改动，未重跑 pytest / vitest；测试基线沿用 v0.8.12 B4 终态（4,928 passed / 5 skipped、vitest 见 `docs/CHANGELOG.md`）。
+
+---
+
+## 5. §V9-B2 追加（2026-12-02 晚）：前端重构裁决 — NAV3 反转为 NAV4 + V9 侧栏壳
+
+依据附件 `docs/SENTINEL_V9_产品设计PRD_实现版.md` 与 `docs/sentinel-v9-linked-demo.zip`，owner 通过两轮 AskUserQuestion 锁定六项裁决（详见 DEV-0470）：NAV4 四菜单 / 分批增量改造 / V9 暖纸+lime 基调 / 改写默认亮色 `:root` / 全量迁移 V9 232px 暗色侧栏（demo 桌面层叠生效值）/ PRD 与 demo 自冲突以 demo 为准（口径 = 桌面视口实际渲染的层叠结果，非最早声明）。
+
+**与既有裁决的冲突处置（Rule 7：取更新者，显式记录不折中）**：
+
+| 冲突项 | 被推翻的条款 | 现行口径 |
+|--------|--------------|----------|
+| 一级菜单数 | 2026-12-01 R4（DEV-0445）NAV3 三菜单 | **NAV4 四菜单**（`/` `/work` `/knowledge` `/settings`），第 5 个入口需 owner 再裁决 |
+| 壳形态 | 2026-09-10 壳统一「左侧 AppNav 物理删除不得复活、顶部 3-tab」 | **V9 左侧栏为唯一导航**（232px 暗色侧栏 + 60px sticky topbar + 内容 max-width 1240px = demo `index.html` 在 1440px 下的**层叠生效**档；L54–L56 后置顶层 refinement + L57 独立 `@media` 顶掉 L8/L9/L10 的 236px/72px/1500px 死声明）；仍禁止第二套导航 |
+| 二级导航 | bandnav 独立版面条（≤10 chip，可收起，偏好键 `bandnav-collapsed`） | **bandnav 整体退役**，二级项改为主列 topbar 之下的 V9 tab 语言条 `.sn-subtabs`（demo 侧栏 `index.html` L64-73 实测仅 4 个一级 `.navitem`、无二级项 —— 原「并入侧栏 `.sn-subnav`」工程判断已证伪反转）；`BANDNAV_DEFS` 重命名 `SUBNAV_DEFS` 复用（3/3/5/2 = 13 条）；折叠偏好为**功能删除**（fail loud） |
+| 管道心跳 | `.pressbar` 全站通栏常驻 | 侧栏底部 `.sn-system-card`；`PipeBar` 组件与 5 项指标不变 |
+| 内容宽度 | `--shell-w: 1580px` / `max-w-[1580px]` | **1240px**（demo **层叠生效**值 `.content{max-width:1240px}` —— L55 顶层 refinement 顶掉 L10 基础档 `1500px`）：`tokens.css --shell-w` 为唯一源，由 `PageLayout` 以 `max-w-[var(--shell-w)]` 消费（此前 `--shell-w` 声明但零消费者，属死配置）。〔二次更正：本批曾按「L9/L10 桌面基础档」改判 1500px，根因是主会话 python 解析器 `@media` 花括号栈 pop 缺陷导致 stale 档位泄漏，把 L55 误读为手机档；权威层叠复算后回到 1240px〕页面内层容器 `sentinel.css:65 .layout` / `:257 .endnote` 已改为 `var(--shell-w)` 同源；`pages.css:14 .ed-wrap` 仍硬编码 1240px，**有意偏离**（编辑部域故意不与壳宽耦合），留待 V9-B5 判定 |
+
+**守卫漂移风险**：`frontend/src/routes/__tests__/nav4_shell.test.tsx` 原锁定 NAV3 口径（`not.toMatch(/layer: 'knowledge',/)`、`not.toMatch(/\n  knowledge: \[/)`、chips ≤10、`.masthead`/`.bandnav`/`.pressbar` markup、`max-w-[1580px]`）。本批与壳代码**同批**反转为 NAV4 + 侧栏选择器，未做静默漂移；反转理由记录于 DEV-0470。
+
+**保留不动**：路由树（`/action` `/deep` `/report` `/cases` `/judge` 等直达与重定向）、`menuOf()` 路径前缀覆盖集合（仅 `/knowledge` 系列归属由 work → knowledge）、真实 API 接线（demo 仅作视觉/IA 参考，禁止 mock 顶替）、四态主题意图链。
+
+**未闭合项（如实披露）**：本 app 首屏浏览器视觉验证仍未完成（浏览器通道 `Browser guest is not ready.`），B1 令牌生效仅以 `curl -s http://127.0.0.1:8898/src/tokens/tokens.css` 取证；V9-B3~B6（四页内容迁移 + 附件未覆盖功能扩展）待后续批次。

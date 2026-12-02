@@ -1,11 +1,14 @@
 // frontend/src/shell/AppShell.test.tsx
-// 2026-09-13 NAV4 → 2026-12-01 B4 NAV3: 壳既服务三菜单页 (页面渲染壳) 也服务工具页 (PageLayout 渲染壳), 锁定三点:
+// 2026-09-13 NAV4 → 2026-12-01 B4 NAV3 → 2026-12-02 V9-B2 NAV4: 壳既服务一级菜单页 (页面渲染壳)
+// 也服务工具页 (PageLayout 渲染壳), 锁定三点:
 //  1. usePipeReloadOnSse 在 Provider 之外 (页面组件体) 也能触发心跳条重拉
-//  2. layer=null: 三菜单 tab 由 menuOf 自动高亮归属菜单 (工具页的"我在哪"已不需要更多菜单)
+//  2. layer=null: 侧栏一级项由 menuOf 自动高亮归属菜单 (工具页的"我在哪"已不需要更多菜单)
 //  3. ingested 未传时壳自取 24h total 并显示 "N 篇"
 //  P2 (2026-09-13): 更多菜单 (SentinelMoreMenu / UTILITY_GROUPS) 物理删除 — 工具页高亮改由 menuOf 接管
 // B8-a (2026-11-19): 自 components/sentinel/SentinelShell.test.tsx 迁入 shell/ (随兼容桥物理删除)。
 // B4 (2026-12-01): NAV4→NAV3 同批改写 — chips 清单/别名归一 (layer="action" 高亮工作台)。
+// V9-B2 (2026-12-02, DEV-0470): 壳形态改 V9 侧栏; 「版面条 bandnav」→「二级导航 sn-subtabs」,
+// 折叠偏好 (bandnav-collapsed) 随功能删除; 知识库回归一级菜单 (chips 清单按层 3/3/5/2)。
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
@@ -54,7 +57,7 @@ describe('SentinelShell', () => {
     await waitFor(() => expect(healthCalls()).toBe(2));
   });
 
-  it('layer=null: 三菜单 tab 由 menuOf 自动高亮归属菜单 (P2 后无更多菜单)', () => {
+  it('layer=null: 侧栏一级项由 menuOf 自动高亮归属菜单 (P2 后无更多菜单)', () => {
     render(
       <MemoryRouter initialEntries={['/settings']}>
         <Routes>
@@ -62,15 +65,16 @@ describe('SentinelShell', () => {
         </Routes>
       </MemoryRouter>,
     );
-    // NAV3: 工具页通过 menuOf(pathname) 自动高亮归属菜单 (Phase 2: .nv = 排版式三菜单)
+    // NAV4: 工具页通过 menuOf(pathname) 自动高亮归属菜单 (V9 侧栏: .navitem.main-nav / 系统项)
     expect(screen.getByRole('link', { name: /^设置/ }).className).toContain('active');
-    // NAV3: 四菜单残留 tab 不存在 (知识/行动不再是顶栏一级)
-    expect(screen.queryByRole('link', { name: /^知识/ })).toBeNull();
+    // V9-B2: 知识库回归一级菜单 (侧栏 4 项: 资讯雷达 / 工作台 / 知识库 / 设置), 行动仍不设一级入口
+    expect(screen.getByRole('link', { name: /^知识库/ })).toHaveAttribute('href', '/knowledge');
+    expect(screen.queryByRole('link', { name: /^行动$/ })).toBeNull();
     // P2: 更多菜单物理删除, 不再存在「更多」按钮
     expect(screen.queryByRole('button', { name: '更多' })).toBeNull();
   });
 
-  it('layer 兼容别名归一: layer="action" (旧调用点) 高亮工作台 tab', () => {
+  it('layer 兼容别名归一: layer="action" (旧调用点) 高亮工作台一级项', () => {
     render(
       <MemoryRouter initialEntries={['/action']}>
         <SentinelShell layer="action" ingested={null}><div>x</div></SentinelShell>
@@ -109,28 +113,29 @@ describe('SentinelShell', () => {
   });
 });
 
-describe('SentinelShell 版面条 bandnav (Phase 2 编辑部形态, DEV-0181)', () => {
+describe('SentinelShell 二级导航 sn-subtabs (V9-B2 壳形态, DEV-0470)', () => {
   let fetchMock: ReturnType<typeof makeFetch>;
   beforeEach(() => {
     fetchMock = makeFetch();
     vi.stubGlobal('fetch', fetchMock);
-    try { window.localStorage.removeItem('bandnav-collapsed'); } catch { /* jsdom 兜底 */ }
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    try { window.localStorage.removeItem('bandnav-collapsed'); } catch { /* jsdom 兜底 */ }
   });
 
-  it('资讯菜单 (/): 渲染 3 个 chip (B4 收编: 发行统计/质量校对并入落地页/管道页口径), current = 情报流', () => {
+  const chips = () => Array.from(
+    screen.getByRole('navigation', { name: '二级导航' }).querySelectorAll('.sn-subtab'),
+  ).map(c => c.textContent);
+
+  it('资讯雷达 (/): 渲染 3 个 chip (发行统计/质量校对并入落地页/管道页口径), current = 情报流', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <SentinelShell layer="data" ingested={null}><div>x</div></SentinelShell>
       </MemoryRouter>,
     );
-    const nav = screen.getByRole('navigation', { name: '版面条' });
-    const chips = Array.from(nav.querySelectorAll('.bn-chip')).map(c => c.textContent);
-    expect(chips).toEqual(['情报流', '采集管道', '历史']);
-    expect(nav.querySelector('.bn-chip.current')).toHaveTextContent('情报流');
+    expect(chips()).toEqual(['情报流', '采集管道', '历史']);
+    expect(screen.getByRole('navigation', { name: '二级导航' }).querySelector('.sn-subtab.current'))
+      .toHaveTextContent('情报流');
   });
 
   it('工具页 (layer=null + /report): menuOf 自动归属工作台, 报告 chip current', () => {
@@ -139,8 +144,8 @@ describe('SentinelShell 版面条 bandnav (Phase 2 编辑部形态, DEV-0181)', 
         <SentinelShell layer={null} ingested={null}><div>x</div></SentinelShell>
       </MemoryRouter>,
     );
-    const nav = screen.getByRole('navigation', { name: '版面条' });
-    expect(nav.querySelector('.bn-chip.current')).toHaveTextContent('报告');
+    expect(screen.getByRole('navigation', { name: '二级导航' }).querySelector('.sn-subtab.current'))
+      .toHaveTextContent('报告');
   });
 
   it('点击 chip 走 react-router 导航', () => {
@@ -157,51 +162,83 @@ describe('SentinelShell 版面条 bandnav (Phase 2 编辑部形态, DEV-0181)', 
     expect(screen.getByTestId('loc')).toHaveTextContent('/history');
   });
 
-  it('work 域 (layer=null + /action): 渲染 5 个 chip, current = 行动 (B4 行动组并入工作台)', async () => {
+  it('work 域 (layer=null + /action): 渲染 3 个 chip, current = 行动 (行动组并入工作台)', async () => {
     render(
       <MemoryRouter initialEntries={['/action']}>
         <SentinelShell layer={null} ingested={null}><div>x</div></SentinelShell>
       </MemoryRouter>,
     );
     await waitFor(() => {
-      const chips = Array.from(
-        screen.getByRole('navigation', { name: '版面条' }).querySelectorAll('.bn-chip'),
-      ).map(c => c.textContent);
-      expect(chips).toEqual(['知识库', '图谱', '检索', '行动', '报告']);
-      expect(screen.getByRole('navigation', { name: '版面条' }).querySelector('.bn-chip.current'))
+      expect(chips()).toEqual(['行动', '通稿审核', '报告']);
+      expect(screen.getByRole('navigation', { name: '二级导航' }).querySelector('.sn-subtab.current'))
         .toHaveTextContent('行动');
     });
   });
 
-  it('A7: 收起版面条 — chips 隐藏 + localStorage 持久化 + root class 联动; 展开恢复', () => {
-    const { unmount } = render(
-      <MemoryRouter initialEntries={['/']}>
-        <SentinelShell layer="data" ingested={null}><div>x</div></SentinelShell>
+  it('knowledge 域 (layer=null + /knowledge/graph): 渲染 5 个 chip, 唯一 current = 图谱 (最长匹配)', () => {
+    render(
+      <MemoryRouter initialEntries={['/knowledge/graph']}>
+        <SentinelShell layer={null} ingested={null}><div>x</div></SentinelShell>
       </MemoryRouter>,
     );
-    expect(screen.getByText('情报流')).toBeInTheDocument();
+    expect(chips()).toEqual(['知识总览', '图谱', '检索', '标签', '复习']);
+    const sub = screen.getByRole('navigation', { name: '二级导航' });
+    // 嵌套路径 (/knowledge ⊂ /knowledge/graph) 前缀匹配会点亮父子两项 — 只允许最具体的一项 active
+    expect(sub.querySelectorAll('.sn-subtab.current')).toHaveLength(1);
+    expect(sub.querySelector('.sn-subtab.current')).toHaveTextContent('图谱');
+    // 面包屑同源取最具体项, 不得停留在父项「知识总览」
+    expect(document.querySelector('.sn-crumb')?.textContent).toContain('图谱');
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: '收起版面条' }));
-    expect(screen.queryByText('情报流')).toBeNull();
-    expect(screen.getByRole('button', { name: '展开版面条' })).toBeInTheDocument();
-    // 持久化 + root class 联动 sticky 偏移变量 (--sn-bandnav-h: 33px → 24px)
-    expect(window.localStorage.getItem('bandnav-collapsed')).toBe('1');
-    expect(document.querySelector('.sentinel')?.className).toContain('bandnav-collapsed');
+  it('chip 嵌套 (layer=null + /action/events): 通稿审核 current, 父项 行动 不亮', () => {
+    render(
+      <MemoryRouter initialEntries={['/action/events']}>
+        <SentinelShell layer={null} ingested={null}><div>x</div></SentinelShell>
+      </MemoryRouter>,
+    );
+    const sub = screen.getByRole('navigation', { name: '二级导航' });
+    expect(sub.querySelectorAll('.sn-subtab.current')).toHaveLength(1);
+    expect(sub.querySelector('.sn-subtab.current')).toHaveTextContent('通稿审核');
+  });
 
-    // 重挂载仍收起 (持久化生效)
-    unmount();
+  it('未落 chip 的子路径 (/knowledge/canvas): 回退点亮父项 chip', () => {
+    render(
+      <MemoryRouter initialEntries={['/knowledge/canvas']}>
+        <SentinelShell layer={null} ingested={null}><div>x</div></SentinelShell>
+      </MemoryRouter>,
+    );
+    const sub = screen.getByRole('navigation', { name: '二级导航' });
+    expect(sub.querySelector('.sn-subtab.current')).toHaveTextContent('知识总览');
+  });
+
+  it('侧栏一级导航恒 4 项, 二级导航不可折叠 (demo 无折叠偏好)', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <SentinelShell layer="data" ingested={null}><div>x</div></SentinelShell>
       </MemoryRouter>,
     );
-    expect(screen.queryByText('情报流')).toBeNull();
+    const main = screen.getByRole('navigation', { name: '主导航' });
+    expect(Array.from(main.querySelectorAll('.navitem.main-nav')).map(n => n.textContent))
+      .toEqual(['资讯雷达', '工作台', '知识库']);
+    expect(Array.from(main.querySelectorAll('.navitem')).length).toBe(4);
+    expect(screen.queryByRole('button', { name: /版面条/ })).toBeNull();
+    expect(window.localStorage.getItem('bandnav-collapsed')).toBeNull();
+  });
 
-    // 展开: chips 恢复 + 持久化清除
-    fireEvent.click(screen.getByRole('button', { name: '展开版面条' }));
-    expect(screen.getByText('情报流')).toBeInTheDocument();
-    expect(window.localStorage.getItem('bandnav-collapsed')).toBe('0');
-    expect(document.querySelector('.sentinel')?.className).not.toContain('bandnav-collapsed');
+  it('窄屏抽屉: 菜单键展开侧栏 (aria-expanded + .open), 点遮罩收起', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <SentinelShell layer="data" ingested={null}><div>x</div></SentinelShell>
+      </MemoryRouter>,
+    );
+    const btn = screen.getByRole('button', { name: '菜单' });
+    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('.sn-sidebar.open')).toBeNull();
+    fireEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'true');
+    expect(document.querySelector('.sn-sidebar.open')).toBeTruthy();
+    fireEvent.click(document.querySelector('.sn-scrim') as Element);
+    expect(screen.getByRole('button', { name: '菜单' })).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

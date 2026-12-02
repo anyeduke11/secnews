@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased] — 前端重构 V9-B1/B2：令牌迁移 + NAV4 四菜单 V9 左侧栏壳（2026-12-02，DEV-0469 后 / DEV-0470，未发版）
+
+owner 指令「参考附件对整个前端进行重构」（附件 = `docs/SENTINEL_V9_产品设计PRD_实现版.md` + `docs/sentinel-v9-linked-demo.zip`）。分批增量改造现有 app，**不新建平行壳、不动路由树**。
+
+### Changed
+- **V9-B1 令牌**：`tokens/tokens.css` 默认亮色 `:root` 迁移为 V9 暖纸 + lime（`#c5f04b`）；`paper` 保留编辑部暖红、`dark` 保留夜巡；新增 `--shell-w: 1240px` 作为内容宽**单一来源**（commit `d2ce327`）。
+- **V9-B2 壳形态**：编辑部「顶部 masthead + 吸顶 bandnav + 通栏 pressbar」三栏顶壳整体退役 → **232px 暗色左侧栏**（一级导航 4 项 + `系统 / SYSTEM` 分组 + 底部系统心跳卡，侧栏内无二级项）+ **60px sticky topbar**（面包屑 + 命令栏 + 主题 + 时钟）+ topbar 之下 **`.sn-subtabs` 二级 tab 条** + 内容列 **max-width 1240px**；`.sentinel{--sn-*}` 仍是壳层唯一 token 转发层。
+- **NAV3 → NAV4**：一级导航回到四菜单 `/` 资讯雷达 → `/work` 工作台 → `/knowledge` 知识库 → `/settings` 设置（owner 主动否决工程侧「保持 NAV3」推荐，**推翻 2026-12-01 R4 与 2026-09-10「左侧 AppNav 不得复活」两条历史裁决**；`/action` 仍不是菜单，`normalizeLayer('action')→'work'` 保留）。
+- **二级导航**：bandnav 吸顶圆条退役 → `BANDNAV_DEFS` 改名 `SUBNAV_DEFS`（四键 3/3/5/2 = 13 条）；`chipIsCurrent()` 前缀匹配改**最长匹配**（防父子双亮）；连带删除 `bandnav-collapsed` 偏好读写（功能移除，fail loud 留痕）。
+- **管道心跳**：原 `.pressbar` 通栏 → 侧栏底部 `.sn-system-card`，`PipeBar.tsx` 五项指标不丢。
+- **响应式**：壳层断点按 demo 生效档 = 1150 收窄 / **900 侧栏转 off-canvas 抽屉**（`.open` + `.sn-scrim`）/ 850 topbar 内边距 + 面包屑隐藏 / 560 内容级紧凑；`tailwind.config.js` 以 `screens.extend` 新增 `sn-lg/sn-md/sn-sm`，**不覆盖 Tailwind 默认断点**（233 组件的 `lg:`/`md:` 不漂移）。
+- **内容 padding 对齐 demo `.content`**：`.sentinel .layout` `24px 32px 64px` → `28px 32px 48px`；`PageLayout` 工具页 `px-4 sm:px-6 pt-4 pb-16` → `px-4 sm:px-8 pt-7 pb-12`。
+
+### Verification（门禁，附复跑命令）
+- `cd frontend && npx tsc --noEmit` → exit 0。
+- `cd frontend && npx vitest run` → **Test Files 114 passed (114) / Tests 776 passed (776)**，0 失败 0 跳过。
+- `cd frontend && npx vite build --logLevel error` → exit 0，`dist` 1.8M。
+- `python3 scripts/generate_meta.py --check` → OK（本批无后端改动，jobs 56 / collectors 19 / routers 93 / services 147）。
+- 数值口径 = demo **层叠生效值**（非文件首个声明）：花括号深度 + per-level media 栈解析，两个独立解析器互验 `TOTAL RULES: 846`；复现见 DEV-0470 + `reviews/V9-B2.md`。
+- **F5 独立复核三轮**：`reviews/V9-B2.md`（第三轮结论「部分成立」→ 6 修复 / 1 登记不修 / 1 驳斥；前两轮为错误来源，历史保留）。
+- **fail loud**：① 浏览器像素取证未做（browser guest 不可用），真实渲染未验证；② `sn-*` Tailwind 断点当前**零 JSX 消费者**，属 B3~B6 预留；③ demo `.userrow` / `.mobile-bottom` 不实现；④ **V9-B1 批未同步本文件**（违反 2026-11-17 重构契约「每批交付须同步 CHANGELOG 与 DEV_LOG」），本条一并补齐。
+
+### 未开工
+- V9-B3 资讯雷达页 / B4 工作台 / B5 知识库 / B6 设置页（四个页面域仍是旧排版）；附件未覆盖功能按既有节点扩展。
+
 ## [Unreleased] — v0.9.0 工具面开放：AGENT_ENGINE_TOOLS 生效（2026-12-02，DEV-0469，未发版）
 
 运行态配置，无代码改动；`backend/version.py` 仍 0.8.12。

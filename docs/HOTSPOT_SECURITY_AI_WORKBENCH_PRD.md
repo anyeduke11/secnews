@@ -34,7 +34,7 @@ owner 2026-11-19 裁决：**工坊 CodeGarden / 技能库 skills / 密钥 secret
 - **密钥**: `llm_secrets` vault 退役，ai_hub 密钥解析改 **env-only**（env 主名 > 别名 > 无；fail-soft 不抛）。告警通道 SMTP 凭据同步改 env-only。
 - **数据**: 新增销毁型迁移 `backend/repository/migrations/137_drop_four_domains.sql`（历史 SQL 文件不删，遵循 append-only）；DROP 覆盖工坊 9 表 / 技能库 4 表 / 密钥 3 表 / 同步 3 表 + 内部运行时孤儿 8 表。
 - **执行链**: 工作区根由 `codegarden/` 改为 **`workspace/`**（enforcer / agent_bridge / 演练脚本 / .gitignore 同步）。
-- **壳不变**: SentinelShell 四菜单（`/` `/knowledge` `/action` `/settings`）仍是唯一壳；v1 九领域对象与三类 receipt 只以嵌入区块进入。〔**2026-12-01 R4 已反转为 NAV3**：壳仍唯一，菜单收口为 `/` 资讯 → `/work` 工作台 → `/settings` 设置，本条历史叙述保留；见本文 §v0.8.11 状态「NAV3 三菜单」行与 `docs/v0.8.11/V0.8.11_PLAN.md` §0 R4〕
+- **壳不变**: SentinelShell 四菜单（`/` `/knowledge` `/action` `/settings`）仍是唯一壳；v1 九领域对象与三类 receipt 只以嵌入区块进入。〔**2026-12-01 R4 已反转为 NAV3**：壳仍唯一，菜单收口为 `/` 资讯 → `/work` 工作台 → `/settings` 设置，本条历史叙述保留；见本文 §v0.8.11 状态「NAV3 三菜单」行与 `docs/v0.8.11/V0.8.11_PLAN.md` §0 R4〕〔**2026-12-02 V9-B2 owner 裁决再反转为 NAV4 四菜单 + SENTINEL V9 左侧栏壳**：壳**仍恒为 1**（未新增第二个应用壳），形态由「顶部 masthead + 版面条 + 印务条」整体替换为「232px 暗色左侧栏 + 60px sticky topbar + max-width 1240px 内容区」；一级 = 资讯雷达 `/` · 工作台 `/work` · 知识库 `/knowledge` · 设置 `/settings`；二级域导航从独立 bandnav 条改为**主列 topbar 之下的 V9 tab 语言条 `.sn-subtabs`**（demo 侧栏仅 4 个一级入口、无二级项；bandnav 条与折叠偏好一并退役）；`/action` 仍不是菜单，`normalizeLayer('action')→'work'` 保留。**本条推翻 2026-12-01 R4 的导航层收口，路由树依旧不动**；依据 owner 附件 `docs/SENTINEL_V9_产品设计PRD_实现版.md` + `docs/sentinel-v9/SENTINEL_V9_PRD.md` §11.1 + demo 截图，留痕 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-02.md` §V9-B2 与 DEV-0470〕
 - **文档效力**: 本文以下章节中凡出现 CodeGarden / 技能库 / 密钥库 / 跨端同步的能力、分期、路由与验收描述，**一律视为已废止**；架构数字以 §6 更新值为准。审计留痕见 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-19.md`。
 
 ## 阅读前提：2026-11-21 v0.8.10 立项（AI Native × Pi 二次开发）
@@ -70,6 +70,17 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 **Pi 引擎作用域边界（owner 逐问答复，权威契约 = [`docs/v0.9.0/V0.9.0_PI_SCOPE.md`](v0.9.0/V0.9.0_PI_SCOPE.md)）**：B1 文件读写按 `AGENT_ENGINE_ALLOWED_PATHS` 目录 allowlist（集合内读写无限制、集合外拒绝）· B2 bash 复用 `backend/services/command_guard.py` 黑名单 · B3 放开载体走 env 显式白名单（`AGENT_ENGINE_TOOLS` 默认仍 `"none"`，删 env 即回滚）· B4 全工具入 `gateway-audit.jsonl` + 写操作落盘变更前全文快照（after 摘要入审计）。**首发 allowlist（owner 2026-12-02 配置）**：`workspace/,llm-wiki-2.0/`；`AGENT_ENGINE_TOKEN` 已配置（本地共享 secret，fail-closed 语义不变）。`backend/config/*_skills` 因 `protectedPaths`（防引擎改自身守卫）暂不可授权 —— skill 读路径由后端 `skills.py` 注入，不受影响；`docs/` 二期再议。
 
 **壳与职责重定义（NAV3 三菜单，owner 2026-12-01）**：`/` 资讯 = 轮询与供给；`/work` 工作台 = **知识与行动聚焦**（K1/K2 的唯一主战场）；`/settings` 设置 = 功能设置与**能力补齐**（含引擎边界与工具白名单配置入口）。三页职责重构列为 v0.9.0 交付项（§4 V4），壳数量仍恒为 1、禁止新一级入口。
+
+**壳形态与一级导航再裁决（NAV4 四菜单 + V9 侧栏壳，owner 2026-12-02 V9-B2）**：owner 参考 SENTINEL V9 附件裁决「参考附件对整个前端进行重构」，并**主动否决**执行侧「保持 NAV3 + 保留顶栏壳」的推荐，锁定四项（不折中，Rule 7）：
+
+| 裁决项 | 生效口径 | 被推翻的历史条款 |
+|--------|----------|------------------|
+| 一级导航 | **NAV4 四菜单** = 资讯雷达 `/` · 工作台 `/work` · 知识库 `/knowledge` · 设置 `/settings` | 2026-12-01 R4「NAV3 三菜单」导航层收口 |
+| 壳形态 | **V9 232px 暗色左侧栏 + 60px sticky topbar + 内容区 max-width 1240px**（= demo `index.html` 在 1440px 视口下的**层叠生效**值 —— L54–L56 为后置顶层 refinement 块、L57 为独立 `@media`（抽屉档），顶掉 L8/L9/L10 基础档的 236px/72px/1500px 死声明；见 DEV-0470「V9-B2 三次更正」）；bandnav 独立条退役，二级域导航改为主列 topbar 之下的 V9 tab 语言条 `.sn-subtabs`（demo 侧栏仅 4 个一级入口、无二级项）；管道心跳由通栏 pressbar 迁为侧栏底部 `.sn-system-card` | `frontend/src/AGENTS.md` 规则 0「顶部 3-tab / 左侧 AppNav 不得复活」 |
+| 视觉基调 | **V9 暖纸 + lime**，`tokens.css` 默认亮色 `:root` 为唯一令牌源（V9-B1 已落地）；`paper` 保留编辑部暖红、`dark` 保留夜巡 | redesign-v1 冷蓝亮色基线 |
+| 冲突裁决 | PRD 与 demo 自冲突项**以 demo 为准**（lime `#c5f04b`、壳层断点 1150/900/850/560、设置二级 8 项、保留 9–11px meta 小字）；**「以 demo 为准」= 桌面视口实际渲染的层叠结果，不是文件里最早出现的那组声明** | `docs/sentinel-v9/SENTINEL_V9_PRD.md` §9.3 断点 1280/1100/900/600 |
+
+**边界不变**：壳数量恒为 **1**（本批是同一 `SentinelShell` 的形态替换，不是新壳）；路由树零增删（`/knowledge` `/action` 直达语义沿用）；禁止新增平行组件目录（如 `components-v2/`），附件未覆盖的功能一律挂既有节点扩展。**「禁止新一级入口」条款自本批起改为「一级入口恒为 4，第 5 个需 owner 裁决」**。
 
 ---
 
@@ -155,9 +166,9 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
-| **NAV3 三菜单** | ✅ 已落地 (B4, 2026-12-01) | 资讯 `/` / 工作台 `/work` / 设置 `/settings`；`SentinelShell` 唯一壳。owner 裁决 R4（2026-12-01）：NAV4 四菜单（2026-09-13）收口为三菜单，**只并导航层不动路由树**——`/knowledge` `/action` 保留直达，`knowledge`/`action` 成为 `work` 兼容别名（`normalizeLayer()`）；`/action` 拆 `index`(行动队列)/`overview`(执行总览)/`console`(指挥台) 三子路由；bandnav 16→10 chip；Logo 首页指 `/work`（R12） |
+| **NAV4 四菜单 + V9 侧栏壳** | 🟡 改造中 (V9-B2, 2026-12-02) | 资讯雷达 `/` · 工作台 `/work` · 知识库 `/knowledge` · 设置 `/settings`；`SentinelShell` 仍唯一壳，形态 = 232px 暗色左侧栏（brand + 一级 4 项 + 底部 `.sn-system-card` 心跳；侧栏内无二级项，demo 的 userrow 不实现）+ 60px sticky topbar（面包屑 / CommandBar 搜索 / 主题 / 时钟）+ 其下 `.sn-subtabs` 二级导航条 + 内容区 `max-width:1240px`（`var(--shell-w)` 单一来源，`sentinel.css` 的 `.layout`/`.endnote` 同consume 该令牌）。〔历史：2026-09-13 NAV4 → 2026-12-01 R4 收口 NAV3（bandnav 16→10 chip）→ 2026-12-02 V9-B2 反转回 NAV4 并整体替换壳形态；`/knowledge` 恢复一级，`action` 仍为 `work` 别名，`/action` 三子路由与「路由树不动」沿用 R4；**bandnav 条与折叠偏好（实际键名 `bandnav-collapsed`，见 `lib/bandnavPrefs.ts` 删除点）随本批退役**，Logo 首页仍指 `/work`（R12 未变）〕 |
 | **SentinelLayout 三层路由** | ⚠️ 部分退役 | `/` 资料层、`/action` 行动层、`/cases/:id` 深链 存活；`/judge` 和 `/judge/graph` 已重定向，`SentinelJudgePage` 组件存在但不可达 |
-| **PageLayout 工具页** | ✅ 53 路由 | 全部 lazy 加载，通过 `menuOf()` 自动归属三菜单 |
+| **PageLayout 工具页** | ✅ 53 路由 | 全部 lazy 加载，通过 `menuOf()` 自动归属四菜单（V9-B2 起：`/knowledge` `/deep` `/reviews` `/reader` `/tags` `/extract` 归知识库，`/action` `/report` `/cases` 归工作台） |
 | **SecNewsShell** | 已拆挂且工作树已删除旧文件 | 6 视图直挂 PageLayout；该删除在本轮开始前已存在 |
 | **UTILITY_GROUPS** | ✅ 已删除 | 17 项更多菜单已物理删除 |
 | **主题模式** | ✅ 3 态 | light / dark / paper（暖米黄纸底 + 衬线字体） |

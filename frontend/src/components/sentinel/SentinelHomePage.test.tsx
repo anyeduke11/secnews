@@ -216,8 +216,8 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
 
     // 品牌
     expect(screen.getByText('SecNews')).toBeInTheDocument();
-    // PIPELINE LIVE 心跳
-    expect(screen.getByText('PIPELINE LIVE')).toBeInTheDocument();
+    // V9-B2: 管道心跳 = 侧栏底部系统卡 (原通栏 pressbar「PIPELINE LIVE」)
+    expect(screen.getByText('采集管道 / PIPELINE')).toBeInTheDocument();
     // 四态阅读模式 (P1 2026-09-27 文案: brief=全量 / scan=精选)
     for (const label of ['全量', '精选', '深度', '告警']) {
       expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
@@ -430,7 +430,7 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     expect(screen.queryByRole('button', { name: /更多/ })).toBeNull();
     expect(screen.queryByRole('menu', { name: '功能入口' })).toBeNull();
 
-    // 四菜单 tab 由 menuOf 自动归属当前首页 (/ → data=资讯); ^锚定避免命中版面条「情报流」chip
+    // 四菜单 tab 由 menuOf 自动归属当前首页 (/ → data=资讯); ^锚定避免命中二级导航「情报流」chip
     expect(screen.getByRole('link', { name: /^资讯/ }).className).toContain('active');
   });
 
@@ -725,12 +725,12 @@ describe('SentinelHomePage — SSE 刷新节奏契约 (cadence 修正批)', () =
 });
 
 describe('SentinelHomePage — A1 sticky 层叠修整 (DEV-0188)', () => {
-  it('两条 controlbar: 检索条 sticky 偏移联动版面条高度变量 (controlbar 不依赖数据加载, 始终渲染)', () => {
+  it('两条 controlbar: 检索条 sticky 偏移联动壳层顶栏高度变量 (controlbar 不依赖数据加载, 始终渲染)', () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
     const bars = document.querySelectorAll<HTMLElement>('.controlbar');
     expect(bars.length).toBe(2);
-    // 第二条 (检索条) 的 sticky top 让出 bandnav 高度 + 第一条高度, 随收起态联动
-    expect(bars[1].style.top).toBe('calc(var(--sn-bandnav-h) + 52px)');
+    // 第二条 (检索条) 的 sticky top 让出壳层 topbar 高度 + 第一条高度
+    expect(bars[1].style.top).toBe('calc(var(--sn-topbar-h) + 52px)');
   });
 });
 

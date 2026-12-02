@@ -9,6 +9,17 @@ export default {
   ],
   theme: {
     extend: {
+      // V9-B2 (DEV-0470): 断点策略见 frontend/src/AGENTS.md 硬规则 0 ——
+      // 只新增 sn-* 三档对齐 V9 demo 壳层**生效**断点, 不覆盖 Tailwind 默认断点,
+      // 存量组件的 lg:/md:/sm: 语义不得漂移。
+      // demo 层叠复算实测: 1150 = 收窄档 (L21/L57), 900 = 侧栏转 off-canvas 抽屉档 (L57),
+      // 560 = 内容级紧凑档 (L23, 无壳层尺寸)。850 (L22) 另管 topbar 内边距/面包屑隐藏,
+      // 只在 shell.css 内部使用, 不作为 JSX 实用类档位。
+      screens: {
+        'sn-lg': '1150px',
+        'sn-md': '900px',
+        'sn-sm': '560px',
+      },
       colors: {
         'cat-ai':       'var(--color-ai)',
         'cat-security': 'var(--color-security)',

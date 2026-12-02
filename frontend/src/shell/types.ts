@@ -35,6 +35,6 @@ export interface SourceHealthRow {
   last_seen_at?: string | null;
 }
 
-/** 版面条 (bandnav, 方案A 原型) — 当前菜单的二级域 chip。
+/** 二级导航条 (sn-subtabs, V9-B2 前为 bandnav 版面条) — 当前菜单的二级域 chip。
  *  gate 项与 routes/index.tsx 的 features.* 条件注册同源: gate 关闭的 chip 不渲染。 */
 export type BandItem = { label: string; to: string; gate?: keyof FeatureFlags };

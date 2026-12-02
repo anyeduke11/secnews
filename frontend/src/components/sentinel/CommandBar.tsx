@@ -1,7 +1,7 @@
 /**
  * CommandBar — Shell 常驻命令栏 (v0.8.6 P1-4, M4 轴④)。
  *
- * PRD 用例 B: 挂 masthead (四菜单右侧, "常驻四菜单顶部"), 零新路由 (NAV4)。
+ * PRD 用例 B: 挂 sn-topbar (V9-B2 壳顶栏右侧, "常驻一级导航之下"), 零新路由 (NAV4)。
  * 固定四类意图模板 (查询/建案/出报告/执行), 本地规则路由; 结果卡:
  *  - query → 信号列表带 Source url (验收①);
  *  - create_case/report → proposal 已进审批收件箱 (验收②, 广播刷新事件);

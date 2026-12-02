@@ -126,7 +126,7 @@ describe('WorkbenchPage — /work 落地页', () => {
 
   it('NAV3 壳: 工作台 tab 高亮 (R4 只并导航层)', async () => {
     const { container } = render_();
-    await waitFor(() => expect(container.querySelector('.nv.active')).not.toBeNull());
-    expect(container.querySelector('.nv.active')).toHaveTextContent('工作台');
+    await waitFor(() => expect(container.querySelector('.navitem.active')).not.toBeNull());
+    expect(container.querySelector('.navitem.active')).toHaveTextContent('工作台');
   });
 });

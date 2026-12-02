@@ -111,7 +111,7 @@ export function FeedSearchBar(props: FeedSearchBarProps) {
   return (
     <div
       className="controlbar controlbar-search"
-      style={{ top: 'calc(var(--sn-bandnav-h) + 52px)' }}
+      style={{ top: 'calc(var(--sn-topbar-h) + 52px)' }}
     >
       <div className="search-box search-box-feed">
         <span className="search-icon search-icon-feed" aria-hidden="true">

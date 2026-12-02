@@ -52,7 +52,7 @@ describe('PageLayout', () => {
     expect(screen.queryByText('Home')).not.toBeInTheDocument();
   });
 
-  it('wraps content in SentinelShell (唯一壳: 顶部横向导航 + 心跳条, 无左侧 AppNav)', () => {
+  it('wraps content in SentinelShell (唯一壳: V9 左侧栏 + 顶栏 + 二级导航条)', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/']}>
         <Routes>
@@ -62,13 +62,14 @@ describe('PageLayout', () => {
         </Routes>
       </MemoryRouter>
     );
-    // 2026-12-01 B4 NAV3: 工具页与三菜单页共用 SentinelShell 顶部横向导航 (唯一壳)
-    expect(container.querySelector('div.sentinel')).toBeInTheDocument();
+    // 2026-12-02 V9-B2: 工具页与一级菜单页共用 SentinelShell 侧栏壳 (唯一壳)
+    expect(container.querySelector('div.sentinel.sn-shell')).toBeInTheDocument();
+    expect(container.querySelector('aside.sn-sidebar')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
-    // Phase 2 (DEV-0181): 心跳条改编辑部印务条 pressbar, 版面条 bandnav 上线
-    expect(container.querySelector('section.pressbar')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: '版面条' })).toBeInTheDocument();
-    // 左侧 AppNav 已物理删除: 全站导航只有 masthead + bandnav 两条
+    // 心跳条 = 侧栏底部系统卡; 二级导航条接管原版面条
+    expect(container.querySelector('section.sn-system-card')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: '二级导航' })).toBeInTheDocument();
+    // 全站导航只有侧栏主导航 + 二级导航两条
     expect(screen.getAllByRole('navigation')).toHaveLength(2);
     expect(container.querySelector('#main-content')).toBeInTheDocument();
   });

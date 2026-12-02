@@ -175,7 +175,7 @@ describe('SentinelActionPage 布局壳 (/action index → 行动队列)', () => 
     expect(screen.queryByText('复习栈')).toBeNull();
     screen.getByText('判读待办');
     // 壳: NAV3 三菜单, 行动域归工作台 (R4 只并导航层)
-    expect(container.querySelector('.nv.active')).toHaveTextContent('工作台');
+    expect(container.querySelector('.navitem.active')).toHaveTextContent('工作台');
   });
 
   it('真实数据驱动: 判读队列与今日收录均来自接口', async () => {
@@ -456,6 +456,6 @@ describe('ActionOverviewView (/action/overview 执行总览)', () => {
     expect(container.querySelector('[data-testid="case-queue-panel"]')).toBeNull();
     expect(container.querySelector('#ac-h-out')).toBeNull();
     // 壳层仍常驻
-    expect(container.querySelector('.nv.active')).toHaveTextContent('工作台');
+    expect(container.querySelector('.navitem.active')).toHaveTextContent('工作台');
   });
 });

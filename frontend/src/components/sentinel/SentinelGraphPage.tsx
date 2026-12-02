@@ -221,7 +221,7 @@ export function SentinelGraphPage() {
   }, []);
 
   return (
-    <SentinelShell layer="work" ingested={ingested}>
+    <SentinelShell layer="knowledge" ingested={ingested}>
       <section className="scr kg-scr" aria-label="判断层 · 知识图谱">
         <div className="kg-headrow">
           <div>

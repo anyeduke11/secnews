@@ -18,6 +18,8 @@ import * as P from './lazy-imports';
 // v0.8.5 反向收敛 (2026-09-08 裁决, spec = docs/v0.8.5/V0.8.5_PLAN.md §5):
 //  - 三层 Sentinel 恢复为唯一壳: / (资料层) → /judge (判断层) → /action (行动层),
 //    走 SentinelLayout 全屏组 (无 AppNav), 壳由各页内嵌 SentinelShell 提供 (心跳条常驻)
+//    〔历史口径, 2026-12-02 V9-B2 (DEV-0470) 起: 唯一壳 = shell/AppShell 的 .sentinel.sn-shell
+//      V9 侧栏壳 (232px 暗色栏 + 60px sticky topbar, demo 层叠生效档), 导航层为 NAV4 四菜单; 本文件路由树不变〕
 //  - v1 四入口降级: /workbench /intel → /, /cases → /judge (QueryRedirect 透传 query)
 //  - V1SentinelShell 物理删除; /garden 保留重定向到 /action (2026-11-19 工坊域删除, 旧链接兼容)
 //  - 守卫: routes/__tests__/v085_route_shell.test.tsx 锁定上述口径, 违反即 CI 红
@@ -78,7 +80,7 @@ export function AppRoutes() {
       <Route path="/cases" element={<QueryRedirect to="/action" />} />
       <Route path="/judge/graph" element={<Navigate to="/knowledge/graph" replace />} />
 
-      {/* ===== v0.8.5 Sentinel 全屏壳 (唯一壳, 无 AppNav; 心跳条由页内 SentinelShell 提供) ===== */}
+      {/* ===== V9 侧栏壳 (唯一壳; 一级导航 4 项在 aside.sn-sidebar, 管道心跳在侧栏底部系统卡) ===== */}
       <Route element={<SentinelLayout />}>
         {/* 资料层: 有什么新的、可信的变化影响我 (判读台主体已拆入本页质量区, NAV4 2026-09-13)
          * B2 2026-11-17: ToastProvider 提到 App 根, 本路由不再单独包 Provider */}
@@ -102,7 +104,7 @@ export function AppRoutes() {
       <Route path="/workbench" element={<QueryRedirect to="/" />} />
       <Route path="/intel" element={<QueryRedirect to="/" />} />
 
-      {/* ===== 工具页组 (PageLayout: ToastProvider + AppNav 侧栏) ===== */}
+      {/* ===== 工具页组 (PageLayout: SentinelShell 侧栏壳 + 居中内容容器; Toast 在 App 根) ===== */}
       <Route element={<PageLayout />}>
         <Route path="/category/:cat" element={<CategoryRedirect />} />
         {/* v1.0.1 一致性重构: /weekly-report 残留 redirect 删除 (无外部引用, redirect 与 /report 重复) */}

@@ -1,278 +1,378 @@
 /* ============================================================
- * shell.css — 哨兵终端壳层与全站共享原子
+ * shell/shell.css — Sentinel 壳层样式 (sentinel scope token 层 + V9 左侧栏壳)
  *
- * 归属: 报头 masthead / 命令栏 cmdbar / 版面条 bandnav / 印务条 pressbar /
- *       空态与骨架 (empty-panel / empty-ring / empty-cta / skel-line) /
- *       全局 token 别名 (.sentinel --sn-*) / 元素级重置
- * 由 shell/AppShell.tsx 全局 import; 业务域样式不得写入本文件。
- *
- * 2026-11-19 B6-d: 自 components/sentinel/sentinel.css 纯机械拆出
- * (零选择器改名 / 零属性值改动)。
+ * 归属: 报头品牌区 brand / 命令栏 cmdbar / 二级导航条 sn-subtabs / 侧栏系统卡 sn-system-card /
+ *       阅读模式 / 频道 chip / 空态 / 通用原子。由 AppShell import, 全站壳层共享。
+ * 边界 (frontend/src/AGENTS.md 硬规则):
+ *  - sentinel.css / pages.css 只留各自域样式, 不放壳层原子
+ *  - 本文件只做 .sentinel{--sn-*} 转发 + 消费, 禁止定义新色值
+ *  - 壳层消费必须经本文件的 --sn-* 转发层 (唯一入口是 tokens.css L1)
+ * 形态 (2026-12-02 V9-B2 / DEV-0470, owner 裁决「全量迁移 V9 左侧栏布局」+「以 demo 为准」):
+ *  - 232px 暗色左侧栏 = 一级导航 4 项 + 底部系统卡, 侧栏内无二级项
+ *  - 主列 = 60px sticky topbar + 二级导航条 sn-subtabs + 内容列 max-width 1240px
+ *  - ≤900px 侧栏转 off-canvas 抽屉 (.open + .sn-scrim)
+ * 「以 demo 为准」的操作口径 = demo **桌面视口下实际渲染**的层叠结果, 而不是文件里最早出现的那组声明:
+ *   `index.html` L54-L56 是后置的**顶层** refinement 块 (media 上下文为空), L57 是**独立** `@media` 包裹
+ *   (花括号深度 + media 栈解析实证, 复现命令见 DEV-0470), 按源顺序覆盖 L8/L9/L10 基础档
+ *   → 生效值 **232px 侧栏 / 60px topbar / 1240px 内容 (padding 28px 32px 48px) / navitem 14px / topbar gap 20px**;
+ *   L8/L9 顶层与 L22(@850) 的 `236px`、L9 的 `72px`、L21(@1150) 的 `200px`、L22(@850) 的 `62px`、
+ *   L10 的 `1500px / 34px 38px 50px` 均被后置块顶掉 = 死声明;
+ *   壳层抽屉档实为 L57 `@media(max-width:900px)`, demo **不存在** 560px 壳层档 (L23 仅隐藏 .notification)。
+ *  〔历史留痕: V9-B2 首版即按上述生效值实现 → 一轮复核把 L55 误读为手机档、改作 236/72/1500 →
+ *    二次层叠复算证伪该更正后回改, 全过程见 DEV-0470 + reviews/V9-B2.md〕
+ *  〔历史: 2026-11-17 自 components/sentinel/sentinel.css 迁出「顶部 masthead + 吸顶 bandnav + 通栏 pressbar」
+ *    编辑部三栏形态 — 本批整体退役〕
  * ============================================================ */
 
+/* ===== sentinel scope: token 转发 (唯一入口是 tokens.css L1, 本文件不得定义新色值) ===== */
 .sentinel{
-  /* Token 单一真相源: 全部转发 index.css 全局 token (随 data-theme 自动翻转)。
-     不在这里重复字面值, 否则旧页面与哨兵终端会各自漂移。 */
-  --sn-bg:var(--bg-primary); --sn-bg-lift:var(--bg-lift); --sn-bg-panel:var(--bg-card); --sn-bg-hover:var(--bg-hover);
-  --sn-line:var(--line); --sn-line-strong:var(--line-strong);
-  --sn-ink:var(--ink); --sn-ink-2:var(--ink-2); --sn-ink-3:var(--ink-3);
-  --sn-mint:var(--mint); --sn-mint-dim:var(--mint-dim);
-  --sn-amber:var(--amber); --sn-amber-dim:var(--amber-dim);
-  --sn-red:var(--red); --sn-red-dim:var(--red-dim);
-  --sn-accent:var(--accent); --sn-serif:var(--font-serif);
-  /* A1 (DEV-0188): 版面条高度变量 — sticky 控件条偏移随收起态联动 */
-  --sn-bandnav-h:33px;
-  --sn-cat-ai:var(--color-ai); --sn-cat-sec:var(--color-security); --sn-cat-fin:var(--color-finance);
-  --sn-cat-vc:var(--color-startup); --sn-cat-bid:var(--color-bid); --sn-cat-git:var(--color-github); --sn-cat-tech:var(--color-tech);
+  --sn-bg:var(--bg-primary);
+  --sn-bg-lift:var(--bg-elevated);
+  --sn-bg-hover:var(--bg-hover);
+  --sn-ink:var(--text-primary);
+  --sn-ink-2:var(--text-secondary);
+  --sn-ink-3:var(--text-muted);
+  --sn-line:var(--border-default);
+  --sn-line-strong:var(--border-strong);
+  --sn-mint:var(--color-success);
+  --sn-mint-dim:var(--bg-success);
+  --sn-mint-soft:var(--bg-success-soft);
+  --sn-red:var(--color-error);
+  --sn-red-dim:var(--bg-error);
+  --sn-amber:var(--color-warning);
+  --sn-amber-dim:var(--bg-warning);
+  --sn-blue:var(--color-info);
+  --sn-blue-dim:var(--bg-info);
+  --sn-cyan:var(--accent-cyan);
+  --sn-gold:var(--accent-gold);
+  --sn-cat-ai:var(--cat-ai);
+  --sn-cat-fin:var(--cat-finance);
+  --sn-cat-sec:var(--cat-security);
+  --sn-cat-startup:var(--cat-startup);
+  --sn-cat-trend:var(--cat-trending);
+  --sn-cat-gov:var(--cat-gov);
+  --sn-cat-tech:var(--cat-tech);
+  --sn-cat-bid:var(--cat-bid);
+  --sn-cat-vuln:var(--cat-vuln);
+  --sn-cat-enterprise:var(--cat-enterprise);
+  /* V9 暗色面 (侧栏 / 系统卡) — 四主题均有定义, 保证侧栏恒为深墨 */
+  --sn-inv:var(--surface-inverse);
+  --sn-inv-2:var(--surface-inverse-2);
+  --sn-inv-ink:var(--ink-on-inverse);
+  --sn-inv-ink-2:var(--ink-on-inverse-2);
+  --sn-lime:var(--lime);
+  --sn-lime-dim:var(--lime-dim);
+  --sn-lime-ink:var(--lime-ink);
+  --sn-accent:var(--lime);
+  --sn-topbar-h:60px;
+  --sn-serif:var(--font-serif);
   --sn-mono:var(--font-mono);
-  --sn-sans:var(--font-sans);
-
-  margin:0;padding:0;
-  min-height:100vh;
+  --sn-num:'JetBrains Mono',ui-monospace,monospace;
+  /* 2026-12-02 V9-B2 (DEV-0470): masthead 62px 报头 + bandnav 33px 版面条 → 60px sticky topbar (demo L9→L55 层叠生效值)
+     变量随之改名 --sn-bandnav-h → --sn-topbar-h (feed 吸顶层 controlbar / controlbar-search 的 top 偏移消费点同步) */
+  font-family:var(--font-sans);
   background:var(--sn-bg);
   color:var(--sn-ink);
-  font-family:var(--sn-sans);font-size:15px;line-height:1.6;
-  -webkit-font-smoothing:antialiased;
-  overflow-x:hidden;
+  min-height:100vh;
 }
 .sentinel ::selection{background:var(--sn-mint-dim);color:var(--sn-ink)}
-/* 元素级重置必须保持 (0,0,1) 特异度: 壳已包住工具页 (PageLayout), 写成 .sentinel a / .sentinel button
-   会以 (0,1,1) 压过工具页里的 Tailwind 工具类 (bg-* / border / text-*), 剥掉按钮背景与边框。
-   border 不能用简写 (border:0 会连 border-style 一起重置为 none, Tailwind .border 只设宽度、样式靠 preflight 的 *{border-style:solid}) */
+/* P1-2 元素级重置: 仅 .sentinel 作用域内, 中和全局 normalize 对 <a>/<button> 的污染
+   (全局样式经 html[data-theme] 提升至 (0,2,0), 故此处用 :where() 归零特异度, 让 token 层始终胜出)。
+   不改全局文件、不影响非 sentinel 页面; 外观仍由下方侧栏/topbar 类名与 token 层决定。 */
 :where(.sentinel) a{color:inherit;text-decoration:none}
-:where(.sentinel) button{font-family:inherit;color:inherit;background:none;border-width:0;cursor:pointer}
+:where(.sentinel) button{
+  appearance:none;background:none;border-width:0;border-style:solid;border-color:var(--sn-line);
+  margin:0;font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;
+  text-align:left;cursor:pointer;
+}
+:where(.sentinel) svg{display:inline-block;vertical-align:middle}
+:where(.sentinel) input{font-family:inherit}
+/* W-8 (v0.8.6 复核): 键盘焦点环 — 仅 :focus-visible, 不影响鼠标用户 */
+.sentinel .focus-ring:focus-visible,
+:where(.sentinel) a:focus-visible,
+:where(.sentinel) button:focus-visible,
+:where(.sentinel) input:focus-visible{outline:2px solid var(--sn-accent);outline-offset:2px}
+
+/* ============================================================
+ * V9 壳布局: 232px 侧栏 + 主列 (topbar / subtabs / body)
+ * 不用 demo 的 position:fixed + grid 双记账, 改为 sticky 网格 (滚动条归一、无宽度重复)
+ * ============================================================ */
+.sentinel.sn-shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.sentinel .sn-main{display:flex;flex-direction:column;min-width:0}
+.sentinel .sn-body{flex:1;min-width:0}
 /* 工具页内容区 (PageLayout #main-content) 复位到 body 口径: 这些页面按 body 的等宽 13/14px 设计,
-   不吃壳的 15px 无衬线终端排版; 壳自身 masthead / pressbar 不受影响 */
+   不吃壳的无衬线终端排版 (V9-B2 壳重写时曾误删本条, 复核后原样恢复, tokens.css:497 注释指向此处) */
 .sentinel .tool-main{font-family:var(--font-mono);font-size:var(--body-fs,13px);line-height:var(--body-lh,1.65)}
-.sentinel :focus-visible{outline:2px solid var(--sn-mint);outline-offset:2px;border-radius:2px}
-.sentinel .mono{font-family:var(--sn-mono)}
-.sentinel .num{font-family:var(--sn-mono);font-feature-settings:'tnum'}
 
-/* ===== 报头 masthead (Phase 2 编辑部形态, 对齐方案A 原型) =====
-   衬线品牌字 + 四菜单排版式导航 (active = accent 下划线) + 控制 (主题/时钟/设置)。
-   色板全部走 --sn-* 转发: 亮/暗主题保持哨兵色相, paper 主题自动获得编辑部暖色。 */
-.sentinel .masthead{
-  /* redesign-v1 §2: 56px 定高 sticky 报头, 底色 var(--sn-bg-panel) (demo var(--card)) */
-  position:sticky;top:0;z-index:200;
-  display:flex;align-items:stretch;gap:24px;
-  height:56px;padding:0 24px;
-  background:var(--sn-bg-panel);
-  border-bottom:1px solid var(--sn-line-strong);
-  font-family:var(--sn-sans);font-size:15px;
+/* ===== 侧栏 ===== */
+.sentinel .sn-sidebar{
+  position:sticky;top:0;height:100vh;overflow-y:auto;
+  display:flex;flex-direction:column;
+  padding:26px 18px 18px;
+  background:var(--sn-inv);
+  color:var(--sn-inv-ink);
+  border-right:1px solid color-mix(in srgb,var(--sn-inv-ink) 10%,transparent);
+  scrollbar-width:thin;
 }
-.sentinel .mh-brand{
-  display:flex;align-items:baseline;gap:10px;min-width:0;
-  align-self:center;text-decoration:none;
+.sentinel .brand{display:flex;align-items:center;gap:10px;padding:2px 2px 20px;flex:none}
+.sentinel .brandmark{
+  width:34px;height:34px;border-radius:10px;flex:none;
+  display:grid;place-items:center;
+  background:var(--sn-lime);color:var(--sn-lime-ink);
 }
-.sentinel .mh-title{
-  font-family:var(--sn-serif);font-weight:900;font-size:21px;line-height:1.15;
-  letter-spacing:-.02em;transition:color .15s ease;
+.sentinel .brand-text{display:block;min-width:0}
+.sentinel .brandname{
+  display:block;font-family:var(--sn-serif);font-size:15px;font-weight:800;
+  letter-spacing:.13em;line-height:1.15;color:var(--sn-inv-ink);white-space:nowrap;
 }
-.sentinel .mh-brand:hover .mh-title{color:var(--sn-accent)}
-.sentinel .mh-sub{font-family:var(--sn-mono);font-size:10px;letter-spacing:.14em;color:var(--sn-ink-3);text-transform:uppercase}
+.sentinel .brandsub{
+  display:block;font-family:var(--sn-mono);font-size:9px;font-weight:600;
+  letter-spacing:.18em;color:var(--sn-inv-ink-2);margin-top:3px;white-space:nowrap;
+}
+.sentinel .sn-nav{display:block}
+.sentinel .navlabel{
+  font-family:var(--sn-mono);font-size:10px;font-weight:700;letter-spacing:.15em;
+  color:var(--sn-inv-ink-2);opacity:.8;margin:6px 0 9px;padding-left:2px;
+}
+.sentinel .navlabel.system{margin-top:20px}
+.sentinel .navitem{
+  display:block;width:100%;box-sizing:border-box;
+  padding:12px 13px;margin-bottom:3px;border-radius:9px;
+  font-size:14px;font-weight:500;line-height:1.2;
+  color:var(--sn-inv-ink-2);
+  transition:background .16s ease,color .16s ease;
+}
+/* demo L55 顶层 refinement: 一级导航项 14px + main-nav 间距 (L9 的 13px 已被层叠顶掉) */
+.sentinel .navitem.main-nav{margin-bottom:5px}
+.sentinel .navitem:hover{
+  background:color-mix(in srgb,var(--sn-inv-ink) 9%,transparent);
+  color:var(--sn-inv-ink);
+}
+.sentinel .navitem.active{background:var(--sn-lime);color:var(--sn-lime-ink);font-weight:700}
+.sentinel .sidebar-bottom{margin-top:auto;padding-top:18px}
 
-/* 三菜单导航 NAV3 (排版式 nv, 替代旧 icon chip; B4 2026-12-01) */
-.sentinel .mh-nav{display:flex;align-items:stretch;min-width:0}
-.sentinel .nv{
-  position:relative;display:flex;align-items:baseline;gap:7px;
-  padding:9px 0 10px;text-decoration:none;
-}
-.sentinel .nv + .nv{margin-left:20px;padding-left:20px;border-left:1px solid var(--sn-line)}
-.sentinel .nv-main{font-family:var(--sn-sans);font-size:15px;font-weight:600;color:var(--sn-ink-2);transition:color .15s ease}
-.sentinel .nv-sub{font-family:var(--sn-mono);font-size:9px;letter-spacing:.14em;color:var(--sn-ink-3);white-space:nowrap;text-transform:uppercase}
-.sentinel .nv::after{
-  content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--sn-accent);
-  transform:scaleX(0);transform-origin:left;transition:transform .16s ease;
-}
-.sentinel .nv:hover .nv-main{color:var(--sn-ink)}
-.sentinel .nv:hover::after{transform:scaleX(1);background:var(--sn-ink)}
-.sentinel .nv.active .nv-main{color:var(--sn-ink)}
-.sentinel .nv.active::after{transform:scaleX(1);background:var(--sn-accent)}
-.sentinel .nv + .nv::after,
-.sentinel .nv + .nv:hover::after{left:20px}
+/* 窄屏遮罩 (默认隐藏, ≤850px 生效) */
+.sentinel .sn-scrim{display:none}
 
-/* ===== 命令栏 cmdbar (v0.8.6 P1-4 / M4) — masthead 常驻, 排版式细输入 ===== */
+/* ===== 主列顶栏 sn-topbar ===== */
+.sentinel .sn-topbar{
+  position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;gap:20px;   /* demo L9 顶层 gap:20px (@850 才收窄到 12px) */
+  height:var(--sn-topbar-h);padding:0 38px;flex:none;
+  background:var(--sn-bg);
+  border-bottom:1px solid var(--sn-line);
+}
+.sentinel .mobile-menu{
+  display:none;width:32px;height:32px;flex:none;place-items:center;
+  border-radius:8px;color:var(--sn-ink-2);
+}
+.sentinel .mobile-menu:hover{background:var(--sn-bg-hover);color:var(--sn-ink)}
+/* demo L9 `.breadcrumb{display:flex}` 默认可见, L22(@850) 才隐藏 → 本机壳同口径 (原「默认隐藏 + ≥851 显示」反转) */
+.sentinel .sn-crumb{
+  display:flex;align-items:center;gap:9px;
+  min-width:0;font-size:12px;color:var(--sn-ink-3);letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.sentinel .sn-crumb b{color:var(--sn-ink);font-weight:600}
+
+/* ===== 命令栏 cmdbar (v0.8.6 P1-4 / M4) — topbar 内排版式细输入 ===== */
+/* 2026-12-02 V9-B2: position:fixed 浮层 → topbar 流内元素 (demo L9 `.searchbox`); position:relative 保住 .cmd-result 绝对定位
+ * 形态按 demo 生效档取「胶囊」而非先前的下划线式: background/padding 9px 12px/border-radius 9px/gap 10px/width 310px */
 .sentinel .cmdbar{
-  position:relative;display:flex;align-items:center;gap:6px;
-  margin-left:18px;padding-left:18px;border-left:1px solid var(--sn-line);
-  min-width:0;flex:1;max-width:360px;
+  position:relative;display:flex;align-items:center;gap:10px;margin-left:auto;width:310px;flex:none;
+  background:var(--sn-bg-lift);border:1px solid var(--sn-line);border-radius:9px;padding:9px 12px;
+  color:var(--sn-ink-3);
 }
+.sentinel .cmdbar:focus-within{border-color:var(--sn-accent)}
 .sentinel .cmdbar-input{
-  flex:1;min-width:0;padding:6px 10px;border-radius:6px;
-  border:1px solid var(--sn-line);background:transparent;
-  font-family:var(--sn-mono);font-size:12px;color:var(--sn-ink);
-  outline:none;transition:border-color .15s ease;
+  flex:1;width:100%;min-width:0;background:none;border:0;outline:0;
+  color:var(--sn-ink);font-size:12px;
 }
 .sentinel .cmdbar-input::placeholder{color:var(--sn-ink-3)}
-.sentinel .cmdbar-input:focus{border-color:var(--sn-accent)}
 .sentinel .cmdbar-go{
-  padding:6px 10px;border-radius:6px;font-family:var(--sn-mono);font-size:12px;
-  border:1px solid var(--sn-line);color:var(--sn-ink-2);
-  transition:background .15s ease,color .15s ease;
+  width:24px;height:24px;flex:none;border-radius:6px;
+  font-family:var(--sn-mono);font-size:12px;color:var(--sn-ink-2);
 }
 .sentinel .cmdbar-go:hover:not(:disabled){background:var(--sn-bg-hover);color:var(--sn-ink)}
 .sentinel .cmdbar-go:disabled{opacity:.4}
 .sentinel .cmd-result{
-  position:absolute;top:calc(100% + 8px);left:18px;right:0;z-index:30;
-  max-width:420px;padding:10px 12px;border-radius:8px;
-  border:1px solid var(--sn-line);background:var(--sn-bg);
-  box-shadow:0 8px 24px rgba(0,0,0,.12);
-  display:flex;flex-direction:column;gap:4px;
+  position:absolute;top:38px;right:0;z-index:60;width:400px;max-width:calc(100vw - 32px);
+  background:var(--sn-bg-lift);border:1px solid var(--sn-line-strong);border-radius:10px;
+  box-shadow:0 12px 32px rgba(0,0,0,.3);padding:12px 14px;text-align:left;
 }
-.sentinel .mh-meta{
-  margin-left:auto;display:flex;align-items:center;gap:14px;align-self:center;
-  border-left:1px solid var(--sn-line);padding-left:16px;
-}
-.sentinel .clock{font-family:var(--sn-mono);font-size:12px;color:var(--sn-ink-2)}
+/* 命令栏错误行不得撑高 topbar: 浮到输入框下方 */
+.sentinel .cmdbar>p{position:absolute;top:36px;left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* ===== topbar 右段: 主题切换 + 时钟 ===== */
+.sentinel .sn-meta{display:flex;align-items:center;gap:14px;flex:none;font-family:var(--sn-mono);font-size:11.5px;color:var(--sn-ink-3)}
 .sentinel .iconbtn{
-  width:34px;height:34px;border-radius:6px;display:grid;place-items:center;
-  color:var(--sn-ink-2);transition:background .15s ease,color .15s ease;
+  position:relative;display:grid;place-items:center;width:28px;height:28px;border-radius:6px;color:var(--sn-ink-2);
 }
 .sentinel .iconbtn:hover{background:var(--sn-bg-hover);color:var(--sn-ink)}
-
-/* ===== 版面条 bandnav (二级域 chip, 对齐方案A 原型) =====
-   当前菜单的子域入口; sticky 吸顶; current = accent 下划线。 */
-.sentinel .bandnav{
-  position:sticky;top:56px;z-index:190;
-  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
-  padding:6px 24px;
-  background:var(--sn-bg);
-  border-bottom:1px solid var(--sn-line);
-}
-.sentinel .bn-chip{
-  position:relative;display:inline-flex;align-items:baseline;gap:6px;
-  padding:2px 12px;
-  border:1px solid var(--sn-line-strong);border-radius:999px;
-  font-size:11.5px;color:var(--sn-ink-2);
-  text-decoration:none;white-space:nowrap;
-  transition:color .12s ease,border-color .12s ease,background .12s ease;
-}
-.sentinel .bn-chip:hover{color:var(--sn-ink);border-color:var(--sn-ink-3)}
-.sentinel .bn-chip::after{content:none}
-.sentinel .bn-chip.current{color:var(--sn-accent);border-color:var(--sn-accent);background:var(--accent-soft);font-weight:600}
-
-/* A7 (DEV-0188): 版面条收起态 — 高度联动 --sn-bandnav-h, 保留单按钮可再展开 */
-.sentinel.bandnav-collapsed{--sn-bandnav-h:24px}
-.sentinel .bandnav.collapsed{min-height:24px;padding-top:0;padding-bottom:0}
-.sentinel .bn-collapse{
-  margin-left:auto;flex:none;
-  width:24px;height:20px;border-radius:4px;border:none;background:transparent;
-  display:inline-flex;align-items:center;justify-content:center;
-  color:var(--sn-ink-3);cursor:pointer;transition:color .12s ease,background .12s ease;
-}
-.sentinel .bn-collapse:hover{color:var(--sn-ink);background:var(--sn-bg-hover)}
-.sentinel .bn-expand{
-  display:inline-flex;align-items:center;gap:5px;
-  padding:2px 8px;border-radius:4px;border:none;background:transparent;
-  font-family:var(--sn-mono);font-size:11px;color:var(--sn-ink-3);
-  cursor:pointer;transition:color .12s ease,background .12s ease;
-}
-.sentinel .bn-expand:hover{color:var(--sn-ink);background:var(--sn-bg-hover)}
-
-/* ===== 印务条 pressbar (管道心跳, 语义不变) =====
-   旧 .pipeline 浮卡改编辑部通栏细条: 满宽、hairline 分隔、单行基线排版。 */
-.sentinel .pressbar{
-  position:relative;z-index:3;
-  display:flex;align-items:stretch;gap:0;flex-wrap:wrap;
-  padding:0 24px;min-height:40px;
-  background:var(--sn-bg-panel);
-  border-bottom:1px solid var(--sn-line);
-  overflow-x:auto;
-}
-.sentinel .pipe-block{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:6px 20px;border-left:1px solid var(--sn-line);flex:0 0 auto;white-space:nowrap;min-width:120px}
-.sentinel .pipe-block:first-child{border-left:0;padding-left:0}
-.sentinel .pipe-k{font-size:9.5px;color:var(--sn-ink-3);letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
-.sentinel .pipe-v{font-family:var(--sn-mono);font-size:12.5px;font-weight:500;display:flex;align-items:baseline;gap:6px;white-space:nowrap;margin-top:1px}
-.sentinel .pipe-v .delta{font-size:11px;color:var(--sn-mint);font-weight:400}
-.sentinel .pipe-live{margin-left:auto;padding:6px 0 6px 20px;border-left:1px solid var(--sn-line);display:flex;align-items:center;gap:14px;min-width:0}
-.sentinel .pulse{width:7px;height:7px;border-radius:50%;background:var(--sn-mint);position:relative;flex:none}
-.sentinel .pulse::after{
-  content:'';position:absolute;inset:-4px;border-radius:50%;
-  border:1px solid var(--sn-mint);opacity:0;
-  animation:sn-pulse 2.4s ease-out infinite;
-}
-@keyframes sn-pulse{0%{transform:scale(.4);opacity:.7}70%{transform:scale(1.4);opacity:0}100%{opacity:0}}
-.sentinel .beat-row{display:flex;align-items:center;gap:10px}
-.sentinel .beat-label{font-family:var(--sn-mono);font-size:11px;color:var(--sn-ink-3);white-space:nowrap}
-/* B 收尾 (DEV-0194): 灯条压缩 (16 灯 ≈128px), 配合灯数缩减保证与队列同行 */
-.sentinel .beat-lights{display:flex;gap:2px;flex-wrap:nowrap}
-.sentinel .beat-lights i{width:6px;height:10px;border-radius:2px;background:var(--sn-mint);opacity:.85;flex:none}
-.sentinel .beat-lights i.warm{background:var(--sn-amber)}
-.sentinel .beat-lights i.dead{background:var(--sn-red);opacity:.55}
-@media (prefers-reduced-motion: reduce){
-  .sentinel .pulse::after{animation:none}
-}
-
-/* 空态 */
-.sentinel .empty-panel{padding:56px 0;text-align:center}
-.sentinel .empty-ring{
-  width:56px;height:56px;border-radius:50%;border:1px dashed var(--sn-line-strong);
-  margin:0 auto 20px;display:grid;place-items:center;color:var(--sn-ink-3);
-}
-.sentinel .empty-panel h3{font-size:16px;font-weight:600;margin-bottom:8px}
-.sentinel .empty-panel p{font-size:13px;color:var(--sn-ink-2);max-width:36ch;margin:0 auto 20px}
-.sentinel .empty-cta{
-  display:inline-flex;align-items:center;gap:8px;
-  font-size:13px;font-weight:600;color:var(--sn-mint);
-  padding:8px 18px;border:1px solid rgba(0,229,160,.35);border-radius:8px;
-  transition:background .15s ease;
-}
-.sentinel .empty-cta:hover{background:var(--sn-mint-dim)}
-
-/* 加载骨架 */
-.sentinel .skel-line{height:14px;border-radius:4px;background:var(--sn-bg-lift);margin-bottom:12px}
-.sentinel .skel-line.w1{width:38%}
-.sentinel .skel-line.w2{width:72%}
-.sentinel .skel-line.w3{width:55%}
-
-/* ===== 主题: 晨间亮色 (色板已统一走全局 token, 此处只留结构差异) ===== */
-html[data-theme="light"] .sentinel .empty-cta{border-color:rgba(86,112,25,.35)} /* V9-B1: 旧 accent #04785c → 新 #567019 */
-
-/* ===== 主题: 纸面版 (P2 修订注③: 控制栏/链接/CTA 覆写, 与暖米黄协调) ===== */
-html[data-theme="paper"] .sentinel .empty-cta{border-color:rgba(45,36,26,.35)}
-
-/* 主题按钮图标显隐 (P2: 扩展三态 — light/dark/paper) */
+/* 主题按钮图标按解析后的 data-theme 呈现「下一态」: light→月 / dark→纸 / paper→日。
+   已知边缘: intent=system 时无法由 CSS 区分 (解析值同 light/dark), 属纯装饰偏差, 不改 aria-label 链 */
 .sentinel .tb-sun,.sentinel .tb-moon,.sentinel .tb-paper{display:none}
-html[data-theme="dark"] .sentinel .tb-moon{display:block}
-html[data-theme="light"] .sentinel .tb-sun{display:block}
-html[data-theme="paper"] .sentinel .tb-paper{display:block}
+:root[data-theme="light"] .sentinel .tb-moon{display:block}
+:root[data-theme="dark"] .sentinel .tb-paper{display:block}
+:root[data-theme="paper"] .sentinel .tb-sun{display:block}
+.sentinel .clock{font-family:var(--sn-num);font-size:11px;color:var(--sn-ink-3);letter-spacing:.02em}
 
-/* ===== 响应式 ===== */
-@media (max-width:1240px){
-  .sentinel .nv-sub{display:none}
+/* ===== 二级导航条 sn-subtabs (V9-B2, DEV-0470) =====
+ * bandnav 吸顶圆条退役 → demo 的页内 tab 语言上移到壳层, 全站唯一渲染点; 不可折叠 */
+.sentinel .sn-subtabs{
+  display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:none;
+  padding:10px 32px;background:var(--sn-bg);
+  border-bottom:1px solid var(--sn-line);
 }
-@media (max-width:1080px){
-  .sentinel .masthead{padding-left:20px;padding-right:20px;gap:16px}
-  .sentinel .pressbar,.sentinel .bandnav{padding-left:20px;padding-right:20px}
+.sentinel .sn-subtab{
+  display:inline-flex;align-items:center;
+  padding:6px 14px;border-radius:8px;border:1px solid transparent;
+  font-size:12.5px;font-weight:500;color:var(--sn-ink-2);white-space:nowrap;
+  transition:background .16s ease,color .16s ease,border-color .16s ease;
 }
-@media (max-width:820px){
-  /* 壳统一后工具页也靠这条主导航 (AppNav 汉堡抽屉已删), 窄屏改紧凑态而非原来的 display:none */
-  .sentinel .mh-sub{display:none}
-  .sentinel .nv + .nv{margin-left:12px;padding-left:12px}
-  .sentinel .nv-main{font-size:13px}
-  .sentinel .mh-meta{gap:10px}
+.sentinel .sn-subtab:hover{background:var(--sn-bg-hover);color:var(--sn-ink)}
+.sentinel .sn-subtab.current{background:var(--sn-ink);color:var(--sn-lime);font-weight:700;border-color:var(--sn-ink)}
+
+/* ===== 侧栏底部系统卡 sn-system-card (原通栏 pressbar) =====
+ * 5 项指标 + 管线漏斗 + 源心跳灯全保留; 视觉语言改 demo .system-card (.row + .meter) */
+.sentinel .sn-system-card{
+  display:grid;gap:7px;padding:14px 14px 13px;
+  border:1px solid color-mix(in srgb,var(--sn-inv-ink) 12%,transparent);
+  border-radius:12px;
+  background:color-mix(in srgb,var(--sn-inv-ink) 4%,transparent);
+  font-size:11.5px;
+}
+.sentinel .sc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.sentinel .sc-title{font-family:var(--sn-mono);font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--sn-inv-ink-2)}
+.sentinel .sc-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sentinel .sc-k{color:var(--sn-inv-ink-2);flex:none;cursor:help}
+.sentinel .sc-v{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;color:var(--sn-inv-ink);font-weight:600}
+.sentinel .sc-v.num{font-family:var(--sn-mono);font-weight:500}
+.sentinel .delta{font-family:var(--sn-mono);font-size:10px;font-weight:600}
+/* 源在线比例进度条 */
+.sentinel .meter{height:4px;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--sn-inv-ink) 14%,transparent)}
+.sentinel .meter i{display:block;height:100%;border-radius:5px;background:var(--sn-lime);transition:width .35s ease}
+/* 管线漏斗 + 源心跳灯 (自 pressbar 迁入) */
+.sentinel .sc-funnel{display:grid;gap:6px}
+.sentinel .pipe-funnel{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline}
+.sentinel .fs{display:inline-flex;align-items:center;gap:5px}
+.sentinel .fs i{width:6px;height:6px;border-radius:2px;background:var(--sn-lime);opacity:.7}
+.sentinel .fs b{font-family:var(--sn-mono);font-size:10.5px;font-weight:500;color:var(--sn-inv-ink)}
+.sentinel .beat-lights{display:flex;gap:2px;margin-top:2px}
+.sentinel .beat-lights i{width:14px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--sn-inv-ink) 24%,transparent)}
+.sentinel .beat-lights i.live{background:var(--sn-mint)}
+.sentinel .beat-lights i.warm{background:var(--sn-amber)}
+.sentinel .beat-lights i.dead{background:var(--sn-red)}
+.sentinel .pulse{width:7px;height:7px;border-radius:50%;background:var(--sn-mint);box-shadow:0 0 0 0 var(--sn-mint-dim);animation:pulse-ring 2.4s ease-out infinite}
+@keyframes pulse-ring{
+  0%{box-shadow:0 0 0 0 var(--sn-mint-dim)}
+  70%{box-shadow:0 0 0 7px transparent}
+  100%{box-shadow:0 0 0 0 transparent}
+}
+
+/* ===== 阅读模式四态 ===== */
+.sentinel .story-top[data-rm="brief"] .standfirst{display:none}
+.sentinel .story-top[data-rm="brief"] .secondary,.sentinel .story-top[data-rm="brief"] ~ .secondary{display:none}
+.sentinel[data-mode="brief"] .standfirst,.sentinel[data-mode="brief"] .sub-body p{display:none}
+.sentinel[data-mode="standard"] .standfirst{-webkit-line-clamp:2}
+.sentinel[data-mode="deep"] .standfirst{display:-webkit-box;-webkit-line-clamp:unset}
+.sentinel[data-mode="deep"] .heat-detail{display:flex}
+.heat-detail{display:none;gap:14px;margin-top:14px;flex-wrap:wrap}
+.heat-metric{display:flex;flex-direction:column;gap:3px;padding:9px 14px;border:1px solid var(--sn-line);border-radius:8px;min-width:96px}
+.heat-metric .hm-k{font-size:11px;color:var(--sn-ink-3);letter-spacing:.04em}
+.heat-metric .hm-v{font-family:var(--sn-num);font-size:15px;font-weight:600;color:var(--sn-mint)}
+.heat-metric .hm-bar{display:inline-flex;gap:2px}
+.heat-metric .hm-bar b{width:8px;height:5px;border-radius:1px;background:var(--sn-line)}
+.heat-metric .hm-bar b.on{background:var(--sn-mint)}
+.heat-metric .hm-sub{font-size:10px;color:var(--sn-ink-3)}
+
+/* ===== 空态 / 加载态 ===== */
+.sentinel .empty,.sentinel .loading{
+  padding:72px 24px;text-align:center;color:var(--sn-ink-3);font-size:13.5px;
+  border:1px dashed var(--sn-line);border-radius:12px;margin:24px 0;
+  font-family:var(--sn-serif);letter-spacing:.04em;
+}
+.sentinel .loading::before{content:"";display:inline-block;width:12px;height:12px;margin-right:9px;
+  border:2px solid var(--sn-line);border-top-color:var(--sn-mint);border-radius:50%;animation:sn-spin .8s linear infinite;vertical-align:-2px}
+@keyframes sn-spin{to{transform:rotate(360deg)}}
+.sentinel .empty-cta{
+  display:inline-block;margin-top:16px;padding:9px 20px;border-radius:8px;
+  background:var(--sn-mint);color:var(--sn-bg);font-weight:700;font-size:13px;
+}
+.sentinel .empty-cta:hover{filter:brightness(1.08)}
+.sentinel .empty-err{color:var(--sn-red);border-color:var(--sn-red-dim);background:var(--sn-red-dim)}
+.sentinel .empty-err .empty-cta{background:var(--sn-red);color:var(--sn-bg)}
+
+/* ===== 响应式 (demo 壳层**生效**断点 = 1150 / 900 / 850 / 560 — L21 / L57 / L22 / L23 层叠复算) =====
+ * 〔二次更正: 上一版把抽屉档记为 850 并在此收窄网格到 200px — 两者均被后置顶层 L55/L57 顶掉, 属死声明。
+ *   demo 壳层的真实层叠结果: 侧栏恒 232px、topbar 恒 60px、抽屉档 = L57 `@media(max-width:900px)`;
+ *   @1150 只剩侧栏左右内缩 + topbar 24px + searchbox 230px; @850 只剩 topbar 18px/gap 12 + 隐藏 breadcrumb
+ *   + searchbox 转 flex; @560 (L23) 仅隐藏 .notification, **无壳层尺寸档〕
+ * 工程偏离 (显式记录, 见 DEV-0470):
+ *   P-1 demo 只在 @850 (L22) 定义 `.sidebar.open{transform:translateX(0)}`, 使 851~900 区间的抽屉关得上开不了
+ *       —— 属 demo 自身缺陷; 本机壳把 open 态上移到 @900 档, 抽屉在整段窄屏可开可关。
+ *   P-2 demo @560 靠「隐藏控件」保住 60px 单行; 本机壳 topbar 控件更多 (面包屑/命令栏/主题/时钟),
+ *       改为隐藏时钟 + 命令栏弹性收缩, 仍保持 60px 单行不复刻换行。
+ */
+@media(max-width:1150px){
+  .sentinel .sn-sidebar{padding-left:12px;padding-right:12px}
+  .sentinel .sn-topbar,.sentinel .sn-subtabs{padding-left:24px;padding-right:24px}
+  .sentinel .cmdbar{width:230px}
+}
+@media(max-width:900px){
+  /* 侧栏转 off-canvas 抽屉: 网格退化为单列, 汉堡键接管一级导航可达性 (宽度恒 232px) */
+  .sentinel.sn-shell{display:block}
+  .sentinel .sn-sidebar{
+    position:fixed;left:0;top:0;z-index:70;width:232px;transform:translateX(-100%);
+    transition:transform .3s ease;box-shadow:0 0 40px rgba(0,0,0,.35);
+  }
+  .sentinel .sn-sidebar.open{transform:none}
+  .sentinel .mobile-menu{display:grid}
+  .sentinel .sn-scrim{
+    display:block;position:fixed;inset:0;z-index:65;cursor:pointer;
+    background:color-mix(in srgb,var(--sn-inv) 55%,transparent);
+  }
+}
+@media(max-width:850px){
+  .sentinel .sn-topbar{padding:0 18px;gap:12px}
+  .sentinel .sn-crumb{display:none}
+  .sentinel .sn-subtabs{padding:9px 18px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  .sentinel .sn-subtabs::-webkit-scrollbar{display:none}
+  .sentinel .cmdbar{width:auto;flex:1;margin-left:0}
+  .sentinel .cmd-result{right:-40px}
+}
+@media(max-width:560px){
   .sentinel .clock{display:none}
-  .sentinel .pressbar{flex-wrap:wrap;row-gap:2px}
-  .sentinel .pipe-block{flex:1 1 40%;border-bottom:1px solid var(--sn-line);padding:6px 12px 6px 0}
-  .sentinel .pipe-block:nth-child(n+3){border-bottom:0}
-  .sentinel .pipe-live{display:none}
-}
-@media (max-width:640px){
-  /* 手机: 报头折两行 — 品牌 + 控制 / 四菜单独占一行四等分 */
-  .sentinel .masthead{flex-wrap:wrap;padding:8px 12px 0;gap:10px}
-  .sentinel .mh-title{font-size:17px}
-  .sentinel .mh-nav{order:3;flex:1 1 100%;border-top:1px solid var(--sn-line)}
-  .sentinel .nv{flex:1 1 0;justify-content:center}
-  .sentinel .nv + .nv{margin-left:0;padding-left:0}
-  .sentinel .nv.active::after,
-  .sentinel .nv + .nv::after,
-  .sentinel .nv:hover::after{left:6px;right:6px}
-  .sentinel .pipe-block{padding:6px 10px 6px 0}
+  .sentinel .sn-meta{gap:8px}
+  .sentinel .sn-subtab{padding:6px 11px;font-size:12px}
 }
 
-/* ===== 心跳条 · 生命周期漏斗 (吸收自 workbench StatusBar / PipelineView) ===== */
-.sentinel .pipe-funnel{flex-wrap:wrap;gap:2px 10px;font-size:13px}
-.sentinel .pipe-funnel .fs{display:inline-flex;align-items:baseline;gap:4px}
-.sentinel .pipe-funnel .fs + .fs{padding-left:10px;border-left:1px solid var(--sn-line)}
-.sentinel .pipe-funnel .fs i{font-style:normal;font-size:11px;letter-spacing:.05em;color:var(--sn-ink-3)}
-.sentinel .pipe-funnel .fs b{font-weight:500;color:var(--sn-ink)}
+/* ===== paper 主题覆盖: mint→gold 家族 + 暖纸红 accent + 直角化 (同 L1 纸面原则) =====
+ * 特异度 (0,2,1) 压过 .sentinel 基础规则 (0,2,0), 不再依赖文件加载顺序 (A3 修复: 上移至 shell.css
+ * 与基础规则同文件, 顺序不再是正确性前提; 特异度修复保留)。 */
+html[data-theme="paper"] .sentinel{--sn-accent:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .controlbar,
+html[data-theme="paper"] .sentinel .feed{border-radius:0}
+html[data-theme="paper"] .sentinel .mode-btn[aria-pressed="true"]{background:var(--sn-mint-soft);color:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .readmore{color:var(--paper-accent);border-color:var(--paper-accent-line)}
+html[data-theme="paper"] .sentinel .readmore:hover{background:var(--sn-mint-soft);border-color:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .tag{
+  background:var(--paper-tag-bg);color:var(--paper-accent);border:1px solid var(--paper-tag-line)}
+html[data-theme="paper"] .sentinel .heat-cells b.on{background:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .mini-heat b.on{background:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .hm-v{color:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .hm-bar b.on{background:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .beat-lights i.live{background:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .pulse{background:var(--paper-accent);box-shadow:0 0 0 0 var(--sn-mint-soft)}
+html[data-theme="paper"] .sentinel .empty-cta{background:var(--paper-accent);color:var(--paper-ink)}
+/* 侧栏 navitem / brandmark / subtab.current / meter 走 --sn-lime(--lime) 转发,
+   paper 主题的金色由 L1 令牌自身翻转, 不在此重复覆写 */
+html[data-theme="paper"] .sentinel .mode-btn.mode-alert-on[aria-pressed="true"]{background:var(--sn-red-dim);color:var(--sn-red)}
+html[data-theme="paper"] .sentinel .sn-subtab.current{background:var(--paper-accent);color:var(--paper-ink);border-color:var(--paper-accent)}
+
+@media(prefers-reduced-motion:reduce){
+  .sentinel *,.sentinel *::before,.sentinel *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+@media print{
+  .sentinel .sn-sidebar,.sentinel .sn-topbar,.sentinel .sn-subtabs,.sentinel .cmdbar{display:none}
+}

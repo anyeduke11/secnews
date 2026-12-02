@@ -15,9 +15,9 @@
  * ============================================================ */
 
 /* ===== 阅读模式 & 频道条 ===== */
-/* A1: sticky 偏移让出版面条高度; 背景实底 (半透明会透出下层 sticky 条) */
+/* A1: sticky 偏移让出壳层顶栏高度 (--sn-topbar-h, V9-B2 前为版面条); 背景实底 (半透明会透出下层 sticky 条) */
 .sentinel .controlbar{
-  position:sticky;top:var(--sn-bandnav-h);z-index:50;
+  position:sticky;top:var(--sn-topbar-h);z-index:50;
   display:flex;align-items:center;gap:16px;
   padding:0 32px;height:52px;
   background:var(--sn-bg);
@@ -62,8 +62,8 @@
 /* ===== 主布局 ===== */
 .sentinel .layout{
   display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;
-  max-width:1580px;margin:0 auto;
-  padding:24px 32px 64px;
+  max-width:var(--shell-w);margin:0 auto;   /* V9-B2 二次更正: 收敛到单一来源 (原硬编码 1240px, 值不变) */
+  padding:28px 32px 48px;   /* V9-B2 复核补: demo L55 `.content{padding:28px 32px 48px}` 层叠生效值 */
 }
 .sentinel .maincol{min-width:0}
 
@@ -254,7 +254,7 @@
 
 /* 页脚状态行 */
 .sentinel .endnote{
-  max-width:1580px;margin:0 auto;padding:0 32px 40px;
+  max-width:var(--shell-w);margin:0 auto;padding:0 32px 40px;
   font-family:var(--sn-mono);font-size:11px;color:var(--sn-ink-3);
   display:flex;gap:18px;flex-wrap:wrap;
 }

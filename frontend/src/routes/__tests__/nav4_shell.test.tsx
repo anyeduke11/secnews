@@ -1,11 +1,14 @@
 /**
- * NAV 壳守卫 (B4 NAV3 口径, spec: docs/v0.8.11/V0.8.11_PLAN.md §4/§9)
+ * NAV 壳守卫 (V9-B2 NAV4 口径, 裁决留痕: docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-02.md §5)
  *
- * 方向锁演进: 2026-09-13 四菜单 (资讯/知识/行动/设置) → 2026-12-01 owner 裁决 R4
- * 三菜单 (资讯/工作台/设置)。只合并导航层, 不动路由树:
- * /knowledge /action /deep /report /tags /search 等旧路径全部保留直达,
- * /judge → /, /cases → /action, /judge/graph → /knowledge/graph 重定向不变。
- * 任何会话想再换壳/复活平行入口/恢复四 tab, 此测试先红。
+ * 方向锁演进: 2026-09-13 四菜单 → 2026-12-01 owner 裁决 R4 三菜单 →
+ * 2026-12-02 V9-B2 owner 再裁决回到 **四菜单** (资讯雷达 / · 工作台 /work ·
+ * 知识库 /knowledge · 设置 /settings), 并把壳形态从「顶部报头 + 吸顶圆条」
+ * 整体迁到 V9 demo 的 232px 暗色侧栏 + 60px sticky 顶栏 (demo 桌面**层叠生效**档,
+ * L54-L56 后置顶层 refinement (L57 为独立 @media) 顶掉 L8/L9/L10 的 236px/72px/1500px 死声明, 见 DEV-0470)。
+ * 只改导航层, 不动路由树: /action /deep /report /tags /search 等旧路径全部保留直达,
+ * /judge → /, /cases → /action, /work/graph → /knowledge/graph 重定向不变。
+ * 任何会话想再改一级菜单数量 / 退回顶部报头壳 / 复活平行入口, 此测试先红。
  */
 
 import { describe, it, expect } from "vitest";
@@ -45,10 +48,11 @@ function routeLine(path: string): string | undefined {
   return ROUTES_TSX.split("\n").find(l => l.includes(`path="${path}"`));
 }
 
-describe("NAV3 §4 (B4): 三菜单 SentinelShell", () => {
+describe("NAV4 (V9-B2): 四菜单 SentinelShell", () => {
   const menus: Array<[string, string, RegExp]> = [
     ["/", "data", /SentinelHomePage/],
     ["/work", "work", /WorkbenchPage/],
+    ["/knowledge", "knowledge", /KnowledgePage/],
     ["/settings", "settings", /SettingsPage/],
   ];
   for (const [path, _layer, pageRe] of menus) {
@@ -59,9 +63,8 @@ describe("NAV3 §4 (B4): 三菜单 SentinelShell", () => {
     });
   }
 
-  it("旧直达路由保留 (R4: 只并导航层, 不动路由树)", () => {
+  it("旧直达路由保留 (V9-B2: 只改导航层, 不动路由树)", () => {
     for (const [path, pageRe] of [
-      ["/knowledge", /KnowledgePage/],
       ["/action", /SentinelActionPage/],
     ] as Array<[string, RegExp]>) {
       const line = routeLine(path);
@@ -70,16 +73,19 @@ describe("NAV3 §4 (B4): 三菜单 SentinelShell", () => {
     }
   });
 
-  it("SentinelShell 三菜单导航必须指向 / /work /settings, 且无第四 tab", () => {
+  it("SentinelShell 四菜单导航必须指向 / /work /knowledge /settings, 且无 action tab", () => {
     const block = /const LAYER_DEFS[\s\S]*?^\];/m.exec(SHELL_TSX);
     expect(block).toBeTruthy();
     if (block) {
+      // 一级入口数量硬门 = 4 (owner 2026-12-02 再裁决, 第 5 个需再裁决)
+      expect(block[0].match(/layer: '/g)).toHaveLength(4);
       expect(block[0]).toMatch(/layer: 'data',[^\n]*to: '\/'/);
       expect(block[0]).toMatch(/layer: 'work',[^\n]*to: '\/work'/);
+      expect(block[0]).toMatch(/layer: 'knowledge',[^\n]*to: '\/knowledge'/);
       expect(block[0]).toMatch(/layer: 'settings',[^\n]*to: '\/settings'/);
-      expect(block[0]).toMatch(/layer: 'work',[\s\S]*layer: 'settings'/);
-      // 四菜单时代映射必须从 LAYER_DEFS 消失
-      expect(block[0]).not.toMatch(/layer: 'knowledge',/);
+      // 侧栏自上而下顺序锁: 资讯雷达 → 工作台 → 知识库 → 设置
+      expect(block[0]).toMatch(/layer: 'data',[\s\S]*layer: 'work',[\s\S]*layer: 'knowledge',[\s\S]*layer: 'settings',/);
+      // 行动不设一级入口 (2026-09-13 裁决: 同一对象不在两个一级菜单里各出现一次)
       expect(block[0]).not.toMatch(/layer: 'action',/);
       // 旧三层映射必须消失
       expect(block[0]).not.toMatch(/to: '\/judge'/);
@@ -135,12 +141,12 @@ describe("NAV4 §5: 旧路径重定向 (透传 query)", () => {
   });
 });
 
-describe("NAV3 §4 (B4): 页面壳高亮归属", () => {
+describe("NAV4 §4 (V9-B2): 页面壳高亮归属", () => {
   const expectLayer: Array<[string, string]> = [
     ["src/components/sentinel/SentinelHomePage.tsx", 'layer="data"'],
     ["src/components/sentinel/SentinelActionPage.tsx", 'layer="work"'],
     ["src/components/sentinel/WorkbenchPage.tsx", 'layer="work"'],
-    ["src/components/sentinel/SentinelGraphPage.tsx", 'layer="work"'],
+    ["src/components/sentinel/SentinelGraphPage.tsx", 'layer="knowledge"'],
     ["src/components/v1/CaseDetailPage.tsx", 'layer="work"'],
   ];
   for (const [file, layer] of expectLayer) {
@@ -324,13 +330,13 @@ describe("NAV4 §5: menuOf 全分支归属守卫 (21 个未测分支)", () => {
   it("data 分支覆盖 / /judge /history /quality; /cases 改归 work (redirect → /action)", () => {
     expect(SHELL_TSX).toMatch(/pathname\s*===\s*['"]\/['"]/);
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/judge['"]\)/);
-    // NAV3: /cases → work (行动队列深链域)
+    // NAV4: /cases → work (行动队列深链域)
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/cases['"]\)\)\s*return\s*'work'/);
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/quality['"]\)/);
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/history['"]\)/);
   });
 
-  it("secnews 子视图归属 (NAV3): knowledge/analyze→work, observability→settings, 其余→data", () => {
+  it("secnews 子视图归属 (NAV4): knowledge/analyze→knowledge, observability→settings, 其余→data", () => {
     expect(SHELL_TSX).toMatch(/sub\s*===\s*['"]knowledge['"]\s*\|\|\s*sub\s*===\s*['"]analyze['"]/);
     expect(SHELL_TSX).toMatch(/sub\s*===\s*['"]observability['"]/);
     expect(SHELL_TSX).toMatch(/return\s+'data'/);
@@ -353,57 +359,136 @@ describe("B2 (2026-11-17): 全局 Toast 提到 App 根", () => {
   });
 });
 
-describe("Phase 2 编辑部形态: masthead + bandnav + pressbar (DEV-0181)", () => {
-  it("壳三段用编辑部类名, 旧哨兵顶栏/浮卡心跳类名清空", () => {
-    expect(SHELL_TSX).toMatch(/className="masthead"/);
-    expect(SHELL_TSX).toMatch(/className=\{`bandnav\$\{collapsed \? ' collapsed'/);
-    expect(SHELL_TSX).toMatch(/className="pressbar"/);
-    expect(SHELL_TSX).not.toMatch(/className="appbar"/);
+describe("V9-B2 壳形态: 232px 侧栏 + 60px 顶栏 + 二级导航条 (DEV-0470, demo 层叠生效值)", () => {
+  it("壳层用 V9 类名, 编辑部 masthead/bandnav/pressbar 与旧哨兵类名清空", () => {
+    expect(SHELL_TSX).toMatch(/className="sentinel sn-shell"/);
+    expect(SHELL_TSX).toMatch(/className=\{`sn-sidebar\$\{drawerOpen \? ' open' : ''\}`\}/);
+    expect(SHELL_TSX).toMatch(/<header className="sn-topbar">/);
+    expect(SHELL_TSX).toMatch(/<nav className="sn-subtabs" aria-label="二级导航">/);
+    expect(SHELL_TSX).toMatch(/className="sn-system-card"/);
+    // 反向锁: 旧壳形态不得复活 (源码注释里提到历史字样不算 JSX 用法)
+    expect(SHELL_TSX).not.toMatch(/className=\{?['"`]masthead/);
+    expect(SHELL_TSX).not.toMatch(/className=\{?['"`]bandnav/);
+    expect(SHELL_TSX).not.toMatch(/className=\{?['"`]pressbar/);
+    expect(SHELL_TSX).not.toMatch(/className=\{?['"`]appbar/);
     expect(SHELL_TSX).not.toMatch(/layer-link/);
-    expect(SHELL_TSX).not.toMatch(/className="pipeline"/);
+    expect(SHELL_TSX).not.toMatch(/className=\{?['"`]pipeline/);
+    expect(SHELL_TSX).not.toMatch(/bn-chip/);
   });
 
-  it("sentinel.css 落编辑部样式 (报头/版面条/印务条/nv 下划线), 旧选择器清空", () => {
-    expect(SENTINEL_CSS).toMatch(/\.sentinel \.masthead\{/);
-    expect(SENTINEL_CSS).toMatch(/\.sentinel \.bandnav\{/);
-    expect(SENTINEL_CSS).toMatch(/\.sentinel \.pressbar\{/);
-    expect(SENTINEL_CSS).toMatch(/\.sentinel \.nv\.active::after/);
+  it("shell.css 落 V9 侧栏样式, 编辑部/旧哨兵选择器清空", () => {
+    // 网格挂在同元素 (.sentinel.sn-shell), 用后代选择器会永不命中 → 侧栏壳失效
+    expect(SHELL_CSS).toMatch(/\.sentinel\.sn-shell\{display:grid;grid-template-columns:232px/);
+    expect(SHELL_CSS).toMatch(/\.sentinel \.sn-sidebar\{/);
+    expect(SHELL_CSS).toMatch(/\.sentinel \.sn-topbar\{/);
+    expect(SHELL_CSS).toMatch(/\.sentinel \.sn-subtabs\{/);
+    expect(SHELL_CSS).toMatch(/\.sentinel \.sn-system-card\{/);
+    expect(SHELL_CSS).toMatch(/--sn-topbar-h:60px/);
+    expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.masthead\b/);
+    expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.bandnav\b/);
+    expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.pressbar\b/);
+    expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.nv\.active::after/);
     expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.appbar\b/);
     expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.layer-link\b/);
     expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.pipeline\b/);
   });
 
-  it("BANDNAV_DEFS 覆盖三菜单, gate chip 与路由 features.* 条件同源", () => {
-    expect(SHELL_TSX).toMatch(/const BANDNAV_DEFS: Record<PrimaryLayer, BandItem\[\]>/);
-    for (const key of ["data", "work", "settings"]) {
-      const block = new RegExp(`\\n  ${key}: \\[[\\s\\S]*?\\],`).exec(SHELL_TSX);
-      expect(block, `BANDNAV_DEFS.${key} 缺失`).toBeTruthy();
+  it("V9 demo 壳层**生效**断点 1150 / 900 / 850 / 560 全落 shell.css (≤900 侧栏转 off-canvas 抽屉)", () => {
+    expect(SHELL_CSS).toMatch(/@media\(max-width:1150px\)\{/);
+    expect(SHELL_CSS).toMatch(/@media\(max-width:900px\)\{/);
+    expect(SHELL_CSS).toMatch(/@media\(max-width:850px\)\{/);
+    expect(SHELL_CSS).toMatch(/@media\(max-width:560px\)\{/);
+    // 抽屉档必须整体落在 @900 块内 (demo L57)。反向锁一律用 `[^}]*` 限定在规则块内 ——
+    // 用 `[\s\S]*?` 会跨档吞到 @850/@560, 把档位改错也测不出来 (变异实验见 reviews/V9-B2.md)。
+    const drawer900 = /@media\(max-width:900px\)\{([\s\S]*?)^\}/m.exec(SHELL_CSS);
+    expect(drawer900, "shell.css 必须存在 @media(max-width:900px) 抽屉档").toBeTruthy();
+    expect(drawer900![0]).toMatch(/\.sentinel\.sn-shell\{display:block\}/);
+    expect(drawer900![1]).toMatch(/\.sentinel \.sn-sidebar\{[^}]*width:232px;transform:translateX\(-100%\)/);
+    // open 态必须与 off-canvas 同档 (修复 demo 只在 @850 定义 .open → 851~900 关得上开不了的死区)
+    expect(drawer900![1]).toMatch(/\.sentinel \.sn-sidebar\.open\{transform:none\}/);
+    expect(drawer900![1]).toMatch(/\.sentinel \.mobile-menu\{display:grid\}/);
+    const bp850 = /@media\(max-width:850px\)\{([\s\S]*?)^\}/m.exec(SHELL_CSS);
+    expect(bp850, "shell.css 必须存在 @media(max-width:850px) 档").toBeTruthy();
+    expect(bp850![1]).not.toMatch(/\.sn-sidebar\.open/);
+    // topbar gap: demo L9 顶层生效 20px, @850 才收窄 12px
+    expect(SHELL_CSS).toMatch(/\.sentinel \.sn-topbar\{[^}]*gap:20px/);
+    // 内容列内边距 = demo L55 生效值 (max-width 与 padding 成对落地, 缺一即表意不完整)
+    expect(SENTINEL_CSS).toMatch(/\.sentinel \.layout\{[^}]*padding:28px 32px 48px/);
+    expect(LAYOUT_TSX).toMatch(/sm:px-8 pt-7 pb-12/);
+    expect(SHELL_CSS).toMatch(/\.sentinel \.tool-main\{font-family:var\(--font-mono\)/);
+    // 反向锁: demo 死声明 (被后置顶层 L55/L57 顶掉的 200px 收窄 / 236px / 62px) 不得复活
+    expect(SHELL_CSS).not.toMatch(/grid-template-columns:200px/);
+    expect(SHELL_CSS).not.toMatch(/--sn-topbar-h:62px/);
+    expect(SHELL_CSS).not.toMatch(/width:236px/);
+    expect(SENTINEL_CSS).not.toMatch(/padding:34px 38px 50px/);
+    // 反向锁: 面包屑按 demo L9 默认可见, 不得回退成「默认隐藏 + min-width 门槛」
+    expect(SHELL_CSS).not.toMatch(/@media\(min-width:8\d\dpx\)\{/);
+  });
+
+  it("侧栏品牌区与分组: Logo → /work, 工作空间三项 + 系统单列, 底部系统卡", () => {
+    expect(SHELL_TSX).toMatch(/className="brand" href="\/work"/);
+    expect(SHELL_TSX).toMatch(/className="brandmark"/);
+    expect(SHELL_TSX).toMatch(/<span className="brandname">SecNews</);
+    expect(SHELL_TSX).toMatch(/className="navlabel">工作空间 \/ WORKSPACE</);
+    expect(SHELL_TSX).toMatch(/className="navlabel system">系统 \/ SYSTEM</);
+    expect(SHELL_TSX).toMatch(/className="sidebar-bottom">\{heartbeat\}/);
+    // demo 侧栏仅 4 个一级 navitem, 不含任何二级项
+    expect(SHELL_TSX).toMatch(/WORKSPACE_LAYERS\.map\(def => navItem\(def, true\)\)/);
+    expect(SHELL_TSX).toMatch(/SYSTEM_LAYERS\.map\(def => navItem\(def, false\)\)/);
+  });
+
+  it("窄屏抽屉: 汉堡键接管一级导航可达性 (demo 无折叠偏好, 不得复活 bandnav-collapsed)", () => {
+    expect(SHELL_TSX).toMatch(/className="mobile-menu"/);
+    expect(SHELL_TSX).toMatch(/aria-controls="sn-sidebar"/);
+    expect(SHELL_TSX).toMatch(/aria-expanded=\{drawerOpen\}/);
+    expect(SHELL_TSX).toMatch(/className="sn-scrim"/);
+    expect(SHELL_CSS).toMatch(/\.sentinel \.sn-scrim\{display:none\}/);
+    expect(SHELL_TSX).not.toMatch(/bandnavCollapsed/);
+  });
+
+  it("SUBNAV_DEFS 覆盖四菜单, gate chip 与路由 features.* 条件同源", () => {
+    expect(SHELL_TSX).toMatch(/const SUBNAV_DEFS: Record<PrimaryLayer, BandItem\[\]>/);
+    for (const key of ["data", "work", "knowledge", "settings"]) {
+      const block = new RegExp(`\\n  ${key}: \\[[\\s\\S]*?\\n  \\],`).exec(SHELL_TSX);
+      expect(block, `SUBNAV_DEFS.${key} 缺失`).toBeTruthy();
     }
-    // 四菜单残留 key 必须清空
-    expect(SHELL_TSX).not.toMatch(/\n  knowledge: \[/);
-    expect(SHELL_TSX).not.toMatch(/\n  action: \[/);
+    // 兼容别名不得成为二级导航键; 2026-11-19 退役域 gate 不得复活
     expect(SHELL_TSX).not.toMatch(/\n  judge: \[/);
+    expect(SHELL_TSX).not.toMatch(/\n  action: \[/);
     expect(SHELL_TSX).toMatch(/gate: 'secnews'/);
-    // 2026-11-19: codegarden / sync 域已删除, 其 gate chip 不再存在
     expect(SHELL_TSX).not.toMatch(/gate: 'codegarden'/);
     expect(SHELL_TSX).not.toMatch(/gate: 'sync'/);
   });
 
-  it("NAV3 bandnav chip 总数 ≤ 10 (spec §4 收编清单)", () => {
-    const block = /const BANDNAV_DEFS[\s\S]*?^\};/m.exec(SHELL_TSX);
+  it("二级导航条按层显式计数 3 / 3 / 5 / 2 (V9-B2 收编清单; 增删条目须同批改此门)", () => {
+    const block = /const SUBNAV_DEFS[\s\S]*?^\};/m.exec(SHELL_TSX);
     expect(block).toBeTruthy();
-    const chips = [...(block?.[0] ?? '').matchAll(/\{ label:/g)];
-    expect(chips.length).toBeLessThanOrEqual(10);
-    expect(chips.length).toBeGreaterThanOrEqual(8);
+    const count = (key: string) => {
+      const seg = new RegExp(`\\n  ${key}: \\[([\\s\\S]*?)\\n  \\],`).exec(block?.[0] ?? "");
+      return [...(seg?.[1] ?? '').matchAll(/\{ label:/g)].length;
+    };
+    expect(count('data')).toBe(3);
+    expect(count('work')).toBe(3);
+    expect(count('knowledge')).toBe(5);
+    expect(count('settings')).toBe(2);
   });
 
-  it("bandnav current 判定走 chipIsCurrent 前缀匹配; 归属复用 menuOf (工具页自动高亮)", () => {
+  it("二级导航 current 判定走 chipIsCurrent 前缀匹配; 归属复用 menuOf (工具页自动高亮)", () => {
     expect(SHELL_TSX).toMatch(/function chipIsCurrent/);
     expect(SHELL_TSX).toMatch(/const activeLayer = layer \?\? menuOf\(pathname\)/);
   });
 
-  it("PageLayout 内容容器 vwrap 化: max-width 1580 + 编辑留白 (底部 64px)", () => {
-    expect(LAYOUT_TSX).toMatch(/max-w-\[1580px\]/);
+  it("PageLayout 内容容器: 宽度单一来源 var(--shell-w)=1240px (demo 层叠生效值), 硬编码宽度不得复活", () => {
+    expect(LAYOUT_TSX).toMatch(/max-w-\[var\(--shell-w\)\]/);
+    expect(TOKENS_CSS).toMatch(/--shell-w: 1240px/);
+    // 反向锁: 旧壳宽 1580 与误读基础档得出的 1500 都不得写回
+    expect(LAYOUT_TSX).not.toMatch(/max-w-\[(1580|1500)px\]/);
+    // 内层容器宽度必须走令牌, 不得再各写各的 1240
+    // 注: 断言用 `[^}]*` 把范围锁在 .layout 规则块内 — 之前写 `[\s\S]*?` 会跨规则
+    // 一路吞到文件末尾, 命中 sentinel.css 的 `@media (max-width:1240px)` 断点而误报。
+    expect(SENTINEL_CSS).toMatch(/\.sentinel \.layout\{[^}]*max-width:var\(--shell-w\)/);
+    expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.layout\{[^}]*max-width:1240px/);
+    expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.endnote\{[^}]*max-width:1240px/);
   });
 });
 
@@ -426,11 +511,13 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
     expect(SHELL_TSX).toMatch(/startsWith\(['"]\/reader['"]\)/);
   });
 
-  it("NAV3 收编 (spec §4): khub/library/events 退出 bandnav, 直达路由保留且经 /work 落地页可达", () => {
-    // chip 层收编: 三个旧 chip 不再出现在 BANDNAV_DEFS
-    for (const chip of ["/knowledge/khub", "/knowledge/library", "/action/events"]) {
+  it("V9-B2 收编: khub/library 退出二级导航, events 以「通稿审核」回归 work 域; 直达路由保留", () => {
+    // chip 层收编: 两个旧 chip 不再出现在 SUBNAV_DEFS
+    for (const chip of ["/knowledge/khub", "/knowledge/library"]) {
       expect(SHELL_TSX).not.toContain(`to: '${chip}'`);
     }
+    // /action/events 以 work 域「通稿审核」回归二级导航, 直达路由不变
+    expect(SHELL_TSX).toContain("to: '/action/events'");
     // 路由层不动: khub 页仍在, events 子路由仍在
     expect(ROUTES_TSX).toMatch(/path="\/knowledge\/khub"/);
     expect(ROUTES_TSX).toMatch(/path="\/action\/events"/);
@@ -466,7 +553,7 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
     expect(library).not.toContain("backend not implemented");
   });
 
-  it("C 收口回归 (DEV-0193): 5 视图不得自嵌 SentinelShell — PageLayout 已提供壳, 自嵌=用户可见的报头/版面条/印务条双份", () => {
+  it("C 收口回归 (DEV-0193): 5 视图不得自嵌 SentinelShell — PageLayout 已提供壳, 自嵌=用户可见的侧栏/顶栏/系统卡双份", () => {
     const files = [
       "src/components/knowledge/KnowledgeHubPage.tsx",
       "src/components/knowledge/KnowledgeLibraryPage.tsx",
@@ -488,7 +575,7 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
   });
 });
 
-describe("NAV3 §4/§7 (B4): /action 子路由拆分 + 埋点接线 + R3 前端侧对应项", () => {
+describe("NAV4 §4/§7 (V9-B2): /action 子路由拆分 + 埋点接线 + R3 前端侧对应项", () => {
   it("/action 拆 3 子路由: index 队列 / overview / console 均在 /action 父路由下挂载", () => {
     const line = routeLine("/action");
     expect(line).toBeTruthy();
@@ -512,15 +599,16 @@ describe("NAV3 §4/§7 (B4): /action 子路由拆分 + 埋点接线 + R3 前端�
     expect(layout).not.toMatch(/ApprovalInbox/);
   });
 
-  it("埋点接线 (spec §7): 壳层 page_view, masthead tab/chip 点击走 trackNav", () => {
+  it("埋点接线 (spec §7): 壳层 page_view, 侧栏 tab / 二级导航 chip 点击走 trackNav", () => {
     const appShell = readFileSync(join(ROOT, "src/shell/AppShell.tsx"), "utf-8");
     const menuNav = readFileSync(join(ROOT, "src/shell/MenuNav.tsx"), "utf-8");
     expect(appShell).toMatch(/trackNav\('page_view'/);
     expect(menuNav).toMatch(/trackNav\('tab_click'/);
     expect(menuNav).toMatch(/trackNav\('chip_click'/);
-    // masthead aria-label 改「主导航」, 四菜单字样在壳源码清零
+    // V9-B2: 侧栏 nav「主导航」+ 二级条「二级导航」两条 aria 轨都在; 四菜单为正向口径
     expect(menuNav).toMatch(/aria-label="主导航"/);
-    expect(SHELL_TSX).not.toMatch(/四菜单导航/);
+    expect(menuNav).toMatch(/aria-label="二级导航"/);
+    expect(SHELL_TSX).toMatch(/四菜单/);
   });
 
   it("首屏推手轨 (spec §4): AdviceDigestCard / AiPulseCard 挂首页 rail 且点击接 trackNav", () => {

@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 332 条（主文件 18 条 + 归档 314 条）；最后更新 2026-12-02 23:24。
+> 共 333 条（主文件 18 条 + 归档 315 条）；最后更新 2026-12-02 23:28。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 18 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 339 个 = 解析条目 332 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 340 个 = 解析条目 333 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0467] | 2026-12-02 - | v0.9.0 运行态核验：V1 真库 sweep + V2/V3 演练复跑（无代码改动） | - | - |
 | [DEV-0466] | 2026-12-02 - | v0.9.0 V5: Mac DMG 分发 — Electron 壳 + 内嵌后端（PyInstal | desktop:electron（main / preload / setup）· desktop:launcher（P | - |
 | [DEV-0465] | 2026-12-02 - | v0.9.0 V4: 呈现层 — 静默失败逐条可见 + feedback 死域回收（运行态卡 / s | backend:api（agent_engine_api / _registry_extensions）· backen | - |
 | [DEV-0464] | 2026-12-02 - | v0.9.0 V3: 知识主线调度化 + 四轴收敛 + 死表清理（knowledge_intake  | backend:services（knowledge_intake_service / source_pipeline  | - |

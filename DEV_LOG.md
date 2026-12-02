@@ -1,9 +1,24 @@
 
 
 > **本文件只保留最近 18 条 DEV 记录（上限 18 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0448_DEV-0448.md`](docs/devlog/archive-DEV-0448_DEV-0448.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0449_DEV-0449.md`](docs/devlog/archive-DEV-0449_DEV-0449.md)。
 > 条目数超过 18 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0467] v0.9.0 运行态核验：V1 真库 sweep + V2/V3 演练复跑（无代码改动）
+
+- **时间**: 2026-12-02
+- **类型**: 运行态验证与数据维护（**无代码改动、无版本 bump**；`backend/version.py` 仍 0.8.12）
+- **触发**: goal 完成审计 — 复核 V1/V2/V3 退出条件在**真库**的当前值，而非沿用批次收口时的历史快照。
+- **执行与证据**:
+  1. **V1 draft 积压**：`.venv/bin/python3 -c "from backend.scheduler.jobs.maintenance import _run_intel_backlog_sweep; print(_run_intel_backlog_sweep())"` → `{'scanned':260,'confirmed':0,'archived':0,'archived_overflow':210,'queue_cap':50,'failed':0,'draft_before':260,'draft_remaining':50,'total_intel':439,'backlog_rate':0.1139,...}`；复查 `intel_items` = draft 50 / confirmed 92 / archived 292 / rejected 5 → **50/439 = 11.39% < 30%** ✅
+  2. **V1 boost 真生效**：真库 24h confirmed `pool=76`；`_rank_by_interest` stats = `{'boost_applied': 76, 'boost_uniform': 0, 'key_miss': 0}`，`ordering_changed=True` ✅；`advice_service.active_suppression(intel_ref)` 对 `advice_suppressions` 首行返回非 None（回读生效）✅
+  3. **V3**：`.venv/bin/python3 scripts/drill_v3.py --json` → `ok: true`（转化率 `79/1139 = 6.9359%` / 周增量 79 且 `source_intel_id` 79 / 溯源 `79/79` / 台账 0 不一致 / adoption 1 条 0 悬空）✅
+  4. **V2**：`.venv/bin/python3 scripts/drill_v090_v2.py` → **25/25 PASS**（5 run succeeded / artifact 5/5 / receipt 5/5 / `auto_run_7d>=5` / `receipt_rate=100%` / 无 queued>24h / 幂等）；真库只读基线 `runs_7d=0, auto_run_7d=0, receipts=0`。
+- **Rule 12 fail loud**:
+  1. **V2 线上退出条件未达成**：真库 0 auto run / 0 receipt；需 owner 重启后端装载 `run_auto_execute_tick` + 提供 `AGENT_ENGINE_TOKEN` + 真实 approved run 自然累积，**不以隔离库演练数字冒充线上达成**。
+  2. 本次 sweep 在真库归档 210 条低分 draft（`queue_overflow`，非删除；源 `hotspots` 可复查），draft 队列上限 50 为设计值。
+  3. 运行中的旧后端仍未重启；V3 `knowledge_intake` / V1 sweep / V2 tick 的调度注册需重启后生效（本次 sweep 为直接调用函数，非 job 触发）。
+- **收口判定**: V1/V3 退出条件真库复核通过；V2 仅剩线上累积（owner 前置）；V4/V5 已收口。
 ## [DEV-0466] v0.9.0 V5: Mac DMG 分发 — Electron 壳 + 内嵌后端（PyInstaller onedir / 首启引导 / hdiutil）
 
 - **时间**: 2026-12-02
@@ -589,15 +604,3 @@
 - **测试**: `SignalPanel.test.tsx` 新增回归用例「HTML 残留摘要 → 双面板展示剥离标签、立项 title 不带标签」（Rule 9: 编码 WHY = bridge 拷贝源可带 RSS 残留）
 - **验证**: `npx tsc --noEmit` exit 0 · `npx vitest run src/components/v1 src/components/sentinel` → **176 passed / 23 files** · `npx vite build` exit 0 · 浏览器实测 8898 首页 `document.body.innerText` 无 `<p` 字面（修复前右栏 listitem 直接显示 `<p>Article URL:…`）
 - **遗留（如实）**: DB 存量 `v1_signals.summary` 脏行未回填（展示层已免疫，如需源头净化属数据迁移批另裁）；立项进 case 的**历史**脏 title 不在本批范围。
-## [DEV-0449] test(v0.8.11 B5 全站 E2E): NAV3 壳/推手轨/埋点四类浏览器实测 + AiPulseCard 概念契约缺陷修复
-
-- **时间**: 2026-12-01
-- **类型**: 全站 E2E 验收（goal「完成 v0.8.11 开发后直接全站 E2E」收口）+ E2E 发现的真实缺陷修复（fix frontend:ai-push）
-- **关联模块**: frontend:components/sentinel/ai-push · 验收面 shell/routes/nav 埋点/推手链路
-- **关联文件**: 修改 `frontend/src/components/sentinel/ai-push/AiPulseCard.tsx`（PulseConcept 本地契约 + source_items 排序 + 空 title 过滤） · `AiPulseCard.test.tsx`（mock 对齐真实契约 + 空 title 回归断言）
-- **E2E 环境**: 旧 8000 后端不可动（kill 在命令黑名单）→ 非侵入双实例：`HOTSPOT_PORT=8001 HOTSPOT_DISABLE_SCHEDULER=1 run.py` + `HOTSPOT_BACKEND_URL=http://127.0.0.1:8001 npx vite --port 8899`（均复用既有 env 钩子, 零代码改动）; TRAE-browseruse 实测。
-- **通过清单**: ①NAV3 三菜单渲染 + active 归属（`/` 资讯 current / `/work` 工作台 current / `/settings` 设置 current / `/knowledge` `/action` `/cases→/action` 归工作台 / `/secnews/analytics` 归资讯）; ②bandnav chip 数 data 3 / work 5 / settings 2, 点击跳转正确; ③`/work` 落地页 = 10 能力区块卡 + 增量摘要（近 7 日 4922 条）+ 建议空态兜底「暂无待确认建议」; ④首页 `<aside>` AI 推手轨渲染（AiPulseCard + Signal 摘要区）; ⑤埋点四类全落库并经 `GET /api/v1/nav/stats` 验证（page_view/tab_click/chip_click/card_click, CTR 计算正常, top_paths 含 /work /knowledge）; ⑥console 无错误; ⑦旧路径 `/knowledge` `/action` 直达兼容。
-- **缺陷与修复**: E2E 实拍「最活跃概念「」」空渲染 — 根因 = `GET /api/knowledge/concepts` 列表行真实契约是 `title + source_items[]`（curl 实证, 无 `name`/`item_count`）, 而 `api/knowledge.ts` 的 `KnowledgeConcept` 是 `concepts/{slug}` 详情端点口径, AiPulseCard 误用致排序恒 false + 名字 undefined。修复 = 组件本地 `PulseConcept` 类型（WikiItemBrowser 同款规避先例）按 `source_items.length` 选最活跃并过滤空 title; 测试 mock 同步真实契约, 新增「空 title 行即使关联更多也不当选」回归断言（Rule 9: 编码 WHY）。修复后浏览器复验渲染「AI Agent」（与 API source_items=12 一致）。
-- **验证**: `npx tsc --noEmit` exit 0 · `npx vitest run src/components/sentinel/ai-push` → **6 passed** · `npx vite build` exit 0 · E2E 交互证据 = 浏览器实测 stats `card_click.target="concept:ai-agent"`。
-- **环境副作用（fail loud）**: ①起 8001 实例时 `refuse_if_locked` 单实例闸自动 SIGTERM 回收了旧 8000 进程组（pgid 10033, 原 `python run.py` 无 --reload）——非本批主动 kill, 但结果等价于旧后端下线; 收口后已用新代码恢复默认 8000 后端（含调度器）。②E2E 操作向生产库 `nav_events` 写入约 10 条真实交互事件（正常埋点数据, 非污染, 90d 自然保留）。③Signal 摘要 listitem 泄漏原文 HTML（`<p>Article URL:…`）= intel summary 字段的既有数据质量问题, 非 v0.8.11 引入, 未在本批处置。
-- **遗留**: `api/knowledge.ts::KnowledgeConcept` 列表口径类型仍与实装不符（两处消费点已本地规避）, 建议后续统一修正类型而非继续本地分叉; spec §8 质量四维抽检需真实观测窗数据, 本轮仅给口径; 全部改动未 commit（批次硬约束禁 git）。

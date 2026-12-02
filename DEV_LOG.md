@@ -24,6 +24,7 @@
   2. `AGENT_ENGINE_TOOLS` 仍默认 `none`：引擎子进程虽 `running=true`，实际工具暴露为零；live 写快照需 owner 显式配置工具白名单（`AGENT_ENGINE_TOOLS` 非 none 且 tools-registry 端点白名单非空）。
   3. token 明文存 `.env`（0600，gitignored）；值未写入任何日志/文档/命令输出。
 - **收口判定**: V2 线上退出条件达成（`auto_run_7d=5 ≥ 5`、`receipt_rate=100%`、`queued>24h=0`），与隔离库演练 `drill_v090_v2.py` 25/25 互为印证。
+- **F5 复核（`reviews/B-v0.9.0-final.md`）**: 无上下文只读 reviewer 逐项复算 **12/12 成立**（A1~A7 V2 live 证据 / B V1 积压 50/439 / C V3 drill ok / D V4 组件 / E V5 DMG 产物 / F 本批仅文档）；无不成立项、无无法判定项。留意项：V3 转化率随 7 日窗口滑动现为 `79/1248 = 6.33%`（结论不变）。
 ## [DEV-0467] v0.9.0 运行态核验：V1 真库 sweep + V2/V3 演练复跑（无代码改动）
 
 - **时间**: 2026-12-02

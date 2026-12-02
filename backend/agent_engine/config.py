@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import os
+import posixpath
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,7 +33,14 @@ AUDIT_LOG_ENV = "AGENT_ENGINE_AUDIT_LOG"
 SESSION_INDEX_ENV = "AGENT_ENGINE_SESSION_INDEX"
 # 系统提示词前缀 (B1 四要素之"系统提示词"): 与 skill 正文一起组装成会话 systemPrompt
 SYSTEM_PREFIX_ENV = "AE_SYSTEM_PREFIX"
-# 出站网关默认地址: 本机 FastAPI 回环 + 网关路由前缀 (backend/api/agent_engine_gateway_api.py)
+# B1 目录 allowlist (v0.9.0 V2): 逗号分隔的**仓库相对**目录, 引擎侧路径型工具
+# 只有落在其中才放行。默认空 = 一个目录都不放开 (fail-closed, 与 TOKEN/TOOLS 同构:
+# 删 env 即回到「引擎无文件写能力」)。首发目录清单待 owner 确认, 见
+# docs/v0.9.0/V0.9.0_PI_SCOPE.md §3。
+ALLOWED_PATHS_ENV = "AGENT_ENGINE_ALLOWED_PATHS"
+# B1/B2/B4 策略物化文件 (agentdir.ensure_agent_dir 写, 引擎只读)
+TOOL_POLICY_ENV = "AGENT_ENGINE_TOOL_POLICY"
+#: 出站网关默认地址: 本机 FastAPI 回环 + 网关路由前缀 (backend/api/agent_engine_gateway_api.py)
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:8000/api/agent-engine/v1"
 # builtin_fetch 取数基址 (R3: 回环限定, 引擎侧 INTERNAL_HOSTS 二次把关)
 DEFAULT_BACKEND_BASE_URL = "http://127.0.0.1:8000"
@@ -59,6 +67,10 @@ class EngineConfig:
     cwd: Path
     #: builtin_fetch 取数基址 (本机回环 API)
     backend_base_url: str
+    #: B1 目录 allowlist env 原值 (空 = 不放开任何目录), 见 allowed_paths property
+    allowed_paths_env: str
+    #: B1/B2/B4 策略物化文件 env 原值 (空 = 跟随 agent_dir 派生)
+    tool_policy_env: str
     #: 下列三项是 env 原值 (空 = 跟随 agent_dir 派生), 见同名 property
     tool_registry_env: str
     audit_log_env: str
@@ -72,6 +84,41 @@ class EngineConfig:
         """builtin_fetch 端点白名单文件 (ensure_agent_dir 物化; 引擎经 env 读取)。"""
         return Path(self.tool_registry_env) if self.tool_registry_env \
             else self.agent_dir / REGISTRY_FILENAME
+
+    @property
+    def tool_policy_path(self) -> Path:
+        """B1/B2/B4 策略文件 (ensure_agent_dir 物化; 引擎经同名 env 读取)。"""
+        return Path(self.tool_policy_env) if self.tool_policy_env \
+            else self.agent_dir / "tool-policy.json"
+
+    @property
+    def snapshots_dir(self) -> Path:
+        """B4 写操作前快照目录 (可还原: 存变更前的完整内容 + 摘要)。"""
+        return self.agent_dir.parent / "tool-snapshots"
+
+    @property
+    def allowed_paths(self) -> tuple[Path, ...]:
+        """B1: env 解析成**绝对路径**元组; 空 = 引擎无任何目录读写许可 (fail-closed)。
+
+        相对项按仓库根锚定; 绝对项原样采用。`..`/`.` 先归一再 realpath, 让 env 里
+        写 `workspace/../workspace` 与写 `workspace` 等价, 但 `workspace/..` 归一后
+        = 仓库根 (等于放开全仓), 这类项由 `_anchor_allowed_path` 拒绝。
+        """
+        return tuple(
+            p for p in (_anchor_allowed_path(item) for item in _split_csv(self.allowed_paths_env))
+            if p is not None
+        )
+
+    @property
+    def session_cwd(self) -> Path:
+        """会话工作目录 (PI_SCOPE §0 隐患① 的修复点)。
+
+        原实现把 spawn cwd 兼作会话 cwd (``cwd=engine_dir()``), 于是「客户端不传
+        cwd」会静默落到引擎自己的 TS 源码树上。现改为: 会话 cwd 恒由后端显式下发
+        = 仓库根, spawn cwd 仍为 engine_dir (node 模块解析需要), 两者分离;
+        引擎侧再按 resolveSessionCwd 校验 (仓库根内 + 不在源码树)。
+        """
+        return repo_root()
 
     @property
     def audit_log(self) -> Path:
@@ -107,6 +154,34 @@ def _port(env: dict[str, str]) -> int:
     return port
 
 
+def _split_csv(raw: str) -> list[str]:
+    return [item.strip() for item in (raw or "").split(",") if item.strip()]
+
+
+def _anchor_allowed_path(item: str) -> Path | None:
+    """B1 单项解析: 相对项锚到仓库根; 越出仓库根的项丢弃 (不静默 —— 由调用方计数披露)。
+
+    归一顺序: posixpath.normpath 处理 `..`/`.` → 绝对化 (纯词法) → 检查仍在仓库根内。
+    **刻意不 resolve()**: 与 `backend/config/__init__.py::_anchor_to_repo_root` 同一
+    取向 (仓库根可能被软链指向, resolve 后与 repo_root() 字面不一致); 符号链接逃逸
+    由引擎侧在**工具调用时** realpath 判定 (B1 的防逃逸点必须贴着真实路径, env 里
+    解析一次会被事后换链绕过)。
+    """
+    root = repo_root()
+    raw = item.replace("\\", "/")
+    candidate = Path(posixpath.normpath(raw))
+    absolute = candidate if candidate.is_absolute() else root / candidate
+    absolute = Path(os.path.abspath(str(absolute)))
+    try:
+        rel = absolute.relative_to(root)
+    except ValueError:
+        return None
+    # 仓库根本身作为允许项 = 放开全仓, 与 §3「backend/ 与 agent-engine/ 源码树不放」冲突
+    if not str(rel) or str(rel) == ".":
+        return None
+    return absolute
+
+
 def load_config(environ: dict[str, str] | None = None) -> EngineConfig:
     env = os.environ if environ is None else environ
     sessions_raw = (env.get(SESSIONS_DIR_ENV) or "").strip()
@@ -123,8 +198,12 @@ def load_config(environ: dict[str, str] | None = None) -> EngineConfig:
         agent_dir=agent_dir,
         gateway_url=gateway_url,
         entry=engine / "dist" / "main.js",
+        # spawn cwd: node 需要在 agent-engine/ 下解析 dist 与依赖;
+        # **会话 cwd 另走 cfg.session_cwd** (PI_SCOPE §0 隐患①, 勿混用)
         cwd=engine,
         backend_base_url=(env.get(BACKEND_BASE_URL_ENV) or "").strip() or DEFAULT_BACKEND_BASE_URL,
+        allowed_paths_env=(env.get(ALLOWED_PATHS_ENV) or "").strip(),
+        tool_policy_env=(env.get(TOOL_POLICY_ENV) or "").strip(),
         tool_registry_env=(env.get(TOOL_REGISTRY_ENV) or "").strip(),
         audit_log_env=(env.get(AUDIT_LOG_ENV) or "").strip(),
         session_index_env=(env.get(SESSION_INDEX_ENV) or "").strip(),
@@ -133,6 +212,7 @@ def load_config(environ: dict[str, str] | None = None) -> EngineConfig:
 
 __all__ = [
     "AGENT_DIR_ENV",
+    "ALLOWED_PATHS_ENV",
     "AUDIT_LOG_ENV",
     "BACKEND_BASE_URL_ENV",
     "DEFAULT_BACKEND_BASE_URL",
@@ -141,6 +221,7 @@ __all__ = [
     "GATEWAY_URL_ENV",
     "SESSION_INDEX_ENV",
     "SYSTEM_PREFIX_ENV",
+    "TOOL_POLICY_ENV",
     "TOOL_REGISTRY_ENV",
     "EngineConfig",
     "engine_dir",

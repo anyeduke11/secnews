@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 328 条（主文件 25 条 + 归档 303 条）；最后更新 2026-12-02 06:44。
+> 共 329 条（主文件 23 条 + 归档 306 条）；最后更新 2026-12-02 11:16。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 25 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 335 个 = 解析条目 328 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 23 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 336 个 = 解析条目 329 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0463] | 2026-12-02 - | v0.9.0 V2: 引擎边界 B1~B4 放开 + 自动执行闭环（toolguard / deny | backend:agent_engine · backend:services（command_guard / exec | - |
 | [DEV-0462] | 2026-12-02 - | v0.9.0 V1 收口: F5 复核 `reviews/B-V1.md` 12 条逐条回改（口径/ | docs:权威PRD · docs:CHANGELOG · DEV_LOG · backend:services（注释） | - |
 | [DEV-0461] | 2026-12-02 - | v0.9.0 V1: K3 学习回路真生效（boost 桥 / suppression 回读 / d | backend:scheduler/jobs · backend:services · backend:reposito | - |
 | [DEV-0460] | 2026-12-02 - | v0.9.0 立项: 权威 PRD 全面改写（三内核 / V1~V5 分期 / 事实基线复跑 / 九 | docs:权威PRD · docs:archived · docs:audit · reviews | - |

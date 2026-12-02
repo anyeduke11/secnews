@@ -122,7 +122,8 @@ Run→Artifact→Knowledge"全链真实流动, 补齐 v0.8.6 遗留的执行链�
 - P3 边界协议: ExecutionPlan schema/状态机 + 审批 API/UI — 不变式 = **默认拒绝 + approve 即冻结 +
   仅 queued/claimed 可操作** (plan = 建议非放行);
 - P4 pi 执行: enforcer 编译器 + 确定性 argv 执行体 + 终态回写/Artifact 自动登记
-  (pi_executor_enabled 默认关) + 越界演练 (plan 外命令 spawn 前拦截);
+  (pi_executor_enabled v0.8.9 默认关 → v0.9.0 V2 起默认开, 边界见
+  docs/v0.9.0/V0.9.0_PI_SCOPE.md §1 B1~B4) + 越界演练 (plan 外命令 spawn 前拦截);
 - P5 L3 系统层加固: macOS sandbox-exec per-plan profile + ulimit (exec launcher 施加) +
   executor.boundary_violation 告警 (按 run 去重); 红线演练④ 6 步全达成;
 - P6 Case 闭环 + 知识回流: close_case 发 v1_case_closed 事件 → retrospective_service 起草复盘

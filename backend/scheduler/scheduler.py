@@ -643,6 +643,18 @@ class HotspotScheduler:
             name="advice auto tick (every 1800s)",
             replace_existing=True,
         )
+        # v0.9.0 V2 (K2 有回执的行动): 自动执行「queued + 已审批 plan」的 run
+        # (每 600s)。间隔理由见 jobs.run_auto_execute_tick_job docstring。
+        # 归属 agent_engine 扩展 (EXTENSION_JOBS): gate 回关即停摆, 双闸第二道
+        # 是 config.pi_executor_enabled, 任一关都在 tick 内早退不动数据。
+        if _is_job_enabled("run_auto_execute_tick"):
+            self.scheduler.add_job(
+                jobs.run_auto_execute_tick_job,
+                trigger=IntervalTrigger(seconds=600, start_date=_now_utc),
+                id="run_auto_execute_tick",
+                name="run auto execute tick (every 600s)",
+                replace_existing=True,
+            )
 
     def start(self) -> None:
         """启动调度器 + 立即触发 collect_all"""

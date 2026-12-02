@@ -1,9 +1,10 @@
 import { pathToFileURL } from "node:url";
 import { createBuiltinFetchTool, loadRegistry, TOOL_NAME } from "./builtins.js";
-import { loadConfig } from "./config.js";
+import { defaultRepoRoot, loadConfig } from "./config.js";
 import { SdkAgentRuntime } from "./runtime.js";
 import { createServer } from "./server.js";
 import { SessionStore } from "./sessionStore.js";
+import { loadToolPolicy } from "./toolguard.js";
 
 /** 入口逻辑放在函数里：import 本模块不会自动起服务 */
 export async function main(): Promise<void> {
@@ -22,10 +23,13 @@ export async function main(): Promise<void> {
   if (wantsFetch && registry.length === 0) {
     console.warn(`[agent-engine] ${TOOL_NAME} 已点名但端点白名单为空 (${config.toolRegistryPath}) — 该工具不注册`);
   }
+  // B1~B4: 策略来自后端物化的 tool-policy.json; loaded=false = 路径/bash 工具全拒 (fail-closed)
+  const toolPolicy = loadToolPolicy(config.toolPolicyPath, defaultRepoRoot());
   const runtime = new SdkAgentRuntime({
     sessionsDir: config.sessionsDir,
     agentDir: config.agentDir,
     tools: config.tools,
+    toolPolicy,
     ...(wantsFetch && registry.length
       ? {
           customTools: [
@@ -49,6 +53,11 @@ export async function main(): Promise<void> {
   server.listen(config.port, config.host, () => {
     console.log(
       `[agent-engine] listening on http://${config.host}:${config.port} (version ${config.version}, sessions ${config.sessionsDir}, agentDir ${config.agentDir}, tools ${config.tools.join(",") || "none"}, fetch endpoints ${registry.length})`,
+    );
+    // B1 边界可见化: 策略缺失或 allowlist 为空都要显式说, 不静当成「已放开」
+    console.log(
+      `[agent-engine] tool-guard policy=${toolPolicy.loaded ? "loaded" : "MISSING(fail-closed)"} ` +
+        `allowedPaths=${toolPolicy.allowedPaths.length ? toolPolicy.allowedPaths.join(",") : "none"}`,
     );
   });
 

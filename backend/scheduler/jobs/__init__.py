@@ -98,6 +98,7 @@ from backend.scheduler.jobs.maintenance import (
     planning_action_check_job,
     profile_decay_job,
     retention_decay_job,
+    run_auto_execute_tick_job,
     source_reputation_rebuild_job,
     scheduled_stats_job,
     telemetry_window_job,
@@ -196,6 +197,7 @@ __all__.extend([
     "observability_ttl_job",  # v0.7 Batch 1: 观测表 TTL 清理
     "planning_action_check_job",
     "retention_decay_job",
+    "run_auto_execute_tick_job",  # v0.9.0 V2: 已审批 plan 自动执行 (K2 有回执的行动)
     "secnews_liveness_sweep_job",
     "security_entity_concept_sync_job",
     "url_full_check_job",

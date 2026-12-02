@@ -25,12 +25,21 @@ class FakeClient:
         self.status = status
         self.text = text
         self.roles: list[str] = []
+        self.keys: list[str] = []
+        self.skills: list[str] = []
         self.prompts: list[tuple[str, str]] = []
         self.closed = False
 
     def create_session(self, role: str) -> dict:
         self.roles.append(role)
         return {"id": "s1"}
+
+    def use_session(self, key, role, *, skill=None, system_prompt=None) -> dict:
+        """v26 命名会话桩: 只记参数, 不起真索引。"""
+        self.roles.append(role)
+        self.keys.append(key)
+        self.skills.append(skill or "")
+        return {"session_id": "s1", "mode": "create", "key": key}
 
     def send_prompt(self, session_id: str, prompt: str) -> None:
         self.prompts.append((session_id, prompt))
@@ -374,6 +383,9 @@ def test_engine_error_falls_back_visibly_to_ai_hub(repo, monkeypatch) -> None:
 
     class _BoomClient(FakeClient):
         def create_session(self, role: str) -> dict:
+            raise EngineClientError("engine unreachable")
+
+        def use_session(self, key, role, **_kw) -> dict:
             raise EngineClientError("engine unreachable")
 
     monkeypatch.setattr(

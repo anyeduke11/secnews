@@ -47,6 +47,11 @@ class FakeEngineClient:
         self.roles.append(role)
         return {"id": "s-e2e"}
 
+    def use_session(self, key, role, *, skill=None, system_prompt=None) -> dict:
+        """v26 命名会话桩 (intel_service 生产路径改走 use_session)。"""
+        self.roles.append(role)
+        return {"session_id": "s-e2e", "mode": "create", "key": key}
+
     def send_prompt(self, session_id: str, prompt: str) -> None:
         return None
 

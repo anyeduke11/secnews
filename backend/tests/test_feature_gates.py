@@ -198,7 +198,7 @@ class TestJobGating:
             assert _is_job_enabled(core_id), f"core job {core_id} must always run"
 
     def test_registered_job_count_matches_scheduler(self):
-        """scheduler.py 中 add_job 数 = 54。
+        """scheduler.py 中 add_job 数 = 55。
 
         演进: v0.8.8 C2.2 后为 56; 2026-11-19 四域清理退役 codegarden 4 job
         (cg_upstream_sync / cg_service_scan / cg_event_process / cg_drift_assess)
@@ -210,7 +210,9 @@ class TestJobGating:
         v0.8.11 B2 (DEV-0446) 新增 advice_auto_tick → 53 (intel_extraction 移入
         core 无条件注册, add_job 数不变);
         v0.9.0 V1-4 (DEV-0461) 新增 intel_backlog_sweep (core 无条件, K3 draft
-        积压清理) → 54。"""
+        积压清理) → 54;
+        v0.9.0 V2 新增 run_auto_execute_tick (挂 agent_engine gate, K2 自动执行
+        已审批 plan) → 55。"""
         import ast
         from pathlib import Path
         src = Path("backend/scheduler/scheduler.py").read_text(encoding="utf-8")
@@ -221,7 +223,7 @@ class TestJobGating:
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == "add_job"
         )
-        assert n == 54
+        assert n == 55
 
 
 class TestFeaturesEndpoint:

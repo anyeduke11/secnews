@@ -130,9 +130,16 @@ class Settings(BaseSettings):
     # v1.8: feature_kv_cache 已删除 (kv_cache_service 于 Phase 7 移除)
     # v1.7 Phase 7 Option A: MCP server 替代 Phase 5 内部 hotspot-agent
     feature_mcp: bool = True       # MCP Server (Phase 7, 替代 feature_agent)
-    # v0.8.9 P4 R-3: pi 执行体开关 (默认关, 唯一的逐条 revert 回滚点)。
-    # 开启前须先过 C4-4 越界演练; 关闭时 execute_plan 直接拒绝, run 不被推进。
-    pi_executor_enabled: bool = False
+    # v0.9.0 V2 (owner 裁决, docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md):
+    # pi 执行体默认开 — 与 feature gate `agent_engine` 语义对齐 (消除「引擎控制面开、
+    # 执行体关」的相反叙述, PRD §3.6 #2 / R11 / V2-5)。gate 是控制面开关
+    # (路由注册 + autostart + job 调度), 本开关是执行体的二次确认开关, 两者同时为真
+    # 才实际执行 (见 execution_runner.execute_plan 双闸)。
+    # 回滚方式: HOTSPOT_PI_EXECUTOR_ENABLED=false (仅停执行体) 或回关 gate
+    # (backend/config/feature_gates.toml `agent_engine = false`, 连带控制面与 job)。
+    # 边界契约 (目录 allowlist / 命令黑名单 / 工具白名单 / 审计+快照) 见
+    # docs/v0.9.0/V0.9.0_PI_SCOPE.md §1 B1~B4。
+    pi_executor_enabled: bool = True
     # v0.6.3: feature_workbench_ui 已删除 — workbench 5 视图并入 SecNews 看板
 
     # v0.5 M3.5: llm-wiki-2.0 知识真源（md 文件优先, SQLite 退化为索引）

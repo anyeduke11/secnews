@@ -67,7 +67,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 | **K2 有回执的行动** | 每条建议/Case 必须能落到一次可验证的执行产物 | `pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）；`v1_runs` 4 行且 `max(created_at)=2026-11-15`，此后自动执行 **0** |
 | **K3 可观测的学习回路** | 用户行为必须改变下一轮排序/推荐，且改变得被看见 | **仅 advice 排序节点** boost 轴错配（`maintenance.py:201` 用 `intel_domain` 查 `PRACTICE_DOMAINS` 键表，**交集为空集** → 该节点恒 1.0 空转；feed / digest / pick 三处用 `practice_domain` 键轴**工作正常**，故 K3 不可整体判死，见 §3.6 #1）；`attention_events` / `feedback_events` **0 行**；`advice_suppressions` **不回灌生成回路**（并非零消费：KPI 面板读它算 K1 分子 / K5，见 §3.6 #2） |
 
-**Pi 引擎作用域边界（owner 逐问答复，权威契约 = [`docs/v0.9.0/V0.9.0_PI_SCOPE.md`](v0.9.0/V0.9.0_PI_SCOPE.md)）**：B1 文件读写按 `AGENT_ENGINE_ALLOWED_PATHS` 目录 allowlist（集合内读写无限制、集合外拒绝）· B2 bash 复用 `backend/services/command_guard.py` 黑名单 · B3 放开载体走 env 显式白名单（`AGENT_ENGINE_TOOLS` 默认仍 `"none"`，删 env 即回滚）· B4 全工具入 `gateway-audit.jsonl` + 写操作落盘前后摘要快照。**唯一待 owner 点头项**：allowlist 首发目录清单（V0.9.0_PI_SCOPE §3 提议 = `workspace/` + `llm-wiki-2.0/` + `backend/config/*_skills/`；`docs/` 二期；`backend/` 与 `agent-engine/` 源码树不放）。
+**Pi 引擎作用域边界（owner 逐问答复，权威契约 = [`docs/v0.9.0/V0.9.0_PI_SCOPE.md`](v0.9.0/V0.9.0_PI_SCOPE.md)）**：B1 文件读写按 `AGENT_ENGINE_ALLOWED_PATHS` 目录 allowlist（集合内读写无限制、集合外拒绝）· B2 bash 复用 `backend/services/command_guard.py` 黑名单 · B3 放开载体走 env 显式白名单（`AGENT_ENGINE_TOOLS` 默认仍 `"none"`，删 env 即回滚）· B4 全工具入 `gateway-audit.jsonl` + 写操作落盘变更前全文快照（after 摘要入审计）。**唯一待 owner 点头项**：allowlist 首发目录清单（V0.9.0_PI_SCOPE §3 提议 = `workspace/` + `llm-wiki-2.0/` + `backend/config/*_skills/`；`docs/` 二期；`backend/` 与 `agent-engine/` 源码树不放）。
 
 **壳与职责重定义（NAV3 三菜单，owner 2026-12-01）**：`/` 资讯 = 轮询与供给；`/work` 工作台 = **知识与行动聚焦**（K1/K2 的唯一主战场）；`/settings` 设置 = 功能设置与**能力补齐**（含引擎边界与工具白名单配置入口）。三页职责重构列为 v0.9.0 交付项（§4 V4），壳数量仍恒为 1、禁止新一级入口。
 
@@ -408,14 +408,14 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 ## 第 4 章 · 分期路线图（v0.9.0，以三内核闭合为线索）
 
-> **原则**：先修接线，再放能力，最后扩形态。每一期的退出条件必须是**库里可数的数字**或**可复跑命令的输出**，不接受"已实现/已接通"自述；每期收口前按根 AGENTS.md F5 门禁派无上下文 reviewer 出 `reviews/B-v0.9.0-V<n>.md`。
+> **原则**：先修接线，再放能力，最后扩形态。每一期的退出条件必须是**库里可数的数字**或**可复跑命令的输出**，不接受"已实现/已接通"自述；每期收口前按根 AGENTS.md F5 门禁派无上下文 reviewer 出 `reviews/B-v0.9.0-V<n>.md`（V1 / V2 实际落盘文件名为 `reviews/B-V1.md` / `reviews/B-V2.md`，以实际文件为准）。
 >
 > **原 F0~F5 分期已作废**（2026-12-02 复诊）：作废理由三条 —— ① F 期把"研究闭环"与"执行闭环"混在同一序列，依赖歧义至今未解（原 §13.7 遗留）；② F1/F4/F5 的退出条件围绕 `v1_signals` / `v1_materials` 本体，而 §3.1 已判定该本体应降级为只读投影；③ F3 的执行器设计默认引擎只读，与 owner 2026-12-02「连安全闸一起放开」裁决冲突。历史 F0 任务中的有效项已按内核归并进 V1~V5（见每行"来源"列）。
 
 | 期 | 闭合的内核 | 内容 | 前置 | 可数退出条件 | 来源 |
 |---|---|---|---|---|---|
 | **V1** | K3 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0461；F5 独立复核 `reviews/B-V1.md` 判「暂不可收口」并列出 12 条，其文档/口径缺陷已由 DEV-0462 逐条回改（V1-5 金标集消融仍按本行 ❌ 留在出口条件内，不因收口而视为达成）〕仅 advice 回路**接线修复（feed/digest/pick 键轴正常，不动）：不改全局键轴，新增 `INTEL_DOMAIN_BOOST_BRIDGE`（`IntelDomain → PRACTICE_DOMAINS` 一对多，聚合口径 mean）作唯一桥，`_rank_by_interest` 经 `get_intel_domain_boost_map()` 查 intel_domain 轴（owner 2026-12-02 会话内裁决：**新增 intel_domain 维度查表而非改全局键轴**；此处旧引 `V0.9.0_PI_SCOPE.md §3` 有误 —— 该节只讲 allowlist 目录清单，已更正）；`advice_suppressions` 由"生成路径不回读"改为生成前经 `active_suppression()` 真过滤（含画像集覆盖过期）；draft 积压加 `intel_backlog_sweep`（超龄确认 / 过期降级 archived / 有界评审队列溢出）+ 创建侧背压 | 无 | `boost_applied > 0` 且 7 天内非零 ✅（真库 `boost_applied=14`，测点 2026-12-02 05:44 sweep **前**滚动 24h 池 pool=14；滚动窗口现值 `pool=45 / boost_applied=45` @06:30 +0800；只读复跑见 §3.6 #1 括号内命令）；删除 boost 后排序发生变化（消融）✅（真库 `ordering_changed=True` + 单测翻转对）；**金标集 n≥30 消融 ❌ 未落地**（遗留项，不以此替代判据、亦不声称完成）；`intel_items` draft 积压率 <30% ✅（sweep 实测 `50/192 = 26.04%`，立项基线 129/155=83%；旧进程未注册新 job 时 06:32 复测升至 `58/202 = 28.7%`，**重启后端为运行期前置**） | P0-1 · P1-1 · P1-2 |
-| **V2** | K2 | 执行体接通：pi 工具面按 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` B1~B4 放开（目录 allowlist + command_guard 黑名单 + env 白名单载体 + 全工具审计/快照）；`escalate → run` 自动化；`v1_runs` 接执行器（migration 146+） | V1（回灌可见才谈回执） | `auto_run_7d ≥ 5`（当前 0）；`run_receipt_rate = 100%`（run+artifact+receipt 三件套齐）；无 `queued` 悬挂 >24h；`tool-snapshots/` 对每次写操作有前后摘要 | P0-2 |
+| **V2** | K2 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0463；线上运行态待 owner 重启后端（migration 146 未应用、`run_auto_execute_tick` 未装载），见下「运行态前置」〕**执行体接通：pi 工具面按 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` B1~B4 放开（目录 allowlist + `command_guard` deny 规则集 + env 白名单载体 + 全工具审计/快照）；`escalate → run` 改为自动执行 job；终态回执落新表 `v1_run_receipts`（migration 146） | V1（回灌可见才谈回执） | 隔离库端到端演练 **25/25 PASS**（`.venv/bin/python3 scripts/drill_v090_v2.py`，复跑即得）：`auto_run_7d ≥ 5` ✅ `[5]`、`run_receipt_rate = 100%` ✅ `[1.0]`（5 run 全部 artifact 5/5 + receipt 5/5）、无 `queued` >24h ✅ `[0]`、写操作变更前全文快照可还原（after 摘要入审计）✅、重复 tick 幂等 ✅（第 3 轮 `attempted=0`）。**运行态前置（如实披露）**：线上只读基线为 `runs_7d=0 / auto_run_7d=0 / receipts=unavailable`（旧后端未跑 migration 146），该退出条件需 owner 重启后自然累积，不以演练数字冒充线上达成 | P0-2 |
 | **V3** | K1 | 知识主线调度化 + 本体收敛：`knowledge_intake` 挂调度（当前仅人工 HTTP 端点）；四轴收敛（`hotspots` 供给 / `intel_items` 工作 / `v1_knowledge` 经验 / md 真源）；`v1_materials`/`v1_signals`/`v1_subjects` 停写或转只读投影；HOT 真死表 6 张 + WARM 孤儿 2 张清单化处置 | V1 | 资讯→知识转化率 ≥1%（当前 0.06%）；`v1_knowledge` 周增量 >0 且全部由 job 产生；每条知识 `evidence_refs` 溯源率 100%；九对象表"唯一写入者/唯一消费者/自动化程度"三列无空值 | P0-3 · P0-4 · P2-1 |
 | **V4** | 交付形态（三内核可用性的呈现层） | NAV3 三菜单职责重构：`/` 资讯=轮询供给、`/work` 工作台=知识与行动聚焦、`/settings`=功能设置 + 能力补齐（引擎状态/allowlist/token 缺口显式提示）；§3.6 静默失败清单逐条可见；首页降级原因上屏 | V2 · V3 | 静默失败 5 条各有可见位（UI 或 `observability_alerts`）；`AGENT_ENGINE_TOKEN` 缺失时 `/settings` 有明确红字而非静默降级；不新增一级入口/新壳 | P1-2 · P2-3 |
 | **V5** | 分发 | Mac DMG：Electron 壳 + 内嵌后端（打包 FastAPI + SQLite + `llm-wiki-2.0/`），首启引导 env 密钥与 proxy 配置 | V4 | 在干净 macOS 机器双击安装后可打开三菜单并完成一次采集→知识 intake→run；离线首启不崩 | owner 2026-12-02 裁决 |
@@ -434,16 +434,16 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 ### V2 详细任务（执行体接通）
 
-| 任务 | 优先级 | 说明 | 原 F 期来源 |
+| 任务 | 优先级 | 说明 | 状态与证据（DEV-0463 · 原 F 期来源） |
 |---|---|---|---|
-| V2-1 | P0 | `AGENT_ENGINE_ALLOWED_PATHS` 物化进 `tools-registry.json`（`agentdir.py`），引擎侧 `realpath` 归属判定，防 `../` 与符号链接逃逸；集合内读写无限制、集合外拒绝 | 新增（B1） |
-| V2-2 | P0 | bash 工具复用 `backend/services/command_guard.py` 黑名单，不新建第二套守卫 | 新增（B2） |
-| V2-3 | P0 | 放开载体 = env 显式白名单，`AGENT_ENGINE_TOOLS` 默认仍 `"none"`；删 env 即回滚到当前行为 | 新增（B3） |
-| V2-4 | P0 | 全工具入 `data/agent-engine/gateway-audit.jsonl`；写操作前后摘要快照入 `tool-snapshots/` | 新增（B4） |
-| V2-5 | P0 | `pi_executor_enabled` 与 gate `agent_engine` 语义对齐（消除"gate 开、执行体关"的相反叙述），并把 `escalate → run` 从人工 HTTP 改为自动 | F0-4 部分 |
-| V2-6 | P1 | migration 146+：`v1_runs` 补 `plan_json`/`boundary_hash`/`executor`，让"谁执行、按什么边界执行"可查 | F0-4 |
-| V2-7 | P1 | `sessions.py` / `skills.py` 接生产（当前零调用方） | 新增 |
-| V2-8 | P1 | 终态判定不收窄：仍须区分 succeeded/failed，禁止"终态 run 或 accepted artifact"混同冒充完成（原 R17 复议结论保留） | F0-6 |
+| V2-1 | P0 | `AGENT_ENGINE_ALLOWED_PATHS` 物化进 `tool-policy.json`（`agentdir.write_tool_policy`；与既有 `tools-registry.json` 的 `builtin_fetch` 端点白名单职责分离，后者不动），策略内含 `repoRoot`/`allowedPaths`/`protectedPaths`；引擎侧 `realpath` 归属判定，防 `../` 与符号链接逃逸；集合内读写无限制、集合外拒绝 | ✅ `agent-engine/src/toolguard.ts` `judgePath`（7 用例含 `os.symlink` 逃逸，理由含「逃逸」）；后端显式下发 cwd（§2 必做项已落地）。**偏差**：`backend/`、`agent-engine/` 进 `protectedPaths` 硬拒（防引擎改自己的守卫），与 `V0.9.0_PI_SCOPE.md` §3「首发不放」一致 · 新增（B1） |
+| V2-2 | P0 | bash 工具复用 `backend/services/command_guard.py` 黑名单，不新建第二套守卫 | ✅ `command_guard.py` 新增 `deny_reason_argv()` / `validate_command_exec()` / `exec_deny_policy_payload()`（12 键）；**偏差**：该模块原有语义只有 argv[0] 白名单、无黑名单，故新增 deny 规则集而非改 `validate_command_argv` 三方消费语义（Rule 7 已在 PI_SCOPE §1 B2 与 docstring 留痕） · 新增（B2） |
+| V2-3 | P0 | 放开载体 = env 显式白名单，`AGENT_ENGINE_TOOLS` 默认仍 `"none"`；删 env 即回滚到当前行为 | ✅ `supervisor._env(cfg)` 默认 `none` → `tools: []`；显式透传通过演练段 4；策略路径随 env 下发 · 新增（B3） |
+| V2-4 | P0 | 全工具入 `data/agent-engine/gateway-audit.jsonl`；写操作变更前全文快照入 `tool-snapshots/`，after 摘要入审计 JSONL（超限跳过并标注 `snapshotSkipped`） | ✅ `createToolGuard` beforeCall/afterCall 双路径落审计（演练断言审计行**不含**输出正文）+ 快照可还原变更前内容（`ORIGINAL`）· 新增（B4） |
+| V2-5 | P0 | `pi_executor_enabled` 与 gate `agent_engine` 语义对齐（消除"gate 开、执行体关"的相反叙述），并把 `escalate → run` 从人工 HTTP 改为自动 | ✅ `config.pi_executor_enabled` 默认 `True`（v0.9.0 V2 起；版本注记见 `backend/version.py`）；新增 `run_auto_execute_tick` job（600s，`maintenance.py:550`），双闸 = gate + `pi_executor_enabled`，只取 `queued` 且 `$.status='approved'` · F0-4 部分 |
+| V2-6 | P1 | migration 146+：`v1_runs` 补 `plan_json`/`boundary_hash`/`executor`，让"谁执行、按什么边界执行"可查 | ✅ 已有 `v1_runs.plan_json/plan_hash/executor` 字段满足可查性，故 **146 改落回执表 `v1_run_receipts`**（run/artifact/receipt 三件套齐备判定）；**偏差显式记录**：未给 `v1_runs` 补列（避免为重复信息加列） · F0-4 |
+| V2-7 | P1 | `sessions.py` / `skills.py` 接生产（当前零调用方） | ✅ `intel_service` 经 `use_session` 走 `sessions.py` 命名会话；`skills.py` 组装 systemPrompt 由会话创建路径调用 · 新增 |
+| V2-8 | P1 | 终态判定不收窄：仍须区分 succeeded/failed，禁止"终态 run 或 accepted artifact"混同冒充完成（原 R17 复议结论保留） | ✅ `finish(outcome='done')` 要求 ≥1 artifact（RA-9）；`ExecutionResult.missing` 显式列 `run`/`artifact`/`receipt` 缺失项，回执率按 run 级三件套核算 · F0-6 |
 
 ### V3 详细任务（知识主线与本体）
 
@@ -513,8 +513,8 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 |---|---|---|
 | **Routers / core_routers** | **94 / 73** | AST 反推，2026-12-02 复跑 `python3 scripts/generate_meta.py`（历史增量叙述 92@11-29 → v0.8.11/v0.8.12 批次 +2 已并入，滚动值不再逐批罗列） |
 | **Services** | **151** | 同上复跑命令；2026-11-29 记 146，v0.8.11/v0.8.12 批次 +5 |
-| **Migrations** | 142 | 001-145 (142 个 .sql 文件, 缺号 066-069 为历史编号空洞 informational 勿改名); 137 = 四域 DROP · 138 = dsh settings DROP · 139 = intel_domain · 140 = intel_items · 141 = P3 knowledge intake · 142 = P4 org_profile/advice · 143 = P5 workflow_slas/workflow_briefs · 144 = nav_events (v0.8.11 B3) · 145 = advice_suppressions (v0.8.12 B1) |
-| **Jobs** | **54** | APScheduler，2026-12-02 复跑 `python3 scripts/generate_meta.py`（2026-11-29 记 52，v0.8.11/v0.8.12 批次 +1；**v0.9.0 V1 +1 = `intel_backlog_sweep`**（DEV-0461）；四域删除 −8 / dsh −1 / P1 `intel_domain_backfill` +1 / P2 `intel_extraction` +1 / P5 `workflow_sla_tick`+`workflow_watchdog` +2 为历史增量，逐批明细见 `DEV_LOG.md`） |
+| **Migrations** | 143 | 001-146 (143 个 .sql 文件, 缺号 066-069 为历史编号空洞 informational 勿改名); 137 = 四域 DROP · 138 = dsh settings DROP · 139 = intel_domain · 140 = intel_items · 141 = P3 knowledge intake · 142 = P4 org_profile/advice · 143 = P5 workflow_slas/workflow_briefs · 144 = nav_events (v0.8.11 B3) · 145 = advice_suppressions (v0.8.12 B1) · 146 = v1_run_receipts (v0.9.0 V2, DEV-0463) |
+| **Jobs** | **55** | APScheduler，2026-12-02 复跑 `python3 scripts/generate_meta.py`（2026-11-29 记 52，v0.8.11/v0.8.12 批次 +1；**v0.9.0 V1 +1 = `intel_backlog_sweep`**（DEV-0461）；**v0.9.0 V2 +1 = `run_auto_execute_tick`**（DEV-0463）；四域删除 −8 / dsh −1 / P1 `intel_domain_backfill` +1 / P2 `intel_extraction` +1 / P5 `workflow_sla_tick`+`workflow_watchdog` +2 为历史增量，逐批明细见 `DEV_LOG.md`） |
 | **Collectors** | 19 | SSRF 防护走 url_safety (2026-11-14 实测) |
 | **Feature Gates** | 10 | 2026-11-19: codegarden / codegarden_phase2b / sync / skill_registry 四 gate 随域删除 |
 | **Tests** | **4,945 passed / 5 skipped / 0 failed** | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short`（2026-12-02 v0.9.0 V1 批实测，829.58s；5 skip 逐项原因见 `DEV_LOG.md` DEV-0461「门禁」行 —— 4 例 `test_import.py` 依赖已不存在的 `backend/cache_data.json`，1 例 `test_c03_startup_health.py` 因 `/api/health` 无 `components.exec` 字段而跳过（**该项为 V2/V4 输入，不是纯环境噪音**）） |

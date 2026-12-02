@@ -21,6 +21,8 @@ export interface EngineConfig {
   backendBaseUrl: string;
   /** 取数审计 JSONL (与出站网关同一通道) */
   auditLogPath: string;
+  /** B1~B4 工具边界策略文件 (后端 agentdir.write_tool_policy 物化) */
+  toolPolicyPath: string;
   version: string;
   sdkVersion: string;
 }
@@ -75,6 +77,16 @@ export function defaultAuditLog(): string {
   return fileURLToPath(new URL("../../data/agent-engine/gateway-audit.jsonl", import.meta.url));
 }
 
+/** 仓库根 (src 与 dist 同相对深度): B1 allowlist 与受保护源码树的锚定目录 */
+export function defaultRepoRoot(): string {
+  return fileURLToPath(new URL("../../", import.meta.url));
+}
+
+/** 默认 B1~B4 策略文件: agentDir/tool-policy.json (后端 agentdir.write_tool_policy 物化) */
+export function defaultToolPolicyPath(agentDir: string): string {
+  return `${agentDir.replace(/\/+$/, "")}/tool-policy.json`;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
   const token = (env.AGENT_ENGINE_TOKEN ?? "").trim();
   if (!token) {
@@ -105,6 +117,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
     toolRegistryPath: (env.AGENT_ENGINE_TOOL_REGISTRY ?? "").trim() || defaultToolRegistryPath(agentDir),
     backendBaseUrl: (env.AGENT_ENGINE_BACKEND_BASE_URL ?? "").trim() || DEFAULT_BACKEND_BASE_URL,
     auditLogPath: (env.AGENT_ENGINE_AUDIT_LOG ?? "").trim() || defaultAuditLog(),
+    // B1~B4 策略文件 (缺失时 loadToolPolicy 回落 fail-closed, 见 toolguard.ts)
+    toolPolicyPath: (env.AGENT_ENGINE_TOOL_POLICY ?? "").trim() || defaultToolPolicyPath(agentDir),
     version: engineVersion(),
     sdkVersion: sdkVersion(),
   };

@@ -75,16 +75,24 @@ def load_skill_template(domain: str) -> str:
 # ---------------------------------------------------------------------------
 # 引擎调用 + 结果解析
 # ---------------------------------------------------------------------------
-def _build_prompt(template: str, hotspot: Mapping[str, Any]) -> str:
+def _build_data_block(hotspot: Mapping[str, Any]) -> str:
+    """用户消息里的「待提炼资讯」段 (不含 skill 模板正文)。
+
+    命名会话路径专用: skill 模板已由 ``compose_system_prompt`` 作为 systemPrompt
+    注入, 用户消息只放数据 —— 同一段文本注入两遍会白烧 token 并稀释指令权重。
+    """
     summary = str(hotspot.get("summary") or "").strip()
     return (
-        f"{template}\n\n"
         "## 待提炼资讯\n"
         f"标题: {hotspot.get('title') or ''}\n"
         f"来源: {hotspot.get('source') or ''}\n"
         f"链接: {hotspot.get('url') or ''}\n"
         f"摘要: {summary[:2000]}\n"
     )
+
+
+def _build_prompt(template: str, hotspot: Mapping[str, Any]) -> str:
+    return f"{template}\n\n" + _build_data_block(hotspot)
 
 
 def _collect_texts(obj: Any, out: list[str]) -> None:
@@ -185,9 +193,31 @@ def _engine_extract(
             logger.warning("intel 引擎客户端创建失败 (%s), 转 ai_hub 降级", e)
             return _ENGINE_UNAVAILABLE
     try:
-        created = client.create_session("intel")
-        session_id = created["id"]
-        client.send_prompt(session_id, _build_prompt(load_skill_template(domain), hotspot))
+        # v0.9.0 V2 (v26): 接 sessions/skills 生产 —— 按 hotspot 建**命名会话**,
+        # key 落 session-keys 索引 (可取证「这条情报是哪次会话出的」), skill 走
+        # systemPrompt 注入 (会话级装配), 不再每次匿名新建丢上下文。
+        # anchor = create_draft_from_hotspot 同款 hotspot.id (字典里真实存在且必填的字段)。
+        anchor = str(hotspot.get("id") or "").strip()
+        template = load_skill_template(domain)
+        if anchor:
+            created = client.use_session(f"intel:{anchor}", "intel", skill=domain)
+            session_id = str(created.get("session_id") or "")
+            # 注入去重取舍: skill 正文命中 → 它已在 systemPrompt 里, 用户消息只放数据;
+            # skill 未命中 (load_skill → None, 例如 md 缺失) → systemPrompt 里没有口径,
+            # 维持旧行为把模板随 prompt 下发, 否则引擎拿不到提取规则。
+            from backend.agent_engine.skills import load_skill
+
+            skill_injected = load_skill(domain) is not None
+            prompt = (_build_data_block(hotspot) if skill_injected
+                      else _build_prompt(template, hotspot))
+        else:
+            # 退化路径 (调用方没给 id): 不记 key 的匿名会话, 语义与 v0.8.11 一致 ——
+            # 宁可丢会话连续性, 也不用一个编造的 key 污染索引。
+            logger.warning("hotspot 无 id, 退化匿名会话 (不落 session key 索引)")
+            created = client.create_session("intel")
+            session_id = created["id"]
+            prompt = _build_prompt(template, hotspot)
+        client.send_prompt(session_id, prompt)
         for _ in range(max_polls):
             sleep(poll_interval)
             session = client.get_session(session_id)

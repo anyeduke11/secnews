@@ -1,8 +1,9 @@
 """C4-2 执行体 — 确定性 argv 执行 / 前置拦截 / 终态语义 / L4 落账。
 
-「为什么」: 执行体是 L2 边界的唯一实际执行通道。测试必须能证明 — 开关默认
-关时不推进任何进程; 审批 plan 的命令按序执行且逐条落 L4; 越界命令在产生
-副作用前被拦截; 超时/非零退出以显式原因码收口 (不 fail-open)。
+「为什么」: 执行体是 L2 边界的唯一实际执行通道。测试必须能证明 — 两道闸
+(gate `agent_engine` / `pi_executor_enabled`) 任一关闭时不推进任何进程; 审批 plan
+的命令按序执行且逐条落 L4; 越界命令在产生副作用前被拦截; 超时/非零退出以显式
+原因码收口 (不 fail-open)。
 """
 from __future__ import annotations
 
@@ -48,10 +49,40 @@ def _py(code: str) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# 开关 (默认关 = 唯一回滚点)
+# 双闸 (v0.9.0 V2): 默认开; gate 与执行体开关各自给出可区分的关闭原因
+# 「为什么」: PRD §3.6 #2 的相反语义 (引擎控制面开、执行体关) 已消除, 但两道闸
+# 仍在 —— 误关任一道都必须**明确报错到是哪一道**, 否则运维只能猜。
 # ---------------------------------------------------------------------------
-def test_disabled_by_default_does_not_spawn(monkeypatch):
+def test_executor_enabled_by_default():
+    """默认值断言 (V2-5): 新建 Settings 的 pi_executor_enabled 为 True。"""
+    from backend.config import Settings
+
+    assert Settings().pi_executor_enabled is True
+
+
+def test_gate_closed_raises_with_gate_name(monkeypatch):
+    monkeypatch.setattr(
+        "backend.extensions.is_extension_enabled", lambda _name: False)
+    with pytest.raises(ExecutorDisabledError) as ei:
+        execute_plan("run-1", _plan([_py("print(1)")]), workspace=_WS)
+    assert "agent_engine" in str(ei.value)
+
+
+def test_switch_off_raises_with_switch_name(monkeypatch):
+    monkeypatch.setattr(
+        "backend.extensions.is_extension_enabled", lambda _name: True)
     monkeypatch.setattr(config, "pi_executor_enabled", False)
+    with pytest.raises(ExecutorDisabledError) as ei:
+        execute_plan("run-1", _plan([_py("print(1)")]), workspace=_WS)
+    assert "pi_executor_enabled" in str(ei.value)
+
+
+def test_disabled_gate_does_not_spawn(monkeypatch):
+    """关闭态不得 spawn 任何进程 (autouse fixture 已 chdir 到 tmp_path)。"""
+    monkeypatch.setattr(
+        "backend.extensions.is_extension_enabled", lambda _name: False)
+    monkeypatch.setattr(runner_mod, "_run_one",
+                        lambda *a, **k: pytest.fail("越闸 spawn"))
     with pytest.raises(ExecutorDisabledError):
         execute_plan("run-1", _plan([_py("print(1)")]), workspace=_WS)
 

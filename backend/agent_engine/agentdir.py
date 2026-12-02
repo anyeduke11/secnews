@@ -27,6 +27,9 @@ MODEL_ID = "hotspot-chat"
 API_KEY_PLACEHOLDER = "loopback"
 CONTEXT_WINDOW = 128_000
 MAX_TOKENS = 8_192
+# B4 快照: 变更前的完整内容落盘才可「还原」(PI_SCOPE §4 验收项), 仅存 sha256 不够;
+# 超过本上限的文件只存摘要 + 拒绝放行由引擎侧审计标注, 不静默截断成不可还原。
+SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024
 
 
 def models_payload(cfg: EngineConfig) -> dict[str, Any]:
@@ -66,13 +69,51 @@ def _write_if_changed(path: Path, payload: dict[str, Any]) -> Path:
 
 
 def ensure_agent_dir(cfg: EngineConfig) -> Path:
-    """物化 agentDir (models.json / settings.json / builtin_fetch 端点白名单); 返回目录。"""
+    """物化 agentDir (models.json / settings.json / 端点白名单 / B1~B4 策略); 返回目录。"""
     cfg.agent_dir.mkdir(parents=True, exist_ok=True)
     _write_if_changed(cfg.agent_dir / "models.json", models_payload(cfg))
     _write_if_changed(cfg.agent_dir / "settings.json", settings_payload())
     # registry 默认落在 agentDir 内 (cfg.tool_registry_path), 引擎经同名 env 读取
     write_registry(cfg.tool_registry_path)
+    write_tool_policy(cfg)
     return cfg.agent_dir
+
+
+def tool_policy_payload(cfg: EngineConfig) -> dict[str, Any]:
+    """B1~B4 策略: 目录 allowlist + 命令黑名单 + 审计/快照落点, 权威源在本仓 Python。
+
+    - `allowedPaths` 空 = 引擎一个目录都不能读写 (fail-closed, 删 env 即回滚);
+    - `commandDeny` 直接取自 `services.command_guard.exec_deny_policy_payload()`,
+      引擎侧不再抄一份名单 (两侧分词实现不同, 名单必须同源);
+    - `repoRoot` / `protectedPaths` 让引擎能校验会话 cwd (§0 隐患①: 原先缺省落到
+      `process.cwd()` = 引擎自己的 TS 源码树)。
+    """
+    from backend.services.command_guard import exec_deny_policy_payload
+
+    root = cfg.session_cwd
+    protected = [str(root / "backend"), str(root / "agent-engine")]
+    allowed = [str(p) for p in cfg.allowed_paths]
+    # 显式剔除与受保护源码树重叠的 env 项并留痕 (不静默): 引擎侧仍会二次拒绝
+    kept = [p for p in allowed if not any(p == q or p.startswith(q.rstrip("/") + "/") for q in protected)]
+    return {
+        "version": 1,
+        "repoRoot": str(root),
+        "allowedPaths": kept,
+        "rejectedAllowedPaths": [p for p in allowed if p not in kept],
+        "protectedPaths": protected,
+        "sessionsDir": str(cfg.sessions_dir),
+        "auditLog": str(cfg.audit_log),
+        "snapshotsDir": str(cfg.snapshots_dir),
+        "snapshotMaxBytes": SNAPSHOT_MAX_BYTES,
+        "commandDeny": exec_deny_policy_payload(),
+    }
+
+
+def write_tool_policy(cfg: EngineConfig) -> Path:
+    """物化策略文件 (引擎只读); 与 registry 同一幂等写口径。"""
+    path = cfg.tool_policy_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return _write_if_changed(path, tool_policy_payload(cfg))
 
 
 __all__ = [
@@ -81,7 +122,10 @@ __all__ = [
     "MAX_TOKENS",
     "MODEL_ID",
     "PROVIDER_ID",
+    "SNAPSHOT_MAX_BYTES",
     "ensure_agent_dir",
     "models_payload",
     "settings_payload",
+    "tool_policy_payload",
+    "write_tool_policy",
 ]

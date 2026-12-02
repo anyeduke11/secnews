@@ -89,6 +89,28 @@ class RunRepository:
         ).fetchall()
         return [self._row_to_dict(r) for r in rows], total
 
+    def list_queued_with_approved_plan(self, limit: int) -> list[dict[str, Any]]:
+        """v0.9.0 V2: 全局枚举「queued 且信封已审批」的 run (自动执行 job 唯一取数口)。
+
+        既有 ``list_by_action`` 强制 action_id, 无全局视图。``execution_plan_json`` 由
+        ``set_execution_plan`` 以 ``json.dumps`` 写入 (JSON 文本), 故用 SQLite
+        ``json_extract`` 在 SQL 侧筛 ``$.status = 'approved'``; ``created_at`` 升序
+        = 先到先得, 单轮取 ``limit`` 条。
+
+        ``CASE + json_valid`` 而非裸 ``json_extract``: 一条手改坏的 JSON 会让
+        ``json_extract`` 直接抛 "malformed JSON", 每 10min 的 tick 从此永久报错 ——
+        坏行应当只是**选不出来**, 不能拖垮整轮。
+        """
+        rows = self._c().execute(
+            "SELECT * FROM v1_runs "
+            "WHERE status = 'queued' AND execution_plan_json IS NOT NULL "
+            "  AND CASE WHEN json_valid(execution_plan_json) "
+            "           THEN json_extract(execution_plan_json, '$.status') END = 'approved' "
+            "ORDER BY created_at ASC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
     def transition(
         self, run_id: str, from_status: str | tuple[str, ...], to_status: str, *,
         outcome: str | None = None, started_at: str | None = None,

@@ -8,6 +8,7 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { HttpError } from "./guard.js";
+import { guardExtension, resolveSessionCwd, type GuardContext, type ToolPolicy } from "./toolguard.js";
 import { toSessionEvent } from "./types.js";
 
 export interface RuntimeEvent {
@@ -17,7 +18,8 @@ export interface RuntimeEvent {
 
 export interface CreateSessionInput {
   role: string;
-  cwd: string;
+  /** 会话工作目录: 省略时由 toolPolicy.repoRoot 决定 (B1/§0 隐患①: 不再回落 process.cwd) */
+  cwd?: string;
   /** 既有会话 JSONL 路径: 命中则续接上下文 (session_key 多轮 / 崩溃重建) */
   sessionFile?: string;
   /** 后端组装的系统提示词 (AE_SYSTEM_PREFIX + skill 正文), 追加在 role 提示之后 */
@@ -60,6 +62,15 @@ export function assertResumable(sessionsDir: string, sessionFile: string): strin
   return target;
 }
 
+/** 会话 cwd 解析: B1 校验失败按 400 返回 (客户端传了非法 cwd 是调用方错误, 不是引擎故障) */
+function sessionCwdOr400(policy: ToolPolicy, requested?: string): string {
+  try {
+    return resolveSessionCwd(policy, requested);
+  } catch (err) {
+    throw new HttpError(400, err instanceof Error ? err.message : String(err));
+  }
+}
+
 /** role 通过 appendSystemPrompt 注入，不改写 SDK 自带的基础系统提示（工具说明保留） */
 export function roleSystemPrompt(role: string): string {
   return `当前会话角色为「${role}」。请始终以该角色身份作答，保持简洁、可执行。`;
@@ -73,6 +84,8 @@ export interface SdkAgentRuntimeOptions {
   tools?: string[];
   /** 网关自定义工具 (如 builtin_fetch); 仅在 tools 白名单显式点名时才随会话注册 */
   customTools?: ToolDefinition[];
+  /** B1~B4 工具边界策略 (backend/agent_engine/agentdir.py 物化); 未注入 = 不挂 guard */
+  toolPolicy?: ToolPolicy;
 }
 
 export class SdkAgentRuntime implements AgentRuntime {
@@ -81,12 +94,18 @@ export class SdkAgentRuntime implements AgentRuntime {
   constructor(private readonly options: SdkAgentRuntimeOptions) {}
 
   async createSession(input: CreateSessionInput): Promise<CreatedSession> {
+    const policy = this.options.toolPolicy;
+    // B1/§0 隐患①: 会话 cwd 由策略锚定 (缺省 = repoRoot), 越界或落在源码树 → 400
+    const cwd = policy ? sessionCwdOr400(policy, input.cwd) : (input.cwd?.trim() ? input.cwd : process.cwd());
     const systemPrompt = input.systemPrompt?.trim();
+    const guardCtx: GuardContext = { sessionId: "", role: input.role, cwd };
     const resourceLoader = new DefaultResourceLoader({
-      cwd: input.cwd,
+      cwd,
       agentDir: this.options.agentDir,
       // role 提示在前, 后端组装的 AE_SYSTEM_PREFIX + skill 正文在后 (SDK 基础提示不动)
       appendSystemPrompt: [roleSystemPrompt(input.role), ...(systemPrompt ? [systemPrompt] : [])],
+      // B1~B4: 内联 extension 在 tool_call 前拦截 (越界路径 / 黑名单命令), 并落审计与快照
+      ...(policy ? { extensionFactories: [guardExtension(policy, guardCtx)] } : {}),
     });
     await resourceLoader.reload();
 
@@ -95,13 +114,13 @@ export class SdkAgentRuntime implements AgentRuntime {
     if (input.sessionFile) {
       // 续接既有 JSONL: 上下文由文件重建, 不重复写 hotspot.session 元信息
       const target = assertResumable(this.options.sessionsDir, input.sessionFile);
-      sessionManager = SessionManager.open(target, this.options.sessionsDir, input.cwd);
+      sessionManager = SessionManager.open(target, this.options.sessionsDir, cwd);
       resumed = true;
     } else {
       // SessionManager.create 的第二个参数把 JSONL 重定向到指定目录 (1.6.0 起实测有效, 1.7.0 维持)。
       // 落盘时机为 SDK 缓冲语义: appendCustomEntry 仅入缓冲, 首个 message 条目 (prompt 回合) 才 flush 创建文件;
       // 创建瞬间即返回预期路径 (文件尚未落盘), flush 后路径不变 —— 即路径不以 flush 后回读为准。
-      sessionManager = SessionManager.create(input.cwd, this.options.sessionsDir);
+      sessionManager = SessionManager.create(cwd, this.options.sessionsDir);
       // role 作为会话元信息写入 JSONL (随首个 message flush 一并落盘)
       sessionManager.appendCustomEntry("hotspot.session", { role: input.role });
     }
@@ -109,7 +128,7 @@ export class SdkAgentRuntime implements AgentRuntime {
     const allowed = this.options.tools ?? [];
     const customTools = (this.options.customTools ?? []).filter((t) => allowed.includes(t.name));
     const { session } = await createAgentSession({
-      cwd: input.cwd,
+      cwd,
       agentDir: this.options.agentDir,
       sessionManager,
       resourceLoader,
@@ -118,6 +137,8 @@ export class SdkAgentRuntime implements AgentRuntime {
       // 自定义工具同样受 tools 白名单约束: 未被点名 (含 tools=[] 默认态) 则一个都不注册
       ...(customTools.length ? { customTools } : {}),
     });
+    // guard 的审计需要 sessionId, 而它只在会话建好后已知; ctx 按引用注入故此处赋值即刻生效
+    guardCtx.sessionId = session.sessionId;
     this.sessions.set(session.sessionId, session);
     return { id: session.sessionId, sessionFile: this.getSessionFile(session.sessionId), resumed };
   }

@@ -41,9 +41,19 @@ def _detail(resp: httpx.Response) -> str:
 class AgentEngineClient:
     """同步控制面客户端 (调用方负责移出事件循环, 见 api 层 asyncio.to_thread)。"""
 
-    def __init__(self, *, base_url: str, token: str = "", timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        token: str = "",
+        timeout: float = 30.0,
+        session_cwd: str | None = None,
+    ) -> None:
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         self._http = httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout, headers=headers)
+        # B1/§2: 会话 cwd 由后端显式下发 (缺省则引擎回落 repoRoot),
+        # 不再让引擎 spawn cwd (= agent-engine/ 源码树) 兼作会话工作目录。
+        self._session_cwd = session_cwd
 
     def __enter__(self) -> AgentEngineClient:
         return self
@@ -79,10 +89,18 @@ class AgentEngineClient:
         *,
         session_file: str | None = None,
         system_prompt: str | None = None,
+        cwd: str | None = None,
     ) -> dict[str, Any]:
         """建会话。``session_file`` = 既有 JSONL 路径 → 引擎续接上下文 (多轮/崩溃重建);
-        ``system_prompt`` = 后端组装的前缀+skill 正文。两者缺省即不发送 (旧调用语义不变)。"""
+        ``system_prompt`` = 后端组装的前缀+skill 正文。两者缺省即不发送 (旧调用语义不变)。
+
+        ``cwd`` 缺省取客户端的 ``session_cwd`` (= 仓库根); 引擎侧再按 B1 校验,
+        落在 backend/ 或 agent-engine/ 源码树内会被 400 拒绝。
+        """
         body: dict[str, Any] = {"role": role}
+        effective_cwd = cwd or self._session_cwd
+        if effective_cwd:
+            body["cwd"] = effective_cwd
         if session_file:
             body["session"] = session_file
         if system_prompt:
@@ -119,7 +137,7 @@ class AgentEngineClient:
 
 def client_from_config(cfg: EngineConfig | None = None) -> AgentEngineClient:
     cfg = load_config() if cfg is None else cfg
-    return AgentEngineClient(base_url=cfg.base_url, token=cfg.token)
+    return AgentEngineClient(base_url=cfg.base_url, token=cfg.token, session_cwd=str(cfg.session_cwd))
 
 
 __all__ = ["AgentEngineClient", "EngineClientError", "client_from_config"]

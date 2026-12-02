@@ -1,5 +1,32 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 V2 执行体接通（2026-12-02，DEV-0463，未发版）
+
+K2 内核：按 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` §1 B1~B4 放开引擎写/执行能力，并打通「已审批 run → 自动执行 → 回执」闭环。`backend/version.py` 仍 0.8.12，新增 migration 146。
+
+### Added
+- **`agent-engine/src/toolguard.ts`（B1/B2/B4 引擎侧守卫）**：`judgePath` 对路径型工具入参做 `realpath` allowlist 归属判定（防 `../` 与符号链接逃逸，`protectedPaths` 硬拒）；`createToolGuard` 经 `tool_call` 钩子执行前阻断、`tool_result` 观测结果，审计落 JSONL（不含输出正文），write/edit 变更前全文快照入 `tool-snapshots/`（超 `snapshotMaxBytes` 跳过并审计标注 `snapshotSkipped`），after 摘要入审计 JSONL。单测 `agent-engine/tests/toolguard.test.ts` 29 例；全套 `agent-engine` 单测 78 passed。
+- **`tool-policy.json` 物化**（`backend/agent_engine/agentdir.py::write_tool_policy`）：`repoRoot` / `allowedPaths`（env `AGENT_ENGINE_ALLOWED_PATHS`，默认空 = fail-closed）/ `protectedPaths`（`backend`、`agent-engine`）/ `sessionsDir` / `auditLog` / `snapshotsDir` / `snapshotMaxBytes` / `commandDeny`。与既有 `tools-registry.json`（`builtin_fetch` 端点白名单）职责分离。
+- **`command_guard` deny 规则集（B2）**：`deny_reason_argv()` / `deny_reason_command()` / `validate_command_exec()` / `validate_command_exec_string()` / `exec_deny_policy_payload()`（12 键）；**不改**既有 `validate_command_argv` 的三方消费语义（该文件原本只有 argv[0] 白名单、无黑名单，偏差已在 PI_SCOPE §1 B2 留痕）。
+- **migration 146 `v1_run_receipts`** + `backend/repository/run_receipt_repo.py`：run 级回执（run+artifact+receipt 三件套齐备判定）。
+- **job `run_auto_execute_tick`**（600s，`maintenance.py:550`）：自动执行已审批 `queued` run；双闸 = gate `agent_engine` + `config.pi_executor_enabled`；异常统一 `_settle_abandoned_run` 判 failed。jobs 54 → **55**。
+- **`kpi_service.run_receipt_stats(days=7)`**：`auto_run_7d` / `receipt_rate` / `queued_over_24h` 等纯 SQL 聚合，供 V2 退出条件复跑。
+
+### Changed
+- `config.pi_executor_enabled` 默认 **`True`**（v0.8.9 曾默认关；v0.9.0 V2 起默认开，注记见 `backend/version.py`），消除「gate 开、执行体关」的相反叙述。
+- `intel_service` 接 `sessions.py` 命名会话 + `skills.py` skill 注入（此前零生产调用方）。
+
+### Verification（门禁，附复跑命令）
+- 红线演练：`.venv/bin/python3 scripts/drill_v090_v2.py` → **25/25 PASS**（隔离库）：`auto_run_7d=5`、`run_receipt_rate=1.0`（artifact 5/5 + receipt 5/5）、`queued_over_24h=0`、越界 `../`/符号链接均拒、8 拒 3 放、默认 `none`、快照可还原且审计不含输出正文、重复 tick 幂等。
+- 后端定向：`test_v2_run_receipts.py` 8 passed；`test_run_auto_execute + test_agent_engine_v2_boundary + test_agent_engine + test_agent_engine_b1 + test_execution_runner + test_intel_service + test_pusher_chain_e2e` 184 passed。
+- 引擎侧：`cd agent-engine && npx vitest run` → **78 passed / 6 files**。
+- 架构门：`python3 scripts/generate_meta.py --check` → OK `{"jobs":55,"collectors":19,"routers":94,"services":151,"core_routers":73}`。
+
+### Known gaps（fail loud）
+- `.env` / `backend/.env` 均无 `AGENT_ENGINE_TOKEN` → 引擎子进程无法 spawn，「真实 LLM 触发工具调用」链**未在线取证**；本轮以直驱 `agent-engine/dist/toolguard.js` + 引擎单测 + drill 覆盖替代。
+- 线上库只读基线 `runs_7d=0 / auto_run_7d=0 / receipts=unavailable`：**运行中后端仍是旧代码**，migration 146 未应用、`run_auto_execute_tick` 未装载 → V2 线上退出条件需 owner 重启后端后自然累积，不以演练数字冒充线上达成。
+- `AGENT_ENGINE_ALLOWED_PATHS` 首发目录清单仍待 owner 确认（演练使用隔离值 `workspace/,docs/`，不代表生产选择）。
+
 ## [Unreleased] — v0.9.0 V1 学习回路真生效（2026-12-02，DEV-0461，未发版）
 
 K3 内核接线修复，三条可数退出条件全部真库取证；`backend/version.py` 仍 0.8.12，无 migration。

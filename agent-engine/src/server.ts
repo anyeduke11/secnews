@@ -54,7 +54,9 @@ async function handle(deps: ServerDeps, req: IncomingMessage, res: ServerRespons
       const body = await readJsonBody(req);
       const input = asObject(body, "body");
       const role = asNonEmptyString(input.role, "role");
-      const cwd = input.cwd === undefined ? process.cwd() : asNonEmptyString(input.cwd, "cwd");
+      // cwd 缺省交给 runtime 按 toolPolicy.repoRoot 锚定 (§0 隐患①: 原先回落 process.cwd()
+      // = 引擎自身源码树); 显式传入仍要求非空, 越界由 runtime 以 400 拒绝
+      const cwd = input.cwd === undefined ? undefined : asNonEmptyString(input.cwd, "cwd");
       // session: 既有 JSONL 路径 → 续接上下文; systemPrompt: 后端组装的前缀 + skill 正文
       const sessionFile = input.session === undefined ? undefined : asNonEmptyString(input.session, "session");
       const systemPrompt = input.systemPrompt === undefined ? undefined : asSystemPrompt(input.systemPrompt);

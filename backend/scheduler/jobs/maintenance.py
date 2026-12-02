@@ -525,6 +525,107 @@ async def advice_auto_tick_job() -> None:
         _logger.error("advice_auto_tick job failed: %s", e)
 
 
+# ---------------------------------------------------------------------------
+# v0.9.0 V2 (K2 有回执的行动): 已审批 plan 的自动执行 tick
+# ---------------------------------------------------------------------------
+# 单轮最多派发条数 —— 执行体会真起 pi 引擎子进程, 上限既是节流, 也把「一条卡住」
+# 的爆炸半径限制在本轮内。
+_RUN_AUTO_TICK_BATCH = 3
+
+
+def _settle_abandoned_run(svc: Any, run_id: str, err: BaseException) -> None:
+    """派发途中异常 (如执行体中途被回关) 时把停在 running 的 run 显式判失败。
+
+    为什么必须补这一刀: ``runs.finish`` 只接受 running, 若让 run 留在 running,
+    人工与自动都没有出路 —— 直接违反 K2「无悬挂」口径。失败只 log, 不改统计口径。
+    """
+    try:
+        if svc.get(run_id).get("status") == "running":
+            svc.finish(run_id, outcome="failed",
+                      error=f"E_EXECUTOR_ABORT: {err}")
+    except Exception as e2:
+        _logger.error("run_auto_execute_tick: 收口 run=%s 失败: %s", run_id, e2)
+
+
+def _run_auto_execute_tick() -> dict[str, int]:
+    """同步执行一轮自动派发 (经 asyncio.to_thread 跑, 与 advice tick 同形态)。
+
+    取数口径 (L1 不放宽): 只碰 ``status='queued'`` 且执行计划信封
+    ``$.status='approved'`` 的 run —— 未审批 / 被拒的 plan 一律不动。
+    每条顺序: claim(executor='pi') → start → ``execute_and_settle``
+    (产物登记 + 终态 + 回执收口在 runner 内完成)。
+    workspace 沿用既有锁定根约定 ``workspace/<project>/``
+    (agent_bridge.resolve_workspace, 越界即 ENO_WORKSPACE); 自动派发的 project 名
+    按 run 隔离 = ``workspace/runs/<run_id>``, 可写目录由 sandbox 预建。
+    任何单条异常只记该条失败并继续下一条; 返回 ``attempted=done+failed``、
+    ``skipped=`` 未派发数 (含整轮禁用早退)。
+    """
+    from backend.config import config
+    from backend.extensions import is_extension_enabled
+    from backend.repository.run_repo import RunRepository
+    from backend.services import execution_runner
+    from backend.services.run_service import RunService
+
+    stats = {"attempted": 0, "done": 0, "failed": 0, "skipped": 0}
+    # 双闸前置判定 (与 execute_plan 同源): 任一关 → 整轮跳过, 不动任何数据。
+    if not is_extension_enabled("agent_engine") or not config.pi_executor_enabled:
+        stats["skipped"] = 1
+        _logger.info(
+            "run_auto_execute_tick: 执行体未启用 (gate agent_engine / "
+            "pi_executor_enabled), 本轮跳过")
+        return stats
+
+    rows = RunRepository().list_queued_with_approved_plan(_RUN_AUTO_TICK_BATCH)
+    if not rows:
+        return stats
+    svc = RunService()
+    for row in rows:
+        run_id = str(row.get("id") or "")
+        envelope = row.get("execution_plan") or {}
+        try:
+            svc.claim(run_id, executor="pi")
+            svc.start(run_id)
+        except Exception as e:
+            # CAS 竞争 (已被别的执行者认领) / 已终态 → 跳过, 不算失败
+            stats["skipped"] += 1
+            _logger.warning("run_auto_execute_tick: 认领跳过 run=%s: %s", run_id, e)
+            continue
+        stats["attempted"] += 1
+        try:
+            result = execution_runner.execute_and_settle(
+                run_id, envelope, workspace=f"workspace/runs/{run_id}")
+        except Exception as e:
+            stats["failed"] += 1
+            _logger.error("run_auto_execute_tick: 执行异常 run=%s: %s", run_id, e)
+            _settle_abandoned_run(svc, run_id, e)
+            continue
+        if getattr(result, "ok", False):
+            stats["done"] += 1
+        else:
+            stats["failed"] += 1
+            _logger.warning(
+                "run_auto_execute_tick: 执行未成功 run=%s reason=%s",
+                run_id, getattr(result, "reason_code", "?"))
+    return stats
+
+
+async def run_auto_execute_tick_job() -> None:
+    """自动执行已审批 plan (间隔 600s, 与 security_entity_concept_sync 同量级)。
+
+    为什么 600s: K2 要求「无 queued 超 24h」, 24h 内给 144 次派发机会, 排队饥饿
+    风险可忽略; 而每条 run 都要起引擎子进程 + 跑命令, 比 advice tick 的纯 LLM
+    调用更重, 不宜像 workflow_sla_tick 那样再拉长到 1h, 也不必像 heartbeat 那样
+    分钟级。
+    """
+    try:
+        result = await asyncio.to_thread(_run_auto_execute_tick)
+        _logger.info(
+            "run_auto_execute_tick done: attempted=%s done=%s failed=%s skipped=%s",
+            result["attempted"], result["done"], result["failed"], result["skipped"])
+    except Exception as e:
+        _logger.error("run_auto_execute_tick job failed: %s", e)
+
+
 async def source_reputation_rebuild_job() -> None:
     """Phase 3.5: 重算 source 信誉。"""
     try:

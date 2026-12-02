@@ -40,6 +40,8 @@ def _env(cfg: EngineConfig) -> dict[str, str]:
     env["AGENT_ENGINE_TOOL_REGISTRY"] = str(cfg.tool_registry_path)
     env["AGENT_ENGINE_BACKEND_BASE_URL"] = cfg.backend_base_url
     env["AGENT_ENGINE_AUDIT_LOG"] = str(cfg.audit_log)
+    # B1~B4: 策略文件 (agentdir.write_tool_policy 物化) — 引擎只读, 缺失即 fail-closed
+    env["AGENT_ENGINE_TOOL_POLICY"] = str(cfg.tool_policy_path)
     # T3 ① fail-closed: 后端默认不向引擎放行任何工具; 需要时由 operator 显式设白名单覆盖
     env.setdefault("AGENT_ENGINE_TOOLS", "none")
     return env

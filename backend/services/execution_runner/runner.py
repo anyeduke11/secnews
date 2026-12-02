@@ -66,7 +66,8 @@ _SYSTEM_DENY_MARKERS = (
 
 
 class ExecutorDisabledError(RuntimeError):
-    """执行体开关关闭 (默认态) — run 保持不推进, 由人工回执或开启开关后重试。"""
+    """执行体开关关闭 (gate ``agent_engine`` 或 ``pi_executor_enabled`` 任一为假) —
+    run 保持不推进, 由人工回执或开启开关后重试。"""
 
 
 @dataclass
@@ -95,6 +96,10 @@ class ExecutionResult:
     error: str | None = None
     duration_ms: int = 0
     boundary_hash: str = ""
+    # K2 三件套缺件清单 ("run"/"artifact"/"receipt"): 空列表 = 齐备。
+    # 为什么单独成字段而不是塞进 error 串: 调用方 (自动执行 job / 统计) 要按件判定,
+    # 解析自然语言错误串是把口径交给运气。
+    missing: list[str] = field(default_factory=list)
 
     @property
     def stdout(self) -> str:
@@ -216,9 +221,18 @@ def execute_plan(
     (L2 前置拦截 或 L3 系统层拦截) 同时触发 ``executor.boundary_violation``
     告警 (observability_alerts + SSE + 渠道投递)。
     """
+    # v0.9.0 V2 双闸 (PRD §3.6 #2 / V2-5): 控制面 gate 与执行体开关都必须开,
+    # 且两种关闭原因给出**不同**错误串 —— 运维要能一眼看出该回哪一处去开。
+    from backend.extensions import is_extension_enabled
+
+    if not is_extension_enabled("agent_engine"):
+        raise ExecutorDisabledError(
+            "pi 执行体未启用 (feature gate agent_engine=false: 引擎控制面关闭, "
+            "回开方式 backend/config/feature_gates.toml 或 HOTSPOT_FEATURE_GATES)")
     if not config.pi_executor_enabled:
         raise ExecutorDisabledError(
-            "pi 执行体未启用 (config.pi_executor_enabled=false, 默认关)")
+            "pi 执行体未启用 (config.pi_executor_enabled=false: 执行体二次确认关闭, "
+            "回开方式 HOTSPOT_PI_EXECUTOR_ENABLED=true)")
 
     started = time.monotonic()
     try:
@@ -417,6 +431,42 @@ def _materialize_artifact(run_id: str, envelope: dict[str, Any], content: str) -
     )
 
 
+def _missing_pieces(run_id: str) -> list[str]:
+    """三件套缺件探测 (只读): 返回 run/artifact/receipt 中**缺**的那些。"""
+    from backend.repository.artifact_repo import ArtifactRepository
+    from backend.repository.run_receipt_repo import RunReceiptRepository
+    from backend.repository.run_repo import RunRepository
+
+    missing: list[str] = []
+    if RunRepository().get(run_id) is None:
+        missing.append("run")
+    if not ArtifactRepository().ids_by_run(run_id):
+        missing.append("artifact")
+    if RunReceiptRepository().count_for_run(run_id) == 0:
+        missing.append("receipt")
+    return missing
+
+
+def _write_run_receipt(run: dict[str, Any], artifact: dict[str, Any],
+                      content: str) -> dict[str, Any]:
+    """三件套第三件落表 (K2): artifact 已登记 + run 已 done 之后才写。
+
+    顺序刻意如此: 回执引用 artifact.content_hash 与 run 终态 executor/outcome,
+    两者都只有在各自落库后才是事实。写失败一律抛出 (不吞) —— 缺回执的 done
+    比显式异常更糟。
+    """
+    from backend.repository.run_receipt_repo import RunReceiptRepository
+
+    return RunReceiptRepository().upsert_receipt(
+        run_id=run["id"],
+        artifact_id=artifact["id"],
+        receipt_hash=artifact["content_hash"],
+        executor=run.get("executor"),
+        outcome=run.get("outcome") or "done",
+        summary=content[:_EXCERPT_CHARS],
+    )
+
+
 def execute_and_settle(
     run_id: str,
     envelope: dict[str, Any],
@@ -434,6 +484,11 @@ def execute_and_settle(
     outcome 映射: ok → done; E_COMMAND_TIMEOUT / E_TOTAL_TIMEOUT → timeout;
     其余 (含越界拦截) → failed。ok 但 stdout 为空 → 无法登记 plan 声明的
     ``output_artifact``, 按 E_ARTIFACT_EMPTY 收口为 failed (不造空产物蒙混)。
+
+    K2 三件套 (v27): 成功分支在 artifact 登记 + ``runs.finish(done)`` 之后写
+    ``v1_run_receipts`` 回执; 失败分支**不写**回执, 改为在 ``result.missing`` 里
+    给出缺哪几件 (run/artifact/receipt)。无 artifact 却被判 done 走 RA-9
+    (``runs.finish`` 直接拒绝) —— 宁可不收口, 也不造空回执。
     """
     result = execute_plan(run_id, envelope, workspace=workspace, expected_hash=expected_hash)
     from backend.services.run_service import RunService
@@ -446,8 +501,11 @@ def execute_and_settle(
             result.reason_code = "E_ARTIFACT_EMPTY"
             result.error = "plan 声明 output_artifact 但末条命令 stdout 为空"
         else:
-            _materialize_artifact(run_id, envelope, content)
-            runs.finish(run_id, outcome="done", result_excerpt=content[:_EXCERPT_CHARS])
+            artifact = _materialize_artifact(run_id, envelope, content)
+            final = runs.finish(run_id, outcome="done",
+                                result_excerpt=content[:_EXCERPT_CHARS])
+            _write_run_receipt(final, artifact, content)
+            result.missing = []
             return result
 
     outcome = (
@@ -455,6 +513,7 @@ def execute_and_settle(
         else "failed"
     )
     runs.finish(run_id, outcome=outcome, error=f"{result.reason_code}: {result.error}")
+    result.missing = _missing_pieces(run_id)
     return result
 
 

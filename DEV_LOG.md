@@ -17,7 +17,7 @@
 - **Rule 12 fail loud**:
   1. **V2 线上退出条件未达成**：真库 0 auto run / 0 receipt；需 owner 重启后端装载 `run_auto_execute_tick` + 提供 `AGENT_ENGINE_TOKEN` + 真实 approved run 自然累积，**不以隔离库演练数字冒充线上达成**。
   2. 本次 sweep 在真库归档 210 条低分 draft（`queue_overflow`，非删除；源 `hotspots` 可复查），draft 队列上限 50 为设计值。
-  3. 运行中的旧后端仍未重启；V3 `knowledge_intake` / V1 sweep / V2 tick 的调度注册需重启后生效（本次 sweep 为直接调用函数，非 job 触发）。
+  3. **后端启动事实**：2026-12-02 23:31 已用新代码启动后端（`/api/health` = ok，56 jobs，含 `run_auto_execute_tick` / `intel_backlog_sweep` / `knowledge_intake` / `advice_auto_tick`）；本次 sweep 为直接调用函数，非 job 触发。V2 线上 `auto_run_7d` 仍为 0（无真实 approved run，且缺 `AGENT_ENGINE_TOKEN`）。
 - **收口判定**: V1/V3 退出条件真库复核通过；V2 仅剩线上累积（owner 前置）；V4/V5 已收口。
 ## [DEV-0466] v0.9.0 V5: Mac DMG 分发 — Electron 壳 + 内嵌后端（PyInstaller onedir / 首启引导 / hdiutil）
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 工具面开放：AGENT_ENGINE_TOOLS 生效（2026-12-02，DEV-0469，未发版）
+
+运行态配置，无代码改动；`backend/version.py` 仍 0.8.12。
+
+### Changed
+- `.env` 追加 `AGENT_ENGINE_TOOLS=read,write,edit,find,grep,ls,bash,builtin_fetch`（gitignored，0600）；重启后端后引擎启动行实测 `tools read,write,edit,find,grep,ls,bash,builtin_fetch, fetch endpoints 3`。
+- `.env.example` 增补工具面白名单说明；`docs/v0.9.0/V0.9.0_PI_SCOPE.md` §1 B3 更正 SDK 工具实名（`glob` → `find`/`ls`）并记录本次开放值。
+
+### Verification（门禁，附复跑命令）
+- `curl -s http://127.0.0.1:8000/api/agent-engine/status` → `running=true / token_configured=true`，`log_tail` 含 `tools read,write,edit,find,grep,ls,bash,builtin_fetch`。
+- `curl -s http://127.0.0.1:8000/api/health` → `status=ok`，调度器 56 jobs。
+- B1~B4 约束不变：路径写仅 `workspace/`、`llm-wiki-2.0/`；bash 过 `command_guard` 12 键 deny；全工具审计 + 写前快照；删 env 即回零工具。
+
+### Known gaps（fail loud）
+- 未做线上真实写操作取证（快照还原证据仍为隔离库演练 B4）。
+- 未以真实 prompt 触发工具调用（工具暴露以引擎启动行 + `/status` 为准，LLM 联网会话未跑）。
+
 ## [Unreleased] — v0.9.0 V2 线上闭环：5 条真实 run + 回执 100%（2026-12-02，DEV-0468，未发版）
 
 运行态验证，无代码改动；`backend/version.py` 仍 0.8.12。

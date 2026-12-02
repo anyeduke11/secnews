@@ -1,9 +1,27 @@
 
 
 > **本文件只保留最近 18 条 DEV 记录（上限 18 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0450_DEV-0450.md`](docs/devlog/archive-DEV-0450_DEV-0450.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0451_DEV-0451.md`](docs/devlog/archive-DEV-0451_DEV-0451.md)。
 > 条目数超过 18 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0469] v0.9.0 工具面开放：AGENT_ENGINE_TOOLS 实名白名单生效（无代码改动）
+
+- **时间**: 2026-12-02
+- **类型**: 运行态配置（**无代码改动、无版本 bump**；`backend/version.py` 仍 0.8.12）
+- **触发**: owner 指令「请开放 AGENT_ENGINE_TOOLS」。
+- **配置（`.env`，gitignored，0600）**: 追加 `AGENT_ENGINE_TOOLS=read,write,edit,find,grep,ls,bash,builtin_fetch`。
+  1. **实名依据**：pi SDK `pi-coding-agent/dist/core/tools/` 实测工具为 `bash/edit/find/grep/ls/powershell/read/write`；PI_SCOPE 早期示例写的 `glob` 在 SDK 中不存在，按实名改用 `find`/`ls`（Rule 7 显式记录，已在 PI_SCOPE §1 B3 更正）。
+  2. `builtin_fetch` 另受第二道闸约束：`data/agent-engine/agent/tools-registry.json` 已物化 3 个只读端点（`hotspots.list` / `interest.weights` / `knowledge.items`）。
+- **验证（复跑命令）**:
+  1. 重启后端后 `curl -s http://127.0.0.1:8000/api/agent-engine/status` → `running=true, pid=15690, token_configured=true`；
+  2. `log_tail` 引擎启动行实测：`[agent-engine] listening on http://127.0.0.1:3211 (version 0.1.0, …, tools read,write,edit,find,grep,ls,bash,builtin_fetch, fetch endpoints 3)`；
+  3. `/api/health` → `status=ok`，调度器 56 jobs。
+- **约束不变（B1~B4）**: 路径读写仍限 `AGENT_ENGINE_ALLOWED_PATHS=workspace/,llm-wiki-2.0/`（`backend/` / `agent-engine/` 由 protectedPaths 硬拒）；bash 仍过 `command_guard` 12 键 deny 规则；全工具入 `gateway-audit.jsonl`、写操作前快照入 `tool-snapshots/`；删除该 env 即回零工具。
+- **Rule 12 fail loud**:
+  1. **未做线上真实写操作取证**：写快照还原证据仍为隔离库演练 B4；首次真实写任务的审计/快照落盘待后续 run 复核。
+  2. **未跑 LLM 端到端会话**：工具暴露以引擎自身启动行 + `/status` 为准，未以真实 prompt 触发工具调用（需 provider 联网）。
+- **收口判定**: 配置已生效；`.env.example` / `docs/v0.9.0/V0.9.0_PI_SCOPE.md`（B3 + §3）/ 权威 PRD §4 V2 披露 / CHANGELOG 同步。
+- **F5 复核（`reviews/B-v0.9.0-tools.md`）**: 无上下文只读 reviewer **5/5 成立**（运行态生效 / 工具实名 / 约束未放宽 / 文档同步 / 无代码与默认值改动），无不成立、无无法判定；真实 prompt 与线上写快照取证与 DEV-0469 自述缺口一致。
 ## [DEV-0468] v0.9.0 V2 线上闭环：5 条真实 run + 回执 100%（owner 配置 token/allowlist，无代码改动）
 
 - **时间**: 2026-12-02
@@ -601,18 +619,3 @@
 - **明细**: 用 vibe-project（prd-only 审查口径）对 v1.0 做四维审查后按用户口令回写 P0/P1/P2 — ①P0：补文末变更日志；新增 §5.4 八条 P0 功能「改动边界卡」（允许改/禁止触碰/必须遵守/可直接执行的验收命令/失败判定，命令全部对应仓内既有或 G0 待建测试文件）；§12 G0 加 owner 拍板 OQ-01/02/03 为 Gate 前置；新增 §14 四域总览（总览表 + 数据单点/依赖方向/出网面三类边界 + 四域关系表，pi 子进程登记为唯一新增出网面）。②P1：E-10「情报驳回未联动建议」落为 RQ-14/FR-P0-08 并入需求池/MoSCoW Must/功能清单/RTM；AC-16 拆为机器可判代理指标（每条 ≤2 次点击、无跨页）+ 人工计时（G2 采集，未采集记「未跑」不得自评）。③P2：附录 D 备忘（RICE E 值区分度不足、无 mermaid 主图、界面规则待 OQ-03 选型后补）。另：状态「定稿候选」→「评审中」（对齐 skill 状态枚举）、勘误两处失效引用 §9.1→§10.1。
 - **验证**: 章节结构 grep 校验 §0~§14 + 附录 A~D + 变更日志齐备（659 行）；遗留引用清零（仅变更日志行内保留勘误记录）；零代码/零数据改动，无需重跑测试门。
 - **遗留（如实）**: OQ-01~05 仍开放（PRD 定稿前提）；主权威 PRD `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` 未回写 v0.8.12 能力承诺（前批约束"勿改主 PRD"，owner 另行裁决）；未 commit（批次硬约束）。
-## [DEV-0451] feat(v0.8.12 AI 原生工作台): 第一性原理剥离三个人工节点 + pi 真实 LLM 通道 + 消融实验全矩阵 + 四指标量化
-
-- **时间**: 2026-12-01
-- **类型**: 批次实现（第一性原理重构 + 多维消融验证 + 全流程无人工介入 + 量化指标 + 前后对比与迭代路径）
-- **关联模块**: backend.services(pi 适配层 / pilot 推进器 / advice 增量) · backend.scheduler(maintenance 接线) · scripts(消融 harness) · docs.v0.8.12（3 份文档 + 数据） · reviews
-- **关联文件**: 新增 `backend/services/llm_pi_service.py`（pi CLI 1.7.0 适配层，`pi -p --mode text --no-tools --thinking off`，进程内 `threading.Lock` 串行，env `HOTSPOT_PI_BIN/TIMEOUT/THINKING`） / `backend/services/workbench_pilot_service.py`（四阶段推进器 A→B→C→D + `ai_relevant_profile_ids` 语义相关性） / `scripts/ablation_workbench.py`（5 配置 × 30 条矩阵 harness，临时 DB 隔离 + 主连接 `PRAGMA database_list` 断言） / `docs/v0.8.12/V0.8.12_FIRST_PRINCIPLES.md` / `V0.8.12_IMPLEMENTATION.md` / `V0.8.12_ABLATION_REPORT.md` / `docs/v0.8.12/ablation_results/`（`ablation_full|no_extraction|no_knowledge|no_advice|no_action.json` + `ablation_summary.json`）/ `reviews/B-v0.8.12.md` · 修改 `backend/services/advice_service.py`（`generate_for_intel` 增 `ai_caller` / `relevance_caller` 两个可选注入点，默认 None 与 v0.8.11 行为一致；JSON 解析加一次重试） / `backend/scheduler/jobs/maintenance.py`（`intel_extraction_job` 增 `confidence ≥ HOTSPOT_INTEL_AUTO_CONFIRM_CONF`(默认 0.6) 自动确认；`advice_auto_tick` 接 pi 通道 + AI 语义相关性，落 draft 供人工事后审核） / `backend/tests/test_pusher_chain_e2e.py`（断链防线改断言到 `confirmed`，并禁 pi 保证确定性） / `docs/ARCHITECTURE.md` + 各 AGENTS.md 数字（services 147→149，由 `generate_meta.py --fix` 同步）
-- **明细**: ①第一性原理拆 3 段原子能力（理解/关联/决策）、6 环节，剥离 B'情报确认 / D'相关性判定 / D 生成三处人工，保留 E 建议确认 + F 立项两处**事后**审核（owner 裁决）; ②pi 为唯一真实 LLM 通道（ai_hub 各 provider 实测全不可用），**未触碰** `ai_hub/gateway._try_order` / `service._resolve_provider` 红线; ③不新增 feature gate，直接改默认行为（情报自动确认 + 建议自动 tick）; ④生产建议**保持 draft**，不自动 confirm/escalate。
-- **数据结论**（30 条 × 5 配置，全矩阵 exit 0）: `full` automation 0.8519 / knowledge_accuracy 0.8133 / advice_match(有建议) 0.617(n=18) / 决策完成 30/30 / LLM 143 次; `no_extraction` accuracy **0.5250**（−0.2883，−35%，最大单点降幅 = 抽取是准确率地基）; `no_knowledge` Case 18→14、advice 覆盖 0.600→0.4667（知识收益体现在落地率而非准确率）; `no_advice` match/覆盖 0（建议是可执行性唯一来源）; `no_action` LLM 141 vs 143（立项零额外 AI 成本）。
-- **指标如实披露（3 处口径缺陷）**: `full_chain_success_rate` 对留一配置恒为 0（改用决策完成数/30）; `knowledge_accuracy` 对 knowledge 模块不敏感（仅抽取忠实度，不可读作端到端准确率）; `full` 的 12 次 advice「失败」实为 AI 正确判定「无画像相关、主动不推送」。
-- **F5 独立复核**: `reviews/B-v0.8.12.md` — A/B/C/E/F/G 成立，**D（人工干预 −90 口径不对称）与 H（"字面兜底"与 pilot fail-closed 代码漂移）不成立**；另发现 §3.3 知识失败计数错（6→8）。四项**已全部处置**：报告 §5 拆「生产默认 3→2（90→60）」与「pilot `full` 上限 3→0（−90，非生产默认）」两口径；§3.3 更正为 8 次；IMPLEMENTATION §3.2 / FIRST_PRINCIPLES §2.1 区分两路径兜底语义；§2 补口径说明两条。均属文档文字与口径修正，**零运行逻辑改动**。
-- **架构数字**: `python scripts/generate_meta.py --check` → exit 0（jobs 53 / collectors 19 / routers 93 / services 149 / core_routers 72）；7/7 文档数字一致（新增 2 个 service 文件触发 147→149）
-- **验证**: 定向回归 `pytest backend/tests/test_pusher_chain_e2e.py test_intel_extraction_job.py test_advice_auto_tick.py test_intel_service.py -q` → **32 passed, 1 warning in 4.73s** · `ruff check`（6 文件）→ 11 fixed / 0 remaining（并补回被 `--fix` 误删的中文说明注释） · 全量 `pytest backend/tests/ -q --tb=line` → 见下方「全量回归」行 · 前端**零改动**，未跑 `tsc/vitest/vite build`（如实声明，不声称通过）
-- **全量回归**: `pytest backend/tests/ -q --tb=line` → **4892 passed, 5 skipped, 1 warning in 881.48s (0:14:41)**，exit 0（5 项为环境性 skip，1 warning 为 fastapi/starlette 弃用提示，与本批无关）
-- **遗留（如实）**: ①前端零改动，本批未跑前端门禁；②生产 8000 后端为旧代码进程（未停机），新接线的真实实例验证受限于上述 3 个测试文件的覆盖，未做 8000 实例端到端实跑；③`knowledge:ai_fail` 全矩阵 8 次（pi 偶发空输出/非严格 JSON），已加一次重试但未根治（P0 迭代项）; ④`ablation_results/` 5 份原始 json 合计 ~490KB 已随文档入库，`docs/v0.8.12/` 尚未纳入版本控制；⑤全部改动未 commit（批次硬约束禁 git）。
-- **预算（Rule 6 超线披露）**: 本任务属 repo-wide maintenance 档（15,000 tokens/任务、100,000/会话），实际多轮探针 + 全矩阵实跑 + 文档撰写 + 复核处置，会话累计**显著超出 100,000 上限**；如实披露，未隐瞒。原因：消融实验需真实 LLM 全矩阵（3 小时墙钟，多次上下文压缩）且伴随 4 轮脚本调试与复核返工。

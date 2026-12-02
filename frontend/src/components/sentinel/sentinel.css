@@ -276,7 +276,7 @@
 
 /* ===== 主题: 晨间亮色 (色板已统一走全局 token, 此处只留结构差异) ===== */
 html[data-theme="light"] .sentinel .controlbar{background:var(--sn-bg)}
-html[data-theme="light"] .sentinel .readmore{border-color:rgba(4,120,92,.35)}
+html[data-theme="light"] .sentinel .readmore{border-color:rgba(86,112,25,.35)} /* V9-B1: 旧 accent #04785c → 新 #567019 */
 
 /* ===== 主题: 纸面版 (P2 修订注③: 控制栏/链接/CTA 覆写, 与暖米黄协调) ===== */
 html[data-theme="paper"] .sentinel .controlbar{background:var(--sn-bg)}

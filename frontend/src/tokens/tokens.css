@@ -2,6 +2,17 @@
    本文件是全站 CSS 变量的唯一定义处; index.css 以 @import 引入, 视觉零变化。
    迁移纪律 (B1, 2026-11-17): 仅搬家不改值 — 下列内容与迁移前 index.css 逐字一致。
    分层: 基础 token → 暗色 → 亮色(默认) → paper → 编辑部 alias → 正文排版变量。
+   V9-B1 (2026-12-02): 亮色默认块整体迁移 SENTINEL V9「暖纸 + lime」基调 (owner 裁决),
+   dark / paper 身份保留, 圆角改 8/12/16/22。
+   级联边界 (复核 P5 后的诚实口径, 勿再声称"改一处即全站生效"):
+     随本文件改值 = Tailwind 工具类 (bg-card/text-secondary/border-line/rounded-lg/shadow-card)
+                   + .sentinel 壳内 --sn-* 转发 (shell.css:17-27) + 直接 var() 引用的 CSS。
+     不随本文件改值 (需 B2-B6 逐域替换) = rounded-[8px] 类任意值、bare rounded (Tailwind DEFAULT
+                   未映射 token)、shadow-sm|md|lg|xl (Tailwind 内置冷阴影)、
+                   components/settings/settings-shell.css 的 --sn-radius-* 平行 6/8/10 档、
+                   types/index.ts categoryColor() 返回的 TS 硬编码 hex、
+                   以及 index.css / sentinel.css / shell.css 中残留的旧亮色孤儿 rgba 字面值。
+   本批新增的 inverse / lime / sev 令牌族当前零消费者, 由 B2 (侧栏) 起接入。
    断点 token 由 styles/breakpoints.css 提供 (本文件首行引入)。
 */
 
@@ -15,11 +26,16 @@
      系统 Georgia/思源宋体 fallback 保证跨平台可读 */
   --font-serif: 'Source Han Serif SC', 'Noto Serif SC', 'Songti SC', Georgia, 'Times New Roman', serif;
 
-  /* 圆角统一三档 6/8/10 (哨兵终端纪律) / 徽标 full */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 10px;
+  /* V9-B1 (2026-12-02): 圆角迁移 V9 暖纸档位 8/12/16/22 / 徽标 full。
+     取值口径: demo 内圆角为散值 (4/5/7/8/9/10/11/12/13/14/15/16/100px) 无正典,
+     故按 owner 裁决「以 demo 为准」的精神收敛到 docs/sentinel-v9/SENTINEL_V9_PRD.md §9.2
+     的档位表, 并保留 demo 主卡 16px (--radius-lg) 作为视觉锚点。
+     Tailwind borderRadius.{sm,md,lg,xl} 直接引用本组 var(), 改值即级联到这四档;
+     任意值 rounded-[…] / bare rounded / settings-shell.css 平行半径不受驱动 (见文件头级联边界)。 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
   --radius-full: 9999px;
 
   /* 原参考稿 token 短别名: 新组件按参考稿命名引用, 与 --font-* 同源 */
@@ -182,57 +198,105 @@
   --text-on-success: #06281c;
   --text-on-info: #06281c;
   --bg-input: #0d1c33;
+  /* V9-B1 补覆写: 亮色 :root 新增的令牌必须在此重映射, 否则会泄漏进暗色
+     (本文件有 4 个非限定 :root 块 — 基础 / 亮色默认 / 编辑部 alias / 正文排版, 另含 3 段
+      媒体查询内 :root; 除暗色块与 paper 块外的全部声明在任何主题下都生效)。
+     inverse 面在夜巡版取「比 bg-primary 更深一档」, 保证侧栏仍是独立暗列;
+     lime 保留品牌色本体, --lime-dim 由亮色的实色浅底改为同色低透底 (仅用作背景)。
+     --lime-ink / --orange 在暗色同样覆写 (与 paper 块处置一致, 修正复核 P3 的自相矛盾):
+     --orange 归并到夜巡自有 --amber, 避免同屏两套橙破「单强调」纪律;
+     --text-on-lime 走 var(--lime-ink) 在使用点解析, 无需覆写。 */
+  --surface-inverse: #061020;
+  --surface-inverse-2: #0d1c33;
+  --ink-on-inverse: #eef3fa;
+  --ink-on-inverse-2: rgba(238, 243, 250, 0.72);
+  --inverse-hairline: rgba(148, 180, 220, 0.18);
+  --lime: #c5f04b;
+  --lime-dim: rgba(197, 240, 75, 0.14);
+  --lime-ink: #0a1628;
+  --orange: var(--amber);
+  --sev-critical: #ff6470;
+  --sev-critical-bg: rgba(255, 100, 112, 0.14);
+  --sev-high: #ffab5e;
+  --sev-high-bg: rgba(255, 171, 94, 0.14);
+  --sev-medium: #ffd257;
+  --sev-medium-bg: rgba(255, 210, 87, 0.12);
+  --sev-low: #9db0c9;
+  --sev-low-bg: rgba(157, 176, 201, 0.12);
 }
 
-/* ===== 亮色主题 (默认) — 哨兵终端 · 晨间: 冷白纸底 + 深海军蓝墨 ===== */
+/* ===== 亮色主题 (默认) — V9-B1 (2026-12-02): 暖纸 + lime =====
+   权威来源: docs/SENTINEL_V9_产品设计PRD_实现版.md + docs/sentinel-v9/SENTINEL_V9_PRD.md §9
+   + 附件 demo (生效令牌层)。owner 裁决三条落点:
+   ① 「改写默认 light :root」→ 首屏即 V9 暖纸, 不动 dark / paper 身份;
+   ② 「以 demo 为准」→ 色值取 demo 生效层 (line #e0e2d7 / ink #16201b / sev 四色), 非 PRD 文字稿;
+   ③ paper 主题保留为编辑部暖红变体, dark 保留夜巡版, 仅在各自块内补新令牌覆写。
+   冷白纸底 + 深海军蓝墨的旧晨间版自此废止。 */
 :root {
   color-scheme: light;
-  --bg-primary: #edf1f7;
-  --bg-lift: #fbfcfe;
-  --bg-secondary: #fbfcfe;
-  --bg-card: #ffffff;
-  --bg-panel: #ffffff;
-  --bg-hover: #e2e9f3;
-  --bg-elevated: #dfe7f2;
-  --surface-raised: rgba(20, 41, 74, 0.03);
-  --surface-glass: rgba(237, 241, 247, 0.92);
-  --line: rgba(22, 43, 80, 0.13);
-  --line-strong: rgba(22, 43, 80, 0.28);
-  --border-color: rgba(22, 43, 80, 0.13);
-  --border-light: rgba(22, 43, 80, 0.19);
-  --border-subtle: rgba(22, 43, 80, 0.07);
-  --ink: #14294a;
-  --ink-2: #45597c;
-  --ink-3: #7188a8;
-  --text-primary: #14294a;
-  --text-secondary: #45597c;
-  --text-muted: #7188a8;
-  --text-disabled: rgba(113, 136, 168, 0.5);
-  /* 语义三色锁 (亮色降饱和过 AA): mint=正常/新增/激活, amber=需注意, red 专属漏洞 */
-  --mint: #04785c;
-  --amber: #a86314;
-  --red: #cc3d50;
-  --mint-dim: rgba(4, 120, 92, 0.1);
-  --amber-dim: rgba(168, 99, 20, 0.12);
-  --red-dim: rgba(204, 61, 80, 0.1);
-  --accent: #04785c;
-  --accent-soft: rgba(4, 120, 92, 0.1);
-  --accent-dim: rgba(4, 120, 92, 0.3);
-  --accent-highlight: rgba(4, 120, 92, 0.06);
-  --accent-glow: rgba(4, 120, 92, 0.1);
+  /* 纸底四档: demo --bg #f5f4ef (页面) / --paper #fdfcf8 (卡片), 中间档按 demo 层级差推导 */
+  --bg-primary: #f5f4ef;
+  --bg-lift: #faf9f5;
+  --bg-secondary: #faf9f5;
+  --bg-card: #fdfcf8;
+  --bg-panel: #fdfcf8;
+  --bg-hover: #eceae1;
+  --bg-elevated: #e3e1d8;
+  --surface-raised: rgba(22, 32, 27, 0.03);
+  --surface-glass: rgba(245, 244, 239, 0.92);
+  /* hairline: demo --line #e0e2d7 / --line-strong #c9cdbf (实色暖灰, 不再用半透明冷蓝) */
+  --line: #e0e2d7;
+  --line-strong: #c9cdbf;
+  --border-color: rgba(22, 32, 27, 0.12);
+  --border-light: rgba(22, 32, 27, 0.18);
+  --border-subtle: rgba(22, 32, 27, 0.07);
+  /* 墨色三档: demo --ink #16201b / --ink-2 #4a544d; 第三档 demo --muted #7c827c、PRD §9.2 #6b746c,
+     但 PRD 自述「>=4.5:1」与其自身取值矛盾 (#6b746c 纸底实测 4.39:1, demo 值更低),
+     属 PRD 内部冲突而非 PRD/demo 冲突, 故不适用「以 demo 为准」裁决:
+     同色相压深到 #666f67 → 纸底 4.73 / 卡底 5.07, AA 通过 (与 --accent 取深橄榄同口径)。
+     --text-muted 是 11-12px meta 主力色 (全站数百处消费), 走 Tailwind text.text.muted。 */
+  --ink: #16201b;
+  --ink-2: #4a544d;
+  --ink-3: #666f67;
+  --text-primary: #16201b;
+  --text-secondary: #4a544d;
+  --text-muted: #666f67;
+  --text-disabled: rgba(102, 111, 103, 0.5);
+  /* 语义三色锁 (V9, 亮色同色相压深过 AA): mint=正常/新增/激活, amber=需注意, red 专属漏洞告警
+     — mint 直接用 demo --ok #2f7a55 (纸底 4.72, 通过);
+     demo --warn #a8761f (3.61) / --red #d44935 (3.97) 跌破 AA, 而两者确被当作 10.5px 徽章
+     文字色使用 (primitives.css:14 font-size + :24 .b-none{color:var(--amber)} / :26 .b-red),
+     故沿色相压深: amber → #8f6417 (4.76 / 卡底 5.11), red → #c4392a (4.81 / 5.16)。
+     「以 demo 为准」在此让位于「徽章文字色必须 AA」, 偏差按 Rule 7 显式记录不折中。 */
+  --mint: #2f7a55;
+  --amber: #8f6417;
+  --red: #c4392a;
+  --mint-dim: rgba(47, 122, 85, 0.1);
+  --amber-dim: rgba(143, 100, 23, 0.12);
+  --red-dim: rgba(196, 57, 42, 0.1);
+  /* --accent 取舍 (Rule 12 显式记录, 不折中): demo 品牌色 lime #c5f04b 在 #f5f4ef 纸底上
+     对比度仅 1.20:1, 无法承担本仓 --accent 的「文字级强调 + 焦点环 + 激活态」语义 (AA 需 >=4.5:1)。
+     故 --accent 取同色族深橄榄 #567019 (纸底约 5.1:1, AA 通过);
+     lime 本体不参与文字着色, 只以 --lime / --lime-dim / --text-on-lime 供填充、高亮与左标条使用。 */
+  --accent: #567019;
+  --accent-soft: rgba(197, 240, 75, 0.22);
+  --accent-dim: rgba(86, 112, 25, 0.3);
+  --accent-highlight: rgba(197, 240, 75, 0.16);
+  --accent-glow: rgba(197, 240, 75, 0.24);
   --text-on-light: #ffffff;
   --text-on-color: #ffffff;
-  --bg-overlay: rgba(20, 41, 74, 0.4);
-  /* 零霓虹纪律: 层次靠 hairline 与亮度差, 不给彩色发光阴影 */
-  --shadow-card: none;
-  --shadow-elevated: none;
-  --shadow-popover: 0 4px 20px rgba(20, 41, 74, 0.1);
-  --shadow-modal: 0 12px 40px rgba(20, 41, 74, 0.16);
-  --shadow-toast: 0 4px 20px rgba(20, 41, 74, 0.1);
+  --bg-overlay: rgba(22, 32, 27, 0.42);
+  /* 零霓虹纪律 (V9-B1 收窄): 仍禁彩色发光阴影, 但允许中性暖墨低透投影
+     (demo --shadow: 0 14px 45px #17201c0c), 层次 = hairline + 亮度差 + 柔和投影三件套。 */
+  --shadow-card: 0 1px 2px rgba(23, 32, 29, 0.04);
+  --shadow-elevated: 0 14px 45px rgba(23, 32, 28, 0.06);
+  --shadow-popover: 0 8px 24px rgba(23, 32, 28, 0.1);
+  --shadow-modal: 0 18px 48px rgba(23, 32, 28, 0.18);
+  --shadow-toast: 0 8px 24px rgba(23, 32, 28, 0.1);
   --shadow-glow: none;
-  --color-success: #04785c;
-  --color-warning: #a86314;
-  --color-error: #cc3d50;
+  --color-success: #2f7a55;
+  --color-warning: #8f6417;
+  --color-error: #c4392a;
   --color-info: #0e7490;
   /* 分类色 (亮色) — 与暗色同色相, 压暗保证纸底可读 */
   --color-ai: #0e7490;
@@ -241,38 +305,62 @@
   --color-finance: #8a6508;
   --color-startup: #6d28d9;
   --color-bid: #b45309;
-  --color-general: #04785c;
+  --color-general: #2f7a55;
   --color-github: #4338ca;
   --color-tech: #0f766e;
-  /* 三层流程标识 (资料 / 判读 / 行动) */
+  /* 三层流程标识 (资料 / 判读 / 行动) — judge 随 V9 amber 走 */
   --layer-data: #0e7490;
-  --layer-judge: #a86314;
+  --layer-judge: #8f6417;
   --layer-action: #4338ca;
-  /* 数据可视化色板 (SecNews 看板图表专用, 亮色与暗色同值, 纸底可读) */
+  /* 数据可视化色板 (SecNews 看板图表专用) — V9-B1: severity 五档对齐 demo/PRD §9 sev-*,
+     与暗色不再同值 (暗色保留冷调亮度档); paper 主题按本块注释沿用此处亮色值。 */
   --chart-compliance-dengbao: #4f46e5;
   --chart-compliance-gdpr: #059669;
   --chart-compliance-iso27001: #d97706;
-  --chart-severity-critical: #b91c1c;
-  --chart-severity-high: #ea580c;
-  --chart-severity-medium: #f59e0b;
-  --chart-severity-low: #84cc16;
-  --chart-severity-none: #e5e7eb;
-  /* 图谱与 P0 语境 */
-  --node-solid: #14294a;
-  --p0-title: #7e1d2e;
-  --kg-halo-dim: rgba(22, 43, 80, 0.42);
+  --chart-severity-critical: #b23a2c;
+  --chart-severity-high: #c96a2b;
+  --chart-severity-medium: #8a6a12;
+  --chart-severity-low: #4f6b5c;
+  --chart-severity-none: #e0e2d7;
+  /* 图谱与 P0 语境 — 节点主色随 V9 墨色, P0 标题取 demo sev-critical 加深 */
+  --node-solid: #16201b;
+  --p0-title: #8a2c22;
+  --kg-halo-dim: rgba(22, 32, 27, 0.42);
   --flow-arrow: var(--border-color);
-  --flow-connector-bg: rgba(20, 41, 74, 0.02);
+  --flow-connector-bg: rgba(22, 32, 27, 0.03);
   --transition-card: all 200ms var(--ease-out);
   --transition-btn: all 120ms var(--ease-out);
   /* v1.0.2 F3: 补全 V1Prototype 引用但未定义的 token (M2) */
-  --bg-muted: #f3f4f6;
-  --bg-warning: #fef3c7;
+  --bg-muted: #efeee6;
+  --bg-warning: #fff0d5;
   --text-success: var(--color-success);
   --text-on-warning: #78350f;
   --text-on-success: #ffffff;
   --text-on-info: #ffffff;
   --bg-input: #ffffff;
+
+  /* ===== V9-B1 (2026-12-02) 新增: V9 反相面 / lime 品牌 / 四级告警成对色 =====
+     demo 的侧栏与 hero 是「亮色页 + 固定深墨面」结构, 不随主题翻转, 故新增一组
+     inverse 令牌; dark 主题下这些值需重新映射 (见下方暗色块补覆写), paper 沿用亮色. */
+  --surface-inverse: #17221d;        /* demo --dark: 侧栏 / hero / 翻转卡背面 */
+  --surface-inverse-2: #25392b;      /* demo hero 渐变终点 linear-gradient(115deg,--dark,#25392b) */
+  --ink-on-inverse: #f5f4ef;         /* 深墨面上的主文字 */
+  --ink-on-inverse-2: rgba(245, 244, 239, 0.72); /* 深墨面上的次级文字 */
+  --inverse-hairline: rgba(255, 255, 255, 0.1); /* 深墨面上的分隔线 (demo #ffffff08~18 族) */
+  --lime: #c5f04b;                   /* demo 生效层品牌色: 仅填充/高亮/左标条, 不作文字色 */
+  --lime-dim: #e8f9b7;               /* lime 浅底 (demo --lime2) */
+  --lime-ink: #17221d;               /* lime 底上的文字色 (对比度 ~12:1) */
+  --text-on-lime: var(--lime-ink);
+  --orange: #f26b3a;                 /* demo --orange: 仅限填充/装饰 (纸底 2.75:1, 禁作文字色; 暗色归并 --amber) */
+  /* 四级告警成对令牌 (PRD §9 / demo): 前景色 + 同族底色, 避免各页自算 rgba 漂移 */
+  --sev-critical: #b23a2c;
+  --sev-critical-bg: #fbe4dc;
+  --sev-high: #a2551c;               /* demo #c96a2b 在其自身底 #fff0d5 仅 3.35:1 → 压深到 4.85 */
+  --sev-high-bg: #fff0d5;
+  --sev-medium: #806210;             /* demo #8a6a12 在自身底 #e8eee1 仅 4.28:1 → 压深到 4.83 */
+  --sev-medium-bg: #e8eee1;
+  --sev-low: #4f6b5c;
+  --sev-low-bg: #edf0eb;
 }
 
 /* ===== 纸面版主题 (P2 2026-09-13) — 编辑部暖色映射 (方案A 原型直接移植)
@@ -357,6 +445,25 @@
   --text-on-success: #ffffff;
   --text-on-info: #ffffff;
   --bg-input: #fdf8ec;
+  /* V9-B1 补覆写: 亮色 :root 新增的 inverse / lime / sev 令牌在纸面版按编辑部暖色重映射,
+     保持「paper = 暖红变体」身份不被 V9 lime 覆盖 (lime 品牌填充在本主题降为暖金高亮条)。 */
+  --surface-inverse: #241f1b;
+  --surface-inverse-2: #3a322a;
+  --ink-on-inverse: #F7F4EE;
+  --ink-on-inverse-2: rgba(247, 244, 238, 0.72);
+  --inverse-hairline: rgba(255, 255, 255, 0.12);
+  --lime: #E8C46A;
+  --lime-dim: #F7EBD2;
+  --lime-ink: #241f1b;
+  --orange: #C4622D;
+  --sev-critical: #BE3426;
+  --sev-critical-bg: #F7E0DA;
+  --sev-high: #C4622D;
+  --sev-high-bg: #F8EAD6;
+  --sev-medium: #A0691F;
+  --sev-medium-bg: #F4ECD8;
+  --sev-low: #2E6B4F;
+  --sev-low-bg: #E7EFE7;
 }
 
 /* ===== 编辑部设计系统 (方案A) =====

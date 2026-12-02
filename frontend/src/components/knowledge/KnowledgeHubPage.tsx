@@ -1,10 +1,10 @@
 /**
  * KnowledgeHubPage — 资料库前厅 (/knowledge/khub, Phase 4 建, C3 接真实聚合 DEV-0191)
  *
- * 定位: 知识菜单的聚合前厅 — 六源速览 + 快捷入口。
- * 数据 (全真实 API): GET /api/knowledge/hub-stats — 后端聚合六源
+ * 定位: 知识菜单的聚合前厅 — 多源速览 + 快捷入口。
+ * 数据 (全真实 API): GET /api/knowledge/hub-stats — 后端聚合七源
  *  (wiki_items / wiki_chunks / review_total+due / funnel_total / queue_pending /
- *   quality_checked_24h, 逐源容错, 失败源为 null → 前端显示 …)。
+ *   quality_checked_24h / knowledge_mainline+ratio, 逐源容错, 失败源为 null → 前端显示 …)。
  * 历史注: C3 之前派生口径派生自 /api/kl/pipeline/stats + /api/quality/summary
  *  (见 git blame DEV-0183); hub-stats 端点落地后整体切换。
  */
@@ -25,6 +25,10 @@ interface HubStats {
   funnel_total: number | null;
   queue_pending: number | null;
   quality_checked_24h: number | null;
+  /** V4 静默失败 #5: 主线 knowledge_*.md ÷ items/*.md (PRD §3.6) */
+  knowledge_mainline_md: number | null;
+  wiki_md_total: number | null;
+  mainline_ratio: number | null;
   generated_at: string;
 }
 
@@ -109,6 +113,18 @@ export function KnowledgeHubPage() {
             <div className="ed-card">
               <span className="k">质量门禁 24h 检查</span>
               <span className="v">{fmt(stats?.quality_checked_24h ?? null)}</span>
+            </div>
+            {/* V4 静默失败 #5: 知识主线占比 (knowledge_*.md ÷ items/*.md) 此前任何看板不可见 */}
+            <div className="ed-card" data-testid="hub-mainline-ratio">
+              <span className="k">知识主线占比</span>
+              <span className="v">
+                {stats?.mainline_ratio == null
+                  ? '…'
+                  : `${(stats.mainline_ratio * 100).toFixed(2)}%`}
+                <small>
+                  knowledge_ {fmt(stats?.knowledge_mainline_md ?? null)} / md {fmt(stats?.wiki_md_total ?? null)}
+                </small>
+              </span>
             </div>
           </div>
         )}

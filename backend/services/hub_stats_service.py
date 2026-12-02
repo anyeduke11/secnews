@@ -10,12 +10,16 @@
 - funnel_total      wiki_stats_service.funnel_from_db()         管线漏斗合计
 - queue_pending     kl_pipeline 队列 (kl_queue_table)           队列待处理
 - quality_24h       QualityLogRepository.summary_24h()          24h 门禁检查合计
+- mainline          静态扫 llm-wiki-2.0/items/*.md             知识主线占比 (V4 静默失败 #5)
+  ``knowledge_mainline_md`` = items/knowledge_*.md (kl_pipeline/intake 主线产物)
+  ``wiki_md_total`` = items/*.md 全量, ``mainline_ratio`` = 两者相除
 
 前端消费: /knowledge/khub (KnowledgeHubPage)。
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from backend.logging_config import logger
@@ -29,6 +33,24 @@ def _wiki_chunks_count() -> int:
     return int(row[0]) if row else 0
 
 
+def _wiki_mainline_counts() -> tuple[int, int]:
+    """V4 静默失败 #5 (PRD §3.6): 知识主线占比 — items/knowledge_*.md ÷ items/*.md。
+
+    只读扫 wiki-first 真源 (``resolve_wiki_root()``), 不读 SQLite 投影;
+    主线 = kl_pipeline / knowledge_intake 产出的 ``knowledge_*.md``。
+    """
+    from backend.wiki_fs.root import resolve_wiki_root
+
+    items_dir = Path(resolve_wiki_root()) / "items"
+    mainline = 0
+    total = 0
+    for p in items_dir.rglob("*.md"):
+        total += 1
+        if p.name.startswith("knowledge_"):
+            mainline += 1
+    return mainline, total
+
+
 def _safe(label: str, fn: Any) -> Any:
     """逐源容错: 单源异常置 None (前端显示 …), 不拖垮聚合响应。"""
     try:
@@ -39,7 +61,7 @@ def _safe(label: str, fn: Any) -> Any:
 
 
 def hub_stats() -> dict[str, Any]:
-    """聚合六源统计 (同步函数, 路由层经 to_thread 调用)。"""
+    """聚合七源统计 (同步函数, 路由层经 to_thread 调用)。"""
     # 1) 编目条目
     wiki_items = _safe("wiki_items", lambda: knowledge_repo.count_items())
 
@@ -85,6 +107,10 @@ def hub_stats() -> dict[str, Any]:
 
     quality_24h = _safe("quality", _quality_24h)
 
+    # 7) 知识主线占比 (V4 静默失败 #5): knowledge_*.md ÷ items/*.md
+    counts = _safe("mainline", _wiki_mainline_counts)
+    mainline_md, md_total = counts if counts else (None, None)
+
     return {
         "wiki_items": wiki_items,
         "wiki_chunks": wiki_chunks,
@@ -93,6 +119,13 @@ def hub_stats() -> dict[str, Any]:
         "funnel_total": funnel_total,
         "queue_pending": queue_pending,
         "quality_checked_24h": quality_24h,
+        "knowledge_mainline_md": mainline_md,
+        "wiki_md_total": md_total,
+        "mainline_ratio": (
+            round(mainline_md / md_total, 4)
+            if mainline_md is not None and md_total
+            else None
+        ),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 

@@ -1,5 +1,40 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 V4 呈现层：静默失败逐条可见（2026-12-02，DEV-0465，未发版）
+
+三内核可用性的呈现层：§3.6 静默失败清单 5 条逐条给出界面出口；引擎运行态在 `/settings` 显式可见；feedback 死域回收。`backend/version.py` 仍 0.8.12，新增 migration 148/149。
+
+### Added
+- **`/settings` → 通用 → 「运行态 · Pi 引擎」卡**（`RuntimeVisibilityCard.tsx`）：展示 `running / token_configured / entry_exists / last_error / pid`；未运行、token 缺失、gate 关闭（路由 404）三种红字，并说明「未运行时生成走 ai_hub 直调，`v1_runs` 看不出差别」。
+- `GET /api/agent-engine/status` 响应新增 `gate_enabled` / `pi_executor_enabled`（只增不改），供上述卡片并列展示控制面 gate 与执行体二次确认。
+- `GET /api/knowledge/hub-stats` 新增 `knowledge_mainline_md / wiki_md_total / mainline_ratio`；`/knowledge/khub` 速览卡上屏知识主线占比（实测 `77 / 4,995 = 1.54%`）。
+- migration **148** `digests.summary_mode`（`llm / no_input / llm_unavailable / llm_failed`）；migration **149** DROP `feedback_events` / `user_memory`。
+
+### Changed
+- `FeatureGatesCard.GATE_DESCS` 补第 10 键 `agent_engine`（此前该 gate 在 UI 完全不可见）。
+- `DigestCard` 按 `summary_mode` 显示具体降级原因（无输入 / ai_hub 不可用 / 生成失败），历史行 null 回退旧文案；zh-CN / en-US i18n 各补 3 键。
+- `profile_service` 删除 `record_feedback` 与 `SIGNAL_LIKE/SIGNAL_DISLIKE`（唯一调用方 feedback_service 已删）；`personal_profile` 及其读取方保留。
+- `backend/config/feature_gates.toml` 的 `agent_engine` 注释补「双开关语义 + 界面出口」。
+
+### Removed
+- feedback 死域：`backend/api/feedback_api.py` / `services/feedback_service.py` / `repository/feedback_repo.py` + `user_memory_service.py` / `user_memory_repo.py` + `test_feedback_{api,service,analyzer}.py`；`_registry_extensions.py` 与 `EXTENSION_ROUTERS` 的 `feedback_api` 注册；`scripts/retention.json` 两条台账。
+- `test_feature_gates.py` 的 `/api/feedback/profile` 期望路径。
+
+### Fixed
+- `scripts/retention.json` 补登记 `v1_run_receipts`（V2 migration 146 新增表漏登记，V4 全量回归 `test_db_diet.py::test_retention_json_covers_all_physical_tables` 由红转绿）。
+
+### Verification（门禁，附复跑命令）
+- 前端：`npx tsc --noEmit` OK；`npx vitest run` **114 文件 / 768 passed**；`npx vite build` OK。新增 `RuntimeVisibilityCard.test.tsx`（5 例）/ `DigestCard.test.tsx`（5 例）；`FeatureGatesCard` 10 gate、`KnowledgeHubPage` 主线占比断言同步。
+- 后端：定向 `test_feature_gates / test_profile_service / test_agent_engine / test_digest_* / test_repo_write_guard` **197 passed**；`test_hub_stats.py` **4 passed**；全量 **4,956 passed / 5 skipped / 0 failed**（二次回归，见 DEV-0465）。
+- 架构门：`generate_meta.py --fix/--check` OK（routers **93** / services **147**）。
+- V4-5 SSE 复核：`v1_outbox` 693 行 + `GET /api/events?last_id=N` 重放 + 前端 4 处生产消费（`SentinelHomePage` / `SentinelGraphPage` / `ActionCommandConsole` / v1 hooks），v1.0 C11 已交付，本批不新写。
+
+### Known gaps（fail loud）
+- 本地库 schema 已由本批冒烟启动推进至 `149_drop_feedback_domain`（147/148/149 均已应用）；`digests` 实际位于 **WARM 库**（38 行），`summary_mode` 列已实测存在；运行中的旧后端进程需重启以装载本批 API/UI。
+- feedback 删除无可挽回数据：`feedback_events` / `user_memory` 删除前均实测 **0 行**。
+- `secnews_dashboard` 的 `get_profile` boost 路径在 feedback 删除后无写入方（`personal_profile` 实测 0 行 → boost 恒 0，回退基础排序）；行为信号主路径由 `interest_engine`（`/api/interest/*`）承担，本批不迁移。
+- `RuntimeVisibilityCard` 位于 `/settings` 「通用」区，未在 overview 首屏重复取数（避免双请求）。
+
 ## [Unreleased] — v0.9.0 V3 知识主线调度化 + 本体收敛（2026-12-02，DEV-0464，未发版）
 
 K1 内核：`intel_items → v1_knowledge` 自动沉淀段挂上调度，四轴对象收敛，HOT/WARM 死表清理。`backend/version.py` 仍 0.8.12，新增 migration 147。

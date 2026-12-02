@@ -92,7 +92,7 @@
 | kl 管线 | `/api/kl/*` `/api/secnews/*` `/api/digests` | 有 (心跳条 + 资讯/知识/行动各视图) | `secnews` gate |
 | ai_hub | `/api/llm/*` | 有 (深读 + 分析) | |
 | pi agents | `/api/agents/*` | 无 (仅 API 可用, 前端零入口; B5 缺口登记于 `docs/v0.8.10/STATUS_REPORT_2026-11-29.md`) | dsh 已于 v0.8.10 P0-a 退役; 2 端点 core 无条件注册 |
-| agent-engine | `/api/agent-engine/*` | 无 (仅 API 可用; gate `agent_engine` 默认关, 开启亦无 UI 入口) | v0.8.10 P0-b 引擎基座 10 端点; 工具 fail-closed |
+| agent-engine | `/api/agent-engine/*` | 有 (设置 → 通用 → 运行态卡, V4-2) | gate `agent_engine` 默认开 (v0.8.11 R1); token 缺失 fail-closed 拒 spawn 并在卡片红字; 工具 fail-closed |
 | **v1 领域对象** | `/api/v1/signals` `/cases` `/judgments` `/actions` `/runs` `/artifacts` `/knowledge` | 有 (资讯 SignalPanel + 行动 CaseDetail + 知识 v1 目录) | demo 零 gate |
 | MCP 专用 | `/api/mcp/*` `/api/wiki/*` `/api/profile` 等 | 无 (外部 AI Agent 经 MCP 消费) | `mcp` gate; 21 tools 见 `backend/api/mcp_types.py` |
 

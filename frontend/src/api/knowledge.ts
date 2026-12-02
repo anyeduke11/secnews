@@ -365,6 +365,8 @@ export interface Digest {
   summary: string;
   /** Phase 5: LLM 生成的 Markdown 叙事摘要; 为空时前端 fallback 到 summary */
   summary_md?: string | null;
+  /** V4-3: 降级原因 llm | no_input | llm_unavailable | llm_failed (历史行 null) */
+  summary_mode?: string | null;
   item_ids: string[];
   created_at: string;
   count?: number;

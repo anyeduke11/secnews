@@ -1,6 +1,6 @@
 /**
  * FeatureGatesCard — 能力开关卡测试
- * 意图: 9 gate (2026-11-21 dsh 退役后) 从 /api/settings/feature-gates 富信息呈现 (enabled/source/scope);
+ * 意图: 10 gate (v0.9.0 V4-2 补 agent_engine 后) 从 /api/settings/feature-gates 富信息呈现 (enabled/source/scope);
  * toggle 经 PUT /api/settings/feature-gates/{name} 可写化 — 成功更新行状态,
  * 失败 (409 env 覆盖 / 404 未知键) 行内展示 note; source=env 只读。
  */
@@ -13,10 +13,11 @@ type GateItem = { name: string; enabled: boolean; source: string; effective_scop
 const NAMES = [
   'secnews', 'mcp', 'tech_stack', 'security_graph',
   'info_filter', 'interest_engine', 'semantic_filter', 'ai_classify', 'pipeline_ner',
+  'agent_engine',
 ];
 
 const GATES_RESPONSE = {
-  version: 'test', count: 9,
+  version: 'test', count: 10,
   items: NAMES.map<GateItem>(name => ({
     name,
     enabled: name !== 'mcp',
@@ -45,14 +46,14 @@ describe('FeatureGatesCard — 能力开关 (可写化)', () => {
   beforeEach(() => { vi.stubGlobal('fetch', mockFetch()); });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('渲染 9 个 gate 与启停状态, mcp=false 显示 OFF', async () => {
+  it('渲染 10 个 gate 与启停状态, mcp=false 显示 OFF', async () => {
     render(<FeatureGatesCard />);
     await waitFor(() => expect(screen.getByText('能力开关')).toBeInTheDocument());
     expect(screen.getByText('secnews')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('mcp')).toBeInTheDocument());
     await waitFor(() => {
       const rows = screen.getAllByRole('switch');
-      expect(rows).toHaveLength(9);
+      expect(rows).toHaveLength(10);
     });
   });
 

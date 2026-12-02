@@ -120,24 +120,26 @@ def create_digest(
     )
 
 
-def _summarize_with_llm(top_items: list, count: int) -> str:
-    """Phase 5: 用 LLM 生成 Markdown 叙事摘要.
+def _summarize_with_llm(top_items: list, count: int) -> tuple[str, str]:
+    """Phase 5 / V4-3: 用 LLM 生成 Markdown 叙事摘要, 并回报降级原因。
 
     Args:
         top_items: Top N HotspotItem (已有 title/summary/score).
         count: 窗口内文章总数.
 
     Returns:
-        LLM 生成的 Markdown 字符串; LLM 不可用 / 输入为空时返回空串
-        (前端 fallback 到 ``summary`` 字段的模板版本).
+        ``(markdown, mode)`` — mode ∈ ``llm`` (成功) / ``no_input`` (无条目) /
+        ``llm_unavailable`` (ai_hub 不可导入) / ``llm_failed`` (调用异常或返回空)。
+        前端按 mode 显示具体降级原因 (PRD §3.6 #3), 不再只有笼统
+        "LLM 叙事未生成"。
     """
     if not top_items:
-        return ""
+        return "", "no_input"
 
     try:
         from backend.services.ai_hub import llm_service
     except Exception:
-        return ""
+        return "", "llm_unavailable"
 
     chunks = []
     for i, item in enumerate(top_items, 1):
@@ -162,9 +164,9 @@ def _summarize_with_llm(top_items: list, count: int) -> str:
             result = loop.run_until_complete(llm_service.summarize([prompt]))
         finally:
             loop.close()
-        return result or ""
+        return (result or ""), ("llm" if result else "llm_failed")
     except Exception:
-        return ""
+        return "", "llm_failed"
 
 
 # ---------------------------------------------------------------------------
@@ -267,8 +269,9 @@ def generate_daily_digest(
     Returns
     -------
     dict
-        生成的简报记录: ``{id, period, summary, item_ids, created_at, count}``
+        生成的简报记录: ``{id, period, summary, item_ids, created_at, summary_mode, count}``
         - ``count``: 窗口内文章总数 (供前端 "昨日共 N 篇" 显示)
+        - ``summary_mode``: 叙事摘要降级原因 (V4-3)
 
     验收 4: "每日 08:00 生成简报"
       → 调度器 (scheduler) 每天 08:00 Shanghai 调用本函数;
@@ -297,8 +300,8 @@ def generate_daily_digest(
     )
 
     # Phase 5 commit 2: LLM 生成 Markdown 叙事摘要.
-    # 失败 / 禁用 / 输入为空 → summary_md 为空串, 前端 fallback 到 summary 字段.
-    summary_md = _summarize_with_llm(top, len(items))
+    # V4-3: 同时落 summary_mode, 让「降级原因」在首页可见 (PRD §3.6 #3).
+    summary_md, summary_mode = _summarize_with_llm(top, len(items))
 
     digest_id = f"digest-{yesterday_str}"
     item_ids = [i.id for i in top]
@@ -309,6 +312,7 @@ def generate_daily_digest(
         summary=summary,
         item_ids=item_ids,
         summary_md=summary_md,
+        summary_mode=summary_mode,
     )
     # 补充 count 字段 (前端展示用)
     record["count"] = len(items)

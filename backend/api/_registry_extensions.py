@@ -16,8 +16,7 @@ def register_extensions(app: FastAPI) -> None:
 
     # SecNews 整合 Phase 0: KL 管线 + 安全看板 (按 feature_gates 注册)
     if is_extension_enabled("secnews"):
-        from backend.api import feedback_api, kl_pipeline_api, secnews_dashboard_api
-        app.include_router(feedback_api.router, tags=["feedback"])
+        from backend.api import kl_pipeline_api, secnews_dashboard_api
         app.include_router(kl_pipeline_api.router, tags=["kl-pipeline"])
         app.include_router(secnews_dashboard_api.router, tags=["secnews"])
     # dsh 桥接层已整体退役 (v0.8.10 P0-a, 2026-11-21 A5);

@@ -61,8 +61,8 @@ EXTENSION_PATHS = {
     "tech_stack": ["/api/tech-stack"],
     "secnews": [
         "/api/kl/pipeline/stats",
-        "/api/feedback/profile",
     ],
+    # feedback_api 已于 v0.9.0 V4-4 随死表回收删除 (feedback_events 前端零调用)
     # codegarden / codegarden_phase2b / sync 域已随四域清理整体删除 (2026-11-19)
     # crm 域已随 migration 116 整体删除, 不再列入扩展矩阵
     "agent_engine": [

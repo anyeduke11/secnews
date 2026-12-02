@@ -22,8 +22,8 @@ Frontend :8898 (React SPA, 路由全 lazy, 真源 routes/index.tsx, 速查 ROUTE
   SentinelShell 四菜单 / · /knowledge · /action · /settings (工具页经 PageLayout+menuOf 挂入) · /quality · /history · /maint
         │ HTTP/JSON/SSE
 FastAPI :8000
-  ├─ 94 routers (66 core 白名单, 扩展按 feature gate 条件注册, lazy include)
-  ├─ 149 services / 6 包 (ai_hub · llm · pi · execution_plan · execution_runner · triggers) ·
+  ├─ 93 routers (66 core 白名单, 扩展按 feature gate 条件注册, lazy include)
+  ├─ 147 services / 6 包 (ai_hub · llm · pi · execution_plan · execution_runner · triggers) ·
   ├─ 19 collectors · 56 jobs (APScheduler) · MCP server (21 tools, config.feature_mcp 默认关)
   └─ ai_hub (LLM 单出口, 密钥来源 env-only) · SSRF url_safety 单一真相源
         │
@@ -37,8 +37,8 @@ Data: SQLite HOT/WARM/COLD (ATTACH, Fernet) · llm-wiki-2.0/ md 真源 (FTS5 tri
 
 | 模块 | 路径 | 职责 | 状态 |
 |------|------|------|------|
-| API 路由 | `backend/api/` | 94 router, ≤150 行, lazy import, `_registry.py` 按 gate 注册 | 已完成 |
-| 服务层 | `backend/services/` | 149 services / 6 包; 依赖方向: 禁 `import backend.api` | 已完成 |
+| API 路由 | `backend/api/` | 93 router, ≤150 行, lazy import, `_registry.py` 按 gate 注册 | 已完成 |
+| 服务层 | `backend/services/` | 147 services / 6 包; 依赖方向: 禁 `import backend.api` | 已完成 |
 | — ai_hub | `backend/services/ai_hub/` (12 文件 3717 行) | LLM 单出口: gateway/_try_order + service/_resolve_provider + scenarios (deep/light/image); 密钥 env-only | 已完成 |
 | — execution | `backend/services/{execution_plan,execution_runner,pi}/` | pi 执行 agent 桥 + 计划生成 + 执行器 (工作区根 `workspace/`) | 已完成 |
 | 采集器 | `backend/collectors/` | 19 collector, SSRF 防护走 url_safety | 已完成 |

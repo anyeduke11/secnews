@@ -556,19 +556,6 @@
       "notes": ""
     },
     {
-      "table": "feedback_events",
-      "temp": "HOT",
-      "layer": "db",
-      "ts_column": "",
-      "ts_format": "iso",
-      "retention_days": null,
-      "action": "keep",
-      "source": "state",
-      "recovery": "unrecoverable",
-      "scheduled_in": "none",
-      "notes": ""
-    },
-    {
       "table": "hotspot_tags",
       "temp": "HOT",
       "layer": "db",
@@ -1571,19 +1558,6 @@
       "notes": ""
     },
     {
-      "table": "user_memory",
-      "temp": "HOT",
-      "layer": "db",
-      "ts_column": "",
-      "ts_format": "iso",
-      "retention_days": null,
-      "action": "keep",
-      "source": "state",
-      "recovery": "unrecoverable",
-      "scheduled_in": "none",
-      "notes": ""
-    },
-    {
       "table": "v1_actions",
       "temp": "HOT",
       "layer": "db",
@@ -1816,6 +1790,19 @@
       "recovery": "evidence",
       "scheduled_in": "none",
       "notes": ""
+    },
+    {
+      "table": "v1_run_receipts",
+      "temp": "HOT",
+      "layer": "db",
+      "ts_column": "",
+      "ts_format": "iso",
+      "retention_days": null,
+      "action": "keep",
+      "source": "event",
+      "recovery": "evidence",
+      "scheduled_in": "none",
+      "notes": "v0.9.0 V2 回执表 (migration 146); V4 全量回归补登记"
     },
     {
       "table": "v1_signals",

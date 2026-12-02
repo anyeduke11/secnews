@@ -240,6 +240,9 @@ export const messages_enUS: Messages = {
   'feed.digest_generating': 'Generating...',
   'feed.digest_generate': 'Generate',
   'feed.digest_no_llm': '⚠ LLM narrative not generated (provider unavailable or generation failed) — template summary below',
+  'feed.digest_no_input': '⚠ No articles collected yesterday — template summary below',
+  'feed.digest_llm_unavailable': '⚠ LLM unavailable (ai_hub not ready) — template summary below',
+  'feed.digest_llm_failed': '⚠ LLM generation failed or returned empty (provider error) — template summary below',
   'feed.digest_related': 'Related items: {n}',
   'feed.digest_empty': 'No digest yet, click "Generate"',
   // ── common ──

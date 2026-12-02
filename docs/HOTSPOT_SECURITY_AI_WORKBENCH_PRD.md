@@ -204,7 +204,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 - **HOT 库真死表 6 张 —— ✅ V3-3 已 DROP**（migration `147_drop_dead_tables.sql`）：`compliance_controls`、`compliance_event_map`、`favorites_snapshot`、`proxy_health_log`、`security_taxonomy`、`_migration_056_placeholder`。`security_taxonomy` 的唯一读侧 `GET /api/security/terminology/taxonomy` 与 `security_repo.get_taxonomy()` 同 commit 删除（前端零调用）；`favorites_snapshot` 的唯一 DELETE 从 `scrub_legacy_bid_rows` 移除。
 - **仅 seed 无运行时写 2 张**：`alert_rule_definitions`、`event_types`（保留：前者是告警规则种子、后者是领域枚举，均有运行时读路径）。
 - **WARM 孤儿 2 张 —— ✅ V3-3 已 DROP**（`scripts/cleanup_v3_dead_tables.py --apply`，因 warm 未 ATTACH 不能放迁移）：`weekly_reports`（3 行）、`trend_daily_snapshots`（175 行）。**数据损失 178 行如实披露**：两表自 v0.7.0 删除周报能力后零 Python 写入方，属历史快照；如需回溯只能依赖侧库备份。
-- 注意区分「无生产写路径」与「运行时为空」：`attention_events` / `feedback_events` 属后者（表存在、repo 有 INSERT，但**前端零调用**导致 0 行）。
+- 注意区分「无生产写路径」与「运行时为空」：`attention_events` 属后者（表存在、repo 有 INSERT，前端 `AttentionHeatmap` 有调用；当前 0 行）。`feedback_events` 已于 V4-4 整体回收 —— 前端零调用 + 表 0 行 → 删 API/service/repo 并由 migration 149 DROP（同批 DROP `user_memory`）。
 
 **`hotspots` 14,503 → 10,448 差值归因（2026-12-02 可复跑）**：旧记 14,503 是 2026-09 审计时点快照。现存自动路径**均不能解释删除**：① retention 对 `hotspots` 为 180 天且 `scheduled_in: none`，而 `MIN(ingested_at)=2026-08-07`（距今天数 < 180）→ 无一条到期归档；② 含 `DELETE FROM hotspots` 的 `cleanup_duplicate_hotspots` 只经 `/api/maintenance/db/*` 手工触发（默认 `dry_run=True`），非定时 job；③ `scrub_legacy_bid_rows`（旧标讯一次性清理）无任何自动调用方，只能人工执行且**未留逐条台账**。因此归因为「快照时点差 + 一次性人工清理（旧标讯/低质源），无逐条删除日志」，残余量**不再声称已完全归因**（Rule 12）。现存可量化冗余：重复 url **672 组 / 多余 726 行**（`sqlite3 -readonly backend/hotspot.db "select count(*), sum(n-1) from (select url,count(*) n from hotspots group by url having n>1)"`），即使全量去重也只影响 ~7% 的差值。
 
@@ -396,11 +396,11 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 **静默失败清单（v0.9.0 必须逐条变为可见，V4 验收项）**：
 
-1. `AGENT_ENGINE_TOKEN` 缺失 → supervisor fail-closed 拒 spawn → 降级 ai_hub，`v1_runs` 看不出差别（`backend/agent_engine/supervisor.py:81`）。**可见性精确口径**：降级**不是完全无信号** —— `backend/main.py:143-149` 启动 `log.info(running=… last_error=…)`、`backend/api/agent_engine_api.py:64-66` `/api/agent-engine/status` 透出 `running/last_error/token_configured`、L89-92 手动 start 失败带错误 detail；**真实缺口在前端无 UI 入口**（`frontend/src/routes/ROUTE_REGISTRY.md:95`），即「只到日志与 API，界面不可见」。
-2. 两套执行开关互不呼应：`pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）门控 `execution_runner`，feature gate `agent_engine` 默认开（`backend/config/feature_gates.toml:23`）门控 `backend/agent_engine` 子进程控制面 —— 二者**分属不同子系统，不是同一执行体的相反开关**，但叙述上易让读者误判"引擎可用"；执行请求抛 `ExecutorDisabledError`（`backend/services/execution_runner/runner.py:219-221`）。
-3. 首页摘要 mode 字段有降级位但组件不显示降级原因（§3.4）。
-4. `feedback_events` / `attention_events` 有 router 与写路径、前端零调用 → 表 0 行且无告警（`grep -rn "/feedback" frontend/src` 零命中）。
-5. kl_pipeline 与 intake 双写知识，`knowledge_*.md` 仅 3 篇 vs md 总 4,916 — 主线占比 0.06% 在任何看板上都不可见。
+1. `AGENT_ENGINE_TOKEN` 缺失 → supervisor fail-closed 拒 spawn → 降级 ai_hub，`v1_runs` 看不出差别（`backend/agent_engine/supervisor.py:81`）。**可见性精确口径**：降级**不是完全无信号** —— `backend/main.py:143-149` 启动 `log.info(running=… last_error=…)`、`backend/api/agent_engine_api.py:64-66` `/api/agent-engine/status` 透出 `running/last_error/token_configured`、L89-92 手动 start 失败带错误 detail；**真实缺口在前端无 UI 入口**（`frontend/src/routes/ROUTE_REGISTRY.md:95`），即「只到日志与 API，界面不可见」。**V4-2 落地（2026-12-02）**：`/settings` → 通用 → 「运行态 · Pi 引擎」卡展示 `running / token_configured / entry_exists / last_error`，未运行或 token 缺失即红字；gate 关闭导致路由 404 时单独红字「控制面未注册」。
+2. 两套执行开关互不呼应：`pi_executor_enabled: bool = True`（`backend/config/__init__.py:142`，V2 起默认开）门控 `execution_runner`，feature gate `agent_engine` 默认开（`backend/config/feature_gates.toml:23`）门控 `backend/agent_engine` 子进程控制面 —— 二者**分属不同子系统，不是同一执行体的相反开关**，但叙述上易让读者误判"引擎可用"；执行请求抛 `ExecutorDisabledError`（`backend/services/execution_runner/runner.py`）。**V4-2 落地**：同一张卡并列展示两个开关（注明「同时为真才实际执行」）；`FeatureGatesCard.GATE_DESCS` 补 `agent_engine` 键（此前仅 9 键，该 gate 在 UI 完全不可见）。
+3. 首页摘要 mode 字段有降级位但组件不显示降级原因（§3.4）。**V4-3 落地**：`digests.summary_mode`（migration 148）落 `llm / no_input / llm_unavailable / llm_failed`，`DigestCard` 按 mode 显示具体原因（历史行 null 回退旧文案）。
+4. `feedback_events` / `attention_events` 有 router 与写路径、前端零调用 → 表 0 行且无告警（`grep -rn "/feedback" frontend/src` 零命中）。**V4-4 落地**：feedback 域整体回收（前端零调用 + 表 0 行）—— 删 `feedback_api` / `feedback_service` / `feedback_repo` + `profile_service.record_feedback` + `user_memory` 服务/仓库，migration 149 DROP `feedback_events` / `user_memory`；`attention_events` 保留（前端 `AttentionHeatmap` 有调用）。
+5. kl_pipeline 与 intake 双写知识，`knowledge_*.md` 仅 3 篇 vs md 总 4,916 — 主线占比 0.06% 在任何看板上都不可见。**V4 落地（2026-12-02 实测刷新）**：`GET /api/knowledge/hub-stats` 补 `knowledge_mainline_md / wiki_md_total / mainline_ratio`，`/knowledge/khub` 速览卡上屏 —— 实测 `77 / 4,995 = 1.54%`（V3 intake 上线后已从 3 篇增至 77 篇；7 日滚动口径见 §4 V3）。
 
 **附列 finding（独立于静默失败，属未接线死代码）**：`backend/services/execution_runner/` 在 api / services / scheduler 三域**实测零生产调用者**（仅 `backend/tests/*` 与 `scripts/drill_v089_c5.py`、`c6.py` 引用），故 `pi_executor_enabled=False` 的实际影响面远小于叙述暗示 —— 它是**未接线的执行框架**，不是"接了但被关掉的执行体"。V2 建 `pi_exec` adapter 时须显式决定：接线 `execution_runner` 还是绕开直连 `backend/agent_engine/`，不得默认沿用。复跑命令：`grep -rln "execution_runner" backend/api backend/services backend/scheduler | grep -v "backend/services/execution_runner/"`。
 
@@ -419,7 +419,7 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 | **V1** | K3 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0461；F5 独立复核 `reviews/B-V1.md` 判「暂不可收口」并列出 12 条，其文档/口径缺陷已由 DEV-0462 逐条回改（V1-5 金标集消融仍按本行 ❌ 留在出口条件内，不因收口而视为达成）〕仅 advice 回路**接线修复（feed/digest/pick 键轴正常，不动）：不改全局键轴，新增 `INTEL_DOMAIN_BOOST_BRIDGE`（`IntelDomain → PRACTICE_DOMAINS` 一对多，聚合口径 mean）作唯一桥，`_rank_by_interest` 经 `get_intel_domain_boost_map()` 查 intel_domain 轴（owner 2026-12-02 会话内裁决：**新增 intel_domain 维度查表而非改全局键轴**；此处旧引 `V0.9.0_PI_SCOPE.md §3` 有误 —— 该节只讲 allowlist 目录清单，已更正）；`advice_suppressions` 由"生成路径不回读"改为生成前经 `active_suppression()` 真过滤（含画像集覆盖过期）；draft 积压加 `intel_backlog_sweep`（超龄确认 / 过期降级 archived / 有界评审队列溢出）+ 创建侧背压 | 无 | `boost_applied > 0` 且 7 天内非零 ✅（真库 `boost_applied=14`，测点 2026-12-02 05:44 sweep **前**滚动 24h 池 pool=14；滚动窗口现值 `pool=45 / boost_applied=45` @06:30 +0800；只读复跑见 §3.6 #1 括号内命令）；删除 boost 后排序发生变化（消融）✅（真库 `ordering_changed=True` + 单测翻转对）；**金标集 n≥30 消融 ❌ 未落地**（遗留项，不以此替代判据、亦不声称完成）；`intel_items` draft 积压率 <30% ✅（sweep 实测 `50/192 = 26.04%`，立项基线 129/155=83%；旧进程未注册新 job 时 06:32 复测升至 `58/202 = 28.7%`，**重启后端为运行期前置**） | P0-1 · P1-1 · P1-2 |
 | **V2** | K2 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0463；线上运行态待 owner 重启后端（migration 146 未应用、`run_auto_execute_tick` 未装载），见下「运行态前置」〕**执行体接通：pi 工具面按 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` B1~B4 放开（目录 allowlist + `command_guard` deny 规则集 + env 白名单载体 + 全工具审计/快照）；`escalate → run` 改为自动执行 job；终态回执落新表 `v1_run_receipts`（migration 146） | V1（回灌可见才谈回执） | 隔离库端到端演练 **25/25 PASS**（`.venv/bin/python3 scripts/drill_v090_v2.py`，复跑即得）：`auto_run_7d ≥ 5` ✅ `[5]`、`run_receipt_rate = 100%` ✅ `[1.0]`（5 run 全部 artifact 5/5 + receipt 5/5）、无 `queued` >24h ✅ `[0]`、写操作变更前全文快照可还原（after 摘要入审计）✅、重复 tick 幂等 ✅（第 3 轮 `attempted=0`）。**运行态前置（如实披露）**：线上只读基线为 `runs_7d=0 / auto_run_7d=0 / receipts=unavailable`（旧后端未跑 migration 146），该退出条件需 owner 重启后自然累积，不以演练数字冒充线上达成 | P0-2 |
 | **V3** | K1 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0464；F5 独立复核 `reviews/B-V3.md`〕** 知识主线调度化 + 本体收敛：`knowledge_intake` 挂调度（每 1h，`maintenance.py::knowledge_intake_job`）；四轴收敛（`hotspots` 供给 / `intel_items` 工作 / `v1_knowledge` 经验 / md 真源）；`v1_materials` 收窄为 intel 溯源唯一自动写路径，`v1_signals`/`v1_subjects` **自动采集桥停写**（存量只读；残留显式 `commit_intent` 路径，见 §3.1 口径）；HOT 真死表 6 张 DROP（migration 147）+ WARM 孤儿 2 张 DROP（`scripts/cleanup_v3_dead_tables.py --apply`） | V1 | **转化率口径冲突（Rule 7 显式记录）**：§1.2 定义的唯一验收口径 = **7 日滚动** 近 7 日新增知识 ÷ 近 7 日新增资讯 ≥1% → 实测 `79/1139 = 6.94%` ✅；行内旧记「0.06%」为**存量口径**（80/10,448 = 0.77%），仅披露不作判据。`v1_knowledge` 周增量 >0 且全部由 job 产生 ✅（`scripts/drill_v3.py` `weekly_increment` + 实跑 `knowledge_intake_job` 日志 `knowledge_intake: 候选 10 \\| 生成 9 \\| 发布 9`）；溯源率 100% ✅（79/79）；九对象表三列无空值 ✅（12 行填实）；发布台账一致 ✅（published 76 条 0 不一致）。**如实披露（Rule 12）**：① `intel_items` draft 积压 `260/439 ≈ 59%`，超 30% 阈值 —— 单人评审带宽与「极少数情报模型输出花括号/引号混排破损（重试 3 次仍失败 → `ai_failure_archive` 归档后跳过，不造伪成功）」共同造成，当前 confirmed 未沉淀 = 0，故不阻塞出口；② 「周增量由 job 产生」的证据是实跑日志而非注册声明 | P0-3 · P0-4 · P2-1 |
-| **V4** | 交付形态（三内核可用性的呈现层） | NAV3 三菜单职责重构：`/` 资讯=轮询供给、`/work` 工作台=知识与行动聚焦、`/settings`=功能设置 + 能力补齐（引擎状态/allowlist/token 缺口显式提示）；§3.6 静默失败清单逐条可见；首页降级原因上屏 | V2 · V3 | 静默失败 5 条各有可见位（UI 或 `observability_alerts`）；`AGENT_ENGINE_TOKEN` 缺失时 `/settings` 有明确红字而非静默降级；不新增一级入口/新壳 | P1-2 · P2-3 |
+| **V4** | 交付形态（三内核可用性的呈现层） | **〔✅ 代码态已达成 2026-12-02，DEV-0465；F5 复核 `reviews/B-V4.md` 待出〕** NAV3 三菜单职责复核（`menuOf.ts` 已满足 `/` 资讯=供给、`/work`=知识+行动、`/settings`=功能设置+能力补齐，无新增一级入口/新壳）；§3.6 静默失败清单逐条可见（运行态卡 / summary_mode / feedback 域回收 / 主线占比卡）；首页降级原因上屏 | V2 · V3 | 静默失败 5 条各有可见位 ✅：①token/运行态 → `/settings` 运行态卡红字；②双开关 → 同卡并列 + `FeatureGatesCard` 补 `agent_engine`；③摘要降级 → `DigestCard` 按 `summary_mode` 显示具体原因；④feedback_events → 域整体删除（migration 149）；⑤主线占比 → `/knowledge/khub` 速览卡（实测 77/4,995=1.54%）。`AGENT_ENGINE_TOKEN` 缺失时 `/settings` 明确红字 ✅（`RuntimeVisibilityCard` 4 例测试）。V4-5 SSE：outbox 693 行 + `?last_id=` 重放 + 前端 4 处消费（`SentinelHomePage`/`SentinelGraphPage`/`ActionCommandConsole`/v1 hooks），v1.0 C11 已交付，本批复核不新写 | P1-2 · P2-3 |
 | **V5** | 分发 | Mac DMG：Electron 壳 + 内嵌后端（打包 FastAPI + SQLite + `llm-wiki-2.0/`），首启引导 env 密钥与 proxy 配置 | V4 | 在干净 macOS 机器双击安装后可打开三菜单并完成一次采集→知识 intake→run；离线首启不崩 | owner 2026-12-02 裁决 |
 
 依赖方向：V1 → V2 → V3 可部分并行（V3 的本体收敛不依赖执行体），V4 依赖 V2/V3 的可见对象存在，V5 最后。
@@ -462,11 +462,11 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | 任务 | 优先级 | 说明 | 原 F 期来源 |
 |---|---|---|---|
-| V4-1 | P0 | 三菜单职责重构：`/` 轮询供给、`/work` 知识与行动聚焦、`/settings` 功能设置 + 能力补齐 | F0-3（队列可达性归此） |
-| V4-2 | P0 | §3.6 静默失败清单 5 条逐条变可见；引擎未 spawn 时 `/settings` 显式红字 | 新增（P1-2） |
-| V4-3 | P1 | 首页摘要降级原因上屏 | F0-5 |
-| V4-4 | P1 | 死接口回收：`feedback_events` 前端接线或删除该域残余 | 新增（P2-1） |
-| V4-5 | P2 | SSE 端到端可靠性（outbox + 前端消费） | F0-8 / F0-9 |
+| V4-1 | P0 | 三菜单职责重构：`/` 轮询供给、`/work` 知识与行动聚焦、`/settings` 功能设置 + 能力补齐（✅ 复核：`frontend/src/shell/menuOf.ts` 三菜单定义 + `menuOf()` 归属已满足；首页经 `useRealtimeInvalidation` 10s 节流 + 3s 防抖重拉，无需要改的重构项；未新增入口/壳） | F0-3（队列可达性归此） |
+| V4-2 | P0 | §3.6 静默失败清单 5 条逐条变可见；引擎未 spawn 时 `/settings` 显式红字（✅ `/settings` 通用区新增 `RuntimeVisibilityCard`（`/api/agent-engine/status` + `gate_enabled`/`pi_executor_enabled` 扩字段），未运行/缺 token/gate 404 三种红字；`FeatureGatesCard` 补第 10 键 `agent_engine`） | 新增（P1-2） |
+| V4-3 | P1 | 首页摘要降级原因上屏（✅ `summary_mode` 全链路：service→migration 148→repo→`Digest` 类型→`DigestCard`；4 个枚举 + 历史 null 回退，zh/en i18n 各 3 键） | F0-5 |
+| V4-4 | P1 | 死接口回收：`feedback_events` 前端接线或删除该域残余（✅ 选删除：前端零调用 + 表 0 行 → 删 API/service/repo + `profile_service.record_feedback` + `user_memory` 服务/仓库；migration 149 DROP 两表；`attention_events` 有前端调用故保留） | 新增（P2-1） |
+| V4-5 | P2 | SSE 端到端可靠性（outbox + 前端消费）（✅ 复核为 v1.0 C11 已交付：`v1_outbox` 693 行、`GET /api/events?last_id=N` 重放、`useSSE`/`useRealtimeInvalidation` + 4 处生产消费；`test_c11_outbox_and_aggregate.py` 覆盖；本批不新写） | F0-8 / F0-9 |
 
 **已从路线图中移除的历史任务**：F0-1（live trace / vendor 路径复核 —— v0.8.10 B2~B5 已交付并有 `docs/audit/V0810_PILOT_DRILL_2026-11-30.md` 证据，不再重开）、F0-2（SQLite backup 验收 —— 已由既有备份机制覆盖，非 v0.9.0 承重项）。
 
@@ -513,13 +513,13 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | 指标 | 数值 | 说明 |
 |---|---|---|
-| **Routers / core_routers** | **94 / 73** | AST 反推，2026-12-02 复跑 `python3 scripts/generate_meta.py`（历史增量叙述 92@11-29 → v0.8.11/v0.8.12 批次 +2 已并入，滚动值不再逐批罗列） |
-| **Services** | **151** | 同上复跑命令；2026-11-29 记 146，v0.8.11/v0.8.12 批次 +5 |
-| **Migrations** | 143 | 001-146 (143 个 .sql 文件, 缺号 066-069 为历史编号空洞 informational 勿改名); 137 = 四域 DROP · 138 = dsh settings DROP · 139 = intel_domain · 140 = intel_items · 141 = P3 knowledge intake · 142 = P4 org_profile/advice · 143 = P5 workflow_slas/workflow_briefs · 144 = nav_events (v0.8.11 B3) · 145 = advice_suppressions (v0.8.12 B1) · 146 = v1_run_receipts (v0.9.0 V2, DEV-0463) |
-| **Jobs** | **55** | APScheduler，2026-12-02 复跑 `python3 scripts/generate_meta.py`（2026-11-29 记 52，v0.8.11/v0.8.12 批次 +1；**v0.9.0 V1 +1 = `intel_backlog_sweep`**（DEV-0461）；**v0.9.0 V2 +1 = `run_auto_execute_tick`**（DEV-0463）；四域删除 −8 / dsh −1 / P1 `intel_domain_backfill` +1 / P2 `intel_extraction` +1 / P5 `workflow_sla_tick`+`workflow_watchdog` +2 为历史增量，逐批明细见 `DEV_LOG.md`） |
+| **Routers / core_routers** | **93 / 73** | AST 反推，2026-12-02 V4 复跑 `python3 scripts/generate_meta.py`（feedback_api 随 V4-4 死域回收删除 → 94→93） |
+| **Services** | **147** | 同上复跑命令（V3 删 2 桥 + V4 删 feedback/user_memory 2 → 151→147） |
+| **Migrations** | 146 文件（编号至 149） | 001-149 (缺号 066-069 为历史编号空洞 informational 勿改名; 046 有 up/down 双文件); 137 = 四域 DROP · 138 = dsh settings DROP · 139 = intel_domain · 140 = intel_items · 141 = P3 knowledge intake · 142 = P4 org_profile/advice · 143 = P5 workflow_slas/workflow_briefs · 144 = nav_events (v0.8.11 B3) · 145 = advice_suppressions (v0.8.12 B1) · 146 = v1_run_receipts (v0.9.0 V2, DEV-0463) · 147 = 死表 DROP (V3, DEV-0464) · 148 = digests.summary_mode / 149 = feedback 死域 DROP (V4, DEV-0465) |
+| **Jobs** | **56** | APScheduler，2026-12-02 V4 复跑 `python3 scripts/generate_meta.py`（v0.9.0 V1 +1 `intel_backlog_sweep` / V2 +1 `run_auto_execute_tick`；逐批明细见 `DEV_LOG.md`） |
 | **Collectors** | 19 | SSRF 防护走 url_safety (2026-11-14 实测) |
 | **Feature Gates** | 10 | 2026-11-19: codegarden / codegarden_phase2b / sync / skill_registry 四 gate 随域删除 |
-| **Tests** | **4,945 passed / 5 skipped / 0 failed** | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short`（2026-12-02 v0.9.0 V1 批实测，829.58s；5 skip 逐项原因见 `DEV_LOG.md` DEV-0461「门禁」行 —— 4 例 `test_import.py` 依赖已不存在的 `backend/cache_data.json`，1 例 `test_c03_startup_health.py` 因 `/api/health` 无 `components.exec` 字段而跳过（**该项为 V2/V4 输入，不是纯环境噪音**）） |
+| **Tests** | **4,956 passed / 5 skipped / 0 failed** | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short`（2026-12-02 v0.9.0 V4 批二次全量实测 562.48s；首轮发现 `v1_run_receipts` 未登记 `retention.json`（V2 遗留），补登记后转绿；5 skip 逐项原因见 `DEV_LOG.md` DEV-0461「门禁」行 —— 4 例 `test_import.py` 依赖已不存在的 `backend/cache_data.json`，1 例 `test_c03_startup_health.py` 因 `/api/health` 无 `components.exec` 字段而跳过（**该项为 V2/V4 输入，不是纯环境噪音**）） |
 | **MCP Tools** | 21 | 14 读 + 7 写 (2026-11-21; dsh_analyze/dsh_session 2 读随 dsh 退役删除) |
 
 ### 6.2 前端
@@ -620,13 +620,13 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | 维度 | 数值 | 来源 |
 |---|---|---|
-| Routers / core_routers | 94 / 73 | `python3 scripts/generate_meta.py` 输出 |
-| Services | 151 | 同上 |
-| Jobs / Collectors | **54** / 19 | 同上（v0.9.0 V1 +1 job `intel_backlog_sweep`，DEV-0461） |
-| Migrations | 142 文件（编号至 145，缺号 066–069） | `ls backend/repository/migrations/*.sql \| wc -l` |
+| Routers / core_routers | 93 / 73 | `python3 scripts/generate_meta.py` 输出 |
+| Services | 147 | 同上 |
+| Jobs / Collectors | **56** / 19 | 同上（v0.9.0 V1 +1 `intel_backlog_sweep` / V2 +1 `run_auto_execute_tick`） |
+| Migrations | 146 文件（编号至 149，缺号 066–069） | `ls backend/repository/migrations/*.sql \| wc -l` |
 | Feature gates | 10（默认开 9 / 默认关 1 = mcp） | `backend/config/feature_gates.toml` |
-| pytest | **4,945 passed / 5 skipped / 0 failed**（2026-12-02 v0.9.0 V1 批全量实测 829.58s） | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` |
-| Vitest | v0.8.10 收口 701 passed / 104 文件；v0.8.12 数值以 `docs/CHANGELOG.md` 最新条目为准 | `docs/CHANGELOG.md` |
+| pytest | **4,956 passed / 5 skipped / 0 failed**（2026-12-02 v0.9.0 V4 批二次全量实测 562.48s） | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` |
+| Vitest | **768 passed / 114 文件**（2026-12-02 V4 全量实测） | `cd frontend && npx vitest run` |
 | ~~技能域三行（builtin/v1/total skills）~~ | 已删除 | 2026-11-19 技能域整体退役 |
 
 **库内事实（可复跑：`sqlite3 -readonly backend/hotspot.db "select count(*) from <表>"`，2026-12-02 实测）**

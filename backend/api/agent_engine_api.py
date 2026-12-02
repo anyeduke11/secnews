@@ -71,8 +71,15 @@ def _audit(action: str, snap: dict[str, Any]) -> None:
 @router.get("/status")
 async def engine_status() -> dict[str, Any]:
     from backend.agent_engine import supervisor
+    from backend.config import config
+    from backend.extensions import is_extension_enabled
 
-    return await asyncio.to_thread(supervisor.status)
+    snap = await asyncio.to_thread(supervisor.status)
+    # V4-2 (PRD §3.6 #2): 两套开关并列暴露 — gate 是控制面 (路由/autostart/job),
+    # pi_executor_enabled 是执行体二次确认 (execution_runner), 同时为真才实际执行。
+    snap["gate_enabled"] = is_extension_enabled("agent_engine")
+    snap["pi_executor_enabled"] = bool(config.pi_executor_enabled)
+    return snap
 
 
 @router.get("/health")

@@ -13,6 +13,9 @@ const STATS = {
   funnel_total: 20,
   queue_pending: 3,
   quality_checked_24h: 10,
+  knowledge_mainline_md: 77,
+  wiki_md_total: 4995,
+  mainline_ratio: 0.0154,
   generated_at: '2026-09-16T08:00:00+00:00',
 };
 
@@ -45,6 +48,9 @@ describe('KnowledgeHubPage — 资料库前厅 (/knowledge/khub, C3 真实聚合
     expect(screen.getByText('20')).toBeInTheDocument();
     expect(screen.getByText(/到期 5/)).toBeInTheDocument();
     expect(screen.getByText(/generated 2026-09-16 08:00/)).toBeInTheDocument();
+    // V4 静默失败 #5: 主线占比上屏 (77/4995 = 1.54%)
+    expect(screen.getByText('1.54%')).toBeInTheDocument();
+    expect(screen.getByText(/knowledge_ 77 \/ md 4995/)).toBeInTheDocument();
   });
 
   it('六域快捷入口渲染', () => {

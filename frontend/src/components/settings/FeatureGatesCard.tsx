@@ -30,6 +30,8 @@ const GATE_DESCS: Record<string, string> = {
   semantic_filter: '语义筛选',
   ai_classify: 'AI 分类',
   pipeline_ner: '管线 NER 实体抽取',
+  // V4-2: 补第 10 键 — 此前缺 agent_engine 描述 → 该 gate 在 UI 完全不可见
+  agent_engine: 'Pi 引擎控制面 (子进程; token 缺失拒 spawn)',
 };
 
 export function FeatureGatesCard() {

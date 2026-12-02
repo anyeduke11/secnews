@@ -8,6 +8,13 @@
 import { useDigest } from '../../../hooks/useDigest';
 import { useI18n } from '../../../contexts/I18nContext';
 
+/** V4-3: summary_mode → 具体降级原因 i18n key; 未知/历史行回退旧文案 */
+const DEGRADED_KEY: Record<string, string> = {
+  no_input: 'feed.digest_no_input',
+  llm_unavailable: 'feed.digest_llm_unavailable',
+  llm_failed: 'feed.digest_llm_failed',
+};
+
 export function DigestCard() {
   const { t } = useI18n();
   const { digest, loading, error, generate, markRead } = useDigest();
@@ -47,8 +54,12 @@ export function DigestCard() {
         <div className="text-[11px] font-mono space-y-1">
           <div style={{ color: 'var(--text-muted)' }}>{digest.period} · {digest.created_at}</div>
           {!digest.summary_md && (
-            <p className="text-[10px]" style={{ color: 'var(--color-warning)' }}>
-              {t('feed.digest_no_llm')}
+            <p
+              className="text-[10px]"
+              style={{ color: 'var(--color-warning)' }}
+              data-testid="digest-degraded-reason"
+            >
+              {t(DEGRADED_KEY[digest.summary_mode ?? ''] ?? 'feed.digest_no_llm')}
             </p>
           )}
           <pre className="whitespace-pre-wrap" style={{ color: 'var(--text-secondary)' }}>

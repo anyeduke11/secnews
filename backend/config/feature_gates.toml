@@ -25,6 +25,8 @@ agent_engine = true      # v0.8.10 P0-b B2 引擎基座 (受管子进程 + 出�
                    # (node agent-engine/dist/main.js), 模型仍由 ai_hub 单出口经
                    # /api/agent-engine/v1/chat/completions 回调 (D1=a 网关拓扑)。
                    # 双开关: 本 gate 控控制面, AGENT_ENGINE_TOKEN 缺失即 fail-closed 拒绝 spawn;
+                   # 执行体二次确认为 config.pi_executor_enabled (V2 起默认 true), 两者同时为真才实际执行;
+                   # 界面出口 = /settings → 通用 → 「运行态 · Pi 引擎」卡 (v0.9.0 V4-2)。
                    # 工具面另有第三道闸 AGENT_ENGINE_TOOLS 默认 "none" → 零工具 (fail-closed 不变)。
                    # 一键回关 = 回 v0.8.10 行为 (路由 404 + 不 autostart)。
 # agent_loop / playbook_engine / skill_eval 三个死配置键已移除 (v0.8.2 X-B3 治理):

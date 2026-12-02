@@ -72,3 +72,26 @@ export function putFeatureGate(name: string, enabled: boolean): Promise<{ note?:
     body: JSON.stringify({ enabled }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// 引擎运行态 (v0.9.0 V4-2: PRD §3.6 静默失败 #1/#2 的界面出口)
+// ---------------------------------------------------------------------------
+
+export interface AgentEngineStatus {
+  running?: boolean;
+  ok?: boolean;
+  pid?: number | null;
+  last_error?: string | null;
+  token_configured?: boolean;
+  entry_exists?: boolean;
+  base_url?: string;
+  /** feature gate `agent_engine` (控制面: 路由注册 + autostart + job) */
+  gate_enabled?: boolean;
+  /** config.pi_executor_enabled (执行体二次确认: execution_runner 真实执行) */
+  pi_executor_enabled?: boolean;
+}
+
+/** GET /api/agent-engine/status */
+export function getAgentEngineStatus(): Promise<AgentEngineStatus> {
+  return getJSON<AgentEngineStatus>('/api/agent-engine/status');
+}

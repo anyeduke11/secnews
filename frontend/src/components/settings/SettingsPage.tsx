@@ -25,6 +25,7 @@ import { GeneralSettings } from './GeneralSettings';
 import { PracticeDomainsCard } from './PracticeDomainsCard';
 import { ContentPreferencesCard } from './ContentPreferencesCard';
 import { OrgProfileCard } from './OrgProfileCard';
+import { RuntimeVisibilityCard } from './RuntimeVisibilityCard';
 import { FeatureGatesCard } from './FeatureGatesCard';
 import { ModelsSettings } from './ModelsSettings';
 import { CollectionScheduleInfo } from './CollectionScheduleInfo';
@@ -75,6 +76,8 @@ export function SettingsPage() {
             <ContentPreferencesCard />
             {/* v0.8.10 P4: 组织画像 (场景化建议的匹配输入, 仅人工 CRUD) */}
             <OrgProfileCard />
+            {/* v0.9.0 V4-2: 引擎运行态 (PRD §3.6 #1/#2 的唯一界面出口) */}
+            <RuntimeVisibilityCard />
             <FeatureGatesCard />
           </div>
         );

@@ -240,6 +240,9 @@ export const messages_zhCN: Messages = {
   'feed.digest_generating': '生成中...',
   'feed.digest_generate': '生成',
   'feed.digest_no_llm': '⚠ LLM 叙事未生成 (provider 不可用或生成失败) — 以下为模板摘要',
+  'feed.digest_no_input': '⚠ 昨日无收录文章，无输入可总结 — 以下为模板摘要',
+  'feed.digest_llm_unavailable': '⚠ LLM 不可用 (ai_hub 未就绪) — 以下为模板摘要',
+  'feed.digest_llm_failed': '⚠ LLM 生成失败或返回空 (provider 异常) — 以下为模板摘要',
   'feed.digest_related': '关联条目: {n}',
   'feed.digest_empty': '暂无简报，点击「生成」',
   // ── common ──

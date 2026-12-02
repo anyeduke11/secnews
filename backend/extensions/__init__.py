@@ -63,7 +63,7 @@ EXTENSION_ROUTERS: dict[str, list[str]] = {
     "secnews": [                  # 安全看板 (KL 管线 + Feed + Dashboard)
         "kl_pipeline_api",
         "secnews_dashboard_api",
-        "feedback_api",         # 用户反馈 (/api/feedback/*)
+        # feedback_api 已于 v0.9.0 V4-4 删除 (feedback_events 前端零调用, 死接口回收)
     ],
     # crm 块已随 CRM 域整体删除 (migration 116); dsh 块随 A5 退役
     # (agents_api 功能上属 pi/agent_bridge 面, 已改无条件注册)

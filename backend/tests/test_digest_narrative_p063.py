@@ -80,6 +80,8 @@ def test_endpoint_async_context_writes_llm_narrative(client: TestClient, temp_db
     assert r.status_code == 200
     item = r.json()["item"]
     assert item["summary_md"] == "端到端叙事: AI 主线领涨。"
+    # V4-3: 成功路径必须落 mode=llm, 使前端不显示降级原因
+    assert item["summary_mode"] == "llm"
 
 
 def test_all_providers_fail_returns_empty_not_prompt_echo(client: TestClient, temp_db, monkeypatch):
@@ -103,6 +105,17 @@ def test_all_providers_fail_returns_empty_not_prompt_echo(client: TestClient, te
     item = r.json()["item"]
     assert item["summary_md"] == "" or item["summary_md"] is None
     assert PROMPT_ECHO_MARK not in (item["summary_md"] or "")
+    # V4-3: provider 全失败必须落可读降级原因 (PRD §3.6 #3), 不再只有空串
+    assert item["summary_mode"] == "llm_failed"
+
+
+def test_summarize_without_input_reports_no_input():
+    """V4-3: 无 Top 条目 → mode=no_input (前端显示「无输入可总结」而非笼统失败)。"""
+    from backend.services.digest_service import _summarize_with_llm
+
+    md, mode = _summarize_with_llm([], 0)
+    assert md == ""
+    assert mode == "no_input"
 
 
 def test_gateway_summarize_all_fail_returns_empty_string(temp_db, monkeypatch):

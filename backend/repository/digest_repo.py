@@ -43,6 +43,7 @@ class DigestRepository:
         item_ids: list[str] | None = None,
         created_at: str | None = None,
         summary_md: str | None = None,
+        summary_mode: str | None = None,
     ) -> dict:
         """插入或覆盖一条简报.
 
@@ -63,6 +64,9 @@ class DigestRepository:
             与 ``summary`` 并存: ``summary`` 用于结构化展示
             (count + Top N titles), ``summary_md`` 用于叙事化阅读.
             为 None 时落盘 NULL.
+        summary_mode:
+            V4-3 降级原因 (``llm`` / ``no_input`` / ``llm_unavailable`` /
+            ``llm_failed``); 历史行 NULL.
 
         Returns
         -------
@@ -74,16 +78,17 @@ class DigestRepository:
         conn = get_connection()
         conn.execute(
             """
-            INSERT INTO digests (id, period, summary, item_ids, created_at, summary_md)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO digests (id, period, summary, item_ids, created_at, summary_md, summary_mode)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 period = excluded.period,
                 summary = excluded.summary,
                 item_ids = excluded.item_ids,
                 created_at = excluded.created_at,
-                summary_md = excluded.summary_md
+                summary_md = excluded.summary_md,
+                summary_mode = excluded.summary_mode
             """,
-            (digest_id, period, summary, ids_json, ts, summary_md),
+            (digest_id, period, summary, ids_json, ts, summary_md, summary_mode),
         )
         return self.get(digest_id) or {
             "id": digest_id,
@@ -91,6 +96,7 @@ class DigestRepository:
             "summary": summary,
             "item_ids": ids_json,
             "summary_md": summary_md,
+            "summary_mode": summary_mode,
             "created_at": ts,
         }
 

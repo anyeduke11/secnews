@@ -14,6 +14,7 @@ from backend.domain.knowledge_models import KnowledgeItem
 EXPECTED_KEYS = {
     "wiki_items", "wiki_chunks", "review_total", "review_due",
     "funnel_total", "queue_pending", "quality_checked_24h",
+    "knowledge_mainline_md", "wiki_md_total", "mainline_ratio",
     "generated_at",
 }
 
@@ -65,6 +66,23 @@ def test_seed_aggregation_counts(client, tmp_path, monkeypatch: pytest.MonkeyPat
     body = r.json()
     assert body["wiki_items"] == 1
     assert body["wiki_chunks"] == gen["created"]
+
+
+def test_mainline_ratio_visible(client, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """V4 静默失败 #5: knowledge_*.md ÷ items/*.md 必须在 hub-stats 可见。"""
+    wiki = tmp_path / "wiki"
+    items = wiki / "items"
+    items.mkdir(parents=True)
+    (items / "knowledge_a.md").write_text("# a", encoding="utf-8")
+    (items / "knowledge_b.md").write_text("# b", encoding="utf-8")
+    (items / "legacy_c.md").write_text("# c", encoding="utf-8")
+    (items / "legacy_d.md").write_text("# d", encoding="utf-8")
+    monkeypatch.setenv("HOTSPOT_WIKI_ROOT", str(wiki))
+
+    body = client.get("/api/knowledge/hub-stats").json()
+    assert body["knowledge_mainline_md"] == 2
+    assert body["wiki_md_total"] == 4
+    assert body["mainline_ratio"] == 0.5
 
 
 def test_queue_source_failure_is_isolated(client, monkeypatch: pytest.MonkeyPatch) -> None:

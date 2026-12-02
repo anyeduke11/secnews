@@ -1,5 +1,35 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 V5 Mac DMG 分发（2026-12-02，DEV-0466，未发版）
+
+Electron 壳 + 内嵌 FastAPI 后端，产出可安装 DMG。`backend/version.py` 仍 0.8.12，后端业务代码本批无改动。
+
+### Added
+- **`desktop/` Electron 壳**：首启配置窗（AGENT_ENGINE_TOKEN / proxy，可跳过离线启动）；内嵌后端进程托管（健康检查、SIGTERM→SIGKILL、`backend.log`、`desktop.log`）；静态层提供 `frontend/dist` 并同源反代 `/api` `/mcp`（含 SSE）；应用菜单（首启配置 / 数据目录 / 后端日志）。
+- **`desktop/launcher.py` + `scripts/build_v5_backend.sh`**：PyInstaller onedir 冻结后端（`--add-data` 显式清单保留 migrations / config / llm.yaml / compliance / retention；产物 285MB）。
+- **`scripts/build_v5_dmg.sh`**：前端构建 → 后端冻结 → `electron-builder --mac --dir` → 原生 `hdiutil` 生成 `desktop/release/Hotspot-0.9.0.dmg`（255MB）；`ELECTRON_MIRROR` 默认国内镜像（可覆盖）。
+- `backend/requirements-dev.txt` 增 `pyinstaller>=6.22`；`desktop/package-lock.json` 锁定 Electron 45.6.0 / electron-builder 26.18.0。
+
+### Changed
+- 桌面数据根 = `~/Library/Application Support/Hotspot`（SQLite/WAL/wiki/日志），与仓库开发库隔离；支持 `HOTSPOT_DESKTOP_DATA_DIR` / `HOTSPOT_DESKTOP_CONFIG` 覆盖（冒烟/运维）。
+
+### Fixed
+- **冻结包夹带开发数据**（F5 `reviews/B-V5.md` 不成立项）：`--collect-data backend` 曾把 `backend/hotspot.db`(129M) + `hotspot-warm.db`(113M) + `logs/`(152M) 打进包；改为 `--add-data` 显式清单，并在构建脚本加「出包含 `*.db` / `*.log` 即失败」闸。
+
+### Verification（门禁，附复跑命令）
+- 冻结后端：`bash scripts/build_v5_backend.sh` 成功（285MB）；`_internal/` 含 `backend/repository/migrations`、`backend/config`、`config/llm.yaml`、`data/compliance`、`scripts/retention.json`；无 `*.db`/`*.log`。
+- 打包 .app 冷启动（空数据目录 `/tmp/v5pkg2`）：`/api/health` `status=ok`（空库自动迁移），静态层 `/` 200，`/work` 回退 index，`/api/agent-engine/status` 返回 `running=false/token_configured=false`；离线采集失败仅日志、不崩。
+- DMG：`hdiutil attach -readonly` 挂载成功，含 `Hotspot.app/Contents/Resources/{web,backend}`；`255MB`。
+- 业务回归沿用 V4：`pytest` 4,956 passed / 5 skipped；`vitest` 768 passed；`generate_meta --check` OK。
+
+### Known gaps（fail loud）
+- **未签名/未公证**：干净 macOS 双击可能被 Gatekeeper 拦截，需 owner 决定签名链路后再谈「双击安装」验收。
+- **联网全链未验证**：本机离线，「采集→知识 intake→run」需 owner 在目标机配置 token/proxy 后执行。
+- **DMG 构建路径偏差**：electron-builder 的 dmg target 依赖外网 dmgbuild-bundle，本机无输出挂起 → 改用 `--dir` + 原生 `hdiutil`（产物等价，Rule 7 记录）。
+- **crawl4ai/playwright 浏览器未打包**：依赖 Chromium 的源报 `FileNotFoundError` 后降级（不崩）；全源采集需在构建机装入 playwright 浏览器后重新打包。
+- **token 落盘为明文** `desktop-config.json`（权限 0600）；后续可接 Electron `safeStorage`。
+- **体积**：DMG 255MB / .app 579MB（后端 285MB 未裁剪）；后续可剔除 dev 依赖。
+
 ## [Unreleased] — v0.9.0 V4 呈现层：静默失败逐条可见（2026-12-02，DEV-0465，未发版）
 
 三内核可用性的呈现层：§3.6 静默失败清单 5 条逐条给出界面出口；引擎运行态在 `/settings` 显式可见；feedback 死域回收。`backend/version.py` 仍 0.8.12，新增 migration 148/149。

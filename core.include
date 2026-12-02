@@ -78,6 +78,11 @@
 # --- 工具: 架构元数据反推 ---
 /scripts/generate_meta.py
 
+# --- 桌面分发层 (v0.9.0 V5: Electron 壳 + 内嵌后端构建) ---
+/desktop/
+/scripts/build_v5_backend.sh
+/scripts/build_v5_dmg.sh
+
 # --- 文档: 与架构数字强耦合 ---
 /docs/ARCHITECTURE.md
 /AGENTS.md

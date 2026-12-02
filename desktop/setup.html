@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'" />
+  <title>Hotspot 首启配置</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 28px 32px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1115; color: #e6e8ee;
+    }
+    h1 { font-size: 18px; margin: 0 0 6px; font-weight: 600; }
+    p.lead { margin: 0 0 20px; color: #9aa3b2; font-size: 12.5px; line-height: 1.6; }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 12px; color: #c7ccd6; margin-bottom: 6px; }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 6px;
+      border: 1px solid #2a2f3a; background: #161a22; color: #e6e8ee;
+      font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: #3d7eff; }
+    .hint { font-size: 11px; color: #7c8494; margin-top: 5px; line-height: 1.5; }
+    .warn { color: #d9a441; }
+    .row { display: flex; gap: 10px; margin-top: 22px; }
+    button {
+      flex: 1; padding: 9px 12px; border-radius: 6px; font-size: 13px;
+      cursor: pointer; border: 1px solid #2a2f3a; background: #161a22; color: #e6e8ee;
+    }
+    button.primary { background: #3d7eff; border-color: #3d7eff; color: #fff; font-weight: 600; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #status { margin-top: 14px; font-size: 11.5px; color: #7c8494; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Hotspot 首启配置</h1>
+  <p class="lead">
+    内嵌后端将把数据写入 <code>~/Library/Application Support/Hotspot</code>。
+    以下两项都可留空后补 — 离线首启不会崩溃，但 AI 引擎与海外信源会降级。
+  </p>
+
+  <div class="field">
+    <label for="token">AGENT_ENGINE_TOKEN（Pi 引擎准入 token）</label>
+    <input id="token" type="password" autocomplete="off" placeholder="留空 = 引擎 fail-closed 拒绝启动" />
+    <div class="hint">
+      留空时引擎不会 spawn，<span class="warn">「设置 → 通用 → 运行态 · Pi 引擎」会显示红字原因</span>；
+      不影响资讯/知识主线使用。可稍后在同一张卡或本窗口补填。
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="proxyMode">代理模式</label>
+    <select id="proxyMode">
+      <option value="off">off — 全部直连（离线首启推荐）</option>
+      <option value="builtin">builtin — 内置 127.0.0.1:7897（Clash 类）</option>
+      <option value="manual">manual — 手动填写 HTTP/HTTPS</option>
+    </select>
+    <div class="hint">国内源始终直连（内置 no_proxy 清单）；代理只用于海外信源兜底。</div>
+  </div>
+
+  <div class="field" id="manualBox" hidden>
+    <label for="httpProxy">HTTP 代理</label>
+    <input id="httpProxy" placeholder="http://127.0.0.1:7897" />
+    <label for="httpsProxy" style="margin-top:10px">HTTPS 代理</label>
+    <input id="httpsProxy" placeholder="http://127.0.0.1:7897" />
+  </div>
+
+  <div class="row">
+    <button id="skip" type="button">跳过（离线）</button>
+    <button id="save" class="primary" type="button">保存并启动</button>
+  </div>
+  <div id="status"></div>
+
+  <script src="./setup.js"></script>
+</body>
+</html>

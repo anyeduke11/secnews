@@ -1,0 +1,56 @@
+{
+  "name": "hotspot-desktop",
+  "productName": "Hotspot",
+  "version": "0.9.0",
+  "private": true,
+  "description": "SecNews 安全从业者 AI 工作台 — Electron 壳 + 内嵌 FastAPI 后端",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:backend": "bash ../scripts/build_v5_backend.sh",
+    "pack": "bash ../scripts/build_v5_dmg.sh --dir",
+    "dist": "bash ../scripts/build_v5_dmg.sh"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.hotspot.secnews",
+    "productName": "Hotspot",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "setup.html",
+      "setup.js"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "web"
+      },
+      {
+        "from": "backend-dist",
+        "to": "backend"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dmg"
+      ],
+      "identity": null
+    },
+    "dmg": {
+      "title": "Hotspot"
+    }
+  },
+  "allowScripts": {
+    "electron@45.6.0": true,
+    "electron-winstaller@5.4.0": true
+  }
+}

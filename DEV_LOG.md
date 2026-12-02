@@ -1,9 +1,40 @@
 
 
-> **本文件只保留最近 19 条 DEV 记录（上限 19 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0446_DEV-0446.md`](docs/devlog/archive-DEV-0446_DEV-0446.md)。
-> 条目数超过 19 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
+> **本文件只保留最近 18 条 DEV 记录（上限 18 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0448_DEV-0448.md`](docs/devlog/archive-DEV-0448_DEV-0448.md)。
+> 条目数超过 18 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0466] v0.9.0 V5: Mac DMG 分发 — Electron 壳 + 内嵌后端（PyInstaller onedir / 首启引导 / hdiutil）
+
+- **时间**: 2026-12-02
+- **类型**: 新增桌面分发层（`desktop/` + 2 个构建脚本）+ 构建依赖登记；**无 backend 业务代码改动、无版本 bump**（`backend/version.py` 仍 0.8.12）
+- **关联模块**: desktop:electron（main / preload / setup）· desktop:launcher（PyInstaller 入口）· scripts:build_v5_backend / build_v5_dmg · backend:requirements-dev · docs:权威PRD / CHANGELOG
+- **关联文件**: `desktop/main.js`（新增）/ `desktop/preload.js` / `desktop/setup.html` / `desktop/setup.js` / `desktop/launcher.py` / `desktop/package.json` / `desktop/package-lock.json` / `desktop/.gitignore` / `scripts/build_v5_backend.sh` / `scripts/build_v5_dmg.sh` / `backend/requirements-dev.txt` / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §4 V5 / `docs/CHANGELOG.md`
+- **触发**: v0.9.0 goal V5（owner 2026-12-02「启动 Mac DMG 交付形态（Electron 壳 + 内嵌后端）」）+ PRD R14「V5 开工前做打包可行性核验，不可行即回报」。
+- **实现要点**:
+
+| # | 内容 | 关键决策 / 偏差（Rule 7 显式记录） |
+|---|------|-----------------------------------|
+| 壳 | Electron 45.6.0 主进程：首启 `setup.html`（token/proxy，可跳过）→ spawn 内嵌后端 → 健康检查 → 开主窗；菜单含首启配置/数据目录/后端日志；单实例锁；退出 SIGTERM→5s SIGKILL | 数据根 = `app.getPath('userData')`（`~/Library/Application Support/Hotspot`），可用 `HOTSPOT_DESKTOP_DATA_DIR` / `HOTSPOT_DESKTOP_CONFIG` 覆盖（冒烟与运维） |
+| 同源 | Electron 内置 http server（127.0.0.1:8790）提供 `frontend/dist`，SPA 深链回退 index；`/api` `/mcp` 反代到后端 127.0.0.1:8791（pipe，含 SSE） | **偏差①**：不改后端加 StaticFiles/CORS（外科手术式），同源反代让前端相对路径零改动 |
+| 后端 | `desktop/launcher.py`（uvicorn 单 worker）+ `scripts/build_v5_backend.sh`：PyInstaller 6.22 onedir，`--collect-submodules backend/uvicorn/apscheduler` + **显式 `--add-data`**（migrations / backend/config / 仓库 config / compliance / retention），产物 **285MB** | **偏差②**：onedir 结构为 `backend-dist/hotspot-backend/hotspot-backend`；主进程先探测开发产物、再回落 `resources/backend/...`（`electron .` 在部分启动方式下 `app.isPackaged=true`，不能只靠它分支）；**F5 回改**：`--collect-data backend` 曾把 `hotspot.db`(129M)+`hotspot-warm.db`(113M)+`logs/`(152M) 打进包 → 改显式清单 + 出包泄漏闸（`*.db`/`*.log` 即失败） |
+| 数据 | 首次启动：userData 下空 SQLite 自动跑 migration 001-149（实测 2.45MB）；wiki 目录自动建 `items/concepts/digest/sources/schema` | 离线（proxy=off、无 token）首启不崩：采集源失败仅日志；引擎 fail-closed 由 V4 运行态卡红字呈现 |
+| DMG | `scripts/build_v5_dmg.sh`：前端 build → 后端冻结 → `electron-builder --mac --dir` → `hdiutil create -format UDZO`，产物 **255MB** | **偏差③**：electron-builder 的 `dmg` target 会拉取外网 dmgbuild-bundle，本机无输出挂起 → 改 `--dir` + macOS 原生 hdiutil（等价产物）；**偏差④**：npm 12 默认拦截 install scripts（Electron 二进制未下载）→ `npm install-scripts approve electron` + `node node_modules/electron/install.js`（`ELECTRON_MIRROR` 国内镜像）；`package.json` 写入 `allowScripts` 固定该批准；**偏差⑤**：`ELECTRON_MIRROR` 在构建脚本默认国内镜像（GitHub releases 在本机 600s 超时），可用 env 覆盖 |
+
+- **验证（门禁，附复跑命令）**:
+  1. **冻结后端**: `bash scripts/build_v5_backend.sh` → **285MB**；`_internal/` 含 migrations / backend/config / `config/llm.yaml` / `data/compliance` / `scripts/retention.json`；出包闸确认无 `*.db` / `*.log`。
+  2. **打包 .app 冷启动**（空数据目录 `/tmp/v5pkg2`，产物 `desktop/release/mac-arm64/Hotspot.app`）：`/api/health` → `status=ok`（db ok，空库自动迁移）；`http://127.0.0.1:8790/` → 200；`/work` → index.html（SPA 回退）；`/api/agent-engine/status` → `running=false, token_configured=false`；离线采集失败仅写入 `backend.log`，进程不崩。
+  3. **DMG**: `desktop/release/Hotspot-0.9.0.dmg` **255MB**；`hdiutil attach -readonly` 挂载成功，含 `Hotspot.app/Contents/Resources/{web,backend}`。
+  4. **业务回归**: 本批未改 backend 业务代码；沿用 V4 全量 `pytest 4,956 passed / 5 skipped`、`vitest 768 passed`、`generate_meta --check` OK。
+- **Rule 12 fail loud（未验证/未达成，逐项披露）**:
+  1. **未签名/未公证**：干净 macOS 双击安装可能被 Gatekeeper 拦截；「干净机双击」出口条件需 owner 在目标机验收，本批只证产物存在与本地冷启动。
+  2. **联网全链未验证**：本机离线，「采集→知识 intake→run」需 owner 配置 token/proxy 后在目标机执行。
+  3. **token 明文落盘**：`desktop-config.json`（0600）；后续可接 `safeStorage`。
+  4. **体积**：DMG 255MB / .app 579MB（后端 285MB 未裁剪）。
+  5. **无自动化测试**：Electron 主进程以真实冷启动冒烟取证（静态/健康/反代/深链），未建 Electron 测试框架。
+  6. **crawl4ai/playwright 浏览器未打包**：依赖 Chromium 的源报 `FileNotFoundError` 后降级（不崩）；全源采集需构建机装 playwright 浏览器后重打包。
+- **F5 复核（`reviews/B-V5.md`）**: A/B/C 成立、D 无法判定（pytest 全量未由 reviewer 重跑）、E 不成立（工作树无关未跟踪产物，不随本批提交）；**不成立 1 = 冻结包夹带开发库/日志**（`--collect-data` 把 129M+113M DB 与 152M logs 打进 `_internal`）→ 已改显式 `--add-data` + 出包泄漏闸，冻结包 729MB→285MB、DMG 344MB→255MB，冷启动复测通过。
+- **收口判定**: V5 代码态与本地构建/冷启动已达成；F5 唯一实质问题（数据夹带）已回改并复测；签名与干净机验收归 owner。
 ## [DEV-0465] v0.9.0 V4: 呈现层 — 静默失败逐条可见 + feedback 死域回收（运行态卡 / summary_mode / migration 148/149）
 
 - **时间**: 2026-12-02
@@ -570,26 +601,3 @@
 - **验证**: `npx tsc --noEmit` exit 0 · `npx vitest run src/components/sentinel/ai-push` → **6 passed** · `npx vite build` exit 0 · E2E 交互证据 = 浏览器实测 stats `card_click.target="concept:ai-agent"`。
 - **环境副作用（fail loud）**: ①起 8001 实例时 `refuse_if_locked` 单实例闸自动 SIGTERM 回收了旧 8000 进程组（pgid 10033, 原 `python run.py` 无 --reload）——非本批主动 kill, 但结果等价于旧后端下线; 收口后已用新代码恢复默认 8000 后端（含调度器）。②E2E 操作向生产库 `nav_events` 写入约 10 条真实交互事件（正常埋点数据, 非污染, 90d 自然保留）。③Signal 摘要 listitem 泄漏原文 HTML（`<p>Article URL:…`）= intel summary 字段的既有数据质量问题, 非 v0.8.11 引入, 未在本批处置。
 - **遗留**: `api/knowledge.ts::KnowledgeConcept` 列表口径类型仍与实装不符（两处消费点已本地规避）, 建议后续统一修正类型而非继续本地分叉; spec §8 质量四维抽检需真实观测窗数据, 本轮仅给口径; 全部改动未 commit（批次硬约束禁 git）。
-## [DEV-0448] docs(v0.8.11 B5 治理收尾): spec §0/§2/§3/§6 口径对齐实装 + NAV4→NAV3 文案 + B2/B3 补登 DEV 号
-
-- **时间**: 2026-12-01
-- **类型**: 治理与文档收口（零运行逻辑改动；依据 F5 独立复核 `reviews/B-V0811-B123-backend.md` §6/§7 与 `reviews/B-B4.md`、`reviews/B-V0811-B1.md` 遗留清单；owner 授权本批处置）
-- **关联模块**: docs:spec · docs:PRD · docs:audit · frontend:lib · backend:scheduler(注释) · DEV_LOG
-- **关联文件**: `docs/v0.8.11/V0.8.11_PLAN.md`（§0 R1/R3、§2 tool 行、§3 推手链路块+注记、§6 advice 行） / `docs/audit/V0811_AI_WORKBENCH_DECISION_2026-11-30.md`（文末追加「B5 收口补记」，历史正文未改写） / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` L37（四菜单叙述保留 + R4 反转注记） / 根 `AGENTS.md` L3（壳口径改 NAV3 + 历史括注） / `CLAUDE.md` L7/L47/L116 / `frontend/src/lib/navTrack.ts` L18（注释 四菜单→NAV3） / `backend/scheduler/scheduler.py` L429+L627、`backend/scheduler/jobs/__init__.py` L133、`backend/scheduler/jobs/maintenance.py` L86、`backend/extensions/__init__.py` L101、`backend/tests/test_feature_gates.py` L193+L209（6 处 `DEV-0441` 误引 → `DEV-0446`，纯注释）
-- **①§6 order=relevance（择一处置 = 改 spec，非补实现）**: `advice_api.list_advice` 无 `order` 入参，`advice_repo.list_drafts` L85 固定 `ORDER BY created_at DESC`；前端 `listAdvice` 三处消费点（`AdviceDigestCard.tsx` L85 / `AdviceQueuePanel.tsx` L56 / `WorkbenchPage.tsx` L41）params 不含 `order`，`ListAdviceParams`（`api/advice.ts` L60-67）亦无该字段 → **前端零消费 relevance 排序**，补参数属无消费点的扩展，故 spec 行改为实装口径并写明裁决：相关性排序的实际位置在 `advice_auto_tick` job 侧（interest 加权 top≤10）。
-- **②§3 status 口径**: `advice_drafts(status=generated)` → `status=draft`（`AdviceStatus` 枚举 `v1_0_models.py` L203-206 仅 draft/confirmed/dismissed；`advice_service.py` L309 落 `AdviceStatus.draft.value`；`test_pusher_chain_e2e.py` L134 断言 `{"draft"}`），段下加「2026-12-01 owner 口径修正 · B5」注记。
-- **③§2 路径失效**: `backend/agent_engine/command_guard.py` → `backend/services/command_guard.py`（spawn argv 守卫）+ 登记侧 `backend/agent_engine/tools_registry.py`；同批 §0 R3 模块名 `agent_tools_registry` → `tools_registry.py`，§3 `maintenance.py L90-93` 行号引用改为函数锚（`intel_extraction_job`，gate 判定下沉 `intel_service._agent_engine_enabled`）。
-- **④R1 双开关措辞**: PLAN §0 R1 行与回滚列改写为实装的**三重闸**（feature gate 控控制面路由注册+autostart / `AGENT_ENGINE_TOKEN` 缺失 fail-closed 拒 spawn `supervisor.py` L81 / `AGENT_ENGINE_TOOLS` 默认 `"none"` 零工具 `supervisor.py` L44），并声明 `settings.agent_engine.enabled` **未实现**（口径承接 DEV-0444 漂移登记 + `feature_gates.toml` L23-29 注释）；审计件追加 B5 补记（追加节，不重写历史正文）。
-- **⑤NAV4 残留文案**: 根 `AGENTS.md` / `CLAUDE.md` / `navTrack.ts` 的「四菜单 / 4-tab」当前态描述改 NAV3 三菜单（`/` 资讯 → `/work` 工作台 → `/settings` 设置；bandnav ≤10 chip），历史裁决句以「2026-12-01 R4 已反转为 NAV3」注记保留、不抹历史。
-- **验证**: `.venv/bin/python3 -m pytest backend/tests/ -k "advice" -q -p no:randomly` → **21 passed, 4876 deselected**（本批未改后端逻辑，纯回归确认；advice_api 测试集另由 `-k "intel or advice or extraction"` 91 passed 覆盖） · `ruff check backend/api backend/tests/` → All checks passed · `python3 scripts/generate_meta.py --check` → exit 0（jobs 53 / routers 93 / services 147 / core_routers 72；数字与版本一致性 7/7 文档绿） · 前端 `npx tsc --noEmit` exit 0 + `npx vitest run src/lib/navTrack.test.ts` → **8 passed**（navTrack.ts 仅注释改动）。**注**: 本批动了 6 处后端注释（`DEV-0441`→`DEV-0446`），故补跑定向门 `-k "advice or intel or nav or feature_gate or telemetry"` → **202 passed, 4695 deselected, 1 warning (30.11s)**。
-- **数字口径**: 零架构数字变更（纯注释与文档）。
-- **遗留（如实）**: ①复核 §7.5 两条**非阻断建议**未纳入本批——`test_telemetry_window.py` 缺 `nav_events` 真删 >90d 行的自动化用例（本轮仅 reviewer 手工实证）、`agent-engine/src/builtins.ts` IPv6 `::1` 注释与 hostname 判定未对齐。②`frontend/src` 非壳文件仍有 2026-09-13 时代的「四菜单」历史注释（`PageLayout.tsx` L4、`CommandBar.tsx` L4、`routes/index.tsx` L24/L159、`lazy-imports.ts` L99、`components/v1/*`、i18n 两处），属带日期的历史叙述或 B4 未覆盖的次要注释，未在本批逐条改写。③`docs/v0.8.11/` 目录仍未纳入版本控制、全部改动未 commit（批次硬约束禁 git）。
-## [DEV-0447] feat(v0.8.11 B3 埋点): nav_events 表 + nav API + 前端 navTrack + 导航效率卡 + 90 天保留
-
-- **时间**: 2026-12-01（**B5 补登**：本批当时未写 DEV 条目，按 F5 复核 `reviews/B-V0811-B123-backend.md` §7.1 要求补记，取当时最大号 +1）
-- **类型**: 批次实现补登（spec = `docs/v0.8.11/V0.8.11_PLAN.md` §7 埋点口径 / §6 接口消费表；owner 裁决 R3：nav 埋点是引擎唯一允许的 API 白名单场景）
-- **关联模块**: backend:repository · backend:services · backend:api · frontend:lib · frontend:components/secnews/analytics · scripts:retention
-- **关联文件**: `backend/repository/migrations/144_nav_events.sql`（25 行：`nav_events` 表 + `event` 四类 CHECK `page_view|chip_click|tab_click|card_click` + 双索引 `idx_nav_events_path_ts` / `idx_nav_events_ts`；layer/target/relevance_score 落 `meta` JSON，表不设专列） / `backend/repository/nav_repo.py`（批量写入 + 聚合查询） / `backend/services/nav_service.py`（70 行：`VALID_EVENTS` L15 / `MAX_BATCH=50` L17 / `_build_row` 非法 event 丢弃 L35 / `record_events` L53 / `stats()` days clamp 1..365 L66） / `backend/api/nav_api.py`（58 行，core 无条件注册：`POST /api/v1/nav/events` 201 + 批量 `max_length=MAX_BATCH` 超限 422；`GET /api/v1/nav/stats?days=` Query ge=1 le=365） / `frontend/src/lib/navTrack.ts`（130 行：`trackNav` / `buildNavPayload` / `sendNavEvents`，四类事件与 DB CHECK 对齐，fire-and-forget） / `frontend/src/components/secnews/analytics/NavEfficiencyCard.tsx`+`.test.tsx`（消费 `GET /api/v1/nav/stats`：KPI 路径数/PV/点击/CTR + menu/chip 分布 + 空态/错误态） / `scripts/retention.json`（`nav_events` 90d · `truncate` · `scheduled_in=telemetry_window`） / 测试 `backend/tests/test_nav_events.py`（13 例） · `backend/tests/test_telemetry_window.py`（`by_name["nav_events"] == 90` 断言）
-- **接线（B4 承接）**: 前端埋点调用点由 DEV-0445 批在壳层接通（`AppShell.tsx` pathname→page_view、`MenuNav.tsx` tab/chip 点击），本批交付埋点库与后端面。
-- **验证**: `.venv/bin/python3 -m pytest backend/tests/ -k "nav" -q` → **54 passed**（复核窗口复跑） · DB 层 CHECK 实跑：插入 `'nav_click'` → `CHECK constraint failed`；迁移后索引集合 = `['idx_nav_events_path_ts','idx_nav_events_ts']` · `run_telemetry_window(dry_run=False)` 手工实证 120 天前行被删、2 天前行保留 · `ruff check backend/` → All checks passed · `generate_meta.py --check` exit 0（本批贡献 routers 92→93、services 146→147）。
-- **遗留（如实）**: `test_telemetry_window.py` 尚无「nav_events >90d 真删」自动化用例（仅台账 90d 值断言，删除行为由 reviewer 手工实证）——B5 记为待补；`card_impression` 类事件未入 CHECK（spec §7 三类漏斗事件的 impression 维度留 B6 由 page_view 关联派生，见 DEV-0445 spec 偏离①）；全部改动未 commit。

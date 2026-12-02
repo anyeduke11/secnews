@@ -1,9 +1,29 @@
 
 
 > **本文件只保留最近 18 条 DEV 记录（上限 18 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0449_DEV-0449.md`](docs/devlog/archive-DEV-0449_DEV-0449.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0450_DEV-0450.md`](docs/devlog/archive-DEV-0450_DEV-0450.md)。
 > 条目数超过 18 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0468] v0.9.0 V2 线上闭环：5 条真实 run + 回执 100%（owner 配置 token/allowlist，无代码改动）
+
+- **时间**: 2026-12-02
+- **类型**: 运行态验证与数据维护（**无代码改动、无版本 bump**；`backend/version.py` 仍 0.8.12）
+- **触发**: owner 指令「请帮我配置 AGENT_ENGINE_TOKEN 和 AGENT_ENGINE_ALLOWED_PATHS」+ AskUserQuestion 选择「驱动 5 条真实 run（推荐）」。
+- **配置（`.env`，gitignored，0600；token 值不打印）**:
+  1. `AGENT_ENGINE_TOKEN`：64 hex（`openssl rand -hex 32`）；
+  2. `AGENT_ENGINE_ALLOWED_PATHS=workspace/,llm-wiki-2.0/` —— 实测物化 `tool-policy.json` `allowedPaths=[workspace,llm-wiki-2.0]`、`rejectedAllowedPaths=[]`；`backend/` / `agent-engine/` 被 `protectedPaths` 硬拒，故 `backend/config/*_skills` 不可授权（skill 读由后端 `skills.py` 注入，不受影响，见 PI_SCOPE §3）；
+  3. 重启后端后 `/api/agent-engine/status` = `running=true, token_configured=true`；`/api/agent-engine/health` = `{"status":"ok","version":"0.1.0","sdkVersion":"1.7.0"}`。
+- **执行与证据（真库 `backend/hotspot.db`）**:
+  1. 经产品 API 链创建 1 条 judgment（`GTYVLOVVJ5PVDH2EEXVQJOETRC`，published）+ 5 个 action（`_insert_planned` → approve → start，`protocol=pi, trigger_source=system`）→ 5 个 queued run；`run_auto_execute_tick` 两轮（batch=3 + 2）全部 `execute_and_settle` 收口。
+  2. 5 个 run 全部 `succeeded / outcome=done / executor=pi`：`run_JW6MSCHS6XMQN7WRKE5Z7KBWFK`、`run_64MWKEZ2DGZY52WLW6YPLP7G4F`、`run_IOYR67ULL6VFV6B5BNWN6KKRSN`、`run_LAMDCS27OHU4NTCTPOHICSNS4B`、`run_43PA5MR25ATZUXUS4KT72DCF4J`。
+  3. artifact 5/5（`v1_artifacts`，kind=report，`content_ref` 指向 `backend/data/run_artifacts/run_<id>.md`，194 bytes，文件实存）；receipt 5/5（`v1_run_receipts`，`outcome=done, executor=pi`）。
+  4. KPI `kpi_service.run_receipt_stats(7)` = `{'window_days':7,'auto_run_7d':5,'pi_executed_7d':5,'runs_7d':5,'with_artifact':5,'with_receipt':5,'receipt_rate':1.0,'queued_over_24h':0}`。
+  5. 表行数复核：`v1_case_judgments` 5 / `v1_case_actions` 9 / `v1_runs` 9（succeeded 8 / failed 1）/ `v1_artifacts` 8 / `v1_run_receipts` 5。
+- **Rule 12 fail loud（如实披露）**:
+  1. **5 条 live run 为只读 plan**：plan 命令为 `python3 -c 'print(...)'`，由 `execution_runner.execute_plan`（sandbox 子进程）执行，stdout 直接成为 artifact 正文 —— 证明的是「queued→claim→执行→artifact→receipt→KPI」闭环，**不是引擎工具面写操作**；写快照还原证据仍为隔离库演练（B4），不以 live 冒充。
+  2. `AGENT_ENGINE_TOOLS` 仍默认 `none`：引擎子进程虽 `running=true`，实际工具暴露为零；live 写快照需 owner 显式配置工具白名单（`AGENT_ENGINE_TOOLS` 非 none 且 tools-registry 端点白名单非空）。
+  3. token 明文存 `.env`（0600，gitignored）；值未写入任何日志/文档/命令输出。
+- **收口判定**: V2 线上退出条件达成（`auto_run_7d=5 ≥ 5`、`receipt_rate=100%`、`queued>24h=0`），与隔离库演练 `drill_v090_v2.py` 25/25 互为印证。
 ## [DEV-0467] v0.9.0 运行态核验：V1 真库 sweep + V2/V3 演练复跑（无代码改动）
 
 - **时间**: 2026-12-02
@@ -595,12 +615,3 @@
 - **全量回归**: `pytest backend/tests/ -q --tb=line` → **4892 passed, 5 skipped, 1 warning in 881.48s (0:14:41)**，exit 0（5 项为环境性 skip，1 warning 为 fastapi/starlette 弃用提示，与本批无关）
 - **遗留（如实）**: ①前端零改动，本批未跑前端门禁；②生产 8000 后端为旧代码进程（未停机），新接线的真实实例验证受限于上述 3 个测试文件的覆盖，未做 8000 实例端到端实跑；③`knowledge:ai_fail` 全矩阵 8 次（pi 偶发空输出/非严格 JSON），已加一次重试但未根治（P0 迭代项）; ④`ablation_results/` 5 份原始 json 合计 ~490KB 已随文档入库，`docs/v0.8.12/` 尚未纳入版本控制；⑤全部改动未 commit（批次硬约束禁 git）。
 - **预算（Rule 6 超线披露）**: 本任务属 repo-wide maintenance 档（15,000 tokens/任务、100,000/会话），实际多轮探针 + 全矩阵实跑 + 文档撰写 + 复核处置，会话累计**显著超出 100,000 上限**；如实披露，未隐瞒。原因：消融实验需真实 LLM 全矩阵（3 小时墙钟，多次上下文压缩）且伴随 4 轮脚本调试与复核返工。
-## [DEV-0450] fix(v0.8.11 遗留): Signal 摘要 HTML 泄漏 — 展示位统一过 plainSummary
-
-- **时间**: 2026-12-01
-- **类型**: 缺陷修复（DEV-0449 遗留项「Signal 摘要 listitem 泄漏原文 HTML」处置，owner 点名修复）
-- **根因**: `v1_signal_bridge.py` L258 直接把 `hotspots.summary`（RSS 原文可含 `<p>Article URL:…</p>` 元数据）拷贝进 `v1_signals.summary`；`SignalPanel.tsx`（主列表 L150 / 抽屉 L68 / 立项 title+question L109-111）与 `SignalPanelCompact.tsx`（首页右栏 L45）是全站仅有的两处 `V1Signal.summary` 消费组件，且都是**裸渲染**未过仓内既有展示净化函数 `plainSummary`（types/index.ts，FeedMustRead/CommandBar/standfirst 等摘要位既有约定）
-- **处置（仓内既有模式 = 展示层净化，不改 bridge/DB 存量，与 hotspot 摘要族口径一致）**: `SignalPanelCompact.tsx` L45、`SignalPanel.tsx` L68/L150 改 `{plainSummary(s.summary)}`；`openCase` 立项 title/question 同过 plainSummary（防脏 HTML 经立项写入 case 域二次泄漏）
-- **测试**: `SignalPanel.test.tsx` 新增回归用例「HTML 残留摘要 → 双面板展示剥离标签、立项 title 不带标签」（Rule 9: 编码 WHY = bridge 拷贝源可带 RSS 残留）
-- **验证**: `npx tsc --noEmit` exit 0 · `npx vitest run src/components/v1 src/components/sentinel` → **176 passed / 23 files** · `npx vite build` exit 0 · 浏览器实测 8898 首页 `document.body.innerText` 无 `<p` 字面（修复前右栏 listitem 直接显示 `<p>Article URL:…`）
-- **遗留（如实）**: DB 存量 `v1_signals.summary` 脏行未回填（展示层已免疫，如需源头净化属数据迁移批另裁）；立项进 case 的**历史**脏 title 不在本批范围。

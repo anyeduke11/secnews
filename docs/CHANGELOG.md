@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 V2 线上闭环：5 条真实 run + 回执 100%（2026-12-02，DEV-0468，未发版）
+
+运行态验证，无代码改动；`backend/version.py` 仍 0.8.12。
+
+### Changed
+- owner 配置 `.env`（gitignored，0600）：`AGENT_ENGINE_TOKEN`（64 hex）+ `AGENT_ENGINE_ALLOWED_PATHS=workspace/,llm-wiki-2.0/`；重启后 `/api/agent-engine/status` = `running=true / token_configured=true`，`/api/agent-engine/health` = ok（sdkVersion 1.7.0）。
+- 经产品 API 创建 1 条 published judgment + 5 个 action/run，`run_auto_execute_tick` 两轮（3+2）全部收口；真库 `v1_runs` 9 行（succeeded 8 / failed 1）、`v1_artifacts` 8 行、`v1_run_receipts` 5 行。
+
+### Verification（门禁，附复跑命令）
+- `.venv/bin/python3 -c "from backend.services.kpi_service import run_receipt_stats; print(run_receipt_stats(7))"` → `auto_run_7d=5 / pi_executed_7d=5 / with_artifact=5 / with_receipt=5 / receipt_rate=1.0 / queued_over_24h=0`。
+- `sqlite3 -readonly backend/hotspot.db "select id,status,outcome,executor from v1_runs where created_at >= '2026-12-02'"` → 5 行全部 `succeeded / done / pi`。
+- artifact `content_ref` 指向 `backend/data/run_artifacts/run_<id>.md`（194 bytes）且文件实存；receipt 5/5 `outcome=done / executor=pi`。
+
+### Known gaps（fail loud）
+- **5 条 live run 为只读 plan**：命令为 `python3 -c 'print(...)'`，由 `execution_runner` sandbox 子进程执行，stdout 即 artifact —— 证明执行闭环，非引擎工具面写操作。
+- `AGENT_ENGINE_TOOLS` 仍为 `none`（引擎零工具暴露）；live 写快照证据仍来自隔离库演练 B4，需 owner 显式配置工具白名单后才可线上取证。
+- token 明文存 `.env`（0600，gitignored），值未入任何日志/文档。
+
 ## [Unreleased] — v0.9.0 V5 Mac DMG 分发（2026-12-02，DEV-0466，未发版）
 
 Electron 壳 + 内嵌 FastAPI 后端，产出可安装 DMG。`backend/version.py` 仍 0.8.12，后端业务代码本批无改动。

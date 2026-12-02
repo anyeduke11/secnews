@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 329 条（主文件 23 条 + 归档 306 条）；最后更新 2026-12-02 11:16。
+> 共 330 条（主文件 21 条 + 归档 309 条）；最后更新 2026-12-02 19:15。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 23 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 336 个 = 解析条目 329 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 21 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 337 个 = 解析条目 330 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0464] | 2026-12-02 - | v0.9.0 V3: 知识主线调度化 + 四轴收敛 + 死表清理（knowledge_intake  | backend:services（knowledge_intake_service / source_pipeline  | - |
 | [DEV-0463] | 2026-12-02 - | v0.9.0 V2: 引擎边界 B1~B4 放开 + 自动执行闭环（toolguard / deny | backend:agent_engine · backend:services（command_guard / exec | - |
 | [DEV-0462] | 2026-12-02 - | v0.9.0 V1 收口: F5 复核 `reviews/B-V1.md` 12 条逐条回改（口径/ | docs:权威PRD · docs:CHANGELOG · DEV_LOG · backend:services（注释） | - |
 | [DEV-0461] | 2026-12-02 - | v0.9.0 V1: K3 学习回路真生效（boost 桥 / suppression 回读 / d | backend:scheduler/jobs · backend:services · backend:reposito | - |

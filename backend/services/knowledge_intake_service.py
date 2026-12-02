@@ -167,14 +167,69 @@ def _build_prompt(
 _MAX_ATTEMPTS = 3
 
 
+_CTRL_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t", "\b": "\\b", "\f": "\\f"}
+
+
+def _repair_loose_json(raw: str) -> dict[str, Any] | None:
+    """修复模型输出里的未转义直引号 / 裸控制字符后重试解析。
+
+    失败样本 (`workspace/ai-failures/`) 实测: body 写了
+    ``"企业破产 → 资产剥离 → 数据批量转让"`` 这类中英混排直引号, 未做 JSON
+    转义 → ``Expecting ',' delimiter``。判定规则: 字符串内遇到 ``"`` 时,
+    若其后首个非空白字符是 ``, : } ]`` 则视为闭合引号, 否则视为内容引号转义。
+    """
+    s = (raw or "").strip()
+    if "{" not in s:
+        return None
+    s = s[s.find("{"): s.rfind("}") + 1]
+    out: list[str] = []
+    in_str = False
+    escaped = False
+    for i, ch in enumerate(s):
+        if not in_str:
+            out.append(ch)
+            if ch == '"':
+                in_str = True
+            continue
+        if escaped:
+            out.append(ch)
+            escaped = False
+            continue
+        if ch == "\\":
+            out.append(ch)
+            escaped = True
+            continue
+        if ch == '"':
+            nxt = next((c for c in s[i + 1:] if not c.isspace()), "")
+            if nxt in (",", ":", "}", "]"):
+                out.append(ch)
+                in_str = False
+            else:
+                out.append('\\"')
+            continue
+        if ch in _CTRL_ESCAPES:
+            out.append(_CTRL_ESCAPES[ch])
+            continue
+        if ord(ch) < 0x20:
+            continue
+        out.append(ch)
+    try:
+        obj = json.loads("".join(out))
+    except ValueError:
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
 def _parse_output(raw: str) -> dict[str, Any]:
-    """鲁棒解析: 先走 ai_hub 容错解析; 失败再截取首个平衡 ``{...}`` 重试解析."""
+    """鲁棒解析: 容错解析 → 平衡 ``{...}`` 截取 → 直引号/控制字符修复重试."""
     try:
         return parse_knowledge_publish_response(raw)
     except ValueError:
         from backend.services import intel_service  # lazy: 避免模块级环依赖
 
         obj = intel_service._extract_json_object(raw or "")
+        if obj is None:
+            obj = _repair_loose_json(raw or "")
         if obj is None:
             raise
         return parse_knowledge_publish_response(json.dumps(obj, ensure_ascii=False))
@@ -194,30 +249,44 @@ def _default_ai_caller(prompt: str) -> str:
 
 
 def list_intake_candidates(*, limit: int = 20, intel_repo: IntelRepository | None = None) -> list[dict[str, Any]]:
-    """候选 = 已确认 + 尚未沉淀成知识的情报 (按更新时间倒序)."""
+    """候选 = 已确认 + 尚未沉淀成知识的情报 (按更新时间倒序).
+
+    分页扫描: 单页取 ``limit*3`` 条最新 confirmed, 若其中已被沉淀的条目占满,
+    继续向后翻页, 直到集满 ``limit`` 条或 confirmed 耗尽。修复前的单窗口
+    实现会在最新窗口全部沉淀后返回空列表, 导致更早的 confirmed 情报永远
+    进不了知识主线 (V3-1 漏斗饿死)。
+    """
     repo = intel_repo or IntelRepository()
-    rows = repo.list_items(status="confirmed", limit=limit * 3)
     out: list[dict[str, Any]] = []
     k_repo = V1KnowledgeRepository()
-    for row in rows:
-        intel = _to_intel_dict(row)
-        if k_repo.get_by_source_intel(str(intel["id"])) is not None:
-            continue
-        payload = intel.get("payload") or {}
-        out.append(
-            {
-                "id": intel["id"],
-                "intel_domain": intel.get("intel_domain"),
-                "item_type": intel.get("item_type"),
-                "anchor_hotspot_id": intel.get("anchor_hotspot_id"),
-                "summary": payload.get("summary"),
-                "confidence": intel.get("confidence"),
-                "suggested_kind": INTEL_DOMAIN_TO_KIND.get(intel.get("intel_domain") or ""),
-                "updated_at": intel.get("updated_at"),
-            }
-        )
-        if len(out) >= limit:
+    page = max(limit * 3, 15)
+    offset = 0
+    while len(out) < limit:
+        rows = repo.list_items(status="confirmed", limit=page, offset=offset)
+        if not rows:
             break
+        for row in rows:
+            intel = _to_intel_dict(row)
+            if k_repo.get_by_source_intel(str(intel["id"])) is not None:
+                continue
+            payload = intel.get("payload") or {}
+            out.append(
+                {
+                    "id": intel["id"],
+                    "intel_domain": intel.get("intel_domain"),
+                    "item_type": intel.get("item_type"),
+                    "anchor_hotspot_id": intel.get("anchor_hotspot_id"),
+                    "summary": payload.get("summary"),
+                    "confidence": intel.get("confidence"),
+                    "suggested_kind": INTEL_DOMAIN_TO_KIND.get(intel.get("intel_domain") or ""),
+                    "updated_at": intel.get("updated_at"),
+                }
+            )
+            if len(out) >= limit:
+                break
+        if len(rows) < page:
+            break
+        offset += len(rows)
     return out
 
 
@@ -318,3 +387,88 @@ def generate_from_intel(
 def list_intake_queue(*, limit: int = 50) -> list[dict[str, Any]]:
     """待发布队列 = 由情报沉淀而来且仍为 draft 的知识."""
     return V1KnowledgeRepository().list_intake_drafts(limit=limit)
+
+
+# ── K1 主线自动推进 (v0.9.0 V3-1) ─────────────────────────────────────────
+_KNOWLEDGE_TICK_DEFAULT_LIMIT = 5   # 每轮最多处理的已确认情报数 (真实 AI 调用)
+_KNOWLEDGE_TICK_FAIL_LIMIT = 3      # 连续失败达此数 → 本轮熔断 (provider 全挂时不空转)
+
+
+def run_publish_tick(
+    *,
+    limit: int = _KNOWLEDGE_TICK_DEFAULT_LIMIT,
+    publish: bool = True,
+    ai_caller: Callable[[str], str] | None = None,
+) -> dict[str, Any]:
+    """已确认情报 → 知识 draft → publish 落 wiki 的自动推进器 (K1 主线).
+
+    修复前 intel → knowledge 只有人工端点 (``/api/v1/knowledge/intake/generate``),
+    scheduler 零 job ⇒ 周增量恒 0、转化率停在 0.06% (PRD §4 V3)。
+
+    语义:
+      - 候选 = ``list_intake_candidates`` (已确认 + 尚未沉淀, 更新时间倒序);
+      - 单条成功 → ``generate_from_intel`` 建 draft, 随后 ``KnowledgeService.publish``
+        走 CAS + wiki 落盘 (wiki 写失败 raise, 该条计 failed 但 DB 保持 draft);
+      - 连续失败 ``_KNOWLEDGE_TICK_FAIL_LIMIT`` 条 → 熔断本轮 (不空转烧 AI 调用);
+      - 域无 kind 映射 (``intel_domain='other'``) 的候选跳过并计数, 不混进失败数;
+      - 全程 fail-open: 任何单条异常都不中断整批。
+
+    Returns 统计字典 (供 job 日志 / drill 断言消费):
+      candidates / generated / published / idempotent / skipped_no_kind /
+      skipped_invalid / failed / errors
+    """
+    stats: dict[str, Any] = {
+        "candidates": 0, "generated": 0, "published": 0, "idempotent": 0,
+        "skipped_no_kind": 0, "skipped_invalid": 0, "failed": 0, "errors": [],
+    }
+    try:
+        candidates = list_intake_candidates(limit=limit)
+    except Exception as exc:  # 取候选失败 → 本轮空转, 不抛给 scheduler
+        stats["errors"].append(f"list_candidates: {exc}")
+        return stats
+    stats["candidates"] = len(candidates)
+
+    svc = KnowledgeService()
+    consecutive = 0
+    for cand in candidates:
+        intel_id = str(cand.get("id") or "")
+        if not cand.get("suggested_kind"):
+            stats["skipped_no_kind"] += 1
+            continue
+        try:
+            result = generate_from_intel(intel_id, ai_caller=ai_caller)
+        except InvalidParamException as exc:  # 状态竞态 (列出后被归档/驳回) → 跳过
+            stats["skipped_invalid"] += 1
+            stats["errors"].append(f"{intel_id}: {exc}")
+            continue
+        except Exception as exc:
+            consecutive += 1
+            stats["failed"] += 1
+            stats["errors"].append(f"{intel_id}: {exc}")
+            if consecutive >= _KNOWLEDGE_TICK_FAIL_LIMIT:
+                stats["errors"].append("连续失败达阈值, 本轮熔断")
+                break
+            continue
+        if result is None:  # AI/解析/校验失败 (已留档 ai_failure_archive)
+            consecutive += 1
+            stats["failed"] += 1
+            stats["errors"].append(f"{intel_id}: generate returned None")
+            if consecutive >= _KNOWLEDGE_TICK_FAIL_LIMIT:
+                stats["errors"].append("连续失败达阈值, 本轮熔断")
+                break
+            continue
+        consecutive = 0
+        if result.get("idempotent"):
+            stats["idempotent"] += 1
+            continue
+        stats["generated"] += 1
+        if not publish:
+            continue
+        knowledge = result["knowledge"]
+        try:
+            svc.publish(str(knowledge["id"]), expected_revision=int(knowledge.get("revision") or 1))
+            stats["published"] += 1
+        except Exception as exc:  # wiki 写失败 / CAS 竞态 → 保持 draft, 下轮重试
+            stats["failed"] += 1
+            stats["errors"].append(f"{knowledge.get('id')}: publish {exc}")
+    return stats

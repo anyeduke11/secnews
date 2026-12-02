@@ -484,58 +484,25 @@ async def auto_extract_alert_job() -> None:
     await alert_evaluator_job()
 
 
-async def v1_signal_intake_tick_job() -> None:
-    """v0.8.5 D1 点火 (spec docs/v0.8.5/V0.8.5_PLAN.md §11): 真实源 RSS → SourcePipeline
-    → 准入 → v1_materials + v1_signals.
+async def post_ingest_semantic_filter_job() -> None:
+    """post-ingest 语义补偿判别 (v0.8.7 P3-F 能力, v0.9.0 V3-2 独立成 job)。
 
-    源清单: env HOTSPOT_V1_INTAKE_SOURCES (逗号分隔 crawler_sources.id, 默认 security:SecWiki)。
-    编排在 V1IngestBridge.run_intake_tick (单源失败隔离, 全部走 T05 幂等键重放)。
-    失败只 log, 不抛 (与既有 job 模式一致)。
+    v0.9.0 V3-2 四轴收敛: ``v1_signals`` / ``v1_subjects`` 停写, 原
+    ``v1_signal_intake_tick`` 的 v1 采集桥 (``run_intake_tick``) 与
+    hotspots→v1 桥 (``run_hotspot_signal_bridge``) 已删除; 语义门补偿判别
+    属于 info_filter / semantic_filter 能力 (读 hotspots 判 hidden), **不是**
+    v1 旁路写路径, 故拆成独立 job 并保留原节奏 (跟随 collect interval)。
+
+    deny → is_hidden=1 + flag 打标, 不阻塞采集、不删除 (可回溯);
+    失败只 log 不抛 (与既有 job 模式一致)。
     """
-    try:
-        from backend.services.v1_ingest_bridge import run_intake_tick
-
-        summary = await run_intake_tick()
-        t = summary["totals"]
-        _active = t["materials_committed"] > 0 or t["signals_committed"] > 0 or t["signals_denied"] > 0
-        if summary["sources_run"] > 0 and _active:
-            # P0-10: 空转 tick (run 但零提交) → DEBUG; 有真实产出入账
-            _logger.info(
-                f"v1_signal_intake_tick: run={summary['sources_run']} "
-                f"materials+{t['materials_committed']} "
-                f"signals+{t['signals_committed']} "
-                f"denied={t['signals_denied']}"
-            )
-        elif summary["sources_run"] > 0:
-            _logger.debug(
-                f"v1_signal_intake_tick: run={summary['sources_run']} "
-                f"materials+{t['materials_committed']} "
-                f"signals+{t['signals_committed']} "
-                f"denied={t['signals_denied']}"
-            )
-    except Exception as e:
-        _logger.error(f"v1_signal_intake_tick_job crashed: {e}")
-
-    # v0.8.7 P3-F: post-ingest 语义补偿判别 — 置于 bridge 之前, 语义拒绝
-    # 条目 is_hidden=1 即不再进 v1 准入链 (热路径摘除后的异步补偿面)。
-    # 失败只 log 不抛, 与上下隔离模式一致。
     try:
         from backend.services.info_filter_gate import post_ingest_semantic_filter
 
+        # 判别量与拒绝量由服务层 INFO 记账 (候选/判别/拒绝/fail_open), 此处不重复。
         await asyncio.to_thread(post_ingest_semantic_filter)
     except Exception as e:
         _logger.error(f"post_ingest_semantic_filter crashed: {e}")
-
-    # v0.8.6 P1-2a: hotspots 主流 → v1_signals 桥 (语义门准入 → material/signal/kl:raw stub,
-    # 喂活 T1 评分链; 设计冻结见 DEV-0267)。失败只 log 不抛, 与上方 intake 同隔离模式。
-    try:
-        from backend.services.v1_signal_bridge import run_hotspot_signal_bridge
-
-        await asyncio.to_thread(
-            run_hotspot_signal_bridge,
-        )
-    except Exception as e:
-        _logger.error(f"v1_signal_bridge crashed: {e}")
 
 
 async def _news_alert_tick() -> None:

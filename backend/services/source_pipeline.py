@@ -252,8 +252,9 @@ class SourcePipeline:
             ``(raw) → body_dict | None``. 返回 None 表示丢弃 (非 fatal).
         on_item:
             v0.8.5 D1 新增 (可选, 向后兼容): ``(body, status)`` 逐条回调,
-            status ∈ {"committed", "idempotent", "failed"} — 供编排层
-            (v1_ingest_bridge) 知道哪些 material 真正入库, 以决定 signal 提交.
+            status ∈ {"committed", "idempotent", "failed"} — 供编排层知道
+            哪些 material 真正入库, 以决定后续提交 (v1 采集桥已于 v0.9.0 V3-2
+            停写退役, 本模块保留为独立 pipeline 库, 由测试与后续调用方复用).
 
         Returns
         -------

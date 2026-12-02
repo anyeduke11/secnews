@@ -10,7 +10,6 @@ Endpoints
 - POST /api/security/mitre/sync           — trigger MITRE ATT&CK sync
 - POST /api/security/terminology/normalize — normalize a term
 - GET  /api/security/terminology/search    — search terms
-- GET  /api/security/terminology/taxonomy  — get term taxonomy
 - GET  /api/security/terminology/suggest   — suggest tags from text
 """
 from __future__ import annotations
@@ -179,20 +178,6 @@ async def search_terms(
     except Exception as e:
         from backend.exceptions import InternalException
         raise InternalException(f"search terms failed: {e}")
-
-
-@router.get("/terminology/taxonomy")
-async def get_taxonomy(
-    request: Request,
-    term_type: str | None = Query(None, description="Filter by term type"),
-):
-    """Get term taxonomy hierarchy."""
-    try:
-        results = await asyncio.to_thread(_repo.get_taxonomy, term_type=term_type)
-        return {"ok": True, "items": results}
-    except Exception as e:
-        from backend.exceptions import InternalException
-        raise InternalException(f"get taxonomy failed: {e}")
 
 
 @router.get("/terminology/suggest")

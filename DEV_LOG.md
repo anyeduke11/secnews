@@ -1,9 +1,42 @@
 
 
-> **本文件只保留最近 23 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0440_DEV-0438.md`](docs/devlog/archive-DEV-0440_DEV-0438.md)。
+> **本文件只保留最近 21 条 DEV 记录（上限 25 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0443_DEV-0441.md`](docs/devlog/archive-DEV-0443_DEV-0441.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0464] v0.9.0 V3: 知识主线调度化 + 四轴收敛 + 死表清理（knowledge_intake job / 候选分页 / migration 147）
+
+- **时间**: 2026-12-02
+- **类型**: core 内功能（backend:services · backend:scheduler · backend:repository · backend:api）+ 1 个新 job + migration 147 + 清理/演练/补量脚本 + 单测；**无版本 bump**（`backend/version.py` 仍 0.8.12，v0.9.0 未发版）
+- **关联模块**: backend:services（knowledge_intake_service / source_pipeline 注释）· backend:scheduler（maintenance / jobs.__init__ / scheduler / collect）· backend:repository（hotspot_repo / security_repo / migrations）· backend:api（security）· scripts（drill_v3 / cleanup_v3_dead_tables / backfill_intel_extraction / backfill_knowledge_intake / dump_schema / retention.json）· docs:权威PRD / CHANGELOG / SECURITY_KNOWLEDGE_GRAPH · 各 AGENTS.md 锚点
+- **关联文件**: `backend/services/knowledge_intake_service.py`（`list_intake_candidates` 分页重写 / `_repair_loose_json` / `_parse_output` 三级解析） / `backend/scheduler/jobs/maintenance.py`（`knowledge_intake_job` + loguru `{}` 占位修正） / `backend/scheduler/jobs/{__init__,collect}.py` + `backend/scheduler/scheduler.py` + `backend/extensions/__init__.py`（删 `v1_signal_intake_tick`） / `backend/services/{v1_signal_bridge,v1_ingest_bridge}.py`（删除） / `backend/repository/migrations/147_drop_dead_tables.sql`（新增） / `backend/api/security.py` + `backend/repository/security_repo.py`（删 taxonomy 读接口） / `backend/repository/hotspot_repo.py`（删 `favorites_snapshot` DELETE） / `scripts/{drill_v3,cleanup_v3_dead_tables,backfill_intel_extraction,backfill_knowledge_intake}.py`（新增） / `scripts/{retention.json,dump_schema.py}` / `backend/tests/test_knowledge_intake_tick.py`（新增 8 例）+ `test_v1_{signal,ingest}_bridge.py`（删除）+ `test_feature_gates.py`（同步） / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（§2.2/§2.3/§3.3/§4 V3 + V3 任务表） / `docs/SECURITY_KNOWLEDGE_GRAPH.md` / `docs/ARCHITECTURE.md` / `docs/CHANGELOG.md`
+- **触发**: v0.9.0 goal K1 内核（`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §4 V3）；立项复诊认定「知识周增量恒 0」的结构原因 = intel → knowledge 只有人工端点、无自动推进点。
+- **实现要点**:
+
+| # | 内容 | 关键决策 / 偏差（Rule 7 显式记录） |
+|---|------|-----------------------------------|
+| V3-1 | `knowledge_intake` 挂调度（每 1h，`asyncio.to_thread(run_publish_tick, limit=batch)`，batch 默认 5，`HOTSPOT_KNOWLEDGE_INTAKE_BATCH` 覆盖）；core 无条件注册（同 `intel_extraction` 先例，不依赖 `agent_engine` gate） | **偏差①**：job 只推进「已 confirmed」情报；draft 不自动确认（自动确认在 V1 的 `intel_backlog_sweep`），职责不重叠 |
+| V3-2 | 四轴收敛：删 `v1_signal_bridge` / `v1_ingest_bridge` 与 `v1_signal_intake_tick` 注册；`v1_materials` 收窄为 `knowledge_intake` 的 `intel_item` 溯源唯一自动写；`v1_signals`/`v1_subjects` **自动采集桥停写**（存量只读） | **F5 回改（B-V3 判不成立 → 已精确化）**：`commit_intent`（`judgment_service:308` / `POST /api/v1/evidence/commit`）仍可显式写三表，原稿「停写/只读」是过强表述 → 三处文档改为「自动采集桥停写 + 残留显式 commit」；实测桥来源 9,280/9,305 = 99.7%，最后一条桥写入 `2026-12-02T09:22:40Z`。`source_pipeline.py` 保留为独立 pipeline 库（不随桥删除），docstring 改符号锚点 |
+| V3-3 | HOT 真死表 6 张 DROP（migration 147）+ WARM 孤儿 2 张（`cleanup_v3_dead_tables.py --apply`，178 行损失已披露）；`security_taxonomy` 读接口同 commit 删除 | 迁移不可回滚（DROP），已在 PRD §2.3 死表清单逐张记原因 |
+| V3-4 | `hotspots` 10,387 vs 旧记 14,503 差值归因（无自动删除路径 + 一次性人工清理 + 快照时点差）；§2.2 九对象表补「唯一写入者/唯一消费者/自动化程度」三列（12 行填实）；§2.3 死表处置表回填 | 残余不可归因部分如实保留，不编造解释 |
+| V3-5 | 采纳/复用验证落在收敛后对象：`v1_knowledge_adoptions` 1 条，`knowledge_id` 全部可解析 | drill `adoption_on_knowledge` 覆盖 |
+| V3-6 | WikiFs 路径统一 `resolve_wiki_root()`（无硬编码写路径）；HTTP 契约 15 端点（intake 4 / query 3 / reuse 4 / write 4，PRD 旧记 7 更正）；发布台账 vs quality gate 一致 | drill `publish_ledger` 覆盖（md 存在 + `published_at` 非空 + `revision≥1`） |
+| 缺陷修复 | ① 候选窗口饿死：原单窗口 `limit*3` 全部已沉淀即返回空列表 → `offset` 分页；② job 日志 loguru `%s` 不插值 → `{}`；③ 解析容错：新增 `_repair_loose_json`（直引号/裸控制字符）作第三级兜底 | **偏差②**：`_repair_loose_json` 只覆盖「引号未转义」类，**不覆盖**「花括号不平衡」类（见 fail loud ②） |
+
+- **验证（门禁，附复跑命令）**:
+  1. **V3 出口演练**: `.venv/bin/python3 scripts/drill_v3.py --json` → `ok: true`，5 项全 PASS：`conversion_rate_7d` `79/1139 = 6.9359%`（门槛 1%）、`weekly_increment` 近 7 日新增 79 条且其中 `source_intel_id` 非空 79 条 + job 注册、`traceability` 79/79、`publish_ledger` published 76 条 0 不一致、`adoption_on_knowledge` 1 条 0 悬空。（F5 指出原 `weekly_increment` 只 grep 注册字符串 → 已加「intel 沉淀路径条数」判据）
+  2. **job 真实产出证据**（非注册声明）：`knowledge_intake: 候选 10 | 生成 9 | 发布 9 | 幂等 0 | 无 kind 跳过 0 | 无效跳过 0 | 失败 1`（`/tmp/v3_publish2.log`，18:53:43）。
+  3. **单测**: `.venv/bin/python3 -m pytest backend/tests/test_knowledge_intake_tick.py -q` → **8 passed**（含 `test_candidate_list_pages_past_sunk_window` / `test_parse_output_repairs_unescaped_quotes_and_newlines`）。
+  4. **架构门**: `python3 scripts/generate_meta.py --check` → exit 0。
+- **Rule 12 fail loud（跳过/未做项，逐项披露）**:
+  1. **draft 积压 260/439 ≈ 59.2%**（V1 出口线 30%，超 +29.2%）：单人评审带宽 + 下述模型输出破损；confirmed 未沉淀 = 0，故不阻塞 V3 出口，但须在 V4 呈现层可见。
+  2. **1 条情报模型输出结构性破损**：`c135fa5e…` 的 body 含花括号/引号混排，4 轮 × 3 次重试均失败（`ai_failure_archive` 归档后跳过，不造伪成功）；修复后在 char 2464 提前闭合（`Extra data`），说明启发式对「内容里含字面 `}`」无效 —— 本轮**不再扩大容错改造**，按现状披露，人工链路兜底。
+  3. **未重跑全量 pytest**：以 drill + 8 例定向 + 架构门取证；全量基线仍为 DEV-0461 的 4,945 passed / 5 skipped。
+  4. **线上运行态**：运行中后端仍是旧代码（migration 147 未应用、`knowledge_intake` job 未装载），79 条为离线实跑产出，线上退出条件需 owner 重启后自然累积。
+  5. **`AGENT_ENGINE_ALLOWED_PATHS` 首发清单**仍待 owner（承接 DEV-0463）。
+  6. **F5 复核（`reviews/B-V3.md`）首轮 5 成立 / 1 不成立 / 1 无法判定**：① 「四轴停写」判不成立（残留 `commit_intent` 写路径）→ 已按事实精确化三处文档表述，不掩盖；② 「周增量由 job 产生」判无法判定（注册与链路可证、来源不可证）→ drill 已加 `source_intel_id` 判据，但「job 实际执行」仍需运行态日志，本条不宣称已证；③ 顺带修正 stale 数字：`hotspots` 10,387→10,448、`v1_signals` 9,276→9,305（DB 动态采集导致，均已标注实测时点）。
+- **DEV_LOG 三层结构维护（本批）**: 写入本条后按 `--keep 25` 重新生成索引。
+- **收口判定**: V3 代码态/演练态全绿；待 F5 独立复核 `reviews/B-V3.md` 后收口。
 ## [DEV-0463] v0.9.0 V2: 引擎边界 B1~B4 放开 + 自动执行闭环（toolguard / deny 规则集 / 回执表 migration 146 / run_auto_execute_tick）
 
 - **时间**: 2026-12-02
@@ -559,41 +592,3 @@
 - **F5 独立复核**: `reviews/B-V0811-B1.md`（无上下文只读 reviewer，独立复跑 `--only guard` / `--only session_skill` + ruff/pytest + supervisor 实跑）——A1 builtin_fetch fail-closed / A2 三模式+崩溃续接 / A3 skill 注入到达模型 / A4 gate 默认开+三重 fail-closed / A5 实测 vs 审计自洽 / A6 一致性与漂移登记 = **6 项全部「成立」，0 阻断项，总判定「可收口」**；非阻断观察 2 条（R1「settings 双开关」spec 措辞待 B5 收口；演练为 mock 模型，真实 provider 端到端属 B2）。
 - **数字口径**: 架构数字零变更（未新增 router/service/job/collector；`scripts/generate_meta.py --check` 不受本批影响）。
 - **遗留（如实）**: R1 后后端启动即尝试 spawn 引擎，无 node/无 `dist/` 产物时走 fail-soft 告警（`backend/main.py` L139-151，可 `/api/agent-engine/start` 手动拉起并读 `last_error`），RUNBOOK 面向使用者的说明本批未补；演练模型侧为 mock，真实 provider 端到端首轮对话属 B2 验收；全量 pytest 未在本窗口复跑（仅定向 + ruff）；DEV_LOG 体积 121KB→已超 120KB 阈值，但 `split_devlog.py` 拆分**刻意推迟**——并行批次正在同文件写入 DEV-0443/0444，先拆分有丢更新风险，收口时由 owner 或 B5 执行；全部改动未 commit（批次硬约束禁 git）。
-## [DEV-0443] feat(frontend 视觉重做): redesign-v1 全站落地 R0-R5 — system 主题态+防闪 + token 别名 + 词汇对齐 + 硬编码清偿
-
-- **时间**: 2026-11-30
-- **类型**: 全站视觉重做（owner 裁决「彻底视觉重做」路线；设计契约 = `design/redesign-v1/DESIGN.md` 哨兵编辑部 × 安全终端；计划 = `.trae/documents/frontend-visual-redesign-redesign-v1.md`）
-- **关联模块**: frontend:contexts · frontend:shell · frontend:tokens · frontend:primitives · frontend:components · frontend:test
-- **关联文件**: `frontend/index.html`（内联防闪 IIFE + body 残留类清理） / `frontend/src/contexts/ThemeContext.tsx`（四态意图/解析分离） / `frontend/src/contexts/ThemeContext.test.tsx`（新） / `frontend/src/shell/MenuNav.tsx`（四态 label 链） / `frontend/src/components/settings/GeneralSettings.tsx`（system chip） / `frontend/src/test/setup.ts`（matchMedia mock） / `frontend/src/shell/AppShell.test.tsx`（四态轮换断言） / `frontend/src/tokens/tokens.css`（R1 demo 短名别名 11 项纯 var 转发） / `frontend/src/primitives/DataTable.tsx`+test（R2 `.tbl` 密度契约 44px/uppercase 表头） / R3-R4 硬编码清偿 12 处（Stamp/V1PrototypeKnowledgeCard→`--text-on-color`；IntelQueuePanel/SignalPanel 遮罩→`--bg-overlay`；CompoundingStates→`--color-error`）+ 数据身份色白名单 7 文件（`token-exception` 注释：KL 阶段色/图表序列/中性阴影/canvas 末位兜底）
-- **R0 主题**: `ThemeMode` 加 'system'；localStorage 存意图、`data-theme` 只落解析值（CSS 三态块零改动）；matchMedia change 监听实时切换；index.html 内联脚本先于 CSS/React 消首屏闪色；THEME_CYCLE 四态 light→dark→paper→system。
-- **探索修正（如实）**: R2 壳 css 精化与 primitives 词汇替换大部分已由 B10/B14 批（2026-11-19）落地（StatusBadge 已走 `.badge/.b-*`、sentinel.css 已按 demo 纪律、PANEL_SHELL 已用 token、tailwind 已指向变量）——本批实际增量 = 别名补全 + DataTable 密度 + 硬编码清偿；R3/R4 的「逐页视觉重写」经实测确认无必要（demo token 值与仓内逐字一致），未做无意义翻写。
-- **验证**: `tsc --noEmit` 0 · 全量 vitest **707 passed**（+5 ThemeContext 新测试；1 处 DataTable dense 断言按新契约更新）· `vite build` 0 · 浏览器实测：四态轮换（dark #0a1628 / paper #F7F4EE / system→ls 存意图 dt 落 light）+ 四菜单页 dark token 生效 + console 0 错误 + light/dark 首页截图视觉一致性确认。
-- **F5 独立复核**: `reviews/B-VISUAL-R5.md`（5 主张三态，无上下文 reviewer 落盘）。
-- **数字口径**: 零架构数字变更（纯前端视觉批）。
-- **遗留（如实）**: 390px 窄视口矩阵与 paper 态全页走查未做浏览器实测（token 层三态同构，风险低）；SIGNAL 右栏显示原始 HTML 文本为既有采集数据质量问题，不属本批；全部改动未 commit。
-## [DEV-0442] docs(v0.8.10 易用性): 审计报告 6 项行动清单落地 — 台账 155 项 + 三态补查 + 分级判据 + F5 复核
-
-- **时间**: 2026-11-30
-- **类型**: 文档修复（owner 指令「开始修复这 6 项」；对象 = `docs/V0810_USABILITY_ANALYSIS_REPORT.md` 本身，闭合 `docs/audit/V0810_USABILITY_AUDIT_2026-11-30.md` 行动清单 P0×3/P1×2/P2×1）
-- **关联模块**: docs:v0.8.10 · docs:audit · reviews
-- **关联文件**: `docs/v0.8.10/V0810_PRD_FEATURE_INVENTORY.md`（新） / `docs/V0810_USABILITY_ANALYSIS_REPORT.md` / `reviews/B-USABILITY.md`（新）
-- **①场景引用**: §2.1 出处改标 V0.8.10_PRD §2 L63-69（五场景）+ 权威 PRD §6.1 L599-601（日常流），原「权威 PRD §6.1-6.3」误标清偿。
-- **②功能点台账**: 新台账逐条枚举两份 PRD = **155 项**（非旧估 168），每条含 PRD 行号锚 + 状态证据；§1.1/§3.1-3.4/§5.1 全部数字改挂台账口径（已交付 117/75.5% · 部分 22 · 偏差 5 · 未覆盖 10 · 无法判定 1；旧「未覆盖 2 项」严重低估，实际 10 项集中在 AI 工具协议面 + backlog）。
-- **③三态补查**: §2.4 五组件源码实查填表（行号锚），替换全部「待查」。
-- **④分级判据**: §四 定义高/中/低可数判据并重评 11 项——三项原「高影响」全部降级：事项队列已挂 /action（R1 在案）/ SLA 已脱 gate（DEV-0440）/ Run「点启动必失败」不成立（execute_plan 零生产调用方）。
-- **⑤F5 复核**: 无上下文 reviewer 复验修订版 5 断言 = **4 成立 / 1 不成立**（A3 OrgProfileCard loading 失实——实有 null 哨兵「载入中」分支 L189-190，已按复核修正 §2.4 为 5/5），留痕 `reviews/B-USABILITY.md`，对齐报告自设「复核留痕」口径。
-- **⑥证据强度**: §2.5 增列标注端到端演练/契约/单元/生产实测四级，与「已知限制」节冲突消解（引擎不可达行改「✅ 符合（限有人轮询语义）」）。
-- **数字口径**: 零架构数字变更；PRD 功能点口径 168→155（台账取代无据估算，差异已在台账汇总节声明）。
-- **未纳入（如实）**: 权威 PRD §2.2 Run/Artifact 活体计数回写与 §2.4 效力层级标注（§四 #10/#11 遗留低项）；改动未 commit。
-## [DEV-0441] fix(v0.8.10 易用性): 批量生成端点 + Run 回执提示 + 文档台账修正 — 报告 §5.3 P1/P2 收口
-
-- **时间**: 2026-11-30
-- **类型**: 易用性修复（owner 圈定四项：P2 文档修正 / Run 提示 / 批量按钮 / 引擎入口口径）
-- **关联模块**: backend:api · frontend:sentinel · frontend:v1 · frontend:api · docs
-- **关联文件**: `backend/api/advice_api.py` / `backend/api/v1_knowledge_intake_api.py` / `backend/tests/test_advice_intake_batch_api.py`（新） / `frontend/src/api/advice.ts` / `frontend/src/api/knowledgeIntake.ts` / `frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx` / `frontend/src/components/sentinel/action/RunStage.tsx` / `frontend/src/components/sentinel/action/stages.test.tsx` / `frontend/src/components/v1/KnowledgeIntakeBlock.tsx` / `frontend/src/routes/ROUTE_REGISTRY.md` / `docs/v0.8.10/V0.8.10_PRD.md`
-- **批量生成**: 新端点 `POST /api/v1/advice/generate-batch` + `POST /api/v1/knowledge/intake/generate-batch`（≤10 条/次 clamp 与 intel_extraction job 同口径；逐条复用单条 service 生成不造第二套逻辑；单条失败 fail-open 落 failed 不中断整批）。前端两面板加「批量生成/批量沉淀」按钮 + 结果 toast/notice。
-- **Run 提示（含报告断言翻案）**: 报告「点启动必失败 ExecutorDisabledError」**不成立** — `execute_plan` 全仓零生产调用方（grep 证实），前端启动走 `POST /actions/{id}/start` + 人工回执链，不触执行体。真实缺口=queued 静默积压无说明 → `RunStage` 在存在 queued/claimed run 时显示「自动执行默认关闭，运行通过人工回执推进：认领 → 开工 → 登记结果」。`pi_executor_enabled` 默认关属 owner 裁决项未动。
-- **文档台账**: `ROUTE_REGISTRY.md` L85「有 (设置 pi agent 卡)」失实修正为「无 (仅 API 可用; B5 缺口)」+ 新增 agent-engine 行（10 端点仅 API、gate 默认关、fail-closed）——同时闭合报告 P2「引擎入口口径」项；`V0.8.10_PRD.md` IntelFeedBlock → IntelQueuePanel 实名回写。报告所指 `backend/api/AGENTS.md`「71 core routers 滞后」**核对无效** — 现文 92 routers 与 generate_meta 一致，未改。
-- **测试（Rule 9 意图锚）**: 新文件 `test_advice_intake_batch_api.py` 2 例（失败不中断+clamp≤10+只取 confirmed / created·idempotent·failed 三分类）；`stages.test.tsx` 增 queued 提示断言。后端定向 advice+intake **39+2 passed** · ruff clean · 前端 `tsc --noEmit` exit 0 · 全量 vitest **702 passed**（基线 701+1）· `generate_meta --check` OK。
-- **数字口径**: 零架构数字变更（新端点入既有 router，routers 92 / services 146 / jobs 52 不变）。
-- **未纳入本批（如实）**: `intel_domain` 分类器专项与 `/compliance` 模板（立项级，owner 已知）；改动未 commit。

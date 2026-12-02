@@ -202,16 +202,16 @@ class HotspotScheduler:
             name="source scheduler tick (every 60s)",
             replace_existing=True,
         )
-        # v0.8.5 D1 点火: 真实源 → SourcePipeline → 准入 → v1_signals (跟随
-        # collect_all 主节奏; cadence 修正批 300 硬编码 → config, 源清单
-        # env HOTSPOT_V1_INTAKE_SOURCES, 默认 security:SecWiki)
+        # v0.9.0 V3-2 四轴收敛: v1_signals/v1_subjects 停写, 原 v1 采集桥 job
+        # (v1_signal_intake_tick) 删除; 语义门补偿判别独立保留 (跟随 collect
+        # 主节奏), 见 DEV-0464 处置留痕。
         self.scheduler.add_job(
-            jobs.v1_signal_intake_tick_job,
+            jobs.post_ingest_semantic_filter_job,
             trigger=IntervalTrigger(
                 seconds=config.collect_interval_seconds, start_date=_now_utc
             ),
-            id="v1_signal_intake_tick",
-            name="v1 signal intake tick (follows collect interval)",
+            id="post_ingest_semantic_filter",
+            name="post-ingest semantic filter (follows collect interval)",
             replace_existing=True,
         )
         # Phase 3: job — 死源探活 (每日 03:30 Asia/Shanghai)
@@ -443,6 +443,16 @@ class HotspotScheduler:
             trigger=IntervalTrigger(hours=1, start_date=_now_utc),
             id="intel_extraction",
             name="intel extraction (every 1h)",
+            replace_existing=True,
+        )
+        # v0.9.0 V3-1: 知识沉淀 (每 1h) — 推手链路第二段, core 无条件注册。
+        # 已确认情报 → v1_knowledge draft → publish 落 wiki; 修复前只有人工端点,
+        # 周增量恒 0、转化率停在 0.06% (PRD §4 V3)。
+        self.scheduler.add_job(
+            jobs.knowledge_intake_job,
+            trigger=IntervalTrigger(hours=1, start_date=_now_utc),
+            id="knowledge_intake",
+            name="knowledge intake: intel -> knowledge -> wiki (every 1h)",
             replace_existing=True,
         )
 

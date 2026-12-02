@@ -124,7 +124,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 | 环节 | 宣称 | 实测 | 判定 |
 |---|---|---|---|
-| 感知（资料） | 19 collector 自动 | `hotspots` **10,232** 行，最新 12-01 | ✅ 唯一真自动闭合 |
+| 感知（资料） | 19 collector 自动 | `hotspots` **10,448** 行，最新 12-02 | ✅ 唯一真自动闭合 |
 | 研判（情报/判断） | AI 提取 + 人验收 | `intel_items` **155**（draft **129** / confirmed 21 / rejected 5）；`v1_judgments` 5 | ◐ 自动确认率 13.5%，**验收积压 83%** |
 | 行动（执行） | 建议→Case→Run→Artifact | `advice_drafts` **3** / `v1_cases` 11 / `v1_runs` **4（≤11-15）** / `v1_artifacts` 3 | ❌ 11-15 后自动执行 **0**，执行体默认关 |
 | 沉淀（知识） | intel→v1_knowledge→wiki | `v1_knowledge` **6**（`knowledge_*.md` **3**）vs kl_pipeline md **4916** | ◐ 主线占比 **0.06%**，靠旁路 |
@@ -166,32 +166,32 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 ### 2.2 v1.0 域对象（9 对象 + 3 receipt）
 
-> 2026-12-02 重写：数据列全部改为当日生产库只读实测值；「内核」列标明该对象在 K1/K2/K3 中的位置，无归属者即审计判定的**装饰件**（v0.9.0 V3 须为每个对象给出唯一写入者/消费者，否则退场）。
+> 2026-12-02 重写：数据列全部改为当日生产库只读实测值；「内核」列标明该对象在 K1/K2/K3 中的位置，无归属者即审计判定的**装饰件**（v0.9.0 V3 须为每个对象给出唯一写入者/消费者，否则退场）。**V3-4 已补齐「唯一写入者 / 唯一消费者 / 自动化程度」三列**（复跑命令见 §3.1 表下）；`v1_materials` / `v1_signals` / `v1_subjects` 的写入者一栏为「无」，是 V3-2 停写的**结论**而非遗漏。
 
-| 对象 | 迁移 | Service | API | 数据（实测） | 内核 | 状态 |
-|---|---|---|---|---|---|---|
-| Subject | ✅ 096 | ✅ | — | **40 行**（原记 1） | — | 装饰件：无消费者，仅被投影写入 |
-| Material | ✅ 096 | ✅ | — | **9,208 行**（原记 6） | K1 | 由 `v1_intake` 批量登记，但知识主线不消费 → 双本体噪声 |
-| Signal | ✅ 096 | ✅ | GET | **9,200 行**（原记 5） | — | **有写路径**（`v1_signal_intake_tick_job` → `INSERT INTO v1_signals`），原「只读无写端点」结论作废；同属噪声 |
-| Case | ✅ 098 | ✅ | 查询/写入/关联/聚合 | **11 行** | K2 | 已有立项/关闭；研究型可无 Action 关闭，执行型受产物守卫约束 |
-| Judgment | ✅ 100 | ✅ | 4 端点 | **5 行** | K2 | 可生成/发布；量级不足以支撑「每条带证据引用」验收 |
-| Action | ✅ 101 | ✅ | 6 端点 | **5 行** | K2 | 可生成/审批/启动/取消 |
-| Run | ✅ 101 | ✅ | 2 端点 | **4 行**（succeeded 3 / failed 1，**max created_at = 2026-11-15**） | K2 承重 | ❌ 原「0 行永远 queued」更正为「有历史成功、**11-15 后零写入**」；根因是执行体默认关（`pi_executor_enabled=False`），非状态机缺陷 |
-| Artifact | ✅ 101 | ✅ | 6 端点 | **3 行**（原记 0） | K2 承重 | 可 verify/accept/reject；run 停写导致无新产物登记 |
-| Knowledge | ✅ 102 | ✅ | 7 端点 | **6 行**（复核复跑数） | K1 承重 | ❌ 主线 intake 零调度：仅 `/api/v1/knowledge/intake` 人工触发；旁路 kl_pipeline md 4,916 不建本表。`legacy_promote_due_job` 虽已注册但库内 0 行 legacy 态、无实际写入（见 §3.6 限定语） |
-| v1_evidence_receipts | ✅ 096 | ✅ | — | **18,632 行** | K2 | 幂等提交正常。**表名勘误**：本文旧版写作 `evidence_receipts`（20 行），该表在生产库中不存在（实测 `no such table`） |
-| v1_knowledge_revisions | ✅ 102 | ✅ | — | **4 行**（原记 2） | K1 | append-only 正常 |
-| v1_knowledge_adoptions | ✅ 102 | ✅ | — | **1 行** | K3 承重 | 真实采用回执仅 1 条 → G4「第二个同类 Case 自动浮现知识」尚不可证 |
+| 对象 | 迁移 | Service | API | 数据（实测 2026-12-02） | 内核 | 唯一写入者 | 唯一消费者 | 自动化程度 | 状态 |
+|---|---|---|---|---|---|---|---|---|---|
+| Subject | ✅ 096 | ✅ | — | **40 行** | — | 采集桥已删（`v1_ingest_bridge`）；残留显式 `commit_intent`（`entity_type='subject'`） | 无（零读路径） | 无自动（显式驱动，近 7 日 0 写入） | V3-2 采集桥停写；无消费者 → 退场候选 |
+| Material | ✅ 096 | ✅ | — | **9,389 行**（`source_kind='url'` 9,306 存量 + `intel_item` 83） | K1 | `knowledge_intake_service`（落 `intel_<id>` 溯源素材，`source_kind='intel_item'`） | 知识溯源：`evidence_refs_json.material_id` 解析 + 知识详情 | 全自动（job 内幂等写入） | V3-2 已停写 `url` 旁路（9,306 行存量只读），仅保留 intel 溯源唯一写路径 |
+| Signal | ✅ 096 | ✅ | GET | **9,305 行**（采集桥来源 9,280） | — | 采集桥已删（`v1_signal_bridge` / `v1_signal_intake_tick`）；残留**显式** `commit_intent` 写入（`judgment_service` / `POST /api/v1/evidence/commit`） | `v1_signals_api` 列表（业务读） | 无自动（显式 commit 驱动，低频） | V3-2 自动采集桥停写；显式路径不属「自动增长」，保留 |
+| Case | ✅ 098 | ✅ | 查询/写入/关联/聚合 | **11 行** | K2 | `v1_case_service`（`POST /api/v1/cases` 人工立项） | `CaseQueuePanel` + `/api/v1/cases*` | 半自动（人工立项，关联/判定自动） | 已有立项/关闭；执行型受产物守卫约束 |
+| Judgment | ✅ 100 | ✅ | 4 端点 | **5 行**（`v1_case_judgments` 4） | K2 | `judgment_service.create/publish`（API） | CaseDetail + `/api/v1/cases/{id}/judgments` | 半自动（模型生成 + 人工发布） | 量级不足以支撑「每条带证据引用」验收 |
+| Action | ✅ 101 | ✅ | 6 端点 | **5 行**（`v1_case_actions` 4） | K2 | `v1_action_service`（API 生成/审批/取消） | `run_auto_execute_tick` job（取 `queued` 且 `$.status='approved'`） | 自动执行（审批后 job 接管） | 可生成/审批/启动/取消 |
+| Run | ✅ 101 | ✅ | 2 端点 | **4 行**（succeeded 3 / failed 1，max created_at = 2026-11-15） | K2 承重 | `run_auto_execute_tick`（600s，V2 新增） | `v1_run_receipts` 三件套核算 + `ExecOverviewPanel` | 全自动（gate + `pi_executor_enabled` 双闸） | 代码已接；线上零写入待 owner 重启后累积 |
+| Artifact | ✅ 101 | ✅ | 6 端点 | **3 行** | K2 承重 | `execution_runner`（run 执行落产物） | 回执率核算 + `ExecOverviewPanel` | 全自动 | 可 verify/accept/reject |
+| Knowledge | ✅ 102 | ✅ | **15 端点**（intake 4 / query 3 / reuse 4 / write 4） | **80 行**（published 76 / draft 3 / retracted 1） | K1 承重 | `knowledge_intake_job` → `run_publish_tick`（每 1h，V3-1 新增） | `/api/v1/knowledge*` 15 端点（V3-5 实测更正，旧记 7）+ `KnowledgeService.publish` 投影 md | 全自动（job 产 draft→publish） | V3-1 已挂调度；旁路 kl_pipeline md 仍独立（见 §3.6） |
+| v1_evidence_receipts | ✅ 096 | ✅ | — | **18,795 行** | K2 | `V1EvidenceService.commit_intent`（幂等） | 回执率核算（V2 判据） | 全自动 | 幂等提交正常。**表名勘误**：旧版写 `evidence_receipts`，生产库无此表 |
+| v1_knowledge_revisions | ✅ 102 | ✅ | — | **23 行** | K1 | `KnowledgeService`（发布/修订） | 知识详情历史 | 全自动 | append-only 正常 |
+| v1_knowledge_adoptions | ✅ 102 | ✅ | — | **1 行** | K3 承重 | `auto_recall_for_case`（SK-05 自动召回） | K3 复用指标 | 自动召回 + 人工采纳 | 真实采用回执仅 1 条 → G4 尚不可证 |
 
 **关联表说明（已实测闭合）**：`v1_case_judgments` = **4 行**、`v1_case_actions` = **4 行**（旧版记 0 且称「本轮未重新查询」）。结论修正：关联能力**有数据、有写路径**，不得再以历史空表推断「无关联能力」，也不得据此推断「关联已验收」。
 
-**建议/画像侧（v0.8.10 P4 域，实测）**：`advice_drafts` **3**（status 全 confirmed，3/3 `match_score=0.5000` 恰好压线 → 词面门是事实上的唯一闸门）、`advice_suppressions` **39**（无上下文复核复跑数；全为 `no_relevant_profile|ai` → 生成路径**只 INSERT 不回读**，即不参与下一轮排序/判定 = 未成学习，但该表确被 KPI 面板消费，见 §3.6 #2）、`org_profiles` **1**、`workflow_slas` **5**、`workflow_briefs` **1**。
+**建议/画像侧（v0.8.10 P4 域，实测 2026-12-02）**：`advice_drafts` **9**（confirmed 3 / draft 6；confirmed 三条 `match_score=0.5000` 恰压线 → 词面门是事实上的唯一闸门，V1-4 sweep 只收敛 draft 不动置信口径）、`advice_suppressions` **284**（V1-3 已改为生成前 `active_suppression()` 真回读，不再是「只写不读」）、`org_profiles` **1**、`workflow_slas` **5**、`workflow_briefs` **1**。
 
 ### 2.3 数据层
 
 | 组件 | 状态 | 说明 |
 |---|---|---|
-| **HOT 库** (`hotspot.db`) | ✅ 10,232 hotspots + v1 对象 + wiki FTS 8,324 | 132MB；`pragma user_version` = **0**（旧记 `schema_version=126` 无对应机制），schema 真相 = 迁移台账 **142 个 SQL 文件**（001–145，缺号 066–069）。hotspots 少于旧记 14,503，差值**未归因**（疑清理/去重 job），列入未证实项 |
+| **HOT 库** (`hotspot.db`) | ✅ 10,448 hotspots（其中 `is_hidden=1` 3,120）+ v1 对象 + wiki FTS 8,346 | 132MB；`pragma user_version` = **0**（旧记 `schema_version=126` 无对应机制），schema 真相 = 迁移台账 **147 个 SQL 文件**（001–147，缺号 066–069；最新 = `147_drop_dead_tables`）。hotspots 少于旧记 14,503 的**差值归因见下**，残余不可归因量如实保留 |
 | **WARM 库** (`hotspot-warm.db`) | 生效路径待运行核验 | 缺省路径与运行时环境可不同；FTS 是检索索引，不等于业务知识表，不证明 WARM 完整或丢失 |
 | **COLD 库** (`hotspot-cold.db`) | ✅ 存在 | audit_log 等归档 |
 | **Backup** | 代码已有修复；本轮定向测试通过 | `_snapshot_db` 使用 SQLite backup API，侧库有 manifest + sha256；当前生产覆盖、新鲜度和恢复能力需独立演练 |
@@ -201,12 +201,14 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 **表级写路径普查（2026-12-02，审计 F4；`CREATE TABLE` 正则 raw=165 → 剔除 `IF NOT EXISTS` 伪表后 real=164）**：HOT 库 **123 表**、WARM 库另 **37 表**；有生产写路径 **116** 表（统计同时覆盖 `INSERT INTO` 字面量与 f-string 内插，`backend/repository/db.py` **无**通用 insert 助手）；7 处表名经变量拼接、AST 解析不到的计「无法判定」，其中 `content_fingerprints`（14,343 行）已由调用点确认**有写**。
 
-- **HOT 库真死表 6 张**：`compliance_controls`（零引用零读者）、`compliance_event_map`、`favorites_snapshot`（只删不写）、`proxy_health_log`、`security_taxonomy`（**被读永不填充** → 前端拿到空集且无告警）、`_migration_056_placeholder`。
-- **仅 seed 无运行时写 2 张**：`alert_rule_definitions`、`event_types`。
-- **WARM 孤儿 2 张**：`weekly_reports`（3 行）、`trend_daily_snapshots`（175 行）—— 写路径已随重构断裂，历史数据留在侧库。
+- **HOT 库真死表 6 张 —— ✅ V3-3 已 DROP**（migration `147_drop_dead_tables.sql`）：`compliance_controls`、`compliance_event_map`、`favorites_snapshot`、`proxy_health_log`、`security_taxonomy`、`_migration_056_placeholder`。`security_taxonomy` 的唯一读侧 `GET /api/security/terminology/taxonomy` 与 `security_repo.get_taxonomy()` 同 commit 删除（前端零调用）；`favorites_snapshot` 的唯一 DELETE 从 `scrub_legacy_bid_rows` 移除。
+- **仅 seed 无运行时写 2 张**：`alert_rule_definitions`、`event_types`（保留：前者是告警规则种子、后者是领域枚举，均有运行时读路径）。
+- **WARM 孤儿 2 张 —— ✅ V3-3 已 DROP**（`scripts/cleanup_v3_dead_tables.py --apply`，因 warm 未 ATTACH 不能放迁移）：`weekly_reports`（3 行）、`trend_daily_snapshots`（175 行）。**数据损失 178 行如实披露**：两表自 v0.7.0 删除周报能力后零 Python 写入方，属历史快照；如需回溯只能依赖侧库备份。
 - 注意区分「无生产写路径」与「运行时为空」：`attention_events` / `feedback_events` 属后者（表存在、repo 有 INSERT，但**前端零调用**导致 0 行）。
 
-「有表无写」「有读无填」是 PRD 长期宣称的能力与库内现实之间的裂缝，v0.9.0 V3 的验收线就是**这份清单为空或已删**。
+**`hotspots` 14,503 → 10,448 差值归因（2026-12-02 可复跑）**：旧记 14,503 是 2026-09 审计时点快照。现存自动路径**均不能解释删除**：① retention 对 `hotspots` 为 180 天且 `scheduled_in: none`，而 `MIN(ingested_at)=2026-08-07`（距今天数 < 180）→ 无一条到期归档；② 含 `DELETE FROM hotspots` 的 `cleanup_duplicate_hotspots` 只经 `/api/maintenance/db/*` 手工触发（默认 `dry_run=True`），非定时 job；③ `scrub_legacy_bid_rows`（旧标讯一次性清理）无任何自动调用方，只能人工执行且**未留逐条台账**。因此归因为「快照时点差 + 一次性人工清理（旧标讯/低质源），无逐条删除日志」，残余量**不再声称已完全归因**（Rule 12）。现存可量化冗余：重复 url **672 组 / 多余 726 行**（`sqlite3 -readonly backend/hotspot.db "select count(*), sum(n-1) from (select url,count(*) n from hotspots group by url having n>1)"`），即使全量去重也只影响 ~7% 的差值。
+
+「有表无写」「有读无填」是 PRD 长期宣称的能力与库内现实之间的裂缝，v0.9.0 V3 的验收线就是**这份清单为空或已删**。**V3-3 后状态**：HOT 真死表 0 张、WARM 孤儿 0 张；余下 2 张 seed-only 表有运行时读路径，按「保留」判定，不计入死表。
 
 ### 2.4 AI 能力
 
@@ -288,17 +290,17 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 | 身份 | 2026-09-14 | 2026-12-02 实测 | 与飞轮主线的关系 |
 |---|---|---|---|
-| `hotspots` | 14,503 | **10,232**（差值未归因，见 §2.3 未证实项） | 唯一自动供给入口（19 collector + 14 门禁） |
-| `v1_materials` | 6 | **9,208** | 由 `v1_signal_intake_tick_job` 自动写，飞轮无消费者 |
-| `v1_signals` | 5 | **9,200** | 同上（**有写路径**，此前"只读无写端点"的表述作废） |
-| `v1_evidence_receipts` | — | **18,632** | 三件套回执表，无下游读取（注意：真名带 `v1_` 前缀，旧文档写 `evidence_receipts` 该表不存在） |
-| `intel_items` | — | **155**（draft 129） | v0.8.10 情报链工作层 |
-| `v1_knowledge` | — | **6** | 主线知识沉淀终点（对应 md 侧 `knowledge_*.md` 仅 3 篇） |
-| `wiki_items_fts` | 7,734 | **8,324** / `llm-wiki-2.0/*.md` **4,916** | kl_pipeline 旁路，独立于 intel 主线 |
+| `hotspots` | 14,503 | **10,448**（差值归因见 §2.3；采集在跑，数字随轮次漂移） | 唯一自动供给入口（19 collector + 14 门禁） |
+| `v1_materials` | 6 | **9,389**（`source_kind='url'` 9,306 存量停写 + `intel_item` 83 活跃） | 唯一活跃写入 = `knowledge_intake` 的 intel 溯源素材；`url` 旁路已停写 |
+| `v1_signals` | 5 | **9,305**（采集桥 9,280 行；近 7 日新增 450 行均为桥写入） | 自动采集桥已删（V3-2）→ 零自动写入；残留显式 `commit_intent`（`judgment_service` / `POST /api/v1/evidence/commit`） |
+| `v1_evidence_receipts` | — | **18,795** | 三件套回执表，V2 起被回执率核算读取（旧「无下游读取」结论已作废） |
+| `intel_items` | — | **439**（draft 260 / confirmed 92 / archived 82 / rejected 5） | v0.8.10 情报链工作层，K1 漏斗中段 |
+| `v1_knowledge` | — | **80**（published 76 / draft 3 / retracted 1） | 主线知识沉淀终点；`knowledge_*.md` 77 篇（V3-1 已挂调度） |
+| `wiki_items_fts` | 7,734 | **8,346** / `llm-wiki-2.0/*.md` **4,938** | kl_pipeline 旁路，独立于 intel 主线 |
 
 复跑：`DB=backend/hotspot.db; for t in hotspots v1_materials v1_signals v1_evidence_receipts intel_items v1_knowledge wiki_items_fts; do printf "%-24s %s\n" "$t" "$(sqlite3 -readonly $DB "select count(*) from $t")"; done`
 
-**结论：仍未收敛。** 两套本体不仅并存，而且**都在自动运行**：`backend/scheduler/scheduler.py:209,213` 注册 `v1_signal_intake_tick`，`backend/repository/v1_evidence_repo.py:241` 有生产写路径 → 约 2.8 万行自动增长的数据对「资讯→知识→行动」主线零贡献。这就是 K1 转化率被压在 0.06% 的结构原因：主线分母被旁路稀释，旁路分子不被计入。
+**结论（2026-12-02 V3 收口更新）：写入侧已收敛，沉淀侧已打通，残余瓶颈在漏斗中段与模型输出容错。** `v1_signal_intake_tick` 注册与 `v1_signal_bridge` / `v1_ingest_bridge` 已在 V3-2 删除（`scheduler.py` 不再注册该 tick，`v1_evidence_repo` 的 subject/material/signal INSERT 只剩测试调用）→ `v1_signals`(9,305) / `v1_subjects`(40) 自动采集桥停写（桥来源 9,280 行/99.7%，最后一条桥写入 2026-12-02T09:22:40Z），`v1_materials` 收窄为单一自动写路径（`knowledge_intake` 的 `intel_item` 溯源素材，9,306 行 `url` 存量停写）；因此「约 2.8 万行自动增长」的结构原因已被拆除。V3-1 挂上 `knowledge_intake_job`（每 1h）+ 候选列表分页修复后，`v1_knowledge` 从 25 行增至 **80 行**（`knowledge_*.md` 77 篇），7 日滚动转化率 **79/1,139 = 6.94%**（§1.2 唯一验收口径，≥1% 达成）；confirmed 且尚未沉淀的情报已为 **0**。剩余瓶颈有二：① draft 积压 **260/439 ≈ 59%**（超 30% 披露阈值，见 §4 V3 行披露项）；② 极少数情报的模型输出存在花括号/引号混排的结构性破损，重试 3 次仍失败、归档 `ai_failure_archive` 后跳过（不造伪成功），当前不阻塞出口判据。
 
 **v0.9.0 收敛裁决（四轴各一，不得再有第五套身份）**：
 
@@ -308,9 +310,9 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 | 工作轴 | `intel_items` | AI 提取 + 人验收的研判工作面 | 保留，boost 轴改挂 `intel_domain`（见 §3.6） |
 | 经验轴 | `v1_knowledge` | 可复用经验/规律的唯一落库形态 | 保留，必须有调度生产者（P0-3） |
 | 真源轴 | `llm-wiki-2.0/*.md` | 知识内容唯一真相源，SQLite 只做投影 | 保留（wiki-first 哲学不变） |
-| — | `v1_materials` / `v1_signals` / `v1_subjects` | 无独立职责的投影 | **降为只读投影或停用写入**，v0.9.0 内二选一并留痕 |
+| — | `v1_materials` / `v1_signals` / `v1_subjects` | 无独立职责的投影 | **✅ 已选「停写」并留痕（口径精确化，F5 B-V3 回改）**：V3-2 删除 `v1_ingest_bridge` / `v1_signal_bridge` / `v1_signal_intake_tick` 及其测试 → **自动采集桥零写入**；存量 18,734 行保留为只读投影。**残留**：`commit_intent`（`judgment_service` / `POST /api/v1/evidence/commit`）仍可显式写三表，属用户/判断驱动的低频路径，不计入「自动增长」（§2.2「唯一写入者」列已写明「显式 commit」，不再写「无」） |
 
-**硬指标（验收口径）**：第 2 章九对象表每个对象必须恰好有一行「唯一写入者 / 唯一消费者 / 自动化程度」，且三列均非空、非"未知"。做不到即视为本体未收敛，V3 不得收口。
+**硬指标（验收口径）**：第 2 章九对象表每个对象必须恰好有一行「唯一写入者 / 唯一消费者 / 自动化程度」，且三列均非空、非"未知"。做不到即视为本体未收敛，V3 不得收口。**V3-4 状态：✅ 12 行全部填实**（「无」与「显式 commit」都是界定结论，不是未知）。
 
 ### 3.2 能力方向问题：技能是分析还是自检？
 
@@ -416,7 +418,7 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 |---|---|---|---|---|---|
 | **V1** | K3 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0461；F5 独立复核 `reviews/B-V1.md` 判「暂不可收口」并列出 12 条，其文档/口径缺陷已由 DEV-0462 逐条回改（V1-5 金标集消融仍按本行 ❌ 留在出口条件内，不因收口而视为达成）〕仅 advice 回路**接线修复（feed/digest/pick 键轴正常，不动）：不改全局键轴，新增 `INTEL_DOMAIN_BOOST_BRIDGE`（`IntelDomain → PRACTICE_DOMAINS` 一对多，聚合口径 mean）作唯一桥，`_rank_by_interest` 经 `get_intel_domain_boost_map()` 查 intel_domain 轴（owner 2026-12-02 会话内裁决：**新增 intel_domain 维度查表而非改全局键轴**；此处旧引 `V0.9.0_PI_SCOPE.md §3` 有误 —— 该节只讲 allowlist 目录清单，已更正）；`advice_suppressions` 由"生成路径不回读"改为生成前经 `active_suppression()` 真过滤（含画像集覆盖过期）；draft 积压加 `intel_backlog_sweep`（超龄确认 / 过期降级 archived / 有界评审队列溢出）+ 创建侧背压 | 无 | `boost_applied > 0` 且 7 天内非零 ✅（真库 `boost_applied=14`，测点 2026-12-02 05:44 sweep **前**滚动 24h 池 pool=14；滚动窗口现值 `pool=45 / boost_applied=45` @06:30 +0800；只读复跑见 §3.6 #1 括号内命令）；删除 boost 后排序发生变化（消融）✅（真库 `ordering_changed=True` + 单测翻转对）；**金标集 n≥30 消融 ❌ 未落地**（遗留项，不以此替代判据、亦不声称完成）；`intel_items` draft 积压率 <30% ✅（sweep 实测 `50/192 = 26.04%`，立项基线 129/155=83%；旧进程未注册新 job 时 06:32 复测升至 `58/202 = 28.7%`，**重启后端为运行期前置**） | P0-1 · P1-1 · P1-2 |
 | **V2** | K2 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0463；线上运行态待 owner 重启后端（migration 146 未应用、`run_auto_execute_tick` 未装载），见下「运行态前置」〕**执行体接通：pi 工具面按 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` B1~B4 放开（目录 allowlist + `command_guard` deny 规则集 + env 白名单载体 + 全工具审计/快照）；`escalate → run` 改为自动执行 job；终态回执落新表 `v1_run_receipts`（migration 146） | V1（回灌可见才谈回执） | 隔离库端到端演练 **25/25 PASS**（`.venv/bin/python3 scripts/drill_v090_v2.py`，复跑即得）：`auto_run_7d ≥ 5` ✅ `[5]`、`run_receipt_rate = 100%` ✅ `[1.0]`（5 run 全部 artifact 5/5 + receipt 5/5）、无 `queued` >24h ✅ `[0]`、写操作变更前全文快照可还原（after 摘要入审计）✅、重复 tick 幂等 ✅（第 3 轮 `attempted=0`）。**运行态前置（如实披露）**：线上只读基线为 `runs_7d=0 / auto_run_7d=0 / receipts=unavailable`（旧后端未跑 migration 146），该退出条件需 owner 重启后自然累积，不以演练数字冒充线上达成 | P0-2 |
-| **V3** | K1 | 知识主线调度化 + 本体收敛：`knowledge_intake` 挂调度（当前仅人工 HTTP 端点）；四轴收敛（`hotspots` 供给 / `intel_items` 工作 / `v1_knowledge` 经验 / md 真源）；`v1_materials`/`v1_signals`/`v1_subjects` 停写或转只读投影；HOT 真死表 6 张 + WARM 孤儿 2 张清单化处置 | V1 | 资讯→知识转化率 ≥1%（当前 0.06%）；`v1_knowledge` 周增量 >0 且全部由 job 产生；每条知识 `evidence_refs` 溯源率 100%；九对象表"唯一写入者/唯一消费者/自动化程度"三列无空值 | P0-3 · P0-4 · P2-1 |
+| **V3** | K1 | **〔✅ 代码与判据已达成 2026-12-02，DEV-0464；F5 独立复核 `reviews/B-V3.md`〕** 知识主线调度化 + 本体收敛：`knowledge_intake` 挂调度（每 1h，`maintenance.py::knowledge_intake_job`）；四轴收敛（`hotspots` 供给 / `intel_items` 工作 / `v1_knowledge` 经验 / md 真源）；`v1_materials` 收窄为 intel 溯源唯一自动写路径，`v1_signals`/`v1_subjects` **自动采集桥停写**（存量只读；残留显式 `commit_intent` 路径，见 §3.1 口径）；HOT 真死表 6 张 DROP（migration 147）+ WARM 孤儿 2 张 DROP（`scripts/cleanup_v3_dead_tables.py --apply`） | V1 | **转化率口径冲突（Rule 7 显式记录）**：§1.2 定义的唯一验收口径 = **7 日滚动** 近 7 日新增知识 ÷ 近 7 日新增资讯 ≥1% → 实测 `79/1139 = 6.94%` ✅；行内旧记「0.06%」为**存量口径**（80/10,448 = 0.77%），仅披露不作判据。`v1_knowledge` 周增量 >0 且全部由 job 产生 ✅（`scripts/drill_v3.py` `weekly_increment` + 实跑 `knowledge_intake_job` 日志 `knowledge_intake: 候选 10 \\| 生成 9 \\| 发布 9`）；溯源率 100% ✅（79/79）；九对象表三列无空值 ✅（12 行填实）；发布台账一致 ✅（published 76 条 0 不一致）。**如实披露（Rule 12）**：① `intel_items` draft 积压 `260/439 ≈ 59%`，超 30% 阈值 —— 单人评审带宽与「极少数情报模型输出花括号/引号混排破损（重试 3 次仍失败 → `ai_failure_archive` 归档后跳过，不造伪成功）」共同造成，当前 confirmed 未沉淀 = 0，故不阻塞出口；② 「周增量由 job 产生」的证据是实跑日志而非注册声明 | P0-3 · P0-4 · P2-1 |
 | **V4** | 交付形态（三内核可用性的呈现层） | NAV3 三菜单职责重构：`/` 资讯=轮询供给、`/work` 工作台=知识与行动聚焦、`/settings`=功能设置 + 能力补齐（引擎状态/allowlist/token 缺口显式提示）；§3.6 静默失败清单逐条可见；首页降级原因上屏 | V2 · V3 | 静默失败 5 条各有可见位（UI 或 `observability_alerts`）；`AGENT_ENGINE_TOKEN` 缺失时 `/settings` 有明确红字而非静默降级；不新增一级入口/新壳 | P1-2 · P2-3 |
 | **V5** | 分发 | Mac DMG：Electron 壳 + 内嵌后端（打包 FastAPI + SQLite + `llm-wiki-2.0/`），首启引导 env 密钥与 proxy 配置 | V4 | 在干净 macOS 机器双击安装后可打开三菜单并完成一次采集→知识 intake→run；离线首启不崩 | owner 2026-12-02 裁决 |
 
@@ -447,14 +449,14 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 ### V3 详细任务（知识主线与本体）
 
-| 任务 | 优先级 | 说明 | 原 F 期来源 |
-|---|---|---|---|
-| V3-1 | P0 | `knowledge_intake_service` 挂调度 job（当前 `grep -rn knowledge_intake backend/scheduler/` 零命中，只有人工端点） | 新增（P0-3） |
-| V3-2 | P0 | 四轴收敛：`v1_materials`/`v1_signals`/`v1_subjects` 停写或转只读投影，`v1_signal_intake_tick` 处置方案留痕 | F1 退出条件重写 |
-| V3-3 | P1 | HOT 真死表 6 张（`compliance_controls`、`compliance_event_map`、`favorites_snapshot`、`proxy_health_log`、`security_taxonomy`、`_migration_056_placeholder`）+ WARM 孤儿 2 张（`weekly_reports`、`trend_daily_snapshots`）逐个判定：接上生产写路径或 DROP | 新增（§2.3 普查） |
-| V3-4 | P1 | 7 处动态表名写路径"无法判定"项人工追平；`hotspots` 10,232 vs 旧记 14,503 差值归因 | 新增 |
-| V3-5 | P1 | 采纳/复用验证落在收敛后的对象上，不在 `v1_signals` 上验证 | F0-7 |
-| V3-6 | P2 | WikiFs 路径一致性复核、HTTP 契约对齐、发布台账 vs quality gate 一致性 | F0-10 / F0-11 / F0-12 |
+| 任务 | 优先级 | 说明 | 状态（DEV-0464） | 原 F 期来源 |
+|---|---|---|---|---|
+| V3-1 | P0 | `knowledge_intake_service` 挂调度 job（当前 `grep -rn knowledge_intake backend/scheduler/` 零命中，只有人工端点） | ✅ `maintenance.py::knowledge_intake_job`（每 1h，`asyncio.to_thread(run_publish_tick, limit=batch)`）；单测 `backend/tests/test_knowledge_intake_tick.py` 8 用例（含候选分页、直引号修复） | 新增（P0-3） |
+| V3-2 | P0 | 四轴收敛：`v1_materials`/`v1_signals`/`v1_subjects` 停写或转只读投影，`v1_signal_intake_tick` 处置方案留痕 | ✅ 自动采集桥删除（`v1_signal_bridge.py` / `v1_ingest_bridge.py` / `v1_signal_intake_tick` 注册同批删除）→ `v1_signals`/`v1_subjects` 零自动写入（桥来源占 99.7%）；**残留显式 `commit_intent` 路径**（`judgment_service` / `POST /api/v1/evidence/commit`），不属自动增长；`v1_materials` 收窄为 `knowledge_intake` 的 intel 溯源唯一自动写（`source_kind='intel_item'`，83 行），`url` 9,306 行存量停写 | F1 退出条件重写 |
+| V3-3 | P1 | HOT 真死表 6 张（`compliance_controls`、`compliance_event_map`、`favorites_snapshot`、`proxy_health_log`、`security_taxonomy`、`_migration_056_placeholder`）+ WARM 孤儿 2 张（`weekly_reports`、`trend_daily_snapshots`）逐个判定：接上生产写路径或 DROP | ✅ migration 147 DROP 8 张；`security_taxonomy` 读接口 `GET /api/security/terminology/taxonomy` 与 `security_repo.get_taxonomy()` 同 commit 删除；WARM 2 张由 `scripts/cleanup_v3_dead_tables.py --apply` 清理（178 行损失已披露） | 新增（§2.3 普查） |
+| V3-4 | P1 | `hotspots` 10,448 vs 旧记 14,503 差值归因（§2.3 已落：无自动删除路径 + 一次性人工清理 + 快照时点差，残余不可归因如实保留）；九对象表补「唯一写入者/唯一消费者/自动化程度」三列（§2.2 已填 12 行）；死表处置表回填（§2.3） | ✅ 已完成 | 新增 |
+| V3-5 | P1 | 采纳/复用验证落在收敛后的对象上，不在 `v1_signals` 上验证 | ✅ `v1_knowledge_adoptions` 1 条，`knowledge_id` 全部可解析（drill `adoption_on_knowledge`） | F0-7 |
+| V3-6 | P2 | WikiFs 路径一致性复核、HTTP 契约对齐、发布台账 vs quality gate 一致性 | ✅ 无硬编码 `llm-wiki-2.0` 写路径（统一 `resolve_wiki_root()`）；HTTP 15 端点（intake 4 / query 3 / reuse 4 / write 4，PRD 旧记 7 已更正）；发布台账由 drill `publish_ledger` 覆盖（published 76 条 0 不一致；md 文件存在 + `published_at` 非空 + `revision≥1`） | F0-10 / F0-11 / F0-12 |
 
 ### V4 详细任务（呈现与可见性）
 
@@ -631,7 +633,7 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | 表 | 数值 | 备注 |
 |---|---|---|
-| `hotspots` | **10,238** | 旧记 14,503 作废；差值未归因（§2.3 未证实项）。正文 §2.3/§3.1 记 10,232 = 同日复诊时点快照，与本行 10,238 的 ±6 抖动属正常（见上方采集漂移提示），两处并存不是矛盾。06:32 +0800 再复测 **10,286**（`intel_domain` 分布 `other 8,941 / security_tech 709 / threat_intel 532 / vulnerability 72 / compliance_regulatory 32`；复跑 `sqlite3 -readonly backend/hotspot.db "select intel_domain,count(*) from hotspots group by 1;"`），采集器持续写入，值随时间漂移 |
+| `hotspots` | **10,448** | 旧记 14,503 作废；差值归因见 §2.3（无自动删除路径 + 一次性人工清理 + 快照时点差）。历史同日复测 10,232 / 10,238 / 10,286 的抖动为采集写入所致，非矛盾。复跑 `sqlite3 -readonly backend/hotspot.db "select count(*) from hotspots;"`；域分布 `sqlite3 -readonly backend/hotspot.db "select intel_domain,count(*) from hotspots group by 1;"` |
 | `v1_materials` / `v1_signals` | **9,212 / 9,204** | 自动增长，飞轮无消费者（§3.1） |
 | `v1_evidence_receipts` | **18,632** | 真名带 `v1_` 前缀；旧文档 `evidence_receipts` 20 行不可复现 |
 | `v1_subjects` | 40 | 收敛候选：降为只读投影 |

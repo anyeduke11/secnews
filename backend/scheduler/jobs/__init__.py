@@ -37,6 +37,7 @@ from backend.scheduler.jobs.collect import (
     catchup_watchdog_job,
     collect_all_job,
     collect_validations_cleanup_job,
+    post_ingest_semantic_filter_job,  # v0.9.0 V3-2: 语义门补偿判别 (v1 旁路已停写)
     source_alert_eval_job,
     source_health_check_job,
     source_probe_job,
@@ -44,7 +45,6 @@ from backend.scheduler.jobs.collect import (
     source_scheduler_tick_job,
     url_content_check_job,
     url_full_check_job,
-    v1_signal_intake_tick_job,  # v0.8.5 D1 点火: 真实源 → 准入 → v1_signals
 )
 from backend.scheduler.jobs.kl import (
     _KL_SWEEP_EVERY_N_BEATS,
@@ -90,6 +90,7 @@ from backend.scheduler.jobs.maintenance import (
     intel_backlog_sweep_job,
     intel_domain_backfill_job,
     intel_extraction_job,
+    knowledge_intake_job,  # v0.9.0 V3-1: intel → knowledge → wiki (每 1h, K1 主线)
     log_trim_job,
     map_rebuild_daily_job,
     observability_aggregator_job,
@@ -145,9 +146,11 @@ __all__ = [
     "intel_domain_backfill_job",
     "intel_extraction_job",
     "job_done_event",
+    "knowledge_intake_job",  # v0.9.0 V3-1
     "log_trim_job",
     "map_rebuild_daily_job",
     "mitre_sync_job",
+    "post_ingest_semantic_filter_job",  # v0.9.0 V3-2
     "reset_service",
     "scheduled_compile_job",
     "scheduled_migrate_job",
@@ -161,7 +164,6 @@ __all__ = [
     "telemetry_window_job",  # v0.5 §18: 7 天遥测窗口
     "trend_rebuild_job",
     "url_content_check_job",
-    "v1_signal_intake_tick_job",  # v0.8.5 D1 点火
     "weekly_maintenance_job",
     "wiki_items_fts_sync_job",
 ]

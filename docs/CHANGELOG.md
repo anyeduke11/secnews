@@ -1,5 +1,38 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 V3 知识主线调度化 + 本体收敛（2026-12-02，DEV-0464，未发版）
+
+K1 内核：`intel_items → v1_knowledge` 自动沉淀段挂上调度，四轴对象收敛，HOT/WARM 死表清理。`backend/version.py` 仍 0.8.12，新增 migration 147。
+
+### Added
+- **job `knowledge_intake`（每 1h，`maintenance.py::knowledge_intake_job`）**：`run_publish_tick` 取「已确认且尚未沉淀」情报 → `generate_from_intel` → `KnowledgeService.publish` 落 `llm-wiki-2.0/items/knowledge_*.md`。批量由 `HOTSPOT_KNOWLEDGE_INTAKE_BATCH` 覆盖（默认 5）。这是「周增量由 job 产生」的唯一自动推进点。
+- **`list_intake_candidates` 分页扫描**：修复单窗口饿死（见 Fixed）。
+- **`_repair_loose_json`**：模型输出直引号/裸控制字符的启发式修复，作为解析第三级兜底。
+- **migration 147 `drop_dead_tables`** + `scripts/cleanup_v3_dead_tables.py`（WARM 孤儿 2 张，默认 dry-run，`--apply` 才删）。
+
+### Changed
+- `v1_materials` 收窄为 `knowledge_intake` 的 `intel_item` 溯源唯一自动写路径（`url` 9,306 行存量停写）；`v1_signals`(9,305，其中采集桥 9,280) / `v1_subjects`(40) **自动采集桥停写**（最后一条桥写入 `2026-12-02T09:22:40Z`）。**残留**：`commit_intent`（`judgment_service` / `POST /api/v1/evidence/commit`）仍可显式写三表，属判断驱动低频路径，不计入自动增长（F5 B-V3 回改后口径）。
+
+### Removed
+- `backend/services/v1_signal_bridge.py` / `v1_ingest_bridge.py` 及其 `v1_signal_intake_tick` 注册。
+- 死表 8 张（HOT 6：`compliance_controls` / `compliance_event_map` / `favorites_snapshot` / `proxy_health_log` / `security_taxonomy` / `_migration_056_placeholder`；WARM 2：`weekly_reports` / `trend_daily_snapshots`，178 行）。
+- `GET /api/security/terminology/taxonomy` 与 `security_repo.get_taxonomy()`（`security_taxonomy` 已 DROP）。
+
+### Fixed
+- **候选窗口饿死**：原 `list_intake_candidates` 只取最新 `limit*3` 条 confirmed，最新窗口全部已沉淀时返回空列表，更早 confirmed 永不进入知识主线 → 改 `offset` 分页。
+- **`knowledge_intake_job` 日志不可读**：loguru 不支持 `%s` 占位 → 统计数字不再全空。
+
+### Verification（门禁，附复跑命令）
+- `.venv/bin/python3 scripts/drill_v3.py --json` → `ok: true`，5 项判据全 PASS：`conversion_rate_7d` `79/1139 = 6.94%`（≥1%）、`weekly_increment` 79 条（其中 `source_intel_id` 非空 79 条 + job 注册）、`traceability` 79/79、`publish_ledger` published 76 条 0 不一致、`adoption_on_knowledge` 1 条 0 悬空。
+- 实跑日志（非注册声明）：`knowledge_intake: 候选 10 | 生成 9 | 发布 9 | 幂等 0 | 无 kind 跳过 0 | 无效跳过 0 | 失败 1`。
+- 单测：`test_knowledge_intake_tick.py` **8 passed**；架构门 `generate_meta.py --check` exit 0。
+
+### Known gaps（fail loud）
+- `intel_items` draft 积压 **260/439 ≈ 59.2%**（V1 出口线 30%，超 +29.2%）：单人评审带宽 + 下述模型输出破损共同造成；confirmed 未沉淀 = 0，不阻塞 V3 出口。
+- 1 条情报（`c135fa5e…`）模型输出存在**花括号/引号混排的结构性破损**，4 轮 × 3 次重试均失败（`ai_failure_archive` 归档后跳过，不造伪成功）；`_repair_loose_json` 只覆盖直引号/控制字符类，不覆盖花括号不平衡类。
+- 线上运行态：运行中后端仍是旧代码，migration 147 与 `knowledge_intake` job 需 owner 重启后端后生效；本轮 79 条为**离线实跑**产出。
+- F5 独立复核首轮（`reviews/B-V3.md`）判「四轴停写」不成立（残留 `commit_intent` 写路径）→ 已精确化文档表述并保留残留事实；「周增量由 job 产生」判无法判定（注册与链路可证、来源不可证），不宣称已证。
+
 ## [Unreleased] — v0.9.0 V2 执行体接通（2026-12-02，DEV-0463，未发版）
 
 K2 内核：按 `docs/v0.9.0/V0.9.0_PI_SCOPE.md` §1 B1~B4 放开引擎写/执行能力，并打通「已审批 run → 自动执行 → 回执」闭环。`backend/version.py` 仍 0.8.12，新增 migration 146。

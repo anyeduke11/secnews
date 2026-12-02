@@ -49,19 +49,6 @@
   },
   "tables": [
     {
-      "table": "_migration_056_placeholder",
-      "temp": "HOT",
-      "layer": "db",
-      "ts_column": "",
-      "ts_format": "iso",
-      "retention_days": null,
-      "action": "keep",
-      "source": "telemetry",
-      "recovery": "unrecoverable",
-      "scheduled_in": "none",
-      "notes": ""
-    },
-    {
       "table": "admission_label",
       "temp": "HOT",
       "layer": "db",
@@ -374,32 +361,6 @@
       "notes": ""
     },
     {
-      "table": "compliance_controls",
-      "temp": "HOT",
-      "layer": "db",
-      "ts_column": "",
-      "ts_format": "iso",
-      "retention_days": null,
-      "action": "keep",
-      "source": "index",
-      "recovery": "refetch",
-      "scheduled_in": "none",
-      "notes": ""
-    },
-    {
-      "table": "compliance_event_map",
-      "temp": "HOT",
-      "layer": "db",
-      "ts_column": "",
-      "ts_format": "iso",
-      "retention_days": null,
-      "action": "keep",
-      "source": "index",
-      "recovery": "refetch",
-      "scheduled_in": "none",
-      "notes": ""
-    },
-    {
       "table": "content_calendar",
       "temp": "WARM",
       "layer": "db",
@@ -578,19 +539,6 @@
       "action": "keep",
       "source": "state",
       "recovery": "unrecoverable",
-      "scheduled_in": "none",
-      "notes": ""
-    },
-    {
-      "table": "favorites_snapshot",
-      "temp": "HOT",
-      "layer": "db",
-      "ts_column": "",
-      "ts_format": "iso",
-      "retention_days": null,
-      "action": "keep",
-      "source": "index",
-      "recovery": "recompute",
       "scheduled_in": "none",
       "notes": ""
     },
@@ -1245,19 +1193,6 @@
       "notes": ""
     },
     {
-      "table": "proxy_health_log",
-      "temp": "WARM",
-      "layer": "db",
-      "ts_column": "created_at",
-      "ts_format": "iso",
-      "retention_days": 90,
-      "action": "truncate",
-      "source": "telemetry",
-      "recovery": "unrecoverable",
-      "scheduled_in": "weekly_maintenance",
-      "notes": ""
-    },
-    {
       "table": "quality_check_logs",
       "temp": "WARM",
       "layer": "db",
@@ -1390,19 +1325,6 @@
     },
     {
       "table": "security_synonyms",
-      "temp": "HOT",
-      "layer": "db",
-      "ts_column": "",
-      "ts_format": "iso",
-      "retention_days": null,
-      "action": "keep",
-      "source": "index",
-      "recovery": "recompute",
-      "scheduled_in": "none",
-      "notes": ""
-    },
-    {
-      "table": "security_taxonomy",
       "temp": "HOT",
       "layer": "db",
       "ts_column": "",
@@ -1555,19 +1477,6 @@
       "source": "telemetry",
       "recovery": "unrecoverable",
       "scheduled_in": "none",
-      "notes": ""
-    },
-    {
-      "table": "trend_daily_snapshots",
-      "temp": "WARM",
-      "layer": "db",
-      "ts_column": "created_at",
-      "ts_format": "iso",
-      "retention_days": 90,
-      "action": "truncate",
-      "source": "index",
-      "recovery": "recompute",
-      "scheduled_in": "weekly_maintenance",
       "notes": ""
     },
     {
@@ -1945,19 +1854,6 @@
       "source": "event",
       "recovery": "evidence",
       "scheduled_in": "none",
-      "notes": ""
-    },
-    {
-      "table": "weekly_reports",
-      "temp": "WARM",
-      "layer": "db",
-      "ts_column": "created_at",
-      "ts_format": "iso",
-      "retention_days": 90,
-      "action": "truncate",
-      "source": "index",
-      "recovery": "recompute",
-      "scheduled_in": "weekly_maintenance",
       "notes": ""
     },
     {

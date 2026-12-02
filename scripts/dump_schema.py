@@ -49,8 +49,8 @@ AGENTS.md 明确)。本脚本提供一个**只读**的 schema 转储工具, 让 
 兼容性
 ----
 - hotspot v0.5.x: 80 sqlite_master 对象 (72 业务表 + 6 FTS5 虚表 + 4 支撑表 +
-  1 sqlite_sequence + 2 sqlite_stat + 1 _migration placeholder + 145 索引 +
-  3 trigger + 1 view)
+  1 sqlite_sequence + 2 sqlite_stat + 145 索引 + 3 trigger + 1 view)
+  (v0.9.0 V3-3 起 _migration_056_placeholder 已被 migration 147 DROP)
 - dsh 端 node:sqlite 支持 PRAGMA table_info / foreign_key_list / index_list,
   与 Python sqlite3 接口对齐
 """
@@ -71,7 +71,6 @@ DEFAULT_OUT = REPO_ROOT / "data" / "schema"
 
 # SQLite 内部表 (非业务表, dsh 端不消费)
 SQLITE_INTERNAL_PREFIXES = ("sqlite_",)
-PLACEHOLDER_NAMES = {"_migration_056_placeholder"}
 
 # FTS5 虚表支撑表后缀 (FTS5 模块自动生成)
 FTS5_SHADOW_SUFFIXES = (
@@ -104,11 +103,9 @@ def _is_fts5_shadow(name: str) -> bool:
 
 
 def _classify_table(name: str) -> str:
-    """表分类: 'internal' / 'fts5_shadow' / 'placeholder' / 'business'。"""
+    """表分类: 'internal' / 'fts5_shadow' / 'business'。"""
     if _is_internal(name):
         return "internal"
-    if name in PLACEHOLDER_NAMES:
-        return "placeholder"
     if _is_fts5_shadow(name):
         return "fts5_shadow"
     return "business"
@@ -271,7 +268,6 @@ def dump(db_path: Path) -> dict[str, Any]:
             "business_tables": sum(1 for c in classified.values() if c == "business"),
             "fts5_shadow_tables": sum(1 for c in classified.values() if c == "fts5_shadow"),
             "internal_tables": sum(1 for c in classified.values() if c == "internal"),
-            "placeholders": sum(1 for c in classified.values() if c == "placeholder"),
             "fts5_groups": len(fts_groups),
             "indexes": len(by_type.get("index", [])),
             "views": len(by_type.get("view", [])),

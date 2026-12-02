@@ -5,7 +5,6 @@ Tables:
   - security_edges
   - security_terms
   - security_synonyms
-  - security_taxonomy
 """
 from __future__ import annotations
 
@@ -323,24 +322,6 @@ class SecurityRepository:
             (term_id,),
         ).fetchall()
         return [str(r["synonym"]) for r in rows]
-
-    def get_taxonomy(self, term_type: str | None = None) -> list[dict]:
-        conn = get_connection()
-        params: list = []
-        type_filter = ""
-        if term_type:
-            type_filter = "AND st.term_type = ?"
-            params.append(term_type)
-        sql = f"""
-            SELECT st.*, parent.term_type AS parent_type
-            FROM security_taxonomy t
-            JOIN security_terms st ON st.id = t.term_id
-            LEFT JOIN security_terms parent ON parent.id = t.parent_id
-            WHERE 1=1 {type_filter}
-            ORDER BY t.parent_id IS NULL DESC, t.sort_order ASC, st.canonical ASC
-        """
-        rows = conn.execute(sql, params).fetchall()
-        return [dict(r) for r in rows]
 
 
 __all__ = [

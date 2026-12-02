@@ -1531,10 +1531,6 @@ def scrub_legacy_bid_rows(conn: sqlite3.Connection, warm_db_path: str | None = N
             "DELETE FROM favorites WHERE hotspot_id IN "
             "(SELECT id FROM hotspots WHERE category = 'bid')"
         )
-        conn.execute(
-            "DELETE FROM favorites_snapshot WHERE hotspot_id IN "
-            "(SELECT id FROM hotspots WHERE category = 'bid')"
-        )
         cur = conn.execute("DELETE FROM hotspots WHERE category = 'bid'")
         result["hotspots_deleted"] = cur.rowcount
     conn.commit()

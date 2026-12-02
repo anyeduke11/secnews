@@ -174,6 +174,47 @@ async def intel_extraction_job() -> None:
         _logger.error(f"intel_extraction crashed: {e}")
 
 
+# ── knowledge_intake (v0.9.0 V3-1, 每 1h) ──────────────────────────────────
+_KNOWLEDGE_INTAKE_BATCH_DEFAULT = 5   # 每轮最多处理条数 (真实 AI 调用, env 可覆盖)
+
+
+def _knowledge_intake_batch() -> int:
+    """每轮处理条数 (``HOTSPOT_KNOWLEDGE_INTAKE_BATCH`` 覆盖, 脏值回落默认)。"""
+    raw = os.environ.get("HOTSPOT_KNOWLEDGE_INTAKE_BATCH")
+    try:
+        return max(1, int(raw)) if raw is not None else _KNOWLEDGE_INTAKE_BATCH_DEFAULT
+    except (TypeError, ValueError):
+        return _KNOWLEDGE_INTAKE_BATCH_DEFAULT
+
+
+async def knowledge_intake_job() -> None:
+    """已确认情报 → 知识 draft → publish 落 wiki (每 1h) — K1 主线自动段。
+
+    修复前 intel → knowledge 只有人工端点, 周增量恒 0 (PRD §4 V3 退出判据)。
+    本 job 是「知识转化率」「周增量由 job 产生」的唯一自动推进点:
+    core 无条件注册 (同 intel_extraction 先例), 不依赖 agent_engine gate —
+    引擎不可用时服务层经 ai_hub 直调, 结果同源。
+    """
+    try:
+        from backend.services import knowledge_intake_service
+
+        batch = _knowledge_intake_batch()
+        stats = await asyncio.to_thread(
+            knowledge_intake_service.run_publish_tick, limit=batch
+        )
+        if stats["candidates"] or stats["failed"]:
+            _logger.info(
+                "knowledge_intake: 候选 {} | 生成 {} | 发布 {} | 幂等 {} | "
+                "无 kind 跳过 {} | 无效跳过 {} | 失败 {}{}",
+                stats["candidates"], stats["generated"], stats["published"],
+                stats["idempotent"], stats["skipped_no_kind"],
+                stats["skipped_invalid"], stats["failed"],
+                f" | errors={stats['errors'][:5]}" if stats["errors"] else "",
+            )
+    except Exception as e:
+        _logger.error(f"knowledge_intake crashed: {e}")
+
+
 # ── intel_backlog_sweep (v0.9.0 V1-4, 每 6h) ───────────────────────────────
 _INTEL_BACKLOG_AGE_DAYS_DEFAULT = 7   # draft 过期降级阈值 (天)
 _INTEL_BACKLOG_PAGE_LIMIT = 200       # list_items 单页硬上限

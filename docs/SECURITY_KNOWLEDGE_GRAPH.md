@@ -127,7 +127,7 @@
 │  │                      │    security_edges/       │         │   │
 │  │                      │    security_terms/       │         │   │
 │  │                      │    security_synonyms/    │         │   │
-│  │                      │    security_taxonomy)    │         │   │
+│  │                      │    security_synonyms)    │         │   │
 │  │                      └──────────────────────────┘         │   │
 │  └────────────────────────┬─────────────────────────────────┘   │
 │                           │                                       │
@@ -136,7 +136,7 @@
 │  │  hotspots / trend_points / favorites / todos             │   │
 │  │  knowledge_items / knowledge_concepts / knowledge_tasks   │   │
 │  │  security_entities / security_edges                       │   │
-│  │  security_terms / security_synonyms / security_taxonomy   │   │
+│  │  security_terms / security_synonyms                       │   │
 │  └──────────────────────────────────────────────────────────┘   │
 │                                                                  │
 │  ┌──────────────────────────────────────────────────────────┐   │
@@ -253,7 +253,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_term_synonym
     ON security_synonyms(term_id, synonym, locale);
 ```
 
-#### `security_taxonomy`
+#### `security_taxonomy` — ⚠️ 已 DROP（v0.9.0 V3-3, migration 147）
+
+> 该表零写入、唯一读侧 `GET /api/security/terminology/taxonomy` 与 `security_repo.get_taxonomy()` 已同 commit 删除；前端零调用。以下 DDL 仅作历史记录保留。
 
 ```sql
 CREATE TABLE IF NOT EXISTS security_taxonomy (
@@ -713,7 +715,7 @@ security_enrichment_job
 | `security_edges` | 5,000~20,000 | 按 source/target 查询 | source_id, target_id |
 | `security_terms` | 500~2,000 | 精确匹配 + 模糊搜索 | canonical |
 | `security_synonyms` | 1,000~5,000 | 精确匹配 | term_id + synonym |
-| `security_taxonomy` | 500~1,000 | 按 parent 查询 | parent_id, term_id |
+| `security_taxonomy` | ~~500~1,000~~ **已 DROP（migration 147, v0.9.0 V3-3）** | — | — |
 
 **查询性能**：
 - `build_security_graph(view="attack")`：预计 < 100ms（1k nodes + 5k edges）

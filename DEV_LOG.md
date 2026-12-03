@@ -32,6 +32,19 @@
   9. **A 判成立项（不改）**: DOM 顺序与 8 项标签逐字一致、总览置首不属顺序错误、9 项不违反「一级导航恒为 4」（设置页内部导航非一级菜单）、`.toggle-row/.switch` 由既有 `st-switch` 原子等价覆盖、文案全对。
 - **四门证据（2026-12-03，F5 修复后复跑）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 120 passed (120) / Tests 826 passed (826)**；`npx vite build --logLevel error` exit 0；`generate_meta.py --check` → OK（56/19/93/147/73）。
 - **B 视角面板盘点**: `git show HEAD:SettingsPage.tsx` 的 **21 个面板逐一到 9 区段，丢失 0**；深链 4 条运行时重定向全部可解析（`/quality/rejection → ?cat=ops` 能看到拒收日志）；变异 M1（顺序）/M2（LEGACY map）/M3（切换）全红，M4 即上述第 5 项已补。
+- **后续补修（2026-12-03, owner 指令「先修复 ROUTE_REGISTRY 漂移」）**: 对 `frontend/src/routes/ROUTE_REGISTRY.md` 做全量对账（非只 settings 一行），共修正 **11 处**：
+  1. `/quality/rejection` 落点文案「迁设置运维区」→「落通知与输出区（`?cat=ops` 经 LEGACY_CAT_MAP）」；
+  2. 工作台节标题「B4 新增, NAV3 唯一一级入口」→「v0.8.11 R4 新增; V9-B4 重构为双 tab; NAV4 四菜单之一」；
+  3. `/work` 描述从旧「能力区块卡 + advice 摘要」→ V9-B4 双 tab（今日简报/本周行动 + 运行分析端点）；
+  4. `/knowledge` 描述 → V9-B5 四视图主页 + index 不再重定向 import（子路由 9 项仍走 KnowledgeLayout）；
+  5. 行动节标题「B4 拆三子路由」→「v0.8.12 B4」以区分 V9-B4；
+  6. `/workbench` `/intel` 文案「NAV3 新落地页」→「V9 工作台」；
+  7. `/secnews/image → ?cat=models` 文案补「AI 分析引擎（models→ai 兼容）」；
+  8. `/secnews/settings → ?cat=collection` 文案补「情报源管理（collection→sources 兼容）」；
+  9. 第二节 API 域表 agent-engine 消费点「设置 → 通用 → 运行态卡」→「设置 → 知识管理 → 运行态卡」（V9-B6 八项 IA 归位）；
+  10. 第四节 NAV4 历史条括注补「2026-12-02 V9-B2 再反转为 NAV4」；
+  11. 旧路径重定向汇总补 `*`（未匹配）→ `/` 兜底行。
+  - **机械化对账证据**: 自写缩进层级解析器（`/tmp/route_audit.py`，不落仓）从 `routes/index.tsx` 提取 52 条路由（含嵌套拼接/自闭合/通配归一），与 md 表格首列路径做双向差集 = **0 / 0**。校准确认 `/deep/:type/:id` 的组件名 `DeepReadPage` 正确（lazy 键 `DeepReadView` 指向 `components/DeepReadPage`，非漂移）。
 - **挂账**: ① demo 的「个人画像」表单字段（姓名/角色/关注领域）无对应后端画像 CRUD 完整端点，复用既有 PracticeDomainsCard/OrgProfileCard 承载（未新造表单）；② 浏览器像素取证仍受 browser guest 不可用阻塞；③ `e2e/knowledge-flow.spec.ts` 的 6 模式 MODES 遗留（B5 登记）未清。
 - **关联文件**: `components/settings/SettingsPage.tsx` / `.test.tsx` · `settings/sections.tsx` / `.test.ts` · `settings/SettingsDashboard.types.ts` · `settings/SettingsDashboard.tsx` / `.test.tsx` · `settings/settings-shell.css`（V9-B6 段）· `settings/ModelPoolPanel.tsx` / `PracticeDomainsCard.tsx`（防御）· `shell/shell-tokens.test.ts`（检查域 + 作用域门例外）
 ## [DEV-0473] V9-B5 前端重构：/knowledge 主页迁 V9 四视图（图谱/体系/Wiki/卡片）

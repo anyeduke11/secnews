@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 339 条（主文件 13 条 + 归档 326 条）；最后更新 2026-12-03 12:44。
+> 共 340 条（主文件 13 条 + 归档 327 条）；最后更新 2026-12-03 13:25。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 13 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 346 个 = 解析条目 339 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 347 个 = 解析条目 340 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0474] | 2026-12-03 - | V9-B6 前端重构：/settings 迁 V9 八项 IA（pagehead + 210px 平 | `components/settings/SettingsPage.tsx` / `.test.tsx` · `sett | - |
 | [DEV-0473] | 2026-12-03 - | V9-B5 前端重构：/knowledge 主页迁 V9 四视图（图谱/体系/Wiki/卡片） | `components/KnowledgePage.tsx` · `knowledge/home/KnowledgeHo | - |
 | [DEV-0472] | 2026-12-03 - | V9-B4 前端重构：/work 工作台迁 V9 双 tab（今日简报 / 本周行动） | `frontend/src/components/sentinel/WorkbenchPage.tsx` · `Work | - |
 | [DEV-0471] | 2026-12-03 - | V9-B3 前端重构：资讯雷达页（采集轮询 + 雷达带四块）+ B2 悬空 token 回归修复 | `frontend/src/components/sentinel/feed/FeedRadar.tsx`（新）· `F | - |

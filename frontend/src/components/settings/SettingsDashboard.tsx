@@ -209,7 +209,7 @@ export function SettingsDashboard({ onJump }: Props) {
             <button
               type="button"
               className="st-btn ghost"
-              onClick={() => onJump('collection')}
+              onClick={() => onJump('sources')}
             >
               → 查看采集区段
             </button>

@@ -1,5 +1,32 @@
 # Changelog
 
+## [Unreleased] — 前端重构 V9-B6：设置页八项 IA（pagehead + 210px 平铺导航）（2026-12-03，DEV-0474，未发版）
+
+`/settings` 按 demo `#page-settings` 落地：pagehead + `.settings-grid`（210px 导航 + 内容区）；导航 = demo 8 项 + 既有「总览」体检首屏（9 项）。`backend/version.py` 仍 0.8.12。
+
+### Changed
+- **IA 重排为 demo 8 项**（内容全部复用既有真实面板，零新造、无空壳）：个人画像 / 知识管理 / 情报源管理 / AI 分析引擎 / 轮询策略 / 通知与输出 / 定时任务 / 数据与隐私。原 4 组 / 6 cat 导航层退役（平铺，同 demo）。
+- **旧深链兼容**：`?cat=general|collection|network|models|ops` 经 `LEGACY_CAT_MAP` 映射（`/quality/rejection → ?cat=ops → 通知与输出` 落点正确）；`/sentinel/settings` 等旧链接不改。
+- `?cat=` 改由 `useLocation()` 读取（原 `window.location` 绕过路由，路由内切换失效）。
+
+### Fixed
+- **面板字段缺失即白屏**：`ModelPoolPanel` 三处（`platforms.map` / `agent_channels.length` / `models[0]`）与 `PracticeDomainsCard`（`recommended.filter`）对 undefined 不设防 → 全部加防御（后端字段漂移时降级而非整页崩溃）。
+- 令牌守卫检查域加入 `settings-shell.css`；第 3 条作用域门排除该文件（自洽平行 token 体系，11 个字号/间距/圆角档已在 `tokens.css` 头注释登记），全局定义检查仍覆盖。
+
+### Fixed
+- **`sn-set-content-mixed` 死类名（F5 高优）**：重命名时漏带规则，`layout:'mixed'` 的 4 区段多卡并排失效 → 补 `repeat(auto-fit,minmax(400px,1fr))` 规则。
+- **导航生效值与断点（F5 复算）**：demo 后置 refinement 的 font-size **13px**（非 12）+ `align-items:center`；`.settings-grid` 收 1 列与侧栏转移动方案 = **@850**（原写 @1150）；@600 补 pagehead 块级 + head-actions 下移换行。
+- **`ROUTE_REGISTRY.md` 漂移（F5 阻断）**：「6 配置分区」→ V9 八项 IA + 旧 cat 兼容说明。
+- **「8 区段无空壳」未机械化（F5 阻断，M4 变异不红）**：新增逐区段面板锚点用例，删任一面板必红。
+- **面板字段缺失白屏（第 5 处）**：`OpsRunsPanel` 的 `data.runs` 缺失时 `DataTable` 崩 → `?? []`（前 4 处 = ModelPoolPanel ×3 + PracticeDomainsCard ×1）。
+- **`.settings-section` 不复刻**（登记偏离）：沿用既有 `.st-section/.st-card` 设计系统（18 张面板共用），不逐卡改写。
+
+### Verification（门禁）
+- `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 120 passed / Tests 826 passed**（0 失败 0 跳过）；`npx vite build --logLevel error` exit 0；`generate_meta.py --check` OK（56/19/93/147/73）。
+- `sections.test` 3 用例（8 项顺序/标签逐项锁 + 旧 cat 映射目标存在性）；`SettingsPage.test` 7 用例（pagehead 文案 / 9 项顺序 / 切换内容 / 旧深链 2 例 / 未知回落 / **8 区段渲染真实面板**）；Dashboard 快捷卡断言迁新 key。
+- **F5 双视角复核**：见 `reviews/V9-B6-A.md` / `reviews/V9-B6-B.md`。
+- **挂账**：demo 个人画像的表单字段无完整 CRUD 端点，复用既有画像/练习域卡承载；浏览器像素取证仍受 browser guest 不可用阻塞。
+
 ## [Unreleased] — 前端重构 V9-B5：知识库主页四视图（图谱 / 体系 / Wiki / 卡片）（2026-12-03，DEV-0473，未发版）
 
 `/knowledge` 按 demo `#page-knowledge` 落地：pagehead + 统计 6 格 + 对象总览 + 四视图 tab；全部真实 FastAPI 接线。`backend/version.py` 仍 0.8.12。

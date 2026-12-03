@@ -106,11 +106,11 @@ describe('SettingsDashboard — V2 哨兵化总览', () => {
       expect(screen.getByText('快速跳转')).toBeInTheDocument();
     });
 
-    expect(screen.getByTestId('dash-tile-general')).toBeInTheDocument();
-    expect(screen.getByTestId('dash-tile-models')).toBeInTheDocument();
-    expect(screen.getByTestId('dash-tile-collection')).toBeInTheDocument();
-    expect(screen.getByTestId('dash-tile-network')).toBeInTheDocument();
-    expect(screen.getByTestId('dash-tile-ops')).toBeInTheDocument();
+    expect(screen.getByTestId('dash-tile-profile')).toBeInTheDocument();
+    expect(screen.getByTestId('dash-tile-ai')).toBeInTheDocument();
+    expect(screen.getByTestId('dash-tile-sources')).toBeInTheDocument();
+    expect(screen.getByTestId('dash-tile-notify')).toBeInTheDocument();
+    expect(screen.getByTestId('dash-tile-tasks')).toBeInTheDocument();
   });
 
   it('版本与运行状态卡 (吸收自 About, 口径 GET /api/health)', async () => {

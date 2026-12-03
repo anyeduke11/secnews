@@ -62,8 +62,8 @@
 
 | 路径 | 组件 | 说明 |
 |---|---|---|
-| `/settings` | SettingsPage | **6 配置分区**（overview/general/models/collection/network/ops） |
-| `/sentinel/settings` | → `/settings?cat=general` | 兼容重定向 |
+| `/settings` | SettingsPage | **V9 八项 IA + 总览**（overview/profile/knowledge/sources/ai/polling/notify/tasks/data；旧 `?cat=general|collection|network|models|ops` 经 LEGACY_CAT_MAP 兼容，见 settings/sections.tsx） |
+| `/sentinel/settings` | → `/settings?cat=general` | 兼容重定向（→ 个人画像） |
 | `/secnews/observability` | ObservabilityTab | P1 拆挂 PageLayout（SecNewsShell 退役） |
 | `/maint` | MaintPage | P3 维护诊断（复用 `/api/maintenance/*`） |
 

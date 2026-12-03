@@ -48,10 +48,12 @@ export interface SourcesHealth {
   dead?: number;
 }
 
+// V9-B6 (DEV-0474): 快捷跳转随 demo 8 项 IA 重排 (旧 general/models/collection/network/ops
+// 已退役, 深链兼容见 sections.tsx LEGACY_CAT_MAP)
 export const QUICK_JUMPS: Array<{ cat: SectionKey; label: string; key: string; note: string }> = [
-  { cat: 'general', label: '通用', key: 'general', note: '主题/模式/能力开关' },
-  { cat: 'models', label: '模型配置', key: 'models', note: 'Provider/密钥/场景模型' },
-  { cat: 'collection', label: '采集与管线', key: 'collection', note: '信源/质量/KL 队列/门禁' },
-  { cat: 'network', label: '网络', key: 'network', note: '代理/MCP' },
-  { cat: 'ops', label: '运维', key: 'ops', note: '维护/导出' },
+  { cat: 'profile', label: '个人画像', key: 'profile', note: '主题/模式/兴趣画像' },
+  { cat: 'ai', label: 'AI 分析引擎', key: 'ai', note: 'Provider/密钥/场景模型' },
+  { cat: 'sources', label: '情报源管理', key: 'sources', note: '信源/质量/门禁/代理' },
+  { cat: 'notify', label: '通知与输出', key: 'notify', note: '导出动作/拒收日志' },
+  { cat: 'tasks', label: '定时任务', key: 'tasks', note: 'Job 运行态/失败重跑' },
 ];

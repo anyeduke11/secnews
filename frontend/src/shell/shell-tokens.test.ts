@@ -73,7 +73,9 @@ describe('壳层/资讯域 CSS 不得引用未定义的自定义属性 (DEV-0471
     f => /\/shell\/[^/]+\.css$/.test(f)
       || /\/components\/sentinel\/[^/]+\.css$/.test(f)
       // V9-B5 (DEV-0473): 知识主页样式独立成文件, 纳入同一令牌守卫
-      || /\/components\/knowledge\/home\/[^/]+\.css$/.test(f),
+      || /\/components\/knowledge\/home\/[^/]+\.css$/.test(f)
+      // V9-B6 (DEV-0474): 设置页 V9 段落在 settings-shell.css 内
+      || /\/components\/settings\/settings-shell\.css$/.test(f),
   );
 
   it('检查域非空 (路径规则失效时不得静默通过)', () => {
@@ -92,11 +94,14 @@ describe('壳层/资讯域 CSS 不得引用未定义的自定义属性 (DEV-0471
   /* 作用域门 (F5 复核 B2 项): 上一条只判"全局有没有定义", 判不出跨作用域借用 ——
      `--sn-bg-panel` / `--sn-sans` 只定义在 `.settings-shell` 块内, 在 `.sentinel` 下依旧
      guaranteed-invalid (background 退化初值、font-family 退化浏览器默认衬线), 全局扫描却是"有定义"。
-     架构契约 (shell.css 文件头) = .sentinel 的 --sn-* 只能由 shell 层转发, 故按来源文件收口。 */
+     架构契约 (shell.css 文件头) = .sentinel 的 --sn-* 只能由 shell 层转发, 故按来源文件收口。
+     例外: settings-shell.css 是自洽的平行 token 体系 (`.settings-shell` 作用域内自定义
+     字号/间距/圆角档, tokens.css 头注释已登记), 不参与本门 (仍受上一条全局定义检查)。 */
   it('.sentinel 作用域的 --sn-* 必须由 shell 层转发定义 (不得借 .settings-shell 的名字)', () => {
     const shellDefined = definedNames(checked.filter(f => /\/shell\/[^/]+\.css$/.test(f)));
+    const sentinelScoped = checked.filter(f => !/\/settings\/settings-shell\.css$/.test(f));
     const leaked: string[] = [];
-    for (const [name, where] of bareRefs(checked)) {
+    for (const [name, where] of bareRefs(sentinelScoped)) {
       if (!name.startsWith('--sn-')) continue;
       if (shellDefined.has(name)) continue;
       leaked.push(`${name} <- ${where.join(', ')}`);

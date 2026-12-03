@@ -106,7 +106,8 @@ export function PracticeDomainsCard() {
 
   const hasBehavior = Object.values(weights).some((w) => w.events_30d > 0);
   // 推荐域与已勾选去重 (已采纳的自动退出推荐区)
-  const pendingRecs = recs ? recs.recommended.filter((d) => !domains.includes(d)) : [];
+  // 防御: 后端字段缺失时 recommended 可能 undefined (V9-B6 / DEV-0474 测试暴露)
+  const pendingRecs = recs ? (recs.recommended ?? []).filter((d) => !domains.includes(d)) : [];
 
   return (
     <section className="st-section" aria-label={t('settings.practice_domains.section_aria')} data-testid="practice-domains-card">

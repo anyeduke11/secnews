@@ -1,35 +1,48 @@
 /**
- * sections — 设置导航分组结构 (B6-b 按业务流重排: 数据接入 / AI 与偏好 / 系统与运维)
- * 断言意图: 导航分组是产品信息架构契约 — 分组固定、每段必须归属某组且不落单,
- *          且每段归属反映"业务流位置"而非技术层次。
+ * sections — 设置导航信息架构契约 (V9-B6 / DEV-0474)
+ * 断言意图: 导航项是产品 IA 契约 —
+ *  - demo 8 项必须一项不缺 (个人画像/知识管理/情报源管理/AI 分析引擎/
+ *    轮询策略/通知与输出/定时任务/数据与隐私), 顺序与 demo 一致;
+ *  - 总览体检首屏保留在首位 (既有功能, 登记偏离);
+ *  - 旧 ?cat= 深链必须仍可解析 (general/collection/network/models/ops),
+ *    否则外部旧链接与 /quality/rejection → ?cat=ops 会落到空页。
  */
 import { describe, it, expect } from 'vitest';
-import { SECTIONS, SECTION_GROUP_LABELS } from './sections';
+import { LEGACY_CAT_MAP, resolveSection, SECTIONS } from './sections';
 
-describe('settings sections — B6-b 业务流三组导航', () => {
-  it('分组标题固定为三组 (+ 总览不设标题)', () => {
-    const labels = SECTION_GROUP_LABELS.filter(g => g.label).map(g => g.label);
-    expect(labels).toEqual(['数据接入', 'AI 与偏好', '系统与运维']);
+describe('settings sections — V9 八项 IA', () => {
+  it('demo 8 项一项不缺且顺序一致 (总览置首)', () => {
+    expect(SECTIONS.map(s => s.key)).toEqual([
+      'overview',
+      'profile', 'knowledge', 'sources', 'ai', 'polling', 'notify', 'tasks', 'data',
+    ]);
+    const labels = SECTIONS.filter(s => s.key !== 'overview').map(s => s.label);
+    expect(labels).toEqual([
+      '个人画像', '知识管理', '情报源管理', 'AI 分析引擎',
+      '轮询策略', '通知与输出', '定时任务', '数据与隐私',
+    ]);
   });
 
-  it('每个配置段都归属三组之一, 不出现孤立段', () => {
-    const groups = new Set(SECTION_GROUP_LABELS.map(g => g.group));
+  it('每项都有图标与描述 (导航不出现空行)', () => {
     for (const s of SECTIONS) {
-      expect(s.group).toBeTruthy();
-      expect(groups.has(s.group)).toBe(true);
-      // 除总览外, 任何段都不应挂在无标题组下 (否则导航里看不到入口)
-      if (s.key !== 'overview') expect(s.group).not.toBe('overview');
+      expect(s.icon).toBeTruthy();
+      expect((s.desc ?? '').length).toBeGreaterThan(0);
     }
   });
 
-  it('关键能力落在业务流预期组: 采集/代理 → 数据接入, 模型/通用 → AI 与偏好, 运维 → 系统与运维', () => {
-    const groupOf = (key: string) => SECTIONS.find(s => s.key === key)?.group;
-    expect(groupOf('collection')).toBe('ingest');
-    expect(groupOf('network')).toBe('ingest');
-    expect(groupOf('models')).toBe('intelligence');
-    expect(groupOf('general')).toBe('intelligence');
-    expect(groupOf('ops')).toBe('system');
-    // 2026-11-19 四域删除: connectivity (同步/凭据) 已不存在
-    expect(groupOf('connectivity')).toBeUndefined();
+  it('旧 cat 深链全部可解析, 未知回落 overview', () => {
+    expect(resolveSection('general')).toBe('profile');
+    expect(resolveSection('collection')).toBe('sources');
+    expect(resolveSection('network')).toBe('sources');
+    expect(resolveSection('models')).toBe('ai');
+    // /quality/rejection → /settings?cat=ops 指向拒收日志, 拒收日志在通知与输出
+    expect(resolveSection('ops')).toBe('notify');
+    expect(resolveSection('nope')).toBe('overview');
+    expect(resolveSection(null)).toBe('overview');
+    // 新 key 直通
+    expect(resolveSection('data')).toBe('data');
+    // 兼容表不得指向不存在的新项
+    const keys = new Set(SECTIONS.map(s => s.key));
+    for (const target of Object.values(LEGACY_CAT_MAP)) expect(keys.has(target)).toBe(true);
   });
 });

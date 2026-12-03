@@ -1,61 +1,49 @@
 /**
- * settings/sections — 设置页面区段定义 (2026-09-22 IA 重构: 17 cat → 7 cat / 5 组;
- *   2026-11-19 四域删除: 去 connectivity → 6 cat / 4 组)
+ * settings/sections — 设置页面区段定义
  *
- * 第一性原理: 设置页 = 用户对系统可持久化偏好的低频写入口。
- * 只读监控/数据浏览/一次性动作已按裁决迁出或删除 (见设计稿 docs/superpowers/specs/2026-09-22-settings-refactor-design.md §2)。
+ * V9-B6 (2026-12-03, DEV-0474): 导航按 demo `#page-settings` 的 8 项平铺
+ * (个人画像 / 知识管理 / 情报源管理 / AI 分析引擎 / 轮询策略 / 通知与输出 /
+ *  定时任务 / 数据与隐私) + 既有「总览」体检首屏置首 (demo 无此项, 不删以免
+ *  SettingsDashboard 功能丢失, 登记偏离)。
  *
- * B6-b (2026-11-18): 侧边栏按业务流重排 — 数据进来 → AI 加工 → 系统维护。
- *   cat 键不变 (深链 ?cat= 兼容), 只改分组归属与声明顺序。
+ * 平铺而非分组: demo settings-nav 是 8 项平铺无组标签; 原 4 组 6 cat
+ * 的分组层随之退役 (group / SECTION_GROUP_LABELS 无消费者后删除)。
  *
- * overview   — 总览: 体检 + 版本/运行状态 + 跳转 (原 dashboard+about)
- * collection — 采集与管线: 信源/质量规则/调度/KL 队列/资讯门禁
- * network    — 网络: 代理 / MCP (数据进不来时第一处置点, 归数据接入)
- * models     — 模型配置: LLM Provider/密钥/模型池/三场景 (新, 收旧图片模型+采集模型档位)
- * general    — 通用: 主题/模式/刷新/兴趣画像/能力开关 (原 general + sentinel tab2)
- * ops        — 运维: 维护/导出动作
+ * 旧 cat 深链兼容: ?cat=general|collection|network|models|ops 经 LEGACY_CAT_MAP
+ * 映射到新项 (routes/settings 旧链接、/quality/rejection → ?cat=ops 等不改)。
  *
- * 旧 cat 映射: dashboard→overview · 旧图片模型/采集(模型部分)→models · 采集(队列)→collection
- *             sync/integration/secrets→已删除 (2026-11-19 四域删除) · maintenance/export→ops · about→overview
- *             sentinel→general(能力开关) · feedback/knowledge/alerts→已删除
+ * 内容归组 (真实面板, 零新造):
+ *   profile  — ModeSwitcher + GeneralSettings + PracticeDomainsCard + ContentPreferencesCard + OrgProfileCard
+ *   knowledge— RuntimeVisibilityCard + KLQueueCard + AutoIntakeCard
+ *   sources  — SourceSettings + QualitySettings + InfoFilterCard + ProxySettings + MCPSettingsCard
+ *   ai       — ModelsSettings + FeatureGatesCard
+ *   polling  — CollectionScheduleInfo (采集间隔与调度)
+ *   notify   — ExportActionsCard + RejectionLogCard
+ *   tasks    — OpsRunsPanel (定时任务运行态)
+ *   data     — DatabaseMaintenance (维护/清理/危险区)
  */
 import React from 'react';
 import { Icon } from '../../primitives/Icon';
 
 export type SectionKey =
   | 'overview'
-  | 'general'
-  | 'models'
-  | 'collection'
-  | 'network'
-  | 'ops';
+  | 'profile'
+  | 'knowledge'
+  | 'sources'
+  | 'ai'
+  | 'polling'
+  | 'notify'
+  | 'tasks'
+  | 'data';
 
 export interface SectionDef {
   key: SectionKey;
   label: string;
   icon: React.ReactNode;
   desc?: string;
-  /** B1 (DEV-0192): 内容版式提示 — form=单列全宽 (默认, 表格/表单类);
-   *  mixed=多卡并排网格 (宽屏 ≥2 列, 窄屏自动回落单列, 见 settings-shell.css .set-content-mixed) */
+  /** B1 (DEV-0192): 内容版式提示 — form=单列全宽 (默认); mixed=宽屏 ≥2 列多卡网格 */
   layout?: 'form' | 'mixed';
-  /** c8: 侧边栏分组 — 仅影响导航展示, 不改 SECTIONS 顺序与内容区行为 */
-  group: SectionGroup;
 }
-
-/**
- * B6-b: 侧边栏三组 (按业务流, 非按技术层次)
- *   ingest      数据接入   — 数据怎么进来 (采集/质量/信源/代理)
- *   intelligence AI 与偏好 — 进来之后 AI 怎么做、界面怎么呈现 (模型/主题/兴趣/能力开关)
- *   system      系统与运维 — 系统自身状态 (维护/导出/进程启停)
- */
-export type SectionGroup = 'overview' | 'ingest' | 'intelligence' | 'system';
-
-export const SECTION_GROUP_LABELS: Array<{ group: SectionGroup; label: string }> = [
-  { group: 'overview', label: '' },
-  { group: 'ingest', label: '数据接入' },
-  { group: 'intelligence', label: 'AI 与偏好' },
-  { group: 'system', label: '系统与运维' },
-];
 
 export const SECTIONS: SectionDef[] = [
   {
@@ -63,44 +51,73 @@ export const SECTIONS: SectionDef[] = [
     label: '总览',
     icon: <Icon size={12}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /></Icon>,
     desc: '体检 · 版本 · 快速跳转',
-    group: 'overview',
   },
   {
-    key: 'collection',
-    label: '采集与管线',
+    key: 'profile',
+    label: '个人画像',
+    icon: <Icon size={12}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></Icon>,
+    desc: '主题 / 模式 / 兴趣 / 组织画像',
+    layout: 'mixed',
+  },
+  {
+    key: 'knowledge',
+    label: '知识管理',
+    icon: <Icon size={12}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></Icon>,
+    desc: '运行态 / KL 队列 / 自动入库',
+    layout: 'mixed',
+  },
+  {
+    key: 'sources',
+    label: '情报源管理',
     icon: <Icon size={12}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /></Icon>,
-    desc: '信源 / 质量 / KL 队列 / 资讯门禁',
+    desc: '信源 / 质量 / 门禁 / 代理 / MCP',
     layout: 'mixed',
-    group: 'ingest',
   },
   {
-    key: 'network',
-    label: '网络',
-    icon: <Icon size={12}><path d="M5 12.55a11 11 0 0 1 14.08 0" /><path d="M1.42 9a16 16 0 0 1 21.16 0" /><path d="M8.53 16.11a6 6 0 0 1 6.95 0" /><circle cx="12" cy="20" r="1" /></Icon>,
-    desc: '代理 / MCP',
-    group: 'ingest',
-  },
-  {
-    key: 'models',
-    label: '模型配置',
+    key: 'ai',
+    label: 'AI 分析引擎',
     icon: <Icon size={12}><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9 9h6v6H9z" /><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2" /></Icon>,
-    desc: 'LLM Provider / 密钥 / 场景模型',
+    desc: 'Provider / 密钥 / 场景模型 / 能力开关',
     layout: 'mixed',
-    group: 'intelligence',
   },
   {
-    key: 'general',
-    label: '通用',
-    icon: <Icon size={12}><circle cx="12" cy="12" r="3" /><path d="M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12" /></Icon>,
-    desc: '主题 / 模式 / 兴趣 / 能力开关',
-    layout: 'mixed',
-    group: 'intelligence',
+    key: 'polling',
+    label: '轮询策略',
+    icon: <Icon size={12}><path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></Icon>,
+    desc: '采集间隔 / 调度窗口',
   },
   {
-    key: 'ops',
-    label: '运维',
-    icon: <Icon size={12}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a2 2 0 0 1 7.94-7.94l-3.76 3.76z" /></Icon>,
-    desc: '维护 / 导出',
-    group: 'system',
+    key: 'notify',
+    label: '通知与输出',
+    icon: <Icon size={12}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></Icon>,
+    desc: '导出动作 / 拒收日志',
+  },
+  {
+    key: 'tasks',
+    label: '定时任务',
+    icon: <Icon size={12}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></Icon>,
+    desc: 'Job 运行态 / 失败重跑',
+  },
+  {
+    key: 'data',
+    label: '数据与隐私',
+    icon: <Icon size={12}><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /></Icon>,
+    desc: '数据库维护 / 清理 / 危险区',
   },
 ];
+
+/** 旧 ?cat= 深链 → 新项 (routes 与 /quality/rejection 等旧链接不改) */
+export const LEGACY_CAT_MAP: Record<string, SectionKey> = {
+  general: 'profile',
+  collection: 'sources',
+  network: 'sources',
+  models: 'ai',
+  ops: 'notify',
+};
+
+/** 解析 ?cat= —— 新 key 直通, 旧 key 走兼容映射, 未知回落 overview */
+export function resolveSection(cat: string | null | undefined): SectionKey {
+  if (!cat) return 'overview';
+  if (SECTIONS.some(s => s.key === cat)) return cat as SectionKey;
+  return LEGACY_CAT_MAP[cat] ?? 'overview';
+}

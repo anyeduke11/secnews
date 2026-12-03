@@ -147,7 +147,7 @@ export function OpsRunsPanel() {
       ) : (
         <DataTable
           columns={columns}
-          rows={data.runs}
+          rows={data.runs ?? []}
           rowKey={row => String(row.id)}
           empty={<AsyncState status="empty" emptyTitle="24h 内无失败/错过的任务运行" />}
           dense

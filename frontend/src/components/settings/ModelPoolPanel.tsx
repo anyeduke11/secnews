@@ -100,7 +100,7 @@ export function ModelPoolPanel() {
 
       {snap && (
         <div className="st-rule-list">
-          {snap.platforms.map(p => (
+          {(snap.platforms ?? []).map(p => (
             <PoolPlatformRow
               key={p.name}
               p={p}
@@ -111,12 +111,12 @@ export function ModelPoolPanel() {
                 setRouteOpen(prev => ({ ...prev, [p.name]: !prev[p.name] }));
                 setRouteDrafts(prev => ({
                   ...prev,
-                  [p.name]: prev[p.name] ?? { tier: 't1_score', model: p.models[0] ?? '' },
+                  [p.name]: prev[p.name] ?? { tier: 't1_score', model: p.models?.[0] ?? '' },
                 }));
               }}
               onTierChange={tier => setRouteDrafts(prev => ({
                 ...prev,
-                [p.name]: { ...(prev[p.name] ?? { model: p.models[0] ?? '' }), tier },
+                [p.name]: { ...(prev[p.name] ?? { model: p.models?.[0] ?? '' }), tier },
               }))}
               onModelChange={model => setRouteDrafts(prev => ({
                 ...prev,
@@ -166,11 +166,11 @@ export function ModelPoolPanel() {
         </>
       )}
 
-      {snap && snap.agent_channels.length > 0 && (
+      {snap && (snap.agent_channels ?? []).length > 0 && (
         <>
           <h3 style={{ marginTop: 12 }}>Agent 通道 (非模型)</h3>
           <div className="st-rule-list">
-            {snap.agent_channels.map(a => (
+            {(snap.agent_channels ?? []).map(a => (
               <div className="st-rule" key={a.name} data-testid={`agent-${a.name}`}>
                 <div>
                   <p className="st-label">{a.name} — Agent</p>

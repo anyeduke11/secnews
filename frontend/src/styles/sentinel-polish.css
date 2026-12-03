@@ -1,0 +1,403 @@
+/* Sentinel Editorial Ops
+   Global visual polish for the existing V9 shell and page families.
+   No business logic, routing, or API behavior is changed here. */
+
+.sentinel.sn-shell {
+  background: var(--sn-bg);
+  color: var(--sn-ink);
+}
+
+.sentinel.sn-shell .sn-body {
+  background: var(--sn-bg);
+}
+
+.sentinel.sn-shell .tool-main {
+  font-family: var(--sn-sans);
+}
+
+.sentinel.sn-shell :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+.sentinel.sn-shell :is(.num, .mono, .clock, .sc-v.num, .sn-modeline, .sn-runlog, .ac-tmeta, .ac-dm, .st-cellv) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shell */
+.sentinel.sn-shell .sn-sidebar {
+  border-right-color: color-mix(in srgb, var(--sn-inv-ink) 9%, transparent);
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--sn-inv-ink) 4%, transparent);
+}
+
+.sentinel.sn-shell .brandmark {
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--sn-lime) 16%, transparent);
+}
+
+.sentinel.sn-shell .navitem {
+  border: 1px solid transparent;
+  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.sentinel.sn-shell .navitem:hover {
+  border-color: color-mix(in srgb, var(--sn-inv-ink) 8%, transparent);
+  transform: translateX(1px);
+}
+
+.sentinel.sn-shell .navitem.active {
+  border-color: color-mix(in srgb, var(--sn-lime-ink) 8%, var(--sn-lime));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--sn-lime) 12%, transparent);
+}
+
+.sentinel.sn-shell .sn-topbar {
+  background: color-mix(in srgb, var(--sn-bg) 93%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.sentinel.sn-shell .cmdbar {
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.sentinel.sn-shell .cmdbar:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.sentinel.sn-shell .sn-subtabs {
+  background: color-mix(in srgb, var(--sn-bg-card) 55%, var(--sn-bg));
+}
+
+.sentinel.sn-shell .sn-subtab {
+  border-radius: 9px;
+  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.sentinel.sn-shell .sn-subtab:hover {
+  transform: translateY(-1px);
+}
+
+.sentinel.sn-shell .sn-subtab.current {
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--sn-ink) 12%, transparent);
+}
+
+.sentinel.sn-shell .sn-system-card {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sn-inv-ink) 5%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sn-inv-ink) 5%, transparent);
+}
+
+/* Shared card language */
+.sentinel.sn-shell :is(.ed-card, .st-card, .st-section, .ac-panel, .sn-panel, .sn-kb-panel, .sn-kb-path, .pa-panel, .pa-intel-card, .pa-knowledge-card, .pa-action-column) {
+  border-color: var(--sn-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell :is(.st-cell, .st-tile, .sn-kb-stat, .sn-task-item, .sn-source-item, .sn-reg-card, .pa-priority-item, .pa-signal-card, .pa-action-card, .ac-card) {
+  border-radius: var(--radius-md);
+}
+
+.sentinel.sn-shell :is(.ed-card.click, .st-tile, .sn-reg-card, .sn-kb-path, .pa-priority-item, .pa-signal-card, .pa-knowledge-card, .pa-intel-card, .pa-action-card) {
+  transition: transform var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out), background var(--duration-normal) var(--ease-out);
+}
+
+.sentinel.sn-shell :is(.ed-card.click, .st-tile, .sn-reg-card, .sn-kb-path, .pa-priority-item, .pa-signal-card, .pa-knowledge-card, .pa-intel-card, .pa-action-card):hover {
+  border-color: var(--sn-line-strong);
+  box-shadow: var(--shadow-elevated);
+  transform: translateY(-2px);
+}
+
+.sentinel.sn-shell :is(.ed-card.click, .st-tile, .sn-reg-card, .sn-kb-path, .pa-priority-item, .pa-signal-card, .pa-knowledge-card, .pa-intel-card, .pa-action-card):active {
+  transform: translateY(0);
+}
+
+/* Buttons */
+.sentinel.sn-shell :is(.sn-primary-btn, .btn-primary, .st-btn.primary, .ed-btn.primary, .pa-button.primary) {
+  border-color: var(--sn-lime) !important;
+  background: var(--sn-lime) !important;
+  color: var(--sn-lime-ink) !important;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--sn-lime) 14%, transparent);
+}
+
+.sentinel.sn-shell :is(.sn-primary-btn, .btn-primary, .st-btn.primary, .ed-btn.primary, .pa-button.primary):hover:not(:disabled) {
+  filter: brightness(.96);
+  transform: translateY(-1px);
+}
+
+.sentinel.sn-shell :is(.sn-primary-btn, .btn-primary, .st-btn.primary, .ed-btn.primary, .pa-button.primary):active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.sentinel.sn-shell :is(.sn-ghostbtn, .btn-ghost, .btn-secondary, .st-btn, .ed-btn, .pa-button.secondary) {
+  border-color: var(--sn-line) !important;
+  border-radius: 9px;
+  background: var(--sn-bg-card) !important;
+  color: var(--sn-ink-2) !important;
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell :is(.sn-ghostbtn, .btn-ghost, .btn-secondary, .st-btn, .ed-btn, .pa-button.secondary):hover:not(:disabled) {
+  border-color: var(--sn-line-strong) !important;
+  background: var(--sn-bg-hover) !important;
+  color: var(--sn-ink) !important;
+  transform: translateY(-1px);
+}
+
+.sentinel.sn-shell :is(.sn-ghostbtn, .btn-ghost, .btn-secondary, .st-btn, .ed-btn, .pa-button.secondary):active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.sentinel.sn-shell :is(.sn-primary-btn, .sn-ghostbtn, .btn-primary, .btn-ghost, .btn-secondary, .st-btn, .ed-btn, .pa-button) {
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+/* Inputs */
+.sentinel.sn-shell :is(.editorial-input, .search-box input, .cmdbar, .st-input, .st-textarea, .st-select, .ac-qcap input, .pa-search, .pa-command-form) {
+  border-color: var(--sn-line);
+  border-radius: 10px;
+  background: var(--sn-bg-card);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.sentinel.sn-shell :is(.editorial-input, .search-box input, .st-input, .st-textarea, .st-select, .ac-qcap input, .pa-search, .pa-command-form):focus-within,
+.sentinel.sn-shell :is(.editorial-input, .search-box input, .st-input, .st-textarea, .st-select, .ac-qcap input, .pa-search):focus {
+  border-color: var(--sn-accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}
+
+/* Tabs and filters */
+.sentinel.sn-shell :is(.sn-work-tabs, .sn-kb-tabs, .pa-view-tabs, .ed-tabs) {
+  padding: 5px;
+  border: 1px solid var(--sn-line);
+  border-radius: 12px;
+  background: var(--sn-bg-card);
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell :is(.sn-work-tab, .sn-kb-tab, .pa-view-tabs button, .ed-tab) {
+  border-radius: 8px;
+  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.sentinel.sn-shell :is(.sn-work-tab, .sn-kb-tab, .pa-view-tabs button, .ed-tab):hover {
+  transform: translateY(-1px);
+}
+
+.sentinel.sn-shell :is(.sn-work-tab.active, .sn-kb-tab.active, .pa-view-tabs button.active, .ed-tab.active) {
+  border-color: var(--sn-inv);
+  background: var(--sn-inv);
+  color: var(--sn-lime);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--sn-ink) 12%, transparent);
+}
+
+/* Tables */
+.sentinel.sn-shell :is(.ed-table, .st-table, .sn-kb-table, .ac-rv-table) {
+  overflow: hidden;
+  border: 1px solid var(--sn-line);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 12px;
+  background: var(--sn-bg-card);
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell :is(.ed-table, .st-table, .sn-kb-table, .ac-rv-table) th {
+  background: color-mix(in srgb, var(--sn-ink) 4%, var(--sn-bg-card));
+  color: var(--sn-ink-3);
+  font-weight: 600;
+}
+
+.sentinel.sn-shell :is(.ed-table, .st-table, .sn-kb-table, .ac-rv-table) td {
+  border-bottom-color: var(--sn-line);
+}
+
+.sentinel.sn-shell :is(.ed-table, .st-table, .sn-kb-table, .ac-rv-table) tr:last-child td {
+  border-bottom: 0;
+}
+
+.sentinel.sn-shell :is(.ed-table, .st-table, .sn-kb-table, .ac-rv-table) tbody tr:hover td {
+  background: var(--sn-bg-hover);
+}
+
+/* Page headers */
+.sentinel.sn-shell :is(.sn-pagehead, .sn-kb-pagehead, .sn-set-pagehead, .ac-head, .pa-pagehead) {
+  margin-bottom: 24px;
+}
+
+.sentinel.sn-shell :is(.sn-pagehead h1, .sn-kb-pagehead h1, .sn-set-pagehead h1, .pa-pagehead h1) {
+  font-size: 32px;
+  letter-spacing: -.045em;
+}
+
+.sentinel.sn-shell :is(.sn-eyebrow, .sn-kb-eyebrow, .sn-set-eyebrow, .ac-kicker, .pa-kicker) {
+  letter-spacing: .12em;
+  opacity: .82;
+}
+
+/* Intelligence home */
+.sentinel.sn-shell .layout {
+  gap: 24px;
+}
+
+.sentinel.sn-shell .sn-oneline {
+  border: 1px solid var(--sn-line);
+  border-radius: 12px;
+  background: var(--sn-bg-card);
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .sn-signal-card,
+.sentinel.sn-shell .sn-radar-wrap {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-elevated);
+}
+
+.sentinel.sn-shell .sn-reg-card {
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .rail-mod {
+  padding: 16px;
+  border: 1px solid var(--sn-line);
+  border-radius: var(--radius-md);
+  background: var(--sn-bg-card);
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .rail-mod + .rail-mod {
+  margin-top: 14px;
+}
+
+/* Knowledge */
+.sentinel.sn-shell .sn-kb-stats {
+  gap: 10px;
+}
+
+.sentinel.sn-shell .sn-kb-stat {
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .sn-kb-unified,
+.sentinel.sn-shell .sn-kb-review-strip {
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .sn-kb-graph-canvas,
+.sentinel.sn-shell .sn-kb-graph-panel,
+.sentinel.sn-shell .sn-kb-card {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .sn-kb-domain {
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+}
+
+/* Action */
+.sentinel.sn-shell .ac-scr {
+  max-width: var(--shell-w);
+  padding: 30px 32px 48px;
+}
+
+.sentinel.sn-shell .ac-head {
+  border-bottom: 1px solid var(--sn-line-strong);
+}
+
+.sentinel.sn-shell .ac-rhythm {
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .ac-panel {
+  background: var(--sn-bg-card);
+}
+
+/* Settings */
+.sentinel.sn-shell .sn-set-grid {
+  gap: 20px;
+}
+
+.sentinel.sn-shell .sn-set-nav {
+  padding: 6px;
+  border: 1px solid var(--sn-line);
+  border-radius: var(--radius-lg);
+  background: var(--sn-bg-card);
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .sn-set-navitem {
+  border-radius: 10px;
+}
+
+.sentinel.sn-shell .sn-set-navitem.active {
+  border-color: color-mix(in srgb, var(--sn-lime) 34%, var(--sn-line));
+  background: var(--sn-lime-dim);
+  box-shadow: var(--shadow-card);
+}
+
+.sentinel.sn-shell .sn-set-content:not(.sn-set-content-mixed) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sentinel.sn-shell .sn-set-content-mixed {
+  gap: 14px;
+}
+
+/* Demo keeps its card rhythm but shares the same primary action language. */
+.sentinel.sn-shell .pa-hero {
+  border-radius: var(--radius-xl);
+}
+
+.sentinel.sn-shell .pa-command,
+.sentinel.sn-shell .pa-drawer {
+  border-radius: var(--radius-lg);
+}
+
+/* Responsive refinements */
+@media (max-width: 1150px) {
+  .sentinel.sn-shell :is(.sn-pagehead h1, .sn-kb-pagehead h1, .sn-set-pagehead h1, .pa-pagehead h1) {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 900px) {
+  .sentinel.sn-shell .ac-scr {
+    padding: 24px 20px 40px;
+  }
+
+  .sentinel.sn-shell .layout {
+    gap: 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .sentinel.sn-shell :is(.sn-pagehead h1, .sn-kb-pagehead h1, .sn-set-pagehead h1, .pa-pagehead h1) {
+    font-size: 28px;
+  }
+
+  .sentinel.sn-shell :is(.ed-card, .st-card, .st-section, .ac-panel, .sn-panel, .sn-kb-panel, .sn-kb-path, .pa-panel, .pa-intel-card, .pa-knowledge-card, .pa-action-column) {
+    border-radius: 14px;
+  }
+
+  .sentinel.sn-shell .sn-set-nav {
+    border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sentinel.sn-shell *,
+  .sentinel.sn-shell *::before,
+  .sentinel.sn-shell *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

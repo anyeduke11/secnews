@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { ErrorBoundary } from './primitives/ErrorBoundary'
 import './index.css'
+import './styles/sentinel-polish.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <BrowserRouter>

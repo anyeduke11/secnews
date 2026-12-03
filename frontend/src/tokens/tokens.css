@@ -112,93 +112,92 @@
    选择器用 :root[data-theme=dark] 提升特异性, 避免与 :root(同为单伪类) 平局时被后写覆盖。 */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* 哨兵终端 · 夜巡 — 近黑深蓝底, 层次靠 hairline + 1-3% 亮度差 */
-  --bg-primary: #0a1628;
-  --bg-lift: #0d1c33;
-  --bg-secondary: #0d1c33;
-  --bg-card: #0f2140;
-  --bg-panel: #0f2140;
-  --bg-hover: #13294d;
-  --bg-elevated: #16304f;
-  --surface-raised: rgba(238, 243, 250, 0.03);
-  --surface-glass: rgba(10, 22, 40, 0.92);
-  --line: rgba(148, 180, 220, 0.14);
-  --line-strong: rgba(148, 180, 220, 0.30);
-  --border-color: rgba(148, 180, 220, 0.14);
-  --border-light: rgba(148, 180, 220, 0.2);
-  --border-subtle: rgba(148, 180, 220, 0.08);
-  --ink: #eef3fa;
-  --ink-2: #9db0c9;
-  --ink-3: #5f7492;
-  --text-primary: #eef3fa;
-  --text-secondary: #9db0c9;
-  --text-muted: #5f7492;
-  --text-disabled: rgba(95, 116, 146, 0.45);
+  /* 哨兵终端 · 夜巡: 深绿炭黑与暖纸亮色共享同一套墨色/信号色 */
+  --bg-primary: #0b1512;
+  --bg-lift: #101d17;
+  --bg-secondary: #101d17;
+  --bg-card: #122019;
+  --bg-panel: #122019;
+  --bg-hover: #182a21;
+  --bg-elevated: #1d3327;
+  --surface-raised: rgba(238, 243, 234, 0.035);
+  --surface-glass: rgba(11, 21, 18, 0.92);
+  --line: rgba(197, 224, 197, 0.13);
+  --line-strong: rgba(197, 224, 197, 0.26);
+  --border-color: rgba(197, 224, 197, 0.13);
+  --border-light: rgba(197, 224, 197, 0.2);
+  --border-subtle: rgba(197, 224, 197, 0.07);
+  --ink: #edf2e8;
+  --ink-2: #a8b5a9;
+  --ink-3: #8b978c;
+  --text-primary: #edf2e8;
+  --text-secondary: #a8b5a9;
+  --text-muted: #8b978c;
+  --text-disabled: rgba(139, 151, 140, 0.45);
   /* 语义三色锁: mint=正常/新增/激活, amber=需注意, red 专属漏洞告警 */
-  --mint: #00e5a0;
-  --amber: #ffab5e;
-  --red: #ff6470;
-  --mint-dim: rgba(0, 229, 160, 0.13);
-  --amber-dim: rgba(255, 140, 66, 0.14);
-  --red-dim: rgba(255, 71, 87, 0.12);
-  --accent: #00e5a0;
-  --accent-soft: rgba(0, 229, 160, 0.13);
-  --accent-dim: rgba(0, 229, 160, 0.35);
-  --accent-highlight: rgba(0, 229, 160, 0.06);
-  --accent-glow: rgba(0, 229, 160, 0.1);
-  --text-on-light: #06281c;
-  --text-on-color: #06281c;
-  --bg-overlay: rgba(4, 12, 24, 0.66);
+  --mint: #58d68b;
+  --amber: #e0a65a;
+  --red: #ef7066;
+  --mint-dim: rgba(88, 214, 139, 0.13);
+  --amber-dim: rgba(224, 166, 90, 0.14);
+  --red-dim: rgba(239, 112, 102, 0.13);
+  --accent: #c5f04b;
+  --accent-soft: rgba(197, 240, 75, 0.14);
+  --accent-dim: rgba(197, 240, 75, 0.32);
+  --accent-highlight: rgba(197, 240, 75, 0.07);
+  --accent-glow: rgba(197, 240, 75, 0.1);
+  --text-on-light: #06100c;
+  --text-on-color: #06100c;
+  --bg-overlay: rgba(3, 9, 6, 0.68);
   /* 零霓虹纪律: 禁彩色发光阴影, 层次只给 hairline 与亮度差 */
   --shadow-card: none;
   --shadow-elevated: none;
-  --shadow-popover: 0 4px 20px rgba(4, 12, 24, 0.5);
-  --shadow-modal: 0 12px 40px rgba(4, 12, 24, 0.5);
-  --shadow-toast: 0 4px 20px rgba(4, 12, 24, 0.45);
+  --shadow-popover: 0 8px 24px rgba(3, 9, 6, 0.45);
+  --shadow-modal: 0 18px 48px rgba(3, 9, 6, 0.55);
+  --shadow-toast: 0 8px 24px rgba(3, 9, 6, 0.42);
   --shadow-glow: none;
-  --color-success: #00e5a0;
-  --color-warning: #ffab5e;
-  --color-error: #ff6470;
-  --color-info: #4dd6e2;
-  /* 分类色 (暗色) — mint 不参与分类, 保留给信号语义 */
-  --color-ai: #4dd6e2;
-  --color-ai_security: #ff8093;
-  --color-security: #ff8093;
-  --color-finance: #ffd257;
-  --color-startup: #a48bff;
-  --color-bid: #ff9e57;
-  --color-general: #00e5a0;
-  --color-github: #8f9dff;
-  --color-tech: #54ccbf;
-  /* 三层流程标识 (资料 / 判读 / 行动) */
-  --layer-data: #4dd6e2;
-  --layer-judge: #ffab5e;
-  --layer-action: #8f9dff;
+  --color-success: #58d68b;
+  --color-warning: #e0a65a;
+  --color-error: #ef7066;
+  --color-info: #67c7c0;
+  /* 分类色 (暗色) — 低饱和, 与深绿底同色温 */
+  --color-ai: #67c7c0;
+  --color-ai_security: #f08a9d;
+  --color-security: #f08a9d;
+  --color-finance: #e2c46b;
+  --color-startup: #b7a2f2;
+  --color-bid: #e5a06c;
+  --color-general: #58d68b;
+  --color-github: #a5aff2;
+  --color-tech: #73c9b5;
+  --layer-data: #67c7c0;
+  --layer-judge: #e0a65a;
+  --layer-action: #b7a2f2;
   /* 数据可视化色板 (SecNews 看板图表专用, 分类色板即品牌) */
-  --chart-compliance-dengbao: #4f46e5;
-  --chart-compliance-gdpr: #059669;
-  --chart-compliance-iso27001: #d97706;
-  --chart-severity-critical: #b91c1c;
-  --chart-severity-high: #ea580c;
-  --chart-severity-medium: #f59e0b;
-  --chart-severity-low: #84cc16;
-  --chart-severity-none: #e5e7eb;
+  --chart-compliance-dengbao: #8b7cf6;
+  --chart-compliance-gdpr: #4fc08d;
+  --chart-compliance-iso27001: #d9a45b;
+  --chart-severity-critical: #ef7066;
+  --chart-severity-high: #e0a65a;
+  --chart-severity-medium: #e2c46b;
+  --chart-severity-low: #8fb39a;
+  --chart-severity-none: #33463a;
   /* 图谱与 P0 语境 */
-  --node-solid: #eef3fa;
+  --node-solid: #edf2e8;
   --p0-title: #ffd7db;
-  --kg-halo-dim: rgba(238, 243, 250, 0.55);
+  --kg-halo-dim: rgba(237, 242, 232, 0.5);
   --flow-arrow: var(--border-color);
-  --flow-connector-bg: rgba(238, 243, 250, 0.03);
+  --flow-connector-bg: rgba(237, 242, 232, 0.035);
   --transition-card: all 200ms var(--ease-out);
   --transition-btn: all 120ms var(--ease-out);
   /* v1.0.2 F3: 补全 V1Prototype 引用但未定义的 token (M2) */
-  --bg-muted: #1e293b;
-  --bg-warning: #451a03;
+  --bg-muted: #1a2a21;
+  --bg-warning: #382b16;
   --text-success: var(--color-success);
   --text-on-warning: #fde68a;
-  --text-on-success: #06281c;
-  --text-on-info: #06281c;
-  --bg-input: #0d1c33;
+  --text-on-success: #06100c;
+  --text-on-info: #06100c;
+  --bg-input: #101d17;
   /* V9-B1 补覆写: 亮色 :root 新增的令牌必须在此重映射, 否则会泄漏进暗色
      (本文件有 4 个非限定 :root 块 — 基础 / 亮色默认 / 编辑部 alias / 正文排版, 另含 3 段
       媒体查询内 :root; 除暗色块与 paper 块外的全部声明在任何主题下都生效)。
@@ -207,23 +206,23 @@
      --lime-ink / --orange 在暗色同样覆写 (与 paper 块处置一致, 修正复核 P3 的自相矛盾):
      --orange 归并到夜巡自有 --amber, 避免同屏两套橙破「单强调」纪律;
      --text-on-lime 走 var(--lime-ink) 在使用点解析, 无需覆写。 */
-  --surface-inverse: #061020;
-  --surface-inverse-2: #0d1c33;
-  --ink-on-inverse: #eef3fa;
-  --ink-on-inverse-2: rgba(238, 243, 250, 0.72);
-  --inverse-hairline: rgba(148, 180, 220, 0.18);
+  --surface-inverse: #06100c;
+  --surface-inverse-2: #10241a;
+  --ink-on-inverse: #f5f4ef;
+  --ink-on-inverse-2: rgba(245, 244, 239, 0.72);
+  --inverse-hairline: rgba(245, 244, 239, 0.12);
   --lime: #c5f04b;
   --lime-dim: rgba(197, 240, 75, 0.14);
-  --lime-ink: #0a1628;
+  --lime-ink: #06100c;
   --orange: var(--amber);
-  --sev-critical: #ff6470;
-  --sev-critical-bg: rgba(255, 100, 112, 0.14);
-  --sev-high: #ffab5e;
-  --sev-high-bg: rgba(255, 171, 94, 0.14);
-  --sev-medium: #ffd257;
-  --sev-medium-bg: rgba(255, 210, 87, 0.12);
-  --sev-low: #9db0c9;
-  --sev-low-bg: rgba(157, 176, 201, 0.12);
+  --sev-critical: #ef7066;
+  --sev-critical-bg: rgba(239, 112, 102, 0.14);
+  --sev-high: #e0a65a;
+  --sev-high-bg: rgba(224, 166, 90, 0.14);
+  --sev-medium: #e2c46b;
+  --sev-medium-bg: rgba(226, 196, 107, 0.12);
+  --sev-low: #a8b5a9;
+  --sev-low-bg: rgba(168, 181, 169, 0.12);
 }
 
 /* ===== 亮色主题 (默认) — V9-B1 (2026-12-02): 暖纸 + lime =====

@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased] — 保留外部会话遗留并单独提交（/work 工作站 + 全局视觉打磨 + dark 色板）（2026-12-03，DEV-0480，未发版）
+
+owner 裁决「全部保留并单独提交」（DEV-0479 F5 曾将其判为工作区污染阻断）。
+
+### Changed
+- **/work 工作台重做**：改为 card-based Personal Agent workstation（`PersonalAgentWorkbench` 596 行 + `personal-agent.css` 378 行；自包含本地状态，零 API 调用）。**注：显式推翻 DEV-0478「恢复 B4 真实接线」裁决，见 DEV_LOG 冲突留痕。**
+- **全局视觉打磨**：新增 `styles/sentinel-polish.css`（403 行，纯样式），`main.tsx` 引入。
+- **dark 主题色板**：深蓝夜巡（#0a1628 系）→ 深绿炭黑（#0b1512 系），与暖纸亮色共享墨色/信号色。
+
+### Verification
+- 独立复跑：tsc 0 · vitest **116f/813t** · build 0 · **e2e 19/19**（/work 仅验壳可达，demo 内部交互未覆盖）。
+- 挂账：demo 无真实接线；polish.css 与 shell.css/sentinel.css 分层未审计；dark 未做三主题截图比对。
+
 ## [Unreleased] — 画中画双壳修复 + 复习页显示异常修复（2026-12-03，DEV-0479，未发版）
 
 owner 截图：/knowledge/graph 双壳（画中画）· /reviews 卡片只显示裸 entity_id。

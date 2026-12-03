@@ -393,3 +393,130 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 .sentinel .wb-advice-title{font-size:12.5px;color:var(--sn-ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sentinel .wb-advice-score{flex:none;font-family:var(--sn-mono);font-size:11px;color:var(--sn-ink-3)}
 @media (min-width:1100px){.sentinel .wb-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ===== V9-B3 (DEV-0471): 资讯雷达块 — 源告警 / 今日闭环 / 概览双卡 / 监管雷达 =====
+   设计源 demo page-intel @1440 层叠生效值; 色值一律走 --sn-* 令牌 (硬编码近似映射与
+   渐变→纯色、9px→10px 字号等偏离全录 DEV-0471, demo--paper→--sn-bg-lift、
+   demo--dark→--sn-inv、demo--radius 16px→字面 16px)。 */
+.sentinel .sn-source-alert{
+  display:flex;align-items:center;gap:10px;
+  background:var(--sn-amber-dim);
+  border:1px solid color-mix(in srgb,var(--sn-amber) 40%,var(--sn-line));
+  color:var(--sn-ink);border-radius:9px;padding:11px 14px;margin-bottom:16px;font-size:11px;
+}
+.sentinel .sn-source-alert .sn-ghostbtn{margin-left:auto}
+/* demo 按钮主流形态是 `.btn small` (index.html 全文 44 处 vs 基础 `.btn` 25 处):
+   基础 .btn L10 (radius 9px / fw650 / inline-flex / justify-content center / gap 8px /
+   border 1px solid var(--line) / background var(--paper) / white-space nowrap)
+   + .btn.small L10 (padding 8px 11px / font-size 11px) + L55 后置顶层 .btn.small{min-height:34px} */
+.sentinel .sn-ghostbtn{
+  border:1px solid var(--sn-line);background:var(--sn-bg-card);border-radius:9px;
+  padding:8px 11px;font-size:11px;font-weight:650;min-height:34px;color:var(--sn-ink-2);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
+  transition:border-color .16s ease,background .16s ease;
+}
+.sentinel .sn-ghostbtn:hover{border-color:var(--sn-accent);background:var(--sn-bg-hover)}
+.sentinel .sn-daily-progress{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;margin-bottom:16px;scrollbar-width:thin}
+.sentinel .sn-progress-chip{
+  flex:none;min-width:128px;display:flex;align-items:center;gap:8px;
+  border:1px solid var(--sn-line);border-radius:8px;background:var(--sn-bg-lift);
+  padding:9px 11px;font-size:10px;color:var(--sn-ink-3);
+}
+.sentinel .sn-progress-chip b{font-size:11px;color:var(--sn-ink)}
+.sentinel .sn-progress-chip .pc-count{margin-left:auto;font-family:var(--sn-num);color:var(--sn-mint);font-weight:700}
+.sentinel .sn-progress-chip.is-done{
+  background:var(--sn-mint-dim);
+  border-color:color-mix(in srgb,var(--sn-mint) 38%,var(--sn-line));
+}
+.sentinel .sn-progress-chip.is-current{border-color:var(--sn-line-strong);box-shadow:inset 0 -2px 0 var(--sn-line-strong)}
+.sentinel .sn-overview{
+  display:grid;grid-template-columns:minmax(0,1.75fr) minmax(280px,1fr);
+  gap:18px;margin-bottom:30px;
+}
+.sentinel .sn-signal-card{
+  position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
+  min-height:226px;padding:25px 27px;border-radius:16px;
+  background:var(--sn-inv);color:var(--sn-inv-ink);
+}
+.sentinel .sn-signal-card:after{
+  content:"";position:absolute;right:-130px;top:-110px;width:310px;height:310px;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--sn-inv-ink) 4%,transparent);
+  box-shadow:0 0 0 32px color-mix(in srgb,var(--sn-inv-ink) 2%,transparent);pointer-events:none;
+}
+.sentinel .sn-signal-top{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:10px;color:var(--sn-inv-ink-2);letter-spacing:.06em}
+.sentinel .sn-live{display:flex;align-items:center;gap:6px;font-weight:700;letter-spacing:.08em;color:var(--sn-lime)}
+.sentinel .sn-live .dot{
+  width:7px;height:7px;border-radius:50%;background:var(--sn-lime);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--sn-lime) 7%,transparent);
+  animation:sn-pulse 2s infinite;
+}
+@keyframes sn-pulse{50%{opacity:.4}}
+.sentinel .sn-signal-title{position:relative;z-index:1;margin:21px 0 16px;font-size:24px;line-height:1.35;font-weight:600;letter-spacing:-.02em;max-width:500px}
+.sentinel .sn-signal-title a{color:inherit;text-decoration:none}
+.sentinel .sn-signal-title a:hover{text-decoration:underline}
+.sentinel .sn-signal-bottom{position:relative;z-index:1;display:flex;align-items:center;gap:15px}
+/* demo L82 DOM: `<button class="btn small">查看 AI 解读</button>` → 生效几何 = .btn 基础
+   (L10) 被 .btn.small (L10, padding 8px 11px / font-size 11px) 与 L55 顶层后置
+   .btn.small{min-height:34px} 覆写; 底色/描边 = L12 `.signal-bottom .btn{background/border-color:var(--lime)}`。
+   〔F5 复核回改: 本条首版误按基础 .btn (11px 16px / 12px / min-height 40px) 实现〕
+   白字偏离见 DEV-0471: demo 全局 button{color:inherit} + .signal-card{color:white} 且
+   `.signal-bottom .btn` 无 color 覆写 → 白压 #c5f04b 对比 **1.32:1** (不可读),
+   取同族 `.btn.lime{color:var(--ink)}` 意图落 --sn-lime-ink #17221d = 12.42:1。 */
+.sentinel .sn-primary-btn{
+  background:var(--sn-lime);border:1px solid var(--sn-lime);color:var(--sn-lime-ink);
+  border-radius:9px;padding:8px 11px;font-size:11px;font-weight:650;min-height:34px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
+  transition:filter .18s ease;
+}
+.sentinel .sn-primary-btn:hover{filter:brightness(.95)}
+.sentinel .sn-signal-meta{font-size:11px;color:var(--sn-inv-ink-2)}
+.sentinel .sn-signal-card-empty p{font-size:12px;color:var(--sn-inv-ink-2);margin:16px 0 0}
+.sentinel .sn-radar-wrap{
+  position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
+  min-height:226px;padding:23px 24px;border-radius:16px;
+  background:var(--sn-lime);color:var(--sn-lime-ink);
+}
+.sentinel .sn-radar-wrap:before{
+  content:"";position:absolute;right:-80px;bottom:-80px;width:220px;height:220px;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--sn-lime-ink) 12%,transparent);pointer-events:none;
+}
+.sentinel .sn-radar-label{font-size:11px;font-weight:650;letter-spacing:.02em;color:color-mix(in srgb,var(--sn-lime-ink) 72%,var(--sn-lime))}
+.sentinel .sn-radar-num{font-family:var(--sn-num);font-size:54px;line-height:1;font-weight:750;letter-spacing:-.07em;margin:15px 0 4px}
+.sentinel .sn-radar-bars{display:flex;gap:4px;align-items:flex-end;height:34px;margin-top:12px}
+.sentinel .sn-radar-bars i{width:7px;border-radius:2px;background:var(--sn-lime-ink);opacity:.8}
+.sentinel .sn-radar-link{
+  position:absolute;display:grid;place-items:center;border:0;cursor:pointer;
+  right:22px;bottom:22px;width:38px;height:38px;border-radius:50%;
+  background:var(--sn-inv);color:var(--sn-lime);
+}
+.sentinel .sn-reg-radar{margin-bottom:8px}
+.sentinel .sn-reg-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.sentinel .sn-reg-title{margin:0;font-size:15px;font-weight:600;color:var(--sn-ink)}
+.sentinel .sn-reg-hint{flex:1;min-width:0;font-size:11px;color:var(--sn-ink-3)}
+.sentinel .sn-reg-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:24px}
+.sentinel .sn-reg-card{
+  display:flex;flex-direction:column;background:var(--sn-bg-lift);
+  border:1px solid var(--sn-line);border-radius:11px;padding:17px;transition:border-color .16s ease,transform .16s ease;
+}
+.sentinel .sn-reg-card:hover{border-color:var(--sn-line-strong);transform:translateY(-2px);box-shadow:var(--shadow-card)}
+.sentinel .sn-reg-card .eyebrow{font-size:10px;letter-spacing:.06em;color:var(--sn-ink-3)}
+.sentinel .sn-reg-card strong{display:block;font-size:13px;line-height:1.5;margin:9px 0;color:var(--sn-ink)}
+.sentinel .sn-reg-card strong a{color:inherit;text-decoration:none}
+.sentinel .sn-reg-card strong a:hover{text-decoration:underline}
+.sentinel .sn-reg-card small{font-size:10px;line-height:1.55;color:var(--sn-ink-3)}
+.sentinel .sn-reg-card .reg-date{margin-left:auto;margin-top:10px;font-size:10px;font-weight:700;color:var(--sn-mint)}
+.sentinel .sn-reg-empty{
+  grid-column:1/-1;font-size:12px;color:var(--sn-ink-3);
+  border:1px dashed var(--sn-line-strong);border-radius:11px;padding:17px;
+}
+@media (max-width:1150px){.sentinel .sn-overview{grid-template-columns:1.5fr 1fr}}
+@media (max-width:850px){
+  .sentinel .sn-overview{grid-template-columns:1fr}
+  .sentinel .sn-reg-strip{grid-template-columns:1fr}
+  .sentinel .sn-signal-card{min-height:215px}
+  .sentinel .sn-radar-wrap{min-height:190px}
+}
+@media (max-width:600px){
+  .sentinel .sn-source-alert{align-items:flex-start;flex-wrap:wrap}
+  .sentinel .sn-source-alert .sn-ghostbtn{margin-left:0}
+}

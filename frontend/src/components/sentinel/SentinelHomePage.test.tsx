@@ -12,7 +12,7 @@
  * 全部网络请求由 mock fetch 承接 (含 /api/favorites), 测试内不发真实请求。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { __resetQueryCache } from '../../hooks/useQuery';
 
@@ -70,6 +70,21 @@ const HOTSPOT_FIXTURE: FixtureBody = {
 /** 游标分页专用: total > pageSize(100) → totalPages=2 且首屏带 next_cursor */
 const PAGING_FIXTURE: FixtureBody = { ...HOTSPOT_FIXTURE, total: 140, next_cursor: 'CURSOR_PAGE_1' };
 
+/**
+ * V9-B3 监管雷达专用条目 (GET /api/hotspots?intel_domain=compliance_regulatory&time_range=7d&limit=3):
+ * 标题刻意与主列数据集不同 — 雷达卡与资讯流各自可被精确断言。
+ */
+const REG_FIXTURE: FixtureBody = {
+  ...HOTSPOT_FIXTURE,
+  total: 2,
+  category_counts: {},
+  next_cursor: null,
+  items: [
+    { id: 'rg1', title: '监管条目一：数据出境安全评估办法修订', summary: '新增重要数据识别指引。', source: '网信办', url: 'https://example.com/r1', category: 'security', published_at: nowIso(), score: 60 },
+    { id: 'rg2', title: '监管条目二：关基运营者合规检查通知', summary: '', source: '公安部', url: 'https://example.com/r2', category: 'security', published_at: nowIso(), score: 55 },
+  ],
+};
+
 /** 精选视图 (P2 2026-09-27): GET /api/hotspots/picked 返回, pick_score DESC */
 const PICKED_FIXTURE = {
   count: 2,
@@ -99,6 +114,10 @@ function mockFetch(hotspotBody: FixtureBody = HOTSPOT_FIXTURE) {
     if (url.startsWith('/api/hotspots/picked')) {
       // 精选视图 (P2 2026-09-27): 分支必须先于 /api/hotspots 前缀匹配
       return Promise.resolve({ ok: true, json: () => Promise.resolve(PICKED_FIXTURE) } as Response);
+    }
+    if (url.startsWith('/api/hotspots') && url.includes('intel_domain=compliance_regulatory')) {
+      // V9-B3 监管雷达固定查询 (7d / limit=3): 独立条目集, 不与主列数据集串味
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(REG_FIXTURE) } as Response);
     }
     if (url.startsWith('/api/hotspots')) {
       // 第 2 页起返回不同条目, 用于验证 cursor 翻页真的换了数据集
@@ -158,6 +177,30 @@ function mockFetch(hotspotBody: FixtureBody = HOTSPOT_FIXTURE) {
         items: [{ id: 7, rule_type: 'critical_vuln', title: '测试告警: Chrome 0day 在野利用', description: '需排查', severity: 'critical', source: 'FreeBuf', source_url: 'https://f.com/1', item_id: 'h9', status: 'unread', created_at: '2026-09-27T10:00:00' }],
       }) } as Response);
     }
+    if (url.startsWith('/api/secnews/stats')) {
+      // V9-B3 雷达卡: 今日新增 + 分类 Top (backend/services/secnews_dashboard.py)
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          new_today: 12,
+          top_categories: [
+            { category: 'security', cnt: 7 },
+            { category: 'ai_security', cnt: 3 },
+            { category: 'tech', cnt: 2 },
+          ],
+        }),
+      } as Response);
+    }
+    if (url.startsWith('/api/digests')) {
+      // V9-B3 闭环「输出」步: 简报列表 (后端 total = 截断后条数, 非全量)
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          items: [{ created_at: new Date().toISOString() }, { created_at: '2020-01-01T00:00:00Z' }],
+          total: 2,
+        }),
+      } as Response);
+    }
     if (url.startsWith('/api/quality/summary')) {
       // 真实结构: {summary: {gate: {pass, total, avg_deduction}}}
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ summary: {
@@ -174,8 +217,15 @@ import { resetFavoritesStore } from '../../hooks/useFavorites';
 import { resetReactionsStore } from '../../hooks/useReactions';
 import { ToastProvider } from '../../primitives/Toast';
 
+/**
+ * 资讯流主列取数 URL。排除 /api/hotspots/* 之外的子路径, 以及 V9-B3 监管雷达的固定查询
+ * (compliance_regulatory · 7d · limit=3 — 区块经 useQuery 自取一份快照, 与主列加载/翻页/
+ * 筛选口径无关; 计入会让「首条调用」与「调用次数」断言失真)。
+ */
 const hotspotCalls = (fetchMock: ReturnType<typeof mockFetch>) =>
-  fetchMock.mock.calls.map(c => String(c[0])).filter(u => u.startsWith('/api/hotspots'));
+  fetchMock.mock.calls
+    .map(c => String(c[0]))
+    .filter(u => u.startsWith('/api/hotspots') && !u.includes('intel_domain=compliance_regulatory'));
 
 /** 指定端点 (精确匹配) + method 的调用记录 */
 function callsWith(fetchMock: ReturnType<typeof mockFetch>, path: string, method: string): FetchCall[] {
@@ -558,8 +608,12 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
       render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
       await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
 
-      // 头条标题链接点击 → view 信号 (h1)
-      fireEvent.click(screen.getByRole('link', { name: '企业自建大模型网关曝出未授权访问风险' }));
+      // 头条标题链接点击 → view 信号 (h1)。刻意限定在资讯流区块内:
+      // V9-B3 雷达带「核心信号」卡复用同一条目, 若点它同样发 view, 会让「恰好 1 次」断言失真。
+      fireEvent.click(
+        within(screen.getByTestId('feed-must-read'))
+          .getByRole('link', { name: '企业自建大模型网关曝出未授权访问风险' }),
+      );
       await waitFor(() => {
         const posts = (fetchMock.mock.calls as FetchCall[]).filter(
           c => c[0] === '/api/interest/signals' && String(c[1]?.body ?? '').includes('"signal_type":"view"'),
@@ -695,6 +749,35 @@ describe('SentinelHomePage — SSE 刷新节奏契约 (cadence 修正批)', () =
     expect(callsWith(fetchMock, '/api/quality/summary', 'GET').length).toBe(qualityBefore);
     expect(fetchMock.mock.calls.filter(c => String(c[0]).startsWith('/api/sources/health')).length).toBe(healthBefore);
     expect(callsWith(fetchMock, '/api/refresh', 'POST')).toHaveLength(0);
+  });
+
+  /**
+   * V9-B3 (DEV-0471) 轮询红线锁 — owner 裁决「资讯页做轮询」, 但 DEV-0167 的根因就是
+   * "定时/事件回触后端采集" 把 30 分钟节奏打成连续抓取。本用例把红线机械化:
+   * 满一个采集周期只做只读重拉, 0 次 POST /api/refresh; 且定时器随卸载清理。
+   * (F5 复核 B1 项: 此前把轮询回调里的 refetch() 换成 refresh() 全套测试仍绿 = 空断言)
+   */
+  it('轮询满一个采集周期 → 只读重拉、0 次 POST /api/refresh，卸载后不再重拉', async () => {
+    const POLL_MS = 30 * 60_000; // 与 mockFetchWithInterval(30) 的真实间隔一致
+
+    const { unmount } = render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+
+    const hotspotsBefore = hotspotCalls(fetchMock).length;
+    expect(callsWith(fetchMock, '/api/refresh', 'POST')).toHaveLength(0);
+
+    // 满一个周期: 必须发生只读重拉 (GET /api/hotspots)
+    await act(async () => { vi.advanceTimersByTime(POLL_MS + 1_000); });
+    await waitFor(() => expect(hotspotCalls(fetchMock).length).toBeGreaterThan(hotspotsBefore));
+
+    // 核心红线: 定时到点绝不回触后端采集 (改了就会红 — F5 复核 B1 项)
+    expect(callsWith(fetchMock, '/api/refresh', 'POST')).toHaveLength(0);
+
+    // 卸载清理: 再满一个周期不得有新请求
+    unmount();
+    const hotspotsAfterUnmount = hotspotCalls(fetchMock).length;
+    await act(async () => { vi.advanceTimersByTime(POLL_MS + 1_000); });
+    expect(hotspotCalls(fetchMock).length).toBe(hotspotsAfterUnmount);
   });
 
   it('空态「立即采集」是唯一会 POST /api/refresh 的入口 (手动刷新例外)', async () => {

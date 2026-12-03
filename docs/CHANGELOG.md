@@ -1,5 +1,39 @@
 # Changelog
 
+## [Unreleased] — 前端重构 V9-B3：资讯雷达页 + B2 悬空 token 回归修复（2026-12-03，DEV-0471，未发版）
+
+`/`（资讯雷达）页面按 demo `page-intel` 落地，全部真实 FastAPI 接线；顺带修掉 B2 遗留的 CSS 变量回归。`backend/version.py` 仍 0.8.12，无后端改动。
+
+### Added
+- **雷达带四块**（新文件 `frontend/src/components/sentinel/feed/FeedRadar.tsx`）：① 采集源异常提示条（消费 `usePipe()` 的 `dead`/`stale`，按钮只 `reload()` 状态、不触发采集）；② 核心信号暗墨卡 + 今日收录 lime 卡（`/api/secnews/stats` + `/api/digests`）；③ 今日闭环五步进度（raw/refine/link/structure/publish，计数取 `pipe.funnel` 数组的 `kl:*`，缺数据降级）；④ 监管雷达三卡（`listHotspots({intel_domain:'compliance_regulatory', time_range:'7d'})`，空态虚线卡）。
+- **资讯页轮询**（owner 裁决「资讯页做轮询」）：按采集间隔 `setInterval` 做**只读重拉** = `refetch()` + `invalidate('feed:')` + `reloadPipe()`；轮询路径零 `POST /api/refresh`，守 DEV-0167 自激禁令。
+- `api/knowledge.ts` 新增 `listDigests<T>(limit)`（注明后端 `total` 为截断后条数）。
+- **守卫测试** `frontend/src/shell/shell-tokens.test.ts`：检查域（`shell/*.css` + `components/sentinel/*.css`）内「无 fallback 的 `var(--x)` 引用」必须全部有定义，并断言检查域非空防路径规则失效静默通过。
+
+### Fixed
+- **B2（`8fd5aba`）悬空 token 回归**：`shell.css` 转发块曾把目标改名成 tokens.css 里不存在的词汇（`--border-default` / `--border-strong` / `--bg-success` / `--bg-error` / `--cat-finance` / `--cat-security` …），整块 paper 主题覆盖引用的 `--paper-*` 五个名字从未定义，且 `--sn-cat-vc` / `--sn-cat-git` 被删但 `sentinel-graph.css` 仍在消费 → CSS 自定义属性引用未定义名 = guaranteed-invalid，消费处 `border`/`background` 退化为 `currentcolor`/初值。**jsdom 不求值 CSS 变量，四门全绿照不出来**；影响面 >170 处消费（`--sn-line` 74 / `--sn-line-strong` 55 / `--sn-mint-dim` 15 …）。已改回既有令牌 + 删除 7 项零消费者空壳别名；审计器复跑 DANGLING **23 → 2**（剩余 2 项为 index.css 历史债 `--layer-color`/`--layer-accent`，挂账）。
+- **跨作用域借名（F5 复核新增）**：`--sn-bg-panel`（9 处）/ `--sn-sans`（3 处）只定义在 `.settings-shell` 内，在 `.sentinel` 下同样 IACVT → `shell.css` 转发块补 `--sn-bg-card`/`--sn-bg-panel`/`--sn-sans`，并把守卫扩成 3 用例（第 3 条 = `.sentinel` 的 `--sn-*` 必须由 shell 层转发定义）。
+- **日界判定 UTC/本地错位**：雷达带「今日」原用 `toISOString()`，本地 00:00–08:00 会算成昨日 → 改 `localDateKey()` 本地 Y-M-D。
+- **demo 保真回改（F5 层叠复算）**：`.sn-primary-btn` / `.sn-ghostbtn` 对应的 demo DOM 实为 `class="btn small"`（L82），生效几何 = `padding 8px 11px` / `font-size 11px` / `min-height 34px`（首版误按基础 `.btn` 的 `11px 16px`/`12px`/`40px`）；按钮文案「查看 AI 解读 →」；radar 卡 `TODAY'S INTAKE` eyebrow + 单一 `.sn-radar-num`；监管卡 `.slice(0,3)` 兜底；标题层级 `h3`。
+- **轮询红线无锁（F5 变异实证）**：新增「满一个采集周期 → 只读重拉、0 次 POST `/api/refresh`，卸载后不再重拉」用例；把轮询回调插入 `refresh()` 后该用例唯一变红，恢复后全绿。
+
+### Deviations（fail loud）
+- **白字例外**：demo `.signal-bottom .btn` 层叠结果只有 lime 底、**无 color 覆写**（全局 `button{color:inherit}` + `.signal-card{color:white}`）→ 白压 `#c5f04b` 对比 **1.32:1** 不可读；按 demo 同族 `.btn.lime{color:var(--ink)}` 意图落 `--sn-lime-ink`（**12.42:1**）。**这是对「以 demo 为准」裁决的一处可见性例外，待 owner 复核。**
+- demo 字面色族 → 既有令牌近似映射（amber/green 族走 `--sn-amber-dim`/`--sn-mint-dim` + `color-mix`，灰系走 `--sn-ink-2/3`）；demo 渐变 → 纯色；demo 9px 小字抬到 10px 下限。未自行扩令牌（守「V9 令牌为唯一 tokens 源」）。
+- 雷达带仅在 `mode !== 'scan'` 渲染（精选主列数据源是 `/api/hotspots/picked`，与 24h 语料 feed 混排会自相矛盾）。
+
+### Verification（门禁，附复跑命令）
+- `cd frontend && npx tsc --noEmit` → exit 0。
+- `cd frontend && npx vitest run` → **Test Files 116 passed (116) / Tests 793 passed (793)**，0 失败 0 跳过（含 `FeedRadar.test.tsx` 13 用例、`shell-tokens.test.ts` 3 用例、轮询红线锁）。
+- `cd frontend && npx vite build --logLevel error` → exit 0。
+- `python3 scripts/generate_meta.py --check` → OK（56 jobs / 19 collectors / 93 routers / 147 services）。
+- 悬空引用审计复跑 → `FILES: 11 / DEFINED: 246 / USED: 148 / DANGLING: 2`（检查域内 0；B 视角复算 146 的差异来自注释行处理）。
+- **F5 双视角独立复核**：`reviews/V9-B3-A.md`（层叠数值第三方复算：自写解析器 874 规则 / 696 条 @1440 生效；成立 9 / 不成立 1 → 已修）+ `reviews/V9-B3-B.md`（删除行审计 + 守卫变异 M1~M4 + 门禁复跑：阻断 3 项 → 全部已修）。
+- **挂账**：① 浏览器像素取证仍受 browser guest 不可用阻塞，本批无真实渲染证据；② index.css 两个历史悬空 token 待独立清理；③ `.sn-progress-chip` 等次级几何 A 视角复核通过、未判不成立。
+
+### 未开工
+- V9-B4 工作台 / B5 知识库 / B6 设置页（三个页面域仍是旧排版）；附件未覆盖功能按既有节点扩展。
+
 ## [Unreleased] — 前端重构 V9-B1/B2：令牌迁移 + NAV4 四菜单 V9 左侧栏壳（2026-12-02，DEV-0469 后 / DEV-0470，未发版）
 
 owner 指令「参考附件对整个前端进行重构」（附件 = `docs/SENTINEL_V9_产品设计PRD_实现版.md` + `docs/sentinel-v9-linked-demo.zip`）。分批增量改造现有 app，**不新建平行壳、不动路由树**。

@@ -197,3 +197,8 @@ backend/data/run_artifacts/*.md
 sentinel-v9.html
 /docs/sentinel-v9/
 /_inspect_sentinel/
+
+# V9 前端重构取证产物 (2026-12-03, DEV-0471, F5 reviews/V9-B3-B.md #B3):
+# 截图目录 3.7MB / workspace 一次性取数与实验脚本 — 均为本地产物, 不入仓
+/_v9shots/
+workspace/tmp_*

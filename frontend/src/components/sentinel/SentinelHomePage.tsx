@@ -12,9 +12,9 @@
  * B4 起右栏质量门禁与精选走 useQuery, collect_done 经 bindInvalidateOn('feed:')
  * 以 10s 节流整域失效; 主列 (useHotspotData) 保持 3s 防抖合并重拉。
  */
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SSE_EVENTS, useRealtimeInvalidation } from '../../hooks/realtime';
-import { bindInvalidateOn, useQuery } from '../../hooks/useQuery';
+import { bindInvalidateOn, invalidate, useQuery } from '../../hooks/useQuery';
 import { useHotspotData } from '../../hooks/useHotspotData';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useReactions } from '../../hooks/useReactions';
@@ -32,6 +32,7 @@ import { AiPushTrack } from './ai-push/AiPushTrack';
 import { FeedModeBar, FeedDomainBar, FeedSearchBar } from './feed/FeedControls';
 import { FeedErrorPanel, FeedEmptyPanel, FeedSkeleton } from './feed/FeedStates';
 import { FeedMustRead } from './feed/FeedMustRead';
+import { FeedRegRadar, FeedRadarOverview, FeedSourceAlert } from './feed/FeedRadar';
 import { FeedPicked, FeedDeep, FeedQueue, FeedRead } from './feed/FeedStream';
 import type { FeedRowBinding } from './feed/FeedAtoms';
 import {
@@ -186,6 +187,25 @@ export function SentinelHomePage() {
     reloadPipe();
   }, [refresh, qualityQuery, reloadPipe]);
 
+  // V9-B3: 资讯页轮询 — 按采集间隔定时做「只读重拉」(refetch + invalidate + reloadPipe),
+  // 绝不触发 POST /api/refresh (DEV-0167 自激禁令)。readRefreshRef 持最新闭包, effect
+  // 仅随 collectMinutes 重建, 避免 items/refetch 每次渲染都重置定时器。
+  const feedRef = useRef<HTMLElement>(null);
+  const scrollToFeed = useCallback(() => {
+    feedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+  const readRefreshRef = useRef<() => void>(() => {});
+  readRefreshRef.current = () => {
+    void refetch();
+    invalidate('feed:');
+    reloadPipe();
+  };
+  useEffect(() => {
+    const ms = Math.max(collectMinutes, 1) * 60_000;
+    const t = window.setInterval(() => readRefreshRef.current(), ms);
+    return () => window.clearInterval(t);
+  }, [collectMinutes]);
+
   return (
     <SentinelShell layer="data" mode={mode} ingested={ingestedForHeader}>
       {/* ===== 阅读模式 & 频道条 ===== */}
@@ -223,6 +243,24 @@ export function SentinelHomePage() {
         loadingPage={loadingPage}
       />
 
+      {/* ===== V9-B3 采集源异常提示条 (只读重拉, 不触发采集) ===== */}
+      <FeedSourceAlert />
+
+      {/* ===== V9-B3 雷达带: 今日闭环 + 信号/雷达双卡 + 监管雷达 =====
+          仅 brief/alert/deep 模式渲染 — 精选 (scan) 主列数据源是 /api/hotspots/picked,
+          雷达带取自语料 feed (24h), 二者混排会让「核心信号」与精选列表自相矛盾。 */}
+      {mode !== 'scan' && (
+        <>
+          <FeedRadarOverview lead={lead} unread={newsUnread} onJump={scrollToFeed} />
+          <FeedRegRadar
+            onFilterCompliance={() => {
+              setIntelDomain('compliance_regulatory');
+              scrollToFeed();
+            }}
+          />
+        </>
+      )}
+
       {/* ===== 今日一句话摘要条 (R-15): 内容取自头条 summary, 不硬编码 ===== */}
       {mode !== 'scan' && !loading && !error && todayLine && (
         <div className="sn-oneline" data-testid="today-oneline" role="status">
@@ -234,7 +272,7 @@ export function SentinelHomePage() {
 
       {/* ===== 主布局 ===== */}
       <div className="layout">
-        <main className="maincol">
+        <main className="maincol" ref={feedRef}>
           {mode === 'scan' ? (
             /* 精选视图 (P2 2026-09-27): 独立数据源, 自带加载/空态, 不混排常规快讯流 */
             <FeedPicked state={pickedQuery.state} items={pickedQuery.data} binding={binding} />

@@ -29,32 +29,41 @@
   --sn-bg:var(--bg-primary);
   --sn-bg-lift:var(--bg-elevated);
   --sn-bg-hover:var(--bg-hover);
+  /* V9-B3 F5 (DEV-0471): 本块是 .sentinel 作用域 --sn-* 的唯一转发处, 但 sentinel 域
+     此前直接消费了两个只定义在 .settings-shell 作用域里的名字 (--sn-bg-panel /
+     --sn-sans), 在 .sentinel 下同样 guaranteed-invalid → background 退化初值、
+     font-family 退化浏览器默认衬线。补齐转发, 不动 12 处消费点。 */
+  --sn-bg-card:var(--bg-card);
+  --sn-bg-panel:var(--bg-card);
+  --sn-sans:var(--font-sans);
   --sn-ink:var(--text-primary);
   --sn-ink-2:var(--text-secondary);
   --sn-ink-3:var(--text-muted);
-  --sn-line:var(--border-default);
-  --sn-line-strong:var(--border-strong);
+  /* V9-B3 修正 (DEV-0471): B2 (8fd5aba) 曾把本块转发目标改名成一套 tokens.css 里
+     并不存在的词汇 (--border-default / --bg-success / --bg-error / --cat-finance …),
+     自定义属性引用未定义名 = guaranteed-invalid → 消费处 border/background 退化为
+     currentcolor / 初值。jsdom 不求值 CSS var, 四门全绿也照不出来, 故本批用
+     「无 fallback 的 var() 引用必须有定义」审计 (shell-tokens.test.ts) 机械化补齐。
+     删除的 --sn-blue-dim / --sn-cyan / --sn-gold / --sn-cat-trend / --sn-cat-gov /
+     --sn-cat-vuln / --sn-cat-enterprise = 零消费者且 L1 无对应色, 不留空壳。 */
+  --sn-line:var(--line);
+  --sn-line-strong:var(--line-strong);
   --sn-mint:var(--color-success);
-  --sn-mint-dim:var(--bg-success);
-  --sn-mint-soft:var(--bg-success-soft);
+  --sn-mint-dim:var(--mint-dim);
+  --sn-mint-soft:var(--mint-dim);
   --sn-red:var(--color-error);
-  --sn-red-dim:var(--bg-error);
+  --sn-red-dim:var(--red-dim);
   --sn-amber:var(--color-warning);
   --sn-amber-dim:var(--bg-warning);
   --sn-blue:var(--color-info);
-  --sn-blue-dim:var(--bg-info);
-  --sn-cyan:var(--accent-cyan);
-  --sn-gold:var(--accent-gold);
   --sn-cat-ai:var(--cat-ai);
-  --sn-cat-fin:var(--cat-finance);
-  --sn-cat-sec:var(--cat-security);
+  --sn-cat-fin:var(--color-finance);
+  --sn-cat-sec:var(--color-security);
+  --sn-cat-vc:var(--color-startup);
+  --sn-cat-git:var(--color-github);
   --sn-cat-startup:var(--cat-startup);
-  --sn-cat-trend:var(--cat-trending);
-  --sn-cat-gov:var(--cat-gov);
   --sn-cat-tech:var(--cat-tech);
   --sn-cat-bid:var(--cat-bid);
-  --sn-cat-vuln:var(--cat-vuln);
-  --sn-cat-enterprise:var(--cat-enterprise);
   /* V9 暗色面 (侧栏 / 系统卡) — 四主题均有定义, 保证侧栏恒为深墨 */
   --sn-inv:var(--surface-inverse);
   --sn-inv-2:var(--surface-inverse-2);
@@ -350,25 +359,28 @@
 /* ===== paper 主题覆盖: mint→gold 家族 + 暖纸红 accent + 直角化 (同 L1 纸面原则) =====
  * 特异度 (0,2,1) 压过 .sentinel 基础规则 (0,2,0), 不再依赖文件加载顺序 (A3 修复: 上移至 shell.css
  * 与基础规则同文件, 顺序不再是正确性前提; 特异度修复保留)。 */
-html[data-theme="paper"] .sentinel{--sn-accent:var(--paper-accent)}
+/* V9-B3 修正 (DEV-0471): --paper-accent / --paper-ink / --paper-tag-* 同属 B2 虚构词汇,
+   tokens.css 从未定义 → 整块 paper 覆盖此前全部 IACVT。改为转发既有令牌:
+   暖纸红 = paper 主题的 --red (#BE3426), 文字反白 = --text-on-color, 透明底 = color-mix。 */
+html[data-theme="paper"] .sentinel{--sn-accent:var(--red)}
 html[data-theme="paper"] .sentinel .controlbar,
 html[data-theme="paper"] .sentinel .feed{border-radius:0}
-html[data-theme="paper"] .sentinel .mode-btn[aria-pressed="true"]{background:var(--sn-mint-soft);color:var(--paper-accent)}
-html[data-theme="paper"] .sentinel .readmore{color:var(--paper-accent);border-color:var(--paper-accent-line)}
-html[data-theme="paper"] .sentinel .readmore:hover{background:var(--sn-mint-soft);border-color:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .mode-btn[aria-pressed="true"]{background:var(--sn-mint-soft);color:var(--red)}
+html[data-theme="paper"] .sentinel .readmore{color:var(--red);border-color:color-mix(in srgb,var(--red) 34%,transparent)}
+html[data-theme="paper"] .sentinel .readmore:hover{background:var(--sn-mint-soft);border-color:var(--red)}
 html[data-theme="paper"] .sentinel .tag{
-  background:var(--paper-tag-bg);color:var(--paper-accent);border:1px solid var(--paper-tag-line)}
-html[data-theme="paper"] .sentinel .heat-cells b.on{background:var(--paper-accent)}
-html[data-theme="paper"] .sentinel .mini-heat b.on{background:var(--paper-accent)}
-html[data-theme="paper"] .sentinel .hm-v{color:var(--paper-accent)}
-html[data-theme="paper"] .sentinel .hm-bar b.on{background:var(--paper-accent)}
-html[data-theme="paper"] .sentinel .beat-lights i.live{background:var(--paper-accent)}
-html[data-theme="paper"] .sentinel .pulse{background:var(--paper-accent);box-shadow:0 0 0 0 var(--sn-mint-soft)}
-html[data-theme="paper"] .sentinel .empty-cta{background:var(--paper-accent);color:var(--paper-ink)}
+  background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red);border:1px solid color-mix(in srgb,var(--red) 34%,transparent)}
+html[data-theme="paper"] .sentinel .heat-cells b.on{background:var(--red)}
+html[data-theme="paper"] .sentinel .mini-heat b.on{background:var(--red)}
+html[data-theme="paper"] .sentinel .hm-v{color:var(--red)}
+html[data-theme="paper"] .sentinel .hm-bar b.on{background:var(--red)}
+html[data-theme="paper"] .sentinel .beat-lights i.live{background:var(--red)}
+html[data-theme="paper"] .sentinel .pulse{background:var(--red);box-shadow:0 0 0 0 var(--sn-mint-soft)}
+html[data-theme="paper"] .sentinel .empty-cta{background:var(--red);color:var(--text-on-color)}
 /* 侧栏 navitem / brandmark / subtab.current / meter 走 --sn-lime(--lime) 转发,
    paper 主题的金色由 L1 令牌自身翻转, 不在此重复覆写 */
 html[data-theme="paper"] .sentinel .mode-btn.mode-alert-on[aria-pressed="true"]{background:var(--sn-red-dim);color:var(--sn-red)}
-html[data-theme="paper"] .sentinel .sn-subtab.current{background:var(--paper-accent);color:var(--paper-ink);border-color:var(--paper-accent)}
+html[data-theme="paper"] .sentinel .sn-subtab.current{background:var(--red);color:var(--text-on-color);border-color:var(--red)}
 
 @media(prefers-reduced-motion:reduce){
   .sentinel *,.sentinel *::before,.sentinel *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}

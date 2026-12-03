@@ -377,6 +377,14 @@ export function getLatestDigest<T = Digest>(): Promise<{ item?: T | null; digest
   return getJSON<{ item?: T | null; digest?: T | null }>('/api/digests/latest');
 }
 
+/**
+ * GET /api/digests?limit= — 简报列表 (created_at DESC)。
+ * 注意后端 total = len(items) 是截断后条数 (limit ≤ 100), 非全量计数。
+ */
+export function listDigests<T = Digest>(limit = 100): Promise<{ items: T[]; total: number }> {
+  return getJSON<{ items: T[]; total: number }>(`/api/digests?limit=${limit}`);
+}
+
 /** POST /api/digests/generate — 手动生成简报 (body 可选: {item_ids, summary}) */
 export function generateDigest<T = Digest>(body?: unknown): Promise<T | { item: T }> {
   return postJSON<T | { item: T }>('/api/digests/generate', body);

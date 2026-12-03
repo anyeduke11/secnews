@@ -24,7 +24,7 @@
 .sn-kb-meta { font-family:var(--sn-mono); font-size:10px; color:var(--sn-ink-3); }
 
 /* 知识统计 6 格 (demo .kb-stats) */
-.sn-kb-stats { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-bottom:17px; }
+.sn-kb-stats { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin-bottom:17px; }
 .sn-kb-stat {
   background:var(--sn-bg-card); border:1px solid var(--sn-line); border-radius:10px;
   padding:12px 14px; display:flex; flex-direction:column; gap:5px; min-width:0;
@@ -67,7 +67,7 @@
 .sn-kb-map-head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
 .sn-kb-map-head h3 { font-size:15px; margin:0; }
 .sn-kb-map-head span { font-size:10px; color:var(--sn-inv-ink-2); }
-.sn-kb-object-model { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:18px 0; }
+.sn-kb-object-model { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:18px 0; }
 .sn-kb-object-model div {
   background:color-mix(in srgb, var(--sn-inv-ink) 5%, transparent);
   border:1px solid color-mix(in srgb, var(--sn-inv-ink) 12%, transparent);
@@ -108,7 +108,7 @@
 .sn-kb-link-list li { font-size:11px; color:var(--sn-ink-2); line-height:1.8; }
 
 /* 领域云 (demo .domain-cloud) */
-.sn-kb-domain-cloud { display:grid; grid-template-columns:repeat(3,1fr); gap:11px; margin-bottom:18px; }
+.sn-kb-domain-cloud { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:11px; margin-bottom:18px; }
 .sn-kb-domain {
   background:color-mix(in srgb, var(--sn-lime) 10%, var(--sn-bg-card));
   border:1px solid var(--sn-line); border-radius:10px; padding:14px 15px;
@@ -128,7 +128,7 @@
 .sn-kb-table .mono { font-family:var(--sn-mono); color:var(--sn-ink-2); }
 
 /* Wiki 视图统计与管线 */
-.sn-kb-wiki-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px; }
+.sn-kb-wiki-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
 .sn-kb-panel { background:var(--sn-bg-card); border:1px solid var(--sn-line); border-radius:12px; padding:20px; }
 .sn-kb-panel-title { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:18px; }
 .sn-kb-panel-title h3 { font-size:13px; font-weight:700; margin:0; }
@@ -200,13 +200,13 @@
 @media (max-width:1150px) {
   .sn-kb-graph-layout { grid-template-columns:1fr; }
   .sn-kb-graph-panel { position:static; }
-  .sn-kb-stats { grid-template-columns:repeat(3,1fr); }
+  .sn-kb-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .sn-kb-domain-cloud { grid-template-columns:1fr 1fr; }
   .sn-kb-wiki-stats { grid-template-columns:1fr 1fr; }
 }
 @media (max-width:900px) {
   /* demo @900: kb-stats 仍 3 列 (与 @1150 同值, 显式保留说明层叠来源) */
-  .sn-kb-stats { grid-template-columns:repeat(3,1fr); }
+  .sn-kb-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .sn-kb-pagehead h1 { font-size:29px; }
   .sn-kb-paths { grid-template-columns:1fr; }
   .sn-kb-card-q { font-size:17px; }
@@ -218,7 +218,7 @@
 @media (max-width:600px) {
   /* demo @560: kb-stats 2 列 / domain-cloud 1 列 / map-flow gap8 / review-banner padding17 /
      pagehead h1 28 (hub-tab 的 @560 收窄是死声明 — 后置顶层 12px/10 15 胜出, 不实现) */
-  .sn-kb-stats { grid-template-columns:repeat(2,1fr); }
+  .sn-kb-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .sn-kb-domain-cloud { grid-template-columns:1fr; }
   .sn-kb-map-flow { gap:8px; }
   .sn-kb-review-banner { padding:17px; }

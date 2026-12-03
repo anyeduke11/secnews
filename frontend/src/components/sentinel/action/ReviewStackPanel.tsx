@@ -45,7 +45,7 @@ export function ReviewStackPanel({
     <section className="ac-panel ac-review" aria-labelledby="ac-h-review">
       <header className="ac-ph">
         <h2 id="ac-h-review">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M2 4.5L6.5 2 11 4.5 6.5 7z" stroke="currentColor" strokeWidth="1.5" stroke-linejoin="round" /><path d="M2 7.5L6.5 10 11 7.5" stroke="currentColor" strokeWidth="1.5" stroke-linejoin="round" /></svg>
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M2 4.5L6.5 2 11 4.5 6.5 7z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M2 7.5L6.5 10 11 7.5" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
           复习栈
         </h2>
         <span className="ac-phn num">{reviewStats ? `${reviewStats.due} DUE` : '…'}</span>

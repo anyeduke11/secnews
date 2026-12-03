@@ -26,6 +26,7 @@ import { trackInterest } from '../../../lib/interest';
 import { useQuery } from '../../../hooks/useQuery';
 import { usePipe } from '../../../shell/pipe';
 import type { HotspotItem } from '../../../types';
+import { plainSummary } from '../../../types';
 import { labelOf, relTime, safeHref } from './feedModel';
 
 /** GET /api/secnews/stats 消费面 (backend/secnews_dashboard.py L243-276) */
@@ -248,7 +249,7 @@ export function FeedRegRadar({ onFilterCompliance }: FeedRegRadarProps) {
                     </a>
                   ) : item.title}
                 </strong>
-                <small>{(item.summary ?? '').slice(0, 90) || '—'}</small>
+                <small>{plainSummary(item.summary, 90) || '—'}</small>
                 <span className="reg-date">{relTime(item.published_at ?? item.ingested_at)}</span>
               </article>
             );

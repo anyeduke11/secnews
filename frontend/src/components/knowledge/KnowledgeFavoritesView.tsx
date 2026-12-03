@@ -8,6 +8,7 @@
 import { useState, useEffect } from 'react';
 import { useImported } from '../../hooks/useImported';
 import { AsyncState } from '../../primitives/AsyncState';
+import { plainSummary } from '../../types';
 
 const SOURCE_TYPE_OPTIONS = [
   { value: '', label: '全部' },
@@ -149,9 +150,9 @@ export default function KnowledgeFavoritesView() {
                     {item.title}
                   </a>
                 </h3>
-                {item.summary && (
+                {item.summary && plainSummary(item.summary) && (
                   <p className="text-[11px] leading-relaxed mt-1 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
-                    {item.summary}
+                    {plainSummary(item.summary)}
                   </p>
                 )}
               </article>

@@ -71,7 +71,8 @@ export function PipeBar({ ingested }: { ingested: number | null }) {
           {pipe?.funnel
             ? pipe.funnel.map(f => (
               <span className="fs" key={f.stage}>
-                <i>{f.stage.replace(/^kl:/, '')}</i>
+                <i aria-hidden="true" />
+                {f.stage.replace(/^kl:/, '')}
                 <b className="num">{f.count}</b>
               </span>
             ))

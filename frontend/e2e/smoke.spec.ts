@@ -1,8 +1,10 @@
 import { test, expect, Page } from '@playwright/test';
 
 /**
- * 冒烟测试: 首页加载 + 基础导航 + console error 监听
- * 验证 Vite dev server + React 路由 + 后端 API 三个链路打通
+ * 冒烟测试 (V9 NAV4 口径, DEV-0478 重写):
+ * 旧版断言「/ 重定向到 /data」为 pre-V9 世界观 — /data 路由已不存在,
+ * / = 资讯雷达 (SentinelHomePage)。本套改为: 壳可达 + 四菜单直达 + 无 console error。
+ * 验证 Vite dev server + React 路由 + 后端 API 三个链路打通。
  */
 
 // 收集 console error (允许 React DevTools warning 等 noise)
@@ -10,10 +12,9 @@ function attachConsoleErrorListener(page: Page, errors: string[]) {
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       const text = msg.text();
-      // 允许 list: 网络错误 (后端可能 5xx), 不计入硬错误
-      // 但 React 渲染错误 / TypeScript 运行时错误必须捕获
+      // 允许网络错误 noise (后端可能 5xx), 但 React 渲染错误必须捕获
       if (
-        !text.includes('Failed to load resource') && // 网络 5xx 单独由 API 测试覆盖
+        !text.includes('Failed to load resource') &&
         !text.includes('favicon') &&
         !text.includes('ERR_CONNECTION_REFUSED')
       ) {
@@ -26,7 +27,7 @@ function attachConsoleErrorListener(page: Page, errors: string[]) {
   });
 }
 
-test.describe('冒烟测试 - 首页加载', () => {
+test.describe('冒烟测试 - V9 壳与四菜单', () => {
   let consoleErrors: string[];
 
   test.beforeEach(({ page }) => {
@@ -35,20 +36,19 @@ test.describe('冒烟测试 - 首页加载', () => {
   });
 
   test.afterEach(() => {
-    // 每个测试都断言无 console error (允许网络错误 noise)
     expect(consoleErrors, `console errors: ${consoleErrors.join('\n')}`).toEqual([]);
   });
 
-  test('首页 "/" 重定向到 /data 并加载完成', async ({ page }) => {
+  test('首页 "/" 直接渲染资讯雷达 (不再重定向 /data)', async ({ page }) => {
     await page.goto('/');
-    // / 会 Navigate 到 /data
-    await expect(page).toHaveURL(/\/data$/);
-    // 等待关键元素出现 (避免 Suspense fallback)
-    await expect(page).toHaveTitle(/热点地图.*SecNews/);
+    await expect(page).toHaveURL(/\/$/);
+    // V9 侧栏壳存在 (232px 暗色左侧栏 + 4 个一级入口)
+    await expect(page.locator('.sn-shell')).toBeVisible();
+    await expect(page.locator('.sn-sidebar .navitem')).toHaveCount(4);
   });
 
   test('index.html title 正确 (品牌口径: 热点地图 - SecNews)', async ({ page }) => {
-    await page.goto('/data');
+    await page.goto('/');
     const title = await page.title();
     expect(title).toContain('热点地图');
     expect(title).toContain('SecNews');
@@ -57,11 +57,33 @@ test.describe('冒烟测试 - 首页加载', () => {
   });
 
   test('页面根节点 #root 渲染了内容', async ({ page }) => {
-    await page.goto('/data');
+    await page.goto('/');
     const root = page.locator('#root');
     await expect(root).toBeVisible();
-    // 不应停留在白屏 (有非空 textContent)
     const text = await root.textContent();
     expect(text?.trim().length ?? 0).toBeGreaterThan(0);
+  });
+
+  test('四菜单直达: /work /knowledge /settings 均可加载且侧栏点亮唯一项', async ({ page }) => {
+    for (const path of ['/work', '/knowledge', '/settings']) {
+      await page.goto(path);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.locator('.sn-shell')).toBeVisible();
+      // current 唯一化 (chip/nav 双亮回归钉)。F5 复核: 侧栏类名实为 .navitem.active
+      // (MenuNav.tsx L69), 旧写法 .sn-navitem.current 全仓不存在 = 空断言, 已纠正。
+      // 不变量按族分: 四菜单路由侧栏恒亮 1; 二级 chip ≤1 (实测 /work 无 chip 族)。
+      expect(await page.locator('.navitem.active').count(), `${path} 侧栏点亮数`).toBe(1);
+      expect(await page.locator('.sn-subtab.current').count(), `${path} chip 点亮数`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('侧栏系统心跳卡渲染且指标不溢出容器', async ({ page }) => {
+    await page.goto('/');
+    const card = page.locator('.sn-system-card');
+    await expect(card).toBeVisible();
+    // 溢出回归钉 (截图取证: 管线漏斗数字行超出 232px 侧栏卡):
+    // 卡的滚动宽度不得超过其可视宽度
+    const overflow = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow, `.sn-system-card 横向溢出 ${overflow}px`).toBeLessThanOrEqual(1);
   });
 });

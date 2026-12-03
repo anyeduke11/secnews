@@ -1,9 +1,32 @@
 
 
-> **本文件只保留最近 13 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0462_DEV-0462.md`](docs/devlog/archive-DEV-0462_DEV-0462.md)。
+> **本文件只保留最近 15 条 DEV 记录（上限 25 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0463_DEV-0463.md`](docs/devlog/archive-DEV-0463_DEV-0463.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0478] e2e 全面实跑 + 排版一致性批（HTML 泄漏 / 侧栏溢出 / 叠字 / 脏数据 500）
+
+- **时间**: 2026-12-03
+- **类型**: e2e 基建修复 + 排版债务批；无版本 bump
+- **触发**: owner 指令「e2e 全面测试所有功能 + layout-retrofit 全站一致性（截图取证：卡片/按钮间距、字体悬浮、进度条超界）」。
+- **e2e 基建**: 基线 14 failed 根因 = Playwright 浏览器缺失（1234 构建下载中断残留，INSTALLATION_COMPLETE 标记说谎）。沙箱限速 ~20KB/s 无法完成 160MB 下载 → **workaround**: 复制完整 1243 构建到 1234 路径（CDP 前向兼容，冒烟+全量 17/17 实证）。〔环境性处置，不入仓；正规路径 = CI 的 playwright install〕
+- **e2e 套件重写 V9 NAV4 口径**（旧 spec 断言 / → /data 重定向为 pre-V9 世界观，/data 路由不存在）:
+  - `smoke.spec.ts`: / 直渲染资讯雷达 + 侧栏 4 navitem + 四菜单直达 current 唯一 + **系统卡 scrollWidth 溢出断言**
+  - `data-layer.spec.ts`: / 资讯雷达（频道条/检索条/feed 渲染）+ **摘要 HTML 泄漏回归钉**（article 内不得出现 `<p>`/`&amp;` 字面量）
+  - action-layer/knowledge-flow: 保留（浏览器装好后全过）
+- **摘要 HTML 泄漏修复 5 处**（RSS summary 带 `<p>IT之家…` 字面量直渲）: `FeedRadar.tsx`(reg 卡, 截图主诉) · `HotspotCard.tsx` · `secnews/feed/FeedCard.tsx` · `KnowledgeFavoritesView.tsx` · `UnifiedSearchPage.tsx`（summary 走 plainSummary, fts_snippet 的 `[`/`]` 标记非 HTML 保留）。
+- **排版债务修复**（layout-retrofit Step 4, 全部有实测数字支撑）:
+  1. `shell.css .beat-lights` 加 `flex-wrap:wrap` — 16 灯×14px+gap=254px > 卡内宽 168px，横向溢出 86px（截图「36 / 38」截断元凶）。
+  2. `shell.css .brandsub` 加 `overflow:hidden;text-overflow:ellipsis` — nowrap 文本 172px > 容器 147px，侧栏 scrollWidth 236>232（全路由 4-5px 溢出元凶）。
+  3. `PipeBar.tsx` 漏斗 `<i>{stage}</i>` 改为 `<i/>`+文本节点 — 阶段名塞进 6×6px 圆点元素，文字溢出叠排（截图左下乱字「raw0 refine0…」元凶）。
+  4. `sentinel.css`×3 + `knowledge-home.css`×7 共 10 处 `repeat(N,1fr)` → `repeat(N,minmax(0,1fr))` — grid blowout 防护（1fr=minmax(auto,1fr) 长不可断内容撑破轨道）。〔F5 复核纠正: 首版误记 8 处〕
+- **DOM 缺陷修复**（e2e console error 捕获）: `JudgingQueuePanel.tsx`/`ReviewStackPanel.tsx` `stroke-linejoin`→`strokeLinejoin`（React 驼峰属性）· `TaskMonitor.tsx` 标题栏 button 内嵌 button（validateDOMNesting）→ div 容器 + 平级按钮，折叠/自动/手动三交互语义不变。
+- **数据修复**: `/api/v1/cases` 500 根因 = `v1_cases` 表 2026-09-07 验收遗留行 `C12LIVE000000000000000001` 不合 `Case.id` ULID 契约（`^[A-Z2-7]{26}$`）→ pydantic ValidationError 整列 500。owner 裁决删除：先备份 `backups/v1_cases_demo_row_backup_2026-12-03.json` 再 DELETE，接口恢复 200（表余 10 行）。
+- **外部写入者事件**（owner 裁决处置）: 18:59-19:02 另一会话将 `WorkbenchPage.tsx` 替换为「self-contained demo」版（-188 行，违反真实接线约束）+ 新增 PersonalAgentWorkbench.tsx/personal-agent.css。owner 裁决「逐个恢复接入真实数据」→ WorkbenchPage.tsx/.test.tsx 恢复 HEAD（B4/DEV-0472 真实版, diff 归零）、demo 两文件进回收站。
+- **F5 独立复核（`reviews/DEV-0478.md`，修复有效性视角）**: 7 项全过、0 阻断；3 条备注主会话复算：① V9 设计源 untracked = 既有 owner 待决项（每批排除）；② minmax 实为 10 处（本条已纠正）；③ smoke `.sn-navitem.current` 确为空断言（类名不存在）→ 已改 `.navitem.active` 并复跑。
+- **验证（2026-12-03）**: tsc 0 · vitest **116 files / 813 passed** · **e2e 17/17 passed**（首轮 14 failed→0）· vite build 0 · generate_meta OK（无后端代码改动）· 五路由取证扫描 docOverflowX=0 / 容器溢出=0 / 子元素越界=0 / console error=0（/ /work /knowledge /settings /action）。
+- **挂账**: ① Playwright 浏览器本地缓存仍靠 1243→1234 复制，网络配额恢复后应 `playwright install chromium --force` 正规化；② 「历史设计迁移 V9」大项 — 工具页已在壳内（PageLayout→SentinelShell），DEV-0475 已收口色板/圆角/阴影/字号，本批收口溢出/叠字/间距类；页面级结构差异（如 secnews 子页卡片语言 vs sn-* 语言）待独立批；③ 截图类「按钮间距不合理」经取证未复现具体项（五路由溢出清零），若 owner 指认具体页面再修。
+- **关联文件**: `e2e/smoke.spec.ts` · `e2e/data-layer.spec.ts` · `feed/FeedRadar.tsx` · `HotspotCard.tsx` · `secnews/feed/FeedCard.tsx` · `knowledge/KnowledgeFavoritesView.tsx` · `search/UnifiedSearchPage.tsx` · `shell/shell.css` · `shell/PipeBar.tsx` · `sentinel/sentinel.css` · `knowledge/home/knowledge-home.css` · `sentinel/action/{JudgingQueuePanel,ReviewStackPanel}.tsx` · `TaskMonitor.tsx` · `WorkbenchPage.tsx`(恢复) · `backend/hotspot.db`(删 1 行) · `backups/v1_cases_demo_row_backup_2026-12-03.json`
 ## [DEV-0477] 挂账测试撑活模块裁决批（oauth_provider 删 / source_pipeline 删 / todo_repo 留）
 
 - **时间**: 2026-12-03
@@ -18,7 +41,6 @@
 - **验证（2026-12-03）**: 后端全量 `pytest backend/tests/` → **4875 passed / 5 skipped**（5 为既有环境性 skip）；`import backend.main` OK；`generate_meta --fix/--check` OK（**services 146→144**）；全仓 grep oauth/source_pipeline 零残留引用（test_credential_egress_guard 注释与 agent_engine 的 pi provider 配置字段 `oauth` 为无关域, 保留）。
 - **F5 独立复核（`reviews/DEV-0477.md`，裁决执行审计视角）**: 7 项 = 5 成立 / 1 部分成立 / 1 基本成立，**0 阻断，允许收口**。主会话复算：① 被删 c05 文件含 2 条 aggregator R03 **负向守卫**（断言 aggregator.py 不存在）复算属实 → 该守卫绑定 v1.0 C05「SourcePipeline 是新采集路径」语境，source_pipeline 已判删、aggregator 域已退役，守卫语义整体失效，**接受覆盖丢失**（不移植，fail-loud 记录于此）；② CHANGELOG DEV-0476 段旧措辞「实为活跃模块」与终判矛盾 → **已回改**为判断链四段式表述；③ code-wiki 两行「漂移」复算**驳回本批修复**——`docs/code-wiki/02-backend.md` 头部明文声明「基准: v0.7.x」= 版本化历史快照而非现行真源，部分修改反而破坏快照自洽；整体鲜度挂账后续文档整洁批。
 - **关联文件**: `backend/services/{oauth_provider,source_pipeline}.py`(删) · `backend/tests/{test_source_pipeline,test_c05_collection_to_source_pipeline,test_c05_pipeline_watermark}.py`(删) · `backend/tests/conftest.py` · `backend/tests/test_pipeline_p1_fix.py` · `backend/services/settings_service.py` · `backend/tests/test_settings_service.py`
-
 ## [DEV-0476] 孤儿代码全面清理批（死文件 20 + 死导出 49 + 本地垃圾 86）
 
 - **时间**: 2026-12-03
@@ -40,7 +62,6 @@
 - **四门证据（2026-12-03）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 116 passed / Tests 813 passed**（120/829 → 116/813：primitives 4 测试文件 + c11 R19.2 用例随删）；`npx vite build --logLevel error` exit 0；`generate_meta.py --check` OK（**services 147→146**，jobs/collectors/routers 不变；`--fix` 同步 7 文档）。后端 `import backend.main` 冒烟 OK；已删模块全仓零残留引用。
 - **文档漂移修正**: CLAUDE.md「53 *_repo.py」为既有陈旧声明（删前实际 52）→ 按实测 51 修正（generate_meta 不跟踪 repo 数，属手工口径）。
 - **关联文件**: `frontend/src/types/index.ts` · `api/{secnews,commands,knowledge,v1}.ts` · `index.css` · `c11_aggregate_and_sse.test.tsx` · `action-layer.spec.ts` · `shell-tokens.test.ts` · 删除清单见上
-
 ## [DEV-0475] 全站设计系统一致性批（字号下限 / 色板对齐 / 令牌化 / 冷阴影 / 圆角）
 
 - **时间**: 2026-12-03
@@ -473,38 +494,3 @@
   6. **F5 复核（`reviews/B-V3.md`）首轮 5 成立 / 1 不成立 / 1 无法判定**：① 「四轴停写」判不成立（残留 `commit_intent` 写路径）→ 已按事实精确化三处文档表述，不掩盖；② 「周增量由 job 产生」判无法判定（注册与链路可证、来源不可证）→ drill 已加 `source_intel_id` 判据，但「job 实际执行」仍需运行态日志，本条不宣称已证；③ 顺带修正 stale 数字：`hotspots` 10,387→10,448、`v1_signals` 9,276→9,305（DB 动态采集导致，均已标注实测时点）。
 - **DEV_LOG 三层结构维护（本批）**: 写入本条后按 `--keep 25` 重新生成索引。
 - **收口判定**: V3 代码态/演练态全绿；待 F5 独立复核 `reviews/B-V3.md` 后收口。
-## [DEV-0463] v0.9.0 V2: 引擎边界 B1~B4 放开 + 自动执行闭环（toolguard / deny 规则集 / 回执表 migration 146 / run_auto_execute_tick）
-
-- **时间**: 2026-12-02
-- **类型**: core 内功能（backend:agent_engine · backend:services · backend:repository · backend:scheduler）+ 引擎侧新增守卫（agent-engine:src）+ 1 个新 job + migration 146 + 单测/演练脚本；**无版本 bump**（`backend/version.py` 仍 0.8.12，v0.9.0 未发版）
-- **关联模块**: backend:agent_engine · backend:services（command_guard / execution_runner / intel_service / kpi_service）· backend:repository（run_repo / run_receipt_repo / migrations）· backend:scheduler（jobs / scheduler / extensions）· agent-engine:src（toolguard）· scripts（drill_v090_v2）· docs:权威PRD / PI_SCOPE / CHANGELOG
-- **关联文件**: `agent-engine/src/toolguard.ts`（新增，493 行）+ `agent-engine/tests/toolguard.test.ts`（29 例） / `backend/agent_engine/{agentdir,config,client,supervisor}.py`（`write_tool_policy` / allowlist / 默认 `none`） / `backend/services/command_guard.py`（`deny_reason_argv` / `deny_reason_command` / `validate_command_exec` / `validate_command_exec_string` / `exec_deny_policy_payload`） / `backend/repository/migrations/146_v2_run_receipts.sql` + `backend/repository/run_receipt_repo.py`（新增） / `backend/repository/run_repo.py`（`list_queued_with_approved_plan`） / `backend/services/kpi_service.py`（`run_receipt_stats`） / `backend/services/execution_runner/runner.py`（`ExecutionResult.missing`） / `backend/services/intel_service.py`（接 `sessions`/`skills`） / `backend/config/__init__.py`（`pi_executor_enabled=True`） / `backend/scheduler/jobs/maintenance.py`（`_run_auto_execute_tick` / `run_auto_execute_tick_job`）+ `backend/scheduler/jobs/__init__.py` + `backend/scheduler/scheduler.py` + `backend/extensions/__init__.py` / `scripts/drill_v090_v2.py`（新增） / `backend/tests/{test_agent_engine_v2_boundary,test_run_auto_execute,test_v2_run_receipts}.py`（新增） / `docs/v0.9.0/V0.9.0_PI_SCOPE.md`（§1 B2 偏差 + §2/§3/§4 状态） / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（§4 V2 行 + V2 任务表 + §6 数字） / `docs/CHANGELOG.md`
-- **触发**: owner「对于前期裁决限制进行全部放开……连安全闸一起放开（引擎获得写/执行能力）」+ v0.9.0 goal K2 内核（`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §4 V2）。唯一实现与验收依据 = `docs/v0.9.0/V0.9.0_PI_SCOPE.md` §1 **B1 目录 allowlist / B2 复用 `command_guard` 黑名单 / B3 env 显式白名单 / B4 全工具审计 + 写快照**。
-- **实现要点**:
-
-| # | 内容 | 关键决策 / 偏差（Rule 7 显式记录） |
-|---|------|-----------------------------------|
-| B1 | 目录 allowlist：`AGENT_ENGINE_ALLOWED_PATHS` 默认**空**（fail-closed）；`agentdir.write_tool_policy(cfg)` 物化 **`tool-policy.json`**（`repoRoot`/`allowedPaths`/`protectedPaths`=[backend, agent-engine]/`sessionsDir`/`auditLog`/`snapshotsDir`/`snapshotMaxBytes`=2MB/`commandDeny`）；cwd 下发到引擎子进程；`toolguard.ts::judgePath` 做 `realpath` 归属判定 | **偏差①**：`tool-policy.json` 为新增策略载体，**不替代**既有 `tools-registry.json`（后者职责 = `builtin_fetch` 端点白名单，两者并存）；**偏差②**：`protectedPaths` 硬拒 backend/agent-engine，属 B1 收紧而非放开 |
-| B2 | `command_guard.py` 新增 deny 规则集：`deny_reason_argv` / `deny_reason_command` / `validate_command_exec` / `validate_command_exec_string` / `exec_deny_policy_payload()`（12 键，经 `tool-policy.json` 的 `commandDeny` 下发引擎） | **偏差③**：PI_SCOPE §1 B2 原称「复用 command_guard 黑名单」，实测该文件**只有 argv[0] 白名单、无黑名单** → 新增 deny 规则集；**不改** `validate_command_argv` 的三方既有消费语义；docstring 与 PI_SCOPE §1 B2 均指向 DEV-0463 |
-| B3 | `AGENT_ENGINE_TOOLS` env 显式白名单，默认 **`"none"`** → 零工具暴露；`supervisor._env` 默认 `none`；删 env 即回滚 | 与 `tools-registry.json` 的关系：前者控「暴露哪些工具」，后者控「builtin_fetch 能访问哪些端点」 |
-| B4 | 全工具审计落 JSONL（**不含输出正文**）+ write/edit **变更前全文快照**入 `tool-snapshots/`（after 摘要进审计 JSONL）；`createToolGuard` 经 `tool_call`（执行前阻断）/ `tool_result`（观测）钩子 | 快照超 `snapshotMaxBytes` **跳过落盘**并审计标注 `snapshotSkipped`（非截断、不静默）；drill 验证快照可还原 `ORIGINAL` 且审计行无正文 |
-| 双闸 | `pi_executor_enabled` 默认 **`True`**（原默认关）+ gate `agent_engine` 默认开 → 消除「gate 开、执行体关」语义相反 | 运行态仍受 `AGENT_ENGINE_TOKEN` fail-closed 约束（无 token 不 spawn） |
-| job | `run_auto_execute_tick`（600s，`maintenance.py:550` 同步体 / L612 async 包装）：只取 `status='queued'` 且 `$.status='approved'`，逐条 claim(executor='pi')→start→`execution_runner.execute_and_settle(run_id, envelope, workspace="workspace/runs/{run_id}")`；异常 `_settle_abandoned_run` 判 failed；已在 `extensions.EXTENSION_JOBS["agent_engine"]` 登记并注册调度器 | jobs 54 → **55** |
-| 回执 | migration **146 `v1_run_receipts`** + `run_receipt_repo.py`；`ExecutionResult.missing: list[str]`（"run"/"artifact"/"receipt"）；`kpi_service.run_receipt_stats(days=7)` 纯 SQL 聚合（`auto_run_7d` 口径 = `trigger_source != 'user'`；`receipt_rate = with_receipt / runs_7d`） | **偏差④**：V2-6 原计划给 `v1_runs` 补列，实测已有 `plan_json/plan_hash/executor` 满足可查性 → **改落独立回执表** `v1_run_receipts`，不补列 |
-| 接线 | `intel_service.py` 接 `sessions.py` 命名会话（`client.use_session(f"intel:{anchor}", "intel", skill=domain)`）+ `skills.py::load_skill`，此前二者零生产调用方 | — |
-
-- **验证（门禁，附复跑命令）**:
-  1. **红线演练（隔离库）**: `.venv/bin/python3 scripts/drill_v090_v2.py` → **`=== 25/25 PASS ===`**：B1 allowlist=workspace/docs + protected=backend/agent-engine；`commandDeny` 12 键与 `exec_deny_policy_payload()` **逐键相等**；`judgePath` 7 用例 `bad=[]`（含 `../` 与符号链接逃逸，理由含「逃逸」）；双侧 8 拒 3 放（`漏=[]` / `误杀=[]`）；B4 审计行无输出正文 + 快照还原 `ORIGINAL`；B3 默认 `none` / 显式放开；5 run 全 `succeeded`（executor 全 `pi`、artifact 5/5、receipt 5/5）；`auto_run_7d [5]`、`receipt_rate [1.0]`、`queued>24h [0]`；第 3 轮 tick `{'attempted': 0, 'done': 0, 'failed': 0, 'skipped': 0}`（幂等）。
-  2. **后端定向**: `test_v2_run_receipts.py` **8 passed**；`test_run_auto_execute + test_agent_engine_v2_boundary + test_agent_engine + test_agent_engine_b1 + test_execution_runner + test_intel_service + test_pusher_chain_e2e` 联跑 **184 passed**。
-  3. **引擎侧**: `cd agent-engine && npx vitest run` → **78 passed / 6 files**（toolguard 29 / config 9 / runtimeResume 5 / persistence 7 / builtins 11 / server 17）。
-  4. **架构门**: `.venv/bin/python3 scripts/generate_meta.py --check` → **exit 0**，`{"jobs":55,"collectors":19,"routers":94,"services":151,"core_routers":73}`；migration SQL 文件数 `143`（001-146 缺号 066-069 = 142 个编号；另有 046 的 up/down 双文件 +1 = 143）。
-- **线上运行态（fail loud，如实记录）**: 段 6 只读基线 `{"runs_7d": 0, "auto_run_7d": 0, "receipts": "unavailable (migration 146 pending: 需重启后端 init_db)"}` —— **运行中后端仍是旧代码**，migration 146 未应用、`run_auto_execute_tick` 未装载；V2 线上退出条件需 owner 重启后端后自然累积，**不以演练数字冒充线上达成**。
-- **DEV_LOG 三层结构维护（本批）**: 写入 DEV-0463 后主文件达 **26 条 / 129,444 B**（超 25 条与 120KB 双阈值），`md5 -q ~/.ai-usage/scripts/split_devlog.py` = `de4a65b74f913f462232a30e14753ce6`（与 `AGENTS.md` 登记一致）→ 运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md --keep 25` → 主文件 **23 条 / 119KB**，新归档 `docs/devlog/archive-DEV-0440_DEV-0438.md`（3 条），`DEV_LOG_INDEX.md` 重生成 **329 条（主 23 + 归档 306）**，`AGENTS.md` 台账行同步（归档 17 文件）。复跑：`grep -c '^## \[DEV-' DEV_LOG.md` → `23`；`ls docs/devlog/ | wc -l` → `17`。
-- **Rule 12 fail loud（跳过/未做项，逐项披露）**:
-  1. **引擎真写/快照的 LLM 工具调用链未在线取证** —— `.env` / `backend/.env` 均无 `AGENT_ENGINE_TOKEN`，引擎子进程无法 spawn；本轮以**直驱 `agent-engine/dist/toolguard.js`** + 引擎 78 单测 + drill 25 项覆盖接缝替代，未走真实模型触发路径。
-  2. **未重跑全量 pytest** —— 本批以定向 184 passed + 8 passed 组合取证；全量基线仍为 DEV-0461 的 **4,945 passed / 5 skipped**。若 reviewer 要求全量背书，此为可指认缺口。
-  3. **`AGENT_ENGINE_ALLOWED_PATHS` 首发目录清单待 owner 确认** —— 演练使用隔离值 `workspace/,docs/`，生产未配置默认空 → fail-closed；不代表生产选择。
-  4. **`test_feature_gates.py` 与其它文件联跑失败**（cve_sync_to_security / mp2_extract / kl_pipeline_heartbeat），单独跑通过 → 既有跨文件顺序/隔离干扰，与本批改动无关，不在本批修。
-  5. 已知门禁口径：`run_receipt_rate` 分母为窗口内全部 run（含 user 触发），非仅自动执行；口径已写入 `kpi_service.run_receipt_stats` docstring 与 PRD §4 V2 行。
-- **收口判定**: V2 代码态/测试态/演练态全绿；待 F5 独立复核 `reviews/B-V2.md` 后收口。
-- **F5 复核处置（`reviews/B-V2.md`）**: 声明 1~10/11-num/11-rule7/12 **成立**；唯一**不成立=11-snap**（旧「前后摘要/超限截断」→ 实为 `.before` 全文 + after 摘要入审计 + 超限跳过标 `snapshotSkipped`）。判**可收口（有条件）＝只修文档**：已回改 PI_SCOPE/PRD/CHANGELOG/CLAUDE/migration(143·001-146·046 双文件·146)/drill 基线(`!= 'user'`)/本条 B4 与迁移说明。**复跑** drill `25/25`+meta exit 0。**遗留**：无 token 在线取证(`无法判定`)/线上 146 待 owner 重启/建议 `loadToolPolicy` 缺 `commandDeny` 键改告警。

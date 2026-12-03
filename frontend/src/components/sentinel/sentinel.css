@@ -571,7 +571,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 .sentinel .sn-context-target{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:10px;color:var(--sn-ink-3);flex-wrap:wrap}
 /* 四步工作流 (demo .workflow/.stage: grid 4 列 + 竖分隔 + 箭头) */
 .sentinel .sn-workflow{
-  display:grid;grid-template-columns:repeat(4,1fr);gap:0;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;
   background:var(--sn-bg-card);border:1px solid var(--sn-line);border-radius:14px;
   overflow:hidden;margin-bottom:22px;
 }
@@ -661,7 +661,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 .sentinel .sn-next-actions-head{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:16px;flex-wrap:wrap}
 .sentinel .sn-next-actions-head h2{font-size:19px;letter-spacing:-.025em;margin:0 0 5px}
 .sentinel .sn-next-actions-head p{font-size:11px;color:var(--sn-ink-3);margin:0}
-.sentinel .sn-ability-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sentinel .sn-ability-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .sentinel .sn-ability{padding:15px;background:color-mix(in srgb,var(--sn-lime) 12%,var(--sn-bg-card));border-radius:10px}
 .sentinel .sn-ability small{font-size:10px;color:var(--sn-ink-3)}
 .sentinel .sn-ability strong{display:block;font-size:20px;margin:8px 0 5px;letter-spacing:-.04em}
@@ -676,7 +676,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 }
 .sentinel .sn-mini-progress{display:flex;align-items:center;gap:9px;font-size:10px;color:var(--sn-ink-3)}
 .sentinel .sn-mini-progress .sn-meter{width:70px;margin:0}
-.sentinel .sn-action-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
+.sentinel .sn-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 .sentinel .sn-action-card{
   background:var(--sn-bg-card);border:1px solid var(--sn-line);border-radius:13px;
   padding:22px;transition:border-color .2s ease,box-shadow .2s ease;

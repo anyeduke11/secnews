@@ -4,6 +4,7 @@ import {
   getCategoryColorVar,
   getCategoryLabel,
   formatRelativeTime,
+  plainSummary,
 } from '../types';
 import { trackInterest } from '../lib/interest';
 
@@ -58,9 +59,9 @@ export function HotspotCard({ item, index, isFavorited = false, onToggleFavorite
             {item.title}
           </a>
         </h3>
-        {item.summary && (
+        {item.summary && plainSummary(item.summary) && (
           <p className="text-xs leading-relaxed mt-1.5 line-clamp-2" style={{ color: 'var(--text-secondary)' }}>
-            {item.summary}
+            {plainSummary(item.summary)}
           </p>
         )}
       </div>

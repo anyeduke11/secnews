@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased] — e2e 全面实跑 + 排版一致性批（HTML 泄漏 / 侧栏溢出 / 叠字 / 500）（2026-12-03，DEV-0478，未发版）
+
+owner 指令：e2e 全面测试 + layout-retrofit 排版修复（附截图取证）。无版本 bump。
+
+### Fixed
+- **摘要 HTML 泄漏 5 处**：RSS summary 的 `<p>IT之家…` 字面量直渲 → `plainSummary` 剥离（FeedRadar 监管卡 / HotspotCard / FeedCard / KnowledgeFavoritesView / UnifiedSearchPage）。
+- **侧栏系统卡溢出**：`.beat-lights` 16 灯 254px > 卡内 168px → `flex-wrap:wrap`；`.brandsub` nowrap 文本撑破侧栏 4px → ellipsis；管线漏斗阶段名从 6px 圆点元素拆出（截图叠字元凶）。
+- **grid blowout 防护 10 处**：`repeat(N,1fr)` → `repeat(N,minmax(0,1fr))`（sentinel.css ×3 + knowledge-home.css ×7）。
+- **DOM 缺陷**：`stroke-linejoin`→`strokeLinejoin`（JudgingQueuePanel/ReviewStackPanel）；TaskMonitor 标题栏 button 嵌 button → div + 平级按钮。
+- **/api/v1/cases 500**：v1_cases 表 1 行不合 ULID 契约的 2026-09 demo 遗留行（备份后删除，接口恢复 200）。
+- **e2e 套件 V9 口径重写**：smoke（/ 资讯雷达 + 四菜单 + 溢出断言）与 data-layer（资讯雷达 + HTML 泄漏回归钉）替换 pre-V9 的 /data 世界观；14 failed → **17/17 passed**。
+
+### Changed
+- WorkbenchPage 恢复 B4 真实接线版（外部会话 demo 替换，owner 裁决逐个恢复并删 demo 文件）。
+
+### Verification
+- tsc 0 · vitest 116f/813t · **e2e 17/17** · build 0 · generate_meta OK · 五路由实测溢出/子元素越界/console error 全清零。
+- 挂账：Playwright 浏览器本地靠 1243→1234 复制 workaround（待正规 install）；页面级结构差异（secnews 子页卡片语言）待独立批。
+
 ## [Unreleased] — 挂账测试撑活模块裁决（oauth_provider / source_pipeline 删，todo_repo 留）（2026-12-03，DEV-0477，未发版）
 
 owner 指令裁决 DEV-0476 F5 挂账的三件「测试撑活」模块。无功能改动。

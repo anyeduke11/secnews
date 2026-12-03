@@ -67,22 +67,28 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
       className="rounded-[var(--radius-md)] mb-3"
       style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
     >
-      {/* 标题栏 (可点击折叠) */}
-      <button
-        onClick={() => setCollapsed(c => !c)}
+      {/* 标题栏 (可点击折叠)。DEV-0478: 原整条是 <button> 且内嵌两个 <button> —
+          validateDOMNesting 违规 (e2e console error); 改为 div 容器 + 平级按钮。 */}
+      <div
         className="w-full flex items-center justify-between px-3 py-2 text-xs"
-        style={{ color: 'var(--text-primary)', cursor: 'pointer' }}
+        style={{ color: 'var(--text-primary)' }}
       >
-        <span className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setCollapsed(c => !c)}
+          className="flex items-center gap-2 text-xs"
+          style={{ color: 'inherit', cursor: 'pointer', background: 'none', border: 0 }}
+        >
           <span style={{ display: 'inline-block', transform: collapsed ? 'rotate(-90deg)' : 'rotate(0)', transition: 'transform 0.15s' }}>▾</span>
           <span className="font-semibold">📋 任务监控</span>
           <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
             ({tasks.length})
           </span>
-        </span>
-        <span className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
+        </button>
+        <span className="flex items-center gap-2">
           <button
-            onClick={e => { e.stopPropagation(); setAutoRefresh(a => !a); }}
+            type="button"
+            onClick={() => setAutoRefresh(a => !a)}
             className="btn-ghost px-2 py-0.5 text-[10px]"
             style={{ color: autoRefresh ? 'var(--color-ai)' : 'var(--text-muted)' }}
             title={autoRefresh ? '暂停自动刷新' : '恢复自动刷新'}
@@ -90,7 +96,8 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
             {autoRefresh ? '⏸ 自动' : '▶ 暂停'}
           </button>
           <button
-            onClick={e => { e.stopPropagation(); loadTasks(); }}
+            type="button"
+            onClick={loadTasks}
             disabled={loading}
             className="btn-ghost px-2 py-0.5 text-[10px]"
             style={{ color: 'var(--text-muted)', opacity: loading ? 0.6 : 1 }}
@@ -99,7 +106,7 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
             {loading ? '…' : '↻ 刷新'}
           </button>
         </span>
-      </button>
+      </div>
 
       {/* 展开时显示任务列表 */}
       {!collapsed && (

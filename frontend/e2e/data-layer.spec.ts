@@ -1,12 +1,13 @@
 import { test, expect, Page } from '@playwright/test';
 
 /**
- * 资料层 (/data) e2e 测试
- * - 页面加载
- * - 分类切换 (CategoryNav)
- * - 分页 (HotspotGrid 分页器)
+ * 资讯雷达 (/) e2e 测试 (V9 NAV4 口径, DEV-0478 重写)
+ * 旧版测 /data — 该路由不存在 (资料层能力即 / 资讯雷达, V9-B2 收口)。
+ * - 页面加载 + 频道/检索条存在
+ * - feed 卡片渲染
+ * - 摘要 HTML 泄漏回归钉 (DEV-0478: RSS summary 必须经 plainSummary 剥离 <p> 等标签)
  *
- * 定位策略: 优先 role/text (a11y friendly), 不依赖 className
+ * 定位策略: 优先 role/text/data-testid (a11y friendly), 不依赖 className 细节
  */
 
 function attachErrorListener(page: Page, errors: string[]) {
@@ -25,7 +26,7 @@ function attachErrorListener(page: Page, errors: string[]) {
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
 }
 
-test.describe('资料层 /data', () => {
+test.describe('资讯雷达 /', () => {
   let consoleErrors: string[];
 
   test.beforeEach(({ page }) => {
@@ -38,33 +39,42 @@ test.describe('资料层 /data', () => {
   });
 
   test('页面加载并显示热点内容', async ({ page }) => {
-    await page.goto('/data');
-    // 等待 Suspense fallback 消失
-    await expect(page).toHaveURL(/\/data$/);
-    // 关键: 不停留在 "正在排版…" fallback
-    await expect(page.getByText('正在排版…')).toHaveCount(0, { timeout: 15_000 });
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/$/);
+    // 雷达带或资讯流任一渲染出真实条目即算加载完成
+    await expect(page.locator('article').first()).toBeVisible({ timeout: 15_000 });
   });
 
-  test('分类导航存在并可切换', async ({ page }) => {
-    await page.goto('/data');
-    // 等待主内容渲染 (避免 fallback)
-    await expect(page.getByText('正在排版…')).toHaveCount(0, { timeout: 15_000 });
-
-    // 找到任意一个分类导航项 (CategoryNav 中的按钮/链接)
-    // 安全: 用 getByRole 定位, 不依赖具体文案
-    const navItems = page.getByRole('button').or(page.getByRole('link'));
-    const count = await navItems.count();
-    expect(count).toBeGreaterThan(0);
+  test('频道条与检索条存在并可交互', async ({ page }) => {
+    await page.goto('/');
+    // 检索输入框 (全文搜索)
+    const search = page.getByRole('textbox').or(page.getByRole('searchbox'));
+    await expect(search.first()).toBeVisible({ timeout: 15_000 });
+    // 频道 chips (全量/精选/深度/告警)
+    await expect(page.getByRole('button', { name: /全量/ })).toBeVisible();
   });
 
-  test('分页器或列表加载后存在交互元素', async ({ page }) => {
-    await page.goto('/data');
-    await expect(page.getByText('正在排版…')).toHaveCount(0, { timeout: 15_000 });
+  test('摘要不得泄漏原始 HTML 标签 (plainSummary 契约回归钉)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('article').first()).toBeVisible({ timeout: 15_000 });
+    // 等数据流渲染稳定
+    await page.waitForTimeout(1500);
+    const leaked = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('article p, article small, .sn-oneline-v, .sn-reg-card small'))
+        .filter((el) => {
+          const t = el.textContent ?? '';
+          return /<p>|<\/p>|<strong>|&amp;|&#\d+;/.test(t);
+        })
+        .map((el) => (el.textContent ?? '').slice(0, 80),
+      ),
+    );
+    expect(leaked, `原始 HTML 泄漏: ${leaked.join(' | ')}`).toEqual([]);
+  });
 
-    // 给数据 fetch 一点时间
-    await page.waitForTimeout(2000);
-
-    // 页面应有可点击元素 (卡片 / 按钮 / 链接任一)
+  test('分页/翻页控件加载后存在交互元素', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('article').first()).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(1000);
     const interactives = page.getByRole('button').or(page.getByRole('link')).or(page.getByRole('article'));
     const count = await interactives.count();
     expect(count).toBeGreaterThan(0);

@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { ToolPageHeader } from '../../primitives/ToolPageHeader';
 import { ApiError } from '../../lib/api';
 import { searchGlobal, searchWikiChunks } from '../../api/knowledge';
+import { plainSummary } from '../../types';
 
 interface SearchItem {
   entity_type: string;
@@ -208,9 +209,9 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
                       </span>
                     )}
                   </div>
-                  {(item.summary || item.fts_snippet) && (
+                  {(plainSummary(item.summary) || item.fts_snippet) && (
                     <p className="text-[10px] line-clamp-2 mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                      {item.summary || item.fts_snippet}
+                      {plainSummary(item.summary) || item.fts_snippet}
                     </p>
                   )}
                 </li>

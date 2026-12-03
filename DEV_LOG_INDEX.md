@@ -1,12 +1,15 @@
 # DEV_LOG 全量索引
 
-> 共 341 条（主文件 13 条 + 归档 328 条）；最后更新 2026-12-03 17:15。
+> 共 344 条（主文件 15 条 + 归档 329 条）；最后更新 2026-12-03 19:17。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 13 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 348 个 = 解析条目 341 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 15 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 351 个 = 解析条目 344 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0478] | 2026-12-03 - | e2e 全面实跑 + 排版一致性批（HTML 泄漏 / 侧栏溢出 / 叠字 / 脏数据 500） | `e2e/smoke.spec.ts` · `e2e/data-layer.spec.ts` · `feed/FeedR | - |
+| [DEV-0477] | 2026-12-03 - | 挂账测试撑活模块裁决批（oauth_provider 删 / source_pipeline 删 / | `backend/services/{oauth_provider,source_pipeline}.py`(删) ·  | - |
+| [DEV-0476] | 2026-12-03 - | 孤儿代码全面清理批（死文件 20 + 死导出 49 + 本地垃圾 86） | `frontend/src/types/index.ts` · `api/{secnews,commands,knowl | - |
 | [DEV-0475] | 2026-12-03 - | 全站设计系统一致性批（字号下限 / 色板对齐 / 令牌化 / 冷阴影 / 圆角） | `types/index.ts` · `types/index.test.ts` · `hooks/useHooks.t | - |
 | [DEV-0474] | 2026-12-03 - | V9-B6 前端重构：/settings 迁 V9 八项 IA（pagehead + 210px 平 | `components/settings/SettingsPage.tsx` / `.test.tsx` · `sett | - |
 | [DEV-0473] | 2026-12-03 - | V9-B5 前端重构：/knowledge 主页迁 V9 四视图（图谱/体系/Wiki/卡片） | `components/KnowledgePage.tsx` · `knowledge/home/KnowledgeHo | - |

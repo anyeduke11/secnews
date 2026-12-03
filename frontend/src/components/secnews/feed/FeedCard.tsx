@@ -4,7 +4,7 @@
  * 报纸风格的单条安全资讯展示。
  * DEV-0176 T0.4: 显示实践域徽标 (命中兴趣域时高亮, 高亮名单由接口 interest_domains 回传)。
  */
-import { PRACTICE_DOMAIN_LABELS } from '../../../types';
+import { PRACTICE_DOMAIN_LABELS, plainSummary } from '../../../types';
 import { useReactions } from '../../../hooks/useReactions';
 import { ReactionButtons, useReactionAction } from '../../sentinel/ReactionButtons';
 
@@ -46,9 +46,9 @@ export function FeedCard({ item, interestDomains }: FeedCardProps) {
             <h3 className="text-sm font-medium leading-snug line-clamp-2" style={{ color: 'var(--text-primary)' }}>
               {item.title}
             </h3>
-            {item.summary && (
+            {item.summary && plainSummary(item.summary) && (
               <p className="text-xs mt-1 line-clamp-2 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {item.summary}
+                {plainSummary(item.summary)}
               </p>
             )}
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">

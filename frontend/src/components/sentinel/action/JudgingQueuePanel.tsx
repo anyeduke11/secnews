@@ -34,7 +34,7 @@ export function JudgingQueuePanel({
     <section className="ac-panel ac-out" aria-labelledby="ac-h-out">
       <header className="ac-ph">
         <h2 id="ac-h-out">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M3.5 12.5l.9-3.2 6.6-6.6 2.3 2.3-6.6 6.6z" stroke="currentColor" strokeWidth="1.5" stroke-linejoin="round" /><path d="M9.3 4.2l2.3 2.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M3.5 12.5l.9-3.2 6.6-6.6 2.3 2.3-6.6 6.6z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M9.3 4.2l2.3 2.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
           判读待办
         </h2>
         <span className="ac-phn num">{actions.length} PENDING</span>

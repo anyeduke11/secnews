@@ -1,5 +1,34 @@
 # Changelog
 
+## [Unreleased] — 前端重构 V9-B4：工作台双 tab（今日简报 / 本周行动）（2026-12-03，DEV-0472，未发版）
+
+`/work` 按 demo `#page-workbench` 落地：pagehead + 今日简报 / 本周行动双 tab；全部真实 FastAPI 接线。`backend/version.py` 仍 0.8.12。
+
+### Added
+- **今日简报 tab**（`work/WorkBriefTab.tsx`）：context-bar 真实头条 → 四步工作流（状态由 `fetchPipe()` 的 `kl:*` 计数推导）→ 左 AI 简报正文（`GET /api/v1/workflow/briefs` 的 `body_md`，轻量 markdown 分节渲染）+ 右行动清单（advice 草稿）/ 情报确认率（简报 stats 真实代理指标）/ runlog（真实管道计数）/ 分析输入（hotspots top3）。
+- **「运行分析」= `POST /api/v1/workflow/briefs/generate`**（幂等），失败 `role=alert`；显示简报不触发生成（测试锁）。
+- **本周行动 tab**（`work/WorkActionTab.tsx`）：SLA 跟踪队列（`/api/v1/workflow/slas`）+ 能力验证四格（今日情报 / 近 7 日知识 / 待确认建议 / 到期复习，全真实计数）+ 最近能力证据（KPI 面板）+ handoff + 行动建议卡（advice 真实草稿）+ 既有能力区块 10 卡 + 已挡条目。
+- `work/workModel.ts`（162 行纯函数：markdown 解析 / 四步状态机 / 置信度代理 / runlog / 完成率 / 阅读时长）+ 11 用例语义测试。
+
+### Fixed
+- **`usePipe()` 在页面组件体取不到心跳**：`PipeProvider` 在 `SentinelShell` 内部，页面组件体在 Provider 之外 → 四步工作流恒 pending。改页面自拉 `fetchPipe()`（壳心跳不变），生成简报后重拉。
+- **advice counts 键错（F5 阻断）**：后端 counts 为 `"{status}:{advice_type}"` 复合键，原实现取 `counts.draft` → 生产「待确认建议」恒 `—`、完成率恒 `0/0`。新增 `sumAdviceCounts` 前缀聚合 + 回归锁（flat 键不生效）。
+- **「近 7 日新增知识」口径错（F5 阻断）**：`knowledge/items` 的 `total` 忽略 `since` → 改「知识库条目总数」。
+- **「今日情报 24h」口径错（F5 阻断）**：`/api/hotspots` 默认 `time_range=7d` → 该格改用 `fetchIngested24h()`（24h 真实口径）。
+- **demo 层叠数值回改（F5 复算）**：`.sn-pagehead h1` 32px / `p` 14px（漏取 demo 顶层 refinement）；`.sn-panel` radius 12；`.sn-panel-title` mb 18；`.sn-task-item` grid 3 列 gap13 padding16；`.sn-action-card` padding 22；`.sn-handoff` gap 8；`.sn-action-card-head h3` 15px；「能力验证」副标题恢复 demo 原文。
+- advice 单条 `card_click` 埋点恢复（`goAction(adviceId)`）；`.gitignore` 补 `/workspace/intel-*.json`。
+
+### Deviations（fail loud）
+- **「沉淀到知识库」不实现**：`POST /api/v1/knowledge/generate` 必填 case/judgment/action/cve 四元组，与简报不匹配，无其它写 wiki 端点 → 不造假按钮（挂账）。
+- 「成长报告」drawer → 跳 `/report`；handoff「直接写一篇解读」→「去行动队列」；「AI 分析置信度」→ 真实「情报确认率」；能力验证四格 = 真实计数（demo 为本地打分）；runlog = 真实管道计数（demo 为固定文案）。
+- demo 通用类名（`.stage/.action-card/.ability`）→ `sn-` 前缀；demo 字面色 / 渐变 → `color-mix` 令牌近似；insight-grid / brief-quote 为 mock 结构 → 按真实 `body_md` 分节渲染，不做假洞察卡。
+
+### Verification（门禁）
+- `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 117 passed / Tests 805 passed**（0 失败 0 跳过，含 workModel 11 用例与页面 8 用例）；`npx vite build --logLevel error` exit 0；`generate_meta.py --check` OK（56/19/93/147/73）。
+- 既有功能保留：能力卡 / KPI / 已挡条目随「本周行动」tab 挂载，`nav4_shell.test` 断言定位迁至 `work/WorkActionTab.tsx`（意图不变）。
+- **F5 双视角复核**：见 `reviews/V9-B4-A.md` / `reviews/V9-B4-B.md`。
+- **挂账**：浏览器像素取证仍受 browser guest 不可用阻塞。
+
 ## [Unreleased] — 前端重构 V9-B3：资讯雷达页 + B2 悬空 token 回归修复（2026-12-03，DEV-0471，未发版）
 
 `/`（资讯雷达）页面按 demo `page-intel` 落地，全部真实 FastAPI 接线；顺带修掉 B2 遗留的 CSS 变量回归。`backend/version.py` 仍 0.8.12，无后端改动。

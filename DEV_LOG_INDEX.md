@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 337 条（主文件 14 条 + 归档 323 条）；最后更新 2026-12-03 08:00。
+> 共 338 条（主文件 13 条 + 归档 325 条）；最后更新 2026-12-03 12:26。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 14 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 344 个 = 解析条目 337 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 13 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 345 个 = 解析条目 338 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0472] | 2026-12-03 - | V9-B4 前端重构：/work 工作台迁 V9 双 tab（今日简报 / 本周行动） | `frontend/src/components/sentinel/WorkbenchPage.tsx` · `Work | - |
 | [DEV-0471] | 2026-12-03 - | V9-B3 前端重构：资讯雷达页（采集轮询 + 雷达带四块）+ B2 悬空 token 回归修复 | `frontend/src/components/sentinel/feed/FeedRadar.tsx`（新）· `F | - |
 | [DEV-0470] | 2026-12-02 - | V9-B2 前端重构：NAV3 反转为 NAV4 四菜单 + V9 232px 暗色侧栏壳（band | `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（§壳形态与一级导航再裁决）· ` | - |
 | [DEV-0469] | 2026-12-02 - | v0.9.0 工具面开放：AGENT_ENGINE_TOOLS 实名白名单生效（无代码改动） | - | - |

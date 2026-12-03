@@ -522,7 +522,8 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
     expect(ROUTES_TSX).toMatch(/path="\/knowledge\/khub"/);
     expect(ROUTES_TSX).toMatch(/path="\/action\/events"/);
     // /work 能力卡承接: 通稿审核 / 质量校对 / 发行统计 经落地页导航卡进入
-    const work = readFileSync(join(ROOT, "src/components/sentinel/WorkbenchPage.tsx"), "utf-8");
+    // V9-B4 (DEV-0472): 能力卡数据源随 workbench 双 tab 拆分迁至 work/WorkActionTab.tsx
+    const work = readFileSync(join(ROOT, "src/components/sentinel/work/WorkActionTab.tsx"), "utf-8");
     for (const to of ["/action/events", "/quality", "/secnews/analytics"]) {
       expect(work).toContain(`to: '${to}'`);
     }

@@ -1,9 +1,51 @@
 
 
-> **本文件只保留最近 14 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0457_DEV-0453.md`](docs/devlog/archive-DEV-0457_DEV-0453.md)。
+> **本文件只保留最近 13 条 DEV 记录（上限 25 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0459_DEV-0459.md`](docs/devlog/archive-DEV-0459_DEV-0459.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0472] V9-B4 前端重构：/work 工作台迁 V9 双 tab（今日简报 / 本周行动）
+
+- **时间**: 2026-12-03
+- **类型**: 前端页面重构（批 4/7：V9-B4）；无后端改动、无版本 bump（`backend/version.py` 仍 0.8.12）
+- **触发**: 承接 DEV-0470 六项裁决（NAV4 / 分批增量 / V9 暖纸+lime / 改写亮色 `:root` / V9 左侧栏壳 / 自冲突以 demo 为准），把 `/work`（demo `#page-workbench`）落地。
+- **结构（demo 保真）**: `pagehead`（eyebrow `AI OPERATIONS / 02` + h1 `AI 解读.` + 描述 + head-actions）→ `.sn-work-tabs` 双 tab（今日简报 / 本周行动）→ 两个 `.sn-work-view`。今日简报 = context-bar（真实头条）→ 四步 workflow（信号采集/语义理解/知识沉淀/行动建议）→ `workbench-grid`（左 AI 简报正文 / 右 行动清单 + 置信度 + runlog + 分析输入）；本周行动 = 本周行动队列（SLA）→ 能力验证四格 → 最近能力证据（KPI）→ handoff → 行动建议（advice 卡）→ 既有能力区块 10 卡 → 已挡条目。
+- **真实 API 接线（零 localStorage mock）**:
+  1. 今日简报 = `GET /api/v1/workflow/briefs?limit=7` 的 `body_md`（后端 `workflow_brief_service` 真实生成，`## 摘要/链路漏斗/在途积压/SLA/当日动作` 结构）+ `stats`。
+  2. **「运行分析」= `POST /api/v1/workflow/briefs/generate`**（demo 该按钮的真实对应；幂等命中既有返回 `created=false`），前端 `runAnalysis` → 重拉 briefs → 回今日简报 tab；失败 `role=alert` 提示条。
+  3. 上下文/分析输入 = `GET /api/hotspots?limit=3`（真实头条 + top3，点击进 `/deep/hotspot/:id`）。
+  4. 行动清单 = `GET /api/v1/advice?status=draft&limit=5`（真实建议 + counts）。
+  5. 四步状态 = `fetchPipe()` 的 `kl:*` funnel 真实计数（`kl:raw`→采集，`kl:refine+kl:link`→语义，`kl:structure+kl:publish`→沉淀，advice 总数→行动）。
+  6. 本周行动 = `GET /api/v1/workflow/slas?limit=8`（真实 SLA 跟踪项）。
+  7. 能力验证四格 = hotspots.total / knowledge since 7d total / advice counts.draft / reviews due 条数（全部真实计数）。
+  8. 最近能力证据 = `WorkbenchKpiPanel`（`GET /api/v1/workbench/kpi?days=7`）。
+- **缺陷修复（本批发现）**: `usePipe()` 在页面组件体取不到心跳 —— `PipeProvider` 在 `SentinelShell` 内部，页面组件体在 Provider 之外（`pipe.tsx:82-89` 注释已写明「pipe 只在壳的子树内可读」），context 默认值 `{pipe:null}` 会让四步恒为 pending。修法 = 页面自拉 `fetchPipe()`（壳心跳仍由 Provider 独立持有），并在测试里以 `/api/kl/pipeline/stats` fixture 锁住 done/active 推导。
+- **执行侧偏离（Rule 12 fail loud，demo 均为本地 mock 或无不匹配真实端点）**:
+  1. **「沉淀到知识库」按钮不实现**：`POST /api/v1/knowledge/generate` 必填 `case_id/judgment_id/action_id/cve_id` 四元组，与简报语义不匹配；无其它「写一条 wiki」前端可用端点 → 不造按钮（§4 挂账）。
+  2. **「成长报告」drawer（本地统计）→ 跳既有 `/report`**；**handoff「直接写一篇解读」→「去行动队列」(`/action`)**（无写作端点）。
+  3. **「AI 分析置信度」→「情报确认率」代理指标**：真实后端无置信度字段，`confidenceOf()` 取简报 `stats.funnel.stages[0]` 的 rate + `trunk_span_24h`，无统计时显示「—」（不编造数字）。
+  4. **能力验证四格**：demo 为本地 evidence 打分 → 改四个真实计数（今日情报 / 近 7 日知识 / 待确认建议 / 到期复习）。
+  5. **runlog**：demo 固定四行文案 → 真实 `sources registered / signals collected / deduplicated / graph linked / queue`，`ok=false` 渲染 ⚠（dead>0 或 queue.error>0）。
+  6. **`.action-card/.ability/.stage` 等 demo 通用类名 → 统一 `sn-` 前缀**（避免与既有/未来页面同名冲突）；demo `.work-tabs` 顶部 tab 用 `.sn-work-tab.active{background:var(--sn-inv);color:var(--sn-lime)}` 语义色；demo 字面色（`#e9eedf`/`#f1f2ec`/`#dce2d3` 等）→ `color-mix(--sn-lime/--sn-ink …)` 令牌近似；`.brief-header` 渐变 → 纯色 mix。
+  7. demo `#page-workbench` 的 `<div class="pagehead">` 判定为**页面级头部**（非壳层），放在页面组件内而非壳。
+- **既有功能保留（不因重排丢失）**: 能力区块 10 卡 / `WorkbenchKpiPanel` / `SuppressedItemsPanel` / 近 7 日增量 —— 全部迁入「本周行动」tab；`nav4_shell.test` 的能力卡断言随之指向 `work/WorkActionTab.tsx`（断言意图不变：三个工具入口必须仍可达）。
+- **新增文件**: `components/sentinel/work/workModel.ts`（162 行纯函数：parseBrief / workStages / confidenceOf / runlogLines / adviceDoneRatio / readingMinutes）· `work/WorkBriefTab.tsx`（229 行）· `work/WorkActionTab.tsx`（181 行）· `work/workModel.test.ts`（11 用例）；`WorkbenchPage.tsx` 重写为 182 行（原 133 行导航聚合页）。
+- **测试**: `WorkbenchPage.test.tsx` 重写 8 用例（默认 tab 真实简报正文 + 期号 + 四步 done/active + context-bar 头条；运行分析 POST 恰一次且显示不触发生成；切 tab 后 10 卡 + KPI + 已挡 + 四格 + SLA + 增量；行动清单 headline 与 `0 / 1 已确认`；两处空态；接口失败不崩；NAV4 高亮）。`workModel.test.ts` 11 用例锁语义（分节/加粗剥壳、第一个空档 active 且阻断后续、null 全 pending、置信度档位与「—」、runlog ok 判定、完成率、阅读时长）。
+- **四门证据（2026-12-03）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 117 passed (117) / Tests 805 passed (805)**，0 失败 0 跳过；`npx vite build --logLevel error` exit 0（仅 browserslist 数据旧提示）；`python3 scripts/generate_meta.py --check` → OK（56/19/93/147/73，7/7 文档一致）。悬空 token 守卫（3 用例）随全量绿。
+- **挂账**: ① 「沉淀到知识库」待后端提供简报→wiki 的直接端点后再接；② 浏览器像素取证仍受 browser guest 不可用阻塞（B4 同样只有源码层叠证据）；③ demo 简报的 insight-grid / brief-quote 为 mock 结构，真实 body_md 无对应内容 → 按 markdown 分节渲染（不做假洞察卡）。
+- **F5 双视角独立复核（`reviews/V9-B4-A.md` 保真复算 / `reviews/V9-B4-B.md` 接线与删除行）→ 10 项修复**:
+  1. **advice counts 真实键（B #1，阻断）**: 后端 `advice_service.py` 的 counts 是 `"{status}:{advice_type}"` 复合键（`count_by_status_type()` 拼装），原实现取 `counts.draft` → 生产「待确认建议」恒 `—`、完成率恒 `0/0`（旧 WorkbenchPage 同病）。新增 `sumAdviceCounts(counts, status)` 前缀聚合；测试 fixture 改真实键 `{'draft:detection':1}`，并在 workModel.test 加回归锁（flat `{draft:5}` 必须不生效）。
+  2. **knowledge total 不含 since（B #2，阻断）**: `api/knowledge_items.py` 的 `total = count_items(domain)` 忽略 `since` → 不能声称「近 7 日新增」。口径改为「知识库条目总数」（能力格 + sec-meta 同步），测试断言同步。
+  3. **hotspots 默认 7d（B #3，阻断）**: `api/hotspots.py` `time_range` 默认 `7d` → 「今日情报 · 24h 收录」格改为 `fetchIngested24h()`（复用壳同款 24h 口径）；上下文/分析输入仍用 7d top3（工作台需要更宽上下文，注释写明）。
+  4. **advice 单条埋点丢失（B #4）**: 原落地页每条 advice 有 `card_click{advice:<id>}` 埋点，重排后丢失 → 新增 `goAction(adviceId?)` 在页面层统一 `trackNav + navigate('/action')`，简报行动清单与行动建议卡都带 id。
+  5. **demo 层叠数值回改（A #3/#7/#8 + 新发现，全部主会话复算确认）**: `.sn-pagehead h1` 34→**32px**、`p` 13→**14px**（漏取 demo L55 顶层 refinement）；`.sn-panel` radius 14→**12**；`.sn-panel-title` margin-bottom 12→**18**；`.sn-task-item` flex/gap10/padding 11 13 → **grid 3 列 / gap 13 / padding 16**；`.sn-action-card` padding 20→**22**；`.sn-handoff` gap 12→**8**；`.sn-action-card-head h3` 14→**15px**。
+  6. **文案保真（A #11）**: 「能力验证」副标题恢复 demo 原文「用产出物与验证结果记录「我会了」，而不只是「我做过了」。」
+  7. **可辩护偏离（A #6 判不成立但按既有规则保留）**: demo `.context-bar small` 9px → 实现 10px，沿用 DEV-0471 已登记的「demo 9px 小字抬到 10px 可读性下限」规则，非新偏离。
+  8. **usePipe 自拉的代价（B 补充）**: 页面自拉 `fetchPipe()` 会与壳心跳各拉一次（sources/health + pipeline/stats 各 ×2）——接受：两者职责不同（壳渲染全局心跳、页面要 funnel 四步），且页面组件体在 Provider 外无法读 context。补 `runAnalysis` 成功后重拉 pipe（生成简报后漏斗计数可能变）。SSE 实时刷新未接（工作台为分析视图，登记挂账）。
+  9. **gitignore（B #8）**: 补 `/workspace/intel-*.json`（v0.9.0 P1 运行产物）。
+  10. **A 新发现 14 条未登记项**: 除上述已改数值外，其余为 demo 字面色/渐变→令牌近似、9px→10px、圆角散值收敛（B3 同款规则），逐项属已登记偏离族，不重复登记。
+- **四门证据（2026-12-03，F5 修复后复跑）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 117 passed (117) / Tests 805 passed (805)**；`npx vite build --logLevel error` exit 0；`python3 scripts/generate_meta.py --check` → OK（56/19/93/147/73）。悬空 token 守卫随全量绿。
+- **关联文件**: `frontend/src/components/sentinel/WorkbenchPage.tsx` · `WorkbenchPage.test.tsx` · `work/workModel.ts` / `.test.ts` · `work/WorkBriefTab.tsx` · `work/WorkActionTab.tsx` · `components/sentinel/sentinel.css`（V9-B4 段）· `routes/__tests__/nav4_shell.test.tsx`（断言定位迁移）· `.gitignore`
 ## [DEV-0471] V9-B3 前端重构：资讯雷达页（采集轮询 + 雷达带四块）+ B2 悬空 token 回归修复
 
 - **时间**: 2026-12-03
@@ -406,128 +448,3 @@
   6. 数字对齐：`advice_suppressions` 30 → **39**、`v1_knowledge` 行数改标「复核复跑数」；§0 状态头与附录 A 复核登记新增 B-PRD 条目（4 成立含收窄 / 1 不成立）。
 - **复核后门禁复跑**: `python3 scripts/generate_meta.py --check` exit 0（`{"jobs":53,"collectors":19,"routers":94,"services":151,"core_routers":73}` + 数字一致性 7/7 + 版本一致性）。
 - **下一步**: 创建 v0.9.0 Goal 正式启动开发（V1 实现批另开会话，DEV-0461 起号）。
-## [DEV-0459] v0.8.12 收口增强①②③: 版本真源对齐 / KPI 代理口径注记 / 路由断言约定固化
-
-- **时间**: 2026-12-01
-- **类型**: 治理增强（non-core：版本真源 + 文档台账 + 1 面板文案 + 1 AGENTS 约定 + 1 测试类）
-- **关联模块**: backend.version · docs.changelog · docs.progress · frontend.components.sentinel.advice · backend.api.agents
-- **关联文件**: `backend/version.py` · `frontend/package.json` · `docs/CHANGELOG.md` · `PROGRESS.md` · `AGENTS.md` · `frontend/src/components/sentinel/advice/WorkbenchKpiPanel.tsx` · `backend/api/AGENTS.md` · `backend/tests/test_advice_api.py`
-- **明细**:
-  - **① 版本真源与台账脱钩修复**: `APP_VERSION` 0.8.10 → **0.8.12**（owner 裁决「直接 bump」），
-    `version.py` docstring 按既有模板补 **v0.8.11**（引擎活化三件 / gate `agent_engine` 默认开 R1
-    覆盖 D5=a / NAV4→NAV3 R4 / B2~B5）与 **v0.8.12**（KPI 面板 / `advice_suppressions` migration 145 /
-    降 ai_fail / θ 周抽检）两段版本族说明；`frontend/package.json` 同步 0.8.12。
-    `docs/CHANGELOG.md` 补 `[0.8.12]` / `[0.8.11]` 两节（原顶部只有 `[Unreleased]` + v0.8.10 P6）；
-    `PROGRESS.md` 活跃段头从停在 2026-11-17 v0.8.9 刷到 2026-12-01 v0.8.12（含 G1 即日启动、
-    全部改动未 commit、v0.9.0 重构裁决、v0.8.9 tag 待 2026-12-14 满窗）。
-  - **② KPI 面板目标文案与生产量纲错配收敛**: `METRICS` 中 K3 / K4 目标串加 **「代理口径」** 标注
-    （生产 `match_score` 为画像词面确定性分、K4 无独立人工动作台账）—— 原先表头只显示
-    `目标 ≥0.70 / ≤0.10 次/条` 的验收阈值，与 tooltip 里的后端 notes 免责声明并存，
-    G1 试点期 owner 易把代理值当真实达标度。
-  - **③ `_IncludedRouter` 假阴性坑固化 + 断言推广**: `backend/api/AGENTS.md` 新增**硬约束 8** ——
-    路由可达性断言必须走 `app.openapi()["paths"]`，**严禁** `{r.path for r in app.routes}`
-    （本版本 `include_router` 生成 `_IncludedRouter` 节点无 `.path`，实测 97 routes 仅 8 个
-    distinct path → 假阴性），并给出裸 `FastAPI()` 用例不证明生产装配的模板；
-    同型断言从 `test_workbench_kpi_api.py` 推广到 `test_advice_api.py::TestRealAppRegistration`
-    （`/api/v1/advice` + `/generate` + `/{advice_id}/adopt` + `/suppressions` 四端点 + 方法断言）。
-- **门禁盲区修复（fail loud）**: `generate_meta.py` 的 `check_agents_version()` 正则要求
-  `当前状态 (YYYY-MM-DD, vX.Y.Z)` **右括号紧邻版本号**，而根 `AGENTS.md` L3 实际写成
-  `v0.8.10 · annotated tag ...)` → **不匹配即 `return []` 静默通过**，版本一致性校验长期失效。
-  本次把 tag/release 留痕移出括号（改 `〔发布留痕：…〕`）使门禁**复活**，实证：
-  正则现捕获 `0.8.12` 且与 `version.py` 一致 → `--check` 三行 OK。
-- **验证**:
-  - `.venv/bin/python3 -m pytest backend/tests/test_advice_api.py test_workbench_kpi_api.py
-    test_agent_engine_b1.py -q` → **45 passed**（含新增生产装配断言；首轮该断言以
-    `/api/v1/advice/adopt` 误判失败 → 核实真实路径为 `/{advice_id}/adopt` 后改正，
-    证明该断言确有鉴别力）；`ruff check` → All checks passed。
-  - `scripts/generate_meta.py --check` → exit 0（数字 94/53/151/73 + AGENTS 7/7 + **版本一致性复活**）。
-  - `cd frontend && npx tsc --noEmit` → exit 0。
-- **遗留**: `AGENTS.md` / `CLAUDE.md` / `PROJECT.md` / `README.md` / `docs/ARCHITECTURE.md`
-  正文仍有多处「v0.8.10 主线」叙述（非头部声明，门禁不覆盖），随 v0.9.0 重构治理批统一改写。
-
-- **落盘**: 还原点 commit **781ccd7**（main，工作树 0 脏文件，5 门禁全 Passed）；
-  重构分支 **feat/v0.9.0-agent-native** 已从该点切出。拆四批提交**不成立**——pre-commit 的
-  `generate_meta --check` 会 stash 未暂存改动，使文档批与代码批的数字/版本门禁互相失明
-  （实测假失配 routers 94 vs 92、AGENTS v0.8.12 vs version 0.8.10），故合为单次基线提交。
-  另: `gitleaks` 拦下 `generic-api-key` **误报**（同一条 `from backend.api import ...` 里并列两个
-  以 `_api` 结尾的模块名，被正则当作 key=value），`gitleaks stdin` 复现证明拆行即不复现，
-  未建 allowlist、未 `--no-verify`。
-- **下一步 (v0.9.0 / owner 2026-12-01 裁决)**: ①写 `docs/v0.9.0/` 版本族计划 +
-  治理改写（`frontend/src/AGENTS.md` 硬规则 0 解禁、权威 PRD 同步、
-  `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-01.md` 留痕、DEV-0460 起号）；
-  ②pi 二次开发四件（工具面放开 read/write/edit/bash —— **owner 已裁决连安全闸一并放开**，
-  建议仍限 workspace 根 + 全量审计，作用域边界待 owner 确认 / R2 降级可见 API 字段 + 前端标识 /
-  sessions+skills 接生产链路（现零调用方）/ P1-0 执行器接 `v1_runs` 需 migration 146+）；
-  ③三页职责重构（资讯＝轮询 / 工作台＝知识+行动聚焦 / 设置＝功能设置+能力补齐）；
-  ④Mac DMG（Electron 壳 + 内嵌后端，签名/公证凭据不入仓）。
-## [DEV-0458] v0.8.12 B4: 观测与打磨收尾 (KPI 面板 K1~K5 / 降 knowledge:ai_fail / θ 周抽检口径)
-
-- **时间**: 2026-12-01
-- **类型**: 批次实现（core：1 service + 1 router + 1 core_router + 1 留档模块；non-core：面板组件 + API 客户端 + colocated 测试；docs：RUNBOOK / ARCHITECTURE / CLAUDE）+ F5 复核收口
-- **关联模块**: backend.services.workbench_kpi · backend.api.workbench_kpi · backend.services.ai_failure_archive · frontend.components.sentinel.advice · docs.runbook
-- **关联文件**: `backend/services/workbench_kpi_service.py` (新) · `backend/services/ai_failure_archive.py` (新) · `backend/api/workbench_kpi_api.py` (新) · `backend/api/_registry_extensions.py` (include_router) · `backend/core/routers.py` (白名单) · `backend/services/knowledge_intake_service.py` (重试+契约+留档) · `backend/tests/test_workbench_kpi_api.py` (新, 6) · `backend/tests/test_workbench_pilot_retry.py` (新, 6) · `frontend/src/api/workbenchKpi.ts` (新) · `frontend/src/components/sentinel/advice/WorkbenchKpiPanel.tsx` (新) + colocated test (4) · `frontend/src/components/sentinel/WorkbenchPage.tsx` (挂载) · `docs/RUNBOOK.md` §θ 抽检 (新段) · `docs/ARCHITECTURE.md` (数字+NAV3 对账) · `CLAUDE.md` (repo 数) · `reviews/B-v0.8.12-B4.md` (F5)
-- **明细**:
-  - **B4.1 KPI 面板 (FR-P1-02 / AC-15)**: 只读聚合 `get_daily_kpi(days≤90)` — 分母基座 = 当日有
-    `advice_drafts.created_at` 或 `advice_suppressions.created_at` 痕迹的 distinct `intel_ref`;
-    K1 = (建建议且已回填 case_id) ∪ (`decision=no_relevant_profile` 且 `judged_by=ai`) ÷ 参与条目;
-    K2 = 有建议条目 ÷ 参与条目; K3 双口径 (`overall` 分母=参与条目 / `with_advice` 分母=有建议条目,
-    面板主列) — **每条目取建议行最高 match_score 后求均值**; K4 代理 = 当日 `updated_at` 落窗且
-    `≠created_at` 且非 `intel_rejected` 自动联动的状态变迁行数 ÷ 参与条目 (**分子/分母不同池**);
-    K5 = decision 与 reason_summary 均非空的阻断行 ÷ 当日阻断行, 0 行 → `null` (从 0% 起算, 不伪装 0)。
-    `GET /api/v1/workbench/kpi?days=7` 每格带 value+分子/分母+细分, **口径 notes 由后端下发、
-    前端 tooltip 原样透传** (禁前端自造解释文案); 零图表库、零新路由/菜单/壳 (NAV3 硬规则 0)。
-  - **B4.2 降 knowledge:ai_fail (FR-P1-03 / AC-13)**: ①prompt 更严输出契约 (首字符 `{`、末字符 `}`、
-    禁代码围栏与前后解释、顶层键固定 + 类型约束); ②`_MAX_ATTEMPTS = 3` (1 + 最多 2 次重试, pi 串行
-    无 sleep), `_parse_output` 两级鲁棒 (ai_hub 容错 → 截取首个平衡 `{...}` 再解析); ③重试耗尽仍失败
-    → 新模块 `ai_failure_archive` 落 `workspace/ai-failures/ai-failures-YYYY-MM-DD.jsonl`
-    (字段白名单 ts/stage/ref/input_sha256(16)/input_head(200)/raw(2KB)/error(500), **无自动保留策略**,
-    写失败仅 warning 不影响主链, env `HOTSPOT_AI_FAILURE_ARCHIVE_DIR` 隔离)。打点判据
-    `detail="ok" if out else "ai_fail"` 未改; advice 侧 2 次尝试口径未回退。
-  - **B4.3 θ=0.6 试点周抽检 (OQ-04 校准依据)**: `docs/RUNBOOK.md` 新增「θ 自动确认周抽检」段 —
-    θ 现状与代码真值 (`_INTEL_AUTO_CONFIRM_DEFAULT=0.6` / env 覆盖 / clamp[0,1] / 判定 `conf >= θ`)、
-    正向抽检与反向抽检 SQL、每周 10 条记录表列定义、误判判据 (AC-03/S2/S1/S6)、回转与告警动作、
-    只读铁律。**回滚底线纠正**: `θ=1.0` 为「≈停自动确认」**非绝对全停** (confidence 恰为 1.0 仍会确认)。
-  - **F5 复核与文档对账收口**: 复核 `reviews/B-v0.8.12-B4.md` (两轮: 首轮输出未落盘已丢失, 第二轮
-    reviewer 换视角重跑并复验修复)。修 reviewer findings — NOTES 三处口径漂移 (K3 条目级 max /
-    K4 不同池 / 孤儿键 `k1_suppressed` 并入 `k1` 使 tooltip 可达)、RUNBOOK 97 条快照化、留档 docstring
-    补齐; **数字口径对账**: `docs/ARCHITECTURE.md:7/:31` 旧值 92/52/146/71 → AST 实测 **routers 94 /
-    jobs 53 / services 151 / core_routers 73**, `repository/ 48`→53 且 `CLAUDE.md` 46→53;
-    **门禁盲区**记录: `generate_meta.py --check` 的 `_ARCH_NUM_PATTERNS` 只核对五类槽位, 覆盖不到
-    叙述行与 ASCII 图行 → 这类文档行须人工同步 (已在 L7 注记)。顺带闭合 DEV-0448 遗留: ARCHITECTURE
-    的「SentinelShell 四菜单」两行改 NAV3 三菜单 + `/knowledge` `/action` 路由直达注记。
-  - **口径对账纠正 (记录)**: ai_fail 基线「8 次」为**全矩阵**口径 (full 4 + no_advice 2 + no_action 2,
-    每配置 n=30; B4 短跑 5 配置产物各 ai_fail=0), 出处 `V0.8.12_PRD.md:155` (RQ-11) 与
-    `V0.8.12_ABLATION_REPORT.md:61` — 此前引用的 `V0.8.12_DEV_PLAN.md:46` 实际不含该数字。
-- **验证**:
-  - 后端全量 `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` → **4,928 passed / 5 skipped,
-    0 failed** (首轮 585.83s)；**补强后复跑 → 4,929 passed / 5 skipped, 0 failed** (528.72s;
-    +1 = `TestRealAppRegistration` 生产装配断言，见「收口补强」)。**+1 例归因**: 基线 4,915 系 B2 时点数, B3.1 新增
-    `test_dismiss_with_reason_persists_trace` (+1) 后 B3 仅跑定向未跑全量, 4,915+1+12(B4)=4,928 自洽。
-  - 定向 `test_workbench_kpi_api.py + test_workbench_pilot_retry.py` → **12 passed**（补强后 **13 passed**）;
-    `ruff check backend/` → All checks passed; `generate_meta.py --check` → exit 0 (数字 + AGENTS 7/7)。
-  - 前端 `npx tsc --noEmit` → exit 0; 全量 `npx vitest run` → **112 files / 758 passed**
-    (较 DEV-0457 的 753 +5, 其中 B4.1 colocated 4 例, 余 1 例未逐文件归因 — 0 失败不影响结论);
-    `npx vite build` → **exit 0** (仅既有 browserslist / chunk>500kB 告警)。
-- **收口补强 (owner 拍板同批执行)**:
-  - **测试隔离加固**: 新增 `TestRealAppRegistration::test_route_reachable_in_production_app` — 断言
-    `backend.main.app.openapi()["paths"]` 含 `/api/v1/workbench/kpi` 且方法为 `get`, 闭合「裸
-    `FastAPI()` 用例不证明生产装配可达」缺口。踩坑实录: 本仓 FastAPI 版本 `include_router` 生成
-    **`_IncludedRouter` 节点 (实测 90 个, 无 `.path` 属性)**, 以 `{r.path for r in app.routes}` 取路径
-    会**假阴性** (实测 97 routes / 仅 8 个 distinct path), 首版补强用例因此误判「未注册」→ 断言必须走
-    openapi 契约面。首轮 review 所称「conftest 留档 env 在 try 内 setdefault」经 `git diff` 核实
-    **不成立** (实为 `backend/tests/conftest.py:80` 模块级强制赋值), 已按 fail loud 在 review §6-① 更正。
-  - **E2E 浏览器走查 (PASS)**: `scripts/restart_backend.sh` 重启 8000 (旧进程早于 router 落地, curl 返
-    `E_NOT_FOUND`) 后走查 `http://localhost:8898/work` — 面板唯一 `<table>` 7 列齐; 2026-12-01 行
-    `K1 100.0% 1/1 · K2 0.0% 0/1 · K3 — · K4 0.00/条 0/1 · K5 100.0% 3/3 · 判定条目 1` 与后端
-    `GET /api/v1/workbench/kpi` 实测**逐格一致**; 空样本日 (11-30) 五列渲染 `—` 非伪装 0.0%;
-    表头/单元格 `[title]` 透传后端 NOTES 6 段原文 (含 K4 不同池警示); console **0 条 error**
-    (仅 React Router v7 future-flag 提示 2 条, 既有无关)。
-  - **G1 内部试点即日启动** (owner 单机 1 周、只观察不采纳; KPI 面板 + θ 周抽检为观察工具):
-    就绪性实证 `/api/health` → scheduler.ok=True、53 jobs 含 `advice_auto_tick`;
-    `GET /api/v1/advice/suppressions?date=2026-12-01` → 今日 3 条真实阻断
-    (`decision=no_relevant_profile` + `reason_summary` 非空 + `candidate_profiles` 有值)。
-- **遗留 (如实)**: ①全批未 commit (owner 禁 git), B4 新文件多为未跟踪态, 「干净检出 + CI」不可验证;
-  ②AC-13 正式 n=30 消融 **owner 裁决暂缓**, 并入 G1 试点期观察 (本批以定向单测 + 短跑零 ai_fail 留档);
-  ③θ 周抽检记录表只给口径未建实体表, 由 owner 按 RUNBOOK 手工落;
-  ④K3/K4 为代理口径 (词面分 / 无动作台账), 面板目标文案与生产量纲并存, G1 试点期观察是否改文案;
-  ⑤E2E 只验桌面宽度, 窄屏 (≤768px) 面板横向溢出待 G1 期实机复看。

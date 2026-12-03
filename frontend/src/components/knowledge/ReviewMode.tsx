@@ -50,7 +50,11 @@ export function ReviewMode() {
     setCompleted(false);
 
     try {
-      const dueData = await listDueReviews<ReviewRecord>(50);
+      // DEV-0479: enrich=1 → 后端按 entity_type 批量补 title/url/category/excerpt
+      // (hotspot 查 hotspots 表, knowledge_item 查 knowledge_items 表)。
+      // 旧实现不传 enrich 且一律 getKnowledgeItem(entity_id) — hotspot 类型 id
+      // 不在 knowledge_items 中 → 永远 404 → 卡片回退裸 ID (显示异常根因)。
+      const dueData = await listDueReviews<ReviewRecord>(50, { enrich: true });
       if (dead.current) return;
       const items = dueData.items || [];
       setReviews(items);
@@ -60,22 +64,24 @@ export function ReviewMode() {
         return;
       }
 
-      // 并行获取每条复习记录对应的知识条目详情
-      // Batch 5: /api/knowledge/items/{id} 收敛到 api/knowledge.getKnowledgeItem
-      // (失败兜底语义与原 `res.ok ? json : null` 一致: 失败条目跳过, 不阻断其余)
+      // 仅 knowledge_item 类型需要额外取正文详情; hotspot 类型用 enrich 字段
+      // (title/url/excerpt) 即可渲染, 不再发必然 404 的请求。
       const detailMap = new Map<string, KnowledgeDetail>();
-      const results = await Promise.allSettled(
-        items.map(r =>
-          getKnowledgeItem(r.entity_id)
-            .then(d => d as unknown as KnowledgeDetail)
-            .catch(() => null),
-        ),
-      );
-      results.forEach((result) => {
-        if (result.status === 'fulfilled' && result.value) {
-          detailMap.set(result.value.id, result.value);
-        }
-      });
+      const knowledgeItems = items.filter(r => r.entity_type === 'knowledge_item');
+      if (knowledgeItems.length > 0) {
+        const results = await Promise.allSettled(
+          knowledgeItems.map(r =>
+            getKnowledgeItem(r.entity_id)
+              .then(d => d as unknown as KnowledgeDetail)
+              .catch(() => null),
+          ),
+        );
+        results.forEach((result) => {
+          if (result.status === 'fulfilled' && result.value) {
+            detailMap.set(result.value.id, result.value);
+          }
+        });
+      }
       if (dead.current) return;
       setDetails(detailMap);
     } catch (e) {
@@ -158,9 +164,17 @@ export function ReviewMode() {
 
   // ── 渲染: 复习进行中 ──
 
-  const cardContent = currentDetail?.content || '';
-  const cardTitle = currentDetail?.title || currentReview?.entity_id || '(无标题)';
+  // DEV-0479: 卡片内容 = knowledge 详情正文 > enrich 摘要; 标题 = 详情 > enrich > 孤儿标记。
+  // 旧实现回退裸 entity_id (如 ai_小互AI_1b8d52a1396d), 用户无法辨认复习对象。
+  const enrichTitle = currentReview?.title ?? null;
+  const enrichExcerpt = currentReview?.excerpt ?? null;
+  const enrichCategory = currentReview?.category ?? null;
+  const enrichUrl = currentReview?.url ?? null;
   const hasDetail = currentDetail !== null;
+  // 源条目已删除 (hotspot 行被清理 / knowledge_item 404) — 如实告知, 不显示裸 ID 首屏
+  const orphan = !enrichTitle && !hasDetail;
+  const cardTitle = currentDetail?.title || enrichTitle || '源条目已删除';
+  const cardContent = currentDetail?.content || enrichExcerpt || '';
 
   return (
     <div className="space-y-3 ed-typo">
@@ -184,6 +198,10 @@ export function ReviewMode() {
         hasDetail={hasDetail}
         submitting={submitting}
         onGrade={handleGrade}
+        orphan={orphan}
+        sourceLabel={currentDetail?.source || enrichCategory || currentReview?.entity_type}
+        sourceUrl={enrichUrl}
+        entityId={currentReview?.entity_id}
       />
     </div>
   );

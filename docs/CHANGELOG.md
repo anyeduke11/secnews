@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased] — 画中画双壳修复 + 复习页显示异常修复（2026-12-03，DEV-0479，未发版）
+
+owner 截图：/knowledge/graph 双壳（画中画）· /reviews 卡片只显示裸 entity_id。
+
+### Fixed
+- **画中画（双壳）**：`SentinelGraphPage` 自带 `SentinelShell` 却被挂在 PageLayout 组（同样包壳）→ 壳套壳（双栏/双 topbar/双系统卡）。路由移至裸 `SentinelLayout` 组，1 path 1 声明。
+- **复习入口错挂旧页**：二级导航「复习」→ `/reviews`（旧 ReviewPage 只渲染 entity_id）改为 `/knowledge/review`（ReviewMode 主路径）；`/reviews` 保留重定向兼容。
+- **复习页数据契约未接线**：`/api/reviews/due` 补传 `enrich=1`（后端 review_enrich 早已实现），真实标题/摘要/外链可读；`ReviewMode` 不再对 `hotspot` 类型 id 发必然 404 的 knowledge 详情请求（仅 knowledge_item 类型拉正文）。
+- **孤儿复习记录**：源 hotspot 已删除的记录显示「源条目已删除 · 评分后离开队列」，entity_id 降为次级小字，不再作裸 ID 主标题。
+- **复习页被总览导航淹没**：`/knowledge/review` 移出 `/knowledge` 嵌套（KnowledgeLayout 的主路径卡/4 领域/动作组会挤在复习卡上方），改挂 PageLayout 直属。
+
+### Verification
+- tsc 0 · vitest **116f/813t**（ReviewMode 新增 hotspot-enrich + 孤儿 2 用例，mock 从旧 `concept` 改真实 `knowledge_item`）· build 0 · **e2e 19/19**（新增 `/reviews` 重定向 + 裸 ID 主标题负向断言）。
+- 实拍取证：复习页只含复习内容（总览导航已移出），孤儿卡标记正确；图谱页 `shells:1/sidebars:1/topbars:1/systemCards:1` 单壳、`overflowX:0`。
+
 ## [Unreleased] — e2e 全面实跑 + 排版一致性批（HTML 泄漏 / 侧栏溢出 / 叠字 / 500）（2026-12-03，DEV-0478，未发版）
 
 owner 指令：e2e 全面测试 + layout-retrofit 排版修复（附截图取证）。无版本 bump。

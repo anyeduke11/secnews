@@ -73,4 +73,27 @@ test.describe('知识流 /knowledge 路由可达性 (V9-B5 重写, 旧 6 模式�
       expect(text?.trim().length ?? 0).toBeGreaterThan(0);
     });
   }
+
+  // ── DEV-0479 复习页显示异常回归钉 ──────────────────────────────
+  test('/reviews 重定向到 /knowledge/review (旧入口兼容)', async ({ page }) => {
+    await page.goto('/reviews');
+    await expect(page).toHaveURL(/\/knowledge\/review$/, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: '间隔复习' })).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('复习卡不显示裸 entity_id 作 h4 主标题 (enrich 契约)', async ({ page }) => {
+    await page.goto('/knowledge/review');
+    await expect(page.getByRole('heading', { name: '间隔复习' })).toBeVisible({ timeout: 15_000 });
+    // 等数据渲染 (卡片或空态)
+    await page.waitForTimeout(2000);
+    // h4 主标题不得是 entity_id 形态 (如 ai_小互AI_1b8d52a1396d / reddit_IT之家_b05ae429e1e2)
+    const bareIdHeadings = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('h4'))
+        .map(h => h.textContent ?? '')
+        .filter(t => /^[a-z]+_[\s\S]+_[0-9a-f]{12}$/.test(t.trim())),
+    );
+    expect(bareIdHeadings, `裸 ID 主标题: ${bareIdHeadings.join(' | ')}`).toEqual([]);
+    // 复习页不得携带 KnowledgeLayout 总览导航 (主路径卡组)
+    await expect(page.locator('[data-testid="knowledge-main-paths"]')).toHaveCount(0);
+  });
 });

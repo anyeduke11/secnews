@@ -36,7 +36,7 @@ export function ReviewProgress({ index, total }: { index: number; total: number 
 }
 
 /** 翻转卡片 (正面标题 / 背面内容 + 评分按钮) */
-export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDetail, submitting, onGrade }: {
+export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDetail, submitting, onGrade, orphan = false, sourceLabel, sourceUrl, entityId }: {
   flipped: boolean;
   onFlip: () => void;
   detail: KnowledgeDetail | null;
@@ -45,6 +45,14 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
   hasDetail: boolean;
   submitting: boolean;
   onGrade: (grade: number) => void;
+  /** DEV-0479: 源条目已删除 (enrich 无 title 且详情 404) — 如实标记, 不显示裸 ID 首屏 */
+  orphan?: boolean;
+  /** 来源标签 (category / source / entity_type 兜底) */
+  sourceLabel?: string;
+  /** 原文外链 (enrich url, hotspot 才有) */
+  sourceUrl?: string | null;
+  /** entity_id — 仅孤儿/次级信息展示, 不作主标题 */
+  entityId?: string;
 }) {
   return (
     <div
@@ -88,11 +96,13 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
             <span
               className="text-[10px] px-2 py-0.5 rounded-full mb-3"
               style={{
-                backgroundColor: 'color-mix(in srgb, var(--color-info) 10%, transparent)',
-                color: 'var(--color-info)',
+                backgroundColor: orphan
+                  ? 'color-mix(in srgb, var(--color-warning) 12%, transparent)'
+                  : 'color-mix(in srgb, var(--color-info) 10%, transparent)',
+                color: orphan ? 'var(--color-warning)' : 'var(--color-info)',
               }}
             >
-              点击翻转
+              {orphan ? '源条目已删除 · 评分后离开队列' : '点击翻转'}
             </span>
 
             {/* 标题 */}
@@ -102,6 +112,27 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
             >
               {title}
             </h4>
+
+            {/* 孤儿记录: 次级信息展示 entity_id, 避免裸 ID 当主标题 */}
+            {orphan && entityId && (
+              <p className="text-[10px] font-mono mb-3" style={{ color: 'var(--text-muted)' }}>
+                {entityId}
+              </p>
+            )}
+
+            {/* 原文外链 (hotspot 源) */}
+            {!orphan && sourceUrl && (
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] mb-3 hover:underline"
+                style={{ color: 'var(--color-info)' }}
+                onClick={e => e.stopPropagation()}
+              >
+                打开原文 ↗
+              </a>
+            )}
 
             {/* 标签 */}
             {detail && detail.tags.length > 0 && (
@@ -121,15 +152,15 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
               </div>
             )}
 
-            {/* 领域/来源 */}
+            {/* 领域/来源 (DEV-0479: detail 无值走 enrich sourceLabel 兜底) */}
             <div className="flex items-center gap-2 text-[10px]" style={{ color: 'var(--text-muted)' }}>
               {detail?.domain && (
                 <span>{detail.domain}</span>
               )}
-              {detail?.source && (
+              {(detail?.source || sourceLabel) && (
                 <>
-                  {detail.domain && <span aria-hidden="true">·</span>}
-                  <span>{detail.source}</span>
+                  {detail?.domain && <span aria-hidden="true">·</span>}
+                  <span>{detail?.source || sourceLabel}</span>
                 </>
               )}
             </div>
@@ -173,9 +204,11 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
               >
                 {hasDetail && content
                   ? truncate(content, 600)
+                  : content
+                  ? truncate(content, 600)
                   : (
                     <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                      无详细内容
+                      {orphan ? '源条目已删除，无法查看内容 — 请直接自评，该项将离开队列' : '无详细内容'}
                     </span>
                   )}
               </div>

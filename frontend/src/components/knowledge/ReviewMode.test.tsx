@@ -15,6 +15,11 @@ import { ReviewMode } from './ReviewMode';
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
+/** 全部请求 URL (DEV-0479: 断言 hotspot 类型不发 knowledge detail 请求) */
+function calledUrls(): string[] {
+  return mockFetch.mock.calls.map(c => String(c[0]));
+}
+
 function mockResponse(data: unknown) {
   return Promise.resolve({
     ok: true,
@@ -22,10 +27,10 @@ function mockResponse(data: unknown) {
   } as Response);
 }
 
-function createMockReview(entityId: string, index: number) {
+function createMockReview(entityId: string, index: number, entityType = 'knowledge_item') {
   return {
     id: index + 1,
-    entity_type: 'concept',
+    entity_type: entityType,
     entity_id: entityId,
     easiness: 2.5,
     interval: 1,
@@ -167,5 +172,60 @@ describe('ReviewMode', () => {
     // Stats should be displayed
     expect(screen.getByText('本次共复习 1 张卡片')).toBeInTheDocument();
     expect(screen.getByText('通过')).toBeInTheDocument();
+  });
+
+  // DEV-0479 显示异常回归钉: 复习队列真实数据是 hotspot 类型 (sm2_reviews.entity_type),
+  // 旧实现一律调 /api/knowledge/items/{id} → hotspot id 不存在 → 卡片回退裸 entity_id。
+  it('hotspot 类型用 enrich 标题渲染, 且不发 knowledge detail 请求', async () => {
+    const review = {
+      ...createMockReview('ai_小互AI_1b8d52a1396d', 0, 'hotspot'),
+      // enrich=1 后端的附加字段 (review_enrich.py 契约)
+      title: '某条真实资讯标题',
+      url: 'https://example.com/news/1',
+      category: 'ai',
+      excerpt: '这是资讯摘要原文。',
+    };
+
+    mockFetch.mockImplementationOnce(() =>
+      mockResponse({ version: '1.0', count: 1, items: [review] })
+    );
+
+    render(<ReviewMode />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('某条真实资讯标题').length).toBeGreaterThanOrEqual(1);
+    });
+    // 主标题不得是裸 entity_id
+    expect(screen.queryByText('ai_小互AI_1b8d52a1396d')).toBeNull();
+    // 不得请求 knowledge detail (hotspot 不在 knowledge_items 表)
+    expect(calledUrls().some(u => u.includes('/api/knowledge/items/'))).toBe(false);
+    // enrich 必须开启
+    expect(calledUrls().some(u => u.includes('/api/reviews/due') && u.includes('enrich=1'))).toBe(true);
+    // 原文外链渲染
+    expect(screen.getByText(/打开原文/)).toBeInTheDocument();
+  });
+
+  it('源条目已删除 → 显示孤儿标记而非裸 ID 主标题', async () => {
+    const review = {
+      ...createMockReview('reddit_IT之家_b05ae429e1e2', 0, 'hotspot'),
+      title: null,
+      url: null,
+      category: null,
+      excerpt: null,
+    };
+
+    mockFetch.mockImplementationOnce(() =>
+      mockResponse({ version: '1.0', count: 1, items: [review] })
+    );
+
+    render(<ReviewMode />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('源条目已删除').length).toBeGreaterThanOrEqual(1);
+    });
+    expect(screen.getByText(/评分后离开队列/)).toBeInTheDocument();
+    // entity_id 仅作次级信息出现, 不作 h4 主标题
+    const headings = screen.getAllByRole('heading', { level: 4 });
+    expect(headings.every(h => !h.textContent?.includes('reddit_IT之家'))).toBe(true);
   });
 });

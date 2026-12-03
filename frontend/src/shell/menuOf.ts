@@ -56,7 +56,7 @@ export const SUBNAV_DEFS: Record<PrimaryLayer, BandItem[]> = {
     { label: '图谱', to: '/knowledge/graph' },
     { label: '检索', to: '/search' },
     { label: '标签', to: '/tags' },
-    { label: '复习', to: '/reviews' },
+    { label: '复习', to: '/knowledge/review' },
   ],
   settings: [
     { label: '全局配置', to: '/settings' },

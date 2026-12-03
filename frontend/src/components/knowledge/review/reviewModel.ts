@@ -18,6 +18,12 @@ export interface ReviewRecord {
   last_reviewed_at: string | null;
   created_at: string;
   updated_at: string;
+  // DEV-0479: /api/reviews/due?enrich=1 附加字段 (review_enrich.py 契约)。
+  // 源行已删除 / entity_type 未注册时四键为 null → 前端如实渲染「源条目已删除」。
+  title?: string | null;
+  url?: string | null;
+  category?: string | null;
+  excerpt?: string | null;
 }
 
 export interface KnowledgeDetail {

@@ -95,6 +95,9 @@ export function AppRoutes() {
         </Route>
         {/* 判断层深链接: Case 详情 (URL 真相源, ?section= 定位; spec §5/§6.3) */}
         <Route path="/cases/:caseId" element={<Suspense fallback={<PageFallback />}><P.CaseDetailPage /></Suspense>} />
+        {/* DEV-0479 画中画修复: 图谱页自带 SentinelShell layer=knowledge (今日收录心跳口径),
+            必须挂裸 SentinelLayout 组 — 曾误放 PageLayout 组导致壳套壳 (双侧栏+双 topbar) */}
+        <Route path="/knowledge/graph" element={<Suspense fallback={<PageFallback />}><P.SentinelGraphPage /></Suspense>} />
         {/* v0.8.8 R-14: 泳道页退役 (只读 CodeGarden 投影), 保留重定向兼容 */}
         <Route path="/garden" element={<QueryRedirect to="/action" />} />
       </Route>
@@ -136,18 +139,26 @@ export function AppRoutes() {
           {/* v0.7.0 (D.9): 4 cognitive mode 物理删除 — 删 briefing/scan/alert/outbox 4 路由 */}
           {/* 保留: deep-read/:id (主路径), review (主路径 SM-2), heatmap (知识图谱) */}
           <Route path="deep-read/:id" element={<Suspense fallback={<PageFallback />}><P.DeepReadMode /></Suspense>} />
-          <Route path="review" element={<Suspense fallback={<PageFallback />}><P.ReviewMode /></Suspense>} />
+          {/* DEV-0479: review 移出 /knowledge 嵌套 — KnowledgeLayout 的总览导航
+              (主路径卡/4 领域/动作组/知识展示) 会挤在复习卡上方, 首屏看不到卡片。
+              复习是独立主路径页 (自带 ReviewHeader), 改挂 PageLayout 直属 */}
           <Route path="heatmap" element={<Suspense fallback={<PageFallback />}><P.AttentionHeatmap /></Suspense>} />
         </Route>
-        {/* NAV4 (2026-09-13): 图谱从 /judge/graph 迁入知识菜单 */}
-        <Route path="/knowledge/graph" element={<Suspense fallback={<PageFallback />}><P.SentinelGraphPage /></Suspense>} />
+        {/* NAV4 (2026-09-13): 图谱从 /judge/graph 迁入知识菜单; DEV-0479 起路由声明
+            移至裸 SentinelLayout 组 (页面自带壳, 防壳套壳) */}
         {/* DEV-0295 (2026-10-08): 无限画布 demo 页退役 (静态 mock 与 graph 真实数据+画布模式重叠) — 重定向; InfiniteCanvas 组件保留 (graph 画布模式在用) */}
         <Route path="/knowledge/canvas" element={<QueryRedirect to="/knowledge/graph" />} />
         {/* Phase 4 (DEV-0183): 资料库前厅 + 编目室 (知识菜单附加视图; 未实现端点见 docs/UNIMPLEMENTED.md) */}
         <Route path="/knowledge/khub" element={<Suspense fallback={<PageFallback />}><P.KnowledgeHubPage /></Suspense>} />
         <Route path="/knowledge/library" element={<Suspense fallback={<PageFallback />}><P.KnowledgeLibraryPage /></Suspense>} />
+        {/* DEV-0479 复习主路径: 独立页 (不经 KnowledgeLayout 总览), 走 PageLayout 壳 */}
+        <Route path="/knowledge/review" element={<Suspense fallback={<PageFallback />}><P.ReviewMode /></Suspense>} />
 
-        <Route path="/reviews" element={<Suspense fallback={<PageFallback />}><P.ReviewPage /></Suspense>} />
+        {/* DEV-0479 复习入口收口: 二级导航「复习」曾指向 /reviews (旧 ReviewPage 只渲染裸
+            entity_id, 不取详情 → 显示异常)。主路径 = /knowledge/review (ReviewMode, enrich
+            真实标题/摘要)。/reviews 保留重定向兼容, 旧 ReviewPage 待 NoteEditor 集成测试
+            迁移后删除 (挂账) */}
+        <Route path="/reviews" element={<QueryRedirect to="/knowledge/review" />} />
         {/* /deep/:type/:id 跨实体深读视图, 与知识库 /knowledge/deep-read/:id 并存 (不同组件) */}
         <Route path="/deep/:type/:id" element={<Suspense fallback={<PageFallback />}><P.DeepReadView /></Suspense>} />
         {/* P1.4: /brief (官方每日简报) 已合并进 /knowledge/briefing, 旧路径重定向 */}

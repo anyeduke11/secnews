@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased] — 全站设计系统一致性批（字号下限 / 色板对齐 / 令牌化 / 圆角收口）（2026-12-03，DEV-0475，未发版）
+
+owner 指令「index.css 悬空 token + e2e 陈旧 MODES 清理」+ 全站风格一致性检查。按 audit-first 机械审计 → 修复 16 项。无后端改动。
+
+### Fixed
+- **index.css 悬空 token 复核为误报**：`--layer-color` / `--layer-accent` 是 `LayerCard` 按 props 注入的 inline 槽位（消费选择器带 `[style*=]` 守卫），挂账撤销。
+- **e2e 陈旧 MODES**：`knowledge-flow.spec.ts` 的 briefing/scan/alert/outbox（v0.7.0 已删）→ 重写为现存路由。
+- **字号下限全站统一 10px**：CSS 15 处（9/9.5px）+ TSX 4 文件（`text-[8px]/[9px]`）。
+- **色板与 V9 令牌对齐**：`CATEGORIES` canvas 油墨（旧冷霓虹 #00bcd4/#e85d5d…）与 `getQualityColor` 三色 → 默认亮色 `--color-*` 逐一对齐；`getCategoryColorVar('paper')` 悬空 `var(--color-paper)` → 复用 startup 紫（与 tagColorOf 同源决策）。
+- **DOM 内联主题化**：HistoryPageFilters / report/shared 弃 canvas 油墨 hex 改走 `getCategoryColorVar`；`LifecycleProgress` STAGE_COLORS 与 `planningModel` ACTION_CONFIG/priorityBadgeStyle 从 Tailwind 默认冷色板 → L1 语义令牌；复利看板 ECharts 路径改经 `useThemeColors` getComputedStyle 解析（canvas 不解析 var）。
+- **冷阴影**：3 处 `shadow-md/lg` → `shadow-card`（随主题）。
+- **CSS 字面色**：`#fff` → `var(--text-on-color)`、dark 按钮墨 → `var(--sn-lime-ink)`、旧夜航 mint rgba → `color-mix(--sn-mint)`。
+- **过时 fallback hex**：6 文件 `var(--x, #旧值)` 兜底更新为当前令牌值。
+
+### Changed
+- **bare `rounded` 收口（单点）**：`tailwind.config.js` 加 `borderRadius.DEFAULT: var(--radius-sm)`，206 处 `rounded` 消费纳入 V9 圆角档（4px→8px 刻意收敛；圆形元素均已 `rounded-full`，0 误用）。
+
+### Added
+- **同步契约守卫测试**（F5 `reviews/DEV-0475.md` #9 采纳）：`types/index.test.ts` 解析 tokens.css 无属性 `:root` 块合并为亮色生效值，断言油墨 == 令牌 + var 名无悬空；令牌一改即红。
+
+### Verification
+- `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 120 / Tests 829 passed**；`npx vite build` exit 0；`generate_meta --check` OK。
+- **F5 独立复核**：`reviews/DEV-0475.md`（10 成立 / 1 建议已采纳 / 0 阻断）。
+- **挂账**：`report/utils.tsx` catColors 序列色为文档化的三主题恒定例外（保留）；12 处 `rounded-[2/3/5px]` 微几何待独立清理；浏览器像素取证仍阻塞。
+
 ## [Unreleased] — 前端重构 V9-B6：设置页八项 IA（pagehead + 210px 平铺导航）（2026-12-03，DEV-0474，未发版）
 
 `/settings` 按 demo `#page-settings` 落地：pagehead + `.settings-grid`（210px 导航 + 内容区）；导航 = demo 8 项 + 既有「总览」体检首屏（9 项）。`backend/version.py` 仍 0.8.12。

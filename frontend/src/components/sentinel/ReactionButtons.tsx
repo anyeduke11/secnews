@@ -76,7 +76,7 @@ export function ReactionButtons<T extends ReactionTarget>({
       <button
         type="button"
         className="agihunt-card-star"
-        style={{ color: disliked ? 'var(--sn-cat-sec, #d4574e)' : 'var(--sn-ink-3)' }}
+        style={{ color: disliked ? 'var(--sn-cat-sec, #be185d)' : 'var(--sn-ink-3)' }}
         title={disliked ? '取消点踩' : '点踩'}
         aria-label={`${disliked ? '取消点踩' : '点踩'}：${item.title}`}
         aria-pressed={disliked}

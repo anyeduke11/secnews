@@ -93,7 +93,7 @@
 .sentinel .readmore{
   display:inline-flex;align-items:center;gap:8px;
   font-size:13.5px;font-weight:600;color:var(--sn-mint);
-  padding:8px 16px;border:1px solid rgba(0,229,160,.35);border-radius:8px;
+  padding:8px 16px;border:1px solid color-mix(in srgb,var(--sn-mint) 35%,transparent);border-radius:8px; /* DEV-0475: 旧夜航 mint #00e5a0 字面 → 令牌派生, 随主题 */
   transition:background .15s ease,border-color .15s ease;
 }
 .sentinel .readmore:hover{background:var(--sn-mint-dim);border-color:var(--sn-mint)}
@@ -201,7 +201,7 @@
 .sentinel .alert-unread-badge{
   display:inline-block;margin-left:7px;padding:0 6px;border-radius:8px;
   font-family:var(--sn-mono);font-size:10px;line-height:15px;vertical-align:1px;
-  background:var(--sn-red);color:#fff;font-weight:700;
+  background:var(--sn-red);color:var(--text-on-color);font-weight:700; /* DEV-0475: #fff → L1 令牌 */
 }
 .sentinel .abtn{
   font-family:var(--sn-mono);font-size:11.5px;padding:4px 10px;border-radius:5px;
@@ -635,7 +635,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 .sentinel .sn-confidence-row strong{color:var(--sn-lime)}
 .sentinel .sn-confidence .sn-meter{background:color-mix(in srgb,var(--sn-inv-ink) 12%,transparent)}
 .sentinel .sn-confidence .sn-meter i{background:var(--sn-lime)}
-.sentinel .sn-confidence-note{font-size:9.5px;color:var(--sn-inv-ink-2);line-height:1.6}
+.sentinel .sn-confidence-note{font-size:10px;color:var(--sn-inv-ink-2);line-height:1.6}
 .sentinel .sn-runlog{margin-top:15px;font-family:var(--sn-mono);font-size:10px;line-height:2;color:var(--sn-ink-3)}
 .sentinel .sn-runlog .ok{color:var(--sn-mint)}
 .sentinel .sn-runlog .warn{color:var(--sn-amber)}
@@ -652,7 +652,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 }
 .sentinel .sn-source-info{min-width:0}
 .sentinel .sn-source-info strong{display:block;font-size:11.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sentinel .sn-source-info small{display:block;font-family:var(--sn-mono);font-size:9.5px;color:var(--sn-ink-3);margin-top:2px}
+.sentinel .sn-source-info small{display:block;font-family:var(--sn-mono);font-size:10px;color:var(--sn-ink-3);margin-top:2px}
 /* 区块标题 + 能力验证 + 行动建议 (demo .next-actions/.ability-grid/.action-grid) */
 .sentinel .sn-sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
 .sentinel .sn-sec-kicker{font-family:var(--sn-mono);font-size:10px;letter-spacing:.1em;color:var(--sn-ink-3)}
@@ -665,7 +665,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 .sentinel .sn-ability{padding:15px;background:color-mix(in srgb,var(--sn-lime) 12%,var(--sn-bg-card));border-radius:10px}
 .sentinel .sn-ability small{font-size:10px;color:var(--sn-ink-3)}
 .sentinel .sn-ability strong{display:block;font-size:20px;margin:8px 0 5px;letter-spacing:-.04em}
-.sentinel .sn-ability span{font-size:9.5px;color:var(--sn-ink-3)}
+.sentinel .sn-ability span{font-size:10px;color:var(--sn-ink-3)}
 .sentinel .sn-ability .sn-meter{background:color-mix(in srgb,var(--sn-ink) 8%,transparent);margin:8px 0 6px}
 .sentinel .sn-ability .sn-meter i{background:var(--sn-mint)}
 .sentinel .sn-handoff{

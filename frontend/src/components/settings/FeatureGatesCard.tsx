@@ -108,7 +108,7 @@ export function FeatureGatesCard() {
                   <StatusBadge tone={on ? 'ok' : 'neutral'} dot>{on ? 'ON' : 'OFF'}</StatusBadge>
                 </div>
                 {note && (
-                  <p className="st-cellnote" role="status" style={note.kind === 'error' ? { color: 'var(--sn-red, #c0392b)' } : undefined}>
+                  <p className="st-cellnote" role="status" style={note.kind === 'error' ? { color: 'var(--sn-red, #c4392a)' } : undefined}>
                     {note.text}
                   </p>
                 )}

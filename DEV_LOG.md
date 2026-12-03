@@ -1,9 +1,36 @@
 
 
 > **本文件只保留最近 13 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0461_DEV-0461.md`](docs/devlog/archive-DEV-0461_DEV-0461.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0462_DEV-0462.md`](docs/devlog/archive-DEV-0462_DEV-0462.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0475] 全站设计系统一致性批（字号下限 / 色板对齐 / 令牌化 / 冷阴影 / 圆角）
+
+- **时间**: 2026-12-03
+- **类型**: 前端样式与色板一致性批（非页面重构）；无后端改动、无版本 bump
+- **触发**: owner 指令「处理 index.css 悬空 token 和 e2e 陈旧 MODES 清理」+「全站风格一致性检查」。本批按 design-taste-frontend skill 的 audit-first 纪律执行机械审计 → 修复。
+- **审计发现与修复（16 项）**:
+  1. **index.css 悬空 token 复核为误报**：`--layer-color` / `--layer-accent` 是 LayerCard.tsx:108-109 按 props 条件注入的 inline 槽位变量，消费选择器全部带 `[style*="--layer-*"]` 守卫，与 `--sn-dot` 同属合法模式。shell-tokens.test.ts 注释更正。
+  2. **e2e 陈旧 MODES 重写**：`e2e/knowledge-flow.spec.ts` 的 6 模式清单（briefing/scan/alert/outbox）为 v0.7.0 删除的 4 个认知模式 → 重写为 V9-B5 现存路由（/knowledge 主页 + import/process/compile/compound/review）。
+  3. **全站字号下限统一 10px**：CSS 域 15 处（shell.css / sentinel.css / knowledge-home.css / settings-shell.css 的 9px/9.5px → 10px）；TSX 域 4 文件（LayerCardParts / DeepReadArticle / ReviewFlipCard / DailyReport 的 `text-[8px]` / `text-[9px]` → `text-[10px]`）。
+  4. **Tailwind 内置冷阴影 → shadow-card**：3 处（ExecOverviewPanel / CaseQueuePanel / KnowledgeSearchBar 的 `shadow-md` / `shadow-lg` → `shadow-card`，随主题切换）。
+  5. **bare rounded 收口**：tailwind.config.js 加 `borderRadius.DEFAULT: var(--radius-sm)` 单点映射 206 处 `rounded` 消费（原 DEFAULT 0.25rem=4px 不在 V9 圆角档 8/12/16/22 内）。
+  6. **分类色板 CATEGORIES hex 与亮色主题令牌对齐**：旧冷霓虹（#00bcd4/#e85d5d/#f0c929/#7c6aff/#9b8bff/#4ecdc4/#a48bff）→ 当前亮色 --color-* 值（#0e7490/#be185d/#8a6508/#6d28d9/#4338ca/#0f766e）；paper 复用 startup 紫不新造变量。
+  7. **getCategoryColorVar 补 paper 分支**：旧实现返回悬空 `var(--color-paper)`（tokens.css 从未定义 → IACVT 色退化）→ 复用 startup 紫（与 feedModel.tagColorOf 同款决策）。
+  8. **getQualityColor 与亮色主题对齐**：旧值（#2F7D4F/#8A6400/#A32014）→ 当前 --color-success/warning/error（#2f7a55/#8f6417/#c4392a）。
+  9. **DOM 内联统一走 var**：HistoryPageFilters / report/shared 旧用 canvas 油墨 hex `c.color` → 改 `getCategoryColorVar(c.id)` 随主题切换。
+  10. **过时 fallback hex 更新**：FeedAtoms / ContentPreferencesCardParts / FeedCard / PracticeDomainsCard / FeatureGatesCard / ReactionButtons 的 `var(--sn-mint, #00e5a0)` 等旧夜航 fallback → 当前令牌值。
+  11. **LifecycleProgress STAGE_COLORS → 语义令牌**：旧 Tailwind 默认冷色板 hex → `var(--text-muted/color-info/color-startup/color-warning/color-success)`，DOM 内联随主题。
+  12. **planningModel ACTION_CONFIG + priorityBadgeStyle → 语义令牌**：同上迁移。
+  13. **compoundingDashboardModel canvas 消费走 useThemeColors 解析**：`buildStageData` 加 `themeColors` 参数（ECharts canvas 不解析 CSS var，必须传 getComputedStyle 解析值），Dashboard 扩 keys 覆盖 KL 阶段令牌。
+  14. **测试断言同步新值**：types/index.test.ts（9 处）+ hooks/useHooks.test.ts（3 处）的 hex 断言更新。
+  15. **CSS hex 字面 → 令牌**：sentinel.css 2 处（`#fff` → `var(--text-on-color)`、rgba mint → `color-mix(--sn-mint)`）；pages.css 3 处（`#fff` → `var(--text-on-color)`、`#06231a` → `var(--sn-lime-ink)`）。
+  16. **shell-tokens.test.ts 注释更正**：index.css `--layer-color` / `--layer-accent` 登记为「历史债」→ 更正为「合法槽位模式（LayerCard 按 props 注入 + 选择器守卫）」。
+- **四门证据（2026-12-03）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 120 passed (120) / Tests 829 passed (829)**；`npx vite build --logLevel error` exit 0；`generate_meta.py --check` → OK（56/19/93/147/73）。
+- **F5 独立复核（`reviews/DEV-0475.md`）**: 11 项 **10 成立 / 1 不成立（条目 9, 建议级）/ 0 阻断**。canvas 路径成立（STAGE_THEME_KEYS 5 键被 useThemeColors 全覆盖；jsdom/首帧 fallback 仅致 canvas 静默退化不抛错，严重度低）；bare rounded 收口 0 风险点（圆形元素均已 rounded-full，无 `w-2 rounded` 误用；副作用 rounded≡rounded-sm 属 V9 档收敛）。
+  - **条目 9 已采纳修复**: 逐条 `toBe('#…')` 只抄值，tokens.css 亮色块改动不会变红 = 同步契约无守卫 → `types/index.test.ts` 追加 3 用例「ink == light tokens」：解析 tokens.css 全部**无属性选择器** `:root` 块按序合并为亮色生效值，断言 CATEGORIES 油墨 / getQualityColor 三色逐字节对齐 + `getCategoryColorVar` 返回的每个 var 名在 tokens.css 有定义（防 paper 类悬空复发）。令牌一改即红。
+- **挂账**：① report/utils.tsx 的 `catColors` 序列色（8 个 hex）为报告模式刻意三主题恒定（跨报告可比性优先），保留；② 206 处 bare rounded 已收口到 --radius-sm，但仍有 12 处 `rounded-[3px]` / `rounded-[5px]` 任意值（非 V9 档，属历史债，待独立清理）；③ 浏览器像素取证仍受 browser guest 不可用阻塞。
+- **关联文件**: `types/index.ts` · `types/index.test.ts` · `hooks/useHooks.test.ts` · `components/HistoryPageFilters.tsx` · `components/report/shared.tsx` · `components/v1/panels/ExecOverviewPanel.tsx` · `CaseQueuePanel.tsx` · `KnowledgeSearchBar.tsx` · `components/knowledge/LifecycleProgress.tsx` · `planningModel.ts` · `compoundingDashboardModel.ts` · `KnowledgeCompoundingDashboard.tsx` · `components/sentinel/feed/FeedAtoms.tsx` · `ReactionButtons.tsx` · `components/settings/ContentPreferencesCard.tsx` · `ContentPreferencesCardParts.tsx` · `PracticeDomainsCard.tsx` · `FeatureGatesCard.tsx` · `shell/shell.css` · `components/sentinel/sentinel.css` · `components/shared/editorial/pages.css` · `components/knowledge/home/knowledge-home.css` · `components/settings/settings-shell.css` · `shell/shell-tokens.test.ts` · `tailwind.config.js` · `e2e/knowledge-flow.spec.ts`
 ## [DEV-0474] V9-B6 前端重构：/settings 迁 V9 八项 IA（pagehead + 210px 平铺导航）
 
 - **时间**: 2026-12-03
@@ -444,37 +471,3 @@
   5. 已知门禁口径：`run_receipt_rate` 分母为窗口内全部 run（含 user 触发），非仅自动执行；口径已写入 `kpi_service.run_receipt_stats` docstring 与 PRD §4 V2 行。
 - **收口判定**: V2 代码态/测试态/演练态全绿；待 F5 独立复核 `reviews/B-V2.md` 后收口。
 - **F5 复核处置（`reviews/B-V2.md`）**: 声明 1~10/11-num/11-rule7/12 **成立**；唯一**不成立=11-snap**（旧「前后摘要/超限截断」→ 实为 `.before` 全文 + after 摘要入审计 + 超限跳过标 `snapshotSkipped`）。判**可收口（有条件）＝只修文档**：已回改 PI_SCOPE/PRD/CHANGELOG/CLAUDE/migration(143·001-146·046 双文件·146)/drill 基线(`!= 'user'`)/本条 B4 与迁移说明。**复跑** drill `25/25`+meta exit 0。**遗留**：无 token 在线取证(`无法判定`)/线上 146 待 owner 重启/建议 `loadToolPolicy` 缺 `commandDeny` 键改告警。
-## [DEV-0462] v0.9.0 V1 收口: F5 复核 `reviews/B-V1.md` 12 条逐条回改（口径/锚点/时点/测试/忽略项）
-
-- **时间**: 2026-12-02
-- **类型**: non-core 文档回改为主 + 1 处代码注释 + 2 例单测；**无业务逻辑改动、无 migration**（V1 代码态不变，仅按 F5 门修正台账与取证口径）
-- **关联模块**: docs:权威PRD · docs:CHANGELOG · DEV_LOG · backend:services（注释）· backend:tests · 仓根 .gitignore
-- **关联文件**: `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（§3.6 #1/#2/#3/#4 + §4 V1 行 + 附录 B `hotspots`/`intel_items` 行） / `DEV_LOG.md`（DEV-0461 条目就地修正 8 处 + 本条） / `docs/CHANGELOG.md`（v0.9.0 V1 段 4 处 + Known gaps） / `backend/services/advice_service.py`（`active_suppression` docstring 写侧前提改符号锚点） / `backend/tests/test_advice_auto_tick.py`（+2 例 env 断言） / `.gitignore`（+3 条本地产出） / `reviews/B-V1.md`（首次入仓） / `AGENTS.md`（DEV_LOG 台账行同步：25 条 / 116KB、索引 328 条、归档 16 个文件） / `DEV_LOG_INDEX.md` + `docs/devlog/archive-DEV-0437_DEV-0437.md`（脚本重生成，非手改）
-- **触发**: V1 两笔 commit（`3778641` 代码 / `3ab0022` 文档）后，无上下文只读 reviewer 出 `reviews/B-V1.md`（388 行）判 **暂不可收口**，列 12 条。收口最小动作（复核原文）＝「修 #1~#6 + 补 #7/#8 时点标注，**无需重新全量取证**；V1-5 金标集消融仍按 PRD L417『代码未达』留在 V1 出口条件内，不得因本次收口而视为达成」。
-- **12 条逐条处置**:
-
-| # | 级别 | 复核要点 | 处置 | 复跑证据 |
-|---|------|----------|------|----------|
-| 1 | 高 | `advice_suppressions` 数字不可复现且句内自相矛盾（126/17 vs 快照 126/13） | 三处（DEV-0461 验证段 / CHANGELOG / PRD §3.6 #2）统一为**双口径**：修复前一致性快照 `126 行 / 13 distinct / blocking_now=13 / stale_expired=0`（旧记 17 系不可复现，按快照复算更正）；修复后活库 `145 行 / 20 distinct / reverted=0`（测点 2026-12-02 06:32 +0800） | `sqlite3 -readonly /tmp/hotspot-pre-v1-20261202-0544.db "select count(*),count(distinct intel_ref) from advice_suppressions;"` → `126\|13`；`sqlite3 -readonly backend/hotspot.db "select count(*),count(distinct intel_ref),sum(reverted) from advice_suppressions;"` → `145\|20\|0`（复核时点该值为 144，活库随旧进程继续落库抖动） |
-| 2 | 高 | sweep 三步语义与代码相反（文档写「超龄低置信自动确认」，代码 (a) 是 `conf ≥ θ` **无年龄条件**） | DEV-0461 要点 4 / CHANGELOG L10 / PRD §3.6 #3 三处按代码 docstring 重写：(a) `confidence ≥ θ`（`HOTSPOT_INTEL_AUTO_CONFIRM_CONF` 默认 0.6，钳位 [0,1]）即自动确认，无年龄条件 (b) `created_at` 超 `HOTSPOT_INTEL_BACKLOG_AGE_DAYS`（默认 7，`≤0` 钳为 1）**且** conf < θ → `archived` (c) draft > `HOTSPOT_INTEL_DRAFT_QUEUE_CAP`（默认 50，`≤0` 关闭该步）溢出降级 | `sed -n '208,230p' backend/scheduler/jobs/maintenance.py`（docstring 自身即此口径）；行为断言新增 `test_intel_auto_confirm_conf_default_and_clamp_range` |
-| 3 | 中 | env 名不存在：`HOTSPOT_INTEL_DRAFT_AGE_DAYS` | DEV-0461 已改正为 `HOTSPOT_INTEL_BACKLOG_AGE_DAYS`（本条与 #2 同处一并修） | `git grep -n "HOTSPOT_INTEL_DRAFT_AGE_DAYS"` → 全仓 0 命中（本批复跑确认） |
-| 4 | 中 | 行号锚点错：写侧前提 `L450` 实 `L486`（复核时点）；`INTEL_DOMAIN_BOOST_BRIDGE L85-` 实 `L96` | DEV-0461 两处锚点改正；`advice_service.py` 内 `active_suppression` docstring 同错（原写「见 L450」）→ **改为符号锚点**「见 `generate_for_intel` 内 `_record_suppression` 调用点」，不再依赖行号。**行号漂移实证**：本批把该 docstring 的写侧前提行由 1 行改 2 行后，`if not created and len(blocked) == len(profiles) and blocked:` 已从复核时点的 **L486 → L487**，即「以数字行号作长期锚点」在本批内就已失效，故 DEV_LOG L51（DEV-0461 要点 3）与 PRD §3.6 全部改为符号锚点 + 一次性「DEV-0462 复跑 = L487」快照 | `git grep -n "advice_service.py:450\|L85-" -- DEV_LOG.md docs/CHANGELOG.md docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md backend/services/advice_service.py` → 0 命中（本批 06:45 复跑）；`grep -n "len(blocked) == len(profiles)" backend/services/advice_service.py` → `299`（docstring）与 `487`（代码判定） |
-| 5 | 中 | `boost_uniform` 括注与代码不符（写成「命中但乘子=1」，代码是 `len(items) - applied`） | DEV-0461 要点 2 括注改为代码 docstring 口径：「乘子按 1.0 计数的条数 = `len(items) - boost_applied`，**含未入桥项**，与 `key_miss` 非互斥」 | `sed -n '406,410p' backend/scheduler/jobs/maintenance.py` |
-| 6 | 中 | `pool=14 / boost_applied=14` 未标测点、当前不可复现 | DEV-0461 / CHANGELOG / PRD §3.6 #1 / §4 V1 行四处加**测点**（05:44 +0800 sweep 前 pool=14）＋「`_recent_confirmed_intel()` 为滚动 24h 窗口」＋滚动现值（06:30 pool=45）＋只读复跑命令 | 本批 06:41 +0800 复跑：`2026-12-02 06:41:06 … 45 {'boost_applied': 45, 'boost_uniform': 0, 'key_miss': 0} True`（exit 0） |
-| 7 | 中 | PRD §3.6 #1 的 `8,855 other / 1,467 四域` 不可复现（两数之和 > 任一可测总行数） | **复核所指文本不可定位**（Rule 7 显式记录，不折中、不为其编造解释）：该组数字在 HEAD 与当前工作树的 PRD/DEV_LOG/CHANGELOG 中均不存在，仅出现在 `reviews/B-V1.md` 自身。按复核意图改为「以当前 SQL 复写 + 标测点」：PRD 附录 B `hotspots` 行加 06:32 +0800 复测 `10,286`（`other 8,941 / security_tech 709 / threat_intel 532 / vulnerability 72 / compliance_regulatory 32`，四域和 1,345，8,941+1,345=10,286 自洽）；`other` 占比由 93.6%（立项测点）降至 **86.9%** | `git show HEAD:docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md \| grep -c '8,855'` → `0`（DEV_LOG/CHANGELOG 同 0）；`git grep -n "8,855\|1,467" -- '*.md' \| grep -v reviews/` → 0 命中；`sqlite3 -readonly backend/hotspot.db "select intel_domain,count(*) from hotspots group by 1;"` |
-| 8 | 中 | 附录 B `intel_items 155 / draft 129（83%）` 与 §3.6/§4 的 `192 / 50 / 26.04%` 并存无时点 | 附录 B 该行改为**双时点**：立项基线（2026-12-02 05:00 sweep 前）155/129 → sweep 后 192/50 = 26.04% → 旧进程未注册新 job 时 06:32 复测 202/58 = **28.7%**；并随附复跑 SQL | `sqlite3 -readonly backend/hotspot.db "select status,count(*) from intel_items group by 1;"` → `archived 82 / confirmed 57 / draft 58 / rejected 5`（本批 06:41 复跑同值） |
-| 9 | 低 | 运行期表述用现在时夸大生效范围 | DEV-0461 副收益句与 PRD §3.6 #2 ✅ 段统一加「**代码态**」限定 + 「运行态待后端重启生效」；PRD §3.6 #3 加**运行期漂移（fail loud）**段：`26.04% → 26.7% → 28.7%` 持续上升，**重启后端是 V1 运行期前置** | 复核期间 `advice_suppressions` 135→144 行（本批再增至 145），新增行全为 `no_relevant_profile` → 旧进程仍在重复落库，佐证重启未发生 |
-| 10 | 低 | 两个 env 在 `backend/tests/` 零引用；`AGE_DAYS ≤ 0` 钳为 1（非关闭）未写入文档 | `backend/tests/test_advice_auto_tick.py` 新增 2 例：`test_intel_backlog_age_days_default_and_clamp_floor`（默认 7 / `30` 原样 / `0` 与 `-5` 钳为 **1** / 脏值回落 7）、`test_intel_auto_confirm_conf_default_and_clamp_range`（默认 0.6 / `1.5`→1.0 / `-0.2`→0.0 / 脏值回落 0.6）；DEV-0461 要点 4 与 CHANGELOG 已写明 (b) 的 `≤0` 语义与 (c) **不同** | `.venv/bin/python3 -m pytest backend/tests/test_advice_auto_tick.py -q -p no:randomly` → **23 passed**（本批前 21） |
-| 11 | 低 | 本批代码位移使 PRD §3.6 既有**修复前**锚点整体失效 | §3.6 #1/#2/#3/#4 四行统一策略：旧行号显式限定为「**修复前锚点（DEV-0461 前）**」＋同处给出符号级现行定位（`_rank_by_interest` = `maintenance.py:351`、`INTEL_DOMAIN_BOOST_BRIDGE` = `interest_engine_service.py:96`、`get_intel_domain_boost_map()` = 同文件 L384；`advice_service.py` `def _record_suppression` L243 / `def active_suppression` L282 / 生成前回读 L368 / 写侧 L393、L488；`advice_api.py` `@router.get("/suppressions")` L128 / `@router.post("/suppressions/{suppress_id}/revert")` L144）；#4 行的 `advice_service.py:334-351` 一并改符号锚点（`MATCH_THRESHOLD` L50 / `def match_score` L85 / `if score < MATCH_THRESHOLD` L413） | `grep -n "^INTEL_DOMAIN_BOOST_BRIDGE\|^def get_intel_domain_boost_map" backend/services/interest_engine_service.py`；`grep -n "def active_suppression\|def match_score\|MATCH_THRESHOLD = " backend/services/advice_service.py` |
-| 12 | 低 | `_inspect_sentinel/`、`docs/sentinel-v9/`、`sentinel-v9.html` 未入 `.gitignore` | `.gitignore` 末尾新增 3 条（标注为 v0.9.0 立项期本地探索产物，权威口径已入 PRD） | `git status --porcelain` → 三项不再出现（`git check-ignore -v sentinel-v9.html docs/sentinel-v9 _inspect_sentinel`） |
-
-- **附加就地修正（复核外的自查）**: DEV-0461 退出判据①② 行有一处重复句（「`_recent_confirmed_intel()` 是滚动窗口」写了两遍）与复跑命令内多余的 `InterestEngineService as I`（未使用，影响命令可读性），已一并清理为与 PRD §3.6 #1 同一条复跑命令。
-- **DEV_LOG 三层结构维护（本批）**: 写入 DEV-0462 后主文件达 **26 条 / 123,565 B**（超 `--keep 25` 与 120KB 双阈值），运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md --keep 25`（指纹先校验 `md5 -q` = `de4a65b74f913f462232a30e14753ce6`，与 `AGENTS.md` 登记一致）→ 主文件 **25 条 / 116KB**，`DEV-0437` 归档至 `docs/devlog/archive-DEV-0437_DEV-0437.md`，`DEV_LOG_INDEX.md` 同步为 **328 条（主 25 + 归档 303）**。复跑：`grep -c '^## \[DEV-' DEV_LOG.md` → `25`；`ls docs/devlog/ | wc -l` → `16`。
-- **门禁（本批实测）**: `.venv/bin/python3 -m pytest backend/tests/ -k "intel or advice or interest" -q --tb=short -p no:randomly` → **200 passed / 4752 deselected（35.29s，exit 0）**；`python3 scripts/generate_meta.py --check` → **exit 0**，`{"jobs":54,"collectors":19,"routers":94,"services":151,"core_routers":73}`（本批未动注册代码）；`.venv/bin/ruff check backend/tests/test_advice_auto_tick.py backend/services/advice_service.py backend/scheduler/jobs/maintenance.py` → All checks passed。
-- **Rule 12 fail loud（跳过/未做项，逐项披露）**:
-  1. **未重跑全量 pytest** —— 依复核明示「无需重新全量取证」，本批改动为文档 + 注释 + 2 例纯函数断言（`_intel_backlog_age_days` / `_intel_auto_confirm_conf` 无 DB 依赖）；全量基线仍为 DEV-0461 的 **4,945 passed / 5 skipped**（`/tmp/pytest-full-v1.log`）。若 reviewer 认为注释改动也需全量背书，此为可指认缺口。
-  2. **V1 出口条件未全部达成**：V1-5 金标集 n≥30 消融脚本**仍未落地**（与 AC-13 同源），本批**不**因 F5 收口而视为达成；PRD §4 V1 行仍标 ❌ 留在出口条件内。
-  3. **运行态仍为旧进程**（PID 99517）：`intel_backlog_sweep` 已注册于代码态但调度器未装载，draft 积压率因此仍在上升（26.04%→28.7%）；`kill` 类命令在本代理禁用清单内，重启归 owner。
-  4. **未做（超本批范围，登记后续）**：PRD §3.6 #5 与 §6.2 前端数值仍未逐条复跑；`ruff check backend/` 全量 246 项既有债未顺手修；`/api/health` 缺 `components.exec` 归 V2/V4。
-  5. `docs/CHANGELOG.md` Known gaps 中 `86.9%` 与 `93.6%` 为**不同测点**（06:32 复测 / 立项基线 `docs/v0.8.10/STATUS_REPORT_2026-11-29.md#L87`），已标来源而非改写原值。
-- **收口判定**: F5 12 条处置完毕（#7 以「复核引用文本不可定位 + 按意图复写」结，#1~#12 无遗留未修项），V1 代码态与文档态一致，**V1 批次按 F5 门收口**；运行期生效与金标集消融作为两条明示遗留项继续挂在 PRD §4 V1 行。

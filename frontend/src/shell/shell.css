@@ -135,7 +135,7 @@
   letter-spacing:.13em;line-height:1.15;color:var(--sn-inv-ink);white-space:nowrap;
 }
 .sentinel .brandsub{
-  display:block;font-family:var(--sn-mono);font-size:9px;font-weight:600;
+  display:block;font-family:var(--sn-mono);font-size:10px;font-weight:600;
   letter-spacing:.18em;color:var(--sn-inv-ink-2);margin-top:3px;white-space:nowrap;
 }
 .sentinel .sn-nav{display:block}

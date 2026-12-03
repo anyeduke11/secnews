@@ -1,18 +1,17 @@
 import { test, expect, Page } from '@playwright/test';
 
 /**
- * 知识流 (/knowledge) 6 模式切换 e2e 测试
- * 模式: briefing / scan / deep-read / alert / outbox / review
- * (deep-read/:id 需要具体 id, 跳过该子路由)
+ * 知识流 (/knowledge) 路由可达性 e2e 测试
+ *
+ * V9-B5 (DEV-0473) 重写: briefing/scan/alert/outbox 四模式已于 v0.7.0 (D.9) 物理删除,
+ * 旧 MODES 清单为陈旧断言 (4 条路径全部 404→兜底 redirect, 测的是重定向不是页面)。
+ * 现覆盖 = 知识域现存主路由: /knowledge 主页 (V9 四视图) + 4 领域子页 + review。
  *
  * 路由参考: frontend/src/routes/index.tsx
- * - /knowledge → redirect → /knowledge/import
- * - /knowledge/briefing
- * - /knowledge/scan
- * - /knowledge/deep-read → redirect → /knowledge/scan
- * - /knowledge/alert
- * - /knowledge/outbox
- * - /knowledge/review
+ * - /knowledge → V9 主页 (四视图 tab, 不再重定向 import)
+ * - /knowledge/import · /process · /compile · /compound → KnowledgeLayout 子页
+ * - /knowledge/review → ReviewMode (SM-2)
+ * - /knowledge/deep-read/:id 需要具体 id, 跳过
  */
 
 function attachErrorListener(page: Page, errors: string[]) {
@@ -32,14 +31,15 @@ function attachErrorListener(page: Page, errors: string[]) {
 }
 
 const MODES = [
-  { path: '/knowledge/briefing', name: 'Briefing 简报' },
-  { path: '/knowledge/scan', name: 'Scan 扫描' },
-  { path: '/knowledge/alert', name: 'Alert 告警' },
-  { path: '/knowledge/outbox', name: 'Outbox 整理' },
+  { path: '/knowledge', name: 'Knowledge 主页 (V9 四视图)' },
+  { path: '/knowledge/import', name: 'Import 信息导入' },
+  { path: '/knowledge/process', name: 'Process 处理数据' },
+  { path: '/knowledge/compile', name: 'Compile 知识库编译' },
+  { path: '/knowledge/compound', name: 'Compound 知识复利' },
   { path: '/knowledge/review', name: 'Review 复习' },
 ] as const;
 
-test.describe('知识流 /knowledge 6 模式切换', () => {
+test.describe('知识流 /knowledge 路由可达性 (V9-B5 重写, 旧 6 模式已随 v0.7.0 删除)', () => {
   let consoleErrors: string[];
 
   test.beforeEach(({ page }) => {

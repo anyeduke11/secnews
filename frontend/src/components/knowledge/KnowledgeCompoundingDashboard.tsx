@@ -32,11 +32,15 @@ export function KnowledgeCompoundingDashboard() {
   const [error, setError] = useState<string | null>(null);
   const dead = useAbortGuard(); // P1-7 竞态守卫: 卸载后不写状态
 
+  // DEV-0475: 增补 KL 阶段令牌 (ECharts 分段条 fill 需解析值, canvas 不解析 var)
   const themeColors = useThemeColors([
     'text-muted',
     'text-secondary',
     'border-color',
     'color-success',
+    'color-info',
+    'color-startup',
+    'color-warning',
   ]);
   // token-exception: 末位字面兜底仅当 CSS var 与 themeColors 均缺失时生效
   const accentColor =
@@ -88,7 +92,7 @@ export function KnowledgeCompoundingDashboard() {
   const palette = { textMuted, textSec, border, textPrimary, accentColor };
 
   /* ── Stage distribution for bar chart ───────────────────── */
-  const stageData = buildStageData(stage_distribution);
+  const stageData = buildStageData(stage_distribution, themeColors);
   const trendOption = buildTrendOption(daily_trend, palette);
   const stageOption = buildStageOption(stageData, palette);
 

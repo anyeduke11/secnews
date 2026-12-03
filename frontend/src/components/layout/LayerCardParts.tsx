@@ -63,7 +63,7 @@ export function LayerCardGrid({
             {item.label}
           </div>
           {item.desc && (
-            <div className="text-[9px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
               {item.desc}
             </div>
           )}

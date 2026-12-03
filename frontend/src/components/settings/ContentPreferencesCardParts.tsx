@@ -43,7 +43,7 @@ export function LevelPicker({
             disabled={disabled}
             onClick={() => onChange(lv)}
             style={lessActive
-              ? { background: 'var(--sn-cat-sec, #d4574e)', borderColor: 'var(--sn-cat-sec, #d4574e)' }
+              ? { background: 'var(--sn-cat-sec, #be185d)', borderColor: 'var(--sn-cat-sec, #be185d)' }
               : undefined}
           >
             {t(`settings.content_prefs.levels.${lv}`)}
@@ -61,8 +61,8 @@ export function AutoChips({ table }: { table: PrefTable }) {
     <span className="flex items-center gap-2" style={{ flexWrap: 'wrap', gap: 6 }}>
       {Object.entries(table).map(([key, lv]) => (
         <StatusBadge tone="neutral" dot title={t('settings.content_prefs.auto_chip_title')} style={lv === 'less'
-            ? { color: 'var(--sn-cat-sec, #d4574e)', borderColor: 'currentColor' }
-            : { color: 'var(--sn-mint, #00e5a0)', borderColor: 'currentColor' }}>{labelOfCategory(key) || key}
+            ? { color: 'var(--sn-cat-sec, #be185d)', borderColor: 'currentColor' }
+            : { color: 'var(--sn-mint, #2f7a55)', borderColor: 'currentColor' }}>{labelOfCategory(key) || key}
           {' · '}{t(`settings.content_prefs.levels.${lv}`)}
         </StatusBadge>
       ))}

@@ -239,7 +239,7 @@
 .settings-shell .st-snav-group{display:flex;flex-direction:column;gap:2px;margin-top:8px}
 .settings-shell .st-sidenav > .st-snav-group:first-child{margin-top:0}
 .settings-shell .st-snav-grouplabel{
-  font-family:var(--sn-mono);font-size:9.5px;letter-spacing:.08em;
+  font-family:var(--sn-mono);font-size:10px;letter-spacing:.08em;
   color:var(--sn-ink-3);padding:0 10px 2px;
 }
 /* R-15: 组摘要行 — 组内区段构成, 低于组标题一级 */
@@ -396,7 +396,7 @@
 .sn-set-dot { color:var(--sn-lime); }
 .sn-set-head-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .sn-set-demo-tag {
-  font-family:var(--sn-mono); font-size:9.5px; letter-spacing:.08em;
+  font-family:var(--sn-mono); font-size:10px; letter-spacing:.08em;
   border:1px dashed var(--sn-line-strong); border-radius:6px; padding:3px 8px; color:var(--sn-ink-3);
 }
 /* demo .settings-grid */
@@ -416,9 +416,9 @@
 .sn-set-navicon { flex:none; display:grid; place-items:center; width:16px; margin-top:2px; color:currentColor; }
 .sn-set-navbody { min-width:0; display:flex; flex-direction:column; gap:2px; }
 .sn-set-navlabel { font-size:13px; line-height:1.35; }
-.sn-set-navdesc { font-size:9.5px; color:var(--sn-ink-3); line-height:1.5; }
+.sn-set-navdesc { font-size:10px; color:var(--sn-ink-3); line-height:1.5; }
 .sn-set-navitem.active .sn-set-navdesc { color:var(--sn-ink-2); }
-.sn-set-navfoot { margin:10px 0 0; padding:0 14px; font-size:9.5px; color:var(--sn-ink-3); }
+.sn-set-navfoot { margin:10px 0 0; padding:0 14px; font-size:10px; color:var(--sn-ink-3); }
 .sn-set-content-wrap { min-width:0; }
 .sn-set-content { min-width:0; }
 /* B1 多卡并排 (原 .set-content-mixed 规则; V9-B6 重命名后曾漏带样式 → layout:'mixed' 失效) */

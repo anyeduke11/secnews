@@ -219,7 +219,7 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
                     title={g.desc}
                   >
                     <span className="text-sm font-bold">{g.label}</span>
-                    <span className="text-[8px] text-center leading-tight" style={{ color: 'var(--text-muted)' }}>
+                    <span className="text-[10px] text-center leading-tight" style={{ color: 'var(--text-muted)' }}>
                       {g.desc}
                     </span>
                   </button>

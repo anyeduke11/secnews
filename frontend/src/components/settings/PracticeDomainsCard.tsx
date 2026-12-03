@@ -179,7 +179,7 @@ export function PracticeDomainsCard() {
             className="st-key"
             role="status"
             data-testid="interest-drift-hint"
-            style={{ marginTop: 8, color: 'var(--color-warning, #b58900)' }}
+            style={{ marginTop: 8, color: 'var(--color-warning, #8f6417)' }}
           >
             {t('settings.practice_domains.drift_hint', {
               domains: drift.behavioral_top
@@ -207,7 +207,7 @@ export function PracticeDomainsCard() {
                   >
                     <div style={{
                       width: `${Math.round(w.blended_score * 100)}%`, height: '100%',
-                      backgroundColor: 'var(--accent, #00bcd4)',
+                      backgroundColor: 'var(--accent, #567019)',
                     }} />
                   </div>
                   <span className="st-key" style={{ minWidth: 60, textAlign: 'right' }}>

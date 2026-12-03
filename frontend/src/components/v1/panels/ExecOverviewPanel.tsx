@@ -97,7 +97,7 @@ export function ExecOverviewPanel() {
                 <button
                   type="button"
                   onClick={() => navigate(`/cases/${s.caseId}?section=actions`)}
-                  className="w-full text-left p-3 rounded border cursor-pointer hover:shadow-md transition-shadow focus-ring"
+                  className="w-full text-left p-3 rounded-[var(--radius-md)] border cursor-pointer hover:shadow-card transition-shadow focus-ring"
                   style={{ borderColor: 'var(--sn-line, var(--line))', background: 'transparent' }}
                   data-testid="exec-overview-item"
                 >

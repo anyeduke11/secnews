@@ -28,13 +28,15 @@ export interface PlanningAction {
 // Action type config
 // ---------------------------------------------------------------------------
 
-// token-exception: 规划动作类型身份色 (与 KL 阶段色同源), 刻意三主题恒定。
+// 全站一致性批 (DEV-0475): 旧 Tailwind 默认冷色板 hex (DOM 内联不随主题) →
+// L1 语义令牌, 与 KL 阶段色同源 (read=info, review=startup 紫, link=success,
+// refine=warning, publish=teal 近似 info)。
 export const ACTION_CONFIG: Record<string, { color: string; label: string }> = {
-  read:   { color: '#3b82f6', label: '阅读' },
-  review: { color: '#8b5cf6', label: '评审' },
-  link:   { color: '#22c55e', label: '关联' },
-  refine: { color: '#f97316', label: '精炼' },
-  publish:{ color: '#14b8a6', label: '发布' },
+  read:   { color: 'var(--color-info)', label: '阅读' },
+  review: { color: 'var(--color-startup)', label: '评审' },
+  link:   { color: 'var(--color-success)', label: '关联' },
+  refine: { color: 'var(--color-warning)', label: '精炼' },
+  publish:{ color: 'var(--color-info)', label: '发布' },
 };
 
 // ---------------------------------------------------------------------------
@@ -43,16 +45,17 @@ export const ACTION_CONFIG: Record<string, { color: string; label: string }> = {
 
 /** 优先级徽章配色 (>=8 红 / >=5 橙 / 其余灰) */
 export function priorityBadgeStyle(priority: number) {
+  // 全站一致性批 (DEV-0475): Tailwind 默认色板 hex → 语义令牌
   return {
     backgroundColor: priority >= 8
-      ? 'color-mix(in srgb, #ef4444 14%, transparent)'
+      ? 'color-mix(in srgb, var(--color-error) 14%, transparent)'
       : priority >= 5
-        ? 'color-mix(in srgb, #f59e0b 14%, transparent)'
-        : 'color-mix(in srgb, #6b7280 14%, transparent)',
+        ? 'color-mix(in srgb, var(--color-warning) 14%, transparent)'
+        : 'color-mix(in srgb, var(--text-muted) 14%, transparent)',
     color: priority >= 8
-      ? '#ef4444'
+      ? 'var(--color-error)'
       : priority >= 5
-        ? '#f59e0b'
+        ? 'var(--color-warning)'
         : 'var(--text-muted)',
   };
 }

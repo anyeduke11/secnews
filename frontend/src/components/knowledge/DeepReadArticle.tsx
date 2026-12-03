@@ -129,7 +129,7 @@ export function DeepReadArticle({
                     >
                       <div className="flex items-center gap-1.5 mb-1">
                         <span
-                          className="text-[9px] font-mono px-1 py-0.5 rounded"
+                          className="text-[10px] font-mono px-1 py-0.5 rounded"
                           style={{
                             backgroundColor: 'color-mix(in srgb, var(--color-info) 8%, transparent)',
                             color: 'var(--color-info)',
@@ -139,7 +139,7 @@ export function DeepReadArticle({
                         </span>
                         <button
                           type="button"
-                          className="text-[9px] opacity-0 group-hover:opacity-100 transition-opacity hover:underline"
+                          className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity hover:underline"
                           style={{ color: 'var(--color-ai)' }}
                           onClick={() => {
                             document.getElementById(`chunk-${chunk.chunk_index}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

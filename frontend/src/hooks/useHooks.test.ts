@@ -73,17 +73,17 @@ describe('getQualityColor', () => {
 
   it('returns green for high scores', async () => {
     const { getQualityColor } = await import('../types');
-    expect(getQualityColor(95)).toBe('#2F7D4F');
+    expect(getQualityColor(95)).toBe('#2f7a55');
   });
 
   it('returns red for low scores', async () => {
     const { getQualityColor } = await import('../types');
-    expect(getQualityColor(20)).toBe('#A32014');
+    expect(getQualityColor(20)).toBe('#c4392a');
   });
 
   it('returns yellow for medium scores', async () => {
     const { getQualityColor } = await import('../types');
-    expect(getQualityColor(65)).toBe('#8A6400');
+    expect(getQualityColor(65)).toBe('#8f6417');
   });
 });
 

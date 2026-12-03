@@ -107,9 +107,9 @@
 }
 .sentinel .ed-btn:hover:not(:disabled){border-color:var(--sn-accent);color:var(--sn-accent)}
 .sentinel .ed-btn:disabled{opacity:.5;cursor:not-allowed}
-.sentinel .ed-btn.primary{border-color:var(--sn-accent);color:#fff;background:var(--sn-accent)}
-:root[data-theme='dark'] .sentinel .ed-btn.primary{color:#06231a}
-.sentinel .ed-btn.primary:hover:not(:disabled){opacity:.88;color:#fff}
+.sentinel .ed-btn.primary{border-color:var(--sn-accent);color:var(--text-on-color);background:var(--sn-accent)} /* DEV-0475: #fff → 令牌 */
+:root[data-theme='dark'] .sentinel .ed-btn.primary{color:var(--sn-lime-ink)} /* DEV-0475: 字面暗墨 → lime-ink 令牌 (与 .sn-primary-btn 同源) */
+.sentinel .ed-btn.primary:hover:not(:disabled){opacity:.88;color:var(--text-on-color)}
 .sentinel .ed-btn.warn{color:var(--sn-amber);border-color:var(--sn-amber)}
 .sentinel .ed-btn.warn:hover:not(:disabled){background:var(--sn-amber-dim);color:var(--sn-amber)}
 

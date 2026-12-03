@@ -1,7 +1,7 @@
 // HistoryPageFilters — 从 HistoryPage.tsx 拆出的分类 + 关键词筛选条 (纯搬迁, 行为不变).
 // 职责: 全部/分类按钮组 + 本批次关键词输入框 (FTS5).
 
-import { CATEGORIES } from '../types';
+import { CATEGORIES, getCategoryColorVar } from '../types';
 
 interface HistoryPageFiltersProps {
   category: string;
@@ -25,19 +25,24 @@ export function HistoryPageFilters({
       >
         全部
       </button>
-      {CATEGORIES.filter(c => c.id !== 'all').map(c => (
-        <button
-          key={c.id}
-          onClick={() => onCategoryChange(c.id)}
-          className="btn-ghost px-2.5 py-1 text-xs"
-          style={{
-            color: category === c.id ? c.color : undefined,
-            borderBottom: category === c.id ? `2px solid ${c.color}` : '2px solid transparent',
-          }}
-        >
-          {c.label}
-        </button>
-      ))}
+      {CATEGORIES.filter(c => c.id !== 'all').map(c => {
+        // 全站一致性批 (DEV-0475): 旧 c.color 是 canvas 油墨 hex, 不随 data-theme
+        // 切换 (暗/纸主题下对比度失真) → DOM 内联统一走 getCategoryColorVar。
+        const activeColor = getCategoryColorVar(c.id);
+        return (
+          <button
+            key={c.id}
+            onClick={() => onCategoryChange(c.id)}
+            className="btn-ghost px-2.5 py-1 text-xs"
+            style={{
+              color: category === c.id ? activeColor : undefined,
+              borderBottom: category === c.id ? `2px solid ${activeColor}` : '2px solid transparent',
+            }}
+          >
+            {c.label}
+          </button>
+        );
+      })}
       <input
         type="text"
         value={keyword}

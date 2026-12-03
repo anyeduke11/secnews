@@ -99,6 +99,10 @@ export default {
         'xl':   ['20px', { lineHeight: '1.3' }],
       },
       borderRadius: {
+        // 全站一致性批 (DEV-0475): bare `rounded` (原 DEFAULT 0.25rem=4px, 不在
+        // V9 圆角档 8/12/16/22 内) 收口到 --radius-sm —— 单点映射 206 处消费,
+        // 兑现 B1 级联边界登记的「bare rounded 不受驱动」债。
+        DEFAULT: 'var(--radius-sm)',
         'sm':   'var(--radius-sm)',
         'md':   'var(--radius-md)',
         'lg':   'var(--radius-lg)',

@@ -5,6 +5,7 @@
  * option 构建公式逐字搬运自原容器, 未改写。
  */
 import { STAGE_LABELS, STAGE_COLORS } from './LifecycleProgress';
+import type { ThemeColorKey, ThemeColors } from '../../hooks/useThemeColors';
 
 /* ── Data types ──────────────────────────────────────────────── */
 
@@ -73,11 +74,26 @@ export interface StageDatum {
   fill: string;
 }
 
-export function buildStageData(stage_distribution: StageDistribution): StageDatum[] {
+// 全站一致性批 (DEV-0475): STAGE_COLORS 已迁移为 var() 令牌 (DOM 消费方随主题),
+// 但本函数喂 ECharts canvas —— canvas 不解析 CSS var, 必须传 getComputedStyle
+// 解析后的字面值 (useThemeColors 同源机制)。stage → 主题 token 键映射:
+const STAGE_THEME_KEYS: Record<string, ThemeColorKey> = {
+  'kl:raw': 'text-muted',
+  'kl:refine': 'color-info',
+  'kl:link': 'color-startup',
+  'kl:structure': 'color-warning',
+  'kl:publish': 'color-success',
+};
+
+export function buildStageData(
+  stage_distribution: StageDistribution,
+  themeColors: ThemeColors = {},
+): StageDatum[] {
   return Object.entries(stage_distribution).map(([stage, count]) => ({
     stage: STAGE_LABELS[stage] || stage,
     count,
-    fill: STAGE_COLORS[stage] || '#6b7280',
+    // 解析值优先; 未解析到 (SSR/测试) 回落 var() 字符串 (DOM 场景仍可用)
+    fill: themeColors[STAGE_THEME_KEYS[stage] ?? ''] || STAGE_COLORS[stage] || 'var(--text-muted)',
   }));
 }
 

@@ -12,7 +12,9 @@ import type { ReportHighlightArticle } from './types';
 export function CategoryBar({ summary }: { summary: Record<string, number> }) {
   const total = Object.values(summary).filter(v => typeof v === 'number').reduce((a, b) => a + b, 0) || 1;
   const segments = CATEGORIES.filter(c => c.id !== 'all' && (summary[c.id] || 0) > 0).map(c => ({
-    id: c.id, count: summary[c.id] || 0, color: c.color,
+    // 全站一致性批 (DEV-0475): DOM 分段条走 var 随主题切换 (本文件已 import
+    // getCategoryColorVar, 旧实现却用 canvas 油墨 hex c.color, 同文件双轨)
+    id: c.id, count: summary[c.id] || 0, color: getCategoryColorVar(c.id),
     pct: ((summary[c.id] || 0) / total) * 100,
   }));
   return (

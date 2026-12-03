@@ -18,12 +18,15 @@ export const STAGE_LABELS: Record<string, string> = {
 
 // token-exception: KL 五阶段数据身份色 (raw→publish 进度语义), 刻意三主题恒定
 // — 阶段识别不随明暗漂移 (design/redesign-v1 §2 数据可视化口径; ECharts/canvas 不解析 CSS var)。
+// 全站一致性批 (DEV-0475): 旧 Tailwind 默认冷色板 hex (DOM 内联不随主题) →
+// L1 语义令牌, 与资讯域 kl 漏斗/进度条同源 (raw=灰/muted, refine=info, link=startup 紫,
+// structure=warning, publish=success)。
 export const STAGE_COLORS: Record<string, string> = {
-  'kl:raw': '#6b7280',
-  'kl:refine': '#3b82f6',
-  'kl:link': '#8b5cf6',
-  'kl:structure': '#f97316',
-  'kl:publish': '#22c55e',
+  'kl:raw': 'var(--text-muted)',
+  'kl:refine': 'var(--color-info)',
+  'kl:link': 'var(--color-startup)',
+  'kl:structure': 'var(--color-warning)',
+  'kl:publish': 'var(--color-success)',
 };
 
 export interface LifecycleProgressProps {

@@ -108,7 +108,7 @@ export default function KnowledgeSearchBar({ onSelect }: KnowledgeSearchBarProps
 
       {showResults && results.length > 0 && (
         <div
-          className="absolute z-50 mt-1 w-full rounded-[var(--radius-md)] shadow-lg max-h-80 overflow-y-auto"
+          className="absolute z-50 mt-1 w-full rounded-[var(--radius-md)] shadow-card max-h-80 overflow-y-auto"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             border: '1px solid var(--border-color)',

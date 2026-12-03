@@ -272,7 +272,7 @@ export function DailyReport() {
                 >
                   {item.title}
                 </a>
-                <span className="shrink-0 text-[9px] px-1.5 py-0.5 rounded" style={{
+                <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded" style={{
                   backgroundColor: `color-mix(in srgb, ${catColors[Math.abs(item.category.charCodeAt(0) || 0) % catColors.length]} 10%, transparent)`,
                   color: catColors[Math.abs(item.category.charCodeAt(0) || 0) % catColors.length],
                 }}>

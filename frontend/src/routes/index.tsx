@@ -124,7 +124,8 @@ export function AppRoutes() {
          * v1 知识目录 /knowledge/v1 由 C4 挂载 (spec §5)
          */}
         <Route path="/knowledge" element={<Suspense fallback={<PageFallback />}><P.KnowledgePage onBack={goBack} /></Suspense>}>
-          <Route index element={<Navigate to="import" replace />} />
+          {/* V9-B5 (DEV-0473): index 不再重定向 import — KnowledgePage 在 index 渲染
+              V9 主页 (四视图 tab); 子路由仍走 KnowledgeLayout */}
           <Route path="import" element={<Suspense fallback={<PageFallback />}><P.KnowledgeImport /></Suspense>} />
           <Route path="process" element={<Suspense fallback={<PageFallback />}><P.KnowledgeProcess /></Suspense>} />
           <Route path="compile" element={<Suspense fallback={<PageFallback />}><P.KnowledgeCompile /></Suspense>} />

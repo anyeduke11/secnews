@@ -66,10 +66,22 @@ export interface KnowledgeItemPatch {
 }
 
 /** GET /concepts 单行 */
+/**
+ * GET /api/knowledge/concepts 列表行 — 与后端 `domain/knowledge_models.py`
+ * KnowledgeConcept.to_dict() 逐字段一致: slug + title + domain + source_items[]…
+ * **没有 name / item_count** (F5 复核 V9-B5-B #2: 旧类型写的是详情口径的臆造字段,
+ * 导致读取处恒 undefined; AiPulseCard 此前用本地 PulseConcept 兜底工作, 现统一)。
+ */
 export interface KnowledgeConcept {
   slug: string;
-  name: string;
-  item_count: number;
+  title: string;
+  domain?: string | null;
+  source_items: string[];
+  local_wiki_ref?: string | null;
+  updated_at?: string;
+  entity_type?: string | null;
+  external_id?: string | null;
+  external_ref?: string | null;
 }
 
 export interface KnowledgeConceptsResponse<T = KnowledgeConcept> {
@@ -185,16 +197,8 @@ export function listKnowledgeConcepts<T = KnowledgeConcept>(): Promise<Knowledge
   return getJSON<KnowledgeConceptsResponse<T>>('/api/knowledge/concepts');
 }
 
-/** GET /api/knowledge/concepts/{slug} 详情 — 比列表行多 title / domain / items */
+/** GET /api/knowledge/concepts/{slug} 详情 — 列表行 + 关联条目 items[] */
 export type KnowledgeConceptDetail = KnowledgeConcept & {
-  title: string;
-  domain?: string | null;
-  updated_at?: string | null;
-  local_wiki_ref?: string | null;
-  entity_type?: string | null;
-  external_id?: string | null;
-  external_ref?: string | null;
-  source_items?: string[];
   items?: Array<{ id: string; title: string; domain?: string | null }>;
 };
 

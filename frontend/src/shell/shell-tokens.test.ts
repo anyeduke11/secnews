@@ -70,7 +70,10 @@ describe('壳层/资讯域 CSS 不得引用未定义的自定义属性 (DEV-0471
   const allCss = cssFiles(SRC);
   const defined = definedNames(allCss);
   const checked = allCss.filter(
-    f => /\/shell\/[^/]+\.css$/.test(f) || /\/components\/sentinel\/[^/]+\.css$/.test(f),
+    f => /\/shell\/[^/]+\.css$/.test(f)
+      || /\/components\/sentinel\/[^/]+\.css$/.test(f)
+      // V9-B5 (DEV-0473): 知识主页样式独立成文件, 纳入同一令牌守卫
+      || /\/components\/knowledge\/home\/[^/]+\.css$/.test(f),
   );
 
   it('检查域非空 (路径规则失效时不得静默通过)', () => {

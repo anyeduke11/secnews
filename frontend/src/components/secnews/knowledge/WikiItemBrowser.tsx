@@ -18,10 +18,12 @@ interface KnowledgeItem {
   ingested_at?: string;
 }
 
+// GET /api/knowledge/concepts 真实契约 = slug + title + source_items[]
+// (无 name/item_count — 旧本地类型臆造字段, 渲染出 undefined, V9-B5 F5 一并修正)
 interface Concept {
   slug: string;
-  name: string;
-  item_count: number;
+  title: string;
+  source_items: string[];
 }
 
 export function WikiItemBrowser() {
@@ -87,7 +89,7 @@ export function WikiItemBrowser() {
           {concepts.slice(0, 20).map(c => (
             <span key={c.slug} className="text-[10px] font-mono px-1.5 py-0.5 rounded"
               style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              {c.name} <span style={{ color: 'var(--text-muted)' }}>×{c.item_count}</span>
+              {c.title} <span style={{ color: 'var(--text-muted)' }}>×{c.source_items?.length ?? 0}</span>
             </span>
           ))}
         </div>

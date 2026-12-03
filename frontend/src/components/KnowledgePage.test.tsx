@@ -96,19 +96,22 @@ describe('KnowledgePage (shell)', () => {
     });
   });
 
-  it('redirects /knowledge to /knowledge/import via Navigate', () => {
+  it('V9-B5: /knowledge index 渲染四视图主页 (不再重定向 import)', () => {
     render(
       <MemoryRouter initialEntries={['/knowledge']}>
         <Routes>
           <Route path="/knowledge" element={<KnowledgePage />}>
-            <Route index element={<Navigate to="import" replace />} />
             <Route path="import" element={<KnowledgeImport />} />
           </Route>
         </Routes>
       </MemoryRouter>
     );
-    // 跳转后应当看到信息导入 hero
-    expect(screen.getByText('信息导入 · 多源采集入口')).toBeInTheDocument();
+    // index 分支 = KnowledgeHomePage (四视图 tab), 不是 KnowledgeLayout/import
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('知识库');
+    for (const label of ['知识图谱', '知识体系', 'LLM-Wiki', '知识卡片']) {
+      expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
+    }
+    expect(screen.queryByText('信息导入 · 多源采集入口')).toBeNull();
   });
 
   it('ignores onBack prop for backward compatibility (uses internal useGoBack)', () => {

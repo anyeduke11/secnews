@@ -1,5 +1,40 @@
 # Changelog
 
+## [Unreleased] — 前端重构 V9-B5：知识库主页四视图（图谱 / 体系 / Wiki / 卡片）（2026-12-03，DEV-0473，未发版）
+
+`/knowledge` 按 demo `#page-knowledge` 落地：pagehead + 统计 6 格 + 对象总览 + 四视图 tab；全部真实 FastAPI 接线。`backend/version.py` 仍 0.8.12。
+
+### Changed
+- **`/knowledge` index 不再是「重定向 import」**：`KnowledgePage` 内 `isKnowledgeIndex()` 分支渲染 V9 主页；`import/process/compile/compound/…` 子路由与 `KnowledgeLayout` 骨架原样保留（路由树不动）。
+- 主页底部保留既有工作区入口（4 领域卡 + 复习/深读主路径），功能不因重排丢失。
+
+### Added
+- **四视图**（`knowledge/home/`）：
+  - **知识图谱**：`GET /api/knowledge/graph` 真实概念同现图 → 确定性环形 SVG 布局（不引第三方力导向库）+ 节点点击 `GET /api/knowledge/concepts/{slug}` 详情面板 + 对象模型说明（demo `.map`）。
+  - **知识体系**：`listKnowledgeConcepts` + graph domain 聚合的领域云（`domainBuckets`）+ 概念表。
+  - **LLM-Wiki**：hub-stats 的 wiki 资产段（wiki_items / chunks / 主线占比）+ 维护流水线。
+  - **知识卡片**：`/api/reviews/due?enrich=1` 复习队列 + **空格翻面 / 1 遗忘 / 2 记得 / 3 熟练**（→ SM-2 0/3/5）+ `POST /api/reviews/{type}/{id}/grade`。
+- 统计 6 格 / 对象总览 = hub-stats + concepts + reviews/stats 真实值；`homeModel.ts`（102 行纯函数）+ 7 用例；页面 181 行。
+
+### Deviations（fail loud）
+- **LLM-Wiki 不做 page-list/reader 双栏**：后端无 wiki 页面列表端点（仅 `/api/wiki/read` 单文件 + `/api/wiki/graph`）→ 改为资产统计 + 入口，不造假页面列表。
+- 「AI 建议新领域 / 添加领域 / Agent 路径」无端点不实现；Anki TSV 导出无端点不实现；kb-switcher（多库切换）单库模型不实现。
+- 对象总览「采集 Agent 产物」→「去采集资讯」(`/`)；图谱图例改为「概念 / 关联边」；demo 字面色 → `color-mix` 令牌近似。
+
+### Fixed
+- **concepts 契约错误（F5 阻断）**：`/api/knowledge/concepts` 真实返回 `title/source_items[]`（无 `name`/`item_count`），`api/knowledge.ts` 的 `KnowledgeConcept` 旧类型为臆造字段 → 类型改真实契约；`TaxonomyView` 概念表改 `title`/`source_items.length`；**联动修复 `WikiItemBrowser`**（此前渲染 `undefined ×undefined`）与 `AiPulseCard` 的 name 兜底。
+- **tsc 实为红（F5 阻断）**：主页测试 fetch mock 参数声明过窄（TS2493）→ 修复；本批中途「tsc exit 0」是写测试前的过时读数，已更正。
+- **demo 层叠数值回改（F5 复算）**：`us-stat` 10px；`map` padding 24 / mb 24；`map-flow` margin 25 0 18；补 `map-note`；`review-banner strong` 15px；断点改 demo 实际档位（object-model 仅 @850 2 列且 @560 仍 2 列、domain-cloud @560 才 1 列、h1 @560 28px）；删除误加的 hub-tab @600 收窄（demo @560 收窄是死声明）。
+- **JSX/交互缺陷（F5）**：工作区入口 `<button>` 内嵌 h3/p → span 块级化；复习卡改 `div role=button`（避免聚焦时 space 与全局 keydown 双触发翻面）；评分加 `busyRef` 并发锁（同帧连点双 POST）。
+- 补顶层复习条（真实 due 数 + 开始复习）、补回内联搜索框；e2e「/knowledge 重定向 import」旧断言改为四视图主页；`.gitignore` 扩为 `/workspace/intel*.json`。
+
+### Verification（门禁）
+- `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 119 passed / Tests 819 passed**（0 失败 0 跳过）；`npx vite build --logLevel error` exit 0；`generate_meta.py --check` OK（56/19/93/147/73）。
+- 令牌守卫检查域扩至 `components/knowledge/home/*.css`（悬空 var 校验覆盖新样式）。
+- `.gitignore` 无新增；组件全部 ≤181 行（< 300 行硬约束）。
+- **F5 双视角复核**：见 `reviews/V9-B5-A.md` / `reviews/V9-B5-B.md`。
+- **挂账**：评分后 hub-stats 的 `review_due` 下次进入刷新；浏览器像素取证仍受 browser guest 不可用阻塞。
+
 ## [Unreleased] — 前端重构 V9-B4：工作台双 tab（今日简报 / 本周行动）（2026-12-03，DEV-0472，未发版）
 
 `/work` 按 demo `#page-workbench` 落地：pagehead + 今日简报 / 本周行动双 tab；全部真实 FastAPI 接线。`backend/version.py` 仍 0.8.12。

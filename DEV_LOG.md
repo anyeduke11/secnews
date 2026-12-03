@@ -1,9 +1,50 @@
 
 
 > **本文件只保留最近 13 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0459_DEV-0459.md`](docs/devlog/archive-DEV-0459_DEV-0459.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0460_DEV-0460.md`](docs/devlog/archive-DEV-0460_DEV-0460.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0473] V9-B5 前端重构：/knowledge 主页迁 V9 四视图（图谱/体系/Wiki/卡片）
+
+- **时间**: 2026-12-03
+- **类型**: 前端页面重构（批 5/7：V9-B5）；无后端改动、无版本 bump（`backend/version.py` 仍 0.8.12）
+- **触发**: 承接 DEV-0470 六项裁决，把 `/knowledge`（demo `#page-knowledge`）落地。
+- **结构（demo 保真）**: pagehead（`KNOWLEDGE GRAPH / 03` + h1 `知识库.` + 描述 + head-actions）→ 知识统计 6 格（demo `.kb-stats`）→ 对象总览条（demo `.unified-status`）→ 四视图 tab（知识图谱 / 知识体系 / LLM-Wiki / 知识卡片，demo `.hub-tabs`）→ 既有工作区入口（4 领域卡 + 复习/深读主路径，原 KnowledgeLayout 骨架保留在主页底部，功能不丢）。
+- **路由变更（最小侵入）**: `/knowledge` index 不再 `<Navigate to="import">`；在 `KnowledgePage` 内用 `isKnowledgeIndex(pathname)` 分支 —— index 渲染 `KnowledgeHomePage`，其余子路由仍走 `KnowledgeLayout`（路由树 / 子页面 / nav4 守卫不动）。原 `KnowledgePage.test` 的「index 重定向 import」用例改写为「index 渲染四视图主页」。
+- **真实 API 接线（零 mock）**:
+  1. 知识统计 6 格 = `GET /api/knowledge/hub-stats`（wiki_items / wiki_chunks / review_total / review_due / queue_pending / quality_checked_24h，逐源容错 null → `…`）。
+  2. 知识图谱 = `GET /api/knowledge/graph`（概念同现图）→ **确定性环形布局**（`ringLayout`：按 count 降序取前 26、半径 9~22 缩放、同输入同输出，不引第三方力导向库）；边只画两端都在布局内的（`visibleEdges`）；点击节点 → `GET /api/knowledge/concepts/{slug}` 真实详情（关联条目 / wiki ref）。
+  3. 知识体系 = `GET /api/knowledge/concepts`（slug/name/item_count）+ graph 节点按 domain 聚合的领域云（`domainBuckets`，null → 「未归域」）。
+  4. LLM-Wiki = hub-stats 的 wiki 资产段（wiki_items / wiki_chunks / knowledge_mainline_md / wiki_md_total / mainline_ratio）。
+  5. 知识卡片 = `GET /api/reviews/due?limit=20&enrich=1`（title/url/category/excerpt）+ `POST /api/reviews/{type}/{id}/grade`（SM-2）。
+  6. 对象总览 = hub-stats + concepts.length + `GET /api/reviews/stats`（total/due）。
+- **复习键盘交互（demo 1/2/3 + 空格）**: 卡片视图内 空格翻面、`1`/`2`/`3` → SM-2 评分 **0/3/5**（遗忘/记得/熟练，Anki 语义，`GRADE_KEYS`）；非法键返回 null **不静默给分**；监听用 ref 持最新闭包只挂一次；输入框内不劫持按键。评分成功 → 重拉到期队列 + review stats。
+- **执行侧偏离（Rule 12 fail loud，demo 均为本地 mock 或无对应端点）**:
+  1. **LLM-Wiki 不做 page-list/reader 双栏**：后端只有 `GET /api/wiki/read`（单文件）+ `/api/wiki/graph`，**无 wiki 页面列表端点** → 改为真实资产统计 + 维护流水线 + 编目/编译入口（不造页面列表假数据）。
+  2. **「AI 建议新领域」「添加领域」表单、Agent 路径面板不实现**（无端点）；**Anki TSV 导出不实现**（无导出端点）。
+  3. **kb-switcher（多知识库切换）不实现**：单库模型，无切换端点。
+  4. 对象总览「采集 Agent 产物」→「去采集资讯」跳 `/`（AgentFeed 连接器在现状是模拟，无真实采集端点）。
+  5. 图谱图例 demo「有卡片概念 / 缺口概念」无真实字段 → 改「概念节点 / 关联边（虚线=联邦）」；对象模型 `.map` 保留四层对象 + 供给链（去掉装饰圆环）。
+  6. demo 字面色（`#e9eedf` / `#dce2d3` / `#f2f4ec` / `#d6dfc8`）→ `color-mix(--sn-lime/--sn-ink …)` 令牌近似；通用 demo 类名 → `sn-kb-` 前缀。
+- **样式**: 新增 `components/knowledge/home/knowledge-home.css`（205 行，`.sn-kb` 作用域）；**令牌守卫检查域扩展**到 `components/knowledge/home/*.css`（`shell-tokens.test.ts` 第三条作用域门随之覆盖）。
+- **测试**: `homeModel.test.ts` 7 用例（布局确定性/截断/悬空边/域聚合/评分键映射/标题回落/格式化）+ `KnowledgeHomePage.test.tsx` 7 用例（真实统计六值、图谱节点点击拉详情、四视图切换、空格翻面+按 2 提交 grade=3、空态、失败不崩）。`KnowledgePage.test.tsx` 6 用例（index 用例改写）。
+- **F5 双视角独立复核（`reviews/V9-B5-A.md` 保真复算 / `reviews/V9-B5-B.md` 接线与删除行）→ 12 项修复**:
+  1. **tsc 实为红（B #1，阻断）**: `KnowledgeHomePage.test.tsx` 的 fetch mock 只声明 1 个参数、用例读 `calls[0][1].body` → TS2493/TS2339；本批中途「tsc exit 0」是写测试前的过时读数，已更正。修：mock 签名补 `init?: RequestInit` + 断言用显式元组窄化。
+  2. **`/api/knowledge/concepts` 契约错误（B #2，阻断）**: 真实返回 `slug/title/domain/source_items[]/local_wiki_ref/updated_at/entity_type/…`（`backend/domain/knowledge_models.py:139-180` to_dict），**无 `name` / `item_count`**；`api/knowledge.ts` 的 `KnowledgeConcept` 旧类型是臆造字段，`TaxonomyView` 读 `name/item_count` 会整表空白，测试 fixture 伪造字段假绿。修：类型改为真实契约 + `KnowledgeConceptDetail` 简化为 `& {items?}` + `TaxonomyView` 用 `title`/`source_items.length` + fixture 改真实字段；**联动修复 `WikiItemBrowser`**（同款臆造本地类型，此前一直渲染 `undefined ×undefined`）与 `AiPulseCard` 的 `c.name` 兜底。
+  3. **demo 层叠数值回改（A #3/#4/#5/#8，主会话逐条复算）**: `.sn-kb-us` 10.5→**10px**；`.sn-kb-map` padding 22→**24** / margin-bottom 20→**24**；`.sn-kb-map-flow` 补 `margin:25px 0 18px`；补 `.sn-kb-map-note`；`.sn-kb-review-info strong` 13→**15px**；断点改为 demo 实际档位 —— **object-model 仅 @850 降 2 列且 demo @560 仍 2 列（永不 1 列）**、**domain-cloud @560 才 1 列**、pagehead h1 @560→**28px**、map-flow @560 gap 8、review-banner @560 padding 17。
+  4. **hub-tab @560 收窄是死声明（A #4）**: demo L43 的 `@media(max-width:560){.hub-tab{font-size:10px;padding:8px 10px}}` 被 L56 后置顶层 `12px/10px 15px` 覆盖 → 生效值恒 12px/10 15；实现此前误加 @600 收窄，已删。
+  5. **JSX 语义违规（A #10）**: 主页工作区入口卡 `<button>` 内嵌 `<h3>/<p>`（HTML content model 违规）→ 改 `span` 块级类 `.sn-kb-path-t/-d/-a`。
+  6. **复习卡 space 双触发（A #10）**: 卡片若是 `<button>`，聚焦时原生 space→click 与窗口 keydown 双触发（翻两次=无反应）→ 改 `div role="button" tabIndex=0` + 自处理 Enter/Space。
+  7. **评分并发双提交（A #10）**: `busy` state 异步，同帧连点可双 POST → `busyRef` 同步锁。
+  8. **补顶层复习条（A #1）**: demo hub-tabs 上方的 review-info + 开始复习按钮 → 用真实 `reviews/stats.due`，点击切知识卡片视图。
+  9. **补内联搜索框（B 未迁移项）**: `KnowledgeSearchBar` 挂回主页 pagehead（高频入口，避免主页丢失全局检索能力）。
+  10. **e2e 旧断言（B）**: `e2e/knowledge-flow.spec.ts` 的「/knowledge 重定向 import」用例改为「index 渲染四视图主页」（该 spec 的 6 模式 MODES 早已在 v0.7.0 陈旧，未顺手清理，登记）。
+  11. **gitignore（B #9）**: `/workspace/intel-*.json` → `/workspace/intel*.json`（覆盖 intel_distill_* 等产物）。
+  12. **知识卡片混入非知识实体（A #11）**: reviews/due 的 entity_type 含 hotspot 等，卡片标题「知识卡片」暗示知识 → 选择**保留全部到期实体并在卡面标注 entity_type**（诚实暴露真实队列），不静默过滤；如后续需分域，另加过滤器。
+- **主会话独立复算的 demo 事实**（用于上面第 3/4 项）: `.kb-stats` @1150 3 列 / @900 3 列 / @600 2 列；`.hub-tab` 生效 = L56 后置块（`flex:none/nowrap/padding 10px 15px/radius 8/12px/#68755f`），L43 @560 为死声明；`.object-model` @850 2 列、@560 仍 2 列；`.domain-cloud` @1150 2 列、@560 1 列；`.map` padding 24 / mb 24；`.map-flow` margin 25 0 18。
+- **四门证据（2026-12-03，F5 修复后复跑）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 119 passed (119) / Tests 819 passed (819)**；`npx vite build --logLevel error` exit 0；`generate_meta.py --check` → OK（56/19/93/147/73）。
+- **挂账（不阻塞本批）**: ① 评分后 hub-stats 的 `review_due` 不重拉（对象总览与统计格下次进入刷新；到期队列已实时重拉）；② 浏览器像素取证仍受 browser guest 不可用阻塞；③ wiki 页面级浏览待后端补列表端点；④ `e2e/knowledge-flow.spec.ts` 的 6 模式 MODES（briefing/scan/alert/outbox）为 v0.7.0 遗留，待独立清理；⑤ `KnowledgeLayout` 的 KnowledgeActionBar / 知识展示入口仅保留在子路由骨架，主页未重复承载（子路由全部可达，非功能丢失）。
+- **关联文件**: `components/KnowledgePage.tsx` · `knowledge/home/KnowledgeHomePage.tsx` / `.test.tsx` · `home/homeModel.ts` / `.test.ts` · `home/GraphView.tsx` · `home/TaxonomyView.tsx` · `home/WikiView.tsx` · `home/CardsView.tsx` · `home/knowledge-home.css` · `api/knowledge.ts`（concepts 契约）· `components/secnews/knowledge/WikiItemBrowser.tsx`（联动）· `routes/index.tsx`（删 index Navigate）· `shell/shell-tokens.test.ts`（检查域）· `components/KnowledgePage.test.tsx` · `e2e/knowledge-flow.spec.ts` · `.gitignore`
 ## [DEV-0472] V9-B4 前端重构：/work 工作台迁 V9 双 tab（今日简报 / 本周行动）
 
 - **时间**: 2026-12-03
@@ -416,35 +457,3 @@
 - **门禁**: `python3 scripts/generate_meta.py --check` → OK `{"jobs":54,"collectors":19,"routers":94,"services":151,"core_routers":73}`（新增 1 job，AGENTS.md 数字 7/7、版本一致性 OK）；`.venv/bin/ruff check <6 touched files>` All checks passed；**全量 pytest `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` → 4,945 passed / 5 skipped / 0 failed（829.58s，exit 0）**（上一基线 4,929，本批 +16 用例）。**Rule 12 跳过项逐项披露（复跑：`.venv/bin/python3 -m pytest <下列 5 文件> -q -rs`）**：① ② ③ ④ `backend/tests/test_import.py` 4 例 —— `reason: legacy backend/cache_data.json not found`（历史导入路径已废弃，环境性）；⑤ `backend/tests/test_c03_startup_health.py:79` —— `reason: 后端 8000 不可达 / /api/health 无 components.exec 字段, 跳过断言（实际返回 keys=['db','disk','scheduler_running','version']）`——**此例不是环境噪音**：暴露 `/api/health` 缺执行引擎分量，已登记为 V2/V4 输入。
 - **遗留（不在本批范围，fail loud）**: ① V1-5 金标集 n≥30 消融脚本**未落地**（与 AC-13 同源），本批以「真库 14 条池消融 + 单测翻转对」替代排序变化证据，不声称金标集完成；② `intel_domain` 分类器 `other` 占比 93.6%，误标率高 → 桥收益被上游分类质量封顶，归 V3；③ `boost_applied` 未持久化到观测表，界面可见性归 V4；④ `generate-batch` API 的 `failed` 计数会包含被阻断条目（语义歧义），待 V4 一并处置；⑤ **运行中后端 PID 99517 为旧代码，调度器尚未注册 `intel_backlog_sweep`，需重启生效**（作业注册已有静态与测试证据：`test_feature_gates.py::test_registered_job_count_matches_scheduler` 断言 `add_job` 调用数 == 54、`test_core_jobs_never_gated` 断言 `intel_backlog_sweep` 属 core 永不门控；`kill` 类命令在本代理禁用清单内，故运行期生效由 owner 重启完成，本批不擅自中断其会话）；⑥ 全量 skip 复核顺带发现 **`GET /api/health` 无 `components.exec` 分量**（`test_c03_startup_health.py` 因此跳过）—— 与 V4「引擎降级上屏」和 V2「`pi_executor_enabled` 语义对齐」直接相关，已登记为 V2/V4 输入。
 - **PRD 更正**: §4 V1 行旧引「owner 裁决见 `V0.9.0_PI_SCOPE.md` §3」**有误** —— 该节内容为 allowlist 目录清单，与 boost 键轴无关；已就地更正为「owner 2026-12-02 会话内裁决」并指向本条。
-## [DEV-0460] v0.9.0 立项: 权威 PRD 全面改写（三内核 / V1~V5 分期 / 事实基线复跑 / 九章版物理拆分归档）
-
-- **时间**: 2026-12-02
-- **类型**: 单一权威 PRD 重大变更（non-core 文档域）+ 归档拆分 + 门禁；**业务代码零改动**
-- **关联模块**: docs:权威PRD · docs:archived · docs:audit · reviews
-- **关联文件**: `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（改写） / `docs/archived/V0.8.6_PRD_NINE_CHAPTER_2026-09-15.md`（新，物理拆分产物） / `docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md`（新，裁决依据） / `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-02.md`（新，AGENTS.md 要求的对齐留痕） / `reviews/A-2026-12-02-断言复核.md`（新，5/5 成立） / `DEV_LOG.md` / `DEV_LOG_INDEX.md` / `docs/devlog/archive-DEV-0434_DEV-0430.md`（拆分新归档） / `AGENTS.md`（DEV_LOG 计数声明同步）
-- **裁决依据**: 2026-12-02 deep-audit 五框架第一性原理复诊（HEAD `a634596` / 分支 `feat/v0.9.0-agent-native`）；owner 已裁决「全部放开前期裁决限制、重构整个系统、一切以安全资讯 AI Agent 开发为方向」。**结论：原 PRD 作为方向叙述成立、作为可执行契约不成立**（事实基线失真 3 个数量级 + 飞轮仅第一环自动闭合 + 双本体未收敛）。
-- **改写要点（11 处结构性 Edit）**:
-  1. **状态头**: 日期 2026-12-02 / 状态 **v0.9.0 立项** / 真相源改为「每个事实性数字必须随附一条复跑命令」。
-  2. **撤销 blanket 免责**: 原「行数未经复证不能当生产事实」删除线作废，§2.2/§2.3/§3.1/§3.6 全部以 `sqlite3 -readonly backend/hotspot.db` 复跑取证。
-  3. **§3.1 双本体复诊**: 判定 **未收敛且比 09-14 更严重**（`v1_materials` 6→9,208 / `v1_signals` 5→9,200 / `v1_evidence_receipts` —→18,632 自动写，而主线 `v1_knowledge` 仅 6）；新增**四轴收敛裁决表**（供给 `hotspots` / 工作 `intel_items` / 经验 `v1_knowledge` / 真源 `llm-wiki-2.0/*.md`；三表降为只读投影或停写）+ 硬指标「九对象表每行三列非空，做不到 V3 不得收口」。
-  4. **新增 §3.6**: 学习回路四断点（boost 轴错配恒 1.0 / `advice_suppressions` 只写不读 / draft 积压 129·83% / 相关性门实为词面压线 3/3 `match_score=0.5000`）+ **静默失败清单 5 条** + 判定纪律「只写日志不算可见」。
-  5. **§4 整章改写**: F0~F5 **作废**（三条理由：研究/执行闭环混序、退出条件建在应降级的 `v1_signals` 本体上、执行器默认只读与全放开裁决冲突）→ **V1~V5** 每行给可数退出条件（V1 `boost_applied>0`+消融致排序变化+draft 积压率<30%；V2 `auto_run_7d≥5`+`run_receipt_rate=100%`+无 queued>24h；V3 转化率≥1%+周增量由 job 产生+溯源率 100%+九对象三列无空）。
-  6. **详细任务三表**: F0 任务块 → V2-1~V2-8（B1~B4 落地、`pi_executor_enabled` 语义对齐、migration 146+）/ V3-1~V3-6（intake 挂调度、四轴收敛、死表处置、差值归因）/ V4-1~V4-5；保留「原 F 期来源」列做映射；**已移除任务**说明（F0-1 已有证据不重开、F0-2 非承重）。
-  7. **§5.1 P1-0** 改为「已由 V2 取代」+ **Rule 7 冲突显式记录**：「workspace 外写 = 不做」被 B1 推翻，其余三条继续有效。
-  8. **§7 风险**: R2 改写 + 新增 R10~R14（boost 恒 1.0 已发生 / gate 开执行体关无人报警 / 双本体稀释 KPI / 全放开与历史安全条款冲突 / DMG 内嵌后端分发面）。
-  9. **附录 B 全表重写**为代码规模 + 库内事实两张表，`event_types` 旧记 5 作废改 **11**，附 ±10 行采集漂移提示。
-  10. **§6.1 架构数字对齐当前权威口径**: routers 92→**94** / core_routers 71→**73** / services 146→**151** / jobs 52→**53** / Tests 4,7xx→**4,928 passed + 5 skipped**；collectors 19 / gates 10 / MCP 21 / 迁移 142 不变。**§6.2 前端如实标注为 2026-11-19 未复跑快照，禁止作验收基线**。
-  11. **物理拆分（P2-2）**: PRD 803 行 → **620 行**，尾部叠加的 v0.8.6 九章版（181 行）移入 `docs/archived/V0.8.6_PRD_NINE_CHAPTER_2026-09-15.md`（`status: archived` frontmatter + `# 已废止` 横幅双满足 AGENTS.md 与本仓归档惯例）→ 「唯一权威 PRD」字面恢复成立；拆分用 `python3` 按 1-indexed 行界切分并 `assert lines[622].startswith("# v0.8.6")` + `assert not out.exists()` 双保护，非手工搬运。
-- **验证（强证据优先）**: `grep -n "^# v0.8.6" docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` → **零命中**（拆分完成）；`grep -n "未经本轮复证"` → 命中 1 处 = 我自己新写的 L15 作废声明中对旧口径的**引述**，非残留免责条款（如实披露，Rule 12）；`sqlite3 -readonly` 逐表复跑行数与附录 B 一致；boost 交集复跑 `set(PRACTICE_DOMAINS)&{4域}` → `set()` 成立。
-- **门禁**: `python3 scripts/generate_meta.py --check` exit 0（`{"jobs":53,"collectors":19,"routers":94,"services":151,"core_routers":73}` + 数字一致性 7/7 + 版本一致性）· `python3 scripts/harness_analyze.py --check` errors=0 / warnings=5（waived）· `.venv/bin/ruff check backend/` All checks passed。**纯文档改动未触碰代码，故未重跑 pytest/vitest**（沿用 v0.8.12 B4 终态）。
-- **DEV_LOG 三层结构维护**: 本批开工前 `DEV_LOG.md` = 118,957 B / 30 条，贴近 120KB 上限 → 跑 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md --keep 25`，主文件保留 **25 条 / 102,276 B**，归档 5 条 → 新文件 `docs/devlog/archive-DEV-0434_DEV-0430.md`。
-- **待 owner 确认（唯一未决项）**: `AGENT_ENGINE_ALLOWED_PATHS` 首发目录清单（提议 `workspace/` + `llm-wiki-2.0/` + `backend/config/*_skills/`；`docs/` 二期；`backend/` 源码树不放）。
-- **F5 复核处置（`reviews/B-PRD-2026-12-02.md`，无上下文只读 reviewer）**: 五断言结论 = P1 成立 / P2 成立但范围须收窄 / **P3 不成立** / P4 成立但措辞与结构须修正 / P5 成立但须加限定语。据此回改 PRD 11 处：
-  1. **P3 必改（事实错误）**：原「`advice_suppressions` 只写不读、消费点仅 `advice_api.py`」被反证 —— `backend/services/workbench_kpi_service.py:96-98` 有裸 SQL SELECT，`suppressed_ai` 参与 **K1 分子与 K5**，经 `backend/api/workbench_kpi_api.py:30-31` 暴露；另有 `backend/services/advice_service.py:647,649` `revert_suppression` 回转写。措辞统一收窄为「**生成路径只 INSERT 不回读 → 不参与下一轮排序/判定**」，消除与 K1 口径的自相矛盾（L68/L98/L112/L188/§3.6 #2/L417/§7 R10 共 7 处）。
-  2. **P2 收窄**：boost 空转**仅限 advice 排序节点**；`get_boost_map()` 另有 feed（`backend/api/hotspots.py:79`）/ digest（`digest_service.py:206-236`）/ pick（`pick_service.py:60-66`）三处 `practice_domain` 键轴正常 → 新增 §3.6 **#1b** 行明示「K3 不可整体判死」，并补 `compliance` ≠ `compliance_regulatory` 键名陷阱。
-  3. **P4 措辞**：引擎降级**非「无任何信号」** —— `backend/main.py:143-149` 启动 log、`backend/api/agent_engine_api.py:64-66` status 透出 `last_error/token_configured`、L89-92 手动 start 带 detail；真实缺口 = 前端无 UI 入口。判定纪律同步改为「只写日志与控制面 API 不算可见（须界面可达）」。
-  4. **P4 结构**：`pi_executor_enabled`（`execution_runner` 子系统）与 `agent_engine` gate（引擎控制面）**非同一执行体的相反语义**，§3.6 #2 与 R11 改写；并新增 **§3.6 附列 finding** —— `execution_runner` 在 api/services/scheduler 三域实测零生产调用者（仅 tests + `scripts/drill_v089_c5.py`/`c6.py`），属**未接线死代码**，V2 须显式决定接线或绕开（附复跑 grep 命令）。
-  5. **P5 限定**：`legacy_promote_due_job`（`backend/scheduler/scheduler.py:592`，经 `scripts/legacy_migrate_v1.py:692` 写 `v1_knowledge`）已注册 → 在 L66/L181 补「实测库内 0 行 legacy 态、该 job 未产生实际写入，结论不变」。
-  6. 数字对齐：`advice_suppressions` 30 → **39**、`v1_knowledge` 行数改标「复核复跑数」；§0 状态头与附录 A 复核登记新增 B-PRD 条目（4 成立含收窄 / 1 不成立）。
-- **复核后门禁复跑**: `python3 scripts/generate_meta.py --check` exit 0（`{"jobs":53,"collectors":19,"routers":94,"services":151,"core_routers":73}` + 数字一致性 7/7 + 版本一致性）。
-- **下一步**: 创建 v0.9.0 Goal 正式启动开发（V1 实现批另开会话，DEV-0461 起号）。

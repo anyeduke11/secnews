@@ -203,4 +203,4 @@ sentinel-v9.html
 /_v9shots/
 workspace/tmp_*
 # v0.9.0 P1 intel 域运行产物 (JSON 快照, 非源码; F5 reviews/V9-B4-B.md git 卫生项)
-/workspace/intel-*.json
+/workspace/intel*.json

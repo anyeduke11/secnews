@@ -51,9 +51,13 @@ test.describe('知识流 /knowledge 6 模式切换', () => {
     expect(consoleErrors, `console errors: ${consoleErrors.join('\n')}`).toEqual([]);
   });
 
-  test('/knowledge 默认重定向到 import', async ({ page }) => {
+  test('/knowledge index 渲染 V9 四视图主页 (V9-B5 / DEV-0473, 不再重定向 import)', async ({ page }) => {
     await page.goto('/knowledge');
-    await expect(page).toHaveURL(/\/knowledge\/import/);
+    await expect(page).toHaveURL(/\/knowledge\/?$/, { timeout: 10_000 });
+    // 四视图 tab 是主页的稳定锚点
+    await expect(page.getByRole('tab', { name: '知识图谱' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('tab', { name: '知识卡片' })).toBeVisible();
+    await expect(page).not.toHaveURL(/\/knowledge\/import/);
   });
 
   for (const mode of MODES) {

@@ -120,7 +120,7 @@
 /* ===== 开关 (st-switch) — 哨兵只读语义,本批保留可写 ===== */
 .settings-shell .st-switch{
   appearance:none;-webkit-appearance:none;
-  width:32px;height:18px;border-radius:999px;
+  width:32px;height:18px;border-radius:var(--radius-full);
   background:var(--sn-line);border:none;cursor:pointer;position:relative;
   transition:background-color .15s ease;
   flex-shrink:0;
@@ -300,11 +300,11 @@
 
 /* ===== 进度条 (st-progress) ===== */
 .settings-shell .st-progress{
-  height:6px;background:var(--sn-line);border-radius:999px;
+  height:6px;background:var(--sn-line);border-radius:var(--radius-full);
   overflow:hidden;position:relative;
 }
 .settings-shell .st-progress .st-progress-bar{
-  height:100%;background:var(--sn-mint);border-radius:999px;
+  height:100%;background:var(--sn-mint);border-radius:var(--radius-full);
   transition:width .25s ease;
 }
 .settings-shell .st-progress .st-progress-bar.warn{background:var(--sn-amber)}
@@ -384,7 +384,7 @@
 /* ===== V9-B6 (DEV-0474): 设置页 pagehead / 双列 grid / 平铺导航 =====
    设计源 demo `#page-settings` @1440 层叠生效值:
    .settings-grid{grid-template-columns:210px minmax(0,1fr);gap:24px}
-   .settings-nav button{padding:12px 14px;border-radius:8px;font-size:12px}
+   .settings-nav button{padding:12px 14px;border-radius:var(--radius-sm);font-size:12px}
    〔复算校正: L55 后置 refinement 把 font-size 覆盖为 13px, 侧栏生效值 = 13px〕
    .settings-nav button.active{background:var(--paper);border:1px solid var(--line);color:var(--ink);font-weight:700}
    类名统一 sn-set- 前缀 (demo 通用名 settings-nav/settings-grid 与既有 .settings-shell 并存不冲突,
@@ -404,7 +404,7 @@
 .sn-set-nav { display:flex; flex-direction:column; gap:5px; position:sticky; top:78px; }
 .sn-set-navitem {
   display:flex; gap:10px; align-items:center; text-align:left;
-  padding:12px 14px; border-radius:8px; border:1px solid transparent;
+  padding:12px 14px; border-radius:var(--radius-sm); border:1px solid transparent;
   color:var(--sn-ink-3); background:none; cursor:pointer;
   transition:background .15s ease, border-color .15s ease, color .15s ease;
 }

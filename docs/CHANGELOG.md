@@ -1,5 +1,22 @@
 # Changelog
 
+## [Unreleased] — design-taste-frontend 风格契约收敛批（2026-12-04，DEV-0481，未发版）
+
+redesign–preserve 模式（V9 壳唯一，dials 继承不拉升）：宽度/内边距/圆角三套令牌归一 + 外部遗留纳入。
+
+### Changed
+- **壳宽归一**：行动/图谱页 `max-width:1440px` 与 editorial 裸 `1240px` 全部收敛 `var(--shell-w)`。
+- **内边距单轨**：`PageLayout` tool-main 去掉 Tailwind `px-4 sm:px-8`，左右内边距唯一来源 `.tool-main` 的 `--page-gutter`（消除内边距双轨分叉）。
+- **圆角令牌化**：10 个 CSS 文件单值 `border-radius` 8/12/16/999px → `var(--radius-sm/md/lg/full)`；非档位值按 preserve 原则保留挂账。
+- **外部遗留纳入**（沿 DEV-0480 先例，diff 审阅 + 独立复跑验证）：`sentinel-polish.css` 总体重写（`.sentinel.sn-shell` 特异度分层 + 统一排版）、首页筛选收纳 `FeedFilterPanel`、feed 卡 flash-card 三段重构、首页去双导航条、SignalPanel 溢出防护。
+
+### Removed
+- 死代码：`FeedDomainBar` 组件与 `.sn-domainbar` 样式（能力已由筛选面板承接，全仓 0 调用方）。
+
+### Verification
+- tsc 0 · vitest **116f/813t/0f** · build 0 · **e2e 19/19**×2 · 三主题×四路由截图：溢出 0 / 单壳 / console error 0 · F5 复核 `reviews/DEV-0481.md`（B1 壳守卫断言漏改已修）。
+
+
 ## [Unreleased] — 保留外部会话遗留并单独提交（/work 工作站 + 全局视觉打磨 + dark 色板）（2026-12-03，DEV-0480，未发版）
 
 owner 裁决「全部保留并单独提交」（DEV-0479 F5 曾将其判为工作区污染阻断）。

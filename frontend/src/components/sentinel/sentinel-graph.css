@@ -9,7 +9,7 @@
  * ============================================================ */
 
 .sentinel .kg-scr{
-  max-width:1440px;margin:0 auto;
+  max-width:var(--shell-w);margin:0 auto;
   padding:26px 32px 64px;
 }
 
@@ -153,7 +153,7 @@
 /* red 专属漏洞语境: 仅 entity_type=cve 的实体使用 */
 .sentinel .kg-typechip-vuln{border-color:var(--sn-red);color:var(--sn-red)}
 
-.sentinel .kg-facts{margin:14px 0 0;display:grid;gap:1px;background:var(--sn-line);border:1px solid var(--sn-line);border-radius:8px;overflow:hidden}
+.sentinel .kg-facts{margin:14px 0 0;display:grid;gap:1px;background:var(--sn-line);border:1px solid var(--sn-line);border-radius:var(--radius-sm);overflow:hidden}
 .sentinel .kg-facts > div{display:flex;gap:10px;align-items:baseline;background:var(--sn-bg-lift);padding:8px 12px}
 .sentinel .kg-facts dt{font-size:11px;color:var(--sn-ink-3);flex:none;min-width:56px}
 .sentinel .kg-facts dd{margin:0;font-size:12px;color:var(--sn-ink);word-break:break-all}
@@ -177,7 +177,7 @@
 .sentinel .kg-op:hover{border-color:var(--sn-mint);color:var(--sn-ink)}
 
 /* 本周增长 */
-.sentinel .kg-growth{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--sn-line);border:1px solid var(--sn-line);border-radius:8px;overflow:hidden;margin-top:12px}
+.sentinel .kg-growth{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--sn-line);border:1px solid var(--sn-line);border-radius:var(--radius-sm);overflow:hidden;margin-top:12px}
 .sentinel .kg-gcell{background:var(--sn-bg-lift);padding:12px 14px;display:flex;flex-direction:column;gap:5px}
 .sentinel .kg-gcell .k{font-size:11px;color:var(--sn-ink-3)}
 .sentinel .kg-gcell .v{font-family:var(--sn-mono);font-size:19px;font-weight:600;color:var(--sn-ink)}

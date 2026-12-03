@@ -52,6 +52,7 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, children }: {
     null,
   );
   const crumb = activeChip?.label ?? layerLabel;
+  const showSubTabs = bandItems.length > 0 && pathname !== '/';
 
   useEffect(() => {
     const t = setInterval(() => setClock(clockText(new Date())), 30000);
@@ -135,7 +136,7 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, children }: {
           </div>
         </header>
 
-        {bandItems.length > 0 && (
+        {showSubTabs && (
           <nav className="sn-subtabs" aria-label="二级导航">
             {bandItems.map(it => (
               <a

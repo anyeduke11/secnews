@@ -127,15 +127,13 @@ describe('SentinelShell 二级导航 sn-subtabs (V9-B2 壳形态, DEV-0470)', ()
     screen.getByRole('navigation', { name: '二级导航' }).querySelectorAll('.sn-subtab'),
   ).map(c => c.textContent);
 
-  it('资讯雷达 (/): 渲染 3 个 chip (发行统计/质量校对并入落地页/管道页口径), current = 情报流', () => {
+  it('资讯雷达 (/): 不渲染重复二级导航, 频道与归域由页内筛选面板承接', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <SentinelShell layer="data" ingested={null}><div>x</div></SentinelShell>
       </MemoryRouter>,
     );
-    expect(chips()).toEqual(['情报流', '采集管道', '历史']);
-    expect(screen.getByRole('navigation', { name: '二级导航' }).querySelector('.sn-subtab.current'))
-      .toHaveTextContent('情报流');
+    expect(screen.queryByRole('navigation', { name: '二级导航' })).toBeNull();
   });
 
   it('工具页 (layer=null + /report): menuOf 自动归属工作台, 报告 chip current', () => {
@@ -154,12 +152,12 @@ describe('SentinelShell 二级导航 sn-subtabs (V9-B2 壳形态, DEV-0470)', ()
       return <div data-testid="loc">{loc.pathname}</div>;
     }
     render(
-      <MemoryRouter initialEntries={['/']}>
-        <SentinelShell layer="data" ingested={null}><LocProbe /></SentinelShell>
+      <MemoryRouter initialEntries={['/knowledge']}>
+        <SentinelShell layer="knowledge" ingested={null}><LocProbe /></SentinelShell>
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByText('历史'));
-    expect(screen.getByTestId('loc')).toHaveTextContent('/history');
+    fireEvent.click(screen.getByText('检索'));
+    expect(screen.getByTestId('loc')).toHaveTextContent('/search');
   });
 
   it('work 域 (layer=null + /action): 渲染 3 个 chip, current = 行动 (行动组并入工作台)', async () => {

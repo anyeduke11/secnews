@@ -21,7 +21,7 @@ export function PageLayout() {
       <SentinelShell layer={null}>
         <div
           id="main-content"
-          className="tool-main max-w-[var(--shell-w)] mx-auto px-4 sm:px-8 pt-7 pb-12"
+          className="tool-main max-w-[var(--shell-w)] mx-auto pt-7 pb-12"
         >
           <Outlet />
         </div>

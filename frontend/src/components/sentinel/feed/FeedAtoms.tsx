@@ -7,7 +7,7 @@
  * 收敛为 HeatCells / PracticeTag 两个原子, 顺带省下重复的 SVG 与样式字面量。
  */
 import { useNavigate } from 'react-router-dom';
-import { HotspotItem, PRACTICE_DOMAIN_LABELS } from '../../../types';
+import { HotspotItem, PRACTICE_DOMAIN_LABELS, plainSummary } from '../../../types';
 import { trackInterest } from '../../../lib/interest';
 import { ReactionButtons } from '../ReactionButtons';
 import type { ReactionTarget, ReactionType } from '../../../hooks/useReactions';
@@ -95,15 +95,21 @@ export function FlashRow({ item, binding, onOpen }: {
   const href = safeHref(item.url);
   const fav = binding.isFavorite(item.id);
   const heat = heatOf(item);
+  const summary = plainSummary(item.summary);
   return (
-    <li className="flash-item">
-      <span className="flash-time num">{relTime(item.published_at)}</span>
+    <li className="flash-item flash-card">
+      <div className="flash-card-top">
+        <span className="flash-time num">{relTime(item.published_at)}</span>
+        <span className="flash-src">{item.source}</span>
+        <StarButton item={item} fav={fav} onToggle={binding.onStar} />
+      </div>
       <div className="flash-body">
         {href ? (
           <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => { trackInterest(item.id, 'view'); onOpen?.(item.id); }}><span className="flash-title">{item.title}</span></a>
         ) : (
           <span className="flash-title">{item.title}</span>
         )}
+        {summary && <p className="flash-summary">{summary}</p>}
         <span className="flash-tags">
           <span className="tag" style={{ color: tagColorOf(item.category) }}>{labelOf(item.category)}</span>
           {item.practice_domain && (
@@ -112,14 +118,10 @@ export function FlashRow({ item, binding, onOpen }: {
           <DeepReadChip id={item.id} itemTitle={item.title} />
         </span>
       </div>
-      <div className="flash-side">
-        <span className="flash-src">{item.source}</span>
-        <span className="mini-heat" aria-hidden="true">
-          <HeatCells n={heat} />
-        </span>
+      <div className="flash-card-bottom">
+        <span className="mini-heat" aria-hidden="true"><HeatCells n={heat} /></span>
+        {binding.showReactions && <ReactionButtons item={item} current={binding.reactionOf(item.id)} onReact={binding.onReact} />}
       </div>
-      {binding.showReactions && <ReactionButtons item={item} current={binding.reactionOf(item.id)} onReact={binding.onReact} />}
-      <StarButton item={item} fav={fav} onToggle={binding.onStar} />
     </li>
   );
 }

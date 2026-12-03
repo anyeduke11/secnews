@@ -261,6 +261,8 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     vi.restoreAllMocks();
   });
 
+  const openFilters = () => fireEvent.click(screen.getByRole('button', { name: /^筛选/ }));
+
   it('渲染哨兵骨架: 品牌 + 管道心跳 + 四态模式 + 频道 chips', async () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
 
@@ -272,7 +274,9 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     for (const label of ['全量', '精选', '深度', '告警']) {
       expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
     }
-    // 频道 chips
+    // 频道 chips 收进页内筛选面板, 默认不占首屏
+    expect(screen.queryByRole('button', { name: /^全部/ })).toBeNull();
+    openFilters();
     expect(screen.getByRole('button', { name: /^全部/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^网络安全/ })).toBeInTheDocument();
 
@@ -316,6 +320,7 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
 
+    openFilters();
     fireEvent.click(screen.getByRole('button', { name: /^网络安全/ }));
     await waitFor(() => {
       expect(hotspotCalls(fetchMock).some(c => c.includes('category=security'))).toBe(true);
@@ -329,6 +334,7 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     // 默认「全部域」: 不下发 intel_domain 参数
     expect(hotspotCalls(fetchMock)[0]).not.toContain('intel_domain=');
 
+    openFilters();
     fireEvent.click(screen.getByRole('button', { name: /^漏洞/ }));
     await waitFor(() => {
       expect(hotspotCalls(fetchMock).some(c => c.includes('intel_domain=vulnerability'))).toBe(true);
@@ -464,7 +470,8 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
 
-    // category_counts.security = 3 → 「网络安全」chip 带计数
+    // category_counts.security = 3 → 筛选面板内「网络安全」chip 带计数
+    openFilters();
     expect(screen.getByRole('button', { name: /^网络安全/ })).toHaveTextContent('3');
     // latest_ingestion_count = 12
     expect(screen.getByText(/最近一轮 \+12/)).toBeInTheDocument();
@@ -861,8 +868,8 @@ describe('SentinelHomePage — 精选/深度视图 (P2 2026-09-27)', () => {
     // picked 数据渲染 (列表行复用 flash-item 结构)
     expect(await screen.findByText('精选条目一')).toBeInTheDocument();
     expect(screen.getByText('精选条目二')).toBeInTheDocument();
-    // pick_score 数值直读后端落列值
-    expect(screen.getByText('92.5')).toBeInTheDocument();
+    // pick_score 数值直读后端落列值 (与「评分」标签同一行)
+    expect(screen.getByText(/92\.5/)).toBeInTheDocument();
     // 精选徽章: 每行一个 (B10: pick-badge → 状态徽章族 `.badge b-ok`)
     const badges = document.querySelectorAll('.badge.b-ok');
     expect(badges.length).toBe(2);

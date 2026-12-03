@@ -148,21 +148,21 @@ export function SignalPanel() {
       {!error && signals.length > 0 && (
         <ul className="space-y-2">
           {signals.map(s => (
-            <li key={s.id} className="flex items-start justify-between gap-3 p-3 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium truncate" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>{plainSummary(s.summary)}</div>
-                <div className="text-xs mt-1 font-mono flex items-center gap-2" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
+            <li key={s.id} className="flex min-w-0 items-start justify-between gap-3 rounded border p-3" style={{ borderColor: 'var(--sn-line, var(--line))' }}>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>{plainSummary(s.summary)}</div>
+                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 font-mono text-xs" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
                   <span>{s.occurred_at}</span>
                   <button type="button"
                     onClick={() => setDrawer({ subjectId: s.subject_id, name: s.subject_name || s.subject_id })}
-                    className="underline decoration-dotted focus-ring"
+                    className="focus-ring max-w-full break-words underline decoration-dotted"
                     style={{ color: 'var(--color-info)' }}
                     data-testid="signal-subject-btn"
                     aria-label={`查看 subject ${s.subject_name || s.subject_id} 的近期信号`}
                   >
                     {s.subject_name || s.subject_id}
                   </button>
-                  <span>→ material:{s.material_id} · {s.status}</span>
+                  <span className="min-w-0 break-all">→ material:{s.material_id} · {s.status}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">

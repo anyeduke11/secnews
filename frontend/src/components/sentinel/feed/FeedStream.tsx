@@ -7,7 +7,7 @@
  *   - 空态收敛到 FeedPanel 原子 (不再各带一份圆环 SVG)。
  */
 import { lazy, Suspense } from 'react';
-import { HotspotItem } from '../../../types';
+import { HotspotItem, plainSummary } from '../../../types';
 import { trackInterest } from '../../../lib/interest';
 import type { PickedItem } from '../../../api/secnews';
 import type { QueryState } from '../../../hooks/useQuery';
@@ -44,24 +44,27 @@ export function FeedPicked({ state, items, binding }: {
         {items.map(item => {
           const href = safeHref(item.url);
           return (
-            <li className="flash-item" key={item.id}>
-              <span className="flash-time num">{relTime(item.published_at)}</span>
+            <li className="flash-item flash-card" key={item.id}>
+              <div className="flash-card-top">
+                <span className="flash-time num">{relTime(item.published_at)}</span>
+                <span className="flash-src">{item.source}</span>
+              </div>
               <div className="flash-body">
                 {href ? (
                   <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => trackInterest(item.id, 'view')}><span className="flash-title">{item.title}</span></a>
                 ) : (
                   <span className="flash-title">{item.title}</span>
                 )}
+                {plainSummary(item.summary) && <p className="flash-summary">{plainSummary(item.summary)}</p>}
                 <span className="flash-tags">
                   <span className="badge b-ok">精选</span>
-                  <span className="pick-score num" title="pick_score = 质量 + 关注域 + 收藏源 + 时效">{item.pick_score}</span>
                   <span className="tag" style={{ color: tagColorOf(item.category) }}>{labelOf(item.category)}</span>
                 </span>
               </div>
-              <div className="flash-side">
-                <span className="flash-src">{item.source}</span>
+              <div className="flash-card-bottom">
+                <span className="pick-score num" title="pick_score = 质量 + 关注域 + 收藏源 + 时效">评分 {item.pick_score}</span>
+                {binding.showReactions && <ReactionButtons item={item} current={binding.reactionOf(item.id)} onReact={binding.onReact} />}
               </div>
-              {binding.showReactions && <ReactionButtons item={item} current={binding.reactionOf(item.id)} onReact={binding.onReact} />}
             </li>
           );
         })}

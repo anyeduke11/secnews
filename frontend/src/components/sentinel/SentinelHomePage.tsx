@@ -29,14 +29,14 @@ import { RailWithPipe, SignalPanelLazy } from './SentinelHomeAux';
 import { SignalPanelCompact } from '../v1/panels/SignalPanelCompact';
 import { IntelQueuePanel } from '../v1/panels/IntelQueuePanel';
 import { AiPushTrack } from './ai-push/AiPushTrack';
-import { FeedModeBar, FeedDomainBar, FeedSearchBar } from './feed/FeedControls';
+import { FeedModeBar, FeedFilterPanel, FeedSearchBar } from './feed/FeedControls';
 import { FeedErrorPanel, FeedEmptyPanel, FeedSkeleton } from './feed/FeedStates';
 import { FeedMustRead } from './feed/FeedMustRead';
 import { FeedRegRadar, FeedRadarOverview, FeedSourceAlert } from './feed/FeedRadar';
 import { FeedPicked, FeedDeep, FeedQueue, FeedRead } from './feed/FeedStream';
 import type { FeedRowBinding } from './feed/FeedAtoms';
 import {
-  DEFAULT_COLLECT_MINUTES, KEYWORD_DEBOUNCE_MS, SIDE_RELOAD_GATE_MS,
+  CHANNEL_DEFS, DEFAULT_COLLECT_MINUTES, INTEL_DOMAIN_DEFS, KEYWORD_DEBOUNCE_MS, SIDE_RELOAD_GATE_MS,
   type QualitySummaryRaw, type ReadMode,
 } from './feed/feedModel';
 import './sentinel.css';
@@ -45,6 +45,7 @@ export function SentinelHomePage() {
   const [mode, setMode] = useState<ReadMode>('brief');
   const [channel, setChannel] = useState('all');
   const [timeRange, setTimeRange] = useState('24h');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // v0.8.10 P1: 归域筛选 ('' = 全部域); 与 channel 正交
   const [intelDomain, setIntelDomain] = useState('');
 
@@ -187,6 +188,11 @@ export function SentinelHomePage() {
     reloadPipe();
   }, [refresh, qualityQuery, reloadPipe]);
 
+  const channelLabel = CHANNEL_DEFS.find(item => item.id === channel)?.label ?? channel;
+  const domainLabel = INTEL_DOMAIN_DEFS.find(item => item.id === intelDomain)?.label ?? intelDomain;
+  const filterLabel = [channel !== 'all' ? channelLabel : '', intelDomain ? domainLabel : ''].filter(Boolean).join(' · ');
+  const activeFilterCount = Number(channel !== 'all') + Number(Boolean(intelDomain));
+
   // V9-B3: 资讯页轮询 — 按采集间隔定时做「只读重拉」(refetch + invalidate + reloadPipe),
   // 绝不触发 POST /api/refresh (DEV-0167 自激禁令)。readRefreshRef 持最新闭包, effect
   // 仅随 collectMinutes 重建, 避免 items/refetch 每次渲染都重置定时器。
@@ -208,24 +214,29 @@ export function SentinelHomePage() {
 
   return (
     <SentinelShell layer="data" mode={mode} ingested={ingestedForHeader}>
-      {/* ===== 阅读模式 & 频道条 ===== */}
+      {/* ===== 阅读模式 & 筛选入口 ===== */}
       <FeedModeBar
         mode={mode}
         onModeChange={setMode}
         newsUnread={newsUnread}
-        channel={channel}
-        onChannelChange={setChannel}
-        total={total}
-        categoryCounts={categoryCounts}
+        onOpenFilters={() => setFiltersOpen(open => !open)}
+        filtersOpen={filtersOpen}
+        activeFilterCount={activeFilterCount}
+        filterLabel={filterLabel}
       />
 
-      {/* ===== v0.8.10 P1: 归域筛选条 ===== */}
-      <FeedDomainBar
-        intelDomain={intelDomain}
-        onIntelDomainChange={setIntelDomain}
-        intelDomainCounts={intelDomainCounts}
-        total={total}
-      />
+      {filtersOpen && (
+        <FeedFilterPanel
+          channel={channel}
+          onChannelChange={setChannel}
+          total={total}
+          categoryCounts={categoryCounts}
+          intelDomain={intelDomain}
+          onIntelDomainChange={setIntelDomain}
+          intelDomainCounts={intelDomainCounts}
+          onClose={() => setFiltersOpen(false)}
+        />
+      )}
 
       {/* ===== 检索条: 全文搜索 + 时间窗 ===== */}
       <FeedSearchBar
@@ -243,32 +254,34 @@ export function SentinelHomePage() {
         loadingPage={loadingPage}
       />
 
-      {/* ===== V9-B3 采集源异常提示条 (只读重拉, 不触发采集) ===== */}
-      <FeedSourceAlert />
+      <div className="sn-home-intro">
+        {/* ===== V9-B3 采集源异常提示条 (只读重拉, 不触发采集) ===== */}
+        <FeedSourceAlert />
 
-      {/* ===== V9-B3 雷达带: 今日闭环 + 信号/雷达双卡 + 监管雷达 =====
-          仅 brief/alert/deep 模式渲染 — 精选 (scan) 主列数据源是 /api/hotspots/picked,
-          雷达带取自语料 feed (24h), 二者混排会让「核心信号」与精选列表自相矛盾。 */}
-      {mode !== 'scan' && (
-        <>
-          <FeedRadarOverview lead={lead} unread={newsUnread} onJump={scrollToFeed} />
-          <FeedRegRadar
-            onFilterCompliance={() => {
-              setIntelDomain('compliance_regulatory');
-              scrollToFeed();
-            }}
-          />
-        </>
-      )}
+        {/* ===== V9-B3 雷达带: 今日闭环 + 信号/雷达双卡 + 监管雷达 =====
+             仅 brief/alert/deep 模式渲染 — 精选 (scan) 主列数据源是 /api/hotspots/picked,
+             雷达带取自语料 feed (24h), 二者混排会让「核心信号」与精选列表自相矛盾。 */}
+        {mode !== 'scan' && (
+          <>
+            <FeedRadarOverview lead={lead} unread={newsUnread} onJump={scrollToFeed} />
+            <FeedRegRadar
+              onFilterCompliance={() => {
+                setIntelDomain('compliance_regulatory');
+                scrollToFeed();
+              }}
+            />
+          </>
+        )}
 
-      {/* ===== 今日一句话摘要条 (R-15): 内容取自头条 summary, 不硬编码 ===== */}
-      {mode !== 'scan' && !loading && !error && todayLine && (
-        <div className="sn-oneline" data-testid="today-oneline" role="status">
-          <span className="sn-oneline-k" aria-hidden="true">今日一句话</span>
-          <p className="sn-oneline-v" title={todayLine}>{todayLine}</p>
-          {lead && <span className="sn-oneline-src num">{lead.source}</span>}
-        </div>
-      )}
+        {/* ===== 今日一句话摘要条 (R-15): 内容取自头条 summary, 不硬编码 ===== */}
+        {mode !== 'scan' && !loading && !error && todayLine && (
+          <div className="sn-oneline" data-testid="today-oneline" role="status">
+            <span className="sn-oneline-k" aria-hidden="true">今日一句话</span>
+            <p className="sn-oneline-v" title={todayLine}>{todayLine}</p>
+            {lead && <span className="sn-oneline-src num">{lead.source}</span>}
+          </div>
+        )}
+      </div>
 
       {/* ===== 主布局 ===== */}
       <div className="layout">

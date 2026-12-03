@@ -11,7 +11,7 @@
 
 /* ===== 页面骨架 ===== */
 .sentinel .ed-wrap{
-  max-width:1240px;margin:0 auto;
+  max-width:var(--shell-w);margin:0 auto;
   padding:24px 24px 40px;
 }
 /* B4/B5 (DEV-0192): 编辑部排版 opt-in 类 — Tailwind token 页 (review/skills/reports)

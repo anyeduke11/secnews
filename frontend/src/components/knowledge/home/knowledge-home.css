@@ -16,7 +16,7 @@
 .sn-kb-error { font-size:12px; color:var(--sn-red); margin:0 0 14px; }
 .sn-kb-empty { font-size:12px; color:var(--sn-ink-3); line-height:1.8; margin:0; padding:14px 0; }
 .sn-kb-empty-block {
-  border:1px dashed var(--sn-line-strong); border-radius:12px; padding:28px;
+  border:1px dashed var(--sn-line-strong); border-radius:var(--radius-md); padding:28px;
   display:flex; flex-direction:column; align-items:flex-start; gap:12px;
   font-size:12px; color:var(--sn-ink-3);
 }
@@ -47,7 +47,7 @@
 /* 四视图 tab (demo .hub-tabs / .hub-tab 后置生效值) */
 .sn-kb-tabs { display:flex; gap:6px; overflow-x:auto; flex-wrap:nowrap; padding-bottom:4px; margin-bottom:18px; }
 .sn-kb-tab {
-  flex:none; white-space:nowrap; padding:10px 15px; border-radius:8px;
+  flex:none; white-space:nowrap; padding:10px 15px; border-radius:var(--radius-sm);
   border:1px solid var(--sn-line); background:var(--sn-bg-card);
   font-size:12px; color:var(--sn-ink-2); cursor:pointer; transition:background .15s ease, color .15s ease;
 }
@@ -71,7 +71,7 @@
 .sn-kb-object-model div {
   background:color-mix(in srgb, var(--sn-inv-ink) 5%, transparent);
   border:1px solid color-mix(in srgb, var(--sn-inv-ink) 12%, transparent);
-  border-radius:8px; padding:12px; font-size:10px; color:var(--sn-inv-ink-2); line-height:1.6;
+  border-radius:var(--radius-sm); padding:12px; font-size:10px; color:var(--sn-inv-ink-2); line-height:1.6;
 }
 .sn-kb-object-model b { display:block; color:var(--sn-lime); font-size:11px; margin-bottom:5px; }
 .sn-kb-map-flow { display:flex; align-items:center; gap:11px; flex-wrap:wrap; margin:25px 0 18px; }
@@ -118,7 +118,7 @@
 .sn-kb-domain strong { font-size:14px; }
 .sn-kb-domain span { font-size:10px; color:var(--sn-ink-3); }
 /* 概念表 (demo .taxonomy-table) */
-.sn-kb-table { width:100%; border-collapse:collapse; font-size:11px; background:var(--sn-bg-card); border:1px solid var(--sn-line); border-radius:12px; }
+.sn-kb-table { width:100%; border-collapse:collapse; font-size:11px; background:var(--sn-bg-card); border:1px solid var(--sn-line); border-radius:var(--radius-md); }
 .sn-kb-table th {
   text-align:left; font-size:10px; font-weight:600; color:var(--sn-ink-3);
   background:color-mix(in srgb, var(--sn-ink) 4%, var(--sn-bg-card));
@@ -129,13 +129,13 @@
 
 /* Wiki 视图统计与管线 */
 .sn-kb-wiki-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
-.sn-kb-panel { background:var(--sn-bg-card); border:1px solid var(--sn-line); border-radius:12px; padding:20px; }
+.sn-kb-panel { background:var(--sn-bg-card); border:1px solid var(--sn-line); border-radius:var(--radius-md); padding:20px; }
 .sn-kb-panel-title { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:18px; }
 .sn-kb-panel-title h3 { font-size:13px; font-weight:700; margin:0; }
 .sn-kb-panel-title span { font-size:10.5px; color:var(--sn-ink-3); }
 .sn-kb-pipe { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
 .sn-kb-pipe-node {
-  border:1px solid var(--sn-line-strong); border-radius:8px; padding:7px 11px;
+  border:1px solid var(--sn-line-strong); border-radius:var(--radius-sm); padding:7px 11px;
   font-size:10.5px; color:var(--sn-ink-2); background:var(--sn-bg);
 }
 .sn-kb-pipe-arrow { color:var(--sn-ink-3); }
@@ -147,7 +147,7 @@
   border-radius:13px; padding:20px 22px; margin-bottom:20px;
 }
 .sn-kb-review-icon {
-  width:42px; height:42px; flex:none; border-radius:12px; display:grid; place-items:center;
+  width:42px; height:42px; flex:none; border-radius:var(--radius-md); display:grid; place-items:center;
   background:var(--sn-lime); color:var(--sn-lime-ink); font-size:18px;
 }
 .sn-kb-review-info { flex:1; min-width:180px; }
@@ -157,7 +157,7 @@
 /* 工具栏 (demo .knowledge-toolbar) */
 .sn-kb-toolbar { display:flex; justify-content:space-between; align-items:center; gap:15px; margin-bottom:20px; flex-wrap:wrap; }
 .sn-kb-filters { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.sn-kb-filter { font-size:11px; padding:4px 10px; border-radius:999px; border:1px solid var(--sn-line-strong); color:var(--sn-ink-2); }
+.sn-kb-filter { font-size:11px; padding:4px 10px; border-radius:var(--radius-full); border:1px solid var(--sn-line-strong); color:var(--sn-ink-2); }
 .sn-kb-filter.active { background:var(--sn-inv); color:var(--sn-lime); border-color:var(--sn-inv); }
 .sn-kb-filter-hint { font-size:10px; color:var(--sn-ink-3); }
 .sn-kb-pager { display:flex; gap:7px; }
@@ -180,7 +180,7 @@
 .sn-kb-paths { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
 .sn-kb-path {
   text-align:left; background:var(--sn-bg-card); border:1px solid var(--sn-line);
-  border-radius:12px; padding:15px; cursor:pointer; transition:background .15s ease;
+  border-radius:var(--radius-md); padding:15px; cursor:pointer; transition:background .15s ease;
 }
 .sn-kb-path:hover { background:var(--sn-bg-hover); }
 /* button 内不得嵌 h3/p (HTML content model) → span 块级化 */
@@ -190,7 +190,7 @@
 /* 顶层复习条 (demo .review-info) */
 .sn-kb-review-strip {
   display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
-  border:1px solid var(--sn-line); border-radius:12px; padding:14px 17px; margin-bottom:17px;
+  border:1px solid var(--sn-line); border-radius:var(--radius-md); padding:14px 17px; margin-bottom:17px;
   background:var(--sn-bg-card);
 }
 .sn-kb-review-strip strong { display:block; font-size:13.5px; margin-bottom:4px; }

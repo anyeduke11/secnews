@@ -414,7 +414,9 @@ describe("V9-B2 壳形态: 232px 侧栏 + 60px 顶栏 + 二级导航条 (DEV-047
     expect(SHELL_CSS).toMatch(/\.sentinel \.sn-topbar\{[^}]*gap:20px/);
     // 内容列内边距 = demo L55 生效值 (max-width 与 padding 成对落地, 缺一即表意不完整)
     expect(SENTINEL_CSS).toMatch(/\.sentinel \.layout\{[^}]*padding:28px 32px 48px/);
-    expect(LAYOUT_TSX).toMatch(/sm:px-8 pt-7 pb-12/);
+    // DEV-0481: 左右内边距收归 .tool-main (shell/polish 层 --page-gutter), TSX 不再带 px-*
+    expect(LAYOUT_TSX).toMatch(/className="tool-main max-w-\[var\(--shell-w\)\] mx-auto pt-7 pb-12"/);
+    expect(LAYOUT_TSX).not.toMatch(/tool-main[^"]*px-[0-9]/);
     expect(SHELL_CSS).toMatch(/\.sentinel \.tool-main\{font-family:var\(--font-mono\)/);
     // 反向锁: demo 死声明 (被后置顶层 L55/L57 顶掉的 200px 收窄 / 236px / 62px) 不得复活
     expect(SHELL_CSS).not.toMatch(/grid-template-columns:200px/);

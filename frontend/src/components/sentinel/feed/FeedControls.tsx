@@ -6,6 +6,7 @@
  * 断言的就是 bars[1].style.top, 不能挪进 CSS)。
  */
 import type { CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
 import { CHANNEL_DEFS, INTEL_DOMAIN_DEFS, TIME_RANGE_DEFS, type ReadMode } from './feedModel';
 import { UrlImport } from './UrlImport';
 
@@ -13,13 +14,13 @@ export interface FeedModeBarProps {
   mode: ReadMode;
   onModeChange: (mode: ReadMode) => void;
   newsUnread: number;
-  channel: string;
-  onChannelChange: (channel: string) => void;
-  total: number;
-  categoryCounts: Record<string, number>;
+  onOpenFilters: () => void;
+  filtersOpen: boolean;
+  activeFilterCount: number;
+  filterLabel: string;
 }
 
-export function FeedModeBar({ mode, onModeChange, newsUnread, channel, onChannelChange, total, categoryCounts }: FeedModeBarProps) {
+export function FeedModeBar({ mode, onModeChange, newsUnread, onOpenFilters, filtersOpen, activeFilterCount, filterLabel }: FeedModeBarProps) {
   return (
     <div className="controlbar">
       <div className="modes" role="group" aria-label="阅读模式">
@@ -30,61 +31,87 @@ export function FeedModeBar({ mode, onModeChange, newsUnread, channel, onChannel
           {newsUnread > 0 && <span className="alert-unread-badge" aria-label={`${newsUnread} 条未读告警`}>{newsUnread}</span>}
         </button>
       </div>
-      <nav className="channels" aria-label="内容频道">
-        {CHANNEL_DEFS.map(ch => {
-          const n = ch.id === 'all' ? total : categoryCounts[ch.id] ?? 0;
-          return (
-            <button
-              key={ch.id}
-              className={`chip${channel === ch.id ? ' active' : ''}`}
-              style={{ '--sn-dot': ch.color } as CSSProperties}
-              aria-pressed={channel === ch.id}
-              onClick={() => onChannelChange(ch.id)}
-            >
-              <i aria-hidden="true" />{ch.label}
-              {n > 0 && <span className="num">{n}</span>}
-            </button>
-          );
-        })}
-      </nav>
+      <div className="feed-mode-actions">
+        {filterLabel && <span className="sn-filter-summary">{filterLabel}</span>}
+        <button
+          type="button"
+          className={`sn-filter-toggle${filtersOpen ? ' active' : ''}`}
+          aria-expanded={filtersOpen}
+          aria-controls="feed-filter-panel"
+          onClick={onOpenFilters}
+        >
+          筛选{activeFilterCount > 0 && <span className="num">{activeFilterCount}</span>}
+        </button>
+      </div>
     </div>
   );
 }
 
-export interface FeedDomainBarProps {
+export interface FeedFilterPanelProps {
+  channel: string;
+  onChannelChange: (channel: string) => void;
+  total: number;
+  categoryCounts: Record<string, number>;
   intelDomain: string;
   onIntelDomainChange: (domain: string) => void;
   intelDomainCounts: Record<string, number>;
-  total: number;
+  onClose: () => void;
 }
 
-/**
- * v0.8.10 P1: 归域筛选条 (intel_domain 轴, 与 category 频道正交)。
- * 独立一行区块而非 `.controlbar` — 不参与 DEV-0188 的 sticky 偏移契约。
- */
-export function FeedDomainBar({ intelDomain, onIntelDomainChange, intelDomainCounts, total }: FeedDomainBarProps) {
-  const active = intelDomain || 'all';
+export function FeedFilterPanel({ channel, onChannelChange, total, categoryCounts, intelDomain, onIntelDomainChange, intelDomainCounts, onClose }: FeedFilterPanelProps) {
+  const activeDomain = intelDomain || 'all';
   return (
-    <div className="sn-domainbar" role="group" aria-label="资讯归域筛选">
-      <span className="k">归域</span>
-      {INTEL_DOMAIN_DEFS.map(d => {
-        const n = d.id === 'all' ? total : intelDomainCounts[d.id] ?? 0;
-        return (
-          <button
-            key={d.id}
-            type="button"
-            className={`chip${active === d.id ? ' active' : ''}`}
-            style={{ '--sn-dot': d.color } as CSSProperties}
-            title={d.hint}
-            aria-pressed={active === d.id}
-            onClick={() => onIntelDomainChange(d.id === 'all' ? '' : d.id)}
-          >
-            <i aria-hidden="true" />{d.label}
-            {n > 0 && <span className="num">{n}</span>}
-          </button>
-        );
-      })}
-    </div>
+    <section className="sn-filter-panel" id="feed-filter-panel" aria-label="资讯筛选">
+      <div className="sn-filter-panel-head">
+        <div><strong>筛选资讯</strong><span>频道与归域可组合使用</span></div>
+        <button type="button" className="sn-filter-done" onClick={onClose}>完成</button>
+      </div>
+      <div className="sn-filter-section">
+        <span className="sn-filter-label">频道</span>
+        <div className="sn-filter-chips">
+          {CHANNEL_DEFS.map(ch => {
+            const n = ch.id === 'all' ? total : categoryCounts[ch.id] ?? 0;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                className={`chip${channel === ch.id ? ' active' : ''}`}
+                style={{ '--sn-dot': ch.color } as CSSProperties}
+                aria-pressed={channel === ch.id}
+                onClick={() => onChannelChange(ch.id)}
+              >
+                <i aria-hidden="true" />{ch.label}{n > 0 && <span className="num">{n}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="sn-filter-section">
+        <span className="sn-filter-label">归域</span>
+        <div className="sn-filter-chips">
+          {INTEL_DOMAIN_DEFS.map(d => {
+            const n = d.id === 'all' ? total : intelDomainCounts[d.id] ?? 0;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                className={`chip${activeDomain === d.id ? ' active' : ''}`}
+                style={{ '--sn-dot': d.color } as CSSProperties}
+                title={d.hint}
+                aria-pressed={activeDomain === d.id}
+                onClick={() => onIntelDomainChange(d.id === 'all' ? '' : d.id)}
+              >
+                <i aria-hidden="true" />{d.label}{n > 0 && <span className="num">{n}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="sn-filter-links">
+        <Link to="/secnews/pipeline">采集管道</Link>
+        <Link to="/history">历史资讯</Link>
+      </div>
+    </section>
   );
 }
 

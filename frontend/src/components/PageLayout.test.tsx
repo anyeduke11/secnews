@@ -54,10 +54,10 @@ describe('PageLayout', () => {
 
   it('wraps content in SentinelShell (唯一壳: V9 左侧栏 + 顶栏 + 二级导航条)', () => {
     const { container } = render(
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={['/report']}>
         <Routes>
           <Route element={<PageLayout />}>
-            <Route path="/" element={<div>Hi</div>} />
+            <Route path="/report" element={<div>Hi</div>} />
           </Route>
         </Routes>
       </MemoryRouter>

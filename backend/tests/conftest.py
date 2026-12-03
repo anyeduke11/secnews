@@ -363,22 +363,8 @@ def _feature_gates_all_on_for_tests() -> None:
     reset_gates()
 
 
-@pytest.fixture(autouse=True)
-def _oauth_provider_mock(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """D1 (Batch ⑧): 测试环境强制走 MockOAuthProvider + 重置单例。
-
-    任何测试若 import oauth_provider, 默认拿到 mock 而非 CloudBase 真身。
-    集成测试 (需真身) 在子 fixture 里再 ``monkeypatch.setenv("HOTSPOT_OAUTH_PROVIDER", "cloudbase")``。
-    """
-    monkeypatch.setenv("HOTSPOT_OAUTH_PROVIDER", "mock")
-    monkeypatch.delenv("HOTSPOT_OAUTH_CLIENT_ID", raising=False)
-    monkeypatch.delenv("HOTSPOT_OAUTH_CLIENT_SECRET", raising=False)
-    monkeypatch.delenv("HOTSPOT_OAUTH_REDIRECT_URI", raising=False)
-    monkeypatch.delenv("HOTSPOT_OAUTH_AUTHORIZE_URL", raising=False)
-    from backend.services import oauth_provider
-    oauth_provider.reset_oauth_provider()
-    yield
-    oauth_provider.reset_oauth_provider()
+# DEV-0477: _oauth_provider_mock autouse fixture 随 backend/services/oauth_provider.py
+# 删除退场 (密钥域 2026-11-19 退役漏删本体, 生产零消费者)。
 
 
 @pytest.fixture(autouse=True)

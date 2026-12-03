@@ -1,8 +1,22 @@
 # Changelog
 
+## [Unreleased] — 挂账测试撑活模块裁决（oauth_provider / source_pipeline 删，todo_repo 留）（2026-12-03，DEV-0477，未发版）
+
+owner 指令裁决 DEV-0476 F5 挂账的三件「测试撑活」模块。无功能改动。
+
+### Removed
+- **`oauth_provider.py`**：密钥域 2026-11-19 退役漏删本体（/oauth-callback 路由同批已删）；生产零 import；与「Single-user: no multi-user auth」核心决策矛盾。联动删 conftest `_oauth_provider_mock` autouse fixture、test_pipeline_p1_fix TestP18 类（2 oauth 源码契约用例）、settings_service `secrets.oauth_allowlist` 精确键 + 对应放行用例。
+- **`source_pipeline.py`**：v1.0 T06 未接线并行管道，v0.9.0 路线（PRD + docs/v0.9.0/）零采纳；连同 3 个专属测试文件删除。
+
+### Kept（裁决留痕）
+- **`todo_repo.py` 保留**：R-13 owner 显式裁决「repo/表保留, 仅 router 退场」，无新事实不推翻。
+
+### Verification
+- 后端全量 **4875 passed / 5 skipped**；`import backend.main` OK；`generate_meta --check` OK（services 146→144）；全仓零残留引用。
+
 ## [Unreleased] — 孤儿代码全面清理批（死文件 20 / 死导出 49 / 本地垃圾 86）（2026-12-03，DEV-0476，未发版）
 
-owner 指令 neat-freak 孤儿代码全面分析清理。方法 = 子代理 import 图可达性盘点 + 主会话逐项 grep 复核（纠正 1 处子代理误判：`oauth_provider.py` 实为活跃 OAuth 模块）。无功能改动。
+owner 指令 neat-freak 孤儿代码全面分析清理。方法 = 子代理 import 图可达性盘点 + 主会话逐项 grep 复核（`oauth_provider.py` 判断链：子代理初判残留 → 主会话首复算「测试链消费不删」→ F5 精确化为「仅测试消费者」→ DEV-0477 终判密钥域退役漏删本体并删除）。无功能改动。
 
 ### Removed
 - **前端死文件 15**：todo 域残留（TodoItem/TodoItemActions）· LayerCard×3（零入边）· dshControlCard.types.ts · primitives Inspector/Panel/SplitPane/Toolbar（含测试，仅自测引用）· lib/boundedParallel.ts。

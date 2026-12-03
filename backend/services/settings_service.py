@@ -16,10 +16,10 @@ from backend.repository.settings_repo import SettingsRepository
 
 # settings 表 namespace 契约 (2026-09-22 P3, 设计稿 §5): 写入必须落在已注册前缀内。
 # state.* = 运行状态例外清单 (mitre 同步位点/dsh 模式等既有 key, 只读迁移不硬改)。
-# secrets.oauth_allowlist = 精确键混入 (OAuth 白名单既有存储位)。
+# (DEV-0477: 精确键 secrets.oauth_allowlist 随 oauth_provider 删除退场 — 密钥域退役漏删本体)
 _ALLOWED_PREFIXES = (
     "collection.", "llm.", "interest.", "quality.", "feature.",
-    "feature-gates.", "knowledge.", "state.", "secrets.oauth_allowlist",
+    "feature-gates.", "knowledge.", "state.",
 )
 # "knowledge." (2026-09-26): 自动入管配置/游标 (knowledge.auto_intake.*) 登记,
 # 消费方 = auto_intake_service (设计稿 docs/superpowers/specs/2026-09-26-auto-intake-design.md §3.1)。

@@ -5,7 +5,7 @@
 - set 成功写 audit_log (默认 action=settings.set; 可定制 actor/action/detail)
 - R3: backend/api/settings.py 不再 import settings_repo (api 层禁直连 repository)
 - P3 namespace 契约 (设计稿 §5): 未注册前缀写入 fail-loud; state.* 例外清单
-  与精确键 (secrets.oauth_allowlist) 放行; webhook.secret 已迁 vault 后经
+  放行; webhook.secret 已迁 vault 后经
   _DISALLOWED_EXACT 禁止明文回写 (Task 15)。
 """
 from __future__ import annotations
@@ -124,7 +124,6 @@ class TestNamespacePrefixContract:
 
     - 未注册前缀 (webhook.subject) → InvalidParamException (Task 12 放行锚点已翻转)
     - state.* 例外清单 (mitre 位点/dsh 模式等既有运行状态 key) → 放行
-    - 精确键 secrets.oauth_allowlist → 放行 (OAuth 白名单既有存储位)
     - webhook.secret → 已迁 vault (Task 15), 经 _DISALLOWED_EXACT 禁止明文回写
     """
 
@@ -148,11 +147,6 @@ class TestNamespacePrefixContract:
         svc = SettingsService()
         svc.set("state.mitre.synced_at", "2026-09-23T00:00:00Z")
         assert svc.get("state.mitre.synced_at") == "2026-09-23T00:00:00Z"
-
-    def test_oauth_allowlist_exact_key_allowed(self, temp_db):
-        svc = SettingsService()
-        svc.set("secrets.oauth_allowlist", "a@x.com,b@x.com")
-        assert svc.get("secrets.oauth_allowlist") == "a@x.com,b@x.com"
 
     def test_registered_config_prefixes_allowed(self, temp_db):
         """4 个用户偏好/配置 namespace (Task 16 sync 白名单同源) 正常写入。"""

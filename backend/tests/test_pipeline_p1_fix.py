@@ -8,7 +8,7 @@ P1.4 quality 门 per-item 异常隔离
 P1.5 ID 撞库 → make_readable_id_safe 行为
 P1.6 naive datetime → published_at_tz_assumed 字段传递正确
 P1.7 source_health 失败率聚合 → green / yellow / red 三档
-P1.8 httpx session 上下文管理 → OAuth + DSHClient 路径
+(DSHClient/OAuth 路径已随 dsh 退役与 DEV-0477 oauth_provider 删除退场)
 
 执行
 ----
@@ -297,37 +297,6 @@ def _patch_db(db_path: Path):
             conn.close()
 
     return _cm()
-
-
-# ===========================================================================
-# P1.8 — DSHClient 上下文管理 + oauth httpx.Client 包装
-# ===========================================================================
-class TestP18SessionContextManager:
-    """P1.8: DSHClient 是 context manager; OAuth 路径使用 httpx.Client."""
-
-
-    def test_oauth_exchange_code_uses_httpx_client_context(self):
-        """CloudBaseOAuthProvider.exchange_code 源码层使用 ``with httpx.Client``
-        而非裸 httpx.post."""
-        import inspect
-
-        from backend.services.oauth_provider import CloudBaseOAuthProvider
-
-        src = inspect.getsource(CloudBaseOAuthProvider.exchange_code)
-        assert "with httpx.Client" in src, (
-            "exchange_code 必须使用 with httpx.Client 上下文, 避免裸 httpx.post "
-            "每次新建连接导致连接池泄漏"
-        )
-        assert "httpx.post(" not in src, "裸 httpx.post 调用必须消除"
-
-    def test_oauth_get_user_info_uses_httpx_client_context(self):
-        import inspect
-
-        from backend.services.oauth_provider import CloudBaseOAuthProvider
-
-        src = inspect.getsource(CloudBaseOAuthProvider.get_user_info)
-        assert "with httpx.Client" in src
-        assert "httpx.get(" not in src
 
 
 # ===========================================================================

@@ -184,14 +184,6 @@ export function evaluateContent(content: string, scenario = 'deep'): Promise<Eva
   return postJSON('/api/llm/evaluate', { content, scenario });
 }
 
-export interface DshTaskResult {
-  ok: boolean;
-  agent: string;
-  result?: number | string;
-  error?: string;
-  session_id?: string;
-}
-
 export interface ImportResult {
   id: string;
   title: string;

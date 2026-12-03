@@ -13,10 +13,10 @@
  *    components/knowledge/home/*.css、settings/settings-shell.css);
  *  - 只判**无 fallback** 的 `var(--x)` —— `var(--sn-dot, var(--sn-ink-3))` 这类
  *    由 TSX 内联 style 注入的槽位有兜底, 属合法用法;
- *  - 〔2026-12-03 更正〕index.css `--layer-color` / `--layer-accent` 曾被登记为
- *    「历史债悬空引用」, 复核证实为**误报**: LayerCard.tsx:108-109 按 props 条件
- *    注入这两个 inline 变量, 消费选择器全部带 `[style*="--layer-*"]` 守卫,
- *    与 `--sn-dot` 同属合法槽位模式, 无需修复 (DEV-0475)。
+ *  - 〔2026-12-03 收口〕index.css `--layer-color` / `--layer-accent` 曾被登记为
+ *    「历史债悬空引用」, 复核证实为**误报** (LayerCard 按 props 注入 inline 变量,
+ *    属合法槽位模式, DEV-0475); 孤儿清理批 DEV-0476 已随 LayerCard 等零消费者组件
+ *    一并删除该样式块, 此段仅作历史口径留痕。
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

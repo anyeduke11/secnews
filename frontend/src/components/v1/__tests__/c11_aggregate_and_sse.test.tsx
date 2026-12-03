@@ -24,7 +24,6 @@ import { ToastProvider } from '../../../primitives/Toast';
 import { CaseDetail } from '../CaseDetail';  // v0.8.5 D2: 被测对象已迁移至 './CaseDetail'
 import { useSSEAggregateInvalidate } from '../useSSEAggregateInvalidate';
 import { useSSE } from '../../../hooks/useSSE';
-import { boundedParallel } from '../../../lib/boundedParallel';
 import * as api from '../../../api/v1';
 import type { Case, Judgment } from '../../../domain/v1_0';
 import type { Action, Run, Artifact, Knowledge } from '../../../api/v1';
@@ -259,30 +258,7 @@ describe('v1.0 C11 R19 N+1 收敛', () => {
     expect(api.listRuns).not.toHaveBeenCalled();
     expect(api.listArtifacts).not.toHaveBeenCalled();
   });
-
-  it('R19.2 boundedParallel 限制并发 ≤ 8, 不会 50 个同时 in-flight', async () => {
-    let inFlight = 0;
-    let peakInFlight = 0;
-    const items = Array.from({ length: 50 }, (_, i) => i);
-    const result = await boundedParallel(
-      items,
-      async (i) => {
-        inFlight += 1;
-        peakInFlight = Math.max(peakInFlight, inFlight);
-        // 模拟 50ms 延迟
-        await new Promise((r) => setTimeout(r, 50));
-        inFlight -= 1;
-        return i * 2;
-      },
-      8,
-    );
-    // 所有 50 个都完成
-    expect(result).toHaveLength(50);
-    // 峰值并发 ≤ 8
-    expect(peakInFlight).toBeLessThanOrEqual(8);
-    // 至少有一刻达到 8 (说明真的并发, 不是串行)
-    expect(peakInFlight).toBeGreaterThanOrEqual(2);
-  });
+  // DEV-0476: R19.2 boundedParallel 用例随 lib/boundedParallel.ts (零生产消费者) 一并删除
 });
 
 // =============================================================================

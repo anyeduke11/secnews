@@ -44,22 +44,6 @@ export const PRACTICE_DOMAIN_LABELS: Record<string, string> = {
   threat_hunting: '威胁狩猎',
 };
 
-export interface HotspotTag {
-  /** v1.7 Phase 1: 自动提取的标签 */
-  id: string;
-  label: string;
-  type: string;  // tag type（topic / entity / etc.）
-  weight: number;
-}
-
-export interface GetHotspotResponse {
-  /** v1.7 Phase 1 验收 1: /api/hotspots/{id} 响应类型（详情页带 tags）*/
-  version: string;
-  item: HotspotItem;
-  tags: HotspotTag[];
-  fetched_at: string;
-}
-
 export interface CategoryInfo {
   id: string;
   label: string;
@@ -88,41 +72,11 @@ export interface HotspotResponse {
   intel_domain_counts?: Record<string, number>;
 }
 
-export interface HealthResponse {
-  version: string;
-  status: 'ok' | 'degraded' | 'down';
-  uptime_s: number;
-  components: {
-    db: { ok: boolean; latency_ms?: number; size_mb: number; wal: { enabled: boolean; mode: string } };
-    cache: { ok: boolean; hit_rate: number };
-  };
-}
-
 export interface QualityRule {
   key: string;
   value: string | number | boolean;
   default: string | number | boolean;
   description?: string;
-}
-
-export interface QualityRulesResponse {
-  rules: QualityRule[];
-  defaults: Record<string, string | number | boolean>;
-}
-
-export interface QualitySummary {
-  total_checked_24h: number;
-  pass_rate_24h: number;
-  avg_score_24h: number;
-  top_failure_reasons: { reason: string; count: number }[];
-}
-
-// Phase 6: /api/stats 响应类型
-export interface ConsistencyDrift {
-  category: string;
-  cached: number;
-  db: number;
-  note?: string;
 }
 
 // Phase 10 收藏类型
@@ -144,12 +98,6 @@ export interface FavoritesListResponse {
   items: FavoriteItem[];
 }
 
-export interface FavoritesCountResponse {
-  version: string;
-  total: number;
-  by_category: Record<string, number>;
-}
-
 export interface AddFavoriteResponse {
   status: string;
   created: boolean;
@@ -160,12 +108,6 @@ export interface RemoveFavoriteResponse {
   status: string;
   hotspot_id: string;
   removed: number;
-}
-
-export interface ConsistencyCheck {
-  status: 'ok' | 'drift' | 'unknown';
-  drift: ConsistencyDrift[];
-  error?: string;
 }
 
 // Phase 28 历史资讯类型
@@ -200,19 +142,6 @@ export interface BatchSummaryResponse {
   top_sources: { source: string; count: number }[];
 }
 
-export interface StatsResponse {
-  version: string;
-  cache: { stats: Record<string, number>; hit_rate: number };
-  db: { hotspots_total: number; size_mb: number; wal: { enabled: boolean; mode: string } };
-  uptime_s: number;
-  collect_runs_24h: number;
-  success_rate_24h: number;
-  avg_collect_duration_ms: number;
-  last_fallback_at: string | null;
-  consistency_check?: ConsistencyCheck;
-  time: string;
-}
-
 // Phase 5+6: 与后端 SPEC §2.2 严格一致（无 `general` 分类；Phase 6 新增 `github`）
 // v1.9 Editorial: hex 为印刷油墨色 (供 echarts/recharts 等 canvas 消费方);
 // DOM 内联样式请用 getCategoryColorVar 以随主题切换。
@@ -237,12 +166,6 @@ export const CATEGORIES: CategoryInfo[] = [
 export const CATEGORY_MAP: Record<string, CategoryInfo> = Object.fromEntries(
   CATEGORIES.map(c => [c.id, c])
 );
-
-export const TIME_OPTIONS = [
-  { value: '24h', label: '24小时' },
-  { value: '3d', label: '3天' },
-  { value: '7d', label: '7天' },
-];
 
 export function getCategoryColor(category: string): string {
   return CATEGORY_MAP[category]?.color ?? '#7A6F5C';
@@ -307,311 +230,6 @@ export function getQualityColorVar(score?: number | null): string {
   if (score >= 80) return 'var(--color-success)';
   if (score >= 50) return 'var(--color-warning)';
   return 'var(--color-error)';
-}
-
-// ----- Todos (Phase 36) -----
-export type TodoStatus = 'open' | 'done' | 'archived';
-export type TodoSourceType = 'favorite' | 'manual';
-
-export interface TodoItem {
-  id: number;
-  source_type: TodoSourceType;
-  source_id: string | null;
-  title: string;
-  url: string | null;
-  source: string | null;
-  category: string | null;
-  /** Phase 46: 紧急由 deadline 派生 (effective_urgent), 用户不能手动设置。 */
-  urgent: boolean;
-  important: boolean;
-  /** Phase 46: 截止日期 'YYYY-MM-DD' (Asia/Shanghai 时区, 业务日粒度)。null 表示无 deadline。 */
-  deadline: string | null;
-  note: string | null;
-  status: TodoStatus;
-  created_at: string;
-  updated_at: string;
-  completed_at: string | null;
-  archived_at: string | null;
-}
-
-export interface TodoListResponse {
-  version: string;
-  total: number;
-  items: TodoItem[];
-}
-
-export interface TodoCountByPriority {
-  urgent_important: number;
-  urgent_only: number;
-  important_only: number;
-  neither: number;
-}
-
-export interface TodoCountResponse {
-  version: string;
-  total: number;
-  by_status: Record<TodoStatus, number>;
-  by_priority: TodoCountByPriority;
-}
-
-export interface TodoCreateRequest {
-  source_type: TodoSourceType;
-  source_id?: string;
-  title: string;
-  url?: string;
-  source?: string;
-  category?: string;
-  /** Phase 46: 不再接受 ``urgent``, 紧急由 ``deadline`` 派生。 */
-  important?: boolean;
-  /** Phase 46: 截止日期 'YYYY-MM-DD'。 */
-  deadline?: string | null;
-  note?: string;
-}
-
-export interface TodoUpdateRequest {
-  /** Phase 46: 不再接受 ``urgent``。 */
-  important?: boolean;
-  /** Phase 46: 截止日期 'YYYY-MM-DD'; 空字符串或 null 表示清空 (不传则保持原值)。 */
-  deadline?: string | null;
-  status?: TodoStatus;
-  note?: string;
-}
-
-export interface AvailableFavorite {
-  hotspot_id: string;
-  title: string;
-  url: string | null;
-  source: string | null;
-  category: string | null;
-}
-
-// ----- Phase 41: Skill 管理 -----
-export type SkillSource = 'npx' | 'uvx' | 'curl' | 'git' | 'manual';
-
-export interface SkillItem {
-  id: number;
-  name: string;
-  url: string;
-  install_command: string;
-  description: string | null;
-  source: SkillSource;
-  tags: string[];
-  created_at: string;
-  updated_at: string;
-}
-
-export interface SkillListResponse {
-  version: string;
-  total: number;
-  items: SkillItem[];
-}
-
-export interface SkillCountBySourceResponse {
-  version: string;
-  counts: Record<string, number>;  // 包含 npx/uvx/curl/git/manual/all
-}
-
-export interface SkillCreateRequest {
-  name: string;
-  url: string;
-  install_command: string;
-  description?: string;
-  source: SkillSource;
-  tags?: string[];
-}
-
-export interface SkillUpdateRequest {
-  name?: string;
-  url?: string;
-  install_command?: string;
-  description?: string;
-  source?: SkillSource;
-  tags?: string[];
-}
-
-// ----- Phase 41: 密钥管理 (LLM API Keys) -----
-export interface SecretItem {
-  id: number;
-  name: string;
-  model: string;
-  base_url: string;
-  api_key_masked: string;
-  api_key?: string | null;          // 仅 reveal 后才有
-  encryption_key_id: number;
-  unlocked?: boolean;               // 当前会话是否解锁
-  created_at: string;
-  updated_at: string;
-}
-
-export interface SecretListResponse {
-  version: string;
-  total: number;
-  items: SecretItem[];
-}
-
-export interface SecretStatusResponse {
-  version: string;
-  setup: boolean;
-  unlocked: boolean;
-  expires_at: string | null;
-  remaining_seconds: number;
-  keychain_persisted?: boolean;
-}
-
-export interface SecretUnlockResponse {
-  version: string;
-  encryption_key_id: number;
-  unlocked: true;
-  expires_at: string;
-  ttl_seconds: number;
-}
-
-export interface SecretRevealResponse {
-  version: string;
-  id: number;
-  name: string;
-  model: string;
-  base_url: string;
-  api_key: string;
-  unlocked: true;
-}
-
-export interface SecretTestResponse {
-  version: string;
-  ok: boolean;
-  latency_ms: number;
-  status_code: number | null;
-  endpoint: string | null;
-  model_count?: number | null;
-  warning?: string;
-  error?: string;
-}
-
-export interface SecretImportResponse {
-  version: string;
-  inserted: number;
-  updated: number;
-  failures: { name?: string; error: string }[];
-  total_secrets: number;
-}
-
-export interface SecretCreateRequest {
-  name: string;
-  model: string;
-  base_url: string;
-  api_key: string;
-  master_key: string;
-}
-
-export interface SecretUpdateRequest {
-  name?: string;
-  model?: string;
-  base_url?: string;
-  api_key?: string;
-  master_key?: string;
-}
-
-// ----- Phase 42: 跨端配置同步 (WebDAV) -----
-export interface SyncStatusPayload {
-  configured: boolean;
-  webdav_url?: string;
-  webdav_username?: string;
-  remote_path?: string;
-  effective_remote_path?: string;  // Phase 49: 后端自动生成的 zip 路径 (ASCII)
-  effective_display_name?: string;  // Phase 49: manifest 内的中文展示名
-  auto_sync_enabled?: boolean;
-  auto_sync_interval_minutes?: number;
-  last_sync_at?: string | null;
-  last_sync_status?: string | null;
-  last_sync_error?: string | null;
-  last_sync_direction?: string | null;
-  device_id?: string;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface SyncHistoryItem {
-  id: number;
-  config_id: number;
-  direction: 'push' | 'pull' | 'bidirectional' | 'export' | 'import';
-  status: 'success' | 'error' | 'skipped';
-  records_count?: number | null;
-  conflict_count?: number;
-  error_message?: string | null;
-  started_at: string;
-  finished_at: string;
-}
-
-export interface SyncStatusResponse {
-  version: string;
-  status: SyncStatusPayload;
-  recent_history: SyncHistoryItem[];
-}
-
-export interface SyncConfigResponse {
-  version: string;
-  config: {
-    id: number;
-    name: string;
-    webdav_url: string;
-    webdav_username: string;
-    has_password: boolean;
-    remote_path: string;
-    auto_sync_enabled: boolean;
-    auto_sync_interval_minutes: number;
-    last_sync_at: string | null;
-    last_sync_status: string | null;
-    last_sync_error: string | null;
-    last_sync_direction: string | null;
-    device_id: string;
-    created_at: string;
-    updated_at: string;
-  };
-}
-
-export interface SyncUpsertRequest {
-  webdav_url: string;
-  webdav_username: string;
-  webdav_password?: string;
-  master_key: string;
-  remote_path?: string;
-  auto_sync_enabled?: boolean;
-  auto_sync_interval_minutes?: number;
-  sync_frequency?: 'manual' | 'daily' | 'weekly' | 'after_collect';
-}
-
-export interface SyncTestRequest {
-  webdav_url: string;
-  webdav_username: string;
-  webdav_password: string;
-}
-
-export interface SyncTestResponse {
-  version: string;
-  ok: boolean;
-  message: string;
-}
-
-export interface SyncPushResponse {
-  version: string;
-  direction: 'push' | 'pull' | 'bidirectional';
-  status: 'success' | 'error' | 'skipped';
-  status_code?: number;
-  records_count?: number;
-  conflict_count?: number;
-  table_conflicts?: Record<string, number>;
-  remote_path?: string;
-  device_id?: string;
-  merged_at?: string;
-  remote_device_id?: string;
-  message?: string;
-}
-
-export interface SyncBundlePreview {
-  version: string;
-  device_id: string;
-  merged_at: string;
-  record_counts: Record<string, number>;
 }
 
 // ----- v1.3.0 Phase 4: 周报 -----
@@ -707,7 +325,9 @@ export interface SoulData {
   exists: boolean;
 }
 
-// ----- v1.4 Phase 1c: 学习计划 + 内容创作 + Skill 配置 + 联邦 -----
+// ----- v1.4 Phase 1c: 学习计划 + 内容创作 + 联邦 -----
+// (DEV-0476 孤儿清理: Todos/Skill/Secret/Sync 四域类型与 GetHotspot/Health/
+//  Quality/Stats 等零消费者响应类型已随退役删除, 全仓 grep 零引用后移除)
 export interface LearningPlan {
   id: number;
   week: string;

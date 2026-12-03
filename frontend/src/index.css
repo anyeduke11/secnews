@@ -169,60 +169,8 @@ body {
   overflow: hidden;
 }
 
-/* Section spacing helpers */
-
-/* 层内卡片区统一间距 */
-
-/* LayerCard — CSS hover */
-.layer-card[style*="--hover-border"]:hover {
-  background-color: var(--hover-bg, var(--bg-hover)) !important;
-  border-color: var(--hover-border, var(--border-color)) !important;
-}
-.layer-card[style*="--layer-color"]:hover {
-  border-color: color-mix(in srgb, var(--layer-color) 40%, var(--border-color)) !important;
-}
-
-/* LayerCard 左边界线 */
-.layer-card[style*="--layer-accent"] {
-  position: relative;
-  overflow: visible;
-}
-.layer-card[style*="--layer-accent"]::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--layer-accent);
-  opacity: 0;
-  transition: opacity var(--duration-normal) var(--ease-out);
-  border-radius: 0 1px 1px 0;
-}
-.layer-card[style*="--layer-accent"]:hover::before { opacity: 0.6; }
-.layer-card[style*="--layer-accent"].layer-accent-visible::before { opacity: 0.5; }
-.layer-card[style*="--layer-accent"].layer-accent-visible:hover::before { opacity: 0.8; }
-
-/* LayerHeader 层色左边界线 */
-
-/* 跨层操作按钮 */
-
-/* 层色入口图标 */
-
-/* ViewMoreLink */
-.view-more-link {
-  font-size: var(--text-min); /* Stage1: 10px -> 11px */
-  font-weight: 600;
-  font-family: var(--font-mono);
-  color: var(--accent);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  transition: opacity var(--duration-fast) ease;
-  line-height: 1.5;
-}
-.view-more-link:hover { opacity: 0.7; text-decoration: underline; }
+/* 孤儿清理批 (DEV-0476): LayerCard / LayerHeader / 跨层操作按钮 / 层色入口图标 /
+   ViewMoreLink (.view-more-link 全仓零消费者) 样式随组件与死代码一并删除。 */
 
 /* Skeleton */
 .skeleton-block {

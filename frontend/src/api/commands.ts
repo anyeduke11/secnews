@@ -28,16 +28,6 @@ export interface CommandResult {
   options?: string[];
 }
 
-export interface CommandLogItem {
-  id: string;
-  input_text: string;
-  intent: CommandIntent | null;
-  action_ref: string | null;
-  run_id: string | null;
-  outcome: CommandOutcome | null;
-  created_at: string;
-}
-
 /** POST /api/commands — 执行一条命令 (本地规则意图路由)。 */
 export function runCommand(text: string): Promise<CommandResult> {
   return postJSON<CommandResult>('/api/commands', { text });

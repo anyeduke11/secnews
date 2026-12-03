@@ -48,12 +48,6 @@ export interface KnowledgeItemsQuery {
   offset?: number;
 }
 
-/** GET /items 响应: {items, total} (total 为 domain 维度全量计数) */
-export interface KnowledgeItemsResponse {
-  items: KnowledgeItem[];
-  total: number;
-}
-
 /** PATCH /items/{id} 请求体 (后端 updatable 白名单: domain/topic/type/difficulty/tags/concepts/mastery) */
 export interface KnowledgeItemPatch {
   domain?: string | null;

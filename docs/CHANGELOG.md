@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased] — 孤儿代码全面清理批（死文件 20 / 死导出 49 / 本地垃圾 86）（2026-12-03，DEV-0476，未发版）
+
+owner 指令 neat-freak 孤儿代码全面分析清理。方法 = 子代理 import 图可达性盘点 + 主会话逐项 grep 复核（纠正 1 处子代理误判：`oauth_provider.py` 实为活跃 OAuth 模块）。无功能改动。
+
+### Removed
+- **前端死文件 15**：todo 域残留（TodoItem/TodoItemActions）· LayerCard×3（零入边）· dshControlCard.types.ts · primitives Inspector/Panel/SplitPane/Toolbar（含测试，仅自测引用）· lib/boundedParallel.ts。
+- **后端死文件 4**：`webdav_client.py`+test_webdav（sync 域 2026-11-19 退役漏删）· `reading_states_repo.py`+test（死包装，planning_service 裸 SQL 直访表）。
+- **e2e 陈旧 spec**：`judge-layer.spec.ts`（/judge 子路由不存在）。
+- **死导出 49**：types/index.ts 43 个（Todo/Skill/Secret/Sync 四域类型残留 + GetHotspot/Health/Quality/Stats/Favorites 等零消费者响应类型，885→505 行）+ api 6 个（DshTaskResult/CommandLogItem/KnowledgeItemsResponse/v1 T14 Skill Registry 节）。
+- **本地垃圾 86**：`_v9shots/` 18 png + `.DS_Store` 68（均 gitignored）。
+
+- **死样式块**：index.css `.view-more-link`（LayerCardStates 删除后全仓零消费者，F5 复核发现后补删）。
+
+### Fixed
+- 引用链同步：index.css layer-card 死样式块删除 · c11 测试删 boundedParallel 用例 · action-layer.spec PAGES 删不存在的 /action/report、/action/review · shell-tokens.test.ts LayerCard 注释收口。
+- CLAUDE.md「53 *_repo.py」既有漂移 → 实测 51 修正。
+
+### Verification
+- 四门：tsc exit 0；vitest **116 files / 813 tests passed**（120/829 → 116/813，随删文件对账一致）；vite build exit 0；`generate_meta --check` OK（services 147→146，--fix 同步 7 文档）；`import backend.main` 冒烟 OK。
+- **F5 独立复核**：`reviews/DEV-0476.md`（删除行审计视角，5 成立 / 1 部分不成立 / 0 阻断）。主会话复算：view-more-link 死 CSS 成立已补删；reading_states 表 DROP 建议不成立（planning_service 裸 SQL 活表）；oauth_provider 改判「仅测试消费者次级孤儿」挂账。
+- 挂账：oauth_provider / todo_repo / source_pipeline 三件「测试撑活」模块是否随测试清理待 owner 裁决。
+
 ## [Unreleased] — 全站设计系统一致性批（字号下限 / 色板对齐 / 令牌化 / 圆角收口）（2026-12-03，DEV-0475，未发版）
 
 owner 指令「index.css 悬空 token + e2e 陈旧 MODES 清理」+ 全站风格一致性检查。按 audit-first 机械审计 → 修复 16 项。无后端改动。

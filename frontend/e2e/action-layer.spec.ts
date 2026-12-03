@@ -24,10 +24,9 @@ function attachErrorListener(page: Page, errors: string[]) {
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
 }
 
+// DEV-0476: /action/report、/action/review 路由树中不存在 (仅 index/overview/console/events), 陈旧项删除
 const PAGES = [
   { path: '/action', name: '行动层入口' },
-  { path: '/action/report', name: 'Report 报告' },
-  { path: '/action/review', name: 'Review 复盘' },
 ] as const;
 
 test.describe('行动层 /action', () => {

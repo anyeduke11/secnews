@@ -13,6 +13,7 @@
  *   </OnboardingHint>
  */
 import React, { useState, useEffect } from 'react';
+import { Icon } from '../../primitives/Icon';
 
 interface OnboardingHintProps {
   storageKey: string;
@@ -59,10 +60,10 @@ export function OnboardingHint({
     >
       <div className="flex items-start gap-3">
         <span
-          className="shrink-0 text-xs font-mono font-bold"
+          className="shrink-0"
           style={{ color: 'var(--accent)' }}
         >
-          ✦
+          <Icon name="sparkles" size={16} />
         </span>
         <div className="flex-1">
           <h4

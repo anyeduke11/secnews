@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased] — Lucide 图标系统（2026-12-04，DEV-0490，未发版）
+
+外部并行会话产出、owner 裁决保留收口：全站行内 SVG → pinned Lucide name 化渲染。
+
+### Added
+- `components/icons/`：`IconGlyphs.tsx`（Lucide ISC SVG 本地注册表）+ `iconNames.ts` + `LUCIDE_LICENSE.txt`。
+- 侧栏一级导航图标（radar/briefcase-business/library/settings）+ brandmark `shield-check`。
+
+### Changed
+- **破坏性 API**: `primitives/Icon.tsx` children-SVG 式 → `name` 注册表式；81 文件消费迁移（tsc 0 反证无残留）。
+- AppShell.test navitem 文本断言 `.trim()` 适配（本会话修复）。
+
+### Verification
+- tsc 0 · vitest **114f/799t/0f** · build 0 · e2e **19/19**。
+
 ## [Unreleased] — scope 计数迁入闭环行（2026-12-04，DEV-0488，未发版）
 
 owner 截图标注：顶栏「今日收录 X 篇 · 第 N/M 页 · 收藏 ≤K」移至闭环进度「05 输出」右侧。

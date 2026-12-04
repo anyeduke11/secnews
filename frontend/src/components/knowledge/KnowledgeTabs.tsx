@@ -190,9 +190,7 @@ export function KnowledgeTabs({ counts }: KnowledgeTabsProps) {
               }}
               aria-hidden="true"
             >
-              <Icon size={12}>
-                <polyline points="9 18 15 12 9 6" />
-              </Icon>
+              <Icon name="chevron-right" size={12} />
             </span>
           </NavLink>
         );

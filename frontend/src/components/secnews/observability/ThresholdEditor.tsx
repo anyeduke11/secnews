@@ -4,6 +4,7 @@
  * 4 大类规则 (api / llm / job / audit) 各有 warn / critical / window_minutes.
  * PUT /api/observability/thresholds (整块替换); 校验失败显示 400 错误.
  */
+import { Icon } from '../../../primitives/Icon';
 import { useEffect, useState } from 'react';
 import {
   getObservabilityThresholds,
@@ -102,7 +103,7 @@ export function ThresholdEditor() {
         onClick={() => setOpen((o) => !o)}
         data-testid="threshold-toggle"
       >
-        <span>{open ? '▼' : '▶'}</span>
+        <Icon name="chevron-down" size={12} style={{ transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' }} />
         <span>阈值规则 (点击展开 / 折叠)</span>
       </button>
 

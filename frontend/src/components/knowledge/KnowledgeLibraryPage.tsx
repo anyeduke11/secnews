@@ -9,6 +9,7 @@
  * 筛选枚举与 KnowledgeFilters 同源 (DOMAINS/TYPES/DIFFICULTIES, 单一来源导入)。
  * 不做关键词搜索: 端点未暴露 keyword; 全文检索由 /search 与 /api/wiki/search 承载 (DD-4)。
  */
+import { Icon } from '../../primitives/Icon';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listKnowledgeItems, listKnowledgeTopics } from '../../api/knowledge';
@@ -96,7 +97,7 @@ export function KnowledgeLibraryPage() {
 
   const hasNext = (items?.length ?? 0) >= PAGE_SIZE;
 
-  /** B14: 编目清单列定义 (9 列; 动作列 R-15 深读 + → 行动 Link) */
+  /** B14: 编目清单列定义 (9 列; 动作列 R-15 深读 + <Icon name="arrow-right" size={11} />行动 Link) */
   const catalogColumns: DataTableColumn<LibraryItem>[] = [
     { key: 'id', header: '条目标识', align: 'left', render: it => <span className="mono">{it.id}</span> },
     { key: 'title', header: '标题', align: 'left', render: it => <span style={{ maxWidth: 360 }} title={it.title}>{it.title}</span> },
@@ -125,7 +126,7 @@ export function KnowledgeLibraryPage() {
             data-testid={`knowledge-to-action-${it.id}`}
             aria-label={`将「${it.title}」带入行动`}
           >
-            → 行动
+            <Icon name="arrow-right" size={11} />行动
           </Link>
         </div>
       ),

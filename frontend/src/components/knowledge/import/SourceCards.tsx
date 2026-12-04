@@ -21,9 +21,7 @@ export function BookmarkImportCard() {
             color: 'var(--area-accent)',
           }}
         >
-          <Icon size={12}>
-            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-          </Icon>
+          <Icon name="bookmark" size={12} />
         </span>
         <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
           浏览器书签
@@ -55,10 +53,7 @@ export function ObsidianCard({ onOpen }: { onOpen: () => void }) {
             color: 'var(--area-accent)',
           }}
         >
-          <Icon size={12}>
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7v10M7 12h10" />
-          </Icon>
+          <Icon name="plus" size={12} />
         </span>
         <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
           Obsidian vault
@@ -96,11 +91,7 @@ export function ConflictCard({ revealed, onToggle }: { revealed: boolean; onTogg
             color: 'var(--area-accent)',
           }}
         >
-          <Icon size={12}>
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-            <line x1="12" y1="9" x2="12" y2="13" />
-            <line x1="12" y1="17" x2="12.01" y2="17" />
-          </Icon>
+          <Icon name="alert-triangle" size={12} />
         </span>
         <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
           冲突快照
@@ -142,7 +133,7 @@ export function ConflictSection({ conflicts }: { conflicts: ConflictFile[] }) {
         <ul className="space-y-1">
           {conflicts.map(c => (
             <li key={c.filename} className="flex items-center gap-2">
-              <span style={{ color: 'var(--color-error)' }}>⚠</span>
+              <span style={{ color: 'var(--color-error)' }}><Icon name="alert-triangle" size={13} /></span>
               <span className="flex-1 truncate" title={c.filename} style={{ color: 'var(--text-primary)' }}>
                 {c.filename}
               </span>

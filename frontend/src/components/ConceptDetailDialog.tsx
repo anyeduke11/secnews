@@ -60,10 +60,7 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
         {/* 顶部标题 */}
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-            <Icon size={16}>
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-            </Icon>
+            <Icon name="book-open" size={16} />
             概念详情
           </h3>
           <button
@@ -71,10 +68,7 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
             className="btn-ghost px-2 py-0.5 text-xs"
             aria-label="关闭"
           >
-            <Icon size={14}>
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </Icon>
+            <Icon name="x" size={14} />
           </button>
         </div>
 

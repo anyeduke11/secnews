@@ -5,6 +5,7 @@
  *  - 源监控: 按累计产出排序的采集源 + 三态状态灯
  *  - 质量门禁 24h: 检查量 / 通过率 / 平均分 / 首要拒绝原因
  */
+import { Icon } from '../../primitives/Icon';
 import { useNavigate } from 'react-router-dom';
 
 interface SourceHealthRow {
@@ -115,7 +116,7 @@ export function SentinelRail({ sources, quality }: {
         </div>
         <a className="rail-link" href="/quality/rejection" onClick={e => { e.preventDefault(); navigate('/quality/rejection'); }}>
           查看质量拒绝流
-          <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7h8M7.5 3.5L11 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <Icon name="arrow-right" size={11} />
         </a>
       </section>
     </div>

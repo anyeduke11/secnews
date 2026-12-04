@@ -16,6 +16,7 @@
  *  - 实时 SSE 推送 (复用现有 /api/observability/stream, 后续按需接入)
  *  - 历史趋势图 (留 v0.8 — 当前只渲染 4 个核心数字)
  */
+import { Icon } from '../../primitives/Icon';
 import { useEffect, useState } from 'react';
 import { getHealth, getSourcesHealth, getStats } from '../../api/settings';
 import { QUICK_JUMPS } from './SettingsDashboard.types';
@@ -211,7 +212,7 @@ export function SettingsDashboard({ onJump }: Props) {
               className="st-btn ghost"
               onClick={() => onJump('sources')}
             >
-              → 查看采集区段
+              <Icon name="arrow-right" size={12} />查看采集区段
             </button>
           </div>
         </div>

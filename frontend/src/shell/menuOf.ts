@@ -9,6 +9,7 @@
  * 守卫 = routes/__tests__/nav4_shell.test.tsx (NAV4 口径) + shell/AppShell.test.tsx (运行时)。
  */
 import type { BandItem, SentinelLayer } from './types';
+import type { IconName } from '../components/icons/iconNames';
 
 /** NAV4 主层 id (LAYER_DEFS / SUBNAV_DEFS 的唯一键集) — 一级入口恒为 4, 第 5 个需 owner 裁决 */
 export type PrimaryLayer = 'data' | 'work' | 'knowledge' | 'settings';
@@ -21,11 +22,11 @@ export type PrimaryLayer = 'data' | 'work' | 'knowledge' | 'settings';
  *  - 设置     → /settings (全局配置 + 维护诊断 + 扩展域)
  * 侧栏渲染顺序 = 数组顺序 ('系统 / SYSTEM' 分组标签前为前三项, 设置单独成组)。
  */
-export const LAYER_DEFS: { layer: PrimaryLayer; label: string; sub: string; to: string }[] = [
-  { layer: 'data', label: '资讯雷达', sub: '看什么 — 情报流、质量筛选、采集管道', to: '/' },
-  { layer: 'work', label: '工作台', sub: 'AI 解读 — 今日简报、本周行动、报告', to: '/work' },
-  { layer: 'knowledge', label: '知识库', sub: '沉淀 — 总览、图谱、检索、复习', to: '/knowledge' },
-  { layer: 'settings', label: '设置', sub: '怎么配 — 全局配置、维护诊断、扩展域', to: '/settings' },
+export const LAYER_DEFS: { layer: PrimaryLayer; label: string; sub: string; to: string; icon: IconName }[] = [
+  { layer: 'data', label: '资讯雷达', sub: '看什么 — 情报流、质量筛选、采集管道', to: '/', icon: 'radar' },
+  { layer: 'work', label: '工作台', sub: 'AI 解读 — 今日简报、本周行动、报告', to: '/work', icon: 'briefcase-business' },
+  { layer: 'knowledge', label: '知识库', sub: '沉淀 — 总览、图谱、检索、复习', to: '/knowledge', icon: 'library' },
+  { layer: 'settings', label: '设置', sub: '怎么配 — 全局配置、维护诊断、扩展域', to: '/settings', icon: 'settings' },
 ];
 
 /** 兼容别名 → 主层归一 ('action' 仍归工作台; 'judge' 属资讯域遗留) */

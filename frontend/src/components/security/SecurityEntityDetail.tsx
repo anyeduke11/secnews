@@ -1,3 +1,4 @@
+import { Icon } from '../../primitives/Icon';
 import { useState, useEffect } from 'react';
 import { getSecurityEntityRelated } from '../../api/security';
 import { useAbortGuard } from '../../hooks/useAbortGuard';
@@ -90,7 +91,7 @@ export function SecurityEntityDetail({ entity, onClose }: DetailProps) {
             className="text-[11px] underline"
             style={{ color: 'var(--color-ai)' }}
           >
-            查看外部详情 →
+            查看外部详情 <Icon name="external-link" size={12} />
           </a>
         </div>
       )}

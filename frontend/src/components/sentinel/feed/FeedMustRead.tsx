@@ -5,12 +5,13 @@
  * D7 收口: 热度格改用 HeatCells 原子, 实践域标签改用 PracticeTag 原子,
  * 静态描边样式下沉 CSS 类 (行内 style 只保留动态色值)。
  */
+import { Icon } from '../../../primitives/Icon';
 import { useNavigate } from 'react-router-dom';
 import { HotspotItem, plainSummary } from '../../../types';
 import { trackInterest } from '../../../lib/interest';
 import { ReactionButtons } from '../ReactionButtons';
 import { DeepReadChip, HeatCells, PracticeTag, StarButton, type FeedRowBinding } from './FeedAtoms';
-import { heatOf, ICON_ARROW_D, labelOf, relTime, safeHref, tagColorOf } from './feedModel';
+import { heatOf, labelOf, relTime, safeHref, tagColorOf } from './feedModel';
 
 export function FeedMustRead({ lead, secondaries, itemsCount, binding }: {
   lead: HotspotItem | null;
@@ -52,7 +53,7 @@ export function FeedMustRead({ lead, secondaries, itemsCount, binding }: {
             <StarButton item={lead} fav={binding.isFavorite(lead.id)} onToggle={binding.onStar} />
             <button className="readmore" onClick={() => navigate(`/deep/hotspot/${lead.id}`)}>
               进入深度阅读
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d={ICON_ARROW_D} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <Icon name="arrow-right" size={14} />
             </button>
           </div>
         </article>

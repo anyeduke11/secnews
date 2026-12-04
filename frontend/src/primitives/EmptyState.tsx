@@ -9,7 +9,7 @@
  *     description="5 分钟自动刷新，可手动触发采集"
  *     actionLabel="立即刷新"
  *     onAction={refresh}
- *     icon={<Icon><path d="..." /></Icon>}
+ *     icon={<Icon name="inbox" size={24} />}
  *   />
  */
 import React from 'react';

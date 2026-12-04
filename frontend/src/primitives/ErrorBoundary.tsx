@@ -67,11 +67,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, State> {
             color: 'var(--color-error)',
           }}
         >
-          <Icon size={20}>
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </Icon>
+          <Icon name="alert-circle" size={20} />
         </div>
         <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
           {this.props.title ?? '出错了'}

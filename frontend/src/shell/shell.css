@@ -146,12 +146,14 @@
 }
 .sentinel .navlabel.system{margin-top:20px}
 .sentinel .navitem{
-  display:block;width:100%;box-sizing:border-box;
+  display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;
   padding:12px 13px;margin-bottom:3px;border-radius:9px;
   font-size:14px;font-weight:500;line-height:1.2;
   color:var(--sn-inv-ink-2);
   transition:background .16s ease,color .16s ease;
 }
+.sentinel .sn-navicon{flex:none;opacity:.82}
+.sentinel .navitem:hover .sn-navicon,.sentinel .navitem.active .sn-navicon{opacity:1}
 /* demo L55 顶层 refinement: 一级导航项 14px + main-nav 间距 (L9 的 13px 已被层叠顶掉) */
 .sentinel .navitem.main-nav{margin-bottom:5px}
 .sentinel .navitem:hover{

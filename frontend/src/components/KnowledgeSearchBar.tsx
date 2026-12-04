@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { searchKnowledge } from '../api/knowledge';
+import { Icon } from '../primitives/Icon';
 
 interface SearchResult {
   id: string;
@@ -102,7 +103,7 @@ export default function KnowledgeSearchBar({ onSelect }: KnowledgeSearchBarProps
           className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs"
           style={{ color: 'var(--text-muted)' }}
         >
-          {loading ? '⋯' : '🔍'}
+          <Icon name={loading ? 'loader-circle' : 'search'} size={13} className={loading ? 'animate-spin' : undefined} />
         </span>
       </div>
 
@@ -141,8 +142,9 @@ export default function KnowledgeSearchBar({ onSelect }: KnowledgeSearchBarProps
                   >
                     {r.title}
                   </span>
-                  <span className="flex-shrink-0 text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                    ★{r.score}
+                  <span className="flex-shrink-0 inline-flex items-center gap-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                    <Icon name="star" size={10} />
+                    {r.score}
                   </span>
                 </button>
               </li>

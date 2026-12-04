@@ -9,6 +9,7 @@
  *  - nav.sn-subtabs : 当前一级菜单的二级域 (V9 tab 语言); gate 关闭不渲染; **不可折叠** (demo 无折叠, 偏好键随之退役)
  * 不变量: aria-label="主导航" / trackNav('tab_click'|'chip_click') / cycleTheme 四态链 / Logo → /work / 品牌名 SecNews。
  */
+import { Icon } from '../primitives/Icon';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
@@ -65,7 +66,7 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
 
   const go = (to: string) => { setDrawerOpen(false); navigate(to); };
 
-  const navItem = (def: { layer: string; label: string; sub: string; to: string }, main: boolean) => (
+  const navItem = (def: { layer: string; label: string; sub: string; to: string; icon: typeof LAYER_DEFS[number]['icon'] }, main: boolean) => (
     <a
       key={def.layer}
       className={`navitem${main ? ' main-nav' : ''}${navLayer === def.layer ? ' active' : ''}`}
@@ -73,9 +74,8 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
       title={def.sub}
       aria-current={navLayer === def.layer ? 'page' : undefined}
       onClick={e => { e.preventDefault(); trackNav('tab_click', { target: `tab:${def.layer}`, path: def.to }); go(def.to); }}
-    >
-      {def.label}
-    </a>
+      children={<><Icon name={def.icon} size={18} className="sn-navicon" /><span>{def.label}</span></>}
+    />
   );
 
   return (
@@ -84,10 +84,7 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
       <aside className={`sn-sidebar${drawerOpen ? ' open' : ''}`} id="sn-sidebar">
         <a className="brand" href="/work" onClick={e => { e.preventDefault(); go('/work'); }}>
           <span className="brandmark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-              <path d="M9 1.9 15 4v4.9c0 3.3-2.4 6-6 7.1-3.6-1.1-6-3.8-6-7.1V4l6-2.1Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              <path d="M6.2 9.1l2 2 3.6-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="shield-check" size={18} />
           </span>
           <span className="brand-text">
             <span className="brandname">SecNews</span>
@@ -117,9 +114,7 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
             aria-controls="sn-sidebar"
             onClick={() => setDrawerOpen(v => !v)}
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="menu" size={16} />
           </button>
 
           <div className="sn-crumb">工作空间 / <b>{crumb}</b></div>
@@ -129,9 +124,9 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
 
           <div className="sn-meta">
             <button type="button" className="iconbtn" onClick={cycleTheme} aria-label={theme === 'dark' ? '切换到纸面版' : theme === 'paper' ? '切换到跟随系统' : theme === 'system' ? '切换到晨间亮色' : '切换到夜航暗色'}>
-              <svg className="tb-sun" viewBox="0 0 18 18" width="17" height="17" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M9 1.2v2.1M9 14.7v2.1M1.2 9h2.1M14.7 9h2.1M3.7 3.7l1.5 1.5M12.8 12.8l1.5 1.5M14.3 3.7l-1.5 1.5M5.2 12.8l-1.5 1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-              <svg className="tb-moon" viewBox="0 0 18 18" width="17" height="17" aria-hidden="true" focusable="false"><path d="M15.2 11.2A6.6 6.6 0 0 1 6.8 2.8a6.6 6.6 0 1 0 8.4 8.4Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
-              <svg className="tb-paper" viewBox="0 0 18 18" width="17" height="17" aria-hidden="true" focusable="false"><rect x="3.5" y="2.5" width="11" height="13" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M5.5 5.5h7M5.5 8.5h7M5.5 11.5h4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" /></svg>
+              <Icon name="sun" size={17} className="tb-sun" />
+              <Icon name="moon" size={17} className="tb-moon" />
+              <Icon name="file-text" size={17} className="tb-paper" />
             </button>
             <span className="clock num">{clock}</span>
           </div>

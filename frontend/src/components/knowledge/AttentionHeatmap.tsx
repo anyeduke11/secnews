@@ -85,9 +85,7 @@ export function AttentionHeatmap({ compact = false }: AttentionHeatmapProps) {
             color: 'var(--color-info)',
           }}
         >
-          <Icon size={14}>
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-          </Icon>
+          <Icon name="activity" size={14} />
         </div>
         <div className="flex-1 min-w-0">
           <h3

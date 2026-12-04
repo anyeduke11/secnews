@@ -5,6 +5,7 @@
  * 布局为确定性环形 (homeModel.ringLayout), 不引第三方力导向库。
  * demo 图例「有卡片概念 / 缺口概念」无真实字段支撑 → 改为「概念 / 关联边」并登记偏离。
  */
+import { Icon } from '../../../primitives/Icon';
 import { useEffect, useState } from 'react';
 import {
   getKnowledgeConceptDetail, type KnowledgeConceptDetail, type KnowledgeGraphPayload,
@@ -57,11 +58,11 @@ export function GraphView({ graph, loading }: {
         </div>
         <div className="sn-kb-map-flow">
           <div className="sn-kb-map-node"><b>01 · 供给</b>资讯与 Agent 产物采集</div>
-          <span className="sn-kb-map-arrow">→</span>
+          <Icon name="arrow-right" size={13} className="sn-kb-map-arrow" />
           <div className="sn-kb-map-node"><b>02 · 结构化</b>Wiki 蒸馏与维护</div>
-          <span className="sn-kb-map-arrow">→</span>
+          <Icon name="arrow-right" size={13} className="sn-kb-map-arrow" />
           <div className="sn-kb-map-node"><b>03 · 记忆</b>知识卡与复习</div>
-          <span className="sn-kb-map-arrow">→</span>
+          <Icon name="arrow-right" size={13} className="sn-kb-map-arrow" />
           <div className="sn-kb-map-node"><b>04 · 关联</b>跨域概念同现</div>
         </div>
         <p className="sn-kb-map-note">每个知识点保留来源：原始资讯、Wiki 页面或条目引用；跨层关联不会混合原始资料。</p>

@@ -10,6 +10,7 @@
  * DEV-0488: scope 计数 (今日收录/页码/收藏) 移出顶栏, 改挂闭环进度行「05 输出」右侧
  * (FeedRadarOverview), owner 标注裁决。
  */
+import { Icon } from '../../../primitives/Icon';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { CHANNEL_DEFS, INTEL_DOMAIN_DEFS, TIME_RANGE_DEFS } from './feedModel';
@@ -38,7 +39,7 @@ export function FeedToolbar(props: FeedToolbarProps) {
     <div className="sn-toolbar" role="toolbar" aria-label="资讯检索与筛选">
       <div className="search-box search-box-feed">
         <span className="search-icon search-icon-feed" aria-hidden="true">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+          <Icon name="search" size={13} />
         </span>
         <input
           type="search"
@@ -51,7 +52,7 @@ export function FeedToolbar(props: FeedToolbarProps) {
         />
         {keywordInput && (
           <button type="button" className="search-clear" aria-label="清空搜索" onClick={onClearKeyword}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            <Icon name="x" size={12} />
           </button>
         )}
       </div>

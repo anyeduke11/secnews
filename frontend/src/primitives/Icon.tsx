@@ -1,23 +1,28 @@
 /**
- * Shared Icon component — 14×14 SVG wrapper with consistent stroke style.
+ * Canonical UI icon entry point.
  *
- * Usage:
- *   <Icon size={14}>
- *     <line x1="19" y1="12" x2="5" y2="12" />
- *     <polyline points="12 19 5 12 12 5" />
- *   </Icon>
- *
- * The default size is 14×14, matching the project-wide convention.
- * Pass children as SVG elements (<path>, <line>, <circle>, etc.).
+ * Glyphs are pinned Lucide SVGs (ISC), rendered locally with no runtime request.
+ * Keep all UI icons behind this component so size, stroke and accessibility stay consistent.
  */
-import React from 'react';
+import type { CSSProperties } from 'react';
+import { ICON_GLYPHS } from '../components/icons/IconGlyphs';
+import type { IconName } from '../components/icons/iconNames';
 
-interface IconProps {
-  children: React.ReactNode;
+export interface IconProps {
+  name: IconName;
   size?: number;
+  className?: string;
+  style?: CSSProperties;
+  strokeWidth?: number;
 }
 
-export function Icon({ children, size = 14 }: IconProps) {
+export function Icon({
+  name,
+  size = 14,
+  className,
+  style,
+  strokeWidth = 2,
+}: IconProps) {
   return (
     <svg
       width={size}
@@ -25,12 +30,13 @@ export function Icon({ children, size = 14 }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-    >
-      {children}
-    </svg>
+      focusable="false"
+      className={className}
+      style={style}
+    >{ICON_GLYPHS[name]}</svg>
   );
 }

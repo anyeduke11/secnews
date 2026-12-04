@@ -66,10 +66,10 @@ const TYPE_COLOR: Record<ToastType, string> = {
 };
 
 const TYPE_ICON: Record<ToastType, React.ReactNode> = {
-  success: <Icon size={14}><polyline points="20 6 9 17 4 12" /></Icon>,
-  error:   <Icon size={14}><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></Icon>,
-  warning: <Icon size={14}><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></Icon>,
-  info:    <Icon size={14}><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></Icon>,
+  success: <Icon name="check" size={14} />,
+  error:   <Icon name="circle-x" size={14} />,
+  warning: <Icon name="alert-triangle" size={14} />,
+  info:    <Icon name="info" size={14} />,
 };
 
 interface ToastProviderProps {
@@ -227,10 +227,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
         style={{ color: 'var(--text-muted)' }}
         aria-label="关闭"
       >
-        <Icon size={12}>
-          <line x1="18" y1="6" x2="6" y2="18" />
-          <line x1="6" y1="6" x2="18" y2="18" />
-        </Icon>
+        <Icon name="x" size={12} />
       </button>
     </div>
   );

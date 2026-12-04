@@ -51,10 +51,7 @@ export function KnowledgeCompile() {
               color: 'var(--area-accent)',
             }}
           >
-            <Icon size={18}>
-              <polyline points="16 18 22 12 16 6" />
-              <polyline points="8 6 2 12 8 18" />
-            </Icon>
+            <Icon name="code" size={18} />
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="text-sm font-bold mb-0.5" style={{ color: 'var(--text-primary)' }}>
@@ -73,10 +70,7 @@ export function KnowledgeCompile() {
             style={{ color: 'var(--area-accent)' }}
           >
             <span className="flex items-center gap-1.5">
-              <Icon size={12}>
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </Icon>
+              <Icon name="plus" size={12} />
               提交任务
             </span>
           </button>
@@ -96,12 +90,7 @@ export function KnowledgeCompile() {
               color: 'var(--area-accent)',
             }}
           >
-            <Icon size={11}>
-              <rect x="3" y="3" width="7" height="7" />
-              <rect x="14" y="3" width="7" height="7" />
-              <rect x="14" y="14" width="7" height="7" />
-              <rect x="3" y="14" width="7" height="7" />
-            </Icon>
+            <Icon name="layout-grid" size={11} />
           </span>
           任务监控
         </h3>
@@ -125,10 +114,7 @@ export function KnowledgeCompile() {
                 color: 'var(--area-accent)',
               }}
             >
-              <Icon size={11}>
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </Icon>
+              <Icon name="user" size={11} />
             </span>
             角色画像
           </h3>
@@ -150,9 +136,7 @@ export function KnowledgeCompile() {
                 color: 'var(--area-accent)',
               }}
             >
-              <Icon size={11}>
-                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-              </Icon>
+              <Icon name="activity" size={11} />
             </span>
             健康度
           </h3>
@@ -174,11 +158,7 @@ export function KnowledgeCompile() {
                 color: 'var(--area-accent)',
               }}
             >
-              <Icon size={11}>
-                <circle cx="12" cy="12" r="10" />
-                <line x1="2" y1="12" x2="22" y2="12" />
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              </Icon>
+              <Icon name="globe" size={11} />
             </span>
             联邦状态
           </h3>

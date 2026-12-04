@@ -6,6 +6,7 @@
  * 数据全部真实: briefs.body_md (真实 AI 简报) / hotspots (今日头条与输入) /
  * advice (草稿清单) / pipe (funnel + sources)。零 mock。
  */
+import { Icon } from '../../../primitives/Icon';
 import type { HotspotItem } from '../../../types';
 import type { AdviceDraft } from '../../../api/advice';
 import type { WorkflowBrief } from '../../../api/workflow';
@@ -67,7 +68,7 @@ export function WorkBriefTab(props: BriefTabProps) {
           <strong>{lead ? lead.title : (brief ? `今日简报 · ${brief.brief_date}` : '暂无上下文 — 先运行一次分析')}</strong>
           <div className="sn-context-target">
             <span className="sn-pill">个人安全知识库</span>
-            <span aria-hidden>→</span>
+            <Icon name="arrow-right" size={14} aria-hidden="true" />
             <span>安全概念 Wiki</span>
           </div>
         </div>
@@ -194,7 +195,7 @@ export function WorkBriefTab(props: BriefTabProps) {
               <div className="sn-runlog">
                 {runlog.map(line => (
                   <div key={line.text}>
-                    <span className={line.ok ? 'ok' : 'warn'}>{line.ok ? '✓' : '⚠'}</span> {line.text}
+                    <span className={line.ok ? 'ok' : 'warn'}><Icon name={line.ok ? 'check-circle' : 'alert-triangle'} size={12} /></span> {line.text}
                   </div>
                 ))}
               </div>

@@ -1,6 +1,7 @@
 // V1PrototypeKnowledgeCard — 从 V1Prototype.tsx 拆出的知识条目卡 (纯搬迁, 行为不变).
 // 职责: 单条知识卡片 (状态徽标 / blocker 提示 / 复用记录 / 生命周期按钮 / 采用表单).
 
+import { Icon } from '../../primitives/Icon';
 import type { Knowledge } from '../../api/v1';
 import {
   type ReuseReceipt, type ConditionDiff, type StateChangeBody,
@@ -50,12 +51,12 @@ export function KnowledgeCard({
       {/* C12 R16.4: 撤回/弃用 blocker 提示 */}
       {isRetracted && (
         <div className="mt-2 p-2 rounded text-xs" style={{ background: 'var(--color-danger)', color: 'var(--text-on-color)' }}>
-          ⚠️ 此经验已被撤回, 已采用此知识的活跃 Case 已挂 blocker (knowledge_retracted:{k.id.slice(0, 8)}…), 建议复审
+          <Icon name="alert-triangle" size={14} />此经验已被撤回, 已采用此知识的活跃 Case 已挂 blocker (knowledge_retracted:{k.id.slice(0, 8)}…), 建议复审
         </div>
       )}
       {isDeprecated && (
         <div className="mt-2 p-2 rounded text-xs" style={{ background: 'var(--color-warning)', color: 'var(--text-on-color)' }}>
-          ⚠️ 此经验已弃用{k.replacement_knowledge_id ? `, 替代: ${k.replacement_knowledge_id.slice(0, 8)}…` : ''}
+          <Icon name="alert-triangle" size={14} />此经验已弃用{k.replacement_knowledge_id ? `, 替代: ${k.replacement_knowledge_id.slice(0, 8)}…` : ''}
         </div>
       )}
       <div className="text-sm mt-2 line-clamp-3" style={{ color: 'var(--text-primary)' }}>{k.body}</div>

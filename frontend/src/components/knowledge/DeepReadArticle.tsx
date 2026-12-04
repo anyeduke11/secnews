@@ -42,10 +42,7 @@ export function DeepReadArticle({
         >
           {item.source && (
             <span className="flex items-center gap-1">
-              <Icon size={11}>
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 7v10M7 12h10" />
-              </Icon>
+              <Icon name="plus" size={11} />
               {item.source}
             </span>
           )}

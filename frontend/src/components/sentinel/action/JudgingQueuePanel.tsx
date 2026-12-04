@@ -5,6 +5,7 @@
  * (PUT /api/kl/planning-actions/{id}/status 两步状态机链) 仍由容器编排。
  * DOM / class / aria 与拆分前逐字一致。
  */
+import { Icon } from '../../../primitives/Icon';
 import {
   ACTION_SHOWN, ACTION_TYPE_LABEL, relTime,
   type ActionStatus, type PlanningAction, type WriteState,
@@ -34,7 +35,7 @@ export function JudgingQueuePanel({
     <section className="ac-panel ac-out" aria-labelledby="ac-h-out">
       <header className="ac-ph">
         <h2 id="ac-h-out">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M3.5 12.5l.9-3.2 6.6-6.6 2.3 2.3-6.6 6.6z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M9.3 4.2l2.3 2.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+          <Icon name="pencil" size={13} />
           判读待办
         </h2>
         <span className="ac-phn num">{actions.length} PENDING</span>
@@ -45,7 +46,7 @@ export function JudgingQueuePanel({
       ) : shownActions.length === 0 ? (
         <div className="ac-empty">
           <div className="ac-empty-ring" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 9.5l3.5 3.5L15 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <Icon name="check" size={18} />
           </div>
           <h3>判读队列已清空</h3>
           <p>没有待推进的规划动作。采集入库后会自动生成新的动作。</p>
@@ -116,7 +117,7 @@ export function JudgingQueuePanel({
       </p>
       <a className="ac-link" href="/knowledge/compound" onClick={e => { e.preventDefault(); onGoCompound(); }}>
         查看复利台全量队列
-        <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7h8M7.5 3.5L11 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <Icon name="arrow-right" size={11} />
       </a>
     </section>
   );

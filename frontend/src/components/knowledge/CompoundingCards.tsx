@@ -31,10 +31,7 @@ export function TrendCard({ option }: { option: TrendChartOption }) {
             color: 'var(--area-accent, var(--color-success))',
           }}
         >
-          <Icon size={11}>
-            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-            <polyline points="17 6 23 6 23 12" />
-          </Icon>
+          <Icon name="trending-up" size={11} />
         </span>
         每日摄入趋势
       </h3>
@@ -61,10 +58,7 @@ export function TopConceptsCard({ top_concepts, textMuted }: { top_concepts: Top
             color: 'var(--area-accent, var(--color-success))',
           }}
         >
-          <Icon size={11}>
-            <circle cx="12" cy="12" r="10" />
-            <polygon points="10 8 16 12 10 16 10 8" />
-          </Icon>
+          <Icon name="circle-play" size={11} />
         </span>
         Top 概念
       </h3>
@@ -140,9 +134,7 @@ export function TriggerHealthCard({ trigger_health }: { trigger_health: TriggerH
             color: 'var(--area-accent, var(--color-success))',
           }}
         >
-          <Icon size={11}>
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          </Icon>
+          <Icon name="shield" size={11} />
         </span>
         触发器健康度
       </h3>
@@ -225,12 +217,7 @@ export function StageDistributionCard({
             color: 'var(--area-accent, var(--color-success))',
           }}
         >
-          <Icon size={11}>
-            <rect x="3" y="3" width="7" height="7" />
-            <rect x="14" y="3" width="7" height="7" />
-            <rect x="14" y="14" width="7" height="7" />
-            <rect x="3" y="14" width="7" height="7" />
-          </Icon>
+          <Icon name="layout-grid" size={11} />
         </span>
         生命周期阶段分布
       </h3>

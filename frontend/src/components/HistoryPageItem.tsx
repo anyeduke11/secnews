@@ -5,6 +5,7 @@ import type { HotspotItem } from '../types';
 import type { ReactionType } from '../hooks/useReactions';
 import { HotspotCard } from './HotspotCard';
 import { ReactionButtons } from './sentinel/ReactionButtons';
+import { Icon } from '../primitives/Icon';
 
 interface HistoryPageItemProps {
   item: HotspotItem;
@@ -36,7 +37,7 @@ export function HistoryPageItem({
           type="button"
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onArchive(item); }}
           disabled={isArchived || isArchiving}
-          className="btn-ghost px-1.5 py-0.5 text-[10px]"
+          className="btn-ghost inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px]"
           style={{
             backgroundColor: isArchived ? 'var(--bg-hover)' : 'var(--bg-elevated)',
             color: isArchived ? 'var(--text-muted)' : 'var(--text-secondary)',
@@ -46,7 +47,8 @@ export function HistoryPageItem({
           }}
           title={isArchived ? '已归档到知识库' : '归档到知识库'}
         >
-          {isArchiving ? '📚 归档中…' : isArchived ? '✓ 已归档' : '📚 归档'}
+          <Icon name={isArchiving ? 'loader-circle' : isArchived ? 'check-circle' : 'archive'} size={11} className={isArchiving ? 'animate-spin' : undefined} />
+          {isArchiving ? '归档中…' : isArchived ? '已归档' : '归档'}
         </button>
         {reactionsAvailable && (
           <ReactionButtons item={item} current={currentReaction} onReact={onReact} />

@@ -5,6 +5,7 @@
  * 评分写操作 (POST /api/reviews/{type}/{id}/grade · undo) 仍由容器编排, 本文件只渲染
  * loading / 空态 / 卡片层叠 + 反馈条 + 扩展入口。DOM 与 class 与拆分前逐字一致。
  */
+import { Icon } from '../../../primitives/Icon';
 import type { RvView } from '../review/ReviewOverlay';
 import {
   GRADE_DEFS, relTime, reviewTitle, safeHref, stamp,
@@ -45,7 +46,7 @@ export function ReviewStackPanel({
     <section className="ac-panel ac-review" aria-labelledby="ac-h-review">
       <header className="ac-ph">
         <h2 id="ac-h-review">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M2 4.5L6.5 2 11 4.5 6.5 7z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M2 7.5L6.5 10 11 7.5" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+          <Icon name="layers" size={13} />
           复习栈
         </h2>
         <span className="ac-phn num">{reviewStats ? `${reviewStats.due} DUE` : '…'}</span>
@@ -56,7 +57,7 @@ export function ReviewStackPanel({
       ) : !top ? (
         <div className="ac-empty">
           <div className="ac-empty-ring" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeWidth="1.5" /><path d="M9 5.6V9l2.3 1.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+            <Icon name="clock" size={18} />
           </div>
           <h3>今日复习栈已清空</h3>
           <p>到期队列为空。SM-2 会在下一次到期时把卡片排回来。</p>
@@ -130,7 +131,7 @@ export function ReviewStackPanel({
           <p className="ac-self">自评机制：记得牢，间隔拉长；模糊，近日再见；忘光，回资讯页重读原文。</p>
           <a className="ac-link" href="/" onClick={e => { e.preventDefault(); onGoNews(); }}>
             去资讯页重读原文
-            <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7h8M7.5 3.5L11 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <Icon name="arrow-right" size={11} />
           </a>
         </>
       )}

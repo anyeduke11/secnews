@@ -18,6 +18,7 @@
  *  - demo .flowbar (5 步横条) 不实现: 属页内第二导航, 与壳 .sn-subtabs 冲突
  *    (frontend/src/AGENTS.md 壳层硬规则)。
  */
+import { Icon } from '../../../primitives/Icon';
 import { useNavigate } from 'react-router-dom';
 import { getSecNewsStats } from '../../../api/secnews';
 import { listDigests } from '../../../api/knowledge';
@@ -190,9 +191,7 @@ export function FeedRadarOverview({ lead, unread, onJump, scope }: FeedRadarOver
             aria-label="进入资讯流"
             title="进入资讯流"
           >
-            <svg width="15" height="15" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-              <path d="M2.5 7h8M7.5 3.5L11 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="arrow-right" size={15} />
           </button>
         </article>
       </div>

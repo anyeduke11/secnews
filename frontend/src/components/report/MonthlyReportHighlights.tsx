@@ -5,6 +5,7 @@
  * B5.6 拆分: 自 MonthlyReport.tsx 原样搬运, DOM/class/文案逐字不变;
  * 折叠态由容器持有 (expandedHighlight), 本文件只渲染。
  */
+import { Icon } from '../../primitives/Icon';
 import { MonthlyArticleRow } from './shared';
 import { ReportHighlightHeader } from './sharedBlocks';
 import type { MonthlyHighlight } from './types';
@@ -21,11 +22,7 @@ export function MonthlyHighlights({
   return (
     <div>
       <h4 className="text-sm font-semibold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="16" x2="12" y2="12" />
-          <line x1="12" y1="8" x2="12.01" y2="8" />
-        </svg>
+        <Icon name="info" size={14} />
         本期看点
         <span className="text-[11px] font-normal" style={{ color: 'var(--text-muted)' }}>
           {highlights.length} 个主题 · {highlights.reduce((s, h) => s + h.articles.length, 0)} 篇报道

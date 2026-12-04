@@ -5,6 +5,7 @@
  * 反馈契约: 每条请求独立 error state, 失败显式呈现。
  * dsh 双轨段已随 2026-11-21 A5 裁决 (dsh 退役) 移除, 生成走 ai_hub (pi 主力)。
  */
+import { Icon } from '../../../primitives/Icon';
 import { useState } from 'react';
 import { ApiError } from '../../../lib/api';
 import {
@@ -92,7 +93,7 @@ export function SecNewsAnalyze() {
         )}
         {importResult && (
           <p className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-success)' }}>
-            ✓ {importResult.id} · {importResult.title}
+            <Icon name="check-circle" size={12} /> {importResult.id} · {importResult.title}
           </p>
         )}
       </section>

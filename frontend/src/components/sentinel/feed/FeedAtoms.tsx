@@ -6,12 +6,13 @@
  * D7 收口: 热度格与实践域标签此前在三处各写一遍 (行内 map / 重复 style 对象),
  * 收敛为 HeatCells / PracticeTag 两个原子, 顺带省下重复的 SVG 与样式字面量。
  */
+import { Icon } from '../../../primitives/Icon';
 import { useNavigate } from 'react-router-dom';
 import { HotspotItem, PRACTICE_DOMAIN_LABELS, plainSummary } from '../../../types';
 import { trackInterest } from '../../../lib/interest';
 import { ReactionButtons } from '../ReactionButtons';
 import type { ReactionTarget, ReactionType } from '../../../hooks/useReactions';
-import { heatCells, heatOf, ICON_ARROW_D, labelOf, relTime, safeHref, tagColorOf } from './feedModel';
+import { heatCells, heatOf, labelOf, relTime, safeHref, tagColorOf } from './feedModel';
 
 /** 页面统一的"每行"绑定: 收藏 / 赞踩 / 兴趣域高亮, 避免每个区块重复 8 个 prop */
 export interface FeedRowBinding {
@@ -61,9 +62,7 @@ export function StarButton({ item, fav, onToggle }: { item: HotspotItem; fav: bo
       aria-pressed={fav}
       onClick={e => { e.stopPropagation(); onToggle(item); }}
     >
-      <svg width="13" height="13" viewBox="0 0 24 24" fill={fav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-      </svg>
+      <Icon name={fav ? "star-filled" : "star"} size={13} />
     </button>
   );
 }
@@ -80,7 +79,7 @@ export function DeepReadChip({ id, label = '深读', itemTitle }: { id: string; 
       onClick={e => { e.stopPropagation(); navigate(`/deep/hotspot/${id}`); }}
     >
       {label}
-      <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d={ICON_ARROW_D} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <Icon name="arrow-right" size={12} />
     </button>
   );
 }

@@ -4,6 +4,7 @@
  * B5.6 拆分: 自 WeeklyReport.tsx 原样搬运, DOM/class/aria 文案逐字不变;
  * 取数与状态编排全部留在 WeeklyReport 容器。
  */
+import { Icon } from '../../primitives/Icon';
 import type { WeeklyPeriod, WeeklyStats } from './types';
 
 /** 可选周条目 (GET /api/reports/weekly/available 的 weeks 元素) */
@@ -59,14 +60,14 @@ export function WeeklyReportHeader({
         <button
           onClick={onPrevWeek}
           disabled={prevDisabled}
-          className="ink-chip focus-ring transition-colors"
+          className="ink-chip focus-ring inline-flex items-center gap-1 transition-colors"
           style={{
             padding: '3px 9px', fontSize: '12px',
             opacity: prevDisabled ? 0.4 : 1,
           }}
           aria-label="上一周"
         >
-          ← 上一期
+          <Icon name="arrow-left" size={12} />上一期
         </button>
         <select
           value={selectedWeek || ''}
@@ -85,14 +86,14 @@ export function WeeklyReportHeader({
         <button
           onClick={onNextWeek}
           disabled={nextDisabled}
-          className="ink-chip focus-ring transition-colors"
+          className="ink-chip focus-ring inline-flex items-center gap-1 transition-colors"
           style={{
             padding: '3px 9px', fontSize: '12px',
             opacity: nextDisabled ? 0.4 : 1,
           }}
           aria-label="下一周"
         >
-          下一期 →
+          下一期<Icon name="arrow-right" size={12} />
         </button>
       </div>
     </div>
@@ -192,7 +193,7 @@ export function WeeklyArchivePanel({
               border: '1px solid var(--border-color)',
             }}
           >
-            ← 上一期
+            <Icon name="arrow-left" size={12} />上一期
           </button>
           <button
             onClick={onNextWeek}
@@ -203,7 +204,7 @@ export function WeeklyArchivePanel({
               border: '1px solid var(--border-color)',
             }}
           >
-            下一期 →
+            下一期<Icon name="arrow-right" size={12} />
           </button>
         </div>
       )}

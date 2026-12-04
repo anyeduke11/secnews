@@ -6,6 +6,7 @@
  * 数据全部真实: hub-stats / graph / concepts / reviews(due+grade)。
  * 本页只在 `/knowledge` index 渲染 (KnowledgePage 内分支); 子路由仍走 KnowledgeLayout。
  */
+import { Icon } from '../../../primitives/Icon';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -140,7 +141,7 @@ export function KnowledgeHomePage() {
             <strong>今天有 {reviewStats.due} 张知识卡等待复习</strong>
             <small>间隔重复 + 主动回忆，让资讯真正变成长久记忆。</small>
           </div>
-          <button type="button" className="sn-primary-btn" onClick={() => setView('cards')}>开始复习 →</button>
+          <button type="button" className="sn-primary-btn" onClick={() => setView('cards')}>开始复习 <Icon name="arrow-right" size={13} /></button>
         </div>
       )}
 

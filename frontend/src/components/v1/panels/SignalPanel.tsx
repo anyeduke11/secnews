@@ -15,6 +15,7 @@ import { listSignals, createCase, type V1Signal } from '../../../api/v1';
 import { plainSummary } from '../../../types';
 import { PANEL_SHELL } from './panelShell';
 import { useToast } from '../../../primitives/Toast';
+import { Icon } from '../../../primitives/Icon';
 
 function PanelBadge({ children, tone }: { children: React.ReactNode; tone: 'green' | 'blue' | 'gray' | 'red' }) {
   const fg = tone === 'green' ? 'var(--color-success)' : tone === 'blue' ? 'var(--color-info)' : tone === 'red' ? 'var(--color-error)' : 'var(--text-secondary)';
@@ -54,8 +55,8 @@ function SubjectDrawer({ subjectId, name, onClose }: { subjectId: string; name: 
             <div className="text-base font-semibold mt-0.5" style={{ color: 'var(--text-primary)' }}>{name}</div>
             <div className="text-xs mt-1 font-mono" style={{ color: 'var(--text-muted)' }}>{subjectId}</div>
           </div>
-          <button type="button" onClick={onClose} className="text-sm px-2 py-1 rounded"
-            style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }} aria-label="关闭">✕</button>
+          <button type="button" onClick={onClose} className="text-sm inline-flex items-center justify-center px-2 py-1 rounded"
+            style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }} aria-label="关闭"><Icon name="x" size={14} /></button>
         </header>
         <div className="text-xs uppercase tracking-wider num mb-2" style={{ color: 'var(--text-muted)' }}>近期信号 · 30 天</div>
         {loading && <div className="text-sm" style={{ color: 'var(--text-muted)' }}>加载中…</div>}
@@ -162,7 +163,7 @@ export function SignalPanel() {
                   >
                     {s.subject_name || s.subject_id}
                   </button>
-                  <span className="min-w-0 break-all">→ material:{s.material_id} · {s.status}</span>
+                  <span className="min-w-0 break-all inline-flex items-center gap-1"><Icon name="arrow-right" size={11} />material:{s.material_id} · {s.status}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">

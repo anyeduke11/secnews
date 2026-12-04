@@ -5,6 +5,7 @@
  * 纯结构拆分: 状态/加载/渲染逻辑逐字迁移, 仅将 catColors/renderFormatted
  * 改为引用 utils, 文章行改为共享 HighlightArticleCard。
  */
+import { Icon } from '../../primitives/Icon';
 import { useState, useEffect } from 'react';
 import { ApiError } from '../../lib/api';
 import { getDailyOverview } from '../../api/report';
@@ -81,10 +82,7 @@ export function DailyReport() {
         }}
       >
         <h4 className="text-sm font-bold mb-3 flex items-center gap-2" style={{ color: 'var(--accent)' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="4 17 10 11 13 14 19 8" />
-            <polyline points="14 8 19 8 19 13" />
-          </svg>
+          <Icon name="trending-up" size={16} />
           本期主线
         </h4>
         <div className="text-xs leading-relaxed whitespace-pre-line" style={{ color: 'var(--text-secondary)', lineHeight: 1.8 }}>
@@ -101,11 +99,7 @@ export function DailyReport() {
         }}
       >
         <h4 className="text-sm font-bold mb-3 flex items-center gap-2" style={{ color: 'var(--color-warning)' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-            <line x1="12" y1="9" x2="12" y2="13" />
-            <line x1="12" y1="17" x2="12.01" y2="17" />
-          </svg>
+          <Icon name="alert-triangle" size={16} />
           热点分析
         </h4>
         <div className="text-xs leading-relaxed whitespace-pre-line font-mono" style={{ color: 'var(--text-secondary)', lineHeight: 1.8 }}>
@@ -205,16 +199,11 @@ export function DailyReport() {
                   <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
                     {expandedHighlight === h.id ? '收起' : '展开'}
                   </span>
-                  <svg
-                    width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                    style={{
+                  <Icon name="chevron-down" size={12} style={{
                       transform: expandedHighlight === h.id ? 'rotate(180deg)' : 'rotate(0deg)',
                       transition: 'transform 0.2s',
                       color: 'var(--text-muted)',
-                    }}
-                  >
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
+                    }} />
                 </div>
               </button>
 

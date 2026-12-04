@@ -6,6 +6,7 @@
  * 交互 (demo): 点击卡片 / 空格翻面; 1/2/3 键评分 (遗忘/记得/熟练 → 0/3/5)。
  * demo 的 Anki TSV 导出与「6 张卡片」计数无真实导出端点 → 不实现 (登记偏离)。
  */
+import { Icon } from '../../../primitives/Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { submitReviewGrade } from '../../../api/action';
@@ -86,7 +87,7 @@ export function CardsView({ cards, loading, onGraded }: {
   return (
     <div>
       <div className="sn-kb-review-banner">
-        <div className="sn-kb-review-icon" aria-hidden>↻</div>
+        <div className="sn-kb-review-icon" aria-hidden><Icon name="refresh-cw" size={18} /></div>
         <div className="sn-kb-review-info">
           <strong>今天有 {cards.length} 张知识卡等待复习</strong>
           <small>间隔重复 + 主动回忆，让资讯真正变成长久记忆。</small>

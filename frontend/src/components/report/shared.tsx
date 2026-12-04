@@ -6,6 +6,7 @@
  *   - HighlightArticleCard: 日报/周报共用的"看点文章行" (原内联 JSX 提取, 渲染等价)
  *   - MonthlyArticleRow: 月报专用的"看点文章行" (原内联 JSX 提取, 渲染等价)
  */
+import { Icon } from '../../primitives/Icon';
 import { CATEGORIES, getCategoryColorVar, getCategoryLabel, HotspotItem } from '../../types';
 import type { ReportHighlightArticle } from './types';
 
@@ -80,8 +81,8 @@ export function HighlightArticleCard({ article, last }: { article: ReportHighlig
           <span className="text-[11px] font-medium leading-snug flex-1 min-w-0 hover:underline" style={{ color: 'var(--text-primary)' }}>
             {article.title}
           </span>
-          <span className="shrink-0 text-[10px] px-2 py-0.5 rounded whitespace-nowrap" style={{ color: 'var(--accent)', border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)' }}>
-            阅读 →
+          <span className="shrink-0 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded whitespace-nowrap" style={{ color: 'var(--accent)', border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)' }}>
+            阅读<Icon name="arrow-right" size={11} />
           </span>
         </div>
       </a>

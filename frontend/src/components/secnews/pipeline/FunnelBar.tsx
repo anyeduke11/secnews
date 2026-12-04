@@ -1,3 +1,4 @@
+import { Icon } from '../../../primitives/Icon';
 /**
  * FunnelBar — 管线漏斗 (治理 T3: 吞吐为主视图, 存量降为次要)
  *
@@ -57,7 +58,8 @@ export function FunnelBar({ funnel, throughput }: FunnelBarProps) {
           style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--color-warning)', color: 'var(--color-warning)' }}
           role="alert"
         >
-          ⚠ 管线停摆 {stalled} 天 — 近 7 天无阶段转化, 请检查知识入管链路
+          <Icon name="alert-triangle" size={14} />
+          管线停摆 {stalled} 天 — 近 7 天无阶段转化, 请检查知识入管链路
         </div>
       )}
       <div className="flex flex-col gap-1.5">

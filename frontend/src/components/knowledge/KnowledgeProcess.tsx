@@ -89,17 +89,7 @@ export function KnowledgeProcess() {
                 color: 'var(--area-accent)',
               }}
             >
-              <Icon size={11}>
-                <circle cx="12" cy="12" r="3" />
-                <circle cx="4" cy="4" r="2" />
-                <circle cx="20" cy="4" r="2" />
-                <circle cx="4" cy="20" r="2" />
-                <circle cx="20" cy="20" r="2" />
-                <line x1="6" y1="6" x2="10" y2="10" />
-                <line x1="18" y1="6" x2="14" y2="10" />
-                <line x1="6" y1="18" x2="10" y2="14" />
-                <line x1="18" y1="18" x2="14" y2="14" />
-              </Icon>
+              <Icon name="network" size={11} />
             </span>
             知识图谱
           </h3>
@@ -150,9 +140,7 @@ export function KnowledgeProcess() {
               color: 'var(--area-accent)',
             }}
           >
-            <Icon size={11}>
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </Icon>
+            <Icon name="filter" size={11} />
           </span>
           知识条目
           <span className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>

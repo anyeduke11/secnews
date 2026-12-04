@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import type { TaskItem } from '../types';
 import { listKnowledgeTasks } from '../api/knowledge';
+import { Icon } from '../primitives/Icon';
 
 interface TaskMonitorProps {
   refreshKey?: number;
@@ -79,8 +80,9 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
           className="flex items-center gap-2 text-xs"
           style={{ color: 'inherit', cursor: 'pointer', background: 'none', border: 0 }}
         >
-          <span style={{ display: 'inline-block', transform: collapsed ? 'rotate(-90deg)' : 'rotate(0)', transition: 'transform 0.15s' }}>▾</span>
-          <span className="font-semibold">📋 任务监控</span>
+          <Icon name="chevron-down" size={14} style={{ transform: collapsed ? 'rotate(-90deg)' : 'rotate(0)', transition: 'transform 0.15s' }} />
+          <Icon name="clipboard-check" size={14} />
+          <span className="font-semibold">任务监控</span>
           <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
             ({tasks.length})
           </span>
@@ -89,21 +91,23 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
           <button
             type="button"
             onClick={() => setAutoRefresh(a => !a)}
-            className="btn-ghost px-2 py-0.5 text-[10px]"
+            className="btn-ghost inline-flex items-center gap-1 px-2 py-0.5 text-[10px]"
             style={{ color: autoRefresh ? 'var(--color-ai)' : 'var(--text-muted)' }}
             title={autoRefresh ? '暂停自动刷新' : '恢复自动刷新'}
           >
-            {autoRefresh ? '⏸ 自动' : '▶ 暂停'}
+            <Icon name={autoRefresh ? 'circle-pause' : 'play'} size={11} />
+            {autoRefresh ? '自动' : '暂停'}
           </button>
           <button
             type="button"
             onClick={loadTasks}
             disabled={loading}
-            className="btn-ghost px-2 py-0.5 text-[10px]"
+            className="btn-ghost inline-flex items-center gap-1 px-2 py-0.5 text-[10px]"
             style={{ color: 'var(--text-muted)', opacity: loading ? 0.6 : 1 }}
             title="手动刷新"
           >
-            {loading ? '…' : '↻ 刷新'}
+            <Icon name="refresh-cw" size={11} className={loading ? 'animate-spin' : undefined} />
+            刷新
           </button>
         </span>
       </div>
@@ -152,7 +156,7 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
                   </span>
                   {t.error_message && (
                     <span className="shrink-0 text-[10px]" style={{ color: 'var(--color-error)' }} title={t.error_message}>
-                      ⚠
+                      <Icon name="alert-triangle" size={12} />
                     </span>
                   )}
                 </div>

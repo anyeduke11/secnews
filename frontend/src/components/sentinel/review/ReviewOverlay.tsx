@@ -22,6 +22,7 @@ import { RV_TABS, isEditableTarget, type RvView } from './reviewModel';
 import { ReviewSessionView } from './ReviewSessionView';
 import { ReviewDataView } from './ReviewDataView';
 import { ReviewManageView } from './ReviewManageView';
+import { Icon } from '../../../primitives/Icon';
 
 export type { RvView };
 
@@ -77,7 +78,7 @@ export function ReviewOverlay({
             ))}
           </div>
           <button type="button" className="ac-rv-close" aria-label="关闭复习栈" onClick={onClose}>
-            ✕
+            <Icon name="x" size={16} />
           </button>
         </header>
         <div className="ac-rv-body">

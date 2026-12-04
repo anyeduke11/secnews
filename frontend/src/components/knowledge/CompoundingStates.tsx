@@ -34,11 +34,7 @@ export function CompoundingError({ error, onRetry }: { error: string; onRetry: (
       data-compounding-dashboard="error"
     >
       <div className="flex items-center justify-center gap-2 mb-2" style={{ color: 'var(--color-error)' }}>
-        <Icon size={16}>
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="8" x2="12" y2="12" />
-          <line x1="12" y1="16" x2="12.01" y2="16" />
-        </Icon>
+        <Icon name="alert-circle" size={16} />
         <span className="text-sm font-semibold">加载失败</span>
       </div>
       <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>{error}</p>
@@ -67,9 +63,7 @@ export function CompoundingEmpty() {
       data-compounding-dashboard="empty"
     >
       <div className="flex items-center justify-center gap-2 mb-2" style={{ color: 'var(--text-muted)' }}>
-        <Icon size={20}>
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-        </Icon>
+        <Icon name="activity" size={20} />
         <span className="text-sm font-semibold" style={{ color: 'var(--text-secondary)' }}>暂无复利数据</span>
       </div>
       <p className="text-xs" style={{ color: 'var(--text-muted)' }}>

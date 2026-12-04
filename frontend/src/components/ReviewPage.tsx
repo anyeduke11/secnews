@@ -63,10 +63,7 @@ export function ReviewPage() {
       {/* 顶部栏 */}
       <div style={topBarStyle}>
         <button type="button" style={backBtnStyle} onClick={goBack} aria-label="返回">
-          <Icon>
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </Icon>
+          <Icon name="arrow-left" />
           返回
         </button>
         <h1 style={titleStyle}>复习</h1>
@@ -105,7 +102,7 @@ export function ReviewPage() {
           )}
           {!loading && items.length === 0 && (
             <div style={emptyStyle}>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>✓</div>
+              <div style={{ marginBottom: 8 }}><Icon name="check-circle" size={32} /></div>
               <div>暂无到期复习项</div>
               <div style={subHintStyle}>新概念创建后会自动进入队列</div>
             </div>

@@ -5,6 +5,7 @@
  * B5.6 拆分: 自 MonthlyReport.tsx 原样搬运, DOM/class/aria 文案逐字不变;
  * 取数与状态编排全部留在 MonthlyReport 容器。
  */
+import { Icon } from '../../primitives/Icon';
 import type { ChangeEvent } from 'react';
 import { catColors } from './utils';
 import type { MonthlyPeriod, MonthlyStats } from './types';
@@ -53,11 +54,11 @@ export function MonthlyReportHeader({
       <div className="flex items-center gap-2">
         <button
           onClick={onPrevMonth}
-          className="ink-chip focus-ring transition-colors"
+          className="ink-chip focus-ring inline-flex items-center gap-1 transition-colors"
           style={{ padding: '3px 9px', fontSize: '12px' }}
           aria-label="上一月"
         >
-          ← 上一期
+          <Icon name="arrow-left" size={12} />上一期
         </button>
         <select
           value={selectedOffset}
@@ -77,14 +78,14 @@ export function MonthlyReportHeader({
         <button
           onClick={onNextMonth}
           disabled={selectedOffset >= 0}
-          className="ink-chip focus-ring transition-colors"
+          className="ink-chip focus-ring inline-flex items-center gap-1 transition-colors"
           style={{
             padding: '3px 9px', fontSize: '12px',
             opacity: selectedOffset >= 0 ? 0.4 : 1,
           }}
           aria-label="下一月"
         >
-          下一期 →
+          下一期<Icon name="arrow-right" size={12} />
         </button>
       </div>
     </div>
@@ -204,7 +205,7 @@ export function MonthlyArchivePanel({
               className="text-[11px] px-2 py-1 rounded hover:bg-[var(--bg-secondary)] transition-colors"
               style={{ color: 'var(--text-muted)' }}
             >
-              ← 上一期
+              <Icon name="arrow-left" size={12} />上一期
             </button>
             <button
               onClick={onNextMonth}
@@ -212,7 +213,7 @@ export function MonthlyArchivePanel({
               className="text-[11px] px-2 py-1 rounded hover:bg-[var(--bg-secondary)] transition-colors"
               style={{ color: selectedOffset >= 0 ? 'var(--border-color)' : 'var(--text-muted)' }}
             >
-              下一期 →
+              下一期<Icon name="arrow-right" size={12} />
             </button>
           </div>
         )}

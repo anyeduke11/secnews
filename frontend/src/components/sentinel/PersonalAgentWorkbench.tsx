@@ -1,3 +1,4 @@
+import { Icon } from '../../primitives/Icon';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import './personal-agent.css';
 
@@ -441,7 +442,7 @@ export function PersonalAgentWorkbench() {
             <span className="pa-hero-kicker">TODAY'S FOCUS</span>
             <h2>先确认风险，<br />再推动行动。</h2>
             <p>19 个情报源已完成同步，识别出 1 个高风险信号、2 项待办行动和 3 条相关知识。</p>
-            <button type="button" className="pa-hero-button" onClick={() => openSelection('intel', 'intel-1')}>查看首要风险 <span>→</span></button>
+            <button type="button" className="pa-hero-button" onClick={() => openSelection('intel', 'intel-1')}>查看首要风险 <Icon name="arrow-right" size={14} /></button>
           </div>
           <div className="pa-hero-side">
             <div className="pa-hero-number"><strong>03</strong><span>今日优先事项</span></div>
@@ -487,7 +488,7 @@ export function PersonalAgentWorkbench() {
                   <button key={`${item.kind}-${item.id}`} type="button" className="pa-priority-item" onClick={() => openSelection(item.kind, item.id)}>
                     <span className="pa-priority-index">{item.index}</span>
                     <span className="pa-priority-copy"><strong>{item.title}</strong><small>{item.meta}</small></span>
-                    <span className="pa-row-arrow">→</span>
+                    <Icon name="arrow-right" size={14} className="pa-row-arrow" />
                   </button>
                 ))}
               </div>
@@ -504,20 +505,20 @@ export function PersonalAgentWorkbench() {
             </section>
 
             <section className="pa-panel pa-feed-preview">
-              <div className="pa-panel-head"><div><span className="pa-kicker">SIGNAL FEED</span><h2>最新情报</h2></div><button type="button" className="pa-text-button" onClick={() => setView('intel')}>查看全部 →</button></div>
+              <div className="pa-panel-head"><div><span className="pa-kicker">SIGNAL FEED</span><h2>最新情报</h2></div><button type="button" className="pa-text-button" onClick={() => setView('intel')}>查看全部 <Icon name="arrow-right" size={12} /></button></div>
               <div className="pa-signal-list">
                 {intelItems.slice(0, 2).map(item => (
                   <button key={item.id} type="button" className="pa-signal-card" onClick={() => openSelection('intel', item.id)}>
                     <span className={`pa-signal-dot ${item.severity}`} />
                     <span><strong>{item.title}</strong><small>{item.source} · {item.time}</small></span>
-                    <span className="pa-row-arrow">→</span>
+                    <Icon name="arrow-right" size={14} className="pa-row-arrow" />
                   </button>
                 ))}
               </div>
             </section>
 
             <section className="pa-panel pa-knowledge-preview">
-              <div className="pa-panel-head"><div><span className="pa-kicker">KNOWLEDGE LOOP</span><h2>知识在复利</h2></div><button type="button" className="pa-text-button" onClick={() => setView('knowledge')}>进入知识库 →</button></div>
+              <div className="pa-panel-head"><div><span className="pa-kicker">KNOWLEDGE LOOP</span><h2>知识在复利</h2></div><button type="button" className="pa-text-button" onClick={() => setView('knowledge')}>进入知识库 <Icon name="arrow-right" size={12} /></button></div>
               <button type="button" className="pa-knowledge-feature" onClick={() => openSelection('knowledge', 'knowledge-1')}>
                 <span className="pa-neutral-tag">今日复盘</span><strong>VPN 凭证攻击排查清单</strong><p>已关联 1 条高风险情报，掌握度 82%。</p><span className="pa-progress"><i style={{ width: '82%' }} /></span>
               </button>

@@ -6,6 +6,7 @@
  */
 import type { Case } from '../../../domain/v1_0';
 import { Badge } from './CaseBadge';
+import { Icon } from '../../../primitives/Icon';
 
 interface Props {
   display: Case;
@@ -22,7 +23,7 @@ export function CaseDetailHeader({ display, loading, error, pendingMutation, onB
       {/* 头部 */}
       <div className="flex items-start justify-between">
         <div>
-          <button onClick={onBack} className="text-sm mb-2" style={{ color: 'var(--text-muted)' }}>← 返回事项列表</button>
+          <button onClick={onBack} className="text-sm inline-flex items-center gap-1.5 mb-2" style={{ color: 'var(--text-muted)' }}><Icon name="arrow-left" size={14} />返回事项列表</button>
           <h2 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>{display.title}</h2>
           <div className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>{display.question}</div>
           <div className="text-xs font-mono mt-1" style={{ color: 'var(--text-muted)' }}>

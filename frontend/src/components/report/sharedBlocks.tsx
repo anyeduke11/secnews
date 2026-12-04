@@ -5,6 +5,7 @@
  * 栅格间距、快导航间距与序号分隔符、看点摘要的周/月前缀、往期面板、文章行)
  * 仍各留各文件, 不做合并, 以免改变周报与月报之间的差异。
  */
+import { Icon } from '../../primitives/Icon';
 import { catColors, renderFormatted } from './utils';
 
 /** 本期主线 (周报 / 月报逐字相同) */
@@ -18,10 +19,7 @@ export function ReportMainTheme({ mainTheme }: { mainTheme: string }) {
       }}
     >
       <h4 className="text-sm font-bold mb-3 flex items-center gap-2" style={{ color: 'var(--accent)' }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="4 17 10 11 13 14 19 8" />
-          <polyline points="14 8 19 8 19 13" />
-        </svg>
+        <Icon name="trending-up" size={16} />
         本期主线
       </h4>
       <div className="text-xs leading-relaxed whitespace-pre-line" style={{ color: 'var(--text-secondary)', lineHeight: 1.8 }}>
@@ -74,16 +72,11 @@ export function ReportHighlightHeader({
         <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
           {expanded ? '收起' : '展开'}
         </span>
-        <svg
-          width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-          style={{
+        <Icon name="chevron-down" size={12} style={{
             transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
             transition: 'transform 0.2s',
             color: 'var(--text-muted)',
-          }}
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+          }} />
       </div>
     </button>
   );

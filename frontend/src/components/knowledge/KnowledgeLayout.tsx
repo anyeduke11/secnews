@@ -50,20 +50,14 @@ export function KnowledgeLayout({ areaCounts }: KnowledgeLayoutProps) {
             title="返回"
             aria-label="返回"
           >
-            <Icon>
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
-            </Icon>
+            <Icon name="arrow-left" />
             返回
           </button>
           <h2
             className="font-mono text-lg font-bold flex items-center gap-2 min-w-0"
             style={{ color: 'var(--text-primary)' }}
           >
-            <Icon size={16}>
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </Icon>
+            <Icon name="book-open" size={16} />
             知识管理
           </h2>
           <span
@@ -145,10 +139,7 @@ export function KnowledgeLayout({ areaCounts }: KnowledgeLayoutProps) {
               color: 'var(--accent)',
             }}
           >
-            <Icon size={12}>
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-              <polyline points="22 4 12 14.01 9 11.01" />
-            </Icon>
+            <Icon name="check-circle" size={12} />
           </span>
           <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
             知识展示

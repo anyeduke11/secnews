@@ -164,17 +164,11 @@ export function HistoryPage({ favoritedIds, onToggleFavorite }: HistoryPageProps
             title="返回"
             aria-label="返回"
           >
-            <Icon>
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
-            </Icon>
+            <Icon name="arrow-left" />
             返回
           </button>
           <h2 className="text-base font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-            <Icon size={16}>
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-            </Icon>
+            <Icon name="book-open" size={16} />
             历史资讯
           </h2>
           <span className="hidden sm:inline text-xs" style={{ color: 'var(--text-muted)' }}>

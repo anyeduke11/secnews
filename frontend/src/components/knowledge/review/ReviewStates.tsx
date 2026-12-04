@@ -34,11 +34,7 @@ export function ReviewError({ error, onRetry }: { error: string; onRetry: () => 
         }}
       >
         <div className="flex items-center gap-2">
-          <Icon size={14}>
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </Icon>
+          <Icon name="alert-circle" size={14} />
           {error}
           <button
             type="button"
@@ -69,11 +65,7 @@ export function ReviewEmpty({ onRefresh }: { onRefresh: () => void }) {
             color: 'var(--color-info)',
           }}
         >
-          <Icon size={20}>
-            <path d="M12 2L2 7l10 5 10-5-10-5z" />
-            <path d="M2 17l10 5 10-5" />
-            <path d="M2 12l10 5 10-5" />
-          </Icon>
+          <Icon name="layers" size={20} />
         </div>
         <p className="text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
           暂无到期复习

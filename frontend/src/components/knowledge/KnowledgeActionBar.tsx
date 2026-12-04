@@ -20,17 +20,18 @@
  *  - 每个按钮要么跳路由，要么 fetch 既有 /api/* 端点
  *  - 复用 Icon / 现有 mode / 现有面板
  */
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../primitives/Icon';
+import type { IconName } from '../icons/iconNames';
 import { postActionEndpoint } from '../../api/action';
 
 export interface ActionButton {
   key: string;
   label: string;
   description: string;
-  /** SVG 路径 (Icon size=14) */
-  iconPath: React.ReactNode;
+  /** Semantic icon from the shared registry. */
+  icon: IconName;
   /** 路由跳转 */
   to?: string;
   /** 调 /api/* (POST) */
@@ -55,12 +56,7 @@ export const KNOWLEDGE_ACTION_BUTTONS: ActionButton[] = [
     label: '出题复习',
     description: 'SM-2 抽认卡，到期条目复习',
     to: '/knowledge/review',
-    iconPath: (
-      <>
-        <path d="M9 11l3 3L22 4" />
-        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-      </>
-    ),
+    icon: 'check-check',
     accent: 'success',
   },
   {
@@ -68,13 +64,7 @@ export const KNOWLEDGE_ACTION_BUTTONS: ActionButton[] = [
     label: '概念卡',
     description: '查看概念详情 + 关联条目',
     to: '/knowledge/process',
-    iconPath: (
-      <>
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <line x1="9" y1="9" x2="15" y2="9" />
-        <line x1="9" y1="13" x2="15" y2="13" />
-      </>
-    ),
+    icon: 'file-text',
     accent: 'info',
   },
   {
@@ -85,12 +75,7 @@ export const KNOWLEDGE_ACTION_BUTTONS: ActionButton[] = [
     apiMethod: 'POST',
     apiBody: { item_ids: [], summary: '' },
     showToast: true,
-    iconPath: (
-      <>
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <polyline points="14 2 14 8 20 8" />
-      </>
-    ),
+    icon: 'file-chart-column',
     accent: 'startup',
   },
   {
@@ -107,12 +92,7 @@ export const KNOWLEDGE_ACTION_BUTTONS: ActionButton[] = [
     },
     showToast: true,
     redirectTo: '/action',
-    iconPath: (
-      <>
-        <polyline points="9 11 12 14 22 4" />
-        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-      </>
-    ),
+    icon: 'clipboard-check',
     accent: 'warning',
   },
   {
@@ -120,12 +100,7 @@ export const KNOWLEDGE_ACTION_BUTTONS: ActionButton[] = [
     label: 'KL 进度',
     description: 'LifecycleProgress 可视化',
     to: '/knowledge/compile',
-    iconPath: (
-      <>
-        <circle cx="12" cy="12" r="10" />
-        <polyline points="12 6 12 12 16 14" />
-      </>
-    ),
+    icon: 'clock',
     accent: 'ai',
   },
   {
@@ -133,11 +108,7 @@ export const KNOWLEDGE_ACTION_BUTTONS: ActionButton[] = [
     label: '研判流',
     description: 'KL T1-T4 阶段推进',
     to: '/knowledge/process',
-    iconPath: (
-      <>
-        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-      </>
-    ),
+    icon: 'activity',
     accent: 'ai',
   },
 ];
@@ -242,7 +213,7 @@ export function KnowledgeActionBar({ buttons = KNOWLEDGE_ACTION_BUTTONS, compact
                 transition: 'all var(--duration-fast) var(--ease-out)',
               }}
             >
-              <Icon size={12}>{btn.iconPath}</Icon>
+              <Icon name={btn.icon} size={12} />
               <span>{btn.label}</span>
               {isBusy && (
                 <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>...</span>

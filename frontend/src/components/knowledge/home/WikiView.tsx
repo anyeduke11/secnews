@@ -7,6 +7,7 @@
  * 故不实现 demo 的 page-list/reader 双栏 (会变成假数据), 改为资产总览 + 既有入口。
  * 登记偏离见 DEV_LOG DEV-0473。
  */
+import { Icon } from '../../../primitives/Icon';
 import { useNavigate } from 'react-router-dom';
 import { ratioText } from './homeModel';
 
@@ -48,9 +49,9 @@ export function WikiView({ stats, loading }: { stats: WikiStats | null; loading:
       <div className="sn-kb-panel">
         <div className="sn-kb-panel-title"><h3>维护工作流</h3><span>Agent 可执行</span></div>
         <div className="sn-kb-pipe">
-          <span className="sn-kb-pipe-node">Ingest 原始资料</span><span className="sn-kb-pipe-arrow">→</span>
-          <span className="sn-kb-pipe-node">Query 引用问答</span><span className="sn-kb-pipe-arrow">→</span>
-          <span className="sn-kb-pipe-node">Lint 健康检查</span><span className="sn-kb-pipe-arrow">→</span>
+          <span className="sn-kb-pipe-node">Ingest 原始资料</span><Icon name="arrow-right" size={12} className="sn-kb-pipe-arrow" />
+          <span className="sn-kb-pipe-node">Query 引用问答</span><Icon name="arrow-right" size={12} className="sn-kb-pipe-arrow" />
+          <span className="sn-kb-pipe-node">Lint 健康检查</span><Icon name="arrow-right" size={12} className="sn-kb-pipe-arrow" />
           <span className="sn-kb-pipe-node">Review 人工晋升</span>
         </div>
         <p className="sn-kb-note">

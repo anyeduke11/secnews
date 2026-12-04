@@ -47,10 +47,7 @@ export function KnowledgeCompound() {
               color: 'var(--area-accent)',
             }}
           >
-            <Icon size={18}>
-              <path d="M3 17l6-6 4 4 8-8" />
-              <polyline points="14 7 21 7 21 14" />
-            </Icon>
+            <Icon name="trending-up" size={18} />
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="text-sm font-bold mb-0.5" style={{ color: 'var(--text-primary)' }}>
@@ -80,10 +77,7 @@ export function KnowledgeCompound() {
                 color: 'var(--area-accent)',
               }}
             >
-              <Icon size={11}>
-                <path d="M9 11l3 3L22 4" />
-                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-              </Icon>
+              <Icon name="check-check" size={11} />
             </span>
             学习路径
           </h3>
@@ -105,9 +99,7 @@ export function KnowledgeCompound() {
                 color: 'var(--area-accent)',
               }}
             >
-              <Icon size={11}>
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </Icon>
+              <Icon name="star" size={11} />
             </span>
             掌握度
           </h3>
@@ -132,12 +124,7 @@ export function KnowledgeCompound() {
                 color: 'var(--area-accent)',
               }}
             >
-              <Icon size={11}>
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                <line x1="16" y1="2" x2="16" y2="6" />
-                <line x1="8" y1="2" x2="8" y2="6" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-              </Icon>
+              <Icon name="calendar-days" size={11} />
             </span>
             创作日历
           </h3>
@@ -162,10 +149,7 @@ export function KnowledgeCompound() {
                 color: 'var(--area-accent)',
               }}
             >
-              <Icon size={11}>
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-              </Icon>
+              <Icon name="file-text" size={11} />
             </span>
             草稿箱
           </h3>

@@ -10,11 +10,7 @@ export function ReviewHeader({ desc }: { desc?: string }) {
       style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
     >
       <div className="flex items-center gap-2">
-        <Icon size={16}>
-          <path d="M12 2L2 7l10 5 10-5-10-5z" />
-          <path d="M2 17l10 5 10-5" />
-          <path d="M2 12l10 5 10-5" />
-        </Icon>
+        <Icon name="layers" size={16} />
         <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
           间隔复习
         </h3>

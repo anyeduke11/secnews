@@ -116,11 +116,7 @@ export function TaskSubmitDialog({ open, onClose, onSubmitted }: TaskSubmitDialo
         {/* 顶部 */}
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-            <Icon size={16}>
-              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-              <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
-              <path d="M9 14l2 2 4-4" />
-            </Icon>
+            <Icon name="clipboard-check" size={16} />
             提交任务
           </h3>
           <button
@@ -128,10 +124,7 @@ export function TaskSubmitDialog({ open, onClose, onSubmitted }: TaskSubmitDialo
             className="btn-ghost px-2 py-0.5 text-xs"
             aria-label="关闭"
           >
-            <Icon size={14}>
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </Icon>
+            <Icon name="x" size={14} />
           </button>
         </div>
 

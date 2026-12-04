@@ -5,18 +5,18 @@
  * D7 收口: 空态/错误态四个分支收敛为单一 FeedPanel (圆环图标 + 标题 + 说明 + 可选 CTA),
  * 同一枚 SVG 只保留一份定义 —— 拆分后每个分支各带一份图标是包体积回弹的主因之一。
  */
+import { Icon } from '../../../primitives/Icon';
 import type { ReactNode } from 'react';
-import { ICON_ARROW_D } from './feedModel';
 
 /** 空态圆环: 星形 (收藏/精选语义) 与 时钟 (时间/加载语义) */
 const RING_STAR = (
-  <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2.5l2 4.5 4.5.7-3.2 3.2.7 4.8L10 13.6l-4 2.1.7-4.8L3.5 7.7 8 7l2-4.5z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
+  <Icon name="star" size={20} />
 );
 const RING_CLOCK = (
-  <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 5v5l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.5" /></svg>
+  <Icon name="clock" size={20} />
 );
 const CTA_REFRESH = (
-  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7a4.5 4.5 0 1 1 1.3 3.2M2.5 7V4M2.5 7h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  <Icon name="refresh-cw" size={14} />
 );
 
 /**
@@ -37,7 +37,7 @@ export function FeedPanel({ icon, title, desc, cta }: {
       {cta && (
         <button className="empty-cta" onClick={cta.onClick}>{cta.label}
           {cta.icon === 'refresh' ? CTA_REFRESH : (
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d={ICON_ARROW_D} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <Icon name="arrow-right" size={14} />
           )}
         </button>
       )}

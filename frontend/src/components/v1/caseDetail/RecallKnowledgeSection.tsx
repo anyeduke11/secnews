@@ -2,6 +2,7 @@
  * RecallKnowledgeSection — D3 SK-05 自动召回区块 (同类经验自动浮现, 采用免手填 · 复利飞轮传动)
  * (B5 续拆: 自 CaseDetail.tsx 原样搬运, DOM/class/data-testid 逐字不变; 候选来自 aggregate)
  */
+import { Icon } from '../../../primitives/Icon';
 import type { KnowledgeRecallCandidate } from '../../../api/v1';
 import { Badge } from './CaseBadge';
 
@@ -35,7 +36,7 @@ export function RecallKnowledgeSection({ candidates, adoptedIds, onAdopt }: Prop
                 </div>
               </div>
               {adopted ? (
-                <Badge color="green">已采用 ✓</Badge>
+                <Badge color="green"><span className="inline-flex items-center gap-1"><Icon name="check" size={11} />已采用</span></Badge>
               ) : (
                 <button
                   type="button"

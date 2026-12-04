@@ -14,46 +14,27 @@ function ActionTypeIcon({ type }: { type: string }) {
   switch (type) {
     case 'read':
       return (
-        <Icon size={13}>
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-        </Icon>
+        <Icon name="book-open" size={13} />
       );
     case 'review':
       return (
-        <Icon size={13}>
-          <circle cx="12" cy="12" r="3" />
-          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-        </Icon>
+        <Icon name="eye" size={13} />
       );
     case 'link':
       return (
-        <Icon size={13}>
-          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-        </Icon>
+        <Icon name="link" size={13} />
       );
     case 'refine':
       return (
-        <Icon size={13}>
-          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-        </Icon>
+        <Icon name="pencil" size={13} />
       );
     case 'publish':
       return (
-        <Icon size={13}>
-          <line x1="12" y1="19" x2="12" y2="5" />
-          <polyline points="5 12 12 5 19 12" />
-        </Icon>
+        <Icon name="arrow-up" size={13} />
       );
     default:
       return (
-        <Icon size={13}>
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="16" x2="12" y2="12" />
-          <line x1="12" y1="8" x2="12.01" y2="8" />
-        </Icon>
+        <Icon name="info" size={13} />
       );
   }
 }
@@ -135,7 +116,7 @@ export function PlanningActionCard({ action, isUpdating, onUpdateStatus }: Plann
                   {stageLabel(action.current_stage)}
                 </span>
               )}
-              <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>→</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: 10 }}><Icon name="arrow-right" size={11} /></span>
               {action.target_stage && (
                 <span
                   className="text-[10px] px-1.5 py-0.5 rounded font-medium"

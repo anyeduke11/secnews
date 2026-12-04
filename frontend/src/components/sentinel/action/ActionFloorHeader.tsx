@@ -1,3 +1,4 @@
+import { Icon } from '../../../primitives/Icon';
 /**
  * ActionFloorHeader — 行动层页头 + 数据源降级提示条 (B5 从 SentinelActionPage 抽出)
  *
@@ -23,7 +24,7 @@ export function ActionFloorHeader({ notice }: ActionFloorHeaderProps) {
 
       {notice && (
         <p className="ac-banner" role="status">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M6.5 1.8l5 9H1.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M6.5 5.2v2.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><circle cx="6.5" cy="9.2" r=".7" fill="currentColor" /></svg>
+          <Icon name="alert-triangle" size={13} />
           {notice}
         </p>
       )}

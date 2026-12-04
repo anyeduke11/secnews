@@ -4,6 +4,7 @@
  * 画布本体 (SVG 直排或挂入 InfiniteCanvas 的结果) 由容器算好后作为 canvas 传入, 本区块不持有画布状态。
  * 索引列表是 SVG 的无障碍等价操作 (键盘可达), 与图形层同源。
  */
+import { Icon } from '../../../primitives/Icon';
 import type { ReactNode } from 'react';
 import { domainFill, domainLabel, INDEX_LIMIT, type GraphStats, type PlacedNode } from './graphModel';
 
@@ -31,7 +32,7 @@ export function GraphCanvas({ loading, error, nodeCount, edgeCount, metaCount, s
       ) : error ? (
         <div className="empty-panel">
           <div className="empty-ring" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 5v5l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.5" /></svg>
+            <Icon name="clock" size={20} />
           </div>
           <h3>图谱数据加载失败</h3>
           <p>{error} — 请确认后端服务运行在 127.0.0.1:8000。</p>
@@ -40,7 +41,7 @@ export function GraphCanvas({ loading, error, nodeCount, edgeCount, metaCount, s
       ) : nodeCount === 0 ? (
         <div className="empty-panel">
           <div className="empty-ring" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="6" cy="14" r="2.6" stroke="currentColor" strokeWidth="1.4" /><circle cx="14" cy="6" r="2.6" stroke="currentColor" strokeWidth="1.4" /><path d="M7.8 12.2 12.2 7.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+            <Icon name="network" size={20} />
           </div>
           <h3>图谱暂无节点</h3>
           <p>后端 /api/knowledge/graph 返回空集合。条目经编译产出概念后才会出现在这里。</p>
@@ -53,7 +54,7 @@ export function GraphCanvas({ loading, error, nodeCount, edgeCount, metaCount, s
           <div className="kg-legend" aria-hidden="true">
             {stats.cve > 0 && (
               <span>
-                <svg viewBox="0 0 14 14" width="11" height="11" aria-hidden="true"><path d="M7 2 12.5 12H1.5z" fill="var(--sn-red)" /></svg>
+                <Icon name="alert-triangle" size={11} />
                 漏洞实体 {stats.cve}（取自 concepts.entity_type）
               </span>
             )}

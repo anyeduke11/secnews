@@ -1,9 +1,23 @@
 
 
 > **本文件只保留最近 22 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0466_DEV-0466.md`](docs/devlog/archive-DEV-0466_DEV-0466.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0467_DEV-0467.md`](docs/devlog/archive-DEV-0467_DEV-0467.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0490] Lucide 图标系统：全站行内 SVG → name 化 Icon（外部会话改动，本会话登记收口）
+
+- **时间**: 2026-12-04
+- **类型**: 前端图标体系重构批；无版本 bump
+- **来源**: 外部并行会话产出的工作区改动（81 文件 +364/−623 + 新增 `frontend/src/components/icons/`），非本会话发起；owner 裁决「保留并修复后分开提交」（承 DEV-0480 外部遗留先例）。
+- **内容**:
+  1. **图标注册表**: 新增 `components/icons/` — `IconGlyphs.tsx`（pinned Lucide ISC SVG 本地渲染，零运行时请求）+ `iconNames.ts`（IconName 联合类型）+ `LUCIDE_LICENSE.txt` + `README.md`。
+  2. **Icon 原语 API 破坏性变更**: `primitives/Icon.tsx` 由 `<Icon size>{children-svg}</Icon>` → `<Icon name size className style strokeWidth>`；`Icon.test.tsx` 同步。
+  3. **全站消费迁移**: 73 components + 6 primitives + 4 shell 文件行内 SVG 改 name 化调用（tsc 0 反证无漏改残留 children 式用法）。
+  4. **侧栏导航图标**: `menuOf.ts` LAYER_DEFS 增 `icon: IconName`（radar/briefcase-business/library/settings）；`MenuNav.tsx` navitem 渲染 `<Icon className="sn-navicon"/>` + brandmark 改 `shield-check`；shell.css navitem 转 flex + `.sn-navicon` 透明度档。
+- **本会话修复**: `AppShell.test.tsx` navitem textContent 断言加 `.trim()`（Icon 化后 JSX 缩进引入前导空白，守卫意图「4 项文本正确」不变）。
+- **验证**: tsc 0 · vitest **114f/799t/0f**（修复前 1 failed = AppShell.test 空白断言）· build 0 · e2e **19/19**。
+- **挂账**: ① IconName 注册表覆盖面 = 外部会话迁移时用到的图标集，新增图标须进 `iconNames.ts` + `IconGlyphs.tsx` 双登记；② 侧栏 navitem 图标为外部会话自加（NAV4 守卫只锁 layer/label/to，不锁 icon 字段，兼容）。
+- **关联文件**: `frontend/src/components/icons/*`(新增) · `primitives/Icon.tsx`(+test) · 81 消费文件 · `shell/{menuOf.ts,MenuNav.tsx,shell.css,AppShell.test.tsx}`
 ## [DEV-0488] scope 计数迁入闭环行「05 输出」右侧
 
 - **时间**: 2026-12-04
@@ -526,18 +540,3 @@
   3. token 明文存 `.env`（0600，gitignored）；值未写入任何日志/文档/命令输出。
 - **收口判定**: V2 线上退出条件达成（`auto_run_7d=5 ≥ 5`、`receipt_rate=100%`、`queued>24h=0`），与隔离库演练 `drill_v090_v2.py` 25/25 互为印证。
 - **F5 复核（`reviews/B-v0.9.0-final.md`）**: 无上下文只读 reviewer 逐项复算 **12/12 成立**（A1~A7 V2 live 证据 / B V1 积压 50/439 / C V3 drill ok / D V4 组件 / E V5 DMG 产物 / F 本批仅文档）；无不成立项、无无法判定项。留意项：V3 转化率随 7 日窗口滑动现为 `79/1248 = 6.33%`（结论不变）。
-## [DEV-0467] v0.9.0 运行态核验：V1 真库 sweep + V2/V3 演练复跑（无代码改动）
-
-- **时间**: 2026-12-02
-- **类型**: 运行态验证与数据维护（**无代码改动、无版本 bump**；`backend/version.py` 仍 0.8.12）
-- **触发**: goal 完成审计 — 复核 V1/V2/V3 退出条件在**真库**的当前值，而非沿用批次收口时的历史快照。
-- **执行与证据**:
-  1. **V1 draft 积压**：`.venv/bin/python3 -c "from backend.scheduler.jobs.maintenance import _run_intel_backlog_sweep; print(_run_intel_backlog_sweep())"` → `{'scanned':260,'confirmed':0,'archived':0,'archived_overflow':210,'queue_cap':50,'failed':0,'draft_before':260,'draft_remaining':50,'total_intel':439,'backlog_rate':0.1139,...}`；复查 `intel_items` = draft 50 / confirmed 92 / archived 292 / rejected 5 → **50/439 = 11.39% < 30%** ✅
-  2. **V1 boost 真生效**：真库 24h confirmed `pool=76`；`_rank_by_interest` stats = `{'boost_applied': 76, 'boost_uniform': 0, 'key_miss': 0}`，`ordering_changed=True` ✅；`advice_service.active_suppression(intel_ref)` 对 `advice_suppressions` 首行返回非 None（回读生效）✅
-  3. **V3**：`.venv/bin/python3 scripts/drill_v3.py --json` → `ok: true`（转化率 `79/1139 = 6.9359%` / 周增量 79 且 `source_intel_id` 79 / 溯源 `79/79` / 台账 0 不一致 / adoption 1 条 0 悬空）✅
-  4. **V2**：`.venv/bin/python3 scripts/drill_v090_v2.py` → **25/25 PASS**（5 run succeeded / artifact 5/5 / receipt 5/5 / `auto_run_7d>=5` / `receipt_rate=100%` / 无 queued>24h / 幂等）；真库只读基线 `runs_7d=0, auto_run_7d=0, receipts=0`。
-- **Rule 12 fail loud**:
-  1. **V2 线上退出条件未达成**：真库 0 auto run / 0 receipt；需 owner 重启后端装载 `run_auto_execute_tick` + 提供 `AGENT_ENGINE_TOKEN` + 真实 approved run 自然累积，**不以隔离库演练数字冒充线上达成**。
-  2. 本次 sweep 在真库归档 210 条低分 draft（`queue_overflow`，非删除；源 `hotspots` 可复查），draft 队列上限 50 为设计值。
-  3. **后端启动事实**：2026-12-02 23:31 已用新代码启动后端（`/api/health` = ok，56 jobs，含 `run_auto_execute_tick` / `intel_backlog_sweep` / `knowledge_intake` / `advice_auto_tick`）；本次 sweep 为直接调用函数，非 job 触发。V2 线上 `auto_run_7d` 仍为 0（无真实 approved run，且缺 `AGENT_ENGINE_TOKEN`）。
-- **收口判定**: V1/V3 退出条件真库复核通过；V2 仅剩线上累积（owner 前置）；V4/V5 已收口。

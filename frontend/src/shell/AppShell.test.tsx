@@ -216,9 +216,12 @@ describe('SentinelShell 二级导航 sn-subtabs (V9-B2 壳形态, DEV-0470)', ()
       </MemoryRouter>,
     );
     const main = screen.getByRole('navigation', { name: '主导航' });
-    expect(Array.from(main.querySelectorAll('.navitem.main-nav')).map(n => n.textContent))
+    // DEV-0490 (外部 Icon 化批适配): navitem 现为 <Icon/><span>{label}</span>,
+    // JSX 缩进使 textContent 带前导空白 — trim 后比对, 守卫意图 (4 项文本正确) 不变
+    expect(Array.from(main.querySelectorAll('.navitem.main-nav')).map(n => n.textContent?.trim()))
       .toEqual(['资讯雷达', '工作台', '知识库']);
     expect(Array.from(main.querySelectorAll('.navitem')).length).toBe(4);
+    expect(main.querySelectorAll('.sn-navicon')).toHaveLength(4);
     expect(screen.queryByRole('button', { name: /版面条/ })).toBeNull();
     expect(window.localStorage.getItem('bandnav-collapsed')).toBeNull();
   });

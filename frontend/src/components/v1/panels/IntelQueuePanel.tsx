@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { confirmItem, listItems, rejectItem, type IntelItem } from '../../../api/intel';
 import { trackNav } from '../../../lib/navTrack';
+import { Icon } from '../../../primitives/Icon';
 
 const DOMAIN_LABEL: Record<string, string> = {
   vulnerability: '漏洞',
@@ -50,10 +51,10 @@ export function IntelQueuePanel({ intelDomain }: { intelDomain?: string }) {
           data-testid="intel-chain-badge" aria-label="情报链路：采集到知识到建议">
           <Link to="/secnews/pipeline" style={{ color: 'var(--text-muted)' }}
             onClick={() => trackNav('card_click', { target: 'chain:collect', path: '/secnews/pipeline', layer: 'data' })}>采集</Link>
-          <span aria-hidden>→</span>
+          <Icon name="arrow-right" size={12} aria-hidden="true" />
           <Link to="/knowledge" style={{ color: 'var(--text-muted)' }}
             onClick={() => trackNav('card_click', { target: 'chain:knowledge', path: '/knowledge', layer: 'work' })}>知识</Link>
-          <span aria-hidden>→</span>
+          <Icon name="arrow-right" size={12} aria-hidden="true" />
           <Link to="/action" style={{ color: 'var(--text-muted)' }}
             onClick={() => trackNav('card_click', { target: 'chain:advice', path: '/action', layer: 'work' })}>建议</Link>
           {!loading && !error && items.length > 0 && (
@@ -130,8 +131,8 @@ function IntelDrawer({ item, onClose, onDone }: { item: IntelItem; onClose: () =
               锚点 {item.anchor_hotspot_id} · {item.created_by}
             </div>
           </div>
-          <button type="button" onClick={onClose} className="text-sm px-2 py-1 rounded"
-            style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }} aria-label="关闭">✕</button>
+          <button type="button" onClick={onClose} className="text-sm inline-flex items-center justify-center px-2 py-1 rounded"
+            style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }} aria-label="关闭"><Icon name="x" size={14} /></button>
         </header>
 
         <dl className="space-y-2">

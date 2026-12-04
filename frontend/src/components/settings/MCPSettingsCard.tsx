@@ -165,10 +165,7 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
     <div className="settings-shell" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sn-row)' }}>
       <div className="st-head">
         <h2 className="st-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Icon size={16}>
-            <path d="M4 17l6-6-4-4" />
-            <path d="M12 19h8" />
-          </Icon>
+          <Icon name="wrench" size={16} />
           MCP Server
         </h2>
         <p className="st-sub2">
@@ -197,7 +194,7 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
                 style={{ width: 32, height: 16 }}
               />
               {saved && (
-                <span className="st-ab-msg ok">✓ 已保存 (重启后生效)</span>
+                <span className="st-ab-msg ok inline-flex items-center gap-1"><Icon name="check-circle" size={12} />已保存 (重启后生效)</span>
               )}
               {toast && (
                 <span className="st-ab-msg mute">{toast}</span>
@@ -227,10 +224,7 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
                 onClick={copyConfig}
                 aria-label="复制 stdio 配置"
               >
-                <Icon size={12}>
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                </Icon>
+                <Icon name="copy" size={12} />
                 复制 stdio 配置 (Claude Desktop / Trae / Cursor / Workbuddy)
               </button>
             </div>

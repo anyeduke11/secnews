@@ -26,10 +26,7 @@ export function DeepReadHeader({ item, onBack }: { item: DeepReadItem | null; on
           onClick={onBack}
           aria-label="返回知识库"
         >
-          <Icon size={12}>
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </Icon>
+          <Icon name="arrow-left" size={12} />
           返回
         </button>
         <h1 className="text-sm font-bold flex-1" style={{ color: 'var(--text-primary)' }}>

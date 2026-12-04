@@ -4,6 +4,7 @@
  * 纯展示: 详情数据 (detail) 与派生量由容器传入; 动作 (隐藏节点 / 站内跳转) 走回调。
  * 增长口径按 concepts.updated_at 实测标注, 后端无 created_at / 无历史快照 → 不伪造时间序列。
  */
+import { Icon } from '../../../primitives/Icon';
 import {
   domainLabel, domainOf, shortDate,
   type ConceptDetail, type ConceptMeta, type GraphNode, type GraphStats,
@@ -38,9 +39,7 @@ export function GraphSide({ selected, selectedMeta, detail, detailError, selecte
             <h4 className="kg-name">{selected.label}</h4>
             <span className={`kg-typechip${isVuln ? ' kg-typechip-vuln' : ''}`}>
               {isVuln && (
-                <svg viewBox="0 0 14 14" width="11" height="11" fill="none" aria-hidden="true" focusable="false">
-                  <path d="M7 2 12.5 12H1.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                </svg>
+                <Icon name="alert-triangle" size={11} />
               )}
               {isVuln ? '漏洞实体' : domainLabel(domainOf(selected))}
             </span>

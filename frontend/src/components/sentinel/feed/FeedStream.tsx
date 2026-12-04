@@ -6,6 +6,7 @@
  * 已随「历史资讯类型清理」删除 — 阅读模式四档与今日闭环进度逻辑重复, owner 裁决保留闭环;
  * 告警判断转后端 AI 执行链 (news_alert_service.run_news_alert_review, 每轮采集自动跑)。
  */
+import { Icon } from '../../../primitives/Icon';
 import { HotspotItem } from '../../../types';
 import { FlashRow, type FeedRowBinding } from './FeedAtoms';
 import { relTime } from './feedModel';
@@ -58,7 +59,7 @@ export function FeedQueue({ toRead, binding, onOpen, page, totalPages, total, ha
           disabled={page <= 1 || loadingPage}
           onClick={onPrev}
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+          <Icon name="chevron-left" size={12} />
           <span>上一页</span>
         </button>
         <span className="page-indicator" aria-live="polite">
@@ -72,7 +73,7 @@ export function FeedQueue({ toRead, binding, onOpen, page, totalPages, total, ha
           onClick={onNext}
         >
           <span>下一页</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+          <Icon name="chevron-right" size={12} />
         </button>
       </div>
     </section>

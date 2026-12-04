@@ -1,3 +1,4 @@
+import { Icon } from '../primitives/Icon';
 import React from 'react';
 import {
   HotspotItem,
@@ -76,9 +77,7 @@ export function HotspotCard({ item, index, isFavorited = false, onToggleFavorite
 
           {isVerified && (
             <span className="status-icon success" title="URL 已验证">
-              <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
+              <Icon name="check" size={7} />
             </span>
           )}
 
@@ -96,9 +95,7 @@ export function HotspotCard({ item, index, isFavorited = false, onToggleFavorite
           title={isFavorited ? '取消收藏' : '收藏'}
           aria-label={isFavorited ? '取消收藏' : '收藏'}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill={isFavorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-          </svg>
+          <Icon name={isFavorited ? "star-filled" : "star"} size={13} />
         </button>
       </div>
     </article>

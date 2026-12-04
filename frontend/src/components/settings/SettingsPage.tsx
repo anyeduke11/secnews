@@ -123,10 +123,7 @@ export function SettingsPage() {
           <span className="sn-set-demo-tag">CONFIGURATION</span>
           <StatusBadge tone="ok" dot aria-label="设置已就绪">就绪</StatusBadge>
           <button type="button" className="st-btn ghost" onClick={goBack} aria-label="返回">
-            <Icon size={11}>
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
-            </Icon>
+            <Icon name="arrow-left" size={11} />
             返回
           </button>
         </div>

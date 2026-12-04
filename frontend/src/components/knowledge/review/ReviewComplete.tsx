@@ -29,9 +29,7 @@ export function ReviewComplete({ total, grades, onRestart }: {
             color: 'var(--color-success)',
           }}
         >
-          <Icon size={24}>
-            <polyline points="20 6 9 17 4 12" />
-          </Icon>
+          <Icon name="check" size={24} />
         </div>
         <h4 className="text-base font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
           复习完成！

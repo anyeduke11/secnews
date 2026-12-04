@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased] — scope 计数迁入闭环行（2026-12-04，DEV-0488，未发版）
+
+owner 截图标注：顶栏「今日收录 X 篇 · 第 N/M 页 · 收藏 ≤K」移至闭环进度「05 输出」右侧。
+
+### Changed
+- `FeedToolbar` 删 scope span（顶栏 = 搜索/时间窗/导入/筛选）；`FeedRadarOverview` 新增可选 `scope` prop，`.feed-scope` 渲染于 `.sn-daily-progress` 行尾右靠。
+- 删 @1500 隐藏档与 @640 整行规则（迁出顶栏后不再需要让位）。
+
+### Verification
+- tsc 0 · vitest **114f/798t/0f** · build 0 · e2e **19/19** · 5 档宽度探针：inProgress/afterChip05/scopeVisible 全 true、topbarScope=false、溢出 0。
+
 ## [Unreleased] — 顶栏工具组单行化（2026-12-04，DEV-0487，未发版）
 
 owner 圈选裁决：筛选+检索两行 sticky controlbar 收编入壳 topbar 单行，多尺度自适应。

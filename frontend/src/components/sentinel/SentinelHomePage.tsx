@@ -216,12 +216,6 @@ export function SentinelHomePage() {
           timeRange={timeRange}
           onTimeRangeChange={setTimeRange}
           onImported={() => { void refetch(); }}
-          scopeLabel={scopeLabel}
-          total={total}
-          page={page}
-          totalPages={totalPages}
-          favoriteCount={favoriteCount}
-          loadingPage={loadingPage}
         />
       }
     >
@@ -240,8 +234,14 @@ export function SentinelHomePage() {
 
       <div className="sn-home-intro">
         {/* ===== V9-B3 雷达带: 今日闭环 + 信号/雷达双卡 + 监管雷达 =====
-            (DEV-0486: 采集源异常悬浮条已删 — 侧栏管道心跳卡已有持续提示) */}
-        <FeedRadarOverview lead={lead} unread={newsUnread} onJump={scrollToFeed} />
+            (DEV-0486: 采集源异常悬浮条已删 — 侧栏管道心跳卡已有持续提示)
+            (DEV-0488: scope 计数自顶栏迁入闭环行「05 输出」右侧, owner 标注裁决) */}
+        <FeedRadarOverview
+          lead={lead}
+          unread={newsUnread}
+          onJump={scrollToFeed}
+          scope={{ label: scopeLabel, total, page, totalPages, favoriteCount, loadingPage }}
+        />
         <FeedRegRadar
           onFilterCompliance={() => {
             setIntelDomain('compliance_regulatory');

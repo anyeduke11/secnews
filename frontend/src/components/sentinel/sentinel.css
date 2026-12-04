@@ -212,11 +212,7 @@ html[data-theme="light"] .sentinel .readmore{border-color:rgba(86,112,25,.35)} /
 /* ===== 主题: 纸面版 (P2 修订注③: 链接/CTA 覆写, 与暖米黄协调) ===== */
 html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 
-/* ===== 响应式 (DEV-0487: 工具组单行自适应 — 1280 收起 scope 计数, 850 由壳层整组换行) ===== */
-@media (max-width:1500px){
-  /* DEV-0487: scope 计数与侧栏心跳卡「今日收录」重复, ≤1500 让位顶栏单行 (title 悬浮仍可达) */
-  .sentinel .feed-scope{display:none}
-}
+/* ===== 响应式 (DEV-0487: 工具组单行自适应 — ≤1150 由壳层整组换行; DEV-0488: scope 计数已迁闭环行, 顶栏不再有隐藏档) ===== */
 @media (max-width:1240px){
   .sentinel .layout{grid-template-columns:minmax(0,1fr) 300px}
 }
@@ -287,7 +283,8 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 .sentinel .search-box.search-box-feed{max-width:320px;width:auto;flex:1 1 220px;min-width:160px}
 .sentinel .search-box .search-icon-feed{display:flex;align-items:center}
 .sentinel .time-range{display:flex;align-items:center;gap:4px;flex:none} /* DEV-0487: 顶栏内不收缩 */
-.sentinel .feed-scope{margin-left:auto;white-space:nowrap} /* DEV-0487: 顶栏单行内不换行; ≤1280 整段隐藏 */
+/* DEV-0488: scope 计数迁入 .sn-daily-progress 行 (05 输出右侧) — 不参与 chip 收缩, 行尾右靠 */
+.sentinel .feed-scope{margin-left:auto;white-space:nowrap;flex:none;align-self:center}
 /* 游标分页行 (FeedQueue) */
 .sentinel .pagination-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:18px}
 /* B10: `.ftag-outline` 描边变体随之删除 (次级重点区改用 `.tag` + 行内 transparent 背景)。 */

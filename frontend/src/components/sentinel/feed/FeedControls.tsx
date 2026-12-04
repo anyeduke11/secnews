@@ -5,8 +5,10 @@
  * DEV-0484: 阅读模式四档 (全量/精选/深度/告警) 已清理 — 与「今日闭环进度」逻辑重复,
  * owner 裁决保留闭环思路; 告警转后端 AI 判断执行链。
  * DEV-0487: 原两条 sticky controlbar (筛选行 + 检索行) 合并为单一 .sn-toolbar,
- * 经壳 topbar 插槽渲染 — 一行内完成「定位(面包屑) → 检索(搜索/时间窗/导入) → 筛选 → 元信息」,
- * 窄屏自动换行 (见 shell.css @850 / sentinel.css 响应式段)。
+ * 经壳 topbar 插槽渲染 — 一行内完成「定位(面包屑) → 检索(搜索/时间窗/导入) → 筛选」,
+ * 窄屏自动换行 (见 shell.css @1150/@850 / sentinel.css 响应式段)。
+ * DEV-0488: scope 计数 (今日收录/页码/收藏) 移出顶栏, 改挂闭环进度行「05 输出」右侧
+ * (FeedRadarOverview), owner 标注裁决。
  */
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
@@ -24,19 +26,13 @@ export interface FeedToolbarProps {
   timeRange: string;
   onTimeRangeChange: (timeRange: string) => void;
   onImported: () => void;
-  scopeLabel: string;
-  total: number;
-  page: number;
-  totalPages: number;
-  favoriteCount: number;
-  loadingPage: boolean;
 }
 
 export function FeedToolbar(props: FeedToolbarProps) {
   const {
     onOpenFilters, filtersOpen, activeFilterCount, filterLabel,
     keywordInput, onKeywordInput, onClearKeyword, timeRange, onTimeRangeChange,
-    onImported, scopeLabel, total, page, totalPages, favoriteCount, loadingPage,
+    onImported,
   } = props;
   return (
     <div className="sn-toolbar" role="toolbar" aria-label="资讯检索与筛选">
@@ -89,11 +85,6 @@ export function FeedToolbar(props: FeedToolbarProps) {
           筛选{activeFilterCount > 0 && <span className="num">{activeFilterCount}</span>}
         </button>
       </div>
-
-      <span className="flash-count num feed-scope" title="时间窗语义以后端 TimeRange 为准；收藏数取自 /api/favorites（上限 1000 条）">
-        {scopeLabel} {total} 篇 · 第 {page}/{totalPages} 页 · 收藏 ≤{favoriteCount}
-        {loadingPage ? ' · 翻页中' : ''}
-      </span>
     </div>
   );
 }

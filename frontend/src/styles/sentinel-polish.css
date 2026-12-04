@@ -867,10 +867,7 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
     justify-content: flex-start;
   }
 
-  .sentinel.sn-shell .feed-scope {
-    width: 100%;
-    text-align: right;
-  }
+  /* DEV-0488: feed-scope @640 整行规则已废 — scope 计数迁入闭环进度行 (随行为横向滚动) */
 
   .sentinel.sn-shell .sn-filter-summary {
     display: none;

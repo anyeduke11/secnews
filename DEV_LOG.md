@@ -1,9 +1,21 @@
 
 
-> **本文件只保留最近 17 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0465_DEV-0464.md`](docs/devlog/archive-DEV-0465_DEV-0464.md)。
+> **本文件只保留最近 22 条 DEV 记录（上限 25 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0466_DEV-0466.md`](docs/devlog/archive-DEV-0466_DEV-0466.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0488] scope 计数迁入闭环行「05 输出」右侧
+
+- **时间**: 2026-12-04
+- **类型**: 前端信息架构微调批；无版本 bump
+- **触发**: owner 截图标注裁决 — 顶栏「今日收录 X 篇 · 第 1/2 页 · 收藏 ≤9」（位置 1）移入闭环进度行「05 输出」chip 右侧（位置 2）。
+- **内容**:
+  1. `FeedToolbar` 删 scope span 与 6 个相关 props（scopeLabel/total/page/totalPages/favoriteCount/loadingPage）→ 顶栏只剩 搜索/时间窗/导入/筛选。
+  2. `FeedRadarOverview` 新增可选 `scope` prop，`.sn-daily-progress` 行内 5 chip 后渲染 `.feed-scope`（margin-left:auto 右靠、flex:none 不随 chip 收缩、随行为横向滚动）。
+  3. CSS: sentinel.css 删 @1500 隐藏档（迁出顶栏后不再与心跳卡抢位）+ `.feed-scope` 基规则改闭环行口径；polish.css 删 @640 `width:100%` 整行规则。
+- **验证**: tsc 0；vitest **114f/798t/0f**；build 0；e2e **19/19**；多尺度探针（1440/1100/850/640/390）：inProgress=true / afterChip05=true / scopeVisible=true / topbarScope=false / 溢出 0 / errs=0（截图 `/tmp/dev0488-w*.png`）。
+- **挂账**: 侧栏心跳卡「今日收录」与本 scope 数字仍并存（口径不同：心跳=24h 全量, scope=当前筛选窗），如需去重再裁决。
+- **关联文件**: `frontend/src/components/sentinel/{SentinelHomePage.tsx,sentinel.css}` · `feed/{FeedControls.tsx,FeedRadar.tsx}` · `styles/sentinel-polish.css`
 ## [DEV-0487] 顶栏工具组单行化：筛选+检索收编入壳 topbar
 
 - **时间**: 2026-12-04
@@ -18,7 +30,6 @@
 - **验证**: tsc 0；vitest **114f/798t/0f**（MaintPage 单跑 11/11 通过，全量跑偶发 flaky 属并行竞争非本批引入）；build 0；e2e **19/19**；多尺度探针（6 档宽度 × 3 主题）：≥1150 单行 60px / ≤1150 自动两行 / 全档 docOverflowX=0 / 单壳 / errs=0（截图 `/tmp/dev0487-w{1440,1280,1100,850,640,390}.png` + `dev0487-theme-{light,paper,dark}.png`）。
 - **挂账**: 无。
 - **关联文件**: `frontend/src/shell/{AppShell.tsx,MenuNav.tsx,shell.css}` · `components/sentinel/{SentinelHomePage.tsx,SentinelHomePage.test.tsx,sentinel.css}` · `feed/FeedControls.tsx` · `styles/sentinel-polish.css` · `routes/__tests__/nav4_shell.test.tsx`
-
 ## [DEV-0486] 采集源异常悬浮告警条删除：管道提示唯一入口 = 侧栏心跳卡
 
 - **时间**: 2026-12-04
@@ -31,7 +42,6 @@
 - **验证**: tsc 0；vitest **114f/798t/0f**（-2 = FeedSourceAlert describe 块两用例）；build 0；e2e **19/19**；三主题探针：sourceAlert=0 / systemCard=true 含「采集管道」/ 闭环 5 chips / 溢出 0 / 单壳 / errs=0（截图 `/tmp/dev0486-home-{light,paper,dark}.png`）。
 - **挂账**: 源失联/延迟目前无页内主动提醒（心跳卡为被动查看式）；若 owner 后续要「异常时心跳卡变色/计数高亮」属新设计。
 - **关联文件**: `frontend/src/components/sentinel/{SentinelHomePage.tsx,sentinel.css}` · `feed/{FeedRadar.tsx,FeedRadar.test.tsx}` · `styles/sentinel-polish.css`
-
 ## [DEV-0485] 命令栏 CommandBar 删除：页内搜索框为唯一搜索入口
 
 - **时间**: 2026-12-04
@@ -45,7 +55,6 @@
 - **验证**: tsc 0；vitest **114f/800t/0f**（-5 = CommandBar.test 用例）；build 0；e2e **19/19**；三主题探针：cmdbar=0 / topbarH=60px / 面包屑可见 / feedSearch=1 / 溢出 0 / 单壳 / errs=0（截图 `/tmp/dev0485-home-{light,paper,dark}.png`）。
 - **挂账**: 后端 `/api/commands`（execute/history 端点 + command_service）零前端消费者，是否退役待 owner 裁决。
 - **关联文件**: `frontend/src/shell/{MenuNav.tsx,shell.css}` · `styles/sentinel-polish.css` · `types/index.ts`(注释) · `frontend/src/AGENTS.md` · 删除 `CommandBar.{tsx,test.tsx}` `api/commands.ts`
-
 ## [DEV-0484] 历史资讯类型清理：阅读模式四档退役，保留今日闭环进度
 
 - **时间**: 2026-12-04
@@ -60,7 +69,6 @@
 - **验证（独立复跑）**: tsc exit 0；vitest **115 files / 805 passed / 0 failed**（816→805 = 删 NewsAlertList.test 4 用例 + SentinelHomePage 模式用例 7 个，骨架用例改为负向断言「全量按钮不存在 + 筛选入口存在」）；vite build exit 0；Playwright e2e **19/19**（data-layer.spec「频道条与检索条」用例改锁筛选入口）；三主题首页探针：modeBtns=0 / dataMode=null / progress=5 chips / docOverflowX=0 / shells=1 / errs=0（截图 `/tmp/dev0484-home-{light,paper,dark}.png`）。
 - **挂账**: ① 后端 `/api/hotspots/picked` 与 `/api/alerts/v2` 列表/处置端点零前端消费者（后端不动，是否退役待 owner 裁决）；② 闭环 chip 目前只读，若需「点击行动步 → 告警处置界面」需新设计（owner 已裁决告警走 AI 链，暂不做）。（原挂账「feedModel.test 残留 fixture」写作时未核实，复跑 grep 证伪已删 — fail loud 留痕。）
 - **关联文件**: `frontend/src/components/sentinel/{SentinelHomePage.tsx,SentinelHomePage.test.tsx,sentinel.css}` · `feed/{feedModel.ts,FeedControls.tsx,FeedStream.tsx}` · `frontend/src/shell/{AppShell.tsx,shell.css}` · `frontend/src/api/secnews.ts` · `frontend/e2e/data-layer.spec.ts` · 删除 `NewsAlertList.{tsx,test.tsx}`
-
 ## [DEV-0483] /work 问候称呼一次性提交（localStorage 持久化）
 
 - **时间**: 2026-12-04
@@ -70,7 +78,6 @@
 - **验证**: tsc 0；vitest 816 passed（WorkbenchPage.test 新增「仅提交一次 + remount 不再出表单」用例 + 原骨架用例改锁「新朋友」）；Playwright 实测三段流程：首开出表单 → 提交即更新 h1 并写 localStorage → 刷新后称呼保留且无表单，errs=0（截图 `/tmp/dev0483-{first,after}.png`）。
 - **挂账**: ① 行动卡 mock `owner: '林舟'` 4 处未接称呼（demo 数据，已向 owner 提示未获裁决）；② 称呼无修改入口（如需「设置→修改称呼」需 owner 再裁决，与「只提交 1 次」字面冲突）。
 - **关联文件**: `frontend/src/components/sentinel/{PersonalAgentWorkbench.tsx,personal-agent.css,WorkbenchPage.test.tsx}`
-
 ## [DEV-0482] 遗留页宽契约收敛（--read-w 令牌 + ReportPage .ed-tabs 收纳）
 
 - **时间**: 2026-12-04
@@ -534,34 +541,3 @@
   2. 本次 sweep 在真库归档 210 条低分 draft（`queue_overflow`，非删除；源 `hotspots` 可复查），draft 队列上限 50 为设计值。
   3. **后端启动事实**：2026-12-02 23:31 已用新代码启动后端（`/api/health` = ok，56 jobs，含 `run_auto_execute_tick` / `intel_backlog_sweep` / `knowledge_intake` / `advice_auto_tick`）；本次 sweep 为直接调用函数，非 job 触发。V2 线上 `auto_run_7d` 仍为 0（无真实 approved run，且缺 `AGENT_ENGINE_TOKEN`）。
 - **收口判定**: V1/V3 退出条件真库复核通过；V2 仅剩线上累积（owner 前置）；V4/V5 已收口。
-## [DEV-0466] v0.9.0 V5: Mac DMG 分发 — Electron 壳 + 内嵌后端（PyInstaller onedir / 首启引导 / hdiutil）
-
-- **时间**: 2026-12-02
-- **类型**: 新增桌面分发层（`desktop/` + 2 个构建脚本）+ 构建依赖登记；**无 backend 业务代码改动、无版本 bump**（`backend/version.py` 仍 0.8.12）
-- **关联模块**: desktop:electron（main / preload / setup）· desktop:launcher（PyInstaller 入口）· scripts:build_v5_backend / build_v5_dmg · backend:requirements-dev · docs:权威PRD / CHANGELOG
-- **关联文件**: `desktop/main.js`（新增）/ `desktop/preload.js` / `desktop/setup.html` / `desktop/setup.js` / `desktop/launcher.py` / `desktop/package.json` / `desktop/package-lock.json` / `desktop/.gitignore` / `scripts/build_v5_backend.sh` / `scripts/build_v5_dmg.sh` / `backend/requirements-dev.txt` / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §4 V5 / `docs/CHANGELOG.md`
-- **触发**: v0.9.0 goal V5（owner 2026-12-02「启动 Mac DMG 交付形态（Electron 壳 + 内嵌后端）」）+ PRD R14「V5 开工前做打包可行性核验，不可行即回报」。
-- **实现要点**:
-
-| # | 内容 | 关键决策 / 偏差（Rule 7 显式记录） |
-|---|------|-----------------------------------|
-| 壳 | Electron 45.6.0 主进程：首启 `setup.html`（token/proxy，可跳过）→ spawn 内嵌后端 → 健康检查 → 开主窗；菜单含首启配置/数据目录/后端日志；单实例锁；退出 SIGTERM→5s SIGKILL | 数据根 = `app.getPath('userData')`（`~/Library/Application Support/Hotspot`），可用 `HOTSPOT_DESKTOP_DATA_DIR` / `HOTSPOT_DESKTOP_CONFIG` 覆盖（冒烟与运维） |
-| 同源 | Electron 内置 http server（127.0.0.1:8790）提供 `frontend/dist`，SPA 深链回退 index；`/api` `/mcp` 反代到后端 127.0.0.1:8791（pipe，含 SSE） | **偏差①**：不改后端加 StaticFiles/CORS（外科手术式），同源反代让前端相对路径零改动 |
-| 后端 | `desktop/launcher.py`（uvicorn 单 worker）+ `scripts/build_v5_backend.sh`：PyInstaller 6.22 onedir，`--collect-submodules backend/uvicorn/apscheduler` + **显式 `--add-data`**（migrations / backend/config / 仓库 config / compliance / retention），产物 **285MB** | **偏差②**：onedir 结构为 `backend-dist/hotspot-backend/hotspot-backend`；主进程先探测开发产物、再回落 `resources/backend/...`（`electron .` 在部分启动方式下 `app.isPackaged=true`，不能只靠它分支）；**F5 回改**：`--collect-data backend` 曾把 `hotspot.db`(129M)+`hotspot-warm.db`(113M)+`logs/`(152M) 打进包 → 改显式清单 + 出包泄漏闸（`*.db`/`*.log` 即失败） |
-| 数据 | 首次启动：userData 下空 SQLite 自动跑 migration 001-149（实测 2.45MB）；wiki 目录自动建 `items/concepts/digest/sources/schema` | 离线（proxy=off、无 token）首启不崩：采集源失败仅日志；引擎 fail-closed 由 V4 运行态卡红字呈现 |
-| DMG | `scripts/build_v5_dmg.sh`：前端 build → 后端冻结 → `electron-builder --mac --dir` → `hdiutil create -format UDZO`，产物 **255MB** | **偏差③**：electron-builder 的 `dmg` target 会拉取外网 dmgbuild-bundle，本机无输出挂起 → 改 `--dir` + macOS 原生 hdiutil（等价产物）；**偏差④**：npm 12 默认拦截 install scripts（Electron 二进制未下载）→ `npm install-scripts approve electron` + `node node_modules/electron/install.js`（`ELECTRON_MIRROR` 国内镜像）；`package.json` 写入 `allowScripts` 固定该批准；**偏差⑤**：`ELECTRON_MIRROR` 在构建脚本默认国内镜像（GitHub releases 在本机 600s 超时），可用 env 覆盖 |
-
-- **验证（门禁，附复跑命令）**:
-  1. **冻结后端**: `bash scripts/build_v5_backend.sh` → **285MB**；`_internal/` 含 migrations / backend/config / `config/llm.yaml` / `data/compliance` / `scripts/retention.json`；出包闸确认无 `*.db` / `*.log`。
-  2. **打包 .app 冷启动**（空数据目录 `/tmp/v5pkg2`，产物 `desktop/release/mac-arm64/Hotspot.app`）：`/api/health` → `status=ok`（db ok，空库自动迁移）；`http://127.0.0.1:8790/` → 200；`/work` → index.html（SPA 回退）；`/api/agent-engine/status` → `running=false, token_configured=false`；离线采集失败仅写入 `backend.log`，进程不崩。
-  3. **DMG**: `desktop/release/Hotspot-0.9.0.dmg` **255MB**；`hdiutil attach -readonly` 挂载成功，含 `Hotspot.app/Contents/Resources/{web,backend}`。
-  4. **业务回归**: 本批未改 backend 业务代码；沿用 V4 全量 `pytest 4,956 passed / 5 skipped`、`vitest 768 passed`、`generate_meta --check` OK。
-- **Rule 12 fail loud（未验证/未达成，逐项披露）**:
-  1. **未签名/未公证**：干净 macOS 双击安装可能被 Gatekeeper 拦截；「干净机双击」出口条件需 owner 在目标机验收，本批只证产物存在与本地冷启动。
-  2. **联网全链未验证**：本机离线，「采集→知识 intake→run」需 owner 配置 token/proxy 后在目标机执行。
-  3. **token 明文落盘**：`desktop-config.json`（0600）；后续可接 `safeStorage`。
-  4. **体积**：DMG 255MB / .app 579MB（后端 285MB 未裁剪）。
-  5. **无自动化测试**：Electron 主进程以真实冷启动冒烟取证（静态/健康/反代/深链），未建 Electron 测试框架。
-  6. **crawl4ai/playwright 浏览器未打包**：依赖 Chromium 的源报 `FileNotFoundError` 后降级（不崩）；全源采集需构建机装 playwright 浏览器后重打包。
-- **F5 复核（`reviews/B-V5.md`）**: A/B/C 成立、D 无法判定（pytest 全量未由 reviewer 重跑）、E 不成立（工作树无关未跟踪产物，不随本批提交）；**不成立 1 = 冻结包夹带开发库/日志**（`--collect-data` 把 129M+113M DB 与 152M logs 打进 `_internal`）→ 已改显式 `--add-data` + 出包泄漏闸，冻结包 729MB→285MB、DMG 344MB→255MB，冷启动复测通过。
-- **收口判定**: V5 代码态与本地构建/冷启动已达成；F5 唯一实质问题（数据夹带）已回改并复测；签名与干净机验收归 owner。

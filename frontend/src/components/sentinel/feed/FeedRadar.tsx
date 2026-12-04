@@ -59,13 +59,22 @@ export interface FeedRadarOverviewProps {
   unread: number;
   /** 跳转资讯流 (复用页面 scrollToStream) */
   onJump: () => void;
+  /** DEV-0488: scope 计数 (原顶栏 feed-scope) — 挂「05 输出」右侧, owner 标注裁决 */
+  scope?: {
+    label: string;
+    total: number;
+    page: number;
+    totalPages: number;
+    favoriteCount: number;
+    loadingPage: boolean;
+  };
 }
 
 /**
  * 今日闭环 + 概览双卡 — demo #dailyProgress / .overview:
  * 左 (暗面) 核心信号卡, 右 (lime) 今日新增/待判断 + 分类 bars。
  */
-export function FeedRadarOverview({ lead, unread, onJump }: FeedRadarOverviewProps) {
+export function FeedRadarOverview({ lead, unread, onJump, scope }: FeedRadarOverviewProps) {
   const navigate = useNavigate();
   const { pipe } = usePipe();
   const stats = useQuery('feed:secnews-stats', () => getSecNewsStats<RadarStats>());
@@ -107,6 +116,12 @@ export function FeedRadarOverview({ lead, unread, onJump }: FeedRadarOverviewPro
             </div>
           );
         })}
+        {scope && (
+          <span className="flash-count num feed-scope" title="时间窗语义以后端 TimeRange 为准；收藏数取自 /api/favorites（上限 1000 条）">
+            {scope.label} {scope.total} 篇 · 第 {scope.page}/{scope.totalPages} 页 · 收藏 ≤{scope.favoriteCount}
+            {scope.loadingPage ? ' · 翻页中' : ''}
+          </span>
+        )}
       </div>
 
       <div className="sn-overview">

@@ -1,12 +1,18 @@
 # DEV_LOG 全量索引
 
-> 共 348 条（主文件 17 条 + 归档 331 条）；最后更新 2026-12-04 11:21。
+> 共 354 条（主文件 22 条 + 归档 332 条）；最后更新 2026-12-04 15:30。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 17 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 355 个 = 解析条目 348 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 22 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 361 个 = 解析条目 354 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0488] | 2026-12-04 - | scope 计数迁入闭环行「05 输出」右侧 | `frontend/src/components/sentinel/{SentinelHomePage.tsx,sent | - |
+| [DEV-0487] | 2026-12-04 - | 顶栏工具组单行化：筛选+检索收编入壳 topbar | `frontend/src/shell/{AppShell.tsx,MenuNav.tsx,shell.css}` ·  | - |
+| [DEV-0486] | 2026-12-04 - | 采集源异常悬浮告警条删除：管道提示唯一入口 = 侧栏心跳卡 | `frontend/src/components/sentinel/{SentinelHomePage.tsx,sent | - |
+| [DEV-0485] | 2026-12-04 - | 命令栏 CommandBar 删除：页内搜索框为唯一搜索入口 | `frontend/src/shell/{MenuNav.tsx,shell.css}` · `styles/senti | - |
+| [DEV-0484] | 2026-12-04 - | 历史资讯类型清理：阅读模式四档退役，保留今日闭环进度 | `frontend/src/components/sentinel/{SentinelHomePage.tsx,Sent | - |
+| [DEV-0483] | 2026-12-04 - | /work 问候称呼一次性提交（localStorage 持久化） | `frontend/src/components/sentinel/{PersonalAgentWorkbench.ts | - |
 | [DEV-0482] | 2026-12-04 - | 遗留页宽契约收敛（--read-w 令牌 + ReportPage .ed-tabs 收纳） | `frontend/src/tokens/tokens.css` · `components/report/Report | - |
 | [DEV-0481] | 2026-12-04 - | design-taste-frontend 风格契约收敛批（外部遗留纳入 + 宽度/圆角/内边距令牌 | `frontend/src/components/sentinel/{sentinel-action.css,senti | - |
 | [DEV-0480] | 2026-12-03 - | 保留外部会话遗留并单独提交（/work Personal Agent 工作站 + 全局视觉打磨 +  | `frontend/src/main.tsx` · `frontend/src/tokens/tokens.css` · | - |

@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] — topbar meta 换行档右靠（2026-12-04，DEV-0489，未发版）
+
+owner 圈选：≤1150 下主题/时钟钉第一行右端（原紧贴面包屑）。单行档不加 auto margin 防工具组塌缩。
+
+### Verification
+- 四门全绿 · 6 档宽度探针：metaGapToRight=顶栏 padding 精确值 / 工具组不塌缩 / 溢出 0。
+
 ## [Unreleased] — Lucide 图标系统（2026-12-04，DEV-0490，未发版）
 
 外部并行会话产出、owner 裁决保留收口：全站行内 SVG → pinned Lucide name 化渲染。

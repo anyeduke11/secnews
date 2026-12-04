@@ -303,6 +303,9 @@
   /* DEV-0487: 工具组放不下单行 → topbar 自动两行 (min-height 保住吸顶观感), 工具组整行换到第二行 */
   .sentinel .sn-topbar{height:auto;min-height:var(--sn-topbar-h);flex-wrap:wrap;padding-top:10px;padding-bottom:10px;row-gap:8px}
   .sentinel .sn-toolbar{flex-basis:100%;order:3}
+  /* DEV-0489: 换行档下工具组下沉后, meta (主题+时钟) 仍钉第一行右端 (owner 圈选裁决;
+     单行档不加 auto margin — 会与 .sn-toolbar flex:1 抢自由空间导致工具组塌缩) */
+  .sentinel .sn-meta{margin-left:auto}
 }
 @media(max-width:900px){
   /* 侧栏转 off-canvas 抽屉: 网格退化为单列, 汉堡键接管一级导航可达性 (宽度恒 232px) */

@@ -96,7 +96,7 @@ export function TagsPage({ onBack }: { onBack?: () => void }) {
   }, [suggest]);
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-4 max-w-[var(--read-w)]">
       <ToolPageHeader variant="compact" prefix="TAG" title="标签管理" onBack={goBack} />
 
       {msg && (

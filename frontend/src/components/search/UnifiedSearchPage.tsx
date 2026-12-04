@@ -123,7 +123,7 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
   };
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-4 max-w-[var(--read-w)]">
       <ToolPageHeader variant="compact" prefix="FIND" title="统一搜索" onBack={goBack} />
 
       {/* 搜索框 + 来源过滤 */}

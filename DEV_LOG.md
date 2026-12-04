@@ -1,9 +1,90 @@
 
 
-> **本文件只保留最近 15 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0463_DEV-0463.md`](docs/devlog/archive-DEV-0463_DEV-0463.md)。
+> **本文件只保留最近 17 条 DEV 记录（上限 25 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0465_DEV-0464.md`](docs/devlog/archive-DEV-0465_DEV-0464.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0487] 顶栏工具组单行化：筛选+检索收编入壳 topbar
+
+- **时间**: 2026-12-04
+- **类型**: 前端壳层信息架构收敛批；无版本 bump
+- **触发**: owner 浏览器圈选 header.sn-topbar + 两条 .controlbar，裁决「排列在同一行，进行结构性调整，要求逻辑清晰，适合多种尺度页面自动适应」。
+- **内容**:
+  1. **壳层插槽**: `AppShell.tsx` 新增 `toolbar?: ReactNode` prop → `MenuNav.tsx` 渲染于面包屑与 meta 之间。
+  2. **FeedControls 合并**: `FeedModeBar` + `FeedSearchBar` 合并为单一 `FeedToolbar`（.sn-toolbar 容器），SentinelHomePage 经 `toolbar={}` 注入；原两条 sticky `.controlbar` 物理删除。
+  3. **自适应断点**: `shell.css` @1150 起 topbar 自动两行（min-height 保住吸顶观感，工具组整行 order:3 换到第二行）；`sentinel.css` @1500 隐藏 scope 计数（与侧栏心跳卡「今日收录」重复）；@640 搜索框整行占位；工具组内 flex-wrap + 子项 nowrap 保证极窄屏不切文字。
+  4. **CSS 清理**: sentinel.css 删 `.controlbar` 基础块 + 主题覆写 + @1080/@820 窄屏控制条档 + `.controlbar.controlbar-search` 双类容器；shell.css 删 paper 的 `.controlbar` 覆写；polish.css 删 controlbar gutter 覆写 + @640 的 controlbar-search row-gap。
+  5. **测试契约**: SentinelHomePage.test「两条 controlbar sticky 偏移」→「工具组单行化」；nav4_shell.test paper 块改负向守卫 `.controlbar` 不得复活。
+- **验证**: tsc 0；vitest **114f/798t/0f**（MaintPage 单跑 11/11 通过，全量跑偶发 flaky 属并行竞争非本批引入）；build 0；e2e **19/19**；多尺度探针（6 档宽度 × 3 主题）：≥1150 单行 60px / ≤1150 自动两行 / 全档 docOverflowX=0 / 单壳 / errs=0（截图 `/tmp/dev0487-w{1440,1280,1100,850,640,390}.png` + `dev0487-theme-{light,paper,dark}.png`）。
+- **挂账**: 无。
+- **关联文件**: `frontend/src/shell/{AppShell.tsx,MenuNav.tsx,shell.css}` · `components/sentinel/{SentinelHomePage.tsx,SentinelHomePage.test.tsx,sentinel.css}` · `feed/FeedControls.tsx` · `styles/sentinel-polish.css` · `routes/__tests__/nav4_shell.test.tsx`
+
+## [DEV-0486] 采集源异常悬浮告警条删除：管道提示唯一入口 = 侧栏心跳卡
+
+- **时间**: 2026-12-04
+- **类型**: 前端信息架构收敛批；无版本 bump
+- **触发**: owner 浏览器圈选 `.sn-source-alert`（「采集源异常: N 个源超 2 小时未更新 + 重试」悬浮条），裁决「该告警不再提醒，采集管道已有提示，不需要单独悬浮持续提醒」。
+- **内容**:
+  1. **组件删除**: `FeedRadar.tsx` 删 `FeedSourceAlert`（含「重试」= pipe.reload 只读重拉入口）；`SentinelHomePage.tsx` 摘 import 与挂载。
+  2. **CSS 清理**: sentinel.css 删 `.sn-source-alert` 块 + @600 窄屏换行档；polish.css 删 margin 覆写 + :is() 圆角列表项。`.sn-ghostbtn` 为全站通用按钮类（WorkBriefTab/knowledge home 等 15+ 消费者）**保留**。
+  3. **提示去向**: 管道状态持续提示 = 侧栏「系统 / SYSTEM」心跳卡（.sn-system-card，管道状态/源在线/重试计数）；深度处置入口 = 设置→运维 源健康页。`usePipe().reload` 接口未动（pipe.tsx 其他消费者不受影响）。
+- **验证**: tsc 0；vitest **114f/798t/0f**（-2 = FeedSourceAlert describe 块两用例）；build 0；e2e **19/19**；三主题探针：sourceAlert=0 / systemCard=true 含「采集管道」/ 闭环 5 chips / 溢出 0 / 单壳 / errs=0（截图 `/tmp/dev0486-home-{light,paper,dark}.png`）。
+- **挂账**: 源失联/延迟目前无页内主动提醒（心跳卡为被动查看式）；若 owner 后续要「异常时心跳卡变色/计数高亮」属新设计。
+- **关联文件**: `frontend/src/components/sentinel/{SentinelHomePage.tsx,sentinel.css}` · `feed/{FeedRadar.tsx,FeedRadar.test.tsx}` · `styles/sentinel-polish.css`
+
+## [DEV-0485] 命令栏 CommandBar 删除：页内搜索框为唯一搜索入口
+
+- **时间**: 2026-12-04
+- **类型**: 前端壳层信息架构收敛批；无版本 bump
+- **触发**: owner 浏览器圈选 `.cmdbar`（顶栏命令栏）与 feed 搜索框，裁决「保留第二个搜索框，删除第一个搜索框，并清理相关功能」。
+- **内容**:
+  1. **组件删除**: `CommandBar.tsx` + `CommandBar.test.tsx` + `api/commands.ts`（runCommand/getCommandHistory 全仓唯一消费者即 CommandBar）进回收站；`MenuNav.tsx` 摘 import 与挂载（topbar 剩 面包屑+主题+时钟）。
+  2. **CSS 清理**: shell.css 删 cmdbar/cmd-result 块 + @1150/@850 两条 media 规则 + print 选择器 + 文件头归属注释；polish.css 删 `.cmdbar` 阴影/focus 块 + :is() 列表项。
+  3. **关联功能随删**: `/` 聚焦快捷键、自然语言命令执行（查信号/建案/出报告 UI 入口）。**保留**：`proposals:changed` 事件链（生产者=CopilotCards，消费者=ApprovalInbox，与 CommandBar 无关）；`approvalModel.ts` 的 `command: '命令栏'` source 标签（历史提案数据展示）；后端 `/api/commands` 端点不动（同 DEV-0484 口径）。
+  4. **文档同步**: `frontend/src/AGENTS.md` 硬规则 0 topbar 结构描述更新（防 spec 漂移）。
+- **验证**: tsc 0；vitest **114f/800t/0f**（-5 = CommandBar.test 用例）；build 0；e2e **19/19**；三主题探针：cmdbar=0 / topbarH=60px / 面包屑可见 / feedSearch=1 / 溢出 0 / 单壳 / errs=0（截图 `/tmp/dev0485-home-{light,paper,dark}.png`）。
+- **挂账**: 后端 `/api/commands`（execute/history 端点 + command_service）零前端消费者，是否退役待 owner 裁决。
+- **关联文件**: `frontend/src/shell/{MenuNav.tsx,shell.css}` · `styles/sentinel-polish.css` · `types/index.ts`(注释) · `frontend/src/AGENTS.md` · 删除 `CommandBar.{tsx,test.tsx}` `api/commands.ts`
+
+## [DEV-0484] 历史资讯类型清理：阅读模式四档退役，保留今日闭环进度
+
+- **时间**: 2026-12-04
+- **类型**: 前端信息架构收敛批；无版本 bump
+- **触发**: owner 浏览器圈选 `.modes`（全量/精选/深度/告警）与 `.sn-daily-progress`（发现/解读/沉淀/行动/输出）两块，裁决「两个逻辑存在重复，保留第二个思路，历史的资讯类型进行清理」；AskUserQuestion 确认深度 = **整块清理**（UI + mode 状态 + 三个专属视图与取数），告警浏览入口「**转成 AI 判断的执行动作**」。
+- **内容**:
+  1. **四档退役**: `feedModel.ts` 删 `ReadMode`；`FeedControls.tsx` FeedModeBar 删 `.modes` 组（controlbar 只剩筛选入口，`.feed-mode-actions` 自带 margin-left:auto 布局不塌）；`AppShell.tsx` 删 `mode` prop 与 `data-mode` 属性。
+  2. **视图删除**: `FeedStream.tsx` 删 `FeedPicked`（精选, /api/hotspots/picked）/ `FeedDeep`（深度, 前端长文过滤）/ FeedQueue alert 分支；`SentinelHomePage.tsx` 删 mode state / pickedQuery / deepItems / `mode !== 'scan'` 条件（雷达带与一句话摘要常驻）；资讯流恒为全量语义。
+  3. **告警 → AI 判断执行链**: 前端删 `NewsAlertList.tsx` + 测试（进回收站）；后端链**本就自动**（`scheduler/jobs/collect.py` 每轮采集 → `news_alert_service.run_news_alert_review` 词表筛 + pi 复核 → alert_events）；未读数经 `getNewsAlertUnread` 保留，展示于闭环「行动」chip 与雷达卡「N 条待判断」；SSE NEWS_ALERT 刷新链路不变。
+  4. **API 消费面清理**: `api/secnews.ts` 删 getNewsAlerts/markAlertRead/markAllAlertsRead/resolveAlert/ALERT_RULE_LABELS/NewsAlertEvent/getPickedItems/PickedItem（全仓唯一消费者即被删组件，fail-loud 核查后移除）；后端端点不动，仅前端不再消费。
+  5. **CSS 清理**: sentinel.css 删 `.modes`/`.mode-btn`/`.alert-unread-badge`/`.abtn`/na-* 告警列表块/`.pick-score`/data-mode 四态差异；shell.css 删 data-mode/data-rm 规则 + heat-detail/heat-metric 孤儿（无 JSX 消费者）+ paper 主题对应覆写 3 条。
+- **验证（独立复跑）**: tsc exit 0；vitest **115 files / 805 passed / 0 failed**（816→805 = 删 NewsAlertList.test 4 用例 + SentinelHomePage 模式用例 7 个，骨架用例改为负向断言「全量按钮不存在 + 筛选入口存在」）；vite build exit 0；Playwright e2e **19/19**（data-layer.spec「频道条与检索条」用例改锁筛选入口）；三主题首页探针：modeBtns=0 / dataMode=null / progress=5 chips / docOverflowX=0 / shells=1 / errs=0（截图 `/tmp/dev0484-home-{light,paper,dark}.png`）。
+- **挂账**: ① 后端 `/api/hotspots/picked` 与 `/api/alerts/v2` 列表/处置端点零前端消费者（后端不动，是否退役待 owner 裁决）；② 闭环 chip 目前只读，若需「点击行动步 → 告警处置界面」需新设计（owner 已裁决告警走 AI 链，暂不做）。（原挂账「feedModel.test 残留 fixture」写作时未核实，复跑 grep 证伪已删 — fail loud 留痕。）
+- **关联文件**: `frontend/src/components/sentinel/{SentinelHomePage.tsx,SentinelHomePage.test.tsx,sentinel.css}` · `feed/{feedModel.ts,FeedControls.tsx,FeedStream.tsx}` · `frontend/src/shell/{AppShell.tsx,shell.css}` · `frontend/src/api/secnews.ts` · `frontend/e2e/data-layer.spec.ts` · 删除 `NewsAlertList.{tsx,test.tsx}`
+
+## [DEV-0483] /work 问候称呼一次性提交（localStorage 持久化）
+
+- **时间**: 2026-12-04
+- **类型**: 前端功能小批；无版本 bump
+- **触发**: owner 指令「改成『早上好，"称呼"』，称呼需要第一次打开的时候提交，注意只提交 1 次」。
+- **内容**: `PersonalAgentWorkbench.tsx` 问候语从硬编码「早上好，林舟」改为 `早上好，{称呼}`；首次打开（localStorage 键 `hotspot-work-name` 缺失）在页头显示「初次见面 · 怎么称呼你？」表单，**提交一次即持久化、表单永不再现**（无修改入口，按「只提交 1 次」字面执行）；未设置时显示「早上好，新朋友」。样式复用 `.pa-button.primary` + `--sn-*` 转发层令牌（personal-agent.css 新增 `.pa-name-form` 块）。
+- **验证**: tsc 0；vitest 816 passed（WorkbenchPage.test 新增「仅提交一次 + remount 不再出表单」用例 + 原骨架用例改锁「新朋友」）；Playwright 实测三段流程：首开出表单 → 提交即更新 h1 并写 localStorage → 刷新后称呼保留且无表单，errs=0（截图 `/tmp/dev0483-{first,after}.png`）。
+- **挂账**: ① 行动卡 mock `owner: '林舟'` 4 处未接称呼（demo 数据，已向 owner 提示未获裁决）；② 称呼无修改入口（如需「设置→修改称呼」需 owner 再裁决，与「只提交 1 次」字面冲突）。
+- **关联文件**: `frontend/src/components/sentinel/{PersonalAgentWorkbench.tsx,personal-agent.css,WorkbenchPage.test.tsx}`
+
+## [DEV-0482] 遗留页宽契约收敛（--read-w 令牌 + ReportPage .ed-tabs 收纳）
+
+- **时间**: 2026-12-04
+- **类型**: 前端样式契约批（DEV-0481 挂账⑤/d3 的低风险子集）；无版本 bump
+- **触发**: owner 指令「Use Skill: design-taste-frontend 选择合适的风格继续优化整个前端布局和UI」。范围裁决经 AskUserQuestion：owner 选「**新增 --read-w 令牌，视觉不变**」（否决统一壳宽方案）。
+- **内容（7 文件 +35/−15）**:
+  1. **阅读栏宽度显式化**: `tokens.css` 新增 `--read-w: 896px`（与 `--shell-w: 1240px` 并列，= Tailwind `max-w-4xl` 等值 56rem）；`UnifiedSearchPage.tsx:126` / `TagsPage.tsx:99` / `ExtractPage.tsx:88` / `SecNewsAnalyze.tsx:73` 四处裸 `max-w-4xl` → `max-w-[var(--read-w)]`，页级文本流页面列宽自此单一来源（A/B 两档契约：数据网格铺满 `--shell-w` / 阅读流窄栏 `--read-w`）。
+  2. **/report 样式族自持 + Tab 收纳编辑语汇**: `ReportPage.tsx` 显式 `import '../shared/editorial/pages.css'`（此前 `.ed-typo` 靠其他路由 chunk 全局副作用偶然生效）；日报/周报/月报 Tab 从 6 行内联 style（13px sans + ink chip）改为 `.ed-tabs`/`.ed-tab` 类（与 QualityDashboardPage 同源，含 role=tablist/tab + aria-selected）。
+  3. **壳守卫 +2**（`nav4_shell.test.tsx`）: 锁 `--read-w: 896px` 存在、四文件消费 `max-w-[var(--read-w)]` 且裸 `max-w-4xl` 不得复活；锁 ReportPage 样式族 import 与 `ed-tab` 类串。
+- **⚠️ 过程 fail loud（Rule 12）— rounded-lg 误改已回滚**: 按 Explore 审计报告「`rounded-lg`(8px) 应映射 `--radius-sm`」曾对 report 目录跑 `perl -pi -e` 批量替换（27 处命中，6 文件）。随后核查 `frontend/tailwind.config.js:101-111` 发现 **DEV-0475 批早已把 `borderRadius.{DEFAULT,sm,md,lg,xl,full}` 全部映射到 `var(--radius-*)` 阶梯**（`rounded-lg` 即 `var(--radius-lg)`=16px），替换反而把 16px 档位错改成 8px——属未申报视觉变化。`git checkout --` 还原 6 文件（DailyReport / MonthlyReportBlocks / MonthlyReportHighlights / WeeklyReportBlocks / WeeklyReportHighlights / sharedBlocks）。教训：**对既有 config 映射先验证再动**；DEV-0481 挂账①的「~130 处非档位圆角」指**手写 CSS 字面量**，不含 Tailwind 工具类（工具类已令牌驱动）。
+- **F5 独立复核**: `reviews/DEV-0482.md`（无上下文只读 reviewer，A1~A7 逐项裁定 + 主会话复算）。
+- **验证（回滚后独立复跑）**: `npx tsc --noEmit` exit 0；`npx vitest run` **116 files / 815 passed / 0 failed**（813→815 = 新增 2 守卫）；`npx vite build --logLevel error` exit 0（回滚前跑，回滚文件均 HEAD 原样）；Playwright 探针 3 主题 × 5 路由（/report /search /tags /extract /quality）15 组合：**innerMax=896px 等值兑现（视觉零变化）/ docOverflowX=0 / shells=1 / pageerrors=0**，/report 圆角分布回 HEAD 口径（8px×103 / 16px×12）；/report Tab 计算样式三主题（12px JetBrains Mono，active 底色 lime/amber 对比安全）；截图为仓外中间产物 `/tmp/dev0482-shots/`。`generate_meta.py --check` 未跑 —— 零后端改动（显式声明）。
+- **挂账**: ① report 族 ~230 处 inline `var()` 样式 + ~80 处 `text-[10/11px]` 迁 `.ed-*`（中风险、report 目录零测试兜底，建议 DailyReport 单页先行试点）；② quality 页 `.ed-wrap` 与 tool-main 同值不同源可后续合并；③ **纠正 DEV-0481 审计清单**：`OnboardingHint.tsx` 非死代码（DeepReadHeader/ReviewMode 在用，reviews/DEV-0476.md 已复核保留）；④ `--accent-soft` 收编 11 处 `color-mix` 遗留。
+- **关联文件**: `frontend/src/tokens/tokens.css` · `components/report/ReportPage.tsx` · `components/{search/UnifiedSearchPage.tsx,tags/TagsPage.tsx,extract/ExtractPage.tsx,secnews/analyze/SecNewsAnalyze.tsx}` · `routes/__tests__/nav4_shell.test.tsx` · `reviews/DEV-0482.md`
 ## [DEV-0481] design-taste-frontend 风格契约收敛批（外部遗留纳入 + 宽度/圆角/内边距令牌化）
 
 - **时间**: 2026-12-04
@@ -20,7 +101,6 @@
 - **验证（2026-12-04 全独立复跑）**: `npx tsc --noEmit` exit 0；`npx vitest run` **116 files / 813 passed / 0 failed**（B1 修复前后各一轮）；`npx vite build --logLevel error` exit 0；`npx playwright test` **19/19 passed**×2（外部改动后 + 死代码删除后）；三主题（light/paper/dark）× 四路由（/ /work /knowledge /settings）取证 12 张截图：**docOverflowX=0 / shells=1 / topbars=1 / sidebars=1 / pageerrors=0** 全项达成（截图为仓外中间产物 `/tmp/dev0481-shots/`）。`generate_meta.py --check` 未跑 —— 本批零后端文件改动（显式声明非静默）。
 - **挂账**: ① 非档位单值圆角（5/6/7/9/10/11/13/14px ≈ 130 处）与 4px 以下装饰值未收敛，待「圆角档位统一」批（涉及视觉微调需三主题比对）；② 外部 polish 新增 2 处裸 `border-radius:9px` 未令牌化；③ polish `@media(max-width:~1180px)` 内容左右内边距 32→24px 属外部未声明行为变更，本批接受未回改；④ `.flash-side` 孤儿 CSS（feed 卡重构后遗留）；⑤ P0 未迁移目录 report/search/tags/extract/quality 的 sn-* 语言迁移（d3 未动，下批）；⑥ demo 版 /work 无真实接线（DEV-0480 遗留）。
 - **关联文件**: `frontend/src/components/sentinel/{sentinel-action.css,sentinel-graph.css,personal-agent.css,sentinel.css,SentinelHomePage.tsx,SentinelHomePage.test.tsx}` · `feed/{FeedControls,FeedAtoms,FeedStream}.tsx` · `frontend/src/styles/sentinel-polish.css` · `frontend/src/shell/{MenuNav.tsx,AppShell.test.tsx}` · `frontend/src/components/{PageLayout.tsx,PageLayout.test.tsx,v1/panels/SignalPanel.tsx,settings/settings-shell.css,shared/editorial/pages.css,knowledge/home/knowledge-home.css}` · `frontend/src/routes/__tests__/nav4_shell.test.tsx` · `reviews/DEV-0481.md`
-
 ## [DEV-0480] 保留外部会话遗留并单独提交（/work Personal Agent 工作站 + 全局视觉打磨 + dark 色板）
 
 - **时间**: 2026-12-03
@@ -34,7 +114,6 @@
 - **验证（独立复跑，非沿用他批结论）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **116 files / 813 passed**（含改写后的 WorkbenchPage.test）；`npx vite build --logLevel error` exit 0；`npx playwright test` → **19/19 passed**（smoke 四菜单 `/work` 壳可达用例覆盖，未覆盖 demo 内部交互）。
 - **挂账**: ① demo 版 /work 无真实 API 接线（e2e 仅验壳可达）；② `sentinel-polish.css` 与既有 `shell.css`/`sentinel.css` 的样式分层关系未审计（403 行全局规则，后续视觉批应确认无重复定义/特异度冲突）；③ dark 色板改动未做三主题截图比对（paper/lime 语义令牌未动，仅 dark 物理值）。
 - **关联文件**: `frontend/src/main.tsx` · `frontend/src/tokens/tokens.css` · `components/sentinel/{WorkbenchPage.tsx,WorkbenchPage.test.tsx,PersonalAgentWorkbench.tsx,personal-agent.css}` · `frontend/src/styles/sentinel-polish.css`
-
 ## [DEV-0479] 画中画双壳修复 + 复习页显示异常修复（enrich 接线 / 孤儿记录 / 路由归位）
 
 - **时间**: 2026-12-03
@@ -60,7 +139,6 @@
   - **浏览器实拍取证**: 复习页 = 「复习模式引导条 + 间隔复习标题 + 第 1/2 张进度 + 孤儿卡（徽章「源条目已删除 · 评分后离开队列」/ 次级 ID / hotspot 来源）」, `hasLayoutNav=false`（总览导航已不混入）, h4 主标题无裸 ID；图谱页 = `shells:1 / sidebars:1 / topbars:1 / systemCards:1 / overflowX:0`（单壳，画中画消除）。
 - **挂账**: ① 旧 ReviewPage 组件树待 NoteEditor 测试迁移后删除；② `/knowledge/graph` 壳归属守卫: nav4_shell.test.tsx 仅断言 routeLine 含 SentinelGraphPage，未锁「graph 必须在裸壳组」——建议后续补 PageLayout 组不含 graph 的负向断言。
 - **关联文件**: `frontend/src/routes/index.tsx` · `shell/menuOf.ts` · `components/knowledge/ReviewMode.tsx` · `ReviewMode.test.tsx` · `components/knowledge/review/{reviewModel,ReviewFlipCard}.tsx`
-
 ## [DEV-0478] e2e 全面实跑 + 排版一致性批（HTML 泄漏 / 侧栏溢出 / 叠字 / 脏数据 500）
 
 - **时间**: 2026-12-03
@@ -487,67 +565,3 @@
   6. **crawl4ai/playwright 浏览器未打包**：依赖 Chromium 的源报 `FileNotFoundError` 后降级（不崩）；全源采集需构建机装 playwright 浏览器后重打包。
 - **F5 复核（`reviews/B-V5.md`）**: A/B/C 成立、D 无法判定（pytest 全量未由 reviewer 重跑）、E 不成立（工作树无关未跟踪产物，不随本批提交）；**不成立 1 = 冻结包夹带开发库/日志**（`--collect-data` 把 129M+113M DB 与 152M logs 打进 `_internal`）→ 已改显式 `--add-data` + 出包泄漏闸，冻结包 729MB→285MB、DMG 344MB→255MB，冷启动复测通过。
 - **收口判定**: V5 代码态与本地构建/冷启动已达成；F5 唯一实质问题（数据夹带）已回改并复测；签名与干净机验收归 owner。
-## [DEV-0465] v0.9.0 V4: 呈现层 — 静默失败逐条可见 + feedback 死域回收（运行态卡 / summary_mode / migration 148/149）
-
-- **时间**: 2026-12-02
-- **类型**: core 内功能（backend:api · backend:services · backend:repository · frontend:settings/feed/knowledge）+ 2 个 migration + 死域删除 + 单测；**无版本 bump**（`backend/version.py` 仍 0.8.12，v0.9.0 未发版）
-- **关联模块**: backend:api（agent_engine_api / _registry_extensions）· backend:services（digest_service / hub_stats_service / profile_service）· backend:repository（digest_repo / migrations / retention.json）· backend:extensions · frontend:api（settings/core / knowledge）· frontend:components（settings/RuntimeVisibilityCard / settings/FeatureGatesCard / settings/SettingsPage / secnews/feed/DigestCard / knowledge/KnowledgeHubPage）· frontend:i18n · docs:权威PRD / CHANGELOG / ROUTE_REGISTRY
-- **关联文件**: `frontend/src/components/settings/RuntimeVisibilityCard.tsx`（新增）+ `.test.tsx`（新增 5 例） / `frontend/src/components/settings/{SettingsPage,FeatureGatesCard}.tsx`（挂载 + 第 10 键描述） / `frontend/src/components/settings/FeatureGatesCard.test.tsx`（9→10 键） / `frontend/src/api/settings/core.ts`（`AgentEngineStatus` + `getAgentEngineStatus`） / `backend/api/agent_engine_api.py`（`/status` 扩 `gate_enabled` / `pi_executor_enabled`） / `frontend/src/components/secnews/feed/DigestCard.tsx` + `.test.tsx`（新增 5 例） / `frontend/src/api/knowledge.ts`（`Digest.summary_mode`） / `frontend/src/lib/i18n/messages.{zh-CN,en-US}.ts`（各 +3 键） / `backend/services/digest_service.py`（`_summarize_with_llm` → `(md, mode)`） / `backend/repository/digest_repo.py`（`summary_mode` upsert） / `backend/repository/migrations/{148_digests_summary_mode,149_drop_feedback_domain}.sql`（新增） / `backend/services/hub_stats_service.py`（`_wiki_mainline_counts` + 3 键） / `frontend/src/components/knowledge/KnowledgeHubPage.tsx` + `.test.tsx` / `backend/tests/test_hub_stats.py`（+1 例） / 删除 `backend/api/feedback_api.py` · `backend/services/{feedback_service,user_memory_service}.py` · `backend/repository/{feedback_repo,user_memory_repo}.py` · `backend/tests/test_feedback_{api,service,analyzer}.py` / `backend/api/_registry_extensions.py` · `backend/extensions/__init__.py` · `backend/services/profile_service.py`（删 `record_feedback`） · `backend/tests/test_feature_gates.py` · `scripts/retention.json` / `frontend/src/routes/ROUTE_REGISTRY.md`
-- **触发**: v0.9.0 goal V4 内核（`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §3.6 判定纪律：降级/未启用必须在界面或 `observability_alerts` 留可读痕迹；只写日志与控制面 API 不算可见）+ §4 V4-1~V4-5。
-- **实现要点**:
-
-| # | 内容 | 关键决策 / 偏差（Rule 7 显式记录） |
-|---|------|-----------------------------------|
-| V4-1 | 三菜单职责复核：`frontend/src/shell/menuOf.ts` 的 `LAYER_DEFS`（资讯/工作台/设置）+ `menuOf()` 归属 + bandnav（data 3 / work 5 / settings 2）已满足职责划分；首页经 `useRealtimeInvalidation`（10s 节流）+ 主列 3s 防抖重拉 | **只读复核，无代码改动**：v0.8.11 R4 已收口 NAV3，本批不重复重构；未新增一级入口/新壳 |
-| V4-2 | `/settings` → 通用 → `RuntimeVisibilityCard`：调 `GET /api/agent-engine/status`，展示 `running / token_configured / entry_exists / last_error / pid`；**未运行红字**优先 `last_error`，缺失时按 `token_configured=false` → 「AGENT_ENGINE_TOKEN 未配置（fail-closed 拒绝 spawn）」、`entry_exists=false` → 产物缺失；gate 关闭（路由 404）单独红字「控制面未注册」；同卡并列 `agent_engine` gate 与 `pi_executor_enabled` 并注明「同时为真才实际执行」 | **偏差①**：gate 关闭时控制面路由本身不注册（404），卡片以 404 分支表达「未注册」而非依赖 200 快照；`FeatureGatesCard.GATE_DESCS` 补第 10 键 `agent_engine`（此前 9 键 → 该 gate 在 UI 完全不可见） |
-| V4-3 | `summary_mode` 全链路：`_summarize_with_llm` 返回 `(md, mode)`（`llm/no_input/llm_unavailable/llm_failed`）→ migration 148 加列 → `digest_repo.add` upsert → API 原样返回 → `Digest.summary_mode` → `DigestCard` 按 mode 显示具体原因（历史行 null 回退 `feed.digest_no_llm`）；zh/en 各 +3 键 | 空结果（LLM 返回 `""`）归 `llm_failed`，不单列 `llm_empty`（避免枚举膨胀；前端文案覆盖「失败或返回空」） |
-| V4-4 | feedback 死域回收：前端零调用 + `feedback_events`/`user_memory` 均 0 行 → 删 `feedback_api/service/repo` + `profile_service.record_feedback`（及 `SIGNAL_LIKE/DISLIKE`）+ 同消费者链的 `user_memory_service/repo` + 3 个测试；migration 149 DROP 两表；`retention.json` 两条台账删除；`test_feature_gates.py` 移除 `/api/feedback/profile` 期望 | **选删除而非前端接线**：V4 是呈现层批次，接线会新增交互面与产品决策；`attention_events` **保留**（`api/knowledge.ts` → AttentionHeatmap 有前端调用）。**偏差②**：`profile_service` 保留（`personal_profile` 仍有 mcp_adapters/secnews_dashboard 读取方 + `profile_decay` job），仅删反馈专属写函数 |
-| 静默 #5 | `hub_stats()` 补 `knowledge_mainline_md / wiki_md_total / mainline_ratio`（只读扫 `resolve_wiki_root()/items`，分子 `knowledge_*.md`，分母 `items/*.md`）；`/knowledge/khub` 速览卡上屏「知识主线占比」+ `knowledge_ N / md M` | 实测 `77 / 4,995 = 1.54%`（2026-12-02；V3 intake 上线后主线从 3 篇增至 77 篇）；7 日滚动口径仍以 §4 V3 为准，本卡展示**存量占比**，两者不混用 |
-| V4-5 | SSE 端到端复核：`v1_outbox` 693 行；`GET /api/events?last_id=N` 重放（`api/events.py`）；前端 `useSSE`/`useRealtimeInvalidation` + 4 处生产消费（SentinelHomePage / SentinelGraphPage / ActionCommandConsole / v1 hooks）；`test_c11_outbox_and_aggregate.py` 覆盖 | **判断为 v1.0 C11 已交付**，本批只复核不新写；P2 不产生新代码 |
-
-- **验证（门禁，附复跑命令）**:
-  1. **前端**: `cd frontend && npx tsc --noEmit` OK；`npx vitest run` → **114 文件 / 768 passed**；`npx vite build --logLevel error` OK。新增 `RuntimeVisibilityCard.test.tsx` 5 例（运行中/ token 缺失无 last_error / last_error 优先 / gate 404 / 运行时 gate 关）；`DigestCard.test.tsx` 5 例（llm 不告警 + 3 mode + null 回退）；`FeatureGatesCard` 10 键；`KnowledgeHubPage` 断言 `1.54%` + `knowledge_ 77 / md 4995`。
-  2. **后端定向**: `.venv/bin/python3 -m pytest backend/tests/test_feature_gates.py backend/tests/test_profile_service.py backend/tests/test_agent_engine.py backend/tests/test_digest_narrative_p063.py backend/tests/test_digest_service.py backend/tests/test_repo_write_guard.py -q` → **197 passed**；`test_hub_stats.py` → **4 passed**。
-  3. **后端全量**: `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` → **4,956 passed / 5 skipped / 0 failed**（562.48s，二次回归）。首轮全量 4,955 passed / 5 skipped / **1 failed**：`test_db_diet.py::test_retention_json_covers_all_physical_tables` 报 `v1_run_receipts` 未登记（V2 migration 146 遗留）→ 本批在 `scripts/retention.json` 补登记后 `test_db_diet.py` 11 passed，二次全量转绿。
-  4. **架构门**: `python3 scripts/generate_meta.py --fix && --check` → OK（jobs 56 / collectors 19 / routers **93** / services **147** / core_routers 73）。
-  5. **删除取证**: `sqlite3 -readonly backend/hotspot.db "SELECT COUNT(*) FROM feedback_events; SELECT COUNT(*) FROM user_memory;"` → 0 / 0（删除前）；`grep -rn "feedback_api\|user_memory_service\|user_memory_repo" backend` → 仅 migration/注释。
-- **Rule 12 fail loud（跳过/未做项，逐项披露）**:
-  1. **迁移落库轨迹（冒烟副作用，如实披露）**：本批用 `TestClient(app)` 做运行态冒烟时，应用启动迁移器把 **147/148/149 应用到本地库**（`schema_version` 现为 `149_drop_feedback_domain`）。注意 `digests` 表实际位于 **WARM 库**（`backend/hotspot-warm.db`，38 行），SQLite 非限定名解析使 `ALTER TABLE digests` 落到 `warm.digests` — 已实测该表 `summary_md/summary_mode/last_read_at` 三列齐备；`feedback_events` / `user_memory` 已从 HOT 主库 DROP（删前各 0 行）。运行中的旧后端进程仍加载旧代码，需 owner 重启以装载本批 API/UI。
-  2. **`secnews_dashboard` 的 `get_profile` boost 路径**在 feedback 删除后无写入方（`personal_profile` 实测 0 行 → boost 恒 0，回退基础排序）；行为信号主路径由 `interest_engine`（`/api/interest/*`，17 条 signals）承担，本批不迁移。
-  3. **V4-5 未新增端到端测试**：以既有 `test_c11_outbox_and_aggregate.py` + 前端 `useSSE.test.ts` 为证据；真实浏览器断线重连未在本批演练。
-  4. **`RuntimeVisibilityCard` 仅在「通用」区**：未在 overview 首屏重复展示，避免双取数；若 owner 要求首屏可见，需另开任务。
-- **F5 复核（`reviews/B-V4.md`）**: A/B/C/D/F、V4-1/V4-5、架构数字（93/147/56/146）与 1.54%（实测 77/4995）均**成立**；**不成立 1** = Vitest 文档 767 vs 实测 768（本会话 21:58 为卡片补 1 例测试后未重跑全量所致）→ 已修正 PRD/CHANGELOG/DEV_LOG 为 768；**无法判定 2** = ① 全量 pytest 未由 reviewer 重跑（本批二次全量 `4956 passed / 5 skipped` 输出在案）；② 删除前 0 行因表已 DROP 不可复算（删除前 `SELECT COUNT(*)` 实测 0/0 输出在案）。
-- **收口判定**: V4 代码态与门禁全绿；F5 复核唯一不成立项（文档计数）已回改。
-## [DEV-0464] v0.9.0 V3: 知识主线调度化 + 四轴收敛 + 死表清理（knowledge_intake job / 候选分页 / migration 147）
-
-- **时间**: 2026-12-02
-- **类型**: core 内功能（backend:services · backend:scheduler · backend:repository · backend:api）+ 1 个新 job + migration 147 + 清理/演练/补量脚本 + 单测；**无版本 bump**（`backend/version.py` 仍 0.8.12，v0.9.0 未发版）
-- **关联模块**: backend:services（knowledge_intake_service / source_pipeline 注释）· backend:scheduler（maintenance / jobs.__init__ / scheduler / collect）· backend:repository（hotspot_repo / security_repo / migrations）· backend:api（security）· scripts（drill_v3 / cleanup_v3_dead_tables / backfill_intel_extraction / backfill_knowledge_intake / dump_schema / retention.json）· docs:权威PRD / CHANGELOG / SECURITY_KNOWLEDGE_GRAPH · 各 AGENTS.md 锚点
-- **关联文件**: `backend/services/knowledge_intake_service.py`（`list_intake_candidates` 分页重写 / `_repair_loose_json` / `_parse_output` 三级解析） / `backend/scheduler/jobs/maintenance.py`（`knowledge_intake_job` + loguru `{}` 占位修正） / `backend/scheduler/jobs/{__init__,collect}.py` + `backend/scheduler/scheduler.py` + `backend/extensions/__init__.py`（删 `v1_signal_intake_tick`） / `backend/services/{v1_signal_bridge,v1_ingest_bridge}.py`（删除） / `backend/repository/migrations/147_drop_dead_tables.sql`（新增） / `backend/api/security.py` + `backend/repository/security_repo.py`（删 taxonomy 读接口） / `backend/repository/hotspot_repo.py`（删 `favorites_snapshot` DELETE） / `scripts/{drill_v3,cleanup_v3_dead_tables,backfill_intel_extraction,backfill_knowledge_intake}.py`（新增） / `scripts/{retention.json,dump_schema.py}` / `backend/tests/test_knowledge_intake_tick.py`（新增 8 例）+ `test_v1_{signal,ingest}_bridge.py`（删除）+ `test_feature_gates.py`（同步） / `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（§2.2/§2.3/§3.3/§4 V3 + V3 任务表） / `docs/SECURITY_KNOWLEDGE_GRAPH.md` / `docs/ARCHITECTURE.md` / `docs/CHANGELOG.md`
-- **触发**: v0.9.0 goal K1 内核（`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §4 V3）；立项复诊认定「知识周增量恒 0」的结构原因 = intel → knowledge 只有人工端点、无自动推进点。
-- **实现要点**:
-
-| # | 内容 | 关键决策 / 偏差（Rule 7 显式记录） |
-|---|------|-----------------------------------|
-| V3-1 | `knowledge_intake` 挂调度（每 1h，`asyncio.to_thread(run_publish_tick, limit=batch)`，batch 默认 5，`HOTSPOT_KNOWLEDGE_INTAKE_BATCH` 覆盖）；core 无条件注册（同 `intel_extraction` 先例，不依赖 `agent_engine` gate） | **偏差①**：job 只推进「已 confirmed」情报；draft 不自动确认（自动确认在 V1 的 `intel_backlog_sweep`），职责不重叠 |
-| V3-2 | 四轴收敛：删 `v1_signal_bridge` / `v1_ingest_bridge` 与 `v1_signal_intake_tick` 注册；`v1_materials` 收窄为 `knowledge_intake` 的 `intel_item` 溯源唯一自动写；`v1_signals`/`v1_subjects` **自动采集桥停写**（存量只读） | **F5 回改（B-V3 判不成立 → 已精确化）**：`commit_intent`（`judgment_service:308` / `POST /api/v1/evidence/commit`）仍可显式写三表，原稿「停写/只读」是过强表述 → 三处文档改为「自动采集桥停写 + 残留显式 commit」；实测桥来源 9,280/9,305 = 99.7%，最后一条桥写入 `2026-12-02T09:22:40Z`。`source_pipeline.py` 保留为独立 pipeline 库（不随桥删除），docstring 改符号锚点 |
-| V3-3 | HOT 真死表 6 张 DROP（migration 147）+ WARM 孤儿 2 张（`cleanup_v3_dead_tables.py --apply`，178 行损失已披露）；`security_taxonomy` 读接口同 commit 删除 | 迁移不可回滚（DROP），已在 PRD §2.3 死表清单逐张记原因 |
-| V3-4 | `hotspots` 10,387 vs 旧记 14,503 差值归因（无自动删除路径 + 一次性人工清理 + 快照时点差）；§2.2 九对象表补「唯一写入者/唯一消费者/自动化程度」三列（12 行填实）；§2.3 死表处置表回填 | 残余不可归因部分如实保留，不编造解释 |
-| V3-5 | 采纳/复用验证落在收敛后对象：`v1_knowledge_adoptions` 1 条，`knowledge_id` 全部可解析 | drill `adoption_on_knowledge` 覆盖 |
-| V3-6 | WikiFs 路径统一 `resolve_wiki_root()`（无硬编码写路径）；HTTP 契约 15 端点（intake 4 / query 3 / reuse 4 / write 4，PRD 旧记 7 更正）；发布台账 vs quality gate 一致 | drill `publish_ledger` 覆盖（md 存在 + `published_at` 非空 + `revision≥1`） |
-| 缺陷修复 | ① 候选窗口饿死：原单窗口 `limit*3` 全部已沉淀即返回空列表 → `offset` 分页；② job 日志 loguru `%s` 不插值 → `{}`；③ 解析容错：新增 `_repair_loose_json`（直引号/裸控制字符）作第三级兜底 | **偏差②**：`_repair_loose_json` 只覆盖「引号未转义」类，**不覆盖**「花括号不平衡」类（见 fail loud ②） |
-
-- **验证（门禁，附复跑命令）**:
-  1. **V3 出口演练**: `.venv/bin/python3 scripts/drill_v3.py --json` → `ok: true`，5 项全 PASS：`conversion_rate_7d` `79/1139 = 6.9359%`（门槛 1%）、`weekly_increment` 近 7 日新增 79 条且其中 `source_intel_id` 非空 79 条 + job 注册、`traceability` 79/79、`publish_ledger` published 76 条 0 不一致、`adoption_on_knowledge` 1 条 0 悬空。（F5 指出原 `weekly_increment` 只 grep 注册字符串 → 已加「intel 沉淀路径条数」判据）
-  2. **job 真实产出证据**（非注册声明）：`knowledge_intake: 候选 10 | 生成 9 | 发布 9 | 幂等 0 | 无 kind 跳过 0 | 无效跳过 0 | 失败 1`（`/tmp/v3_publish2.log`，18:53:43）。
-  3. **单测**: `.venv/bin/python3 -m pytest backend/tests/test_knowledge_intake_tick.py -q` → **8 passed**（含 `test_candidate_list_pages_past_sunk_window` / `test_parse_output_repairs_unescaped_quotes_and_newlines`）。
-  4. **架构门**: `python3 scripts/generate_meta.py --check` → exit 0。
-- **Rule 12 fail loud（跳过/未做项，逐项披露）**:
-  1. **draft 积压 260/439 ≈ 59.2%**（V1 出口线 30%，超 +29.2%）：单人评审带宽 + 下述模型输出破损；confirmed 未沉淀 = 0，故不阻塞 V3 出口，但须在 V4 呈现层可见。
-  2. **1 条情报模型输出结构性破损**：`c135fa5e…` 的 body 含花括号/引号混排，4 轮 × 3 次重试均失败（`ai_failure_archive` 归档后跳过，不造伪成功）；修复后在 char 2464 提前闭合（`Extra data`），说明启发式对「内容里含字面 `}`」无效 —— 本轮**不再扩大容错改造**，按现状披露，人工链路兜底。
-  3. **未重跑全量 pytest**：以 drill + 8 例定向 + 架构门取证；全量基线仍为 DEV-0461 的 4,945 passed / 5 skipped。
-  4. **线上运行态**：运行中后端仍是旧代码（migration 147 未应用、`knowledge_intake` job 未装载），79 条为离线实跑产出，线上退出条件需 owner 重启后自然累积。
-  5. **`AGENT_ENGINE_ALLOWED_PATHS` 首发清单**仍待 owner（承接 DEV-0463）。
-  6. **F5 复核（`reviews/B-V3.md`）首轮 5 成立 / 1 不成立 / 1 无法判定**：① 「四轴停写」判不成立（残留 `commit_intent` 写路径）→ 已按事实精确化三处文档表述，不掩盖；② 「周增量由 job 产生」判无法判定（注册与链路可证、来源不可证）→ drill 已加 `source_intel_id` 判据，但「job 实际执行」仍需运行态日志，本条不宣称已证；③ 顺带修正 stale 数字：`hotspots` 10,387→10,448、`v1_signals` 9,276→9,305（DB 动态采集导致，均已标注实测时点）。
-- **DEV_LOG 三层结构维护（本批）**: 写入本条后按 `--keep 25` 重新生成索引。
-- **收口判定**: V3 代码态/演练态全绿；待 F5 独立复核 `reviews/B-V3.md` 后收口。

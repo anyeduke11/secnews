@@ -70,7 +70,7 @@ export function SecNewsAnalyze() {
   };
 
   return (
-    <div className="space-y-3 max-w-4xl">
+    <div className="space-y-3 max-w-[var(--read-w)]">
       {/* URL 导入 */}
       <section className="p-3 rounded-[var(--radius-sm)]" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}>
         <h3 className="text-xs font-mono font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>URL 导入</h3>

@@ -243,8 +243,8 @@ describe("P2 纸面版 theme 入口接入", () => {
     expect(SHELL_TSX).toMatch(/theme === 'paper'/);
   });
 
-  it("paper 主题覆写 sentinel 控件色 token (controlbar/readmore/empty-cta; 假告警 flash-title 覆写已随 P1 2026-09-27 撤假告警删除)", () => {
-    expect(SENTINEL_CSS).toMatch(/html\[data-theme=['"]paper['"]\]\s+\.sentinel\s+\.controlbar/);
+  it("paper 主题覆写 sentinel 控件色 token (readmore/empty-cta; DEV-0487: sticky 控制条已收编顶栏, 负向守卫防复活)", () => {
+    expect(SENTINEL_CSS).not.toMatch(/\.controlbar/);
     expect(SENTINEL_CSS).toMatch(/html\[data-theme=['"]paper['"]\]\s+\.sentinel\s+\.readmore/);
     expect(SENTINEL_CSS).toMatch(/html\[data-theme=['"]paper['"]\]\s+\.sentinel\s+\.empty-cta/);
   });
@@ -491,6 +491,26 @@ describe("V9-B2 壳形态: 232px 侧栏 + 60px 顶栏 + 二级导航条 (DEV-047
     expect(SENTINEL_CSS).toMatch(/\.sentinel \.layout\{[^}]*max-width:var\(--shell-w\)/);
     expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.layout\{[^}]*max-width:1240px/);
     expect(SENTINEL_CSS).not.toMatch(/\.sentinel \.endnote\{[^}]*max-width:1240px/);
+  });
+
+  it("阅读栏宽度单一来源 var(--read-w)=896px; 页级文本流页面不得再裸写 max-w-4xl (DEV-0482)", () => {
+    expect(TOKENS_CSS).toMatch(/--read-w: 896px/);
+    for (const f of [
+      "src/components/search/UnifiedSearchPage.tsx",
+      "src/components/tags/TagsPage.tsx",
+      "src/components/extract/ExtractPage.tsx",
+      "src/components/secnews/analyze/SecNewsAnalyze.tsx",
+    ]) {
+      const src = readFileSync(join(ROOT, f), "utf-8");
+      expect(src, `${f} 阅读栏未接 --read-w`).toContain("max-w-[var(--read-w)]");
+      expect(src, `${f} 裸 max-w-4xl 复活`).not.toMatch(/max-w-4xl/);
+    }
+  });
+
+  it("/report 样式族自持 + Tab 走 .ed-tabs 编辑语汇 (DEV-0482)", () => {
+    const src = readFileSync(join(ROOT, "src/components/report/ReportPage.tsx"), "utf-8");
+    expect(src).toContain("import '../shared/editorial/pages.css'");
+    expect(src).toMatch(/className=\{`ed-tab\$\{/);
   });
 });
 

@@ -11,6 +11,9 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../primitives/Icon';
+// DEV-0482: 本页消费 .ed-typo/.ed-tabs 编辑语汇, 显式引入样式族 (与 Quality/DeepReader 同约定),
+// 不再依赖其他路由 chunk 的全局副作用。
+import '../shared/editorial/pages.css';
 import { DailyReport } from './DailyReport';
 import { WeeklyReportContent } from './WeeklyReport';
 import { MonthlyReport } from './MonthlyReport';
@@ -65,21 +68,16 @@ export function ReportPage({ onBack }: ReportPageProps) {
         </div>
       </div>
 
-      {/* Tab 导航 */}
-      <div className="flex items-center gap-1 pb-2" style={{ borderBottom: '1px solid var(--border-color)' }}>
+      {/* Tab 导航 — 编辑语汇 .ed-tabs (与 QualityDashboardPage 同源), 不再行内 style */}
+      <div className="ed-tabs" role="tablist" aria-label="报告周期">
         {TABS.map(tab => (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            className={`ed-tab${activeTab === tab.id ? ' active' : ''}`}
             onClick={() => handleTabChange(tab.id)}
-            className="ink-chip focus-ring transition-colors"
-            style={{
-              padding: '4px 14px',
-              fontSize: '13px',
-              fontWeight: activeTab === tab.id ? 600 : 400,
-              backgroundColor: activeTab === tab.id ? 'var(--accent)' : 'transparent',
-              color: activeTab === tab.id ? 'var(--text-on-light)' : 'var(--text-secondary)',
-            }}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
           >
             {tab.label}
           </button>

@@ -1,5 +1,76 @@
 # Changelog
 
+## [Unreleased] — 顶栏工具组单行化（2026-12-04，DEV-0487，未发版）
+
+owner 圈选裁决：筛选+检索两行 sticky controlbar 收编入壳 topbar 单行，多尺度自适应。
+
+### Changed
+- `AppShell`/`MenuNav` 新增 `toolbar` 插槽；`FeedModeBar` + `FeedSearchBar` 合并为 `FeedToolbar`（.sn-toolbar），经 `toolbar={}` 注入 topbar 面包屑与 meta 之间。
+- 原两条 sticky `.controlbar` 物理删除；自适应断点：≥1150 单行 / ≤1150 自动两行 / ≤1500 隐藏 scope 计数 / ≤640 搜索框整行。
+
+### Removed
+- `.controlbar` 基础块 + 主题覆写 + 窄屏档 + `.controlbar.controlbar-search` 双类容器 + polish 覆写。
+
+### Verification
+- tsc 0 · vitest **114f/798t/0f** · build 0 · e2e **19/19** · 多尺度探针 6 档宽度 × 3 主题：≥1150 单行 60px / ≤1150 自动两行 / 全档溢出 0 / 单壳 / errs=0。
+
+## [Unreleased] — 采集源异常悬浮条退役（2026-12-04，DEV-0486，未发版）
+
+owner 圈选裁决：管道状态侧栏心跳卡已有提示，删除页内重复悬浮告警条。
+
+### Removed
+- `FeedSourceAlert` 组件（「采集源异常 + 重试」条）+ `.sn-source-alert` 样式（含 @600 档与 polish 覆写）。提示唯一入口 = 侧栏心跳卡；处置入口 = 设置→运维 源健康页。`.sn-ghostbtn` 通用按钮类保留。
+
+### Verification
+- tsc 0 · vitest **114f/798t/0f**（-2 用例）· build 0 · e2e **19/19** · 三主题探针 sourceAlert=0 / 心跳卡在位 / errs=0。
+
+## [Unreleased] — 命令栏退役：页内搜索框唯一入口（2026-12-04，DEV-0485，未发版）
+
+owner 圈选裁决：删除顶栏 CommandBar，保留 feed 搜索框。
+
+### Removed
+- `CommandBar` 组件 + `api/commands.ts` 客户端 + cmdbar/cmd-result 样式（含 media/print 档）；`/` 快捷键与命令执行 UI 入口随删。topbar = 面包屑 + 主题 + 时钟。
+- 保留：`proposals:changed` 事件链（CopilotCards→ApprovalInbox）、历史提案 source=命令栏 标签、后端 `/api/commands` 端点（零前端消费者，退役与否待 owner）。
+
+### Verification
+- tsc 0 · vitest **114f/800t/0f**（-5 CommandBar 用例）· build 0 · e2e **19/19** · 三主题探针 cmdbar=0 / topbar 60px 不塌 / 单壳 / errs=0。
+
+## [Unreleased] — 历史资讯类型清理：阅读模式四档退役（2026-12-04，DEV-0484，未发版）
+
+owner 圈选裁决：`.modes`（全量/精选/深度/告警）与 `.sn-daily-progress`（五步闭环）逻辑重复，**保留闭环**；告警转 AI 判断执行链。
+
+### Removed
+- **四档阅读模式**：`.modes` 按钮组、`ReadMode`/mode 状态、`data-mode` 壳属性与四态 CSS；精选视图（`/api/hotspots/picked` 前端消费）、深度视图（长文过滤）、告警列表视图（`NewsAlertList` 组件+样式+API 消费面）整体退役。资讯流恒为全量语义，controlbar 只剩筛选入口。
+- 告警判断**由后端 AI 链自动执行**（每轮采集 → 词表筛 + pi 复核 → alert_events，本就存在）；未读数保留于闭环「行动」chip 与雷达卡。
+
+### Verification
+- tsc 0 · vitest **115f/805t/0f**（-11 模式用例）· build 0 · e2e **19/19**（data-layer 用例改锁筛选入口）· 三主题首页探针：modeBtns=0 / data-mode 消失 / 闭环 5 chips / 溢出 0 / 单壳 / errs=0。
+- 挂账：后端 picked/alerts 列表端点零前端消费者（退役与否待 owner）。
+
+## [Unreleased] — /work 问候称呼一次性提交（2026-12-04，DEV-0483，未发版）
+
+### Changed
+- 问候语「早上好，林舟」→「早上好，{称呼}」：首次打开显示提交表单（localStorage 键 `hotspot-work-name`），**只提交一次**，之后直接带称呼渲染、表单永不再现；未设置时显示「新朋友」。
+
+### Verification
+- tsc 0 · vitest +1 用例（提交持久化 + remount 无表单）· Playwright 实测首开→提交→刷新三段流程全兑现、errs=0。
+
+## [Unreleased] — 遗留页宽契约收敛：--read-w 令牌 + /report 编辑语汇收纳（2026-12-04，DEV-0482，未发版）
+
+DEV-0481 挂账⑤（d3）低风险子集；owner 裁决「新增 --read-w 令牌，视觉不变」。
+
+### Changed
+- **阅读栏列宽令牌化**：`tokens.css` 新增 `--read-w: 896px`（= `max-w-4xl` 等值）；search/tags/extract/secnews-analyze 四页裸 `max-w-4xl` → `max-w-[var(--read-w)]`，页级文本流列宽单一来源。
+- **/report**：显式 import `editorial/pages.css`（样式族自持，不再蹭其他 chunk 全局副作用）；日报/周报/月报 Tab 从行内 style 收纳进 `.ed-tabs`/`.ed-tab` 编辑语汇（与 /quality 同源，补 role=tablist/aria-selected）。
+
+### Added
+- 壳守卫 2 条（`nav4_shell.test.tsx`）：锁 `--read-w` 等值 + 四页消费、`max-w-4xl` 不得复活；锁 ReportPage import 与 `ed-tab` 类串。
+
+### Verification
+- 回滚后复跑：tsc 0 · vitest **116f/815t/0f**（+2 守卫）· build 0 · Playwright 探针 3 主题×5 路由 15 组合全绿（**innerMax=896px 视觉零变化** / 溢出 0 / 单壳 / console error 0）。
+- 过程 fail loud：report 目录 `rounded-lg`→`rounded-[var(--radius-sm)]` 27 处误改（未察觉 tailwind.config 已令牌映射）**已全部回滚**，工作区净改动即上列 7 文件。
+- 挂账：report 族 inline `var()`/`text-[10/11px]` 迁 `.ed-*`（建议单页试点）；`OnboardingHint` 非死代码（纠正前批审计清单）。
+
 ## [Unreleased] — design-taste-frontend 风格契约收敛批（2026-12-04，DEV-0481，未发版）
 
 redesign–preserve 模式（V9 壳唯一，dials 继承不拉升）：宽度/内边距/圆角三套令牌归一 + 外部遗留纳入。

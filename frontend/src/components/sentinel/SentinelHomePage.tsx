@@ -20,7 +20,7 @@ import { useFavorites } from '../../hooks/useFavorites';
 import { useReactions } from '../../hooks/useReactions';
 import { HotspotItem, plainSummary } from '../../types';
 import { trackInterest } from '../../lib/interest';
-import { getQualitySummary, getNewsAlertUnread, getPickedItems } from '../../api/secnews';
+import { getQualitySummary, getNewsAlertUnread } from '../../api/secnews';
 import { getRefreshIntervalSetting } from '../../api/shared';
 import { useReactionAction } from './ReactionButtons';
 import { SentinelShell } from '../../shell/AppShell';
@@ -29,20 +29,21 @@ import { RailWithPipe, SignalPanelLazy } from './SentinelHomeAux';
 import { SignalPanelCompact } from '../v1/panels/SignalPanelCompact';
 import { IntelQueuePanel } from '../v1/panels/IntelQueuePanel';
 import { AiPushTrack } from './ai-push/AiPushTrack';
-import { FeedModeBar, FeedFilterPanel, FeedSearchBar } from './feed/FeedControls';
+import { FeedToolbar, FeedFilterPanel } from './feed/FeedControls';
 import { FeedErrorPanel, FeedEmptyPanel, FeedSkeleton } from './feed/FeedStates';
 import { FeedMustRead } from './feed/FeedMustRead';
-import { FeedRegRadar, FeedRadarOverview, FeedSourceAlert } from './feed/FeedRadar';
-import { FeedPicked, FeedDeep, FeedQueue, FeedRead } from './feed/FeedStream';
+import { FeedRegRadar, FeedRadarOverview } from './feed/FeedRadar';
+import { FeedQueue, FeedRead } from './feed/FeedStream';
 import type { FeedRowBinding } from './feed/FeedAtoms';
 import {
   CHANNEL_DEFS, DEFAULT_COLLECT_MINUTES, INTEL_DOMAIN_DEFS, KEYWORD_DEBOUNCE_MS, SIDE_RELOAD_GATE_MS,
-  type QualitySummaryRaw, type ReadMode,
+  type QualitySummaryRaw,
 } from './feed/feedModel';
 import './sentinel.css';
 
 export function SentinelHomePage() {
-  const [mode, setMode] = useState<ReadMode>('brief');
+  // DEV-0484: 阅读模式四档 (全量/精选/深度/告警) 已清理 — 与今日闭环进度逻辑重复,
+  // owner 裁决保留闭环; 资讯流恒为全量 feed, 告警判断转后端 AI 执行链。
   const [channel, setChannel] = useState('all');
   const [timeRange, setTimeRange] = useState('24h');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -82,15 +83,7 @@ export function SentinelHomePage() {
   );
   const quality = qualityQuery.data ?? null;
 
-  // ── 精选视图 (P2 2026-09-27): 独立数据源 /api/hotspots/picked, 仅 scan 模式取数 ──
-  // pick_refresh SSE 已裁剪 (计划 Self-Review #1): 30min 采集粒度足够。
-  const pickedQuery = useQuery(
-    'feed:picked',
-    () => getPickedItems().then(d => d.items),
-    { enabled: mode === 'scan' },
-  );
-
-  // SSE 整域失效: 右栏质量门禁 + 精选, 10s 节流兜底重连回放多条 collect_done
+  // SSE 整域失效: 右栏质量门禁, 10s 节流兜底重连回放多条 collect_done
   useEffect(
     () => bindInvalidateOn(SSE_EVENTS.COLLECT_DONE, 'feed:', { throttleMs: SIDE_RELOAD_GATE_MS }),
     [],
@@ -117,12 +110,6 @@ export function SentinelHomePage() {
       .catch(() => { /* 接口不可达时保留现值 */ });
   }, []);
   useEffect(() => { reloadNewsUnread(); }, [reloadNewsUnread]);
-
-  // ── 深度视图 (P2): 当前条目长文过滤 (纯前端, spec §4) ──
-  const deepItems = useMemo(
-    () => items.filter(i => (i.summary?.length ?? 0) >= 200 || /分析|详解|深度|指南|research/.test(i.title)),
-    [items],
-  );
 
   // SSE: 只响应 collect_done (一轮采集只发一次)。其余事件与资料层无关, 不刷页面。
   // 心跳条: usePipeReloadOnSse 内部自带 10s 节流 + mountedReload 优先 (DEV-0167)
@@ -212,19 +199,32 @@ export function SentinelHomePage() {
     return () => window.clearInterval(t);
   }, [collectMinutes]);
 
+  // DEV-0487: 筛选 + 检索两行 controlbar 合并为顶栏工具组 (壳 toolbar 插槽)
   return (
-    <SentinelShell layer="data" mode={mode} ingested={ingestedForHeader}>
-      {/* ===== 阅读模式 & 筛选入口 ===== */}
-      <FeedModeBar
-        mode={mode}
-        onModeChange={setMode}
-        newsUnread={newsUnread}
-        onOpenFilters={() => setFiltersOpen(open => !open)}
-        filtersOpen={filtersOpen}
-        activeFilterCount={activeFilterCount}
-        filterLabel={filterLabel}
-      />
-
+    <SentinelShell
+      layer="data"
+      ingested={ingestedForHeader}
+      toolbar={
+        <FeedToolbar
+          onOpenFilters={() => setFiltersOpen(open => !open)}
+          filtersOpen={filtersOpen}
+          activeFilterCount={activeFilterCount}
+          filterLabel={filterLabel}
+          keywordInput={keywordInput}
+          onKeywordInput={setKeywordInput}
+          onClearKeyword={() => { setKeywordInput(''); setKeyword(''); }}
+          timeRange={timeRange}
+          onTimeRangeChange={setTimeRange}
+          onImported={() => { void refetch(); }}
+          scopeLabel={scopeLabel}
+          total={total}
+          page={page}
+          totalPages={totalPages}
+          favoriteCount={favoriteCount}
+          loadingPage={loadingPage}
+        />
+      }
+    >
       {filtersOpen && (
         <FeedFilterPanel
           channel={channel}
@@ -238,43 +238,19 @@ export function SentinelHomePage() {
         />
       )}
 
-      {/* ===== 检索条: 全文搜索 + 时间窗 ===== */}
-      <FeedSearchBar
-        keywordInput={keywordInput}
-        onKeywordInput={setKeywordInput}
-        onClearKeyword={() => { setKeywordInput(''); setKeyword(''); }}
-        timeRange={timeRange}
-        onTimeRangeChange={setTimeRange}
-        onImported={() => { void refetch(); }}
-        scopeLabel={scopeLabel}
-        total={total}
-        page={page}
-        totalPages={totalPages}
-        favoriteCount={favoriteCount}
-        loadingPage={loadingPage}
-      />
-
       <div className="sn-home-intro">
-        {/* ===== V9-B3 采集源异常提示条 (只读重拉, 不触发采集) ===== */}
-        <FeedSourceAlert />
-
         {/* ===== V9-B3 雷达带: 今日闭环 + 信号/雷达双卡 + 监管雷达 =====
-             仅 brief/alert/deep 模式渲染 — 精选 (scan) 主列数据源是 /api/hotspots/picked,
-             雷达带取自语料 feed (24h), 二者混排会让「核心信号」与精选列表自相矛盾。 */}
-        {mode !== 'scan' && (
-          <>
-            <FeedRadarOverview lead={lead} unread={newsUnread} onJump={scrollToFeed} />
-            <FeedRegRadar
-              onFilterCompliance={() => {
-                setIntelDomain('compliance_regulatory');
-                scrollToFeed();
-              }}
-            />
-          </>
-        )}
+            (DEV-0486: 采集源异常悬浮条已删 — 侧栏管道心跳卡已有持续提示) */}
+        <FeedRadarOverview lead={lead} unread={newsUnread} onJump={scrollToFeed} />
+        <FeedRegRadar
+          onFilterCompliance={() => {
+            setIntelDomain('compliance_regulatory');
+            scrollToFeed();
+          }}
+        />
 
         {/* ===== 今日一句话摘要条 (R-15): 内容取自头条 summary, 不硬编码 ===== */}
-        {mode !== 'scan' && !loading && !error && todayLine && (
+        {!loading && !error && todayLine && (
           <div className="sn-oneline" data-testid="today-oneline" role="status">
             <span className="sn-oneline-k" aria-hidden="true">今日一句话</span>
             <p className="sn-oneline-v" title={todayLine}>{todayLine}</p>
@@ -286,26 +262,19 @@ export function SentinelHomePage() {
       {/* ===== 主布局 ===== */}
       <div className="layout">
         <main className="maincol" ref={feedRef}>
-          {mode === 'scan' ? (
-            /* 精选视图 (P2 2026-09-27): 独立数据源, 自带加载/空态, 不混排常规快讯流 */
-            <FeedPicked state={pickedQuery.state} items={pickedQuery.data} binding={binding} />
-          ) : loading ? (
+          {loading ? (
             <FeedSkeleton />
           ) : error ? (
             <FeedErrorPanel error={error} onRetry={() => void refetch()} />
           ) : items.length === 0 ? (
             <FeedEmptyPanel keyword={keyword} collectMinutes={collectMinutes} onCollect={collectNow} />
-          ) : mode === 'deep' ? (
-            /* 深度视图 (P2 2026-09-27): 长文候选过滤, 纯前端 */
-            <FeedDeep items={deepItems} binding={binding} />
           ) : (
             <>
               {/* ① 今日必读 — 评分最高的头条 + 次级重点 */}
               <FeedMustRead lead={lead} secondaries={secondaries} itemsCount={items.length} binding={binding} />
 
-              {/* ② 待读 / 告警 (2026-09-27: alert 接真告警列表) + 游标分页 */}
+              {/* ② 待读 + 游标分页 */}
               <FeedQueue
-                mode={mode}
                 toRead={toRead}
                 binding={binding}
                 onOpen={markRead}
@@ -322,7 +291,7 @@ export function SentinelHomePage() {
               />
 
               {/* ③ 已读 — 仅本次会话真实打开过的条目, 无数据时整段不渲染 */}
-              {mode !== 'alert' && readItems.length > 0 && (
+              {readItems.length > 0 && (
                 <FeedRead items={readItems} binding={binding} onOpen={markRead} />
               )}
             </>

@@ -10,33 +10,12 @@
  *  - 全部选择器 scoped 在 .sentinel 下, 不污染全局 token
  *  - 主题跟随 html[data-theme] (与 ThemeContext 联动):
  *    默认暗色 (夜航), data-theme="light" 切晨间亮色
- *  - 阅读模式四态挂 .sentinel[data-mode]
+ *  - DEV-0484: 阅读模式四态 (.sentinel[data-mode]) 已清理 — 与今日闭环进度逻辑重复
  *  - 语义三色锁: mint=正常/新增/激活, amber=需注意, red=仅漏洞告警
  * ============================================================ */
 
-/* ===== 阅读模式 & 频道条 ===== */
-/* A1: sticky 偏移让出壳层顶栏高度 (--sn-topbar-h, V9-B2 前为版面条); 背景实底 (半透明会透出下层 sticky 条) */
-.sentinel .controlbar{
-  position:sticky;top:var(--sn-topbar-h);z-index:50;
-  display:flex;align-items:center;gap:16px;
-  padding:0 32px;height:52px;
-  background:var(--sn-bg);
-  backdrop-filter:blur(8px);
-  border-bottom:1px solid var(--sn-line);
-}
-.sentinel .modes{display:flex;border:1px solid var(--sn-line);border-radius:var(--radius-sm);overflow:hidden;flex:none}
-.sentinel .mode-btn{
-  padding:6px 16px;font-size:12.5px;color:var(--sn-ink-2);
-  border-right:1px solid var(--sn-line);
-  transition:all .15s ease;position:relative;
-}
-.sentinel .mode-btn:last-child{border-right:0}
-.sentinel .mode-btn:hover{background:var(--sn-bg-hover);color:var(--sn-ink)}
-.sentinel .mode-btn[aria-pressed="true"]{background:var(--sn-mint-dim);color:var(--sn-mint);font-weight:600}
-.sentinel .mode-btn.mode-alert-on[aria-pressed="true"]{background:var(--sn-red-dim);color:var(--sn-red)}
-
-.sentinel .channels{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-left:auto}
-.sentinel .channels::-webkit-scrollbar{display:none}
+/* ===== 顶栏工具组子项 (DEV-0487: 原两条 sticky 控制条已收编入壳 topbar 的 .sn-toolbar 插槽) =====
+   .sn-toolbar 基础排布在 shell.css; 此处只留 feed 子项 (搜索框/时间窗/scope) 的域内样式。 */
 .sentinel .chip{
   flex:none;display:flex;align-items:center;gap:7px;
   padding:5px 13px;border-radius:var(--radius-full);
@@ -165,50 +144,14 @@
 .sentinel .flash-item a:hover .flash-title{color:var(--sn-mint)}
 .sentinel .flash-tags{display:inline-flex;gap:6px;margin-left:8px;vertical-align:1px}
 /* B10 (2026-11-19): 分类标签 `.ftag` 与精选徽章 `.pick-badge` 统一到 L1 原语词汇 ——
-   分类标签 → `.tag`; 精选(状态) → `.badge b-ok`。两块样式随之删除。 */
-.sentinel .pick-score{font-size:11px;font-family:var(--sn-mono);color:var(--sn-ink-3)}
+   分类标签 → `.tag`; 精选(状态) → `.badge b-ok`。两块样式随之删除。
+   DEV-0484: `.pick-score` 随精选视图 (FeedPicked) 一并删除。 */
 .sentinel .flash-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .sentinel .flash-src{font-family:var(--sn-mono);font-size:11px;color:var(--sn-ink-3)}
 .sentinel .flash-item .agihunt-card-star{align-self:center}
 
-/* ===== 资讯告警列表 (2026-09-27 四模式 P1, NewsAlertList /api/alerts/v2) ===== */
-.sentinel .news-alert-list{padding-top:6px}
-.sentinel .na-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:2px solid var(--sn-line-strong)}
-.sentinel .na-tabs{display:inline-flex;gap:2px;flex-wrap:wrap}
-.sentinel .na-tab{font-size:12.5px;padding:5px 12px;border-radius:6px;color:var(--sn-ink-2);transition:background .15s ease,color .15s ease}
-.sentinel .na-tab:hover{background:var(--sn-bg-hover);color:var(--sn-ink)}
-.sentinel .na-tab.active{background:var(--sn-red-dim);color:var(--sn-red);font-weight:600}
-.sentinel .na-ops{margin-left:auto;display:flex;gap:8px}
-.sentinel .na-empty{padding:44px 0;text-align:center;font-size:13px;color:var(--sn-ink-3)}
-.sentinel .na-items{list-style:none;padding:0;margin:0}
-.sentinel .na-item{padding:12px 14px;margin:10px 0;border:1px solid var(--sn-line);border-left-width:3px;border-radius:var(--radius-sm);background:var(--sn-bg-lift)}
-.sentinel .na-item.unread{background:var(--sn-bg-hover)}
-.sentinel .na-bar{display:flex;align-items:center;gap:10px;font-family:var(--sn-mono);font-size:11px;color:var(--sn-ink-3)}
-.sentinel .na-sev{font-weight:700;letter-spacing:.06em}
-.sentinel .na-rule{padding:1px 7px;border-radius:3px;border:1px solid var(--sn-line);color:var(--sn-ink-2)}
-.sentinel .na-title{font-size:14.5px;font-weight:600;line-height:1.5;color:var(--sn-ink);margin-top:6px}
-.sentinel .na-desc{font-size:12.5px;line-height:1.6;color:var(--sn-ink-2);margin-top:4px}
-.sentinel .na-src{font-family:var(--sn-mono);font-size:11px;color:var(--sn-ink-3);margin-top:4px}
-.sentinel .na-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-/* severity 色条 — 哨兵三色锁: red=critical, amber=high, 中性=medium (仓库无独立黄 token) */
-.sentinel .na-item.sev-critical{border-left-color:var(--sn-red)}
-.sentinel .na-item.sev-critical .na-sev{color:var(--sn-red)}
-.sentinel .na-item.sev-high{border-left-color:var(--sn-amber)}
-.sentinel .na-item.sev-high .na-sev{color:var(--sn-amber)}
-.sentinel .na-item.sev-medium{border-left-color:var(--sn-ink-3)}
-.sentinel .na-item.sev-medium .na-sev{color:var(--sn-ink-3)}
-/* 「告警」按钮内未读徽标 (SentinelHomePage) */
-.sentinel .alert-unread-badge{
-  display:inline-block;margin-left:7px;padding:0 6px;border-radius:var(--radius-sm);
-  font-family:var(--sn-mono);font-size:10px;line-height:15px;vertical-align:1px;
-  background:var(--sn-red);color:var(--text-on-color);font-weight:700; /* DEV-0475: #fff → L1 令牌 */
-}
-.sentinel .abtn{
-  font-family:var(--sn-mono);font-size:11.5px;padding:4px 10px;border-radius:5px;
-  border:1px solid var(--sn-line-strong);color:var(--sn-ink-2);
-  transition:all .15s ease;
-}
-.sentinel .abtn:hover{border-color:var(--sn-red);color:var(--sn-ink)}
+/* DEV-0484: 资讯告警列表样式块 (news-alert-list/na-*/abtn/alert-unread-badge) 已随
+   NewsAlertList 组件删除 — 告警浏览 tab 退役, 判断转后端 AI 执行链 (news_alert_service)。 */
 
 /* ===== 右栏 ===== */
 .sentinel .rail{min-width:0}
@@ -259,30 +202,21 @@
   display:flex;gap:18px;flex-wrap:wrap;
 }
 
-/* ===== 阅读模式四态差异 ===== */
-.sentinel[data-mode="scan"] .standfirst,
-.sentinel[data-mode="scan"] .sub-item,
-.sentinel[data-mode="scan"] .secondary{display:none}
-.sentinel[data-mode="scan"] .flash-item{grid-template-columns:76px minmax(0,1fr) auto auto;padding:6px 8px}
-.sentinel[data-mode="scan"] .flash-side{display:none}
-.sentinel[data-mode="scan"] .story-top{padding-bottom:16px}
-.sentinel[data-mode="scan"] .headline{font-size:clamp(20px,2vw,25px)}
-.sentinel[data-mode="deep"] .headline{font-weight:700;letter-spacing:0;font-size:clamp(26px,2.8vw,36px);max-width:19em}
-.sentinel[data-mode="deep"] .standfirst{font-size:16px;line-height:1.85;max-width:56ch;-webkit-line-clamp:unset}
-.sentinel[data-mode="deep"] .flash-item{grid-template-columns:96px minmax(0,1fr) auto auto;padding:13px 8px}
-.sentinel[data-mode="deep"] .flash-title{font-size:15.5px;line-height:1.7}
-.sentinel[data-mode="alert"] .sub-item{opacity:.32;filter:saturate(.4)}
-.sentinel[data-mode="alert"] .story-top{opacity:.5}
+/* DEV-0484: 阅读模式四态差异 (data-mode scan/deep/alert 的版面密度规则) 已清理 —
+   资讯流恒为全量语义, 状态观测唯一入口 = 今日闭环进度 (.sn-daily-progress)。 */
 
 /* ===== 主题: 晨间亮色 (色板已统一走全局 token, 此处只留结构差异) ===== */
-html[data-theme="light"] .sentinel .controlbar{background:var(--sn-bg)}
+/* DEV-0487: light/paper 的控制条背景覆写已随两条 sticky 条退役删除 (topbar 自带 --sn-bg) */
 html[data-theme="light"] .sentinel .readmore{border-color:rgba(86,112,25,.35)} /* V9-B1: 旧 accent #04785c → 新 #567019 */
 
-/* ===== 主题: 纸面版 (P2 修订注③: 控制栏/链接/CTA 覆写, 与暖米黄协调) ===== */
-html[data-theme="paper"] .sentinel .controlbar{background:var(--sn-bg)}
+/* ===== 主题: 纸面版 (P2 修订注③: 链接/CTA 覆写, 与暖米黄协调) ===== */
 html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
 
-/* ===== 响应式 ===== */
+/* ===== 响应式 (DEV-0487: 工具组单行自适应 — 1280 收起 scope 计数, 850 由壳层整组换行) ===== */
+@media (max-width:1500px){
+  /* DEV-0487: scope 计数与侧栏心跳卡「今日收录」重复, ≤1500 让位顶栏单行 (title 悬浮仍可达) */
+  .sentinel .feed-scope{display:none}
+}
 @media (max-width:1240px){
   .sentinel .layout{grid-template-columns:minmax(0,1fr) 300px}
 }
@@ -290,7 +224,6 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
   .sentinel .layout{grid-template-columns:minmax(0,1fr)}
   .sentinel .rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:28px}
   .sentinel .rail-mod + .rail-mod{margin-top:0}
-  .sentinel .controlbar{padding-left:20px;padding-right:20px}
   .sentinel .sn-domainbar{padding-left:20px;padding-right:20px}
   .sentinel .layout{padding:24px 20px 56px}
   .sentinel .endnote{padding:0 20px 40px}
@@ -299,15 +232,12 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
   .sentinel .flash-item{grid-template-columns:72px minmax(0,1fr) auto}
   .sentinel .flash-side{display:none}
   .sentinel .sub-index{display:none}
-  .sentinel .modes{order:2;margin-left:auto}
-  .sentinel .channels{order:1;margin-left:0;width:100%}
-  .sentinel .controlbar{height:auto;padding-top:10px;padding-bottom:10px;flex-wrap:wrap;row-gap:8px}
   .sentinel .head-foot{gap:14px}
   .sentinel .rail{grid-template-columns:1fr}
 }
 
 /* ===== 资料层 · URL 导入 ===== */
-.sentinel .sn-import{display:flex;align-items:center;gap:8px}
+.sentinel .sn-import{display:flex;align-items:center;gap:8px;flex:none} /* DEV-0487: 顶栏内不收缩 */
 .sentinel .sn-import-form{display:flex;align-items:center;gap:8px}
 .sentinel .sn-import-form input{font-size:12px;padding:5px 9px}
 .sentinel .sn-import-msg{font-size:11px;color:var(--sn-ink-3);max-width:280px}
@@ -353,14 +283,11 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
    资讯域拆成 8 个区块文件后, 每个区块都自带一份行内 style 字面量;
    行内 style 同时违宪 (AGENTS: 行内 style 仅允许 dynamic 计算值) 且占首屏 JS 体积。
    动态色值 (tag 色 / 兴趣域命中色) 仍留在行内, 由 --sn-* token 驱动。 */
-/* 检索条 (第二条 controlbar): 双类提高特异性, 压过窄屏媒体查询里的 padding 覆盖 */
-.sentinel .controlbar.controlbar-search{
-  z-index:49;height:auto;min-height:52px;padding:10px 32px;gap:12px;flex-wrap:wrap;
-}
-.sentinel .search-box.search-box-feed{max-width:320px;width:auto;flex:1 1 220px;min-width:180px}
+/* DEV-0487: 原第二条 sticky 检索控制条容器块已删除 — 子项样式如下, 容器由壳层 .sn-toolbar 承担 */
+.sentinel .search-box.search-box-feed{max-width:320px;width:auto;flex:1 1 220px;min-width:160px}
 .sentinel .search-box .search-icon-feed{display:flex;align-items:center}
-.sentinel .time-range{display:flex;align-items:center;gap:4px}
-.sentinel .feed-scope{margin-left:auto}
+.sentinel .time-range{display:flex;align-items:center;gap:4px;flex:none} /* DEV-0487: 顶栏内不收缩 */
+.sentinel .feed-scope{margin-left:auto;white-space:nowrap} /* DEV-0487: 顶栏单行内不换行; ≤1280 整段隐藏 */
 /* 游标分页行 (FeedQueue) */
 .sentinel .pagination-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:18px}
 /* B10: `.ftag-outline` 描边变体随之删除 (次级重点区改用 `.tag` + 行内 transparent 背景)。 */
@@ -398,13 +325,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
    设计源 demo page-intel @1440 层叠生效值; 色值一律走 --sn-* 令牌 (硬编码近似映射与
    渐变→纯色、9px→10px 字号等偏离全录 DEV-0471, demo--paper→--sn-bg-lift、
    demo--dark→--sn-inv、demo--radius 16px→字面 16px)。 */
-.sentinel .sn-source-alert{
-  display:flex;align-items:center;gap:10px;
-  background:var(--sn-amber-dim);
-  border:1px solid color-mix(in srgb,var(--sn-amber) 40%,var(--sn-line));
-  color:var(--sn-ink);border-radius:9px;padding:11px 14px;margin-bottom:16px;font-size:11px;
-}
-.sentinel .sn-source-alert .sn-ghostbtn{margin-left:auto}
+/* DEV-0486: .sn-source-alert 采集源异常悬浮条已删除 — 管道状态提示唯一入口 = 侧栏心跳卡。 */
 /* demo 按钮主流形态是 `.btn small` (index.html 全文 44 处 vs 基础 `.btn` 25 处):
    基础 .btn L10 (radius 9px / fw650 / inline-flex / justify-content center / gap 8px /
    border 1px solid var(--line) / background var(--paper) / white-space nowrap)
@@ -516,10 +437,7 @@ html[data-theme="paper"] .sentinel .readmore{border-color:rgba(45,36,26,.35)}
   .sentinel .sn-signal-card{min-height:215px}
   .sentinel .sn-radar-wrap{min-height:190px}
 }
-@media (max-width:600px){
-  .sentinel .sn-source-alert{align-items:flex-start;flex-wrap:wrap}
-  .sentinel .sn-source-alert .sn-ghostbtn{margin-left:0}
-}
+/* DEV-0486: @600 档 sn-source-alert 换行规则已随组件删除 */
 /* ===== V9-B4 (DEV-0472): /work 工作台 — pagehead / 双 tab / 简报 / 能力 / 行动 =====
    设计源 demo `#page-workbench` @1440 层叠生效值; 类名统一 sn- 前缀 (demo 通用名
    .stage/.action-card/.ability 与既有/未来冲突, 见 DEV-0472)。

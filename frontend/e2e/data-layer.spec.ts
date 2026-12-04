@@ -45,13 +45,13 @@ test.describe('资讯雷达 /', () => {
     await expect(page.locator('article').first()).toBeVisible({ timeout: 15_000 });
   });
 
-  test('频道条与检索条存在并可交互', async ({ page }) => {
+  test('筛选入口与检索条存在并可交互', async ({ page }) => {
     await page.goto('/');
     // 检索输入框 (全文搜索)
     const search = page.getByRole('textbox').or(page.getByRole('searchbox'));
     await expect(search.first()).toBeVisible({ timeout: 15_000 });
-    // 频道 chips (全量/精选/深度/告警)
-    await expect(page.getByRole('button', { name: /全量/ })).toBeVisible();
+    // DEV-0484: 阅读模式四档 (全量/精选/深度/告警) 已清理, controlbar 交互入口 = 筛选
+    await expect(page.getByRole('button', { name: /^筛选/ })).toBeVisible();
   });
 
   test('摘要不得泄漏原始 HTML 标签 (plainSummary 契约回归钉)', async ({ page }) => {

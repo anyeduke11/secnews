@@ -85,7 +85,7 @@ export function ExtractPage({ onBack }: { onBack?: () => void }) {
   };
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-4 max-w-[var(--read-w)]">
       <ToolPageHeader variant="compact" prefix="EXT" title="自动标签提取" onBack={goBack} />
 
       {/* 预览 */}

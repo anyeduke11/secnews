@@ -47,30 +47,10 @@ function localDateKey(d: Date): string {
 }
 
 /**
- * 源告警条 — demo .source-alert: 源失联/延迟才出现, 「重试」= pipe.reload 只读重拉
- * (GET /api/sources/health, 非 POST /api/refresh — DEV-0167 自激禁令)。
+ * 源告警条 (FeedSourceAlert) 已删除 (DEV-0486 owner 裁决) — 采集管道状态在侧栏
+ * 「系统 / SYSTEM」心跳卡 (shell.css .sn-system-card) 已有持续提示,
+ * 页内悬浮告警条属重复提醒; 源失联/延迟的处置入口 = 设置→运维 源健康页。
  */
-export function FeedSourceAlert() {
-  const { pipe, reload } = usePipe();
-  if (!pipe) return null;
-  if (pipe.stale <= 0 && pipe.dead <= 0 && pipe.health !== '告警') return null;
-  const parts: string[] = [];
-  if (pipe.dead > 0) parts.push(`${pipe.dead} 个采集源失联`);
-  if (pipe.stale > 0) parts.push(`${pipe.stale} 个源超 2 小时未更新`);
-  return (
-    <div className="sn-source-alert" role="status">
-      <span>采集源异常:{parts.join(' · ')}</span>
-      <button
-        type="button"
-        className="sn-ghostbtn"
-        onClick={reload}
-        title="只读重拉源健康快照 (GET /api/sources/health), 不触发采集"
-      >
-        重试
-      </button>
-    </div>
-  );
-}
 
 export interface FeedRadarOverviewProps {
   /** 核心信号条目 (首页 feed 第 1 条, 无数据传 null 则整卡缺席) */

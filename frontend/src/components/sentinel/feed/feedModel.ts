@@ -5,7 +5,9 @@
  */
 import { CATEGORIES, type HotspotItem } from '../../../types';
 
-export type ReadMode = 'brief' | 'scan' | 'deep' | 'alert';
+// DEV-0484: ReadMode 四档 (brief/scan/deep/alert) 已随「历史资讯类型清理」退役 —
+// 阅读模式与今日闭环进度 (发现/解读/沉淀/行动/输出) 逻辑重复, owner 裁决保留后者;
+// 告警判断转后端 AI 执行链 (scheduler/jobs/collect.py → news_alert_service)。
 
 export interface QualityGateStat {
   pass: number;

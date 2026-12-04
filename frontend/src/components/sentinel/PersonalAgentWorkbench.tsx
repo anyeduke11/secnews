@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import './personal-agent.css';
 
 type ViewKey = 'overview' | 'intel' | 'knowledge' | 'actions';
@@ -290,6 +290,9 @@ function AgentContextDrawer({ selection, knowledge, actions, onClose, onSaveInte
   );
 }
 
+/** DEV-0483: 问候称呼 — 首次打开提交一次, localStorage 持久化; 已有值即不再出表单 (无修改入口)。 */
+const NAME_KEY = 'hotspot-work-name';
+
 export function PersonalAgentWorkbench() {
   const [view, setView] = useState<ViewKey>('overview');
   const [selection, setSelection] = useState<Selection>(null);
@@ -301,6 +304,9 @@ export function PersonalAgentWorkbench() {
   const [intelFilter, setIntelFilter] = useState<'all' | Severity>('all');
   const [knowledgeQuery, setKnowledgeQuery] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  // 初始渲染即读持久化称呼 (DEV-0483): null = 首次访问, 显示提交表单
+  const [userName, setUserName] = useState<string | null>(() => localStorage.getItem(NAME_KEY));
+  const [nameDraft, setNameDraft] = useState('');
   const timerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -316,6 +322,14 @@ export function PersonalAgentWorkbench() {
   };
 
   const openSelection = (kind: ItemKind, id: string) => setSelection({ kind, id });
+
+  const submitName = (e: FormEvent) => {
+    e.preventDefault();
+    const value = nameDraft.trim();
+    if (!value) return;
+    localStorage.setItem(NAME_KEY, value);
+    setUserName(value);
+  };
 
   const saveIntel = (id: string) => {
     const intel = findIntel(id);
@@ -397,8 +411,24 @@ export function PersonalAgentWorkbench() {
         <header className="pa-pagehead">
           <div>
             <div className="pa-kicker">PERSONAL SECURITY AGENT / 02</div>
-            <h1>早上好，林舟<span>.</span></h1>
+            <h1>早上好，{userName ?? '新朋友'}<span>.</span></h1>
             <p>你的个人安全副驾已就位。今天先处理最值得关注的三件事。</p>
+            {!userName && (
+              <form className="pa-name-form" onSubmit={submitName}>
+                <label htmlFor="pa-name-input">初次见面 · 怎么称呼你？</label>
+                <div className="pa-name-row">
+                  <input
+                    id="pa-name-input"
+                    value={nameDraft}
+                    onChange={e => setNameDraft(e.target.value)}
+                    placeholder="输入称呼"
+                    maxLength={20}
+                    autoComplete="off"
+                  />
+                  <button type="submit" className="pa-button primary" disabled={!nameDraft.trim()}>保存</button>
+                </div>
+              </form>
+            )}
           </div>
           <div className="pa-head-meta">
             <span className="pa-online"><i /> Agent 在线</span>

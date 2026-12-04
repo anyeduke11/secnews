@@ -1,12 +1,16 @@
 # DEV_LOG 全量索引
 
-> 共 344 条（主文件 15 条 + 归档 329 条）；最后更新 2026-12-03 19:17。
+> 共 348 条（主文件 17 条 + 归档 331 条）；最后更新 2026-12-04 11:21。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 15 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 351 个 = 解析条目 344 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 17 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 355 个 = 解析条目 348 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0482] | 2026-12-04 - | 遗留页宽契约收敛（--read-w 令牌 + ReportPage .ed-tabs 收纳） | `frontend/src/tokens/tokens.css` · `components/report/Report | - |
+| [DEV-0481] | 2026-12-04 - | design-taste-frontend 风格契约收敛批（外部遗留纳入 + 宽度/圆角/内边距令牌 | `frontend/src/components/sentinel/{sentinel-action.css,senti | - |
+| [DEV-0480] | 2026-12-03 - | 保留外部会话遗留并单独提交（/work Personal Agent 工作站 + 全局视觉打磨 +  | `frontend/src/main.tsx` · `frontend/src/tokens/tokens.css` · | - |
+| [DEV-0479] | 2026-12-03 - | 画中画双壳修复 + 复习页显示异常修复（enrich 接线 / 孤儿记录 / 路由归位） | `frontend/src/routes/index.tsx` · `shell/menuOf.ts` · `compo | - |
 | [DEV-0478] | 2026-12-03 - | e2e 全面实跑 + 排版一致性批（HTML 泄漏 / 侧栏溢出 / 叠字 / 脏数据 500） | `e2e/smoke.spec.ts` · `e2e/data-layer.spec.ts` · `feed/FeedR | - |
 | [DEV-0477] | 2026-12-03 - | 挂账测试撑活模块裁决批（oauth_provider 删 / source_pipeline 删 / | `backend/services/{oauth_provider,source_pipeline}.py`(删) ·  | - |
 | [DEV-0476] | 2026-12-03 - | 孤儿代码全面清理批（死文件 20 + 死导出 49 + 本地垃圾 86） | `frontend/src/types/index.ts` · `api/{secnews,commands,knowl | - |

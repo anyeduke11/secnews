@@ -468,7 +468,7 @@ export interface DeepReadResponse {
 }
 
 /**
- * RSS 原始摘要 → 可读纯文本 (standfirst/命令栏等纯文本展示位共用)。
+ * RSS 原始摘要 → 可读纯文本 (standfirst 等纯文本展示位共用)。
  *
  * 源数据常带 HTML 残留 (如 `<p>IT之家 10 月 8 日消息，…</p>`), 直接插值
  * 会把标签当字面文本展示。清洗管线:

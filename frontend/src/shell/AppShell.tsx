@@ -21,12 +21,14 @@ import { trackNav } from '../lib/navTrack';
 import type { SentinelLayer } from './types';
 import './shell.css';
 
-export function SentinelShell({ layer, mode = 'brief', ingested, children }: {
+export function SentinelShell({ layer, ingested, toolbar, children }: {
   /** 四菜单高亮; null = 工具页 (由 menuOf(pathname) 自动推断归属) */
   layer: SentinelLayer | null;
-  mode?: string;
+  // DEV-0484: mode prop (阅读模式四档) 已退役 — 与今日闭环进度逻辑重复, 资讯流恒为全量
   /** 今日收录: 页面自算则传值 (null = 该页无此口径显示 …); 不传则壳自取 24h total */
   ingested?: number | null;
+  /** DEV-0487: 页级工具组插槽 — 渲染于 topbar 面包屑与右段 meta 之间 (首页检索条收编于此) */
+  toolbar?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { pathname } = useLocation();
@@ -57,11 +59,12 @@ export function SentinelShell({ layer, mode = 'brief', ingested, children }: {
 
   return (
     <PipeProvider>
-      <div className="sentinel sn-shell" data-mode={mode}>
+      <div className="sentinel sn-shell">
         <MenuNav
           activeLayer={activeLayer}
           bandItems={bandItems}
           heartbeat={<PipeBar ingested={shownIngested} />}
+          toolbar={toolbar}
         >
           {children}
         </MenuNav>

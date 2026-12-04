@@ -74,6 +74,8 @@
      全部为既有 token 的别名, 不引入新色值/新时长, 三态主题随 var() 自动跟随。 */
   --shell-w: 1240px;   /* V9-B2 (DEV-0470): 内容列宽 = demo 桌面**层叠生效**值 .content{max-width:1240px}
                             (L10 基础档 1500px 被后置顶层 refinement L55 顶掉, 非手机档; 见 shell.css 头注释) */
+  --read-w: 896px;     /* DEV-0482: 阅读栏列宽 = 原裸 Tailwind max-w-4xl 等值, 页级文本流页面
+                            (/search · /tags · /extract · /secnews/analyze) 统一消费, 宽度不再各写各的 */
   --dur-fast: var(--duration-fast);
   --dur-normal: var(--duration-normal);
   --dur-slow: var(--duration-slow);

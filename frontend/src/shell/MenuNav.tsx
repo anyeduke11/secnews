@@ -5,14 +5,13 @@
  * 2026-12-02 V9-B2 (DEV-0470) 壳层重构: masthead 顶部报头 + bandnav 吸顶圆条 →
  *  - aside.sn-sidebar: brandmark + 「工作空间 / WORKSPACE」三项 + 「系统 / SYSTEM」设置项 + 底部采集管道心跳卡
  *      (demo index.html L64-73 实测侧栏仅 4 个一级 navitem, 不含任何二级项)
- *  - header.sn-topbar: 窄屏抽屉开关 + 面包屑 + CommandBar + 主题切换 + 时钟 (60px sticky)
+ *  - header.sn-topbar: 窄屏抽屉开关 + 面包屑 + 页级工具组插槽 (DEV-0487) + 主题切换 + 时钟 (60px sticky; DEV-0485 起 CommandBar 已移除)
  *  - nav.sn-subtabs : 当前一级菜单的二级域 (V9 tab 语言); gate 关闭不渲染; **不可折叠** (demo 无折叠, 偏好键随之退役)
  * 不变量: aria-label="主导航" / trackNav('tab_click'|'chip_click') / cycleTheme 四态链 / Logo → /work / 品牌名 SecNews。
  */
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
-import { CommandBar } from '../components/sentinel/CommandBar';
 import { chipIsCurrent, LAYER_DEFS, normalizeLayer } from './menuOf';
 import { trackNav } from '../lib/navTrack';
 import type { BandItem, SentinelLayer } from './types';
@@ -26,13 +25,15 @@ function clockText(d: Date): string {
 const WORKSPACE_LAYERS = LAYER_DEFS.filter(d => d.layer !== 'settings');
 const SYSTEM_LAYERS = LAYER_DEFS.filter(d => d.layer === 'settings');
 
-export function MenuNav({ activeLayer, bandItems, heartbeat, children }: {
+export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }: {
   /** 当前菜单归属 (null = 工具页且未命中 menuOf) */
   activeLayer: SentinelLayer | null;
   /** 二级导航条入口 (已按 gate 过滤) */
   bandItems: BandItem[];
   /** 侧栏底部采集管道心跳卡 (由壳注入 PipeBar, 保持 PipeProvider 在同一棵树) */
   heartbeat?: React.ReactNode;
+  /** DEV-0487: 页级工具组 (渲染于 topbar 内, 面包屑与 meta 之间) */
+  toolbar?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const navigate = useNavigate();
@@ -123,8 +124,8 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, children }: {
 
           <div className="sn-crumb">工作空间 / <b>{crumb}</b></div>
 
-          {/* v0.8.6 P1-4 / M4: 命令栏常驻顶栏 (PRD 用例 B; 零新路由) */}
-          <CommandBar />
+          {/* DEV-0487: 页级工具组插槽 (首页检索/筛选收编入顶栏单行; 原 CommandBar 已于 DEV-0485 删除) */}
+          {toolbar}
 
           <div className="sn-meta">
             <button type="button" className="iconbtn" onClick={cycleTheme} aria-label={theme === 'dark' ? '切换到纸面版' : theme === 'paper' ? '切换到跟随系统' : theme === 'system' ? '切换到晨间亮色' : '切换到夜航暗色'}>

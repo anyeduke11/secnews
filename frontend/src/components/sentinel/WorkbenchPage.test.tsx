@@ -9,6 +9,7 @@ function renderPage() {
 
 describe('WorkbenchPage — card-based Personal Agent demo', () => {
   beforeEach(() => {
+    localStorage.clear(); // DEV-0483: 称呼持久化在 localStorage, 每例从「首次访问」态开始
     vi.stubGlobal('fetch', vi.fn(async () => ({
       ok: true,
       json: async () => ({ items: [], total: 0, sources: [], funnel: [], queue: { pending: 0, running: 0, error: 0 } }),
@@ -19,11 +20,27 @@ describe('WorkbenchPage — card-based Personal Agent demo', () => {
 
   it('renders the card-based workstation inside the V9 work shell', () => {
     const { container } = renderPage();
-    expect(screen.getByRole('heading', { name: /早上好，林舟/ })).toBeInTheDocument();
+    // DEV-0483: 称呼改为首次打开提交, 未设置时问候语落「新朋友」并出现表单
+    expect(screen.getByRole('heading', { name: /早上好，新朋友/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '初次见面 · 怎么称呼你？' })).toBeInTheDocument();
     expect(screen.getByText(/先确认风险/)).toBeInTheDocument();
     expect(container.querySelector('.navitem.active')).toHaveTextContent('工作台');
     expect(container.querySelectorAll('.pa-panel')).toHaveLength(4);
     expect(container.querySelectorAll('.pa-priority-item')).toHaveLength(3);
+  });
+
+  it('称呼仅提交一次: 保存后写入 localStorage 且表单不再出现 (DEV-0483)', () => {
+    const { unmount } = renderPage();
+    fireEvent.change(screen.getByRole('textbox', { name: '初次见面 · 怎么称呼你？' }), { target: { value: ' Duke ' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByRole('heading', { name: /早上好，Duke/ })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '初次见面 · 怎么称呼你？' })).not.toBeInTheDocument();
+    expect(localStorage.getItem('hotspot-work-name')).toBe('Duke');
+    // 重新打开 (remount 读持久化值): 直接带称呼, 无表单
+    unmount();
+    renderPage();
+    expect(screen.getByRole('heading', { name: /早上好，Duke/ })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '初次见面 · 怎么称呼你？' })).not.toBeInTheDocument();
   });
 
   it('runs a natural-language command and opens the relevant card grid', async () => {

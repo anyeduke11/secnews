@@ -26,6 +26,16 @@
 .sentinel .pa-pagehead h1 { margin: 8px 0; font-size: 34px; line-height: 1.12; letter-spacing: -.045em; font-weight: 760; }
 .sentinel .pa-pagehead h1 span { color: var(--sn-accent); }
 .sentinel .pa-pagehead p { margin: 0; color: var(--sn-ink-3); font-size: 14px; }
+/* DEV-0483: 称呼一次性提交表单 (仅首次访问渲染; 保存后写 localStorage, 表单永不再现) */
+.sentinel .pa-name-form { margin-top: 12px; }
+.sentinel .pa-name-form label { display: block; margin-bottom: 6px; color: var(--sn-ink-2); font-size: 12px; font-weight: 600; }
+.sentinel .pa-name-row { display: flex; align-items: center; gap: 8px; }
+.sentinel .pa-name-row input {
+  width: 220px; max-width: 60vw; padding: 8px 11px;
+  border: 1px solid var(--sn-line-strong); border-radius: var(--radius-md);
+  background: var(--sn-bg-card); color: var(--sn-ink); font-size: 13px; outline: 0;
+}
+.sentinel .pa-name-row input:focus { border-color: var(--sn-accent); }
 .sentinel .pa-head-meta { display: grid; justify-items: end; gap: 9px; flex: none; }
 .sentinel .pa-online {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px;

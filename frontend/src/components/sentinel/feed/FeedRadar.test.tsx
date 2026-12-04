@@ -17,7 +17,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { __resetQueryCache } from '../../../hooks/useQuery';
 import type { HotspotItem } from '../../../types';
-import { FeedRegRadar, FeedRadarOverview, FeedSourceAlert } from './FeedRadar';
+import { FeedRegRadar, FeedRadarOverview } from './FeedRadar';
 
 // ── pipe 快照 mock (可变, 逐用例设定) ───────────────────────────
 interface PipeSnap {
@@ -139,35 +139,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('FeedSourceAlert', () => {
-  it('pipe 快照缺失或源全健康 → 整条不渲染', () => {
-    pipeSnap = null;
-    const { container, rerender } = render(<FeedSourceAlert />);
-    expect(container.innerHTML).toBe('');
-
-    pipeSnap = snap({ stale: 0, dead: 0, health: '良好' });
-    rerender(<FeedSourceAlert />);
-    expect(container.innerHTML).toBe('');
-
-    // 仅 health 告警 (stale/dead 归零) 仍须出现 — 三条件是「或」语义
-    pipeSnap = snap({ stale: 0, dead: 0, health: '告警' });
-    rerender(<FeedSourceAlert />);
-    expect(container.querySelector('.sn-source-alert')).toBeTruthy();
-  });
-
-  it('失联与延迟同时报出, 「重试」只调 reload 不发采集请求', async () => {
-    pipeSnap = snap({ stale: 2, dead: 1, health: '一般' });
-    render(<FeedSourceAlert />);
-    const bar = await screen.findByRole('status');
-    expect(bar.textContent).toContain('1 个采集源失联');
-    expect(bar.textContent).toContain('2 个源超 2 小时未更新');
-
-    fireEvent.click(screen.getByRole('button', { name: '重试' }));
-    expect(pipeReload).toHaveBeenCalledTimes(1);
-    const refreshCalls = fetchMock.mock.calls.filter(c => String(c[0]).includes('/api/refresh'));
-    expect(refreshCalls).toHaveLength(0);
-  });
-});
+// DEV-0486: FeedSourceAlert describe 块已随组件删除 — 采集源异常悬浮条退役,
+// 管道状态提示唯一入口 = 侧栏心跳卡 (AppShell.test.tsx 覆盖)。
 
 describe('FeedRadarOverview · 今日闭环', () => {
   it('count>0 记 done, 首个未达标记 current;「输出」只计今日简报', async () => {

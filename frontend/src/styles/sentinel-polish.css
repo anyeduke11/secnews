@@ -82,15 +82,7 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
   -webkit-backdrop-filter: blur(14px);
 }
 
-.sentinel.sn-shell .cmdbar {
-  border-radius: 10px;
-  box-shadow: var(--shadow-card);
-  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
-}
-
-.sentinel.sn-shell .cmdbar:focus-within {
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
+/* DEV-0485: .cmdbar 胶囊阴影/focus 环块已随 CommandBar 组件删除 */
 
 .sentinel.sn-shell .sn-subtabs {
   background: color-mix(in srgb, var(--sn-bg-card) 55%, var(--sn-bg));
@@ -182,7 +174,7 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
 }
 
 /* Inputs */
-.sentinel.sn-shell :is(.editorial-input, .search-box input, .cmdbar, .st-input, .st-textarea, .st-select, .ac-qcap input, .pa-search, .pa-command-form) {
+.sentinel.sn-shell :is(.editorial-input, .search-box input, .st-input, .st-textarea, .st-select, .ac-qcap input, .pa-search, .pa-command-form) {
   border-color: var(--sn-line);
   border-radius: 10px;
   background: var(--sn-bg-card);
@@ -279,11 +271,7 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
   padding: 24px var(--page-gutter) 48px;
 }
 
-.sentinel.sn-shell .controlbar,
-.sentinel.sn-shell .controlbar.controlbar-search {
-  padding-right: var(--page-gutter);
-  padding-left: var(--page-gutter);
-}
+/* DEV-0487: .controlbar 两条 sticky 条的 gutter 覆写已随收编顶栏删除 (topbar 自带 padding) */
 
 .sentinel.sn-shell .feed-mode-actions {
   display: flex;
@@ -314,6 +302,7 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
   background: var(--sn-bg-card);
   color: var(--sn-ink-2);
   box-shadow: var(--shadow-card);
+  white-space: nowrap; /* DEV-0487: 顶栏工具组内不被 flex 收缩换行 (窄屏整组换行由 @850 承担) */
 }
 
 .sentinel.sn-shell .sn-filter-toggle:hover,
@@ -409,10 +398,6 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
   color: var(--sn-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-.sentinel.sn-shell .sn-source-alert {
-  margin-bottom: 12px;
 }
 
 .sentinel.sn-shell .sn-daily-progress {
@@ -554,7 +539,7 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
   background: var(--sn-bg-card);
 }
 
-.sentinel.sn-shell :is(.sn-source-alert, .sn-reg-empty) {
+.sentinel.sn-shell :is(.sn-reg-empty) {
   border-radius:var(--radius-md);
 }
 
@@ -866,10 +851,7 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
     --page-gutter: 16px;
   }
 
-  .sentinel.sn-shell .controlbar.controlbar-search {
-    row-gap: 10px;
-  }
-
+  /* DEV-0487: controlbar-search row-gap 已随顶栏收编删除; 搜索框整行占位保留 */
   .sentinel.sn-shell .search-box.search-box-feed {
     flex-basis: 100%;
     max-width: none;

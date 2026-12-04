@@ -263,17 +263,16 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
 
   const openFilters = () => fireEvent.click(screen.getByRole('button', { name: /^筛选/ }));
 
-  it('渲染哨兵骨架: 品牌 + 管道心跳 + 四态模式 + 频道 chips', async () => {
+  it('渲染哨兵骨架: 品牌 + 管道心跳 + 筛选入口 + 频道 chips', async () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
 
     // 品牌
     expect(screen.getByText('SecNews')).toBeInTheDocument();
     // V9-B2: 管道心跳 = 侧栏底部系统卡 (原通栏 pressbar「PIPELINE LIVE」)
     expect(screen.getByText('采集管道 / PIPELINE')).toBeInTheDocument();
-    // 四态阅读模式 (P1 2026-09-27 文案: brief=全量 / scan=精选)
-    for (const label of ['全量', '精选', '深度', '告警']) {
-      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
-    }
+    // DEV-0484: 阅读模式四档 (全量/精选/深度/告警) 已清理 — 检索/筛选入口见 DEV-0487 顶栏工具组用例
+    expect(screen.queryByRole('button', { name: '全量' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^筛选/ })).toBeInTheDocument();
     // 频道 chips 收进页内筛选面板, 默认不占首屏
     expect(screen.queryByRole('button', { name: /^全部/ })).toBeNull();
     openFilters();
@@ -300,21 +299,8 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     expect(screen.getByText(/PAGE 1 · 5 ITEMS/)).toBeInTheDocument();
   });
 
-  it('alert 模式渲染真告警列表 NewsAlertList (P1 2026-09-27, 撤假告警)', async () => {
-    render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole('button', { name: '告警' }));
-    // 真告警来自 /api/alerts/v2 (后端词表筛 + pi 复核落库), 不再是快讯池假条目
-    await waitFor(() => {
-      expect(screen.getByText('测试告警: Chrome 0day 在野利用')).toBeInTheDocument();
-    });
-    expect(screen.getByRole('tab', { name: '漏洞' })).toBeInTheDocument();
-    // 前端假告警 (快讯池「高危」badge + 可展开 detail) 已物理撤除
-    expect(screen.queryByText('高危')).toBeNull();
-  });
+  // DEV-0484: 「alert 模式渲染 NewsAlertList」用例已随告警浏览 tab 退役删除 —
+  // 告警判断转后端 AI 执行链 (news_alert_service), 未读数经闭环「行动」步展示。
 
   it('频道切换 → 以对应 category 重新拉取', async () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
@@ -343,20 +329,8 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     expect(hotspotCalls(fetchMock).at(-1)).toContain('category=all');
   });
 
-  it('阅读模式四态切换 (data-mode 属性驱动版面密度)', async () => {
-    const { container } = render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
-
-    // jsdom 不计算 CSS, 断言 data-mode 属性契约 (sentinel.css 按该属性切换版面)
-    const root = container.querySelector('.sentinel')!;
-    expect(root).toHaveAttribute('data-mode', 'brief');
-    fireEvent.click(screen.getByRole('button', { name: '精选' }));
-    expect(root).toHaveAttribute('data-mode', 'scan');
-    fireEvent.click(screen.getByRole('button', { name: '告警' }));
-    expect(root).toHaveAttribute('data-mode', 'alert');
-    fireEvent.click(screen.getByRole('button', { name: '深度' }));
-    expect(root).toHaveAttribute('data-mode', 'deep');
-  });
+  // DEV-0484: 「阅读模式四态切换 (data-mode)」用例已随四档清理删除 —
+  // 壳层不再有 data-mode 属性, 资讯流恒为全量语义。
 
   it('空数据 → 空态面板, 不白屏', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
@@ -814,13 +788,17 @@ describe('SentinelHomePage — SSE 刷新节奏契约 (cadence 修正批)', () =
   });
 });
 
-describe('SentinelHomePage — A1 sticky 层叠修整 (DEV-0188)', () => {
-  it('两条 controlbar: 检索条 sticky 偏移联动壳层顶栏高度变量 (controlbar 不依赖数据加载, 始终渲染)', () => {
+describe('SentinelHomePage — DEV-0487 顶栏工具组单行化', () => {
+  it('筛选+检索收编入壳 topbar 的 .sn-toolbar, 原两条 sticky controlbar 退役', () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-    const bars = document.querySelectorAll<HTMLElement>('.controlbar');
-    expect(bars.length).toBe(2);
-    // 第二条 (检索条) 的 sticky top 让出壳层 topbar 高度 + 第一条高度
-    expect(bars[1].style.top).toBe('calc(var(--sn-topbar-h) + 52px)');
+    // 旧结构不得复活 (两条 sticky 控制条物理删除)
+    expect(document.querySelectorAll('.controlbar')).toHaveLength(0);
+    // 新契约: 工具组渲染在 topbar 内, 检索与筛选同组共存
+    const toolbar = document.querySelector('.sn-topbar .sn-toolbar');
+    expect(toolbar).toBeTruthy();
+    expect(toolbar?.querySelector('input[name="sentinel-hotspot-search"]')).toBeTruthy();
+    expect(toolbar?.querySelector('.sn-filter-toggle')).toBeTruthy();
+    expect(toolbar?.querySelector('.time-range')).toBeTruthy();
   });
 });
 
@@ -845,98 +823,8 @@ describe('SentinelHomePage — 精选/深度视图 (P2 2026-09-27)', () => {
     vi.restoreAllMocks();
   });
 
-  it('四模式文案收尾: 全量/精选/深度/告警, 无 简报/扫描 残留', async () => {
-    render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
-    for (const label of ['全量', '精选', '深度', '告警']) {
-      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
-    }
-    // P1 文案语义化后的残留检查: 旧文案不得再出现
-    expect(screen.queryByRole('button', { name: /简报/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /扫描/ })).toBeNull();
-  });
-
-  it('精选视图: 切到精选 → 拉 /api/hotspots/picked, 渲染 pick_score 与精选徽章, 不混排常规快讯', async () => {
-    render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('button', { name: '精选' }));
-
-    await waitFor(() => {
-      expect(fetchMock.mock.calls.some(c => String(c[0]).startsWith('/api/hotspots/picked'))).toBe(true);
-    });
-    // picked 数据渲染 (列表行复用 flash-item 结构)
-    expect(await screen.findByText('精选条目一')).toBeInTheDocument();
-    expect(screen.getByText('精选条目二')).toBeInTheDocument();
-    // pick_score 数值直读后端落列值 (与「评分」标签同一行)
-    expect(screen.getByText(/92\.5/)).toBeInTheDocument();
-    // 精选徽章: 每行一个 (B10: pick-badge → 状态徽章族 `.badge b-ok`)
-    const badges = document.querySelectorAll('.badge.b-ok');
-    expect(badges.length).toBe(2);
-    // 常规 feed (头条 h1 / 快讯) 不与精选混排
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
-    expect(screen.queryByText('常规快讯条目')).toBeNull();
-  });
-
-  it('精选视图空态: picked 为空 → 暂无精选 — 下一轮采集后生成', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith('/api/hotspots/picked')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ count: 0, items: [] }) } as Response);
-      }
-      if (url.startsWith('/api/hotspots')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve(HOTSPOT_FIXTURE) } as Response);
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response);
-    }));
-    render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('button', { name: '精选' }));
-
-    // 诚实空态: 不回退假数据
-    expect(await screen.findByText('暂无精选')).toBeInTheDocument();
-    expect(screen.getByText(/下一轮采集后生成/)).toBeInTheDocument();
-  });
-
-  it('深度视图: title 命中深度词的条目入选, 其余不混入', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith('/api/hotspots/picked')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ count: 0, items: [] }) } as Response);
-      }
-      if (url.startsWith('/api/hotspots')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({
-          ...HOTSPOT_FIXTURE,
-          items: [
-            ...HOTSPOT_FIXTURE.items,
-            { id: 'h9', title: '云原生安全建设深度指南', summary: '', source: 'FreeBuf', url: 'https://example.com/9', category: 'security', published_at: nowIso(), score: 70 },
-          ],
-        }) } as Response);
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response);
-    }));
-    render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('button', { name: '深度' }));
-
-    // 命中 /深度/ 的标题入选
-    expect(await screen.findByText('云原生安全建设深度指南')).toBeInTheDocument();
-    // 非长文候选 (短摘要 + 无深度词标题) 不混入
-    expect(screen.queryByText('常规快讯条目')).toBeNull();
-  });
-
-  it('深度视图空态: 无长文候选 → 当前无深读候选 — 在条目上收藏后归入深读', async () => {
-    render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
-
-    // 默认 fixture 无一条满足 summary≥200 或深度词
-    fireEvent.click(screen.getByRole('button', { name: '深度' }));
-
-    expect(await screen.findByText('当前无深读候选')).toBeInTheDocument();
-    expect(screen.getByText(/在条目上收藏后归入深读/)).toBeInTheDocument();
-  });
+  // DEV-0484: 原「精选/深度视图 (P2 2026-09-27)」5 个用例 (四模式文案 / 精选×2 / 深度×2)
+  // 已随阅读模式四档清理删除 — 精选 (/api/hotspots/picked) 与深度 (长文过滤) 视图退役。
 
   // ── R-15: 资讯三段递进 / 今日一句话 / 右栏 Signal 摘要 ──
   it('R-15 三段递进: 必读与待读常驻, 已读只在真正打开过条目后出现', async () => {

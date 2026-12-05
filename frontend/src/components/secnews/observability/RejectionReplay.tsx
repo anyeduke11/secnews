@@ -134,7 +134,7 @@ export function RejectionReplay() {
       {items !== null && items.length > 0 && (
         <>
           <ul className="flex flex-col gap-2">
-            {items.map(r => <RejectionRow key={`${r.item_id}-${r.checked_at}`} r={r} />)}
+            {items.map(r => <RejectionRow key={r.id} r={r} />)}
           </ul>
           {total > items.length && (
             <button

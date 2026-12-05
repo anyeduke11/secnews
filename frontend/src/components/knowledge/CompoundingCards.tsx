@@ -72,7 +72,7 @@ export function TopConceptsCard({ top_concepts, textMuted }: { top_concepts: Top
             return (
               <div key={c.name} className="flex items-center gap-2">
                 <span
-                  className="text-[10px] font-mono w-4 text-right shrink-0"
+                  className="text-meta font-mono w-4 text-right shrink-0"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   {i + 1}
@@ -87,7 +87,7 @@ export function TopConceptsCard({ top_concepts, textMuted }: { top_concepts: Top
                       {c.name}
                     </span>
                     <span
-                      className="text-[10px] font-mono tabular-nums ml-2 shrink-0"
+                      className="text-meta font-mono tabular-nums ml-2 shrink-0"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {c.score}
@@ -101,7 +101,7 @@ export function TopConceptsCard({ top_concepts, textMuted }: { top_concepts: Top
                     }}
                   >
                     <div
-                      className="h-full rounded-full transition-all duration-500"
+                      className="h-full rounded-full transition-[width] duration-500"
                       style={{
                         width: `${barWidth}%`,
                         backgroundColor: 'var(--area-accent, var(--color-success))',
@@ -155,7 +155,7 @@ export function TriggerHealthCard({ trigger_health }: { trigger_health: TriggerH
               <div className="text-lg font-bold font-mono tabular-nums" style={{ color }}>
                 {val}
               </div>
-              <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+              <div className="text-meta mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                 {label}
               </div>
               <div
@@ -179,7 +179,7 @@ export function TriggerHealthCard({ trigger_health }: { trigger_health: TriggerH
           >
             {trigger_health.dead_letter_count}
           </div>
-          <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+          <div className="text-meta mt-0.5" style={{ color: 'var(--text-secondary)' }}>
             Dead
           </div>
           <div

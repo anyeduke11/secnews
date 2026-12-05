@@ -44,7 +44,7 @@ export function SecurityEntityDetail({ entity, onClose }: DetailProps) {
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] px-1.5 py-0.5 rounded"
+          <span className="text-meta px-1.5 py-0.5 rounded"
                 style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-secondary)' }}>
             {entityTypeLabel[entity.entity_type] || entity.entity_type}
           </span>

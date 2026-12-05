@@ -44,6 +44,10 @@ export function SentinelShell({ layer, ingested, toolbar, children }: {
   const bandItems = activeLayer
     ? SUBNAV_DEFS[normalizeLayer(activeLayer)].filter(it => !it.gate || features[it.gate])
     : [];
+  // /work 与 /knowledge 主页由页内视图 tab 承担切换；壳层二级导航只服务子路由，
+  // 避免同一视口出现两条同语义 tab 行。子路由仍保留完整 SUBNAV_DEFS。
+  const pageOwnsViewTabs = pathname === '/work' || pathname === '/work/'
+    || pathname === '/knowledge' || pathname === '/knowledge/';
 
   // B4 埋点接线 (spec §7): 壳层页访问 page_view — 路径切换即上报 (navTrack 缓冲批量)
   useEffect(() => {
@@ -63,6 +67,7 @@ export function SentinelShell({ layer, ingested, toolbar, children }: {
         <MenuNav
           activeLayer={activeLayer}
           bandItems={bandItems}
+          showSubTabs={!pageOwnsViewTabs}
           heartbeat={<PipeBar ingested={shownIngested} />}
           toolbar={toolbar}
         >

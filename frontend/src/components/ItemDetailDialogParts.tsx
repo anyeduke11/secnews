@@ -19,12 +19,12 @@ const labelStyle: React.CSSProperties = {
 export function BasicInfoSection({ item }: { item: KnowledgeItem }) {
   return (
     <div>
-      <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>基本信息</p>
+      <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>基本信息</p>
       <div className="rounded-[var(--radius-sm)] p-2.5" style={{ backgroundColor: 'var(--bg-hover)' }}>
         <div className="text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
           {item.title}
         </div>
-        <div className="text-[10px] space-y-0.5" style={{ color: 'var(--text-muted)' }}>
+        <div className="text-meta space-y-0.5" style={{ color: 'var(--text-muted)' }}>
           <div>来源: {item.source} {item.source_url && <span>· <a href={item.source_url} target="_blank" rel="noreferrer" style={{ color: 'var(--color-ai)' }}>原文链接</a></span>}</div>
           <div>录入时间: {item.ingested_at}</div>
         </div>
@@ -57,7 +57,7 @@ export function CategoryEditSection({
 }: CategoryEditSectionProps) {
   return (
     <div>
-      <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>分类</p>
+      <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>分类</p>
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label style={labelStyle}>domain</label>
@@ -109,14 +109,14 @@ export function ConceptsSection({ concepts }: { concepts?: string[] }) {
           concepts.map(c => (
             <span
               key={c}
-              className="px-2 py-0.5 rounded-[var(--radius-sm)] text-[10px]"
+              className="px-2 py-0.5 rounded-[var(--radius-sm)] text-meta"
               style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--color-ai)' }}
             >
               {c}
             </span>
           ))
         ) : (
-          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>(无)</span>
+          <span className="text-meta" style={{ color: 'var(--text-muted)' }}>(无)</span>
         )}
       </div>
     </div>
@@ -174,7 +174,7 @@ export function AnnotationSection({
             ))}
           </div>
         ) : (
-          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
             (暂无标注 — 在上方输入后回车添加)
           </span>
         )}

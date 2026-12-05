@@ -169,13 +169,13 @@ export function LearningPanel() {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           本周计划: {plan.week}
         </span>
         <button
           onClick={handleGenerate}
           disabled={generating}
-          className="btn-ghost px-2 py-0.5 text-[10px]"
+          className="btn-ghost px-2 py-0.5 text-meta"
           style={{ color: 'var(--color-ai)', opacity: generating ? 0.6 : 1 }}
         >
           {generating ? '生成中…' : '重新生成'}
@@ -184,7 +184,7 @@ export function LearningPanel() {
 
       {plan.plan_data.goals && plan.plan_data.goals.length > 0 && (
         <div className="mb-3">
-          <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>
             学习目标
           </p>
           <ul className="text-xs space-y-1" style={{ color: 'var(--text-primary)' }}>
@@ -199,7 +199,7 @@ export function LearningPanel() {
       )}
 
       <div>
-        <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>
+        <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>
           任务清单 ({plan.plan_data.tasks?.length || 0})
         </p>
         {plan.plan_data.tasks && plan.plan_data.tasks.length > 0 ? (
@@ -227,7 +227,7 @@ export function LearningPanel() {
             })}
           </div>
         ) : (
-          <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-meta" style={{ color: 'var(--text-muted)' }}>
             暂无任务
           </p>
         )}

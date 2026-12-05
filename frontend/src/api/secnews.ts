@@ -39,6 +39,7 @@ export interface QualityRejectionRaw {
 }
 
 export interface QualityRejection {
+  id: number;
   item_id: string;
   gate_name: string;
   score_deduction: number;

@@ -9,10 +9,12 @@ import { ActiveAlertsBanner } from './ActiveAlertsBanner';
 import { ObservabilityDashboard } from './ObservabilityDashboard';
 import { RejectionReplay } from './RejectionReplay';
 import { ThresholdEditor } from './ThresholdEditor';
+import { SecNewsHeader } from '../layout/SecNewsHeader';
 
 export function ObservabilityTab() {
   return (
     <div className="flex flex-col gap-4">
+      <SecNewsHeader title="系统观测" />
       <ActiveAlertsBanner />
       <ObservabilityDashboard />
       <RejectionReplay />

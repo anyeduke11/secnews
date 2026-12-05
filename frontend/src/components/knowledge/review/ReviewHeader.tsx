@@ -11,9 +11,9 @@ export function ReviewHeader({ desc }: { desc?: string }) {
     >
       <div className="flex items-center gap-2">
         <Icon name="layers" size={16} />
-        <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+        <h1 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
           间隔复习
-        </h3>
+        </h1>
       </div>
       {desc && (
         <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>

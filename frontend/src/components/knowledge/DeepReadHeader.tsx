@@ -29,12 +29,12 @@ export function DeepReadHeader({ item, onBack }: { item: DeepReadItem | null; on
           <Icon name="arrow-left" size={12} />
           返回
         </button>
-        <h1 className="text-sm font-bold flex-1" style={{ color: 'var(--text-primary)' }}>
+        <h2 className="text-sm font-bold flex-1" style={{ color: 'var(--text-primary)' }}>
           深度阅读
-        </h1>
+        </h2>
         {item && (
           <span
-            className="text-[10px] px-2 py-0.5 rounded font-mono"
+            className="text-meta px-2 py-0.5 rounded font-mono"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--color-ai) 12%, transparent)',
               color: 'var(--color-ai)',

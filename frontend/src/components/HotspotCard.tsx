@@ -82,7 +82,7 @@ export function HotspotCard({ item, index, isFavorited = false, onToggleFavorite
           )}
 
           {item.source && (
-            <span className="text-[10px] font-mono truncate max-w-[100px]" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-meta font-mono truncate max-w-[100px]" style={{ color: 'var(--text-muted)' }}>
               {item.source}
             </span>
           )}

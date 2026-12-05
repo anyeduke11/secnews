@@ -25,6 +25,7 @@ from backend.services.health_query_service import (
     last_fallback_at,
     stats_hotspots_total,
 )
+from backend.services.metric_service import metric_payload
 
 # 项目版本 (单一来源 backend/version.py)
 from backend.version import APP_VERSION as VERSION
@@ -56,6 +57,17 @@ def _build_stats_payload() -> dict:
         "consistency_check": consistency_check(),
         "time": _now_iso(),
     }
+
+
+@router.get("/metrics/{metric_id}")
+async def metric(metric_id: str, week_start: str | None = None, offset: int = 0):
+    """Return a registry-backed metric value and its exact window contract."""
+    try:
+        return await asyncio.to_thread(metric_payload, metric_id, week_start=week_start, offset=offset)
+    except KeyError as exc:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @router.get("/stats")

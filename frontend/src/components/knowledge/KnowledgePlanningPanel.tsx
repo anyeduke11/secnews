@@ -139,7 +139,7 @@ export function KnowledgePlanningPanel() {
           规划动作
         </h3>
         <span
-          className="text-[10px] px-1.5 py-0.5 rounded-full"
+          className="text-meta px-1.5 py-0.5 rounded-full"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--area-accent) 12%, transparent)',
             color: 'var(--text-secondary)',

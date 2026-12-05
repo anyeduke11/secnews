@@ -1,0 +1,31 @@
+# .gitleaks.toml — 密钥扫描配置 (2026-12-05, DEV-0496)
+#
+# 为什么需要这个文件: pre-commit 的 gitleaks 步骤不传 --config, 仓库根存在
+# .gitleaks.toml 时会被自动读取 **并整体替换内置规则集** — 若直接手写空规则,
+# 密钥扫描等于被关闭。故必须 [extend] useDefault = true 继承默认全套规则,
+# 本文件只在其之上追加极窄的 allowlist。
+#
+# 门禁现状不变: .pre-commit-config.yaml L56 `gitleaks git --staged --redact`
+# + CI 同款; 任何新增 allowlist 必须在此登记理由与指纹, 且只允许「路径 + 内容
+# 双约束」, 不接受整库/整规则豁免。
+
+[extend]
+useDefault = true
+
+# ---------------------------------------------------------------------------
+# allowlist #1 — 审计证据里的 SHA-256 摘要 (非凭据)
+#
+# 命中: reviews/B-P1-REPAIR-2026-12-04-R3.md L67 `api_sha256 =fa2b77…0d03`
+#       被 default 规则 generic-api-key 误报 (64 位 hex 形态相同)。
+# 性质: 独立 reviewer 为证明「wiki 磁盘文件与 API 返回字节一致」记录的
+#       文件内容摘要 (disk_sha256 与 api_sha256 相等) — 是完整性证据, 不含
+#       任何可用凭据; 截断它会破坏复核可追溯性, 故按路径+行内容双约束豁免。
+# 边界: 仅该文件 + 仅 `(disk|api)_sha256 = <64hex>` 形态; 同文件其他命中
+#       与任何其他文件的 64 位 hex 仍按默认规则报错。
+# ---------------------------------------------------------------------------
+[[allowlists]]
+description = "SHA-256 integrity evidence recorded by independent reviewers (not a credential)"
+paths = ["reviews/B-P1-REPAIR-2026-12-04-R3.md"]
+regexes = [
+  '''(?i)\b(disk|api)_?sha256\s*=\s*[0-9a-f]{64}''',
+]

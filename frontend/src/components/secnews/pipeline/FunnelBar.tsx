@@ -54,7 +54,7 @@ export function FunnelBar({ funnel, throughput }: FunnelBarProps) {
       </h3>
       {stalled != null && stalled > STALL_THRESHOLD_DAYS && (
         <div
-          className="flex items-center gap-2 mb-3 px-2 py-1.5 rounded-[2px] text-[11px] font-mono"
+          className="flex items-center gap-2 mb-3 px-2 py-1.5 rounded-sm text-[11px] font-mono"
           style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--color-warning)', color: 'var(--color-warning)' }}
           role="alert"
         >
@@ -69,12 +69,12 @@ export function FunnelBar({ funnel, throughput }: FunnelBarProps) {
           const rate = rateKey ? conv?.[rateKey] : undefined;
           return (
             <div key={f.stage} className="flex items-center gap-2">
-              <span className="text-[10px] font-mono w-24 shrink-0" style={{ color: 'var(--text-muted)' }}>
+              <span className="text-meta font-mono w-24 shrink-0" style={{ color: 'var(--text-muted)' }}>
                 {f.stage.replace('kl:', '')}
               </span>
-              <div className="flex-1 h-4 rounded-[2px] overflow-hidden" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+              <div className="flex-1 h-4 rounded-sm overflow-hidden" style={{ backgroundColor: 'var(--bg-secondary)' }}>
                 <div
-                  className="h-full rounded-[2px] transition-all"
+                  className="h-full rounded-sm transition-[width]"
                   style={{
                     width: `${(flow / max) * 100}%`,
                     backgroundColor: STAGE_COLORS[f.stage] ?? 'var(--accent)',
@@ -83,26 +83,26 @@ export function FunnelBar({ funnel, throughput }: FunnelBarProps) {
                 />
               </div>
               <span
-                className="text-[10px] font-mono w-24 text-right tabular-nums"
+                className="text-meta font-mono w-24 text-right tabular-nums"
                 style={{ color: th ? 'var(--text-primary)' : 'var(--text-secondary)' }}
                 title={th ? '近 7 天转化量 / 存量' : '存量'}
               >
                 {th ? <>近7天 {flow.toLocaleString()} <span style={{ color: 'var(--text-muted)' }}>· 存量 {f.count.toLocaleString()}</span></> : f.count.toLocaleString()}
               </span>
               {th && rate != null && (
-                <span className="text-[10px] font-mono w-12 text-right tabular-nums" style={{ color: 'var(--text-muted)' }} title="上一阶段 → 本阶段转化率">
+                <span className="text-meta font-mono w-12 text-right tabular-nums" style={{ color: 'var(--text-muted)' }} title="上一阶段 → 本阶段转化率">
                   {Math.round(rate * 100)}%
                 </span>
               )}
               {th && rateKey && rate == null && (
-                <span className="text-[10px] font-mono w-12 text-right" style={{ color: 'var(--text-muted)' }}>—</span>
+                <span className="text-meta font-mono w-12 text-right" style={{ color: 'var(--text-muted)' }}>—</span>
               )}
             </div>
           );
         })}
       </div>
       {th && (
-        <p className="mt-2 text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+        <p className="mt-2 text-meta font-mono" style={{ color: 'var(--text-muted)' }}>
           主视图 = 近 7 天 kl_transition 流量; 存量为 lifecycle 快照, 二者口径不同
         </p>
       )}

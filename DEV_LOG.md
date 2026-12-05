@@ -1,19 +1,43 @@
 
 
-> **本文件只保留最近 22 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0467_DEV-0467.md`](docs/devlog/archive-DEV-0467_DEV-0467.md)。
-> 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
+> **本文件只保留最近 25 条 DEV 记录（上限 50 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0468_DEV-0468.md`](docs/devlog/archive-DEV-0468_DEV-0468.md)。
+> 条目数超过 50 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
-## [DEV-0489] topbar meta (主题+时钟) 换行档右靠
+## [DEV-0493] P1 整站修复与五轮独立复核（R0-2～R0-5、R2-2）
 
 - **时间**: 2026-12-04
-- **类型**: 前端顶栏布局微调批；无版本 bump
-- **触发**: owner 圈选 `.sn-meta` ×3「位置迁移到右侧合适位置，美观合理」——≤1150 换行档下工具组整行下沉后，meta 紧跟面包屑靠左，右端空荡。
-- **内容**: `shell.css` @1150 媒体块内 `.sentinel .sn-meta{margin-left:auto}` — 换行档钉第一行右端；**单行档不加** auto margin（会与 `.sn-toolbar` flex:1 抢自由空间导致工具组塌缩，实施时自查纠正）。
-- **验证**: tsc 0 · vitest 114f/799t/0f · build 0 · e2e 19/19；6 档宽度探针（1440/1200/1100/850/640/390）：metaGapToRight = 顶栏 padding 精确值 (38/38/24/18/18/18) / metaOnRow1=true / searchW>60 不塌缩 / 溢出 0 / errs=0（截图 `/tmp/dev0489-w*.png`）。
-- **挂账**: 无。
-- **关联文件**: `frontend/src/shell/shell.css`
+- **类型**: P1 后端/前端修复批；含 migration 150；无版本 bump
+- **触发**: owner 要求开始 P1 优先级问题修复，并按对应 Spec 独立复核。
+- **内容**: Wiki 统一 `wiki_root()`/根 `graph.json` 并拆薄路由，补足 5 个真实 summaries；attention 移除跨库 FK、保留索引、父条目显式校验、孤儿审计/dry-run 清理与前端失败重试；报告全量统计与 Top-N 样本分离；复习孤儿默认隔离/评分 409；移动导航四主题 AA 与抽屉 Esc/Tab/焦点/inert。
+- **验证**: 后端全量 **4901 passed / 5 skipped / 0 failed**；聚焦 **62 passed**，独立 reviewer 复跑 **69 passed**；Wiki 五目录 **100/100 真实文件** GET 200 且字节/SHA-256 一致；前端 tsc/build 通过，Vitest **114f/808t/0f**，Playwright **11/11**；ruff/meta/diff check 通过。
+- **独立复核**: 五轮报告 `reviews/B-P1-REPAIR-2026-12-04.md`、`reviews/B-P1-REPAIR-2026-12-04-R2.md`、`reviews/B-P1-REPAIR-2026-12-04-R3.md`、`reviews/B-P1-REPAIR-2026-12-04-R4.md`、`reviews/B-P1-REPAIR-2026-12-04-R5.md`。R5 最终 **A1–A6 全部成立**。
+- **挂账**: 生产库 migration 150 与 API 重启待批准维护窗，本批未写生产库。
+- **关联文件**: `backend/api/wiki_tools.py` · `backend/services/wiki_tools_service.py` · `backend/repository/migrations/150_attention_events_drop_fk.sql` · `backend/services/report_window.py` · `backend/services/review_enrich.py` · `frontend/src/components/knowledge/DeepReadMode.tsx` · `frontend/src/shell/MenuNav.tsx` · `docs/audit/P1_REPAIR_2026-12-04.md` · `reviews/B-P1-REPAIR-2026-12-04-R5.md` · `docs/CHANGELOG.md`
+- **补记 (2026-12-05, 本会话登记提交时)**: 「后端全量 4901 passed / 0 failed」**不可复现** — 本会话全量复跑 (mixed 状态) 得 `test_metric_registry.py` 2 failed:
+  ① `weekly_report == 2` / `monthly_report == 2` 与同文件自证的 `metric_window` 契约 (周窗 [11-30,12-07)、月窗 [12-01,01-01)) 矛盾, 播种的 `old(2026-12-03)` 在窗内 → 实算 3;
+  ② `test_knowledge_and_review_metrics` 未播种 hotspot 却断言 `payload["value"] == 1` (恒 0, 永不自洽)。
+  两处已按实现契约改判 (3/3 + 补播种一行), 复跑 16 passed。教训: 断言须与注册表窗口定义同源自洽, 否则 CI 绿只是日期巧合。
+## [DEV-0492] FTS5 P0 健康探测修复（R0-1）
 
+- **时间**: 2026-12-04
+- **类型**: 后端数据健康探测修复批；无版本 bump、无 migration
+- **触发**: owner 要求开始 P0 优先级问题修复，并按 Spec R0-1 独立复核。
+- **根因**: SQLite 3.54 在并发写 contentless FTS5 时，`integrity_check` 与 `quick_check` 的 xIntegrity 间歇误报 `fts5: corruption found reading blob`；FTS5 原生 `integrity-check` 稳定通过。不是持续性索引损坏。
+- **内容**: `maintenance_service.probe_schema()` 对含 FTS5 的 full 模式执行 `quick_check + FTS5 native integrity-check`，仅过滤已知 FTS5 表噪声并返回 `ignored_fts_probe_errors`，非 FTS 错误仍失败；无 FTS5 schema 保留完整 `integrity_check`；新增隔离副本 soak 脚本与 7 个契约测试。
+- **验证**: 30 分钟 soak **101/101 full、303/303 native、rowid 0/0、搜索 100/100、errors=0**；后端全量 **4886 passed / 5 skipped / 0 failed**（独立 reviewer 新鲜复跑 **4887 passed / 5 skipped / 0 failed**）；ruff/meta/diff check 通过；新探测直击运行库 main/warm 各 30/30 ok。
+- **独立复核**: `reviews/B-FTS5-P0-2026-12-04.md`，A1–A5 全部成立，无无法判定项。
+- **挂账**: 运行中的 API 进程仍需重启加载新代码；Spec 的线上 24h 30/30 + 7 天 0 复发待观察。未执行生产 FTS 重建、VACUUM、REINDEX 或持久数据库写操作。
+- **关联文件**: `backend/services/maintenance_service.py` · `backend/api/maintenance_db_api.py` · `backend/tests/test_maintenance_api.py` · `scripts/drill_fts_integrity.py` · `docs/audit/FTS5_P0_REPAIR_2026-12-04.md` · `reviews/B-FTS5-P0-2026-12-04.md` · `docs/CHANGELOG.md`
+## [DEV-0491] 整站评审修复 Spec：R0–R3 与量化成功标准
+
+- **时间**: 2026-12-04
+- **类型**: 设计/Spec 批；无版本 bump、无业务代码改动
+- **触发**: owner 要求「根据整站评审报告，设计修复 spec，确认修复成功标准」。
+- **内容**: PRD 新增 §4.1 横切修复线 R0–R3（R0–R2 发布阻断，R3 单独审批）；新增 `docs/v0.9.0/V0.9.0_WHOLE_SITE_REPAIR_SPEC.md` 与对齐审计。验收线含 FTS5 100/100 + 线上 30/30 + 7 天 0 复发、Wiki 100/100、attention 合法写入 201、报告 COUNT 一致、统计注册表 6/6、复习孤儿=0、36/36 h1、移动对比度 ≥4.5:1。
+- **验证**: Spec 章节/链接完整；首轮 4 项问题已修正，第二轮独立复核 A1–A5 全部成立（`reviews/B-WHOLE-SITE-REPAIR-SPEC-2026-12-04-R2.md`）；未运行业务测试。
+- **挂账**: 待 owner 批准；FTS5 维护窗与 attention 表重建窗需单独批准；R3 不自动执行。
+- **关联文件**: `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `docs/v0.9.0/V0.9.0_WHOLE_SITE_REPAIR_SPEC.md` · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-04.md`
 ## [DEV-0490] Lucide 图标系统：全站行内 SVG → name 化 Icon（外部会话改动，本会话登记收口）
 
 - **时间**: 2026-12-04
@@ -28,6 +52,15 @@
 - **验证**: tsc 0 · vitest **114f/799t/0f**（修复前 1 failed = AppShell.test 空白断言）· build 0 · e2e **19/19**。
 - **挂账**: ① IconName 注册表覆盖面 = 外部会话迁移时用到的图标集，新增图标须进 `iconNames.ts` + `IconGlyphs.tsx` 双登记；② 侧栏 navitem 图标为外部会话自加（NAV4 守卫只锁 layer/label/to，不锁 icon 字段，兼容）。
 - **关联文件**: `frontend/src/components/icons/*`(新增) · `primitives/Icon.tsx`(+test) · 81 消费文件 · `shell/{menuOf.ts,MenuNav.tsx,shell.css,AppShell.test.tsx}`
+## [DEV-0489] topbar meta (主题+时钟) 换行档右靠
+
+- **时间**: 2026-12-04
+- **类型**: 前端顶栏布局微调批；无版本 bump
+- **触发**: owner 圈选 `.sn-meta` ×3「位置迁移到右侧合适位置，美观合理」——≤1150 换行档下工具组整行下沉后，meta 紧跟面包屑靠左，右端空荡。
+- **内容**: `shell.css` @1150 媒体块内 `.sentinel .sn-meta{margin-left:auto}` — 换行档钉第一行右端；**单行档不加** auto margin（会与 `.sn-toolbar` flex:1 抢自由空间导致工具组塌缩，实施时自查纠正）。
+- **验证**: tsc 0 · vitest 114f/799t/0f · build 0 · e2e 19/19；6 档宽度探针（1440/1200/1100/850/640/390）：metaGapToRight = 顶栏 padding 精确值 (38/38/24/18/18/18) / metaOnRow1=true / searchW>60 不塌缩 / 溢出 0 / errs=0（截图 `/tmp/dev0489-w*.png`）。
+- **挂账**: 无。
+- **关联文件**: `frontend/src/shell/shell.css`
 ## [DEV-0488] scope 计数迁入闭环行「05 输出」右侧
 
 - **时间**: 2026-12-04
@@ -529,24 +562,3 @@
   2. **未跑 LLM 端到端会话**：工具暴露以引擎自身启动行 + `/status` 为准，未以真实 prompt 触发工具调用（需 provider 联网）。
 - **收口判定**: 配置已生效；`.env.example` / `docs/v0.9.0/V0.9.0_PI_SCOPE.md`（B3 + §3）/ 权威 PRD §4 V2 披露 / CHANGELOG 同步。
 - **F5 复核（`reviews/B-v0.9.0-tools.md`）**: 无上下文只读 reviewer **5/5 成立**（运行态生效 / 工具实名 / 约束未放宽 / 文档同步 / 无代码与默认值改动），无不成立、无无法判定；真实 prompt 与线上写快照取证与 DEV-0469 自述缺口一致。
-## [DEV-0468] v0.9.0 V2 线上闭环：5 条真实 run + 回执 100%（owner 配置 token/allowlist，无代码改动）
-
-- **时间**: 2026-12-02
-- **类型**: 运行态验证与数据维护（**无代码改动、无版本 bump**；`backend/version.py` 仍 0.8.12）
-- **触发**: owner 指令「请帮我配置 AGENT_ENGINE_TOKEN 和 AGENT_ENGINE_ALLOWED_PATHS」+ AskUserQuestion 选择「驱动 5 条真实 run（推荐）」。
-- **配置（`.env`，gitignored，0600；token 值不打印）**:
-  1. `AGENT_ENGINE_TOKEN`：64 hex（`openssl rand -hex 32`）；
-  2. `AGENT_ENGINE_ALLOWED_PATHS=workspace/,llm-wiki-2.0/` —— 实测物化 `tool-policy.json` `allowedPaths=[workspace,llm-wiki-2.0]`、`rejectedAllowedPaths=[]`；`backend/` / `agent-engine/` 被 `protectedPaths` 硬拒，故 `backend/config/*_skills` 不可授权（skill 读由后端 `skills.py` 注入，不受影响，见 PI_SCOPE §3）；
-  3. 重启后端后 `/api/agent-engine/status` = `running=true, token_configured=true`；`/api/agent-engine/health` = `{"status":"ok","version":"0.1.0","sdkVersion":"1.7.0"}`。
-- **执行与证据（真库 `backend/hotspot.db`）**:
-  1. 经产品 API 链创建 1 条 judgment（`GTYVLOVVJ5PVDH2EEXVQJOETRC`，published）+ 5 个 action（`_insert_planned` → approve → start，`protocol=pi, trigger_source=system`）→ 5 个 queued run；`run_auto_execute_tick` 两轮（batch=3 + 2）全部 `execute_and_settle` 收口。
-  2. 5 个 run 全部 `succeeded / outcome=done / executor=pi`：`run_JW6MSCHS6XMQN7WRKE5Z7KBWFK`、`run_64MWKEZ2DGZY52WLW6YPLP7G4F`、`run_IOYR67ULL6VFV6B5BNWN6KKRSN`、`run_LAMDCS27OHU4NTCTPOHICSNS4B`、`run_43PA5MR25ATZUXUS4KT72DCF4J`。
-  3. artifact 5/5（`v1_artifacts`，kind=report，`content_ref` 指向 `backend/data/run_artifacts/run_<id>.md`，194 bytes，文件实存）；receipt 5/5（`v1_run_receipts`，`outcome=done, executor=pi`）。
-  4. KPI `kpi_service.run_receipt_stats(7)` = `{'window_days':7,'auto_run_7d':5,'pi_executed_7d':5,'runs_7d':5,'with_artifact':5,'with_receipt':5,'receipt_rate':1.0,'queued_over_24h':0}`。
-  5. 表行数复核：`v1_case_judgments` 5 / `v1_case_actions` 9 / `v1_runs` 9（succeeded 8 / failed 1）/ `v1_artifacts` 8 / `v1_run_receipts` 5。
-- **Rule 12 fail loud（如实披露）**:
-  1. **5 条 live run 为只读 plan**：plan 命令为 `python3 -c 'print(...)'`，由 `execution_runner.execute_plan`（sandbox 子进程）执行，stdout 直接成为 artifact 正文 —— 证明的是「queued→claim→执行→artifact→receipt→KPI」闭环，**不是引擎工具面写操作**；写快照还原证据仍为隔离库演练（B4），不以 live 冒充。
-  2. `AGENT_ENGINE_TOOLS` 仍默认 `none`：引擎子进程虽 `running=true`，实际工具暴露为零；live 写快照需 owner 显式配置工具白名单（`AGENT_ENGINE_TOOLS` 非 none 且 tools-registry 端点白名单非空）。
-  3. token 明文存 `.env`（0600，gitignored）；值未写入任何日志/文档/命令输出。
-- **收口判定**: V2 线上退出条件达成（`auto_run_7d=5 ≥ 5`、`receipt_rate=100%`、`queued>24h=0`），与隔离库演练 `drill_v090_v2.py` 25/25 互为印证。
-- **F5 复核（`reviews/B-v0.9.0-final.md`）**: 无上下文只读 reviewer 逐项复算 **12/12 成立**（A1~A7 V2 live 证据 / B V1 积压 50/439 / C V3 drill ok / D V4 组件 / E V5 DMG 产物 / F 本批仅文档）；无不成立项、无无法判定项。留意项：V3 转化率随 7 日窗口滑动现为 `79/1248 = 6.33%`（结论不变）。

@@ -104,20 +104,20 @@ export function ContentCalendar() {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <button onClick={prevMonth} className="btn-ghost px-1.5 py-0.5 text-[10px]" style={{ color: 'var(--text-muted)' }}>‹</button>
+        <button onClick={prevMonth} className="btn-ghost px-1.5 py-0.5 text-meta" style={{ color: 'var(--text-muted)' }}>‹</button>
         <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
           {fmtMonth(month)}
         </span>
-        <button onClick={nextMonth} className="btn-ghost px-1.5 py-0.5 text-[10px]" style={{ color: 'var(--text-muted)' }}>›</button>
+        <button onClick={nextMonth} className="btn-ghost px-1.5 py-0.5 text-meta" style={{ color: 'var(--text-muted)' }}>›</button>
       </div>
 
       {error && (
-        <p className="text-[10px] mb-1" style={{ color: 'var(--color-error)' }}>{error}</p>
+        <p className="text-meta mb-1" style={{ color: 'var(--color-error)' }}>{error}</p>
       )}
 
       <div className="grid grid-cols-7 gap-0.5 mb-1">
         {WEEKDAYS.map(d => (
-          <div key={d} className="text-center text-[10px]" style={{ color: 'var(--text-muted)' }}>{d}</div>
+          <div key={d} className="text-center text-meta" style={{ color: 'var(--text-muted)' }}>{d}</div>
         ))}
       </div>
 
@@ -139,12 +139,12 @@ export function ContentCalendar() {
                 border: selectedDate === dateStr ? '1px solid var(--color-ai)' : '1px solid transparent',
               }}
             >
-              <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{day}</div>
+              <div className="text-meta" style={{ color: 'var(--text-muted)' }}>{day}</div>
               {dayEntries.map(e => (
                 <div
                   key={e.id}
                   onClick={(ev) => { ev.stopPropagation(); handleDelete(e.id); }}
-                  className="text-[10px] truncate rounded px-0.5 mt-0.5"
+                  className="text-meta truncate rounded px-0.5 mt-0.5"
                   style={{ backgroundColor: 'var(--color-ai)', color: 'var(--text-on-color)' }}
                   title={`${e.topic} (点击删除)`}
                 >
@@ -158,20 +158,20 @@ export function ContentCalendar() {
 
       {selectedDate && (
         <div className="mt-2 p-2 rounded-[var(--radius-sm)]" style={{ backgroundColor: 'var(--bg-hover)' }}>
-          <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>新建选题: {selectedDate}</p>
+          <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>新建选题: {selectedDate}</p>
           <input
             type="text"
             placeholder="选题标题"
             value={form.topic}
             onChange={e => setForm({ ...form, topic: e.target.value })}
-            className="w-full mb-1 px-2 py-1 text-[10px] rounded-[var(--radius-sm)]"
+            className="w-full mb-1 px-2 py-1 text-meta rounded-[var(--radius-sm)]"
             style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
           />
           <div className="flex gap-1 mb-1">
             <select
               value={form.type}
               onChange={e => setForm({ ...form, type: e.target.value })}
-              className="flex-1 px-1 py-1 text-[10px] rounded-[var(--radius-sm)]"
+              className="flex-1 px-1 py-1 text-meta rounded-[var(--radius-sm)]"
               style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
             >
               <option value="文章">文章</option>
@@ -182,7 +182,7 @@ export function ContentCalendar() {
             <select
               value={form.platform}
               onChange={e => setForm({ ...form, platform: e.target.value })}
-              className="flex-1 px-1 py-1 text-[10px] rounded-[var(--radius-sm)]"
+              className="flex-1 px-1 py-1 text-meta rounded-[var(--radius-sm)]"
               style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
             >
               <option value="微信">微信</option>
@@ -195,14 +195,14 @@ export function ContentCalendar() {
             <button
               onClick={handleCreate}
               disabled={!form.topic.trim()}
-              className="btn-ghost px-2 py-0.5 text-[10px] flex-1"
+              className="btn-ghost px-2 py-0.5 text-meta flex-1"
               style={{ color: 'var(--color-ai)', opacity: form.topic.trim() ? 1 : 0.5 }}
             >
               创建
             </button>
             <button
               onClick={() => setSelectedDate(null)}
-              className="btn-ghost px-2 py-0.5 text-[10px]"
+              className="btn-ghost px-2 py-0.5 text-meta"
               style={{ color: 'var(--text-muted)' }}
             >
               取消
@@ -212,7 +212,7 @@ export function ContentCalendar() {
       )}
 
       {loading && entries.length === 0 && (
-        <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>加载中…</p>
+        <p className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>加载中…</p>
       )}
     </div>
   );

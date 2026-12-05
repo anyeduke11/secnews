@@ -103,7 +103,7 @@
   padding:5px 14px;border-radius:6px;
   border:1px solid var(--sn-line-strong);color:var(--sn-ink-2);background:var(--sn-bg-panel);
   cursor:pointer;white-space:nowrap;
-  transition:background .12s ease,border-color .12s ease,color .12s ease;
+  transition:transform var(--duration-press) var(--ease-standard),background-color var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard),color var(--duration-fast) var(--ease-standard),opacity var(--duration-fast) var(--ease-standard);
 }
 .sentinel .ed-btn:hover:not(:disabled){border-color:var(--sn-accent);color:var(--sn-accent)}
 .sentinel .ed-btn:disabled{opacity:.5;cursor:not-allowed}
@@ -118,7 +118,7 @@
 .sentinel .ed-tab{
   font-family:var(--sn-mono);font-size:12px;padding:6px 14px;border-radius:6px;
   border:1px solid var(--sn-line);color:var(--sn-ink-2);background:transparent;
-  cursor:pointer;transition:all .15s ease;
+  cursor:pointer;transition:transform var(--duration-press) var(--ease-standard),color var(--duration-fast) var(--ease-standard),background-color var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard),box-shadow var(--duration-fast) var(--ease-standard);
 }
 .sentinel .ed-tab:hover{color:var(--sn-ink);background:var(--sn-bg-lift)}
 .sentinel .ed-tab.active{

@@ -32,12 +32,12 @@
   --sn-mono:var(--font-mono);
   --sn-sans:var(--font-sans);
 
-  /* 字号五档 (来自哨兵 V2 设计稿 + 适应读写模式) */
-  --sn-fs-title:22px;
-  --sn-fs-h2:16px;
-  --sn-fs-h3:13px;
-  --sn-fs-body:12.5px;
-  --sn-fs-mute:11.5px;
+  /* 字号收敛到全局阶 (设置域不再维护平行字号) */
+  --sn-fs-title:var(--text-2xl);
+  --sn-fs-h2:var(--text-lg);
+  --sn-fs-h3:var(--text-sm);
+  --sn-fs-body:var(--text-sm);
+  --sn-fs-mute:var(--text-xs);
 
   /* 字重三档 */
   --sn-fw-bold:800;
@@ -50,14 +50,13 @@
   --sn-cell-pad:14px 16px;
   --sn-tight:6px;
 
-  /* 圆角三档 (哨兵 6/8/10 圆点 50%) */
-  --sn-radius-sm:6px;
-  --sn-radius-md:8px;
-  --sn-radius-lg:10px;
+  /* 圆角与阴影统一消费全局令牌 */
+  --sn-radius-sm:var(--radius-sm);
+  --sn-radius-md:var(--radius-md);
+  --sn-radius-lg:var(--radius-lg);
 
-  /* 阴影 (克制:仅 1~3% 亮度差,无彩色霓虹) */
   --sn-shadow-hairline:inset 0 0 0 1px var(--sn-line);
-  --sn-shadow-panel:0 1px 0 var(--sn-line);
+  --sn-shadow-panel:var(--shadow-card);
 }
 
 /* ===== 顶层页头 (st-head) ===== */
@@ -86,10 +85,10 @@
   color:var(--sn-ink);background:transparent;
   border:1px solid var(--sn-line);border-radius:var(--sn-radius-sm);
   padding:7px 12px;cursor:pointer;
-  transition:background-color .12s ease,border-color .12s ease;
+  transition:transform var(--duration-press) var(--ease-standard),background-color var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard),color var(--duration-fast) var(--ease-standard),box-shadow var(--duration-fast) var(--ease-standard);
 }
 .settings-shell .st-btn:hover:not(:disabled){background:var(--sn-bg-hover);border-color:var(--sn-line-strong)}
-.settings-shell .st-btn:active:not(:disabled){background:var(--sn-bg-lift)}
+.settings-shell .st-btn:active:not(:disabled){background:var(--sn-bg-lift);transform:translateY(1px)}
 .settings-shell .st-btn:disabled{opacity:.45;cursor:not-allowed}
 .settings-shell .st-btn.primary{background:var(--sn-mint);color:var(--bg-primary);border-color:var(--sn-mint);font-weight:var(--sn-fw-medium)}
 .settings-shell .st-btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--sn-mint) 88%,var(--sn-ink))}
@@ -128,7 +127,7 @@
 .settings-shell .st-switch::before{
   content:"";position:absolute;top:2px;left:2px;
   width:14px;height:14px;border-radius:50%;background:var(--sn-bg-panel);
-  transition:left .15s ease;box-shadow:0 1px 2px rgba(0,0,0,.12);
+  transition:left .15s ease;box-shadow:0 1px 2px color-mix(in srgb,var(--sn-ink) 18%,transparent);
 }
 .settings-shell .st-switch[aria-checked="true"]{background:var(--sn-mint)}
 .settings-shell .st-switch[aria-checked="true"]::before{left:16px}
@@ -351,15 +350,18 @@
 .settings-shell .st-info.warn{color:var(--sn-amber);border-color:color-mix(in srgb,var(--sn-amber) 28%,transparent)}
 .settings-shell .st-info.bad{color:var(--sn-red);border-color:color-mix(in srgb,var(--sn-red) 28%,transparent)}
 
-/* ===== Skel 占位 (skel-line) — 沿用哨兵命名 ===== */
+/* ===== Skel 占位 (skel-line) — transform-only sweep ===== */
 .settings-shell .skel-line{
-  height:10px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--sn-line) 60%,transparent),transparent);
-  background-size:200% 100%;animation:st-skel-shimmer 1.4s ease-in-out infinite;
-  border-radius:var(--sn-radius-sm);margin:8px 0;
+  position:relative;height:10px;overflow:hidden;isolation:isolate;
+  background:var(--sn-bg-hover);border-radius:var(--sn-radius-sm);margin:8px 0;
+}
+.settings-shell .skel-line::after{
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--sn-line) 60%,transparent),transparent);
+  transform:translateX(-100%);animation:shimmer 1.4s linear infinite;
 }
 .settings-shell .skel-line.w1{width:48%}.settings-shell .skel-line.w2{width:62%}.settings-shell .skel-line.w3{width:36%}
-@keyframes st-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-@media(prefers-reduced-motion:reduce){.settings-shell .skel-line{animation:none;opacity:.5}}
+@media(prefers-reduced-motion:reduce){.settings-shell .skel-line::after{animation:none;opacity:0}}
 
 /* ===== 响应式 (820px 降为单列) ===== */
 @media(max-width:820px){

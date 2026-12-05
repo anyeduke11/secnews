@@ -31,13 +31,13 @@ export function ComplianceMatrix() {
           <div className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
             {complianceNodes.length}
           </div>
-          <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>合规条款</div>
+          <div className="text-meta" style={{ color: 'var(--text-muted)' }}>合规条款</div>
         </div>
         <div className="card-base p-2 text-center">
           <div className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
             {knowledgeNodes.length}
           </div>
-          <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>关联知识条目</div>
+          <div className="text-meta" style={{ color: 'var(--text-muted)' }}>关联知识条目</div>
         </div>
       </div>
 
@@ -57,7 +57,7 @@ export function ComplianceMatrix() {
               </span>
             </div>
             {node.description && (
-              <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              <div className="text-meta mt-0.5" style={{ color: 'var(--text-muted)' }}>
                 {node.description}
               </div>
             )}

@@ -19,8 +19,7 @@ export function DeepReadPageHeader({
 }: DeepReadPageHeaderProps) {
   return (
     <>
-      {(data?.headline || data) && !loading && (
-        <div
+      <div
           style={{
             padding: 'var(--space-4, 16px)',
             border: '1px solid var(--border-color)',
@@ -31,19 +30,17 @@ export function DeepReadPageHeader({
             gap: 'var(--space-2, 8px)',
           }}
         >
-          {data?.headline && (
-            <h1
-              style={{
-                margin: 0,
-                fontSize: 20,
-                fontWeight: 700,
-                lineHeight: 1.5,
-                color: 'var(--text-primary)',
-              }}
-            >
-              {data.headline}
-            </h1>
-          )}
+          <h1
+            style={{
+              margin: 0,
+              fontSize: 20,
+              fontWeight: 700,
+              lineHeight: 1.5,
+              color: 'var(--text-primary)',
+            }}
+          >
+            {data?.headline || '深度解读'}
+          </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2, 8px)' }}>
             <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-muted)' }}>
               解读框架
@@ -87,7 +84,6 @@ export function DeepReadPageHeader({
             )}
           </div>
         </div>
-      )}
     </>
   );
 }

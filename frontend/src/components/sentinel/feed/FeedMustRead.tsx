@@ -38,9 +38,9 @@ export function FeedMustRead({ lead, secondaries, itemsCount, binding }: {
             <span className="time num">{relTime(lead.published_at)}</span>
             <span className="time num">评分 {Math.round(lead.score ?? lead.quality_score ?? 0)}</span>
           </div>
-          <h1 className="headline">
+          <h2 className="headline">
             <a href={leadHref} target="_blank" rel="noopener noreferrer" onClick={() => trackInterest(lead.id, 'view')}>{lead.title}</a>
-          </h1>
+          </h2>
           {(() => { const s = plainSummary(lead.summary); return s ? <p className="standfirst">{s}</p> : null; })()}
           <div className="head-foot">
             <div className="heatbox" aria-label={`当前热度 ${leadHeat} / 5`}>

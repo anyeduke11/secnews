@@ -90,7 +90,7 @@ export function BookmarkImport({ onImported }: BookmarkImportProps) {
       </button>
 
       <label
-        className="inline-flex items-center gap-1 text-[10px] cursor-pointer"
+        className="inline-flex items-center gap-1 text-meta cursor-pointer"
         style={{ color: 'var(--text-muted)' }}
         title="勾选后会通过代理验证 URL 可达性（较慢）"
       >
@@ -113,7 +113,7 @@ export function BookmarkImport({ onImported }: BookmarkImportProps) {
 
       {toast && (
         <span
-          className="text-[10px] px-2 py-0.5 rounded-[var(--radius-sm)]"
+          className="text-meta px-2 py-0.5 rounded-[var(--radius-sm)]"
           style={{
             backgroundColor: 'var(--bg-hover)',
             color: toast.ok ? 'var(--color-ai)' : 'var(--color-error)',

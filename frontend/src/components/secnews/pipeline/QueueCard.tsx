@@ -79,7 +79,7 @@ export function QueueCard({ queue, errors }: QueueCardProps) {
       </div>
       {errors.length > 0 && (
         <div className="border-t pt-2" style={{ borderColor: 'var(--border-color)' }}>
-          <h4 className="text-[10px] font-mono mb-1.5" style={{ color: 'var(--color-error)' }}>
+          <h4 className="text-meta font-mono mb-1.5" style={{ color: 'var(--color-error)' }}>
             死信队列 ({errors.length})
           </h4>
           <DataTable columns={DEAD_LETTER_COLUMNS} rows={errors} rowKey={e => String(e.id)} stickyHeader={false} />

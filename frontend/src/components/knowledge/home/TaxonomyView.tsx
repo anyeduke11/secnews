@@ -6,13 +6,16 @@
  * 改为「去编目」入口。demo 的 Agent 路径面板同为 mock → 不实现。
  */
 import { useNavigate } from 'react-router-dom';
+import { AsyncState } from '../../../primitives/AsyncState';
 import type { KnowledgeConcept } from '../../../api/knowledge';
 import { domainBuckets, type GraphNode } from './homeModel';
 
-export function TaxonomyView({ concepts, nodes, loading }: {
+export function TaxonomyView({ concepts, nodes, loading, error, onRetry }: {
   concepts: KnowledgeConcept[];
   nodes: GraphNode[];
   loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }) {
   const navigate = useNavigate();
   const buckets = domainBuckets(nodes);
@@ -21,7 +24,8 @@ export function TaxonomyView({ concepts, nodes, loading }: {
     .sort((a, b) => (b.source_items?.length ?? 0) - (a.source_items?.length ?? 0))
     .slice(0, 20);
 
-  if (loading) return <p className="sn-kb-empty">正在加载知识体系…</p>;
+  if (loading) return <AsyncState status="loading" skeletonRows={4} />;
+  if (error) return <AsyncState status="error" errorMessage={error} onRetry={onRetry} />;
 
   return (
     <div>

@@ -6,15 +6,18 @@
  * demo 图例「有卡片概念 / 缺口概念」无真实字段支撑 → 改为「概念 / 关联边」并登记偏离。
  */
 import { Icon } from '../../../primitives/Icon';
+import { AsyncState } from '../../../primitives/AsyncState';
 import { useEffect, useState } from 'react';
 import {
   getKnowledgeConceptDetail, type KnowledgeConceptDetail, type KnowledgeGraphPayload,
 } from '../../../api/knowledge';
 import { ringLayout, visibleEdges } from './homeModel';
 
-export function GraphView({ graph, loading }: {
+export function GraphView({ graph, loading, error, onRetry }: {
   graph: KnowledgeGraphPayload | null;
   loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<KnowledgeConceptDetail | null>(null);
@@ -33,7 +36,8 @@ export function GraphView({ graph, loading }: {
     return () => { alive = false; };
   }, [activeId]);
 
-  if (loading) return <p className="sn-kb-empty">正在加载图谱…</p>;
+  if (loading) return <AsyncState status="loading" skeletonRows={4} />;
+  if (error) return <AsyncState status="error" errorMessage={error} onRetry={onRetry} />;
   if (!graph || graph.nodes.length === 0) {
     return <p className="sn-kb-empty">图谱暂无数据 — 知识条目完成概念抽取后会出现在这里。</p>;
   }

@@ -47,21 +47,21 @@ export function ReviewComplete({ total, grades, onRestart }: {
             <div className="text-lg font-bold" style={{ color: 'var(--color-success)' }}>
               {passCount}
             </div>
-            <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>通过</div>
+            <div className="text-meta" style={{ color: 'var(--text-muted)' }}>通过</div>
           </div>
           <div className="w-px h-8" style={{ backgroundColor: 'var(--border-color)' }} />
           <div className="text-center">
             <div className="text-lg font-bold" style={{ color: 'var(--color-error)' }}>
               {failCount}
             </div>
-            <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>遗忘</div>
+            <div className="text-meta" style={{ color: 'var(--text-muted)' }}>遗忘</div>
           </div>
           <div className="w-px h-8" style={{ backgroundColor: 'var(--border-color)' }} />
           <div className="text-center">
             <div className="text-lg font-bold" style={{ color: 'var(--color-info)' }}>
               {avgGrade}
             </div>
-            <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>平均分</div>
+            <div className="text-meta" style={{ color: 'var(--text-muted)' }}>平均分</div>
           </div>
         </div>
 

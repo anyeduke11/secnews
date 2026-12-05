@@ -8,18 +8,18 @@ import {
 } from '../types';
 
 describe('getCategoryColor', () => {
-  it('returns correct color for known categories', () => {
-    expect(getCategoryColor('ai')).toBe('#0e7490');
-    expect(getCategoryColor('security')).toBe('#be185d');
-    expect(getCategoryColor('finance')).toBe('#8a6508');
-    expect(getCategoryColor('startup')).toBe('#6d28d9');
+  it('returns theme token for known categories', () => {
+    expect(getCategoryColor('ai')).toBe('var(--color-ai)');
+    expect(getCategoryColor('security')).toBe('var(--color-security)');
+    expect(getCategoryColor('finance')).toBe('var(--color-finance)');
+    expect(getCategoryColor('startup')).toBe('var(--color-startup)');
     // DEV-0178: bid 已全线下线
-    expect(getCategoryColor('github')).toBe('#4338ca');
+    expect(getCategoryColor('github')).toBe('var(--color-github)');
   });
 
-  it('returns fallback color for unknown category', () => {
-    expect(getCategoryColor('unknown')).toBe('#7A6F5C');
-    expect(getCategoryColor('')).toBe('#7A6F5C');
+  it('returns fallback token for unknown category', () => {
+    expect(getCategoryColor('unknown')).toBe('var(--text-muted)');
+    expect(getCategoryColor('')).toBe('var(--text-muted)');
   });
 });
 
@@ -67,24 +67,24 @@ describe('formatRelativeTime', () => {
 });
 
 describe('getQualityColor', () => {
-  it('returns green for score >= 80', () => {
-    expect(getQualityColor(80)).toBe('#2f7a55');
-    expect(getQualityColor(100)).toBe('#2f7a55');
+  it('returns success token for score >= 80', () => {
+    expect(getQualityColor(80)).toBe('var(--color-success)');
+    expect(getQualityColor(100)).toBe('var(--color-success)');
   });
 
-  it('returns yellow for 50 <= score < 80', () => {
-    expect(getQualityColor(50)).toBe('#8f6417');
-    expect(getQualityColor(79)).toBe('#8f6417');
+  it('returns warning token for 50 <= score < 80', () => {
+    expect(getQualityColor(50)).toBe('var(--color-warning)');
+    expect(getQualityColor(79)).toBe('var(--color-warning)');
   });
 
-  it('returns red for score < 50', () => {
-    expect(getQualityColor(49)).toBe('#c4392a');
-    expect(getQualityColor(0)).toBe('#c4392a');
+  it('returns error token for score < 50', () => {
+    expect(getQualityColor(49)).toBe('var(--color-error)');
+    expect(getQualityColor(0)).toBe('var(--color-error)');
   });
 
-  it('returns fallback for null/undefined', () => {
-    expect(getQualityColor(null)).toBe('#7A6F5C');
-    expect(getQualityColor(undefined)).toBe('#7A6F5C');
+  it('returns fallback token for null/undefined', () => {
+    expect(getQualityColor(null)).toBe('var(--text-muted)');
+    expect(getQualityColor(undefined)).toBe('var(--text-muted)');
   });
 });
 
@@ -125,39 +125,28 @@ describe('plainSummary', () => {
   });
 });
 
-/**
- * 全站一致性批 (DEV-0475, F5 reviews/DEV-0475.md #9): 「canvas 油墨 == 默认亮色
- * 令牌」是同步契约 —— 上面逐条 toBe('#…') 只抄值, tokens.css 亮色块改动不会变红。
- * 本守卫直接解析 tokens.css 的默认亮色 :root 块 (dark 块之后的第二个 :root),
- * 断言 getCategoryColor / getQualityColor 与令牌逐字节一致; 令牌一改此处即红。
- */
+/** 分类与质量色只允许引用 tokens.css，禁止平行 hex 色板。 */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getCategoryColorVar } from '../types';
 import { CATEGORIES } from '../types';
 
-describe('ink == light tokens (DEV-0475 sync contract)', () => {
+describe('theme token contract', () => {
   const css = readFileSync(join(__dirname, '../tokens/tokens.css'), 'utf-8');
-  // 亮色生效值 = 全部**不带 [data-theme]** 的 :root 块按序合并 (后块覆写前块;
-  // dark/paper 是带属性选择器的覆写块, 不参与默认主题)
-  const light = [...css.matchAll(/^:root\s*\{([\s\S]*?)^\}/gm)].map(m => m[1]).join('\n');
-  const token = (name: string): string => {
-    const m = light.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{3,8})`));
-    expect(m, `tokens.css 亮色块缺少 --${name}`).not.toBeNull();
-    return m![1].toLowerCase();
-  };
+  const defined = new Set([...css.matchAll(/(--[A-Za-z0-9_-]+):/g)].map(m => m[1]));
 
-  it('CATEGORIES 油墨与亮色 --color-* 逐一对齐 (paper 复用 startup)', () => {
+  it('CATEGORIES 颜色与亮色语义令牌一一对应 (paper 复用 startup)', () => {
     for (const c of CATEGORIES) {
       const name = c.id === 'all' ? 'accent' : `color-${c.id === 'paper' ? 'startup' : c.id}`;
-      expect(getCategoryColor(c.id).toLowerCase(), `category ${c.id}`).toBe(token(name));
+      expect(getCategoryColor(c.id), `category ${c.id}`).toBe(`var(--${name})`);
+      expect(defined.has(`--${name}`), `tokens.css 缺少 --${name}`).toBe(true);
     }
   });
 
-  it('getQualityColor 三色与亮色 success/warning/error 对齐', () => {
-    expect(getQualityColor(80).toLowerCase()).toBe(token('color-success'));
-    expect(getQualityColor(50).toLowerCase()).toBe(token('color-warning'));
-    expect(getQualityColor(10).toLowerCase()).toBe(token('color-error'));
+  it('getQualityColor 三色与 success/warning/error 令牌对齐', () => {
+    expect(getQualityColor(80)).toBe('var(--color-success)');
+    expect(getQualityColor(50)).toBe('var(--color-warning)');
+    expect(getQualityColor(10)).toBe('var(--color-error)');
   });
 
   it('getCategoryColorVar 返回的每个 var 名都在 tokens.css 任意块有定义 (无悬空)', () => {

@@ -25,12 +25,12 @@ export function DeepReadArticle({
         style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
       >
         {/* 标题 */}
-        <h2
+        <h1
           className="text-lg font-bold mb-3 leading-relaxed"
           style={{ color: 'var(--text-primary)' }}
         >
           {item.title || '(无标题)'}
-        </h2>
+        </h1>
 
         {/* 元数据行 */}
         <div
@@ -75,7 +75,7 @@ export function DeepReadArticle({
             {item.tags.map(tag => (
               <span
                 key={tag}
-                className="px-2 py-0.5 rounded text-[10px]"
+                className="px-2 py-0.5 rounded text-meta"
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--color-ai) 10%, transparent)',
                   color: 'var(--color-ai)',
@@ -126,7 +126,7 @@ export function DeepReadArticle({
                     >
                       <div className="flex items-center gap-1.5 mb-1">
                         <span
-                          className="text-[10px] font-mono px-1 py-0.5 rounded"
+                          className="text-meta font-mono px-1 py-0.5 rounded"
                           style={{
                             backgroundColor: 'color-mix(in srgb, var(--color-info) 8%, transparent)',
                             color: 'var(--color-info)',
@@ -136,7 +136,7 @@ export function DeepReadArticle({
                         </span>
                         <button
                           type="button"
-                          className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity hover:underline"
+                          className="text-meta opacity-0 group-hover:opacity-100 transition-opacity hover:underline"
                           style={{ color: 'var(--color-ai)' }}
                           onClick={() => {
                             document.getElementById(`chunk-${chunk.chunk_index}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

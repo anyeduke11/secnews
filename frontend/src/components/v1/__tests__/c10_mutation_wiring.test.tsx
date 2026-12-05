@@ -200,10 +200,10 @@ describe('v1.0 C10 R14/R15 mutation 接线', () => {
     renderWithToast(<CaseDetail case_={makeCase()} onBack={() => {}} />);
     // C11 R19: 改走单点 /aggregate, 不再调 listActions
     await waitFor(() => expect(api.getCaseAggregate).toHaveBeenCalled());
-    // 旧实现 0 按钮 → 此断言失败
-    const buttons = await screen.findAllByRole('button');
-    const labels = buttons.map(b => b.textContent ?? '');
-    expect(labels.some(l => /approve|start|cancel|批准|启动|取消/.test(l))).toBe(true);
+    // aggregate 返回后 action 区块仍可能异步渲染；等待目标 mutation 按钮族出现，避免抓取过早。
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /approve|start|cancel|批准|启动|取消/ }).length).toBeGreaterThan(0);
+    });
   });
 
   it('R14.2 CaseDetail 顶部必带 close 按钮 (case close 4 守卫 UI 入口)', async () => {

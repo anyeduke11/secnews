@@ -40,8 +40,8 @@ export function AsyncState({
           <div
             key={i}
             aria-hidden="true"
-            className="h-7 rounded-[3px]"
-            style={{ backgroundColor: 'var(--bg-hover)', opacity: 0.7 - i * 0.12 }}
+            className="skeleton-block h-7"
+            style={{ opacity: 0.7 - i * 0.12 }}
           />
         ))}
       </div>
@@ -73,7 +73,7 @@ export function AsyncState({
           <button
             type="button"
             onClick={onRetry}
-            className="focus-ring rounded-[3px] border px-2 py-1 text-[11px]"
+            className="focus-ring rounded-sm border px-2 py-1 text-[11px]"
             style={{ borderColor: 'var(--line)', color: 'var(--text-primary)' }}
           >
             重试
@@ -88,7 +88,7 @@ export function AsyncState({
       {stale && (
         <p
           role="status"
-          className="mb-2 rounded-[3px] border px-2 py-1 text-[11px]"
+          className="mb-2 rounded-sm border px-2 py-1 text-[11px]"
           style={{
             borderColor: 'var(--line)',
             color: 'var(--amber)',

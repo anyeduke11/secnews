@@ -37,7 +37,7 @@ export function FeedCard({ item, interestDomains }: FeedCardProps) {
       className="p-3 rounded-[var(--radius-sm)] transition-colors hover:bg-[var(--bg-hover)]"
       style={{
         border: '1px solid var(--border-color)',
-        ...(interestHit ? { borderColor: 'var(--accent, #567019)' } : {}),
+        ...(interestHit ? { borderColor: 'var(--accent)' } : {}),
       }}
     >
       <a href={item.url} target="_blank" rel="noopener noreferrer" className="block">
@@ -52,19 +52,19 @@ export function FeedCard({ item, interestDomains }: FeedCardProps) {
               </p>
             )}
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}>
+              <span className="text-meta font-mono px-1.5 py-0.5 rounded" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}>
                 {item.source}
               </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}>
+              <span className="text-meta font-mono px-1.5 py-0.5 rounded" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}>
                 {item.category}
               </span>
               {practiceLabel && (
                 <span
                   data-testid="practice-domain-badge"
-                  className="text-[10px] font-mono px-1.5 py-0.5 rounded"
+                  className="text-meta font-mono px-1.5 py-0.5 rounded"
                   style={
                     interestHit
-                      ? { backgroundColor: 'var(--accent-soft, rgba(197,240,75,0.22))', color: 'var(--accent, #567019)' }
+                      ? { backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }
                       : { backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }
                   }
                   title={interestHit ? '命中你的兴趣方向, 已优先展示' : '实践域'}

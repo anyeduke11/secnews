@@ -31,7 +31,7 @@ export function ComplianceEmpty() {
       </p>
       <button
         type="button"
-        className="text-[10px] underline"
+        className="text-meta underline"
         style={{ color: 'var(--text-muted)' }}
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
@@ -40,7 +40,7 @@ export function ComplianceEmpty() {
       </button>
       {expanded && (
         <div
-          className="mt-3 text-left text-[10px] leading-relaxed"
+          className="mt-3 text-left text-meta leading-relaxed"
           style={{ maxWidth: '36rem', color: 'var(--text-muted)' }}
         >
           <p>当前状态:</p>

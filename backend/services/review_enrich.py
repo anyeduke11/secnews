@@ -73,7 +73,8 @@ _RESOLVERS = {
 def enrich_rows(rows: list[dict]) -> list[dict]:
     """为复习行附加 title/url/category/excerpt (原字段全保留)。
 
-    未注册的 entity_type 或源行已删除 → 四键置 None, 前端如实渲染裸 id。
+    已注册类型源行缺失 → ``source_found=False``；未注册的 legacy 类型
+    （如 concept）视为自包含实体，``source_found=True``，不强制依赖外部源表。
     """
     # 按 type 收集 id, 每类一次批量查询 (避免 N+1)
     ids_by_type: dict[str, list[str]] = {}
@@ -90,9 +91,13 @@ def enrich_rows(rows: list[dict]) -> list[dict]:
     out: list[dict] = []
     for row in rows:
         item = dict(row)
-        hit = resolved.get(row.get("entity_type"), {}).get(row["entity_id"])
+        rtype = row.get("entity_type")
+        hit = resolved.get(rtype, {}).get(row["entity_id"])
         for key in _ENRICH_KEYS:
             item[key] = hit[key] if hit else None
+        # Only registered source-backed types can be orphaned. Legacy
+        # self-contained types (for example concept) remain valid cards.
+        item["source_found"] = bool(hit) if rtype in _RESOLVERS else True
         out.append(item)
     return out
 

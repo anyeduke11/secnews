@@ -134,7 +134,7 @@ export function LifecycleProgress({ currentStage, stages = ALL_STAGES }: Lifecyc
 
               {/* 阶段标签 */}
               <span
-                className="text-[10px] font-medium whitespace-nowrap px-1"
+                className="text-meta font-medium whitespace-nowrap px-1"
                 style={{
                   color: isCompleted || isCurrent ? color : 'var(--text-muted)',
                   transition: 'color var(--duration-fast) var(--ease-out)',

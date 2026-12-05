@@ -24,6 +24,8 @@ export interface ReviewRecord {
   url?: string | null;
   category?: string | null;
   excerpt?: string | null;
+  /** false = 注册源表条目已删除；默认 API 已过滤，前端再做一次防御。 */
+  source_found?: boolean;
 }
 
 export interface KnowledgeDetail {

@@ -56,7 +56,7 @@ export function ReviewMode() {
       // 不在 knowledge_items 中 → 永远 404 → 卡片回退裸 ID (显示异常根因)。
       const dueData = await listDueReviews<ReviewRecord>(50, { enrich: true });
       if (dead.current) return;
-      const items = dueData.items || [];
+      const items = (dueData.items || []).filter(item => item.source_found !== false);
       setReviews(items);
 
       if (items.length === 0) {
@@ -172,7 +172,7 @@ export function ReviewMode() {
   const enrichUrl = currentReview?.url ?? null;
   const hasDetail = currentDetail !== null;
   // 源条目已删除 (hotspot 行被清理 / knowledge_item 404) — 如实告知, 不显示裸 ID 首屏
-  const orphan = !enrichTitle && !hasDetail;
+  const orphan = currentReview?.source_found === false || (!enrichTitle && !hasDetail);
   const cardTitle = currentDetail?.title || enrichTitle || '源条目已删除';
   const cardContent = currentDetail?.content || enrichExcerpt || '';
 

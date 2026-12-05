@@ -461,8 +461,8 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     expect(screen.queryByRole('button', { name: /更多/ })).toBeNull();
     expect(screen.queryByRole('menu', { name: '功能入口' })).toBeNull();
 
-    // 四菜单 tab 由 menuOf 自动归属当前首页 (/ → data=资讯); ^锚定避免命中二级导航「情报流」chip
-    expect(screen.getByRole('link', { name: /^资讯/ }).className).toContain('active');
+    // 四菜单 tab 由 menuOf 自动归属当前首页 (/ → data=资讯); 限定侧栏主导航，避免命中移动底部同源入口
+    expect(within(screen.getByRole('navigation', { name: '主导航' })).getByRole('link', { name: /^资讯/ }).className).toContain('active');
   });
 
   it('心跳条: 渲染生命周期漏斗与队列三态 (吸收自 workbench StatusBar)', async () => {

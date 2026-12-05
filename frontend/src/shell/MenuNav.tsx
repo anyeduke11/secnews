@@ -10,7 +10,7 @@
  * 不变量: aria-label="主导航" / trackNav('tab_click'|'chip_click') / cycleTheme 四态链 / Logo → /work / 品牌名 SecNews。
  */
 import { Icon } from '../primitives/Icon';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
 import { chipIsCurrent, LAYER_DEFS, normalizeLayer } from './menuOf';
@@ -26,11 +26,13 @@ function clockText(d: Date): string {
 const WORKSPACE_LAYERS = LAYER_DEFS.filter(d => d.layer !== 'settings');
 const SYSTEM_LAYERS = LAYER_DEFS.filter(d => d.layer === 'settings');
 
-export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }: {
+export function MenuNav({ activeLayer, bandItems, showSubTabs = true, heartbeat, toolbar, children }: {
   /** 当前菜单归属 (null = 工具页且未命中 menuOf) */
   activeLayer: SentinelLayer | null;
   /** 二级导航条入口 (已按 gate 过滤) */
   bandItems: BandItem[];
+  /** 页内已有视图 tab 的主页不重复渲染壳层二级导航 */
+  showSubTabs?: boolean;
   /** 侧栏底部采集管道心跳卡 (由壳注入 PipeBar, 保持 PipeProvider 在同一棵树) */
   heartbeat?: React.ReactNode;
   /** DEV-0487: 页级工具组 (渲染于 topbar 内, 面包屑与 meta 之间) */
@@ -42,6 +44,10 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
   const { pathname } = useLocation();
   const [clock, setClock] = useState(() => clockText(new Date()));
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const mobileBottomRef = useRef<HTMLElement>(null);
 
   // NAV4: 'action'/'judge' 兼容别名归一后再比对 active 态
   const navLayer = activeLayer ? normalizeLayer(activeLayer) : null;
@@ -54,7 +60,7 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
     null,
   );
   const crumb = activeChip?.label ?? layerLabel;
-  const showSubTabs = bandItems.length > 0 && pathname !== '/';
+  const shouldShowSubTabs = showSubTabs && bandItems.length > 0 && pathname !== '/';
 
   useEffect(() => {
     const t = setInterval(() => setClock(clockText(new Date())), 30000);
@@ -63,6 +69,46 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
 
   // 窄屏抽屉: 路由切换后自动收起 (demo 移动端行为)
   useEffect(() => { setDrawerOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const sidebar = sidebarRef.current;
+    if (!sidebar) return;
+    mainRef.current?.setAttribute('inert', '');
+    mobileBottomRef.current?.setAttribute('inert', '');
+    const focusables = Array.from(
+      sidebar.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    first?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDrawerOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !first || !last) return;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !sidebar.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !sidebar.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      mainRef.current?.removeAttribute('inert');
+      mobileBottomRef.current?.removeAttribute('inert');
+      if (sidebar.contains(document.activeElement)) menuButtonRef.current?.focus();
+    };
+  }, [drawerOpen]);
 
   const go = (to: string) => { setDrawerOpen(false); navigate(to); };
 
@@ -81,7 +127,14 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
   return (
     <>
       {/* ===== 侧栏: 一级导航 (4 项) + 底部系统心跳 ===== */}
-      <aside className={`sn-sidebar${drawerOpen ? ' open' : ''}`} id="sn-sidebar">
+      <aside
+        ref={sidebarRef}
+        className={`sn-sidebar${drawerOpen ? ' open' : ''}`}
+        id="sn-sidebar"
+        role={drawerOpen ? 'dialog' : undefined}
+        aria-modal={drawerOpen ? true : undefined}
+        aria-label={drawerOpen ? '主导航抽屉' : undefined}
+      >
         <a className="brand" href="/work" onClick={e => { e.preventDefault(); go('/work'); }}>
           <span className="brandmark" aria-hidden="true">
             <Icon name="shield-check" size={18} />
@@ -104,9 +157,10 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
       {drawerOpen && <div className="sn-scrim" aria-hidden="true" onClick={() => setDrawerOpen(false)} />}
 
       {/* ===== 主列: topbar + 二级导航条 + 内容 ===== */}
-      <section className="sn-main">
+      <section ref={mainRef} className={`sn-main${toolbar ? ' has-toolbar' : ''}`}>
         <header className="sn-topbar">
           <button
+            ref={menuButtonRef}
             type="button"
             className="mobile-menu"
             aria-label="菜单"
@@ -132,7 +186,7 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
           </div>
         </header>
 
-        {showSubTabs && (
+        {shouldShowSubTabs && (
           <nav className="sn-subtabs" aria-label="二级导航">
             {bandItems.map(it => (
               <a
@@ -150,6 +204,25 @@ export function MenuNav({ activeLayer, bandItems, heartbeat, toolbar, children }
 
         <div className="sn-body">{children}</div>
       </section>
+
+      <nav ref={mobileBottomRef} className="sn-mobile-bottom" aria-label="移动端导航">
+        {LAYER_DEFS.map(def => (
+          <a
+            key={def.layer}
+            href={def.to}
+            className={`sn-mobile-bottom-item${navLayer === def.layer ? ' active' : ''}`}
+            aria-current={navLayer === def.layer ? 'page' : undefined}
+            onClick={e => {
+              e.preventDefault();
+              trackNav('tab_click', { target: `tab:${def.layer}`, path: def.to });
+              go(def.to);
+            }}
+          >
+            <Icon name={def.icon} size={18} />
+            <span>{def.label}</span>
+          </a>
+        ))}
+      </nav>
     </>
   );
 }

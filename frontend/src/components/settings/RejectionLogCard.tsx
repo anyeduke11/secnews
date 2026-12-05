@@ -56,7 +56,7 @@ export function RejectionLogCard() {
             {row.explain}
           </div>
         )}
-        <div className="flex flex-wrap gap-1 text-[10px]"
+        <div className="flex flex-wrap gap-1 text-meta"
              style={{ color: 'var(--text-muted)' }}>
           {parseRejectionFlags(row.reason).map((f, i) => (
             <span key={f} data-main-flag={i === 0 || undefined}

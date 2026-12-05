@@ -115,7 +115,7 @@ export default function KnowledgeSearchBar({ onSelect }: KnowledgeSearchBarProps
             border: '1px solid var(--border-color)',
           }}
         >
-          <div className="px-2.5 py-1.5 text-[10px] border-b" style={{ borderColor: 'var(--border-color)', color: 'var(--text-muted)' }}>
+          <div className="px-2.5 py-1.5 text-meta border-b" style={{ borderColor: 'var(--border-color)', color: 'var(--text-muted)' }}>
             {results.length} 条结果
           </div>
           <ul>
@@ -127,7 +127,7 @@ export default function KnowledgeSearchBar({ onSelect }: KnowledgeSearchBarProps
                   style={{ borderBottom: '1px solid var(--border-color)' }}
                 >
                   <span
-                    className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium flex-shrink-0"
+                    className="inline-block px-1.5 py-0.5 rounded text-meta font-medium flex-shrink-0"
                     style={{
                       backgroundColor: r.source === 'local' ? 'color-mix(in srgb, var(--color-startup) 15%, transparent)' : 'color-mix(in srgb, var(--color-info) 15%, transparent)',
                       color: r.source === 'local' ? 'var(--color-startup)' : 'var(--color-info)',
@@ -142,7 +142,7 @@ export default function KnowledgeSearchBar({ onSelect }: KnowledgeSearchBarProps
                   >
                     {r.title}
                   </span>
-                  <span className="flex-shrink-0 inline-flex items-center gap-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  <span className="flex-shrink-0 inline-flex items-center gap-1 text-meta" style={{ color: 'var(--text-muted)' }}>
                     <Icon name="star" size={10} />
                     {r.score}
                   </span>

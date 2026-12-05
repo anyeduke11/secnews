@@ -81,13 +81,13 @@ export function WikiItemBrowser() {
             className="flex-1 px-2 py-1 text-xs font-mono rounded"
             style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
           />
-          <span className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>
             {filtered.length}/{items.length}
           </span>
         </div>
         <div className="flex flex-wrap gap-1">
           {concepts.slice(0, 20).map(c => (
-            <span key={c.slug} className="text-[10px] font-mono px-1.5 py-0.5 rounded"
+            <span key={c.slug} className="text-meta font-mono px-1.5 py-0.5 rounded"
               style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}>
               {c.title} <span style={{ color: 'var(--text-muted)' }}>×{c.source_items?.length ?? 0}</span>
             </span>
@@ -120,20 +120,20 @@ export function WikiItemBrowser() {
           全部 wiki items
         </h3>
         {loading ? (
-          <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>加载中...</p>
+          <p className="text-meta" style={{ color: 'var(--text-muted)' }}>加载中...</p>
         ) : error ? (
-          <p className="text-[10px]" style={{ color: 'var(--color-error)' }}>{error}</p>
+          <p className="text-meta" style={{ color: 'var(--color-error)' }}>{error}</p>
         ) : filtered.length === 0 ? (
-          <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{search ? '无匹配项' : '暂无条目'}</p>
+          <p className="text-meta" style={{ color: 'var(--text-muted)' }}>{search ? '无匹配项' : '暂无条目'}</p>
         ) : (
           <ul className="text-[11px] divide-y" style={{ borderColor: 'var(--border-light)' }}>
             {filtered.map(i => (
               <li key={i.id} className="py-1.5 flex items-center gap-2">
                 <span style={{ color: 'var(--text-primary)' }} className="flex-1 truncate">{i.title}</span>
-                <span style={{ color: 'var(--text-muted)' }} className="text-[10px] font-mono shrink-0">{i.lifecycle}</span>
+                <span style={{ color: 'var(--text-muted)' }} className="text-meta font-mono shrink-0">{i.lifecycle}</span>
                 {i.topic && (
                   <span style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-secondary)' }}
-                    className="text-[10px] font-mono px-1 rounded shrink-0">
+                    className="text-meta font-mono px-1 rounded shrink-0">
                     {i.topic}
                   </span>
                 )}

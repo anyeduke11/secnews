@@ -1,7 +1,7 @@
 # Hotspot 安全人员 AI 工作台 PRD（单一权威版本）
 
-> **日期**: 2026-12-02（2026-09-14 初稿 / 09-14 二次复审 / 11-17 前端重构 / 11-19 四域删除 / 11-21 v0.8.10 立项 各阅读前提保留于下方）  
-> **状态**: **v0.9.0 立项**。方向叙述保留；事实基线已按 2026-12-02 只读实测全面复写，免责条款撤销；分期由 F0~F5 改为 **V1~V5**（三内核闭合）。裁决依据 `docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md`，断言复核 5/5 成立见 `reviews/A-2026-12-02-断言复核.md`；本批改写经 F5 独立复核 `reviews/B-PRD-2026-12-02.md`（**4 成立含收窄 / 1 不成立**），其 5 条修正要求已在本版就地吸收（§3.6 #1/#1b/#2 + 附列 finding、§2.2、§4 V1、§7 R10/R11）  
+> **日期**: 2026-12-04（2026-09-14 初稿 / 09-14 二次复审 / 11-17 前端重构 / 11-19 四域删除 / 11-21 v0.8.10 立项 / 12-04 整站评审修复线 各阅读前提保留于下方）
+> **状态**: **v0.9.0 立项 + 整站修复线 R0–R3**。方向叙述保留；事实基线已按 2026-12-02 只读实测全面复写，免责条款撤销；分期由 F0~F5 改为 **V1~V5**（三内核闭合），2026-12-04 新增横切修复线 R0–R3（§4.1，R0–R2 发布阻断，R3 单独审批）。裁决依据 `docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md`，断言复核 5/5 成立见 `reviews/A-2026-12-02-断言复核.md`；本批改写经 F5 独立复核 `reviews/B-PRD-2026-12-02.md`（**4 成立含收窄 / 1 不成立**），其 5 条修正要求已在本版就地吸收（§3.6 #1/#1b/#2 + 附列 finding、§2.2、§4 V1、§7 R10/R11）
 > **真相源**: 当前工作树代码 + 可复跑命令输出。本文每个事实性数字必须随附一条复跑命令；过程文档须核对日期和后续修复，不能直接作为当前运行事实  
 > **取代**: `docs/v0.8.5/V0.8.5_PLAN.md`（路由/接口事实已更新，旧文档标注 superseded）、`docs/v1.0/V1.0.0_CLOSEOUT_PLAN.md`、`docs/WORKBENCH_FOCUS_PRD_v1.0.md`、`docs/DESIGN_P10_EXECUTOR_2026-09-13.md`、`docs/DESIGN_CODEGARDEN_PRACTICE_2026-09-13.md`、`docs/DISCUSSION_MITRE_KNOWLEDGE_2026-09-13.md`、`docs/FIRST_PRINCIPLES_ANALYSIS_2026-09-11.md`
 
@@ -434,6 +434,21 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 | **V5** | 分发 | **〔✅ 代码态与本地构建已达成 2026-12-02，DEV-0466；干净机双击与联网全链待 owner 验收〕** Mac DMG：Electron 壳（`desktop/main.js`：首启引导 + 静态层 + `/api` 同源反代 + 后端进程托管）+ 内嵌后端（PyInstaller onedir 冻结 FastAPI，显式数据清单，285MB；userData 首次启动自动建 SQLite 并跑 migration 001-149；wiki 真源 = `~/Library/Application Support/Hotspot/llm-wiki-2.0`）；构建 `bash scripts/build_v5_dmg.sh` → `desktop/release/Hotspot-0.9.0.dmg`（255MB） | V4 | 本地已验证：DMG 可挂载且含 `Hotspot.app`（`Resources/{web,backend}`）；打包 .app 冷启动冒烟 `/api/health` status=ok、静态层 200、SPA 深链 `/work` 回退 index、引擎缺 token 时 `/api/agent-engine/status` 如实 `running=false/token_configured=false`（V4 运行态卡红字数据源）；离线（proxy=off、无 token）首启不崩，采集源失败仅日志；冻结包无开发库/日志（出包闸校验）。**未验证/未达成**：① 无签名/公证，干净 macOS 双击待 owner 验收（Gatekeeper 可能拦截）；② 联网「采集→intake→run」全链需 owner 在目标机执行；③ electron-builder 的 dmg target 因 dmgbuild 外网依赖挂起 → 改用 `--dir` + 原生 `hdiutil`（Rule 7 记录，产物等价）；④ crawl4ai/playwright 浏览器未打包，依赖浏览器的源降级失败（不崩） | owner 2026-12-02 裁决 |
 
 依赖方向：V1 → V2 → V3 可部分并行（V3 的本体收敛不依赖执行体），V4 依赖 V2/V3 的可见对象存在，V5 最后。
+
+### 4.1 整站评审修复线（R0–R3，横切 V1–V5）
+
+> **2026-12-04 立项**：依据 [`WHOLE_SITE_UX_CODE_AUDIT_2026-12-04.md`](audit/WHOLE_SITE_UX_CODE_AUDIT_2026-12-04.md) 与 [`FRONTEND_CONSISTENCY_DEEP_TEST_2026-12-04.md`](audit/FRONTEND_CONSISTENCY_DEEP_TEST_2026-12-04.md)，新增一条**横切修复线**，不改变 V1–V5 产品分期、K1/K2/K3 内核与 NAV4 四菜单。详细执行契约 = [`v0.9.0/V0.9.0_WHOLE_SITE_REPAIR_SPEC.md`](v0.9.0/V0.9.0_WHOLE_SITE_REPAIR_SPEC.md)。
+>
+> **目的**：先恢复“数据可信、读写正确、状态诚实”，再修可访问性与设计系统，最后才讨论 IA/代码收敛。R0–R2 为发布阻断项；R3 为后续独立审批项，不在本修复线内自动执行。
+
+| 批次 | 修复域 | 发布阻断 | 可数退出条件（摘要） |
+|---|---|---|---|
+| **R0** | 数据完整性与核心读写 | **是** | FTS5 在副本并发写 soak 中 100/100 full integrity 通过，线上 24h 30 次探测 0 异常且 7 天观察窗 0 复发；Wiki 真源抽样 100/100 可读且路径穿越仍被拒；attention 合法 warm 条目写入 201、非法条目不产生 500；日报/周报/月报总数与同口径 COUNT 完全一致；到期复习队列孤儿卡=0 |
+| **R1** | 前端状态与错误语义 | **是** | 设置同页 query/前进后退同步；工作台行动计数等于 API 复合键求和；故障注入时 error 与 empty 可区分；统计口径注册表 6/6 且 API/页面与注册表 SQL 一致；观测页 duplicate key=0；CaseDetail 测试连续 10 次无偶发失败 |
+| **R2** | 可访问性与设计系统 | **是** | 36/36 页面恰有 1 个可见 h1；移动激活态对比度 ≥4.5:1；抽屉 Esc/焦点循环/焦点恢复通过；表单可访问名称 100%；主触控目标 ≥40px；非 token 圆角与任意 10px 字号清零或登记唯一例外 |
+| **R3** | IA 与死代码收敛 | 否，单独审批 | 保留 NAV4 与旧 URL 重定向；SecNews 同义视图改为共享实现；零路由消费者 Mock 删除；后端大文件拆分不得改变 API/数据契约 |
+
+**统一成功标准**：每条修复必须同时提交“复现命令 + 实际输出 + 自动化测试 + 独立 reviewer 三态结论”；任何 P0/P1 未关闭、完整性探测失败、写操作 500 或路由/壳回归，均不得收口。实现侧不得自评 PASS。
 
 ### V1 详细任务（学习回路接线）
 

@@ -143,7 +143,7 @@ export function KnowledgeTabs({ counts }: KnowledgeTabsProps) {
               </span>
               {count != null && (
                 <span
-                  className="ml-auto text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded"
+                  className="ml-auto text-meta font-mono tabular-nums px-1.5 py-0.5 rounded"
                   style={{
                     color: 'var(--area-accent)',
                     backgroundColor: 'color-mix(in srgb, var(--area-accent) 10%, transparent)',
@@ -168,7 +168,7 @@ export function KnowledgeTabs({ counts }: KnowledgeTabsProps) {
               {area.features.map(f => (
                 <li
                   key={f}
-                  className="text-[10px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-mono"
+                  className="text-meta px-1.5 py-0.5 rounded-[var(--radius-sm)] font-mono"
                   style={{
                     color: isActive ? 'var(--area-accent)' : 'var(--text-muted)',
                     backgroundColor: 'var(--bg-hover)',

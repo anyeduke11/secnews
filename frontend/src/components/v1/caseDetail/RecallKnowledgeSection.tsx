@@ -42,7 +42,7 @@ export function RecallKnowledgeSection({ candidates, adoptedIds, onAdopt }: Prop
                   type="button"
                   onClick={() => onAdopt(k)}
                   className="text-xs px-2.5 py-1 rounded font-medium focus-ring shrink-0"
-                  style={{ background: 'var(--color-success)', color: 'var(--text-on-success, #fff)' }}
+                  style={{ background: 'var(--color-success)', color: 'var(--text-on-success)' }}
                   data-testid="recall-adopt-btn"
                 >
                   采用

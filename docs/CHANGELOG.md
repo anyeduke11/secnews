@@ -1,5 +1,45 @@
 # Changelog
 
+## [Unreleased] — P1 整站修复（2026-12-04，DEV-0493，未发版）
+
+按整站修复 Spec R0-2～R0-5、R2-2 修复 Wiki 读取根、attention 跨库 FK、报告统计截断、复习孤儿卡与移动导航/抽屉可访问性。
+
+### Changed
+
+- Wiki 统一 `wiki_root()` 与根 `graph.json`，API 拆为薄路由 + service；允许真实大写文件名，目录白名单按路径段匹配。
+- attention migration 150 移除跨库 FK，完整保留两个索引；服务层显式校验父条目，新增孤儿审计/默认 dry-run 清理；前端 view/scroll/dwell 失败可重试。
+- 日报/周报/月报统计与 Top-N 样本分离，additive 暴露 `total/sample_size/truncated/window_*`，页面明确展示口径。
+- 复习队列默认排除孤儿，管理查询可包含；stats 增 `orphan_count`，孤儿评分 409。
+- 移动底部导航四主题激活态对比度 ≥4.5:1；抽屉支持 Esc、Tab 循环、焦点恢复与背景 inert。
+
+### Verification
+
+- 后端全量 **4901 passed / 5 skipped / 0 failed**；聚焦 **62 passed**，独立 reviewer 复跑 **69 passed**。
+  〔2026-12-05 登记补记: 全量复跑另见 `test_metric_registry.py` 2 处断言与注册表窗口定义矛盾
+  (`weekly/monthly_report` 实算 3；`today_intake` payload 未播种)，已按实现契约改判后 **16 passed**。〕
+- 前端 tsc/build 通过；Vitest **114 files / 808 tests passed**；Playwright **11 passed**。
+- 五轮独立复核：R5 **A1–A6 全部成立**。Wiki 五目录 **100/100 真实文件** GET 200 且字节/SHA-256 一致；owner 裁决后补足 W36/W43/W45/W48/W49 五个真实 summaries；`../`、绝对路径、非白名单目录均 400。
+- 未对生产库应用 migration 150、未重启线上 API；生产运营门待 owner 批准。
+
+## [Unreleased] — FTS5 P0 健康探测修复（2026-12-04，DEV-0492，未发版）
+
+SQLite 3.54 在并发写 contentless FTS5 时，`integrity_check` 与 `quick_check` 的 xIntegrity 会间歇误报 `fts5: corruption found reading blob`；FTS5 原生 `integrity-check` 稳定通过。本批按 R0-1 修正探测，不重建生产索引。
+
+### Changed
+
+- 含 FTS5 的 full 探测改为 `quick_check + FTS5 native integrity-check`，仅过滤已知 FTS5 表 xIntegrity 噪声并返回 `ignored_fts_probe_errors`；非 FTS 错误仍失败。
+- 无 FTS5 的 schema 保留完整 `integrity_check`；响应 additive 增加 `check_method/fts_tables/fts_checks/ignored_fts_probe_errors`。
+
+### Added
+
+- `scripts/drill_fts_integrity.py`：隔离副本 2 写 1 读 soak、rowid parity、100 条搜索与重建参考 FTS 对照。
+
+### Verification
+
+- 完整副本 soak：**101/101 full probe、303/303 FTS5 原生、rowid 0/0、搜索 100/100、errors=0**。
+- 后端全量：**4886 passed / 5 skipped / 0 failed**（独立 reviewer 新鲜复跑 **4887 passed / 5 skipped / 0 failed**）；ruff、meta、diff check 通过。
+- 未执行生产 FTS 重建、VACUUM、REINDEX；线上 24h/7 天观察待后端重启后进行。
+
 ## [Unreleased] — topbar meta 换行档右靠（2026-12-04，DEV-0489，未发版）
 
 owner 圈选：≤1150 下主题/时钟钉第一行右端（原紧贴面包屑）。单行档不加 auto margin 防工具组塌缩。

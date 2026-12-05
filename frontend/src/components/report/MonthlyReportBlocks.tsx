@@ -39,7 +39,7 @@ export function MonthlyReportHeader({
   return (
     <div className="flex items-center justify-between flex-wrap gap-2">
       <div>
-        <div className="text-[10px] font-mono tracking-widest" style={{ color: 'var(--text-muted)' }}>
+        <div className="text-meta font-mono tracking-widest" style={{ color: 'var(--text-muted)' }}>
           VOL.{volLabel} · {total} STORIES · HOTSPOT 月报
         </div>
         <h3 className="text-xl font-bold tracking-tight mt-1" style={{ color: 'var(--text-primary)' }}>
@@ -100,25 +100,25 @@ export function MonthlyStatsRow({ stats, total }: { stats: MonthlyStats; total: 
         <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: 'var(--accent)' }}>
           {stats.events ?? total}
         </div>
-        <div className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>独立事件</div>
+        <div className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>独立事件</div>
       </div>
       <div className="text-center p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-hover)' }}>
         <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: 'var(--accent)' }}>
           {stats.selected ?? total}
         </div>
-        <div className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>条精选</div>
+        <div className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>条精选</div>
       </div>
       <div className="text-center p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-hover)' }}>
         <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: 'var(--accent)' }}>
           {stats.daily_reports ?? 0}
         </div>
-        <div className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>期日报浓缩</div>
+        <div className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>期日报浓缩</div>
       </div>
       <div className="text-center p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-hover)' }}>
         <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: 'var(--accent)' }}>
           ≈{stats.reading_time ?? 1} min
         </div>
-        <div className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>读完本页</div>
+        <div className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>读完本页</div>
       </div>
     </div>
   );
@@ -173,7 +173,7 @@ export function MonthlyArchivePanel({
         <h4 className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
           往期月报
         </h4>
-        <span className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>
           {months.length} 期
         </span>
       </div>

@@ -13,10 +13,13 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from backend.exceptions import NotFoundException
 from backend.logging_config import logger
 from backend.services.attention_events_service import (
     VALID_EVENT_TYPES,
+    cleanup_orphan_events,
     heatmap_by_day_hour,
+    list_orphan_events,
     maybe_create_sm2_review,
     record_event,
 )
@@ -56,6 +59,8 @@ def create_attention_event(req: AttentionEventRequest) -> dict:
 
     try:
         event_id = record_event(req.item_id, req.event_type, req.detail_json)
+    except NotFoundException:
+        raise
     except Exception as e:
         logger.error(f"insert attention_event failed: {e}")
         raise HTTPException(
@@ -68,6 +73,23 @@ def create_attention_event(req: AttentionEventRequest) -> dict:
     maybe_create_sm2_review(req.event_type, req.item_id, req.detail_json)
 
     return {"success": True, "event_id": event_id}
+
+
+@router.get("/attention/orphans")
+def attention_orphans(
+    limit: int = Query(100, ge=1, le=500, description="最多返回条数"),
+):
+    """只读审计：列出父知识条目已不存在的注意力事件。"""
+    items = list_orphan_events(limit)
+    return {"items": items, "count": len(items)}
+
+
+@router.post("/attention/orphans/cleanup")
+def attention_orphans_cleanup(
+    dry_run: bool = Query(True, description="默认只预览；false 才删除孤立事件"),
+):
+    """清理孤立注意力事件；默认 dry-run。"""
+    return cleanup_orphan_events(dry_run=dry_run)
 
 
 @router.get("/attention/events")

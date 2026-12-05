@@ -24,7 +24,7 @@ export function RunFinishForm({ run, busy, onFinish, onClose }: RunFinishFormPro
   return (
     <div
       data-testid="run-finish-form"
-      style={{ width: '100%', display: 'grid', gap: 4, marginTop: 4, padding: 6, borderRadius: 6, background: 'var(--bg-hover, rgba(128,128,128,.08))' }}
+      style={{ width: '100%', display: 'grid', gap: 4, marginTop: 4, padding: 6, borderRadius: 6, background: 'var(--bg-hover)' }}
     >
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <label style={{ color: 'var(--sn-ink-3)' }}>结果</label>

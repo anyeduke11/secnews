@@ -31,15 +31,15 @@ export function HealthDashboard() {
           <div key={m.label} className="text-center p-2 rounded-[var(--radius-sm)]"
                style={{ backgroundColor: 'var(--bg-hover)' }}>
             <div className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>{m.value}</div>
-            <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{m.label}</div>
+            <div className="text-meta" style={{ color: 'var(--text-muted)' }}>{m.label}</div>
           </div>
         ))}
       </div>
       {health.gap_analysis && health.gap_analysis.length > 0 && (
         <div>
-          <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>领域覆盖</p>
+          <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>领域覆盖</p>
           {health.gap_analysis.map(g => (
-            <div key={g.domain} className="flex items-center gap-2 text-[10px] mb-1">
+            <div key={g.domain} className="flex items-center gap-2 text-meta mb-1">
               <span style={{ color: 'var(--text-primary)', minWidth: '60px' }}>{g.domain}</span>
               <div className="flex-1 rounded-full" style={{ backgroundColor: 'var(--bg-hover)', height: '4px' }}>
                 <div className="rounded-full"

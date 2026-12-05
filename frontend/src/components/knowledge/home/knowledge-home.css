@@ -167,7 +167,7 @@
   width:100%; background:var(--sn-bg-card); border:1px solid var(--sn-line);
   border-radius:13px; padding:26px; cursor:pointer; transition:border-color .18s ease, box-shadow .18s ease;
 }
-.sn-kb-card:hover { border-color:var(--sn-line-strong); box-shadow:0 6px 18px rgba(0,0,0,.06); }
+.sn-kb-card:hover { border-color:var(--sn-line-strong); box-shadow:var(--shadow-card); }
 .sn-kb-card small { font-family:var(--sn-mono); font-size:10px; color:var(--sn-ink-3); }
 .sn-kb-card-q { font-size:20px; line-height:1.5; letter-spacing:-.02em; }
 .sn-kb-card-a { font-size:12.5px; line-height:1.9; color:var(--sn-ink-2); }

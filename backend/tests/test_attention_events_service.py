@@ -8,11 +8,13 @@
 """
 from __future__ import annotations
 
+import sqlite3
 from datetime import datetime, timezone
 
 import pytest
 
 from backend.config import config
+from backend.exceptions import NotFoundException
 from backend.repository import db
 from backend.services import attention_events_service as aes
 
@@ -27,12 +29,35 @@ def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path):
     db.close_db()
 
 
+@pytest.fixture
+def warm_temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    """生产分库形态: knowledge_items 在 warm，attention_events 保留在 main。"""
+    test_db = tmp_path / "test_attention_events_service.db"
+    warm_db = tmp_path / "test-warm.db"
+    warm = sqlite3.connect(warm_db)
+    warm.execute(
+        "CREATE TABLE knowledge_items ("
+        "id TEXT PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL, "
+        "source_url TEXT, domain TEXT, topic TEXT, type TEXT, difficulty TEXT, "
+        "tags TEXT, concepts TEXT, mastery INTEGER DEFAULT 0, compiled INTEGER DEFAULT 0, "
+        "ingested_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
+    )
+    warm.commit()
+    warm.close()
+    monkeypatch.setattr(config, "db_path", test_db)
+    monkeypatch.setattr(config, "warm_db_path", warm_db)
+    db.close_db()
+    db.init_db()
+    yield test_db
+    db.close_db()
+
+
 def _insert_knowledge_item(item_id: str) -> None:
     now = datetime.now(timezone.utc).isoformat()
     conn = db.get_connection()
     conn.execute(
-        """
-        INSERT OR REPLACE INTO knowledge_items
+        f"""
+        INSERT OR REPLACE INTO {db.knowledge_items_table()}
             (id, title, source, domain, topic, type, difficulty, tags, concepts,
              mastery, compiled, ingested_at, updated_at, source_url)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -54,6 +79,24 @@ def test_record_event_inserts_and_returns_id(temp_db):
     assert row["item_id"] == "item-1"
     assert row["event_type"] == "view"
     assert '"foo"' in row["detail_json"]
+
+
+def test_record_event_accepts_warm_knowledge_item(warm_temp_db):
+    """生产分库形态下，warm 知识条目也能写入 main 注意力事件。"""
+    _insert_knowledge_item("warm-item")
+    assert db.knowledge_items_table() == "warm.knowledge_items"
+    event_id = aes.record_event("warm-item", "view", {"source": "deep-read"})
+    row = db.get_connection().execute(
+        "SELECT item_id, event_type FROM attention_events WHERE id = ?", (event_id,)
+    ).fetchone()
+    assert row is not None
+    assert row["item_id"] == "warm-item"
+    assert row["event_type"] == "view"
+
+
+def test_record_event_rejects_unknown_knowledge_item(temp_db):
+    with pytest.raises(NotFoundException):
+        aes.record_event("missing-item", "view", {})
 
 
 def test_heatmap_aggregates_by_day_hour(temp_db):
@@ -104,3 +147,23 @@ def test_maybe_create_sm2_review_unknown_item_skipped(temp_db):
     assert db.get_connection().execute(
         "SELECT COUNT(*) AS n FROM sm2_reviews"
     ).fetchone()["n"] == 0
+
+
+def test_orphan_event_audit_and_cleanup_dry_run(temp_db):
+    _insert_knowledge_item("deleted-item")
+    event_id = aes.record_event("deleted-item", "view", {})
+    db.get_connection().execute("DELETE FROM knowledge_items WHERE id = ?", ("deleted-item",))
+    db.get_connection().commit()
+
+    orphans = aes.list_orphan_events(10)
+    assert [row["id"] for row in orphans] == [event_id]
+
+    preview = aes.cleanup_orphan_events(dry_run=True)
+    assert preview == {"dry_run": True, "orphan_count": 1, "deleted": 0}
+    assert db.get_connection().execute(
+        "SELECT COUNT(*) FROM attention_events WHERE id = ?", (event_id,)
+    ).fetchone()[0] == 1
+
+    cleaned = aes.cleanup_orphan_events(dry_run=False)
+    assert cleaned == {"dry_run": False, "orphan_count": 1, "deleted": 1}
+    assert aes.list_orphan_events(10) == []

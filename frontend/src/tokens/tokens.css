@@ -53,6 +53,16 @@
   --space-7: 32px;
   --space-8: 40px;
 
+  /* 全站字号阶 (设置域不再维护平行 22/16/13/12.5/11.5 档) */
+  --font-meta: 10px;
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 32px;
+
   --z-base: 0;
   --z-dropdown: 100;
   --z-sticky: 200;
@@ -64,8 +74,10 @@
 
   --text-on-color: #fff;
 
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-press: 80ms;
   --duration-fast: 120ms;
   --duration-normal: 200ms;
   --duration-slow: 320ms;
@@ -190,8 +202,8 @@
   --kg-halo-dim: rgba(237, 242, 232, 0.5);
   --flow-arrow: var(--border-color);
   --flow-connector-bg: rgba(237, 242, 232, 0.035);
-  --transition-card: all 200ms var(--ease-out);
-  --transition-btn: all 120ms var(--ease-out);
+  --transition-card: transform var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out), background-color var(--duration-normal) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out);
+  --transition-btn: transform var(--duration-press) var(--ease-standard), color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard), filter var(--duration-fast) var(--ease-standard);
   /* v1.0.2 F3: 补全 V1Prototype 引用但未定义的 token (M2) */
   --bg-muted: #1a2a21;
   --bg-warning: #382b16;
@@ -330,8 +342,8 @@
   --kg-halo-dim: rgba(22, 32, 27, 0.42);
   --flow-arrow: var(--border-color);
   --flow-connector-bg: rgba(22, 32, 27, 0.03);
-  --transition-card: all 200ms var(--ease-out);
-  --transition-btn: all 120ms var(--ease-out);
+  --transition-card: transform var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out), background-color var(--duration-normal) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out);
+  --transition-btn: transform var(--duration-press) var(--ease-standard), color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard), filter var(--duration-fast) var(--ease-standard);
   /* v1.0.2 F3: 补全 V1Prototype 引用但未定义的 token (M2) */
   --bg-muted: #efeee6;
   --bg-warning: #fff0d5;
@@ -384,11 +396,11 @@
   /* 深褐墨 — 接近打印油墨, AA 对比度 11.7:1 达标 */
   --ink: #1C1917;
   --ink-2: #5a4a36;
-  --ink-3: #8a7659;
+  --ink-3: #806c52;
   --text-primary: #1C1917;
   --text-secondary: #5a4a36;
-  --text-muted: #8a7659;
-  --text-disabled: rgba(138, 118, 89, 0.5);
+  --text-muted: #806c52;
+  --text-disabled: rgba(128, 108, 82, 0.5);
   /* 语义三色锁 (编辑部): ok/warn/err/info */
   --mint: #2E6B4F;                /* --ok */
   --amber: #A0691F;               /* --warn */
@@ -438,8 +450,8 @@
   --text-on-light: #ffffff;
   --text-on-color: #ffffff;
   --bg-overlay: rgba(28, 25, 23, 0.4);
-  --transition-card: all 200ms var(--ease-out);
-  --transition-btn: all 120ms var(--ease-out);
+  --transition-card: transform var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out), background-color var(--duration-normal) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out);
+  --transition-btn: transform var(--duration-press) var(--ease-standard), color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard), filter var(--duration-fast) var(--ease-standard);
   --bg-muted: #f0ebe0;
   --bg-warning: #fef3c7;
   --text-success: var(--color-success);

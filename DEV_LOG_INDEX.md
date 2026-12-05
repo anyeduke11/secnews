@@ -1,13 +1,17 @@
 # DEV_LOG 全量索引
 
-> 共 355 条（主文件 22 条 + 归档 333 条）；最后更新 2026-12-04 15:50。
+> 共 359 条（主文件 25 条 + 归档 334 条）；最后更新 2026-12-05 07:58。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
-> `DEV_LOG.md` 保留最近 22 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 362 个 = 解析条目 355 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> `DEV_LOG.md` 保留最近 25 条全文，其余见 `docs/devlog/`。
+> 口径说明：raw `## [` header 共 366 个 = 解析条目 359 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0493] | 2026-12-04 - | P1 整站修复与五轮独立复核（R0-2～R0-5、R2-2） | `backend/api/wiki_tools.py` · `backend/services/report_window.py` · `backend/repository/migrations/150_attention_events_drop_fk.sql` · `frontend/src/shell/MenuNav.tsx` | R5 A1–A6 全部成立；Wiki 100/100 真实文件通过 |
+| [DEV-0492] | 2026-12-04 - | FTS5 P0 健康探测修复（R0-1） | `backend/services/maintenance_service.py` · `backend/api/mai | - |
+| [DEV-0491] | 2026-12-04 - | 整站评审修复 Spec：R0–R3 与量化成功标准 | `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `docs/v0.9.0/V | - |
 | [DEV-0490] | 2026-12-04 - | Lucide 图标系统：全站行内 SVG → name 化 Icon（外部会话改动，本会话登记收口） | `frontend/src/components/icons/*`(新增) · `primitives/Icon.tsx | - |
+| [DEV-0489] | 2026-12-04 - | topbar meta (主题+时钟) 换行档右靠 | `frontend/src/shell/shell.css` | - |
 | [DEV-0488] | 2026-12-04 - | scope 计数迁入闭环行「05 输出」右侧 | `frontend/src/components/sentinel/{SentinelHomePage.tsx,sent | - |
 | [DEV-0487] | 2026-12-04 - | 顶栏工具组单行化：筛选+检索收编入壳 topbar | `frontend/src/shell/{AppShell.tsx,MenuNav.tsx,shell.css}` ·  | - |
 | [DEV-0486] | 2026-12-04 - | 采集源异常悬浮告警条删除：管道提示唯一入口 = 侧栏心跳卡 | `frontend/src/components/sentinel/{SentinelHomePage.tsx,sent | - |

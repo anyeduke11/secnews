@@ -36,7 +36,7 @@ export function ImportProgressBar({ phase, current, total, elapsed }: {
           style={{ backgroundColor: 'color-mix(in srgb, var(--area-accent) 15%, transparent)' }}
         >
           <div
-            className="h-full transition-all duration-500 ease-out"
+            className="h-full transition-[width] duration-500 ease-out"
             style={{
               width: `${Math.min(100, Math.round((current / total) * 100))}%`,
               backgroundColor: 'var(--area-accent)',

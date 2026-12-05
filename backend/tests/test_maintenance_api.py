@@ -91,7 +91,8 @@ def test_index_health_shape_and_ok(client):
     for s in body["schemas"]:
         for k in ("schema", "file", "user_indexes", "auto_indexes",
                   "tables_with_indexes", "stat1_covered", "check",
-                  "check_errors", "check_ms"):
+                  "check_method", "check_errors", "ignored_fts_probe_errors",
+                  "check_ms", "fts_tables", "fts_checks"):
             assert k in s, f"schema 条目缺字段 {k}"
         assert s["check"] == "ok", f"新建库不应有 integrity 问题: {s}"
         # 统计覆盖分子 ≤ 分母 (口径一致性守卫)
@@ -105,6 +106,181 @@ def test_index_health_rejects_unknown_mode(client):
     """mode 白名单 (quick|full), 脏参数 422 而非静默兜底。"""
     r = client.get("/api/maintenance/index-health?mode=lucky")
     assert r.status_code == 422
+
+
+def test_probe_schema_full_uses_quick_check_and_native_fts5():
+    """R0-1: 含 FTS5 的 full 探测不得调用会误报的 PRAGMA integrity_check。"""
+    from backend.services.maintenance_service import probe_schema
+
+    conn = sqlite3.connect(":memory:")
+    conn.executescript(
+        "CREATE TABLE hotspots(id TEXT PRIMARY KEY, title TEXT, summary TEXT);"
+        "CREATE VIRTUAL TABLE hotspots_fts USING fts5("
+        "id UNINDEXED, title, summary, content='', tokenize='unicode61');"
+    )
+    conn.execute("INSERT INTO hotspots VALUES('h1','Agent security','summary')")
+    statements: list[str] = []
+    conn.set_trace_callback(statements.append)
+
+    result = probe_schema(conn, "main", "full")
+
+    assert result["check"] == "ok"
+    assert result["check_method"] == "quick_check+fts5_native"
+    assert result["fts_tables"] == ["hotspots_fts"]
+    assert result["ignored_fts_probe_errors"] == []
+    assert result["fts_checks"] == [
+        {"table": "hotspots_fts", "ok": True, "error": None}
+    ]
+    assert any(sql == 'PRAGMA "main".quick_check' for sql in statements)
+    assert any("VALUES('integrity-check')" in sql for sql in statements)
+    assert not any('PRAGMA "main".integrity_check' in sql for sql in statements)
+    conn.close()
+
+
+def test_probe_schema_full_without_fts5_keeps_integrity_check():
+    """无 FTS5 的 schema 仍保留完整 integrity_check 语义。"""
+    from backend.services.maintenance_service import probe_schema
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE items(id TEXT PRIMARY KEY)")
+    statements: list[str] = []
+    conn.set_trace_callback(statements.append)
+
+    result = probe_schema(conn, "main", "full")
+
+    assert result["check"] == "ok"
+    assert result["check_method"] == "integrity_check"
+    assert result["fts_tables"] == []
+    assert any(sql == 'PRAGMA "main".integrity_check(100)' for sql in statements)
+    conn.close()
+
+
+def test_probe_schema_quick_does_not_run_native_fts5():
+    """quick 模式只做 B-tree 结构检查，不执行 FTS5 原生命令。"""
+    from backend.services.maintenance_service import probe_schema
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE VIRTUAL TABLE hotspots_fts USING fts5(title, content='')"
+    )
+    statements: list[str] = []
+    conn.set_trace_callback(statements.append)
+
+    result = probe_schema(conn, "main", "quick")
+
+    assert result["check"] == "ok"
+    assert result["check_method"] == "quick_check"
+    assert result["fts_tables"] == []
+    assert not any("integrity-check" in sql for sql in statements)
+    conn.close()
+
+
+def test_probe_schema_attached_warm_fts5():
+    """attached warm schema 的 FTS5 原生命令必须带 schema 限定名。"""
+    from backend.services.maintenance_service import probe_schema
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("ATTACH DATABASE ':memory:' AS warm")
+    conn.execute(
+        "CREATE VIRTUAL TABLE warm.knowledge_chunks_fts "
+        "USING fts5(content, content='')"
+    )
+
+    result = probe_schema(conn, "warm", "full")
+
+    assert result["check"] == "ok"
+    assert result["check_method"] == "quick_check+fts5_native"
+    assert result["fts_tables"] == ["knowledge_chunks_fts"]
+    assert result["fts_checks"][0]["ok"] is True
+    conn.close()
+
+
+def test_probe_schema_filters_only_fts5_xintegrity_noise():
+    """quick_check 的 FTS5 xIntegrity 噪声可过滤，非 FTS 错误仍必须失败。"""
+    from backend.services.maintenance_service import probe_schema
+
+    class Rows(list):
+        def fetchall(self):
+            return list(self)
+
+    class FilteringConn:
+        def __init__(self, real: sqlite3.Connection):
+            self.real = real
+
+        def execute(self, sql: str, *args):
+            if sql == 'PRAGMA "main".quick_check':
+                return Rows([
+                    ("fts5: corruption found reading blob 1 from table \"hotspots_fts\"",)
+                ])
+            return self.real.execute(sql, *args)
+
+    real = sqlite3.connect(":memory:")
+    real.execute("CREATE VIRTUAL TABLE hotspots_fts USING fts5(title, content='')")
+
+    result = probe_schema(FilteringConn(real), "main", "full")
+
+    assert result["check"] == "ok"
+    assert result["ignored_fts_probe_errors"] == [
+        'fts5: corruption found reading blob 1 from table "hotspots_fts"'
+    ]
+    assert result["fts_checks"][0]["ok"] is True
+    real.close()
+
+
+def test_probe_schema_non_fts_quick_error_remains_fatal():
+    """过滤器只忽略已知 FTS5 表噪声，普通 B-tree 错误必须失败。"""
+    from backend.services.maintenance_service import probe_schema
+
+    class Rows(list):
+        def fetchall(self):
+            return list(self)
+
+    class NonFtsErrorConn:
+        def __init__(self, real: sqlite3.Connection):
+            self.real = real
+
+        def execute(self, sql: str, *args):
+            if sql == 'PRAGMA "main".quick_check':
+                return Rows([("database disk image is malformed",)])
+            return self.real.execute(sql, *args)
+
+    real = sqlite3.connect(":memory:")
+    real.execute("CREATE VIRTUAL TABLE hotspots_fts USING fts5(title, content='')")
+
+    result = probe_schema(NonFtsErrorConn(real), "main", "full")
+
+    assert result["check"] != "ok"
+    assert result["ignored_fts_probe_errors"] == []
+    assert "database disk image is malformed" in result["check_errors"]
+    real.close()
+
+
+def test_probe_schema_native_failure_is_fail_loud():
+    """FTS5 原生命令失败必须进入 check_errors，不得静默返回 ok。"""
+    from backend.services.maintenance_service import probe_schema
+
+    class FailingNativeConn:
+        def __init__(self, real: sqlite3.Connection):
+            self.real = real
+
+        def execute(self, sql: str, *args):
+            if "integrity-check" in sql:
+                raise sqlite3.DatabaseError("synthetic native failure")
+            return self.real.execute(sql, *args)
+
+    real = sqlite3.connect(":memory:")
+    real.execute("CREATE VIRTUAL TABLE hotspots_fts USING fts5(title, content='')")
+
+    result = probe_schema(FailingNativeConn(real), "main", "full")
+
+    assert result["check"] != "ok"
+    assert result["fts_checks"] == [{
+        "table": "hotspots_fts",
+        "ok": False,
+        "error": "DatabaseError: synthetic native failure",
+    }]
+    assert any("synthetic native failure" in err for err in result["check_errors"])
+    real.close()
 
 
 # ---------------------------------------------------------------------------

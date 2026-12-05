@@ -9,7 +9,7 @@
  * 设计与现有 PageLayout / Header 风格保持一致 (v1.9 Editorial 报纸风)。
  */
 import { useEffect, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useGoBack } from '../../hooks/useGoBack';
 import { Icon } from '../../primitives/Icon';
 import KnowledgeSearchBar from '../KnowledgeSearchBar';
@@ -24,6 +24,8 @@ interface KnowledgeLayoutProps {
 export function KnowledgeLayout({ areaCounts }: KnowledgeLayoutProps) {
   const goBack = useGoBack();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isDeepRead = pathname.startsWith('/knowledge/deep-read/');
   const [activeTitle, setActiveTitle] = useState<string>('导入');
 
   useEffect(() => {
@@ -53,13 +55,17 @@ export function KnowledgeLayout({ areaCounts }: KnowledgeLayoutProps) {
             <Icon name="arrow-left" />
             返回
           </button>
-          <h2
-            className="font-mono text-lg font-bold flex items-center gap-2 min-w-0"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            <Icon name="book-open" size={16} />
-            知识管理
-          </h2>
+          {isDeepRead ? (
+            <h2 className="font-mono text-lg font-bold flex items-center gap-2 min-w-0" style={{ color: 'var(--text-primary)' }}>
+              <Icon name="book-open" size={16} />
+              知识管理
+            </h2>
+          ) : (
+            <h1 className="font-mono text-lg font-bold flex items-center gap-2 min-w-0" style={{ color: 'var(--text-primary)' }}>
+              <Icon name="book-open" size={16} />
+              知识管理
+            </h1>
+          )}
           <span
             className="hidden sm:inline text-xs whitespace-nowrap"
             style={{ color: 'var(--text-muted)' }}
@@ -109,7 +115,7 @@ export function KnowledgeLayout({ areaCounts }: KnowledgeLayoutProps) {
             <p className="text-[11px] mb-2" style={{ color: 'var(--text-secondary)' }}>
               {card.desc}
             </p>
-            <span className="text-[10px] font-mono" style={{ color: 'var(--accent)' }}>
+            <span className="text-meta font-mono" style={{ color: 'var(--accent)' }}>
               {card.action}
             </span>
           </button>
@@ -133,7 +139,7 @@ export function KnowledgeLayout({ areaCounts }: KnowledgeLayoutProps) {
       >
         <div className="flex items-center gap-2 mb-2">
           <span
-            className="w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold"
+            className="w-6 h-6 rounded-md flex items-center justify-center text-meta font-bold"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--accent) 12%, transparent)',
               color: 'var(--accent)',
@@ -144,14 +150,14 @@ export function KnowledgeLayout({ areaCounts }: KnowledgeLayoutProps) {
           <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
             知识展示
           </h4>
-          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
             5 源聚合
           </span>
         </div>
         <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
           聚合展示 SecNews 收藏 / Cubox / 书签导入 / 归档 / 实时 5 类数据源，支持去重、排序、筛选与分页。
         </p>
-        <div className="mt-2 flex items-center gap-1 text-[10px] font-mono" style={{ color: 'var(--accent)' }}>
+        <div className="mt-2 flex items-center gap-1 text-meta font-mono" style={{ color: 'var(--accent)' }}>
           <span>浏览全部 ›</span>
         </div>
       </div>

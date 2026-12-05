@@ -37,7 +37,7 @@ export function HistoryPageItem({
           type="button"
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onArchive(item); }}
           disabled={isArchived || isArchiving}
-          className="btn-ghost inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px]"
+          className="btn-ghost inline-flex items-center gap-1 px-1.5 py-0.5 text-meta"
           style={{
             backgroundColor: isArchived ? 'var(--bg-hover)' : 'var(--bg-elevated)',
             color: isArchived ? 'var(--text-muted)' : 'var(--text-secondary)',

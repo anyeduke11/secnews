@@ -15,7 +15,7 @@ export function ReviewProgress({ index, total }: { index: number; total: number 
         <span className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
           复习进度
         </span>
-        <span className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>
           第 {index + 1} / {total} 张
         </span>
       </div>
@@ -24,7 +24,7 @@ export function ReviewProgress({ index, total }: { index: number; total: number 
         style={{ backgroundColor: 'var(--border-color)' }}
       >
         <div
-          className="h-full rounded-full transition-all duration-300"
+          className="h-full rounded-full transition-[width] duration-300"
           style={{
             width: `${((index + 1) / total) * 100}%`,
             backgroundColor: 'var(--color-info)',
@@ -94,7 +94,7 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
           >
             {/* 提示标签 */}
             <span
-              className="text-[10px] px-2 py-0.5 rounded-full mb-3"
+              className="text-meta px-2 py-0.5 rounded-full mb-3"
               style={{
                 backgroundColor: orphan
                   ? 'color-mix(in srgb, var(--color-warning) 12%, transparent)'
@@ -115,7 +115,7 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
 
             {/* 孤儿记录: 次级信息展示 entity_id, 避免裸 ID 当主标题 */}
             {orphan && entityId && (
-              <p className="text-[10px] font-mono mb-3" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-meta font-mono mb-3" style={{ color: 'var(--text-muted)' }}>
                 {entityId}
               </p>
             )}
@@ -140,7 +140,7 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
                 {detail.tags.slice(0, 5).map(tag => (
                   <span
                     key={tag}
-                    className="px-2 py-0.5 rounded text-[10px]"
+                    className="px-2 py-0.5 rounded text-meta"
                     style={{
                       backgroundColor: 'color-mix(in srgb, var(--color-ai) 10%, transparent)',
                       color: 'var(--color-ai)',
@@ -153,7 +153,7 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
             )}
 
             {/* 领域/来源 (DEV-0479: detail 无值走 enrich sourceLabel 兜底) */}
-            <div className="flex items-center gap-2 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex items-center gap-2 text-meta" style={{ color: 'var(--text-muted)' }}>
               {detail?.domain && (
                 <span>{detail.domain}</span>
               )}
@@ -216,7 +216,7 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
 
             {/* 评分按钮区 */}
             <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border-color)' }}>
-              <p className="text-[10px] font-medium mb-2" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-meta font-medium mb-2" style={{ color: 'var(--text-muted)' }}>
                 请回忆该知识，并自评掌握程度:
               </p>
               <div className="grid grid-cols-6 gap-1.5">
@@ -225,7 +225,7 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
                     key={g.value}
                     type="button"
                     disabled={submitting}
-                    className="flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-[var(--radius-sm)] transition-colors text-[10px]"
+                    className="flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-[var(--radius-sm)] transition-colors text-meta"
                     style={{
                       backgroundColor: submitting
                         ? 'var(--border-color)'
@@ -252,7 +252,7 @@ export function ReviewFlipCard({ flipped, onFlip, detail, title, content, hasDet
                     title={g.desc}
                   >
                     <span className="text-sm font-bold">{g.label}</span>
-                    <span className="text-[10px] text-center leading-tight" style={{ color: 'var(--text-muted)' }}>
+                    <span className="text-meta text-center leading-tight" style={{ color: 'var(--text-muted)' }}>
                       {g.desc}
                     </span>
                   </button>

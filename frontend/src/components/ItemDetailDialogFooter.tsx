@@ -43,7 +43,7 @@ export function ItemDetailDialogFooter({
           删除
         </button>
         {toast && (
-          <span className="text-[10px] ml-auto" style={{
+          <span className="text-meta ml-auto" style={{
             color: toast.startsWith('✓') ? 'var(--color-ai)' : 'var(--color-error)',
           }}>
             {toast}

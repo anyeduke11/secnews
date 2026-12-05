@@ -186,10 +186,15 @@ def stats() -> dict:
     - ``grade_distribution``: 近 30 天各 grade 次数 (键为字符串 grade)。
     - ``suspended_count``: 暂停中的卡片数。
     """
+    from backend.services.review_enrich import enrich_rows
+
     repo = ReviewRepository()
     log_repo = ReviewLogRepository()
     all_rows = repo.list_all(limit=10000)
     due = repo.list_due(limit=10000)
+    enriched_all = enrich_rows(all_rows)
+    valid_due = [row for row in enrich_rows(due) if row.get("source_found") is not False]
+    orphan_count = sum(1 for row in enriched_all if row.get("source_found") is False)
     avg_easiness = (
         sum(r["easiness"] for r in all_rows) / len(all_rows) if all_rows else 0.0
     )
@@ -197,7 +202,8 @@ def stats() -> dict:
     distribution = log_repo.grade_distribution(days=30)
     return {
         "total": len(all_rows),
-        "due": len(due),
+        "due": len(valid_due),
+        "orphan_count": orphan_count,
         "avg_easiness": round(avg_easiness, 3),
         "retention_30d": round(retention_30d, 4) if retention_30d is not None else None,
         "grade_distribution": {str(k): v for k, v in distribution.items()},

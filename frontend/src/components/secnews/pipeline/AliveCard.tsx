@@ -43,7 +43,7 @@ export function AliveCard({ alive, onSwept }: AliveCardProps) {
         <button
           onClick={runSweep}
           disabled={sweeping || alive.total === 0}
-          className="text-[10px] font-mono px-2 py-0.5 rounded-[2px] disabled:opacity-40"
+          className="text-meta font-mono px-2 py-0.5 rounded-sm disabled:opacity-40"
           style={{ border: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}
         >
           {sweeping ? '批扫中...' : '立即批扫'}
@@ -64,11 +64,11 @@ export function AliveCard({ alive, onSwept }: AliveCardProps) {
         ))}
       </div>
       {alive.total > 0 && (
-        <div className="mt-2 h-1.5 rounded-[2px] overflow-hidden flex" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+        <div className="mt-2 h-1.5 rounded-sm overflow-hidden flex" style={{ backgroundColor: 'var(--bg-secondary)' }}>
           {STATES.map(s => (
             <div
               key={s.key}
-              className="h-full transition-all"
+              className="h-full transition-[width]"
               style={{
                 width: `${(alive[s.key] / Math.max(alive.total, 1)) * 100}%`,
                 backgroundColor: s.color,

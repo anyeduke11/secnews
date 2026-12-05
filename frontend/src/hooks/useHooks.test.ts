@@ -40,10 +40,10 @@ describe('formatRelativeTime', () => {
 // ── getCategoryColor / getCategoryLabel ──────────────────────
 
 describe('CATEGORIES helpers', () => {
-  it('all categories have valid hex colors', async () => {
+  it('all categories reference defined theme tokens', async () => {
     const { CATEGORIES } = await import('../types');
     for (const cat of CATEGORIES) {
-      expect(cat.color).toMatch(/^#[0-9a-fA-F]{6}$/);
+      expect(cat.color).toMatch(/^var\(--[a-z0-9_-]+\)$/);
     }
   });
 
@@ -68,22 +68,22 @@ describe('CATEGORIES helpers', () => {
 describe('getQualityColor', () => {
   it('returns fallback for undefined', async () => {
     const { getQualityColor } = await import('../types');
-    expect(getQualityColor(undefined)).toBe('#7A6F5C');
+    expect(getQualityColor(undefined)).toBe('var(--text-muted)');
   });
 
   it('returns green for high scores', async () => {
     const { getQualityColor } = await import('../types');
-    expect(getQualityColor(95)).toBe('#2f7a55');
+    expect(getQualityColor(95)).toBe('var(--color-success)');
   });
 
   it('returns red for low scores', async () => {
     const { getQualityColor } = await import('../types');
-    expect(getQualityColor(20)).toBe('#c4392a');
+    expect(getQualityColor(20)).toBe('var(--color-error)');
   });
 
   it('returns yellow for medium scores', async () => {
     const { getQualityColor } = await import('../types');
-    expect(getQualityColor(65)).toBe('#8f6417');
+    expect(getQualityColor(65)).toBe('var(--color-warning)');
   });
 });
 
@@ -92,7 +92,7 @@ describe('getQualityColor', () => {
 describe('CATEGORY_MAP edge cases', () => {
   it('returns fallback color for unknown category via getCategoryColor', async () => {
     const { getCategoryColor } = await import('../types');
-    expect(getCategoryColor('nonexistent')).toBe('#7A6F5C');
+    expect(getCategoryColor('nonexistent')).toBe('var(--text-muted)');
   });
 
   it('returns raw string for unknown category via getCategoryLabel', async () => {

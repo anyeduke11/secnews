@@ -5,7 +5,10 @@ agent 能通过 MCP 工具族 搜索/读取/图导航/反查来源。
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -78,7 +81,7 @@ class TestWikiRead:
             "---\ntitle: demo\n---\n\n正文内容", encoding="utf-8"
         )
         import backend.api.wiki_tools as wt
-        monkeypatch.setattr(wt, "KNOWLEDGE_DIR", str(tmp_path / "knowledge"))
+        monkeypatch.setattr(wt, "_knowledge_dir", lambda: str(tmp_path / "knowledge"))
 
         resp = e2e_api_client.get("/api/wiki/read", params={"path": "items/demo-item.md"})
         assert resp.status_code == 200
@@ -86,11 +89,107 @@ class TestWikiRead:
         assert "title: demo" in body["content"]
         assert body["path"] == "items/demo-item.md"
 
+    def test_read_uses_configured_wiki_root(self, e2e_api_client: TestClient):
+        """默认读取根跟随 HOTSPOT_WIKI_ROOT / wiki_fs.paths，而非旧 knowledge/。"""
+        from backend.wiki_fs.paths import ITEMS_DIR
+
+        ITEMS_DIR.mkdir(parents=True, exist_ok=True)
+        (ITEMS_DIR / "configured-root.md").write_text(
+            "---\ntitle: configured\n---\n\n正文", encoding="utf-8"
+        )
+        resp = e2e_api_client.get(
+            "/api/wiki/read", params={"path": "items/configured-root.md"}
+        )
+        assert resp.status_code == 200
+        assert "title: configured" in resp.json()["content"]
+
+    def test_read_parity_across_five_allowed_directories(
+        self, e2e_api_client: TestClient, tmp_path, monkeypatch
+    ):
+        """五个允许目录各 20 个真实文件必须 100/100 可读且字节一致。"""
+        import backend.api.wiki_tools as wt
+
+        source_root = Path(__file__).resolve().parents[2] / "llm-wiki-2.0"
+        target_root = tmp_path / "wiki"
+        expected: dict[str, bytes] = {}
+        for directory_name in ("items", "concepts", "learning", "content", "summaries"):
+            sources = sorted((source_root / directory_name).rglob("*.md"))
+            assert len(sources) >= 20, f"{directory_name} 真实文件不足 20 个"
+            for source in sources[:20]:
+                relative = source.relative_to(source_root)
+                target = target_root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target)
+                expected[relative.as_posix()] = source.read_bytes()
+
+        monkeypatch.setattr(wt, "_knowledge_dir", lambda: str(target_root))
+        assert len(expected) == 100
+        for relative, content in expected.items():
+            resp = e2e_api_client.get("/api/wiki/read", params={"path": relative})
+            assert resp.status_code == 200, relative
+            assert resp.json()["content"].encode("utf-8") == content
+            assert hashlib.sha256(resp.json()["content"].encode("utf-8")).digest() == hashlib.sha256(
+                content
+            ).digest()
+
+    def test_old_root_same_name_is_not_used(self, e2e_api_client: TestClient, tmp_path):
+        """旧 knowledge/ 根同名文件不得覆盖配置真源。"""
+        from backend.wiki_fs.paths import ITEMS_DIR
+
+        ITEMS_DIR.mkdir(parents=True, exist_ok=True)
+        (ITEMS_DIR / "same-name.md").write_text("NEW ROOT", encoding="utf-8")
+        old = tmp_path / "knowledge" / "items"
+        old.mkdir(parents=True)
+        (old / "same-name.md").write_text("OLD ROOT", encoding="utf-8")
+
+        resp = e2e_api_client.get("/api/wiki/read", params={"path": "items/same-name.md"})
+        assert resp.status_code == 200
+        assert resp.json()["content"] == "NEW ROOT"
+
+    def test_read_allows_real_uppercase_file_names(
+        self, e2e_api_client: TestClient, tmp_path, monkeypatch
+    ):
+        """真实 summaries/weekly-2026-W29.md 含大写 W，必须可读。"""
+        import backend.api.wiki_tools as wt
+
+        root = tmp_path / "wiki"
+        (root / "summaries").mkdir(parents=True)
+        (root / "summaries" / "weekly-2026-W29.md").write_text("REAL SHAPE", encoding="utf-8")
+        monkeypatch.setattr(wt, "_knowledge_dir", lambda: str(root))
+
+        resp = e2e_api_client.get(
+            "/api/wiki/read", params={"path": "summaries/weekly-2026-W29.md"}
+        )
+        assert resp.status_code == 200
+        assert resp.json()["path"] == "summaries/weekly-2026-W29.md"
+        assert resp.json()["content"] == "REAL SHAPE"
+
     def test_read_rejects_path_traversal(self, e2e_api_client: TestClient):
         """/../ 穿越和绝对路径必须被拒 — 安全红线 (P4-9 同款)。"""
-        for evil in ("../../etc/passwd.md", "/absolute/path.md", "..\\x.md"):
+        for evil in (
+            "../../etc/passwd.md",
+            "/absolute/path.md",
+            "..\\x.md",
+            "items/../summaries/weekly-2026-W49.md",
+            "summaries/../summaries/weekly-2026-W49.md",
+            "items//../summaries/weekly-2026-W49.md",
+        ):
             resp = e2e_api_client.get("/api/wiki/read", params={"path": evil})
             assert resp.status_code == 400, f"{evil} should be rejected"
+
+    def test_read_rejects_allowed_root_prefix_bypass(
+        self, e2e_api_client: TestClient, tmp_path, monkeypatch
+    ):
+        """itemsfoo 不得借助字符串前缀绕过目录白名单。"""
+        import backend.api.wiki_tools as wt
+
+        root = tmp_path / "wiki"
+        (root / "itemsfoo").mkdir(parents=True)
+        (root / "itemsfoo" / "x.md").write_text("NOT ALLOWED", encoding="utf-8")
+        monkeypatch.setattr(wt, "_knowledge_dir", lambda: str(root))
+
+        resp = e2e_api_client.get("/api/wiki/read", params={"path": "itemsfoo/x.md"})
+        assert resp.status_code == 400
 
     def test_read_missing_file_404(self, e2e_api_client: TestClient):
         resp = e2e_api_client.get("/api/wiki/read", params={"path": "items/no-such-file.md"})
@@ -100,13 +199,13 @@ class TestWikiRead:
 class TestWikiGraph:
     def test_graph_adjacency_form(self, e2e_api_client: TestClient, tmp_path, monkeypatch):
         """邻接表形态的 graph.json 能正确返回 k=1 邻居。"""
-        concepts_dir = tmp_path / "knowledge" / "concepts"
-        concepts_dir.mkdir(parents=True)
-        (concepts_dir / "graph.json").write_text(
+        wiki_dir = tmp_path / "knowledge"
+        wiki_dir.mkdir(parents=True)
+        (wiki_dir / "graph.json").write_text(
             json.dumps({"zero-trust": ["mfa"], "mfa": []}), encoding="utf-8"
         )
         import backend.api.wiki_tools as wt
-        monkeypatch.setattr(wt, "KNOWLEDGE_DIR", str(tmp_path / "knowledge"))
+        monkeypatch.setattr(wt, "_knowledge_dir", lambda: str(wiki_dir))
 
         resp = e2e_api_client.get(
             "/api/wiki/graph", params={"concept": "zero-trust", "depth": 1}
@@ -116,10 +215,24 @@ class TestWikiGraph:
         assert body["found"] is True
         assert body["graph"]["zero-trust"] == ["mfa"]
 
+    def test_graph_includes_isolated_nodes(self, e2e_api_client: TestClient, tmp_path, monkeypatch):
+        """真实 graph.json 的 nodes 即使无边也应 found=True。"""
+        wiki_dir = tmp_path / "wiki"
+        wiki_dir.mkdir()
+        (wiki_dir / "graph.json").write_text(
+            json.dumps({"nodes": [{"id": "deepseek"}], "edges": []}), encoding="utf-8"
+        )
+        import backend.api.wiki_tools as wt
+        monkeypatch.setattr(wt, "_knowledge_dir", lambda: str(wiki_dir))
+
+        resp = e2e_api_client.get("/api/wiki/graph", params={"concept": "deepseek"})
+        assert resp.status_code == 200
+        assert resp.json() == {"concept": "deepseek", "found": True, "graph": {"deepseek": []}}
+
     def test_graph_missing_concept_graceful(self, e2e_api_client: TestClient, tmp_path, monkeypatch):
         """概念不存在时返回 found=False 而非报错 — 方便 agent 探索。"""
         import backend.api.wiki_tools as wt
-        monkeypatch.setattr(wt, "KNOWLEDGE_DIR", str(tmp_path))  # 无 graph.json
+        monkeypatch.setattr(wt, "_knowledge_dir", lambda: str(tmp_path))  # 无 graph.json
 
         resp = e2e_api_client.get("/api/wiki/graph", params={"concept": "nonexistent"})
         assert resp.status_code == 200

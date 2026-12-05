@@ -22,7 +22,7 @@ describe('ToolPageHeader · compact 体例 (紧凑工具头)', () => {
     const onBack = vi.fn();
     render(<ToolPageHeader variant="compact" prefix="FIND" title="统一搜索" onBack={onBack} />);
     const btn = screen.getByRole('button', { name: '返回' });
-    expect(btn.className).toBe('btn-ghost gap-1.5 px-2 py-1 text-[10px]');
+    expect(btn.className).toBe('btn-ghost gap-1.5 px-2 py-1 text-meta');
     expect(btn.querySelector('svg')).not.toBeNull();
     fireEvent.click(btn);
     expect(onBack).toHaveBeenCalledTimes(1);

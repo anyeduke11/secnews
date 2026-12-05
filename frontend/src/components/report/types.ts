@@ -47,6 +47,11 @@ export interface DailyStats {
 export interface DailyOverview {
   date: string;
   total: number;
+  sample_size: number;
+  truncated: boolean;
+  window_start: string;
+  window_end: string;
+  timezone: string;
   category_counts: Record<string, number>;
   main_theme: string;
   hot_analysis: string;
@@ -86,6 +91,11 @@ export interface WeeklyHighlight {
 export interface WeeklyOverview {
   period: WeeklyPeriod;
   total: number;
+  sample_size: number;
+  truncated: boolean;
+  window_start: string;
+  window_end: string;
+  timezone: string;
   category_counts: Record<string, number>;
   main_theme: string;
   highlights: WeeklyHighlight[];
@@ -122,6 +132,11 @@ export interface MonthlyStats {
 export interface MonthlyOverview {
   period: MonthlyPeriod;
   total: number;
+  sample_size: number;
+  truncated: boolean;
+  window_start: string;
+  window_end: string;
+  timezone: string;
   category_counts: Record<string, number>;
   main_theme: string;
   highlights: MonthlyHighlight[];

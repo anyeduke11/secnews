@@ -233,6 +233,10 @@ export function SentinelHomePage() {
       )}
 
       <div className="sn-home-intro">
+        <div className="sn-home-title">
+          <h1>资讯雷达</h1>
+          <p>从可信信号到可执行判断，持续跟踪安全态势。</p>
+        </div>
         {/* ===== V9-B3 雷达带: 今日闭环 + 信号/雷达双卡 + 监管雷达 =====
             (DEV-0486: 采集源异常悬浮条已删 — 侧栏管道心跳卡已有持续提示)
             (DEV-0488: scope 计数自顶栏迁入闭环行「05 输出」右侧, owner 标注裁决) */}

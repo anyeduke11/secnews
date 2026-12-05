@@ -50,18 +50,23 @@ export function KnowledgeHomePage() {
   const [statsLoading, setStatsLoading] = useState(true);
   const [graph, setGraph] = useState<KnowledgeGraphPayload | null>(null);
   const [graphLoading, setGraphLoading] = useState(true);
+  const [graphError, setGraphError] = useState<string | null>(null);
   const [concepts, setConcepts] = useState<KnowledgeConcept[]>([]);
   const [conceptsLoading, setConceptsLoading] = useState(true);
+  const [conceptsError, setConceptsError] = useState<string | null>(null);
   const [cards, setCards] = useState<ReviewCardItem[]>([]);
   const [cardsLoading, setCardsLoading] = useState(true);
+  const [cardsError, setCardsError] = useState<string | null>(null);
   const [reviewStats, setReviewStats] = useState<ReviewStats | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const loadCards = useCallback(() => {
     setCardsLoading(true);
+    setCardsError(null);
     listDueReviews<ReviewCardItem>(20, { enrich: true })
-      .then(res => setCards(Array.isArray(res.items) ? res.items : []))
-      .catch(() => setCards([]))
+      .then(res => setCards((Array.isArray(res.items) ? res.items : []).filter(item => item.source_found !== false)))
+      .catch(e => setCardsError(e instanceof Error ? e.message : '到期卡片加载失败'))
       .finally(() => setCardsLoading(false));
   }, []);
 
@@ -72,19 +77,19 @@ export function KnowledgeHomePage() {
       .catch(e => { if (alive) setError(e instanceof Error ? e.message : '知识统计加载失败'); })
       .finally(() => { if (alive) setStatsLoading(false); });
     getKnowledgeGraph()
-      .then(g => { if (alive) setGraph(g); })
-      .catch(() => { if (alive) setGraph(null); })
+      .then(g => { if (alive) { setGraph(g); setGraphError(null); } })
+      .catch(e => { if (alive) setGraphError(e instanceof Error ? e.message : '知识图谱加载失败'); })
       .finally(() => { if (alive) setGraphLoading(false); });
     listKnowledgeConcepts<KnowledgeConcept>()
-      .then(r => { if (alive) setConcepts(Array.isArray(r.concepts) ? r.concepts : []); })
-      .catch(() => { if (alive) setConcepts([]); })
+      .then(r => { if (alive) { setConcepts(Array.isArray(r.concepts) ? r.concepts : []); setConceptsError(null); } })
+      .catch(e => { if (alive) setConceptsError(e instanceof Error ? e.message : '知识概念加载失败'); })
       .finally(() => { if (alive) setConceptsLoading(false); });
     getReviewStats()
       .then(r => { if (alive) setReviewStats(r.stats ?? null); })
       .catch(() => {});
     loadCards();
     return () => { alive = false; };
-  }, [loadCards]);
+  }, [loadCards, reloadKey]);
 
   /** 评分后: 重拉到期队列 + 复习统计 (hub-stats 的 review_due 不重拉, 下次进入刷新) */
   const afterGrade = useCallback(() => {
@@ -160,13 +165,15 @@ export function KnowledgeHomePage() {
       </div>
 
       <div className="sn-kb-view">
-        {view === 'graph' && <GraphView graph={graph} loading={graphLoading} />}
+        {view === 'graph' && (
+          <GraphView graph={graph} loading={graphLoading} error={graphError} onRetry={() => setReloadKey(k => k + 1)} />
+        )}
         {view === 'taxonomy' && (
-          <TaxonomyView concepts={concepts} nodes={graph?.nodes ?? []} loading={conceptsLoading} />
+          <TaxonomyView concepts={concepts} nodes={graph?.nodes ?? []} loading={conceptsLoading} error={conceptsError} onRetry={() => setReloadKey(k => k + 1)} />
         )}
         {view === 'wiki' && <WikiView stats={stats} loading={statsLoading} />}
         {view === 'cards' && (
-          <CardsView cards={cards} loading={cardsLoading} onGraded={afterGrade} />
+          <CardsView cards={cards} loading={cardsLoading} loadError={cardsError} onRetry={loadCards} onGraded={afterGrade} />
         )}
       </div>
 

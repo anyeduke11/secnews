@@ -90,12 +90,12 @@ export function ContentDraftList() {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           草稿 ({drafts.length})
         </span>
         <button
           onClick={() => setShowForm(!showForm)}
-          className="btn-ghost px-2 py-0.5 text-[10px]"
+          className="btn-ghost px-2 py-0.5 text-meta"
           style={{ color: 'var(--color-ai)' }}
         >
           {showForm ? '取消' : '+ 新建'}
@@ -103,7 +103,7 @@ export function ContentDraftList() {
       </div>
 
       {error && (
-        <p className="text-[10px] mb-1" style={{ color: 'var(--color-error)' }}>{error}</p>
+        <p className="text-meta mb-1" style={{ color: 'var(--color-error)' }}>{error}</p>
       )}
 
       {showForm && (
@@ -113,7 +113,7 @@ export function ContentDraftList() {
             placeholder="草稿标题"
             value={form.title}
             onChange={e => setForm({ ...form, title: e.target.value })}
-            className="w-full mb-1 px-2 py-1 text-[10px] rounded-[var(--radius-sm)]"
+            className="w-full mb-1 px-2 py-1 text-meta rounded-[var(--radius-sm)]"
             style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
           />
           <textarea
@@ -121,13 +121,13 @@ export function ContentDraftList() {
             value={form.content}
             onChange={e => setForm({ ...form, content: e.target.value })}
             rows={4}
-            className="w-full mb-1 px-2 py-1 text-[10px] rounded-[var(--radius-sm)] resize-y"
+            className="w-full mb-1 px-2 py-1 text-meta rounded-[var(--radius-sm)] resize-y"
             style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', fontFamily: 'monospace' }}
           />
           <button
             onClick={handleCreate}
             disabled={!form.title.trim()}
-            className="btn-ghost px-2 py-0.5 text-[10px] w-full"
+            className="btn-ghost px-2 py-0.5 text-meta w-full"
             style={{ color: 'var(--color-ai)', opacity: form.title.trim() ? 1 : 0.5 }}
           >
             保存草稿
@@ -136,9 +136,9 @@ export function ContentDraftList() {
       )}
 
       {loading ? (
-        <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>加载中…</p>
+        <p className="text-meta" style={{ color: 'var(--text-muted)' }}>加载中…</p>
       ) : drafts.length === 0 ? (
-        <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>暂无草稿</p>
+        <p className="text-meta" style={{ color: 'var(--text-muted)' }}>暂无草稿</p>
       ) : (
         <div className="space-y-1 max-h-48 overflow-auto">
           {drafts.map(d => (
@@ -148,7 +148,7 @@ export function ContentDraftList() {
                 onClick={() => handleExpand(d.id)}
               >
                 <span
-                  className="px-1 py-0.5 rounded text-[10px] shrink-0"
+                  className="px-1 py-0.5 rounded text-meta shrink-0"
                   style={{
                     backgroundColor: d.status === 'final' ? 'var(--color-success)' : d.status === 'archived' ? 'var(--text-muted)' : 'var(--color-ai)',
                     color: 'var(--text-on-color)',
@@ -156,15 +156,15 @@ export function ContentDraftList() {
                 >
                   {d.status}
                 </span>
-                <span className="flex-1 truncate text-[10px]" style={{ color: 'var(--text-primary)' }} title={d.title}>
+                <span className="flex-1 truncate text-meta" style={{ color: 'var(--text-primary)' }} title={d.title}>
                   {d.title}
                 </span>
-                <span className="text-[10px] shrink-0" style={{ color: 'var(--text-muted)' }}>
+                <span className="text-meta shrink-0" style={{ color: 'var(--text-muted)' }}>
                   {new Date(d.updated_at).toLocaleDateString('zh-CN')}
                 </span>
                 <button
                   onClick={(e) => { e.stopPropagation(); handleDelete(d.id); }}
-                  className="text-[10px] px-1 shrink-0"
+                  className="text-meta px-1 shrink-0"
                   style={{ color: 'var(--color-error)' }}
                   title="删除"
                 >
@@ -173,7 +173,7 @@ export function ContentDraftList() {
               </div>
               {expandedId === d.id && (
                 <pre
-                  className="text-[10px] whitespace-pre-wrap p-1.5 max-h-32 overflow-auto"
+                  className="text-meta whitespace-pre-wrap p-1.5 max-h-32 overflow-auto"
                   style={{ color: 'var(--text-primary)', fontFamily: 'monospace', borderTop: '1px solid var(--border-color)' }}
                 >
                   {loadingContent ? '加载中…' : expandedContent}

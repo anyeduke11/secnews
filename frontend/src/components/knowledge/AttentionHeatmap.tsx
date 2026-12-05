@@ -94,7 +94,7 @@ export function AttentionHeatmap({ compact = false }: AttentionHeatmapProps) {
           >
             注意力度热力图
           </h3>
-          <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-meta" style={{ color: 'var(--text-muted)' }}>
             {dateRange}
           </p>
         </div>
@@ -121,7 +121,7 @@ export function AttentionHeatmap({ compact = false }: AttentionHeatmapProps) {
           {/* 状态提示 */}
           {error && (
             <p
-              className="text-[10px] mb-1.5"
+              className="text-meta mb-1.5"
               style={{ color: 'var(--text-muted)' }}
             >
               无法加载注意力数据
@@ -129,7 +129,7 @@ export function AttentionHeatmap({ compact = false }: AttentionHeatmapProps) {
           )}
           {!error && !hasData && (
             <p
-              className="text-[10px] mb-1.5"
+              className="text-meta mb-1.5"
               style={{ color: 'var(--text-muted)' }}
             >
               暂无注意力数据

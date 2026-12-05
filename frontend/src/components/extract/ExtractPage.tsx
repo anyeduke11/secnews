@@ -93,32 +93,32 @@ export function ExtractPage({ onBack }: { onBack?: () => void }) {
         <h3 className="text-xs font-mono font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
           文本预览 <span className="font-normal" style={{ color: 'var(--text-muted)' }}>(不持久化)</span>
         </h3>
-        <input value={title} onChange={e => setTitle(e.target.value)} placeholder="标题"
+        <input aria-label="标题" value={title} onChange={e => setTitle(e.target.value)} placeholder="标题"
           className="w-full px-2 py-1 text-xs font-mono rounded mb-1.5"
           style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }} />
-        <textarea value={text} onChange={e => setText(e.target.value)} placeholder="正文文本..." rows={4}
+        <textarea aria-label="正文文本" value={text} onChange={e => setText(e.target.value)} placeholder="正文文本..." rows={4}
           className="w-full px-2 py-1.5 text-[11px] font-mono rounded resize-y mb-1.5"
           style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }} />
         <div className="flex items-center gap-2">
-          <input value={category} onChange={e => setCategory(e.target.value)} placeholder="分类 (ai/security/finance/...)"
+          <input aria-label="分类" value={category} onChange={e => setCategory(e.target.value)} placeholder="分类 (ai/security/finance/...)"
             className="flex-1 px-2 py-1 text-xs font-mono rounded"
             style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }} />
           <button onClick={handlePreview} disabled={previewing || (!title.trim() && !text.trim())}
-            className="btn-secondary text-[10px] px-3 py-1">
+            className="btn-secondary text-meta px-3 py-1">
             {previewing ? '提取中...' : '预览提取'}
           </button>
         </div>
         {previewError && (
-          <p className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-error)' }}>{previewError}</p>
+          <p className="mt-2 text-meta font-mono" style={{ color: 'var(--color-error)' }}>{previewError}</p>
         )}
         {previewTags && (
           <div className="mt-2">
             {previewTags.length === 0 ? (
-              <p className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>未命中任何标签</p>
+              <p className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>未命中任何标签</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {previewTags.map((t, i) => (
-                  <span key={i} className="text-[10px] font-mono px-1.5 py-0.5 rounded"
+                  <span key={i} className="text-meta font-mono px-1.5 py-0.5 rounded"
                     style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}>
                     {tagLabel(t)}
                   </span>
@@ -136,28 +136,28 @@ export function ExtractPage({ onBack }: { onBack?: () => void }) {
         </h3>
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono w-16 shrink-0" style={{ color: 'var(--text-muted)' }}>hotspot</span>
-            <input value={hotspotId} onChange={e => setHotspotId(e.target.value)} placeholder="热点 ID"
+            <span className="text-meta font-mono w-16 shrink-0" style={{ color: 'var(--text-muted)' }}>hotspot</span>
+            <input aria-label="热点 ID" value={hotspotId} onChange={e => setHotspotId(e.target.value)} placeholder="热点 ID"
               className="flex-1 px-2 py-1 text-xs font-mono rounded"
               style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }} />
             <button onClick={() => runExtract('hotspot')} disabled={extracting !== null || !hotspotId.trim()}
-              className="btn-secondary text-[10px] px-3 py-1">
+              className="btn-secondary text-meta px-3 py-1">
               {extracting === 'hotspot' ? '提取中...' : '提取'}
             </button>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono w-16 shrink-0" style={{ color: 'var(--text-muted)' }}>knowledge</span>
-            <input value={knowledgeId} onChange={e => setKnowledgeId(e.target.value)} placeholder="知识条目 ID"
+            <span className="text-meta font-mono w-16 shrink-0" style={{ color: 'var(--text-muted)' }}>knowledge</span>
+            <input aria-label="知识条目 ID" value={knowledgeId} onChange={e => setKnowledgeId(e.target.value)} placeholder="知识条目 ID"
               className="flex-1 px-2 py-1 text-xs font-mono rounded"
               style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }} />
             <button onClick={() => runExtract('knowledge')} disabled={extracting !== null || !knowledgeId.trim()}
-              className="btn-secondary text-[10px] px-3 py-1">
+              className="btn-secondary text-meta px-3 py-1">
               {extracting === 'knowledge' ? '提取中...' : '提取'}
             </button>
           </div>
         </div>
         {extractMsg && (
-          <p className="mt-2 text-[10px] font-mono"
+          <p className="mt-2 text-meta font-mono"
             style={{ color: extractMsg.kind === 'ok' ? 'var(--color-success)' : 'var(--color-error)' }}>
             {extractMsg.text}
           </p>

@@ -104,6 +104,7 @@ export function MaintPageCleanupCard({
           {t('maint.cleanup.cutoffDays')}
         </label>
         <input
+          aria-label="清理窗口天数"
           type="number"
           data-testid="maint-cleanup-days"
           min={7}
@@ -125,7 +126,7 @@ export function MaintPageCleanupCard({
             onClick={onRunCleanup}
             disabled={cleanup === 'running'}
             className="text-sm px-3 py-2 rounded font-mono disabled:opacity-50"
-            style={{ background: 'var(--color-error)', color: 'var(--text-on-warning, #fff)' }}
+            style={{ background: 'var(--color-error)', color: 'var(--text-on-warning)' }}
           >
             {t('maint.cleanup.confirm')}
           </button>

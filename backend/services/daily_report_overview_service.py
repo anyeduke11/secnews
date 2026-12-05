@@ -8,7 +8,8 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from backend.repository.db import get_connection
+from backend.config.metric_registry import metric_window
+from backend.services.report_window import load_report_window
 
 logger = logging.getLogger("hotspot.daily_report_overview_service")
 
@@ -43,51 +44,13 @@ CATEGORY_SUMMARIES: dict[str, str] = {
 def _today_range() -> tuple[str, str, str]:
     """Return (start_iso, end_iso, date_label) for today (Asia/Shanghai)."""
     now = datetime.now(timezone.utc)
-    # Convert to Asia/Shanghai for "today"
+    start_utc, end_utc, _ = metric_window("today_intake", now)
     shanghai = now + timedelta(hours=8)
-    today_start = shanghai.replace(hour=0, minute=0, second=0, microsecond=0)
-    today_end = today_start + timedelta(hours=23, minutes=59, seconds=59)
-    # Convert back to UTC for SQL query
-    start_utc = (today_start - timedelta(hours=8)).isoformat()
-    end_utc = (today_end - timedelta(hours=8)).isoformat()
-
+    today = shanghai.replace(hour=0, minute=0, second=0, microsecond=0)
     weekdays = ["一", "二", "三", "四", "五", "六", "日"]
-    wd = weekdays[today_start.weekday()]
-    date_label = f"{today_start.year}年{today_start.month}月{today_start.day}日 · 周{wd}"
-
+    wd = weekdays[today.weekday()]
+    date_label = f"{today.year}年{today.month}月{today.day}日 · 周{wd}"
     return start_utc, end_utc, date_label
-
-
-def _fetch_today_data(start_iso: str, end_iso: str) -> list[dict]:
-    """Fetch hotspot items for today's range."""
-    conn = get_connection()
-    rows = conn.execute(
-        """
-        SELECT id, title, summary, source, url, category, published_at, ingested_at,
-               score, quality_score
-        FROM hotspots
-        WHERE ingested_at >= ? AND ingested_at < ?
-          AND is_fallback = 0
-        ORDER BY COALESCE(quality_score, score, 0) DESC
-        LIMIT 200
-        """,
-        (start_iso, end_iso),
-    ).fetchall()
-    return [
-        {
-            "id": r[0],
-            "title": r[1],
-            "summary": r[2] or "",
-            "source": r[3],
-            "url": r[4],
-            "category": r[5],
-            "published_at": r[6],
-            "ingested_at": r[7],
-            "score": r[8] or 0,
-            "quality_score": r[9] or 0,
-        }
-        for r in rows
-    ]
 
 
 def _group_by_category(items: list[dict]) -> dict[str, list[dict]]:
@@ -104,19 +67,23 @@ def _group_by_category(items: list[dict]) -> dict[str, list[dict]]:
 def _build_main_theme(
     groups: dict[str, list[dict]],
     total: int,
+    category_counts: dict[str, int] | None = None,
+    category_source_counts: dict[str, int] | None = None,
 ) -> str:
     """Build a ~500 word main theme summary for today."""
     if not groups:
         return "今日暂无热点资讯。"
 
+    counts = category_counts or {cat: len(items) for cat, items in groups.items()}
+    source_counts = category_source_counts or {}
     active_labels: list[str] = []
     for cat in CATEGORY_ORDER:
-        if cat in groups:
+        if counts.get(cat, 0) > 0:
             active_labels.append(CATEGORY_LABELS.get(cat, cat))
     active_str = "、".join(active_labels)
 
     lines: list[str] = [
-        (f"今日共收录 **{total}** 篇热点资讯，覆盖 **{len(groups)}** 个核心领域"
+        (f"今日共收录 **{total}** 篇热点资讯，覆盖 **{len(counts)}** 个核心领域"
         f"（{active_str}），各领域资讯活跃度总体保持稳定。")
     ]
 
@@ -127,14 +94,9 @@ def _build_main_theme(
             continue
         label = CATEGORY_LABELS.get(cat, cat)
 
-        sources = set()
-        for item in items:
-            s = item.get("source", "")
-            if s:
-                sources.add(s)
-        source_str = f"来自 **{len(sources)}** 个来源"
+        source_str = f"来自 **{source_counts.get(cat, len({i.get('source') for i in items if i.get('source')}))}** 个来源"
 
-        n = len(items)
+        n = counts.get(cat, len(items))
         if n >= 8:
             trend = "活跃度较高"
         elif n >= 4:
@@ -155,10 +117,7 @@ def _build_main_theme(
         )
 
     # Ranking & outlook
-    ranked = sorted(
-        [(cat, len(items)) for cat, items in groups.items()],
-        key=lambda x: -x[1],
-    )
+    ranked = sorted(counts.items(), key=lambda x: -x[1])
     if ranked:
         first_label = CATEGORY_LABELS.get(ranked[0][0], ranked[0][0])
         closing = (
@@ -177,15 +136,18 @@ def _build_main_theme(
     return "\n\n".join(lines)
 
 
-def _build_hot_analysis(groups: dict[str, list[dict]], total: int) -> str:
+def _build_hot_analysis(
+    groups: dict[str, list[dict]],
+    total: int,
+    category_counts: dict[str, int] | None = None,
+    source_count: int | None = None,
+) -> str:
     """Build a hot analysis section analyzing today's news hotspots."""
     if not groups:
         return "今日暂无数据可供热点分析。"
 
-    ranked = sorted(
-        [(cat, len(items)) for cat, items in groups.items()],
-        key=lambda x: -x[1],
-    )
+    counts = category_counts or {cat: len(items) for cat, items in groups.items()}
+    ranked = sorted(counts.items(), key=lambda x: -x[1])
 
     analysis_parts: list[str] = []
 
@@ -211,24 +173,26 @@ def _build_hot_analysis(groups: dict[str, list[dict]], total: int) -> str:
             trend_lines.append(f"  - **{label}**：有少量重要动态，属常规更新节奏。")
     analysis_parts.extend(trend_lines)
 
-    # Source diversity
-    all_sources: set[str] = set()
-    for cat_items in groups.values():
-        for item in cat_items:
-            s = item.get("source", "")
-            if s:
-                all_sources.add(s)
+    # Source diversity uses the full-window count, not the Top-N sample.
+    sources = source_count if source_count is not None else len({
+        item.get("source") for cat_items in groups.values() for item in cat_items
+        if item.get("source")
+    })
     analysis_parts.append("")
     analysis_parts.append(
-        f"**📡 信源覆盖**：今日资讯来自 **{len(all_sources)}** 个不同信源，"
-        f"信源多样性 **{'丰富' if len(all_sources) >= 10 else '良好' if len(all_sources) >= 5 else '一般'}**。"
+        f"**📡 信源覆盖**：今日资讯来自 **{sources}** 个不同信源，"
+        f"信源多样性 **{'丰富' if sources >= 10 else '良好' if sources >= 5 else '一般'}**。"
     )
 
     return "\n".join(analysis_parts)
 
 
-def _build_highlights(groups: dict[str, list[dict]]) -> list[dict]:
+def _build_highlights(
+    groups: dict[str, list[dict]],
+    category_counts: dict[str, int] | None = None,
+) -> list[dict]:
     """Build up to 10 highlights, each with 3 articles."""
+    counts = category_counts or {cat: len(items) for cat, items in groups.items()}
     highlighted: list[dict] = []
     for cat in CATEGORY_ORDER:
         items = groups.get(cat, [])
@@ -239,7 +203,7 @@ def _build_highlights(groups: dict[str, list[dict]]) -> list[dict]:
         highlighted.append({
             "id": cat,
             "title": label,
-            "count": len(items),
+            "count": counts.get(cat, len(items)),
             "summary": _build_category_summary(cat, label, top3),
             "articles": [
                 {
@@ -283,19 +247,24 @@ def generate_daily_overview() -> dict[str, Any]:
     Returns structured dict with main_theme, hot_analysis, highlights, other_news, stats.
     """
     start_iso, end_iso, date_label = _today_range()
-    items = _fetch_today_data(start_iso, end_iso)
-    total = len(items)
+    window = load_report_window(start_iso, end_iso, sample_limit=200)
+    items = window["items"]
+    total = window["total"]
     groups = _group_by_category(items)
 
-    # Category counts
-    category_counts: dict[str, int] = {}
-    for cat, cat_items in groups.items():
-        lbl = CATEGORY_LABELS.get(cat, cat)
-        category_counts[lbl] = len(cat_items)
+    # Full-window category counts; sample groups only provide article titles.
+    category_counts: dict[str, int] = {
+        CATEGORY_LABELS.get(cat, cat): count
+        for cat, count in window["category_counts"].items()
+    }
 
-    main_theme = _build_main_theme(groups, total)
-    hot_analysis = _build_hot_analysis(groups, total)
-    highlights = _build_highlights(groups)
+    main_theme = _build_main_theme(
+        groups, total, window["category_counts"], window["category_source_counts"]
+    )
+    hot_analysis = _build_hot_analysis(
+        groups, total, window["category_counts"], window["source_count"]
+    )
+    highlights = _build_highlights(groups, window["category_counts"])
 
     # Other news: items not in top 3 of any category (i.e. beyond the 3 per category)
     other_news: list[dict] = []
@@ -312,17 +281,16 @@ def generate_daily_overview() -> dict[str, Any]:
                 })
     other_news = other_news[:50]  # cap at 50
 
-    # Stats
-    unique_sources = set()
-    for item in items:
-        s = item.get("source", "")
-        if s:
-            unique_sources.add(s)
     reading_time = max(1, round(total * 0.5))
 
     return {
         "date": date_label,
         "total": total,
+        "sample_size": window["sample_size"],
+        "truncated": window["truncated"],
+        "window_start": start_iso,
+        "window_end": end_iso,
+        "timezone": "Asia/Shanghai",
         "category_counts": category_counts,
         "main_theme": main_theme,
         "hot_analysis": hot_analysis,
@@ -330,8 +298,8 @@ def generate_daily_overview() -> dict[str, Any]:
         "other_news": other_news,
         "stats": {
             "events": total,
-            "selected": total,
-            "sources": len(unique_sources),
+            "selected": window["sample_size"],
+            "sources": window["source_count"],
             "reading_time": reading_time,
         },
         "generated_at": datetime.now(timezone.utc).isoformat(),

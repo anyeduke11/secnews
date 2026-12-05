@@ -15,7 +15,7 @@ export function BookmarkImportCard() {
     >
       <div className="flex items-center gap-2 mb-2">
         <span
-          className="w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold"
+          className="w-6 h-6 rounded-md flex items-center justify-center text-meta font-bold"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--area-accent) 12%, transparent)',
             color: 'var(--area-accent)',
@@ -26,7 +26,7 @@ export function BookmarkImportCard() {
         <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
           浏览器书签
         </h4>
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           Chrome JSON / HTML
         </span>
       </div>
@@ -47,7 +47,7 @@ export function ObsidianCard({ onOpen }: { onOpen: () => void }) {
     >
       <div className="flex items-center gap-2 mb-2">
         <span
-          className="w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold"
+          className="w-6 h-6 rounded-md flex items-center justify-center text-meta font-bold"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--area-accent) 12%, transparent)',
             color: 'var(--area-accent)',
@@ -58,7 +58,7 @@ export function ObsidianCard({ onOpen }: { onOpen: () => void }) {
         <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
           Obsidian vault
         </h4>
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           本地 vault 协议
         </span>
       </div>
@@ -85,7 +85,7 @@ export function ConflictCard({ revealed, onToggle }: { revealed: boolean; onTogg
     >
       <div className="flex items-center gap-2 mb-2">
         <span
-          className="w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold"
+          className="w-6 h-6 rounded-md flex items-center justify-center text-meta font-bold"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--area-accent) 12%, transparent)',
             color: 'var(--area-accent)',
@@ -96,7 +96,7 @@ export function ConflictCard({ revealed, onToggle }: { revealed: boolean; onTogg
         <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
           冲突快照
         </h4>
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           watchdog 记录
         </span>
       </div>

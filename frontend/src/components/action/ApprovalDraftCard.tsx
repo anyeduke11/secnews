@@ -166,7 +166,7 @@ export function ApprovalDraftCard({ p, onSettled }: DraftCardProps) {
                 className="text-xs px-2.5 py-1 rounded font-medium focus-ring disabled:opacity-50"
                 disabled={reasonInvalid || busy !== null}
                 onClick={() => { void doReject(); }}
-                style={{ background: 'var(--color-error)', color: 'var(--text-on-error, #fff)' }}
+                style={{ background: 'var(--color-error)', color: 'var(--text-on-color)' }}
                 data-testid="reject-confirm-btn"
               >
                 {busy === 'reject' ? '提交中…' : '确认驳回'}
@@ -183,7 +183,7 @@ export function ApprovalDraftCard({ p, onSettled }: DraftCardProps) {
             className="text-xs px-3 py-1.5 rounded font-medium focus-ring disabled:opacity-50"
             disabled={busy !== null}
             onClick={() => setArmed(true)}
-            style={{ background: 'var(--color-success)', color: 'var(--text-on-success, #fff)' }}
+            style={{ background: 'var(--color-success)', color: 'var(--text-on-success)' }}
             data-testid="approve-arm-btn"
           >
             批准
@@ -196,7 +196,7 @@ export function ApprovalDraftCard({ p, onSettled }: DraftCardProps) {
               className="text-xs px-3 py-1.5 rounded font-medium focus-ring disabled:opacity-50"
               disabled={busy !== null}
               onClick={() => { void doApprove(); }}
-              style={{ background: 'var(--color-warning)', color: 'var(--text-on-warning, #1a1400)' }}
+              style={{ background: 'var(--color-warning)', color: 'var(--text-on-warning)' }}
               data-testid="approve-confirm-btn"
             >
               {busy === 'approve' ? '执行中…' : '确认批准？将生成双签 Run'}

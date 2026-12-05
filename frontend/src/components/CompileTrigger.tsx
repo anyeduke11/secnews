@@ -70,7 +70,7 @@ export function CompileTrigger({ onTaskCreated }: CompileTriggerProps) {
 
       {toast && (
         <span
-          className="text-[10px] px-2 py-0.5 rounded-[var(--radius-sm)]"
+          className="text-meta px-2 py-0.5 rounded-[var(--radius-sm)]"
           style={{
             backgroundColor: 'var(--bg-hover)',
             color: toast.ok ? 'var(--color-ai)' : 'var(--color-error)',

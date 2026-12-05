@@ -179,8 +179,8 @@ export function ContentPreferencesCard() {
                 pendingRecs.map((r) => (
                   <div key={`${r.axis}:${r.key}`} className="flex items-center gap-2" style={{ marginBottom: 4 }}>
                     <StatusBadge tone="neutral" dot style={r.level === 'less'
-                        ? { color: 'var(--sn-cat-sec, #be185d)', borderColor: 'currentColor' }
-                        : { color: 'var(--sn-mint, #2f7a55)', borderColor: 'currentColor' }}>{r.label} · {t(`settings.content_prefs.levels.${r.level}`)}
+                        ? { color: 'var(--sn-cat-sec)', borderColor: 'currentColor' }
+                        : { color: 'var(--sn-mint)', borderColor: 'currentColor' }}>{r.label} · {t(`settings.content_prefs.levels.${r.level}`)}
                     </StatusBadge>
                     <span className="st-key" style={{ flex: 1 }}>{recs?.reasons[r.key] || ''}</span>
                     <button type="button" className="st-btn" disabled={saving} onClick={() => adopt(r.axis, r.key, r.level)}>

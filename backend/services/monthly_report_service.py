@@ -10,7 +10,9 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
+from backend.config.metric_registry import metric_window
 from backend.repository.db import get_connection
+from backend.services.report_window import load_report_window
 
 logger = logging.getLogger("hotspot.monthly_report_service")
 
@@ -36,54 +38,10 @@ def _month_range(offset: int = 0) -> tuple[str, str, str]:
 
     offset=0: current month, offset=-1: previous month, etc.
     """
-    now = datetime.now(timezone.utc)
-    year = now.year
-    month = now.month + offset
-    while month < 1:
-        month += 12
-        year -= 1
-    while month > 12:
-        month -= 12
-        year += 1
-    month_start = f"{year}-{month:02d}-01T00:00:00Z"
-    if month == 12:
-        next_month = f"{year + 1}-01-01T00:00:00Z"
-    else:
-        next_month = f"{year}-{month + 1:02d}-01T00:00:00Z"
-    label = f"{year}年{month}月"
+    month_start, next_month, _ = metric_window("monthly_report", offset=offset)
+    start = datetime.fromisoformat(month_start)
+    label = f"{start.year}年{start.month}月"
     return month_start, next_month, label
-
-
-def _fetch_month_data(month_start: str, month_end: str) -> list[dict]:
-    """Fetch hotspot items for the given month range."""
-    conn = get_connection()
-    rows = conn.execute(
-        """
-        SELECT id, title, summary, source, url, category, published_at, ingested_at,
-               score, quality_score
-        FROM hotspots
-        WHERE ingested_at >= ? AND ingested_at < ?
-          AND is_fallback = 0
-        ORDER BY COALESCE(quality_score, score, 0) DESC
-        LIMIT 500
-        """,
-        (month_start, month_end),
-    ).fetchall()
-    return [
-        {
-            "id": r[0],
-            "title": r[1],
-            "summary": r[2] or "",
-            "source": r[3],
-            "url": r[4],
-            "category": r[5],
-            "published_at": r[6],
-            "ingested_at": r[7],
-            "score": r[8] or 0,
-            "quality_score": r[9] or 0,
-        }
-        for r in rows
-    ]
 
 
 def _group_by_category(items: list[dict]) -> dict[str, list[dict]]:
@@ -100,6 +58,8 @@ def _group_by_category(items: list[dict]) -> dict[str, list[dict]]:
 def _build_main_theme(
     groups: dict[str, list[dict]],
     total: int,
+    category_counts: dict[str, int] | None = None,
+    category_source_counts: dict[str, int] | None = None,
 ) -> str:
     """Build a ~500 word main theme summary covering all active domains.
 
@@ -109,15 +69,17 @@ def _build_main_theme(
     if not groups:
         return "本月暂无热点资讯。"
 
+    counts = category_counts or {cat: len(items) for cat, items in groups.items()}
+    source_counts = category_source_counts or {}
     # ── Opening: domain overview ──
     active_labels: list[str] = []
     for cat in CATEGORY_ORDER:
-        if cat in groups:
+        if counts.get(cat, 0) > 0:
             active_labels.append(CATEGORY_LABELS.get(cat, cat))
     active_str = "、".join(active_labels)
 
     lines: list[str] = [
-        (f"本月共收录{total}篇热点资讯，覆盖{len(groups)}个核心领域"
+        (f"本月共收录{total}篇热点资讯，覆盖{len(counts)}个核心领域"
         f"（{active_str}），"
         f"各领域资讯活跃度总体保持稳定，部分领域呈现显著增长趋势。")
     ]
@@ -129,16 +91,11 @@ def _build_main_theme(
             continue
         label = CATEGORY_LABELS.get(cat, cat)
 
-        # Source diversity
-        sources = set()
-        for item in items:
-            s = item.get("source", "")
-            if s:
-                sources.add(s)
-        source_str = f"来自{len(sources)}个来源"
+        # Source diversity uses the full-window count.
+        source_str = f"来自{source_counts.get(cat, len({i.get('source') for i in items if i.get('source')}))}个来源"
 
         # Activity level
-        n = len(items)
+        n = counts.get(cat, len(items))
         if n >= 20:
             trend = "活跃度极高，资讯密集"
         elif n >= 10:
@@ -160,10 +117,7 @@ def _build_main_theme(
         )
 
     # ── Closing: ranking & outlook ──
-    ranked = sorted(
-        [(cat, len(items)) for cat, items in groups.items()],
-        key=lambda x: -x[1],
-    )
+    ranked = sorted(counts.items(), key=lambda x: -x[1])
     if ranked:
         first_label = CATEGORY_LABELS.get(ranked[0][0], ranked[0][0])
         if len(ranked) > 1:
@@ -202,12 +156,16 @@ CATEGORY_SUMMARIES: dict[str, str] = {
 }
 
 
-def _build_highlights(groups: dict[str, list[dict]]) -> list[dict]:
+def _build_highlights(
+    groups: dict[str, list[dict]],
+    category_counts: dict[str, int] | None = None,
+) -> list[dict]:
     """Build highlights from grouped data.
 
     Each highlight = a category with top articles and a thematic summary.
     Returns up to 10 highlights (max 1 per category, prioritizing populated ones).
     """
+    counts = category_counts or {cat: len(items) for cat, items in groups.items()}
     highlighted: list[dict] = []
     for cat in CATEGORY_ORDER:
         items = groups.get(cat, [])
@@ -218,7 +176,7 @@ def _build_highlights(groups: dict[str, list[dict]]) -> list[dict]:
         highlighted.append({
             "id": cat,
             "title": label,
-            "count": len(items),
+            "count": counts.get(cat, len(items)),
             "summary": _build_category_summary(cat, label, top5),
             "articles": [
                 {
@@ -265,29 +223,23 @@ def generate_monthly_overview(offset: int = 0) -> dict[str, Any]:
     Returns structured dict with main_theme, highlights, period, stats, etc.
     """
     month_start, month_end, label = _month_range(offset)
-    items = _fetch_month_data(month_start, month_end)
-    total = len(items)
+    window = load_report_window(month_start, month_end, sample_limit=500)
+    items = window["items"]
+    total = window["total"]
     groups = _group_by_category(items)
 
-    # Category counts
-    category_counts: dict[str, int] = {}
-    for cat, cat_items in groups.items():
-        lbl = CATEGORY_LABELS.get(cat, cat)
-        category_counts[lbl] = len(cat_items)
+    category_counts: dict[str, int] = {
+        CATEGORY_LABELS.get(cat, cat): count
+        for cat, count in window["category_counts"].items()
+    }
 
-    main_theme = _build_main_theme(groups, total)
-    highlights = _build_highlights(groups)
+    main_theme = _build_main_theme(
+        groups, total, window["category_counts"], window["category_source_counts"]
+    )
+    highlights = _build_highlights(groups, window["category_counts"])
 
-    # Stats: daily reports count = unique days with data
-    days_with_data: set[str] = set()
-    for item in items:
-        ts = item.get("ingested_at") or item.get("published_at") or ""
-        if ts:
-            days_with_data.add(ts[:10])
-    daily_reports = len(days_with_data)
-
-    # Reading time estimate: ~0.5 min per highlight
-    reading_time = max(1, round(len(highlights) * 0.5))
+    daily_reports = window["daily_reports"]
+    reading_time = max(1, round(total * 0.5))
 
     return {
         "period": {
@@ -297,12 +249,17 @@ def generate_monthly_overview(offset: int = 0) -> dict[str, Any]:
             "offset": offset,
         },
         "total": total,
+        "sample_size": window["sample_size"],
+        "truncated": window["truncated"],
+        "window_start": month_start,
+        "window_end": month_end,
+        "timezone": "UTC",
         "category_counts": category_counts,
         "main_theme": main_theme,
         "highlights": highlights,
         "stats": {
             "events": total,
-            "selected": total,
+            "selected": window["sample_size"],
             "daily_reports": daily_reports,
             "reading_time": reading_time,
         },

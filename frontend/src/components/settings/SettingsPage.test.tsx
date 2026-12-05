@@ -9,7 +9,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { SettingsPage } from './SettingsPage';
 
 function makeFetch() {
@@ -35,6 +35,11 @@ function renderAt(pathAndQuery: string) {
       <SettingsPage />
     </MemoryRouter>,
   );
+}
+
+function QueryProbe() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate('/settings?cat=ai')}>go-ai</button>;
 }
 
 describe('SettingsPage — V9 八项 IA (V9-B6)', () => {
@@ -72,6 +77,20 @@ describe('SettingsPage — V9 八项 IA (V9-B6)', () => {
     });
     // 总览体检区不再渲染 (Dashboard 的「快速跳转」标题消失)
     expect(screen.queryByText('快速跳转')).toBeNull();
+  });
+
+  it('同页 query 变化时 activeSection 跟随 URL', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <SettingsPage />
+        <QueryProbe />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole('button', { name: 'go-ai' }));
+    await waitFor(() => {
+      expect(document.querySelector('.sn-set-navitem.active')).toHaveTextContent('AI 分析引擎');
+    });
   });
 
   it('旧深链 ?cat=general → 个人画像', () => {

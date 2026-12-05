@@ -143,24 +143,19 @@ export interface BatchSummaryResponse {
 }
 
 // Phase 5+6: 与后端 SPEC §2.2 严格一致（无 `general` 分类；Phase 6 新增 `github`）
-// v1.9 Editorial: hex 为印刷油墨色 (供 echarts/recharts 等 canvas 消费方);
-// DOM 内联样式请用 getCategoryColorVar 以随主题切换。
-// 全站一致性批 (2026-12-03, DEV-0475): canvas 油墨值与**默认亮色主题**的
-// --color-* 令牌逐一对齐 (旧冷霓虹 #00bcd4/#e85d5d… 是 V9 前的夜航色板, 与
-// 亮色 chip 视觉分叉); 三主题 DOM 仍走 var, 不受本表影响。
+// 分类色统一引用 tokens.css；DOM 与图表都从同一令牌取值，避免平行色板。
 export const CATEGORIES: CategoryInfo[] = [
-  { id: 'all', label: '全部热点', color: '#567019' },
-  { id: 'ai', label: '科技 / AI', color: '#0e7490' },
-  { id: 'ai_security', label: 'AI 安全', color: '#be185d' },
-  { id: 'security', label: '网络安全', color: '#be185d' },
-  { id: 'finance', label: '金融 / 投资', color: '#8a6508' },
-  { id: 'startup', label: '独立开发 / 创业', color: '#6d28d9' },
+  { id: 'all', label: '全部热点', color: 'var(--accent)' },
+  { id: 'ai', label: '科技 / AI', color: 'var(--color-ai)' },
+  { id: 'ai_security', label: 'AI 安全', color: 'var(--color-ai_security)' },
+  { id: 'security', label: '网络安全', color: 'var(--color-security)' },
+  { id: 'finance', label: '金融 / 投资', color: 'var(--color-finance)' },
+  { id: 'startup', label: '独立开发 / 创业', color: 'var(--color-startup)' },
   // DEV-0178: bid (招标资讯) 已从展示枚举与类型联合剔除 (标讯全线下线)
-  { id: 'github', label: 'GitHub 项目', color: '#4338ca' },
-  { id: 'tech', label: 'IT / 科技', color: '#0f766e' },
-  // 2026-09-26 论文抓取: arXiv 预印本 (紫色系; DOM 内联走 tagColorOf → var(--sn-cat-vc),
-  // 与 startup 同紫不新造变量; hex 供 canvas 消费方)
-  { id: 'paper', label: '论文', color: '#6d28d9' },
+  { id: 'github', label: 'GitHub 项目', color: 'var(--color-github)' },
+  { id: 'tech', label: 'IT / 科技', color: 'var(--color-tech)' },
+  // 2026-09-26 论文抓取: arXiv 预印本 (紫色系; 与 startup 同令牌)
+  { id: 'paper', label: '论文', color: 'var(--color-startup)' },
 ];
 
 export const CATEGORY_MAP: Record<string, CategoryInfo> = Object.fromEntries(
@@ -168,15 +163,12 @@ export const CATEGORY_MAP: Record<string, CategoryInfo> = Object.fromEntries(
 );
 
 export function getCategoryColor(category: string): string {
-  return CATEGORY_MAP[category]?.color ?? '#7A6F5C';
+  return CATEGORY_MAP[category]?.color ?? 'var(--text-muted)';
 }
 
 /**
- * v1.9 Editorial: DOM 内联样式用的分类色 CSS 变量，随 data-theme 切换。
- * canvas 类消费方 (echarts/recharts) 请继续用 getCategoryColor。
- * 全站一致性批 (DEV-0475): `paper` 无独立 --color-paper 令牌 (tokens.css 从未定义,
- * 旧实现返回悬空 var → IACVT 色退化) → 与 feedModel.tagColorOf 同款决策复用
- * startup 紫, 不新造变量。
+ * DOM 内联样式用的分类色 CSS 变量，随 data-theme 切换。
+ * `paper` 无独立 --color-paper 令牌，复用 startup 紫，避免悬空 var。
  */
 export function getCategoryColorVar(category: string): string {
   if (category === 'all') return 'var(--accent)';
@@ -214,14 +206,13 @@ export function formatRelativeTime(isoString: string): string {
  *  - score >= 80 → green
  *  - 50 <= score < 80 → yellow
  *  - score < 50  → red
- * 全站一致性批 (DEV-0475): 油墨值对齐默认亮色 --color-success/warning/error,
- * 与 DOM 版 getQualityColorVar 同色 (旧 #2F7D4F/#8A6400/#A32014 为 V9 前色板)。
+ * 颜色统一引用 --color-success/warning/error，与 DOM 版同源。
  */
 export function getQualityColor(score?: number | null): string {
-  if (score == null) return '#7A6F5C';
-  if (score >= 80) return '#2f7a55';
-  if (score >= 50) return '#8f6417';
-  return '#c4392a';
+  if (score == null) return 'var(--text-muted)';
+  if (score >= 80) return 'var(--color-success)';
+  if (score >= 50) return 'var(--color-warning)';
+  return 'var(--color-error)';
 }
 
 /** DOM 内联样式版本：随主题切换的质量分三色 */

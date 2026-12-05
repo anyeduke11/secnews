@@ -79,7 +79,7 @@ body {
 /* Skip link — 键盘用户跳过导航直达主内容 (WCAG 2.4.1) */
 .skip-link {
   position: absolute;
-  top: -40px;
+  top: 0;
   left: 0;
   padding: 8px 16px;
   background: var(--accent);
@@ -89,10 +89,11 @@ body {
   font-weight: 600;
   z-index: 9999;
   border-radius: 0 0 var(--radius-sm) 0;
-  transition: top var(--duration-fast) ease;
+  transform: translateY(-160%);
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 .skip-link:focus {
-  top: 0;
+  transform: translateY(0);
 }
 
 /* ===== Animations (MOTION_INTENSITY: 3) ===== */
@@ -116,9 +117,13 @@ body {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
 }
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -128,11 +133,7 @@ body {
 .animate-scale-in { animation: scale-in var(--duration-normal) var(--ease-out) both; }
 .animate-slide-in-right { animation: slide-in-right var(--duration-normal) var(--ease-out) both; }
 .animate-slide-in-left { animation: slide-in-left var(--duration-normal) var(--ease-out) both; }
-.animate-shimmer {
-  background: linear-gradient(90deg, var(--bg-hover) 25%, var(--surface-raised) 50%, var(--bg-hover) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
-}
+.animate-slide-up { animation: slide-up var(--duration-normal) var(--ease-out) both; }
 .animate-spin-slow { animation: spin 1s linear infinite; }
 
 .delay-1 { animation-delay: 0.04s; }
@@ -149,8 +150,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
   html { scroll-behavior: auto; }
 }
@@ -172,12 +175,34 @@ body {
 /* 孤儿清理批 (DEV-0476): LayerCard / LayerHeader / 跨层操作按钮 / 层色入口图标 /
    ViewMoreLink (.view-more-link 全仓零消费者) 样式随组件与死代码一并删除。 */
 
-/* Skeleton */
+/* Skeleton — sweep uses transform so the loading state does not repaint gradients every frame. */
+.skeleton-block,
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-hover);
+  isolation: isolate;
+}
+.skeleton-block::after,
+.animate-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--surface-raised), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.5s linear infinite;
+}
 .skeleton-block {
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--bg-hover) 25%, var(--surface-raised) 50%, var(--bg-hover) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block::after,
+  .animate-shimmer::after {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 /* ===== Cards (PRD DENSITY 8: p-4, gap-3.5) ===== */
@@ -250,7 +275,7 @@ body {
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
-  transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+  transition: transform var(--duration-press) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -279,7 +304,7 @@ body {
   font-size: 12px; /* Stage1: CTA 权重 11px -> 12px */
   font-weight: 700;
   font-family: var(--font-mono);
-  transition: opacity var(--duration-fast) ease;
+  transition: transform var(--duration-press) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard), filter var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
 }
 .btn-primary:hover:not(:disabled) { opacity: 0.85; }
 .btn-primary:active:not(:disabled) { transform: scale(0.97); }
@@ -300,7 +325,7 @@ body {
   padding: 2px 8px;
   min-height: 22px;
   line-height: 1.3;
-  transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease, opacity var(--duration-fast) ease;
+  transition: transform var(--duration-press) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
 }
 .btn-secondary:hover { color: var(--text-primary); border-color: var(--text-muted); }
 .btn-secondary:active:not(:disabled) { transform: scale(0.97); }
@@ -328,7 +353,7 @@ body {
   font-family: var(--font-mono);
   font-weight: 400;
   line-height: 1.3;
-  transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+  transition: transform var(--duration-press) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
   flex-shrink: 0;
 }
 .settings-nav-btn:hover { border-color: var(--border-color); }
@@ -352,7 +377,7 @@ body {
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
-  transition: all var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-press) var(--ease-standard), color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
 }
 .ink-chip:hover { background: var(--bg-hover); color: var(--text-primary); }
 .ink-chip.active {
@@ -439,7 +464,7 @@ body {
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-press) var(--ease-standard), color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
 }
 .pagination-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .pagination-btn:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -459,7 +484,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  transition: all var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-press) var(--ease-standard), color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
   line-height: 1.3;
   letter-spacing: 0.02em;
   min-height: 30px;

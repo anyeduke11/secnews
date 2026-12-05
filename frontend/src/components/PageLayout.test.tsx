@@ -69,8 +69,9 @@ describe('PageLayout', () => {
     // 心跳条 = 侧栏底部系统卡; 二级导航条接管原版面条
     expect(container.querySelector('section.sn-system-card')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: '二级导航' })).toBeInTheDocument();
-    // 全站导航只有侧栏主导航 + 二级导航两条
-    expect(screen.getAllByRole('navigation')).toHaveLength(2);
+    // 桌面可见主导航 + 二级导航；移动底部导航常驻 DOM、由 CSS 在窄屏显示
+    expect(screen.getAllByRole('navigation')).toHaveLength(3);
+    expect(screen.getByRole('navigation', { name: '移动端导航' })).toBeInTheDocument();
     expect(container.querySelector('#main-content')).toBeInTheDocument();
   });
 

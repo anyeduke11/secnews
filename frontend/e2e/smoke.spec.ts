@@ -86,4 +86,50 @@ test.describe('冒烟测试 - V9 壳与四菜单', () => {
     const overflow = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow, `.sn-system-card 横向溢出 ${overflow}px`).toBeLessThanOrEqual(1);
   });
+
+  test('390px 移动抽屉支持 Esc 关闭并恢复焦点', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const menu = page.getByRole('button', { name: '菜单' });
+    await menu.click();
+    await expect(page.locator('.sn-sidebar')).toHaveClass(/open/);
+    await expect(page.getByRole('link', { name: /SecNews/ })).toBeFocused();
+    await expect(page.locator('.sn-main')).toHaveAttribute('inert');
+    await expect(page.locator('.sn-mobile-bottom')).toHaveAttribute('inert');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.sn-sidebar')).not.toHaveClass(/open/);
+    await expect(page.locator('.sn-main')).not.toHaveAttribute('inert');
+    await expect(menu).toBeFocused();
+  });
+
+  test('390px 四主题移动底部导航激活项对比度达到 AA', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    for (const theme of ['light', 'dark', 'paper', 'system'] as const) {
+      await page.goto('/');
+      await page.evaluate(value => localStorage.setItem('hotspot-theme', value), theme);
+      await page.reload();
+      const active = page.locator('.sn-mobile-bottom-item.active');
+      await expect(active).toBeVisible();
+      const contrast = await active.evaluate((el) => {
+        const parse = (value: string) => value.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0];
+        const luminance = (rgb: number[]) => {
+          const channels = rgb.slice(0, 3).map(v => {
+            const c = v / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+        };
+        const fg = parse(getComputedStyle(el).color);
+        const bg = parse(getComputedStyle(el).backgroundColor);
+        const parentBg = parse(getComputedStyle(el.parentElement!).backgroundColor);
+        const alpha = bg[3] ?? 1;
+        const effective = bg.slice(0, 3).map((v, i) => v * alpha + parentBg[i] * (1 - alpha));
+        const a = luminance(fg);
+        const b = luminance(effective);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      });
+      expect(contrast, `${theme} 激活态对比度`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

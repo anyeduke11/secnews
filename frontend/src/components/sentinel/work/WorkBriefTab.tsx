@@ -7,14 +7,17 @@
  * advice (草稿清单) / pipe (funnel + sources)。零 mock。
  */
 import { Icon } from '../../../primitives/Icon';
+import { AsyncState } from '../../../primitives/AsyncState';
 import type { HotspotItem } from '../../../types';
 import type { AdviceDraft } from '../../../api/advice';
 import type { WorkflowBrief } from '../../../api/workflow';
-import { adviceDoneRatio, confidenceOf, parseBrief, readingMinutes, runlogLines, workStages } from './workModel';
+import { adviceDoneRatio, confidenceOf, parseBrief, readingMinutes, runlogLines, sumAdviceCounts, workStages } from './workModel';
 
 export interface BriefTabProps {
   brief: WorkflowBrief | null;
   briefLoading: boolean;
+  briefError?: string | null;
+  onRetryBrief?: () => void;
   hotspots: HotspotItem[];
   advice: AdviceDraft[];
   adviceCounts: Record<string, number> | null;
@@ -49,10 +52,10 @@ function groupLines(lines: string[]): { list: boolean; texts: string[] }[] {
 }
 
 export function WorkBriefTab(props: BriefTabProps) {
-  const { brief, briefLoading, hotspots, advice, adviceCounts, pipe } = props;
+  const { brief, briefLoading, briefError, onRetryBrief, hotspots, advice, adviceCounts, pipe } = props;
   const lead = hotspots[0] ?? null;
   const parsed = brief ? parseBrief(brief.body_md) : null;
-  const stages = workStages(pipe?.funnel ?? null, adviceCounts?.draft ?? null);
+  const stages = workStages(pipe?.funnel ?? null, sumAdviceCounts(adviceCounts, 'draft'));
   const confidence = confidenceOf((brief?.stats ?? null) as Record<string, unknown> | null);
   const runlog = runlogLines(pipe);
   const doneRatio = adviceDoneRatio(adviceCounts);
@@ -102,7 +105,9 @@ export function WorkBriefTab(props: BriefTabProps) {
         <article className="sn-panel sn-brief" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="sn-brief-header">
             <div className="sn-eyebrow">AI-GENERATED BRIEF / 今日安全简报</div>
-            {briefLoading ? (
+            {briefError ? (
+              <h2>今日简报加载失败</h2>
+            ) : briefLoading ? (
               <h2>正在加载简报…</h2>
             ) : brief ? (
               <h2>{brief.brief_date} · 第 {brief.period_no} 期</h2>
@@ -118,7 +123,9 @@ export function WorkBriefTab(props: BriefTabProps) {
             )}
           </div>
 
-          {brief && parsed ? (
+          {briefError ? (
+            <AsyncState status="error" errorMessage={briefError} onRetry={onRetryBrief} />
+          ) : brief && parsed ? (
             <div className="sn-brief-body">
               {parsed.preamble.map((p, i) => <p key={`pre-${i}`} className="sn-brief-lead">{p}</p>)}
               {parsed.blocks.map(block => (

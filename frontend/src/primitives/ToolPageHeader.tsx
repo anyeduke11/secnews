@@ -52,7 +52,7 @@ export function ToolPageHeader({
           {title}
         </h1>
         {onBack && (
-          <button onClick={onBack} className="btn-ghost gap-1.5 px-2 py-1 text-[10px]" aria-label="返回">
+          <button onClick={onBack} className="btn-ghost gap-1.5 px-2 py-1 text-meta" aria-label="返回">
             <Icon name="arrow-left" size={11} />
             <span className="hidden sm:inline">返回</span>
           </button>

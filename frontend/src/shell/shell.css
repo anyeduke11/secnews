@@ -96,6 +96,10 @@
 }
 :where(.sentinel) svg{display:inline-block;vertical-align:middle}
 :where(.sentinel) input{font-family:inherit}
+/* P2 触控地板: 主操作 ≥40×40, 文本链接 ≥24×24; 由共享壳统一锁定。 */
+:where(.sentinel) button,
+:where(.sentinel) [role="button"]:not(g){min-width:40px;min-height:40px}
+:where(.sentinel) a:not(.sn-navitem):not(.sn-subtab):not(.sn-mobile-bottom-item){min-height:24px;padding-block:3px}
 /* W-8 (v0.8.6 复核): 键盘焦点环 — 仅 :focus-visible, 不影响鼠标用户 */
 .sentinel .focus-ring:focus-visible,
 :where(.sentinel) a:focus-visible,
@@ -212,6 +216,9 @@
 :root[data-theme="paper"] .sentinel .tb-sun{display:block}
 .sentinel .clock{font-family:var(--sn-num);font-size:11px;color:var(--sn-ink-3);letter-spacing:.02em}
 
+/* ===== 移动端底部四入口 (V9 demo .mobile-bottom) ===== */
+.sentinel .sn-mobile-bottom{display:none}
+
 /* ===== 二级导航条 sn-subtabs (V9-B2, DEV-0470) =====
  * bandnav 吸顶圆条退役 → demo 的页内 tab 语言上移到壳层, 全站唯一渲染点; 不可折叠 */
 .sentinel .sn-subtabs{
@@ -312,14 +319,43 @@
   .sentinel.sn-shell{display:block}
   .sentinel .sn-sidebar{
     position:fixed;left:0;top:0;z-index:70;width:232px;transform:translateX(-100%);
-    transition:transform .3s ease;box-shadow:0 0 40px rgba(0,0,0,.35);
+    transition:transform .3s ease;box-shadow:0 0 40px color-mix(in srgb,var(--sn-inv) 55%,transparent);
   }
   .sentinel .sn-sidebar.open{transform:none}
   .sentinel .mobile-menu{display:grid}
+  .sentinel .mobile-menu{width:40px;height:40px}
   .sentinel .sn-scrim{
     display:block;position:fixed;inset:0;z-index:65;cursor:pointer;
     background:color-mix(in srgb,var(--sn-inv) 55%,transparent);
   }
+  /* 顶栏始终保持 60px；资讯工具组独立成可横向滚动的第二行，不再撑高 sticky topbar。 */
+  .sentinel .sn-topbar{height:var(--sn-topbar-h);min-height:var(--sn-topbar-h);flex-wrap:nowrap;padding-top:0;padding-bottom:0}
+  .sentinel .sn-toolbar{
+    position:absolute;top:100%;left:0;right:0;z-index:39;
+    display:flex;flex-wrap:nowrap;align-items:center;gap:10px;
+    height:52px;padding:6px 18px;overflow-x:auto;scrollbar-width:none;
+    background:var(--sn-bg);border-bottom:1px solid var(--sn-line);
+  }
+  .sentinel .sn-toolbar::-webkit-scrollbar{display:none}
+  .sentinel .sn-toolbar .search-box-feed{flex:0 0 220px;width:220px}
+  .sentinel .sn-main.has-toolbar .sn-body{padding-top:52px}
+  .sentinel .iconbtn{width:40px;height:40px}
+  .sentinel .sn-subtab{min-height:40px}
+  .sentinel .sn-ghostbtn,.sentinel .sn-primary-btn{min-height:40px}
+  .sentinel .agihunt-card-star{min-width:40px;min-height:40px;justify-content:center}
+  .sentinel .sn-body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .sentinel .sn-mobile-bottom{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    position:fixed;left:0;right:0;bottom:0;z-index:60;
+    padding:4px 8px calc(4px + env(safe-area-inset-bottom));
+    background:var(--sn-bg-card);border-top:1px solid var(--sn-line);
+  }
+  .sentinel .sn-mobile-bottom-item{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    min-height:56px;border-radius:var(--radius-sm);color:var(--sn-ink-3);
+    font-size:10px;line-height:1.2;text-align:center;
+  }
+  .sentinel .sn-mobile-bottom-item.active{color:var(--sn-ink);font-weight:700;background:var(--accent-soft)}
 }
 @media(max-width:850px){
   .sentinel .sn-topbar{padding-left:18px;padding-right:18px;gap:12px}
@@ -355,7 +391,10 @@ html[data-theme="paper"] .sentinel .empty-cta{background:var(--red);color:var(--
 html[data-theme="paper"] .sentinel .sn-subtab.current{background:var(--red);color:var(--text-on-color);border-color:var(--red)}
 
 @media(prefers-reduced-motion:reduce){
-  .sentinel *,.sentinel *::before,.sentinel *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  .sentinel *,.sentinel *::before,.sentinel *::after{
+    animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;transition-delay:0ms!important;scroll-behavior:auto!important;
+  }
 }
 @media print{
   .sentinel .sn-sidebar,.sentinel .sn-topbar,.sentinel .sn-subtabs{display:none}

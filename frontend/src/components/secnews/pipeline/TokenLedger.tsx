@@ -56,7 +56,7 @@ export function TokenLedger() {
 
   return (
     <div>
-      <SecNewsHeader title="Token 台账" onRefresh={fetchData} refreshing={state === 'loading'} />
+      <SecNewsHeader title="Token 台账" onRefresh={fetchData} refreshing={state === 'loading'} level={2} />
       {state === 'loading' && ledger.length === 0 ? (
         <div className="p-3 rounded-[var(--radius-sm)]" style={{ border: '1px solid var(--border-color)' }}>
           <AsyncState status="loading" skeletonRows={4} />

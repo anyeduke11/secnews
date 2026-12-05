@@ -40,13 +40,13 @@ export function DigestCard() {
         <button
           onClick={handleGenerate}
           disabled={loading}
-          className="btn-secondary text-[10px] px-2 py-0.5"
+          className="btn-secondary text-meta px-2 py-0.5"
         >
           {loading ? t('feed.digest_generating') : t('feed.digest_generate')}
         </button>
       </div>
       {error && (
-        <p className="text-[10px] font-mono mb-1" style={{ color: 'var(--color-error)' }} role="alert">
+        <p className="text-meta font-mono mb-1" style={{ color: 'var(--color-error)' }} role="alert">
           {error}
         </p>
       )}
@@ -55,7 +55,7 @@ export function DigestCard() {
           <div style={{ color: 'var(--text-muted)' }}>{digest.period} · {digest.created_at}</div>
           {!digest.summary_md && (
             <p
-              className="text-[10px]"
+              className="text-meta"
               style={{ color: 'var(--color-warning)' }}
               data-testid="digest-degraded-reason"
             >
@@ -71,7 +71,7 @@ export function DigestCard() {
         </div>
       ) : (
         !error && (
-          <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-meta" style={{ color: 'var(--text-muted)' }}>
             {t('feed.digest_empty')}
           </p>
         )

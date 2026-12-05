@@ -125,7 +125,7 @@ export function TagsPage({ onBack }: { onBack?: () => void }) {
             {TAG_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
           <button onClick={handleCreate} disabled={creating || !newId.trim() || !newLabel.trim()}
-            className="btn-secondary text-[10px] px-3 py-1">
+            className="btn-secondary text-meta px-3 py-1">
             {creating ? '创建中...' : '创建'}
           </button>
         </div>
@@ -147,7 +147,7 @@ export function TagsPage({ onBack }: { onBack?: () => void }) {
       {suggest.trim() && suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {suggestions.map(s => (
-            <span key={s.id} className="text-[10px] font-mono px-1.5 py-0.5 rounded cursor-pointer"
+            <span key={s.id} className="text-meta font-mono px-1.5 py-0.5 rounded cursor-pointer"
               style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
               onClick={() => setSuggest(s.label)}>
               {s.label}
@@ -169,13 +169,13 @@ export function TagsPage({ onBack }: { onBack?: () => void }) {
             {tags.map(t => (
               <li key={t.id} className="py-1.5 flex items-center gap-2 text-[11px]">
                 <span className="font-mono flex-1 truncate" style={{ color: 'var(--text-primary)' }}>{t.label}</span>
-                <span className="font-mono text-[10px] truncate max-w-[180px]" style={{ color: 'var(--text-muted)' }}>{t.id}</span>
-                <span className="text-[10px] font-mono px-1 rounded shrink-0"
+                <span className="font-mono text-meta truncate max-w-[180px]" style={{ color: 'var(--text-muted)' }}>{t.id}</span>
+                <span className="text-meta font-mono px-1 rounded shrink-0"
                   style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-secondary)' }}>
                   {t.type}
                 </span>
                 <button onClick={() => handleDelete(t)}
-                  className="btn-ghost text-[10px] px-1.5 py-0.5 shrink-0"
+                  className="btn-ghost text-meta px-1.5 py-0.5 shrink-0"
                   style={{ color: 'var(--color-error)' }}
                   aria-label={`删除 ${t.label}`}>
                   删除

@@ -144,6 +144,7 @@ export function DeepReaderPage() {
 
   return (
       <div className="ed-wrap">
+        {!parsed && <h1 className="text-lg font-bold mb-3" style={{ color: 'var(--text-primary)' }}>清样深读</h1>}
         {loading ? (
           <EmptyState title="清样排版中…" />
         ) : error ? (

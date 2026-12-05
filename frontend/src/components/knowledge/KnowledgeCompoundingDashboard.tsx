@@ -42,11 +42,10 @@ export function KnowledgeCompoundingDashboard() {
     'color-startup',
     'color-warning',
   ]);
-  // token-exception: 末位字面兜底仅当 CSS var 与 themeColors 均缺失时生效
   const accentColor =
     getComputedStyle(document.documentElement).getPropertyValue('--area-accent').trim()
     || themeColors['color-success']
-    || '#22c55e';
+    || 'var(--color-success)';
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -89,7 +88,14 @@ export function KnowledgeCompoundingDashboard() {
   const border = themeColors['border-color'] || 'var(--border-color)';
   const textPrimary = 'var(--text-primary)';
 
-  const palette = { textMuted, textSec, border, textPrimary, accentColor };
+  const palette = {
+    textMuted,
+    textSec,
+    border,
+    textPrimary,
+    accentColor,
+    masteryColor: themeColors['color-startup'] || 'var(--color-startup)',
+  };
 
   /* ── Stage distribution for bar chart ───────────────────── */
   const stageData = buildStageData(stage_distribution, themeColors);

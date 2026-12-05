@@ -1,12 +1,7 @@
 """v1.7 Phase 2 — Reviews API (SM-2 间隔复习)。
 
-路由清单
---------
-- ``GET  /api/reviews/due``                  到期复习队列
-- ``POST /api/reviews/{entity_type}/{entity_id}/grade``  提交评分
-- ``GET  /api/reviews/stats``                复习统计
-- ``POST /api/reviews/{entity_type}/{entity_id}``       为新概念创建首条复习
-- ``GET  /api/reviews/{entity_type}/{entity_id}``       查看某对象复习状态
+路由：``GET /due`` 到期队列；``POST /{type}/{id}/grade`` 评分；``GET /stats`` 统计；
+``POST /{type}/{id}`` 创建；``GET /{type}/{id}`` 查看状态。
 """
 from __future__ import annotations
 
@@ -36,17 +31,31 @@ class GradeRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def _list_due(limit: int, enrich: bool) -> dict:
-    items = list_due(limit=limit)
-    if enrich:
-        # migration 120: enrich=1 → 附加 title/url/category/excerpt (未命中置 None)
-        from backend.services.review_enrich import enrich_rows
+def _list_due(limit: int, enrich: bool, include_orphans: bool = False) -> dict:
+    # Fetch a bounded personal-scale window before filtering so orphans do
+    # not consume the caller's page limit and hide valid cards behind them.
+    from backend.services.review_enrich import enrich_rows
 
-        items = enrich_rows(items)
+    items = enrich_rows(list_due(limit=10000))
+    if not include_orphans:
+        items = [item for item in items if item.get("source_found") is not False]
+    items = items[:limit]
+    if not enrich:
+        for item in items:
+            for key in ("title", "url", "category", "excerpt"):
+                item.pop(key, None)
     return {"version": API_VERSION, "count": len(items), "items": items}
 
 
 def _grade(entity_type: str, entity_id: str, grade: int) -> dict:
+    from backend.services.review_enrich import enrich_rows
+
+    state = enrich_rows([{"entity_type": entity_type, "entity_id": entity_id}])[0]
+    if state.get("source_found") is False:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "源条目已删除，不能对孤儿复习卡评分"},
+        )
     try:
         row = submit_grade(entity_type, entity_id, grade)
     except ValueError as e:
@@ -103,9 +112,10 @@ def _stats() -> dict:
 async def due_reviews(
     limit: int = Query(20, ge=1, le=200, description="最多返回条数"),
     enrich: int = Query(0, ge=0, le=1, description="1=附加 title/url/category/excerpt"),
+    include_orphans: int = Query(0, ge=0, le=1, description="1=包含源条目已删除的孤儿卡（仅管理查询）"),
 ):
-    """列出到期复习记录 (due_at <= now)。enrich=1 时卡片可读。"""
-    return await asyncio.to_thread(_list_due, limit, bool(enrich))
+    """列出到期复习记录；默认排除源条目已删除的孤儿卡。"""
+    return await asyncio.to_thread(_list_due, limit, bool(enrich), bool(include_orphans))
 
 
 @router.post("/{entity_type}/{entity_id}/grade")

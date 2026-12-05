@@ -87,9 +87,9 @@ export const listStyle: React.CSSProperties = {
 
 export const noteItemStyle: React.CSSProperties = {
   padding: 'var(--space-2, 8px)',
-  border: '1px solid var(--border-subtle, rgba(255,255,255,0.04))',
+  border: '1px solid var(--border-subtle)',
   borderRadius: 'var(--radius-sm, 4px)',
-  background: 'var(--surface-raised, rgba(255,255,255,0.03))',
+  background: 'var(--surface-raised)',
 };
 
 export const noteContentStyle: React.CSSProperties = {

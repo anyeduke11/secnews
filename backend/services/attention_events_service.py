@@ -16,6 +16,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from backend.exceptions import NotFoundException
 from backend.logging_config import logger
 from backend.repository.db import get_connection, knowledge_items_table
 
@@ -31,7 +32,14 @@ VALID_EVENT_TYPES = frozenset({
 
 
 def record_event(item_id: str, event_type: str, detail_json: dict) -> int:
-    """写入一条注意力事件, 返回 event_id (lastrowid). 失败抛异常由路由映射 500."""
+    """写入一条注意力事件, 返回 event_id (lastrowid)。
+
+    knowledge_items 生产态位于 warm，而 attention_events 保留在 HOT main；
+    SQLite 跨库 FK 不可成立，故在写入前显式校验知识条目存在性。
+    """
+    if not knowledge_item_exists(item_id):
+        raise NotFoundException(f"knowledge item {item_id} not found")
+
     detail_text = json.dumps(detail_json, ensure_ascii=False)
     created_at = datetime.now(timezone.utc).isoformat()
 
@@ -76,6 +84,37 @@ def knowledge_item_exists(item_id: str) -> bool:
         (item_id,),
     ).fetchone()
     return row is not None
+
+
+def list_orphan_events(limit: int = 100) -> list[dict]:
+    """List attention events whose knowledge item no longer exists."""
+    conn = get_connection()
+    rows = conn.execute(
+        f"SELECT ae.id, ae.item_id, ae.event_type, ae.detail_json, ae.created_at "
+        f"FROM attention_events ae LEFT JOIN {knowledge_items_table()} ki "
+        "ON ki.id = ae.item_id WHERE ki.id IS NULL "
+        "ORDER BY ae.created_at DESC, ae.id DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def cleanup_orphan_events(dry_run: bool = True) -> dict[str, int | bool]:
+    """Delete orphan attention events; dry-run is the default."""
+    conn = get_connection()
+    row = conn.execute(
+        f"SELECT COUNT(*) FROM attention_events ae "
+        f"LEFT JOIN {knowledge_items_table()} ki ON ki.id = ae.item_id "
+        "WHERE ki.id IS NULL"
+    ).fetchone()
+    count = int(row[0]) if row else 0
+    if dry_run or count == 0:
+        return {"dry_run": dry_run, "orphan_count": count, "deleted": 0}
+    cur = conn.execute(
+        f"DELETE FROM attention_events WHERE item_id NOT IN "
+        f"(SELECT id FROM {knowledge_items_table()})"
+    )
+    return {"dry_run": False, "orphan_count": count, "deleted": cur.rowcount}
 
 
 def heatmap_by_day_hour(days: int) -> list[dict]:

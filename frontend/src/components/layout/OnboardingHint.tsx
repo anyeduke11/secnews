@@ -82,7 +82,7 @@ export function OnboardingHint({
         <button
           onClick={dismiss}
           className="shrink-0 btn-ghost"
-          style={{ minHeight: 'auto', padding: '2px 8px' }}
+          style={{ padding: '2px 8px' }}
           aria-label="关闭引导"
         >
           知道了

@@ -37,12 +37,14 @@ async def maintenance_dirty_report():
 @router.get("/index-health")
 async def maintenance_index_health(
     mode: str = Query("full", pattern="^(quick|full)$",
-                     description="full=integrity_check (含索引内容一致性); quick=仅 B-tree 结构"),
+                     description="full=B-tree quick_check + FTS5 原生 integrity-check; quick=仅 B-tree 结构"),
 ):
     """DEV-0320: 索引健康探测 (逐 schema: 索引计数/integrity 检查/ANALYZE 统计覆盖)。
 
-    默认 full — 实测三库合计 ~1s, 是"索引是否真的健康"的权威答案;
-    integrity_check 属读侧长查询, to_thread 防阻塞事件循环。
+    默认 full — 含 FTS5 的 schema 使用 quick_check + FTS5 原生命令，
+    仅过滤已知 FTS5 表的 xIntegrity 瞬时噪声并保留 ignored_fts_probe_errors；
+    非 FTS 错误仍失败，无 FTS5 的 schema 仍执行完整 integrity_check。
+    属读侧长查询, to_thread 防阻塞事件循环。
     """
     from backend.services.maintenance_service import index_health
     return await asyncio.to_thread(index_health, mode)

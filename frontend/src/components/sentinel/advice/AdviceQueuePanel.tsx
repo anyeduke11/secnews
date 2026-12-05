@@ -230,7 +230,7 @@ export function AdviceQueuePanel() {
         <button
           type="button"
           className="text-xs px-3 py-1 rounded font-medium"
-          style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--sn-bg, #fff)' }}
+          style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--sn-bg)' }}
           onClick={() => { void generate(); }}
           disabled={generating}
           data-testid="advice-generate-btn"
@@ -293,7 +293,7 @@ export function AdviceQueuePanel() {
                 <div className="flex items-center gap-1 ml-auto">
                   {d.status === 'draft' && (
                     <button type="button" className="text-xs px-2 py-0.5 rounded font-medium"
-                      style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--sn-bg, #fff)' }}
+                      style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--sn-bg)' }}
                       disabled={busyId === d.id}
                       onClick={() => { void adopt(d.id); }}
                       data-testid="advice-adopt">
@@ -330,7 +330,7 @@ export function AdviceQueuePanel() {
                     data-testid="advice-dismiss-reason"
                   />
                   <button type="button" className="text-xs px-2 py-0.5 rounded font-medium"
-                    style={{ background: 'var(--color-error, #b91c1c)', color: '#fff' }}
+                    style={{ background: 'var(--color-error)', color: 'var(--text-on-color)' }}
                     disabled={busyId === d.id}
                     onClick={() => { void act(d.id, (i) => dismissAdvice(i, dismissReason.trim() || undefined), '建议已驳回（可重新生成）'); }}
                     data-testid="advice-dismiss-confirm">

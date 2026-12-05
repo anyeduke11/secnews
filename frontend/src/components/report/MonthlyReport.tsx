@@ -11,7 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { ApiError } from '../../lib/api';
 import { getMonthlyAvailable, getMonthlyOverview } from '../../api/report';
-import { ReportMainTheme } from './sharedBlocks';
+import { ReportMainTheme, ReportSampleNotice } from './sharedBlocks';
 import {
   MonthlyArchivePanel,
   MonthlyCategoryPanel,
@@ -86,7 +86,7 @@ export function MonthlyReport() {
   }
   if (!overview) return null;
 
-  const { period, total, category_counts, main_theme, highlights, stats } = overview;
+  const { period, total, sample_size, truncated, category_counts, main_theme, highlights, stats } = overview;
   const volLabel = period.label.replace('年', '.').replace('月', '');
 
   return (
@@ -103,6 +103,8 @@ export function MonthlyReport() {
         onNextMonth={handleNextMonth}
         onSelectMonth={handleMonthSelect}
       />
+
+      <ReportSampleNotice total={total} sampleSize={sample_size} truncated={truncated} />
 
       {/* ── 本期主线 ── */}
       <ReportMainTheme mainTheme={main_theme} />

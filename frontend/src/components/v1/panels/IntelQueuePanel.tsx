@@ -172,7 +172,7 @@ function IntelDrawer({ item, onClose, onDone }: { item: IntelItem; onClose: () =
         <div className="flex gap-2 mt-4">
           <button type="button" disabled={busy} onClick={() => act(() => confirmItem(item.id))}
             className="flex-1 text-sm px-3 py-2 rounded"
-            style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--text-on-success, #fff)' }}>
+            style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--text-on-success)' }}>
             确认
           </button>
           <button type="button" disabled={busy} onClick={() => act(() => rejectItem(item.id, reason.trim() || undefined))}

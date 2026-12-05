@@ -30,8 +30,8 @@ interface ActiveAlertsResp {
 const REFRESH_MS = 30_000;
 
 const LEVEL_BG: Record<string, string> = {
-  critical: 'var(--color-error-soft, rgba(239,68,68,0.15))',
-  warn: 'var(--color-warning-soft, rgba(245,158,11,0.15))',
+  critical: 'var(--red-dim)',
+  warn: 'var(--amber-dim)',
 };
 
 const LEVEL_FG: Record<string, string> = {

@@ -171,7 +171,32 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
 .sentinel.sn-shell :is(.sn-primary-btn, .sn-ghostbtn, .btn-primary, .btn-ghost, .btn-secondary, .st-btn, .ed-btn, .pa-button) {
   min-height: 34px;
   white-space: nowrap;
+  transition: transform var(--duration-press) var(--ease-standard), filter var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
 }
+
+/* Shared loading skeleton — transform-only sweep, static under reduced motion. */
+.sentinel.sn-shell .skel-line {
+  position: relative;
+  height: 10px;
+  margin: 8px 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--radius-sm);
+  background: var(--sn-bg-hover);
+}
+.sentinel.sn-shell .skel-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sn-ink) 8%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.5s linear infinite;
+}
+.sentinel.sn-shell .skel-line.w1 { width: 48%; }
+.sentinel.sn-shell .skel-line.w2 { width: 62%; }
+.sentinel.sn-shell .skel-line.w3 { width: 36%; }
 
 /* Inputs */
 .sentinel.sn-shell :is(.editorial-input, .search-box input, .st-input, .st-textarea, .st-select, .ac-qcap input, .pa-search, .pa-command-form) {
@@ -817,6 +842,34 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
   .sentinel.sn-shell .layout {
     gap: 18px;
   }
+
+  /* V9 移动触控目标：覆盖本文件基础 34px 按钮规则，关键控件统一 ≥40px。 */
+  .sentinel.sn-shell :is(.sn-primary-btn, .sn-ghostbtn, .btn-primary, .btn-ghost, .btn-secondary, .st-btn, .ed-btn, .pa-button, .sn-filter-toggle, .dr-link) {
+    min-height: 40px;
+  }
+
+  .sentinel.sn-shell .sn-toolbar :is(.chip, .btn-ghost, .btn-primary, .sn-filter-toggle) {
+    min-height: 40px;
+  }
+
+  .sentinel.sn-shell .sn-toolbar .search-box,
+  .sentinel.sn-shell .sn-toolbar .search-box input {
+    height: 40px;
+  }
+
+  .sentinel.sn-shell .sn-reactions .agihunt-card-star,
+  .sentinel.sn-shell .flash-card-top .agihunt-card-star {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .sentinel.sn-shell .flash-body > a,
+  .sentinel.sn-shell .sub-item > a,
+  .sentinel.sn-shell .sn-reg-card strong a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+  }
 }
 
 @media (max-width: 850px) {
@@ -914,7 +967,16 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
   .sentinel.sn-shell *::before,
   .sentinel.sn-shell *::after {
     animation-duration: .01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
+  }
+  .sentinel.sn-shell .skel-line::after,
+  .sentinel.sn-shell .animate-shimmer::after,
+  .sentinel.sn-shell .skeleton-block::after {
+    animation: none !important;
+    opacity: 0;
   }
 }

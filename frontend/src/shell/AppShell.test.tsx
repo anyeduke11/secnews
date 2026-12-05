@@ -10,7 +10,7 @@
 // V9-B2 (2026-12-02, DEV-0470): 壳形态改 V9 侧栏; 「版面条 bandnav」→「二级导航 sn-subtabs」,
 // 折叠偏好 (bandnav-collapsed) 随功能删除; 知识库回归一级菜单 (chips 清单按层 3/3/5/2)。
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { SentinelShell } from './AppShell';
 import { usePipeReloadOnSse } from './pipe';
@@ -66,10 +66,11 @@ describe('SentinelShell', () => {
       </MemoryRouter>,
     );
     // NAV4: 工具页通过 menuOf(pathname) 自动高亮归属菜单 (V9 侧栏: .navitem.main-nav / 系统项)
-    expect(screen.getByRole('link', { name: /^设置/ }).className).toContain('active');
+    const mainNav = within(screen.getByRole('navigation', { name: '主导航' }));
+    expect(mainNav.getByRole('link', { name: /^设置/ }).className).toContain('active');
     // V9-B2: 知识库回归一级菜单 (侧栏 4 项: 资讯雷达 / 工作台 / 知识库 / 设置), 行动仍不设一级入口
-    expect(screen.getByRole('link', { name: /^知识库/ })).toHaveAttribute('href', '/knowledge');
-    expect(screen.queryByRole('link', { name: /^行动$/ })).toBeNull();
+    expect(mainNav.getByRole('link', { name: /^知识库/ })).toHaveAttribute('href', '/knowledge');
+    expect(mainNav.queryByRole('link', { name: /^行动$/ })).toBeNull();
     // P2: 更多菜单物理删除, 不再存在「更多」按钮
     expect(screen.queryByRole('button', { name: '更多' })).toBeNull();
   });
@@ -80,7 +81,7 @@ describe('SentinelShell', () => {
         <SentinelShell layer="action" ingested={null}><div>x</div></SentinelShell>
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: /^工作台/ }).className).toContain('active');
+    expect(within(screen.getByRole('navigation', { name: '主导航' })).getByRole('link', { name: /^工作台/ }).className).toContain('active');
     // P2: 更多菜单已删除, /action 不再有「更多」按钮
     expect(screen.queryByRole('button', { name: '更多' })).toBeNull();
   });
@@ -136,6 +137,31 @@ describe('SentinelShell 二级导航 sn-subtabs (V9-B2 壳形态, DEV-0470)', ()
     expect(screen.queryByRole('navigation', { name: '二级导航' })).toBeNull();
   });
 
+  it('/work 主页由页内双 tab 承接, 不重复渲染壳层二级导航', () => {
+    render(
+      <MemoryRouter initialEntries={['/work']}>
+        <SentinelShell layer="work" ingested={null}><div>x</div></SentinelShell>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('navigation', { name: '二级导航' })).toBeNull();
+  });
+
+  it('/knowledge 主页由页内四视图 tab 承接, 子路由仍渲染壳层二级导航', () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/knowledge']}>
+        <SentinelShell layer="knowledge" ingested={null}><div>x</div></SentinelShell>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('navigation', { name: '二级导航' })).toBeNull();
+    unmount();
+    render(
+      <MemoryRouter initialEntries={['/knowledge/graph']}>
+        <SentinelShell layer="knowledge" ingested={null}><div>x</div></SentinelShell>
+      </MemoryRouter>,
+    );
+    expect(chips()).toEqual(['知识总览', '图谱', '检索', '标签', '复习']);
+  });
+
   it('工具页 (layer=null + /report): menuOf 自动归属工作台, 报告 chip current', () => {
     render(
       <MemoryRouter initialEntries={['/report']}>
@@ -152,7 +178,7 @@ describe('SentinelShell 二级导航 sn-subtabs (V9-B2 壳形态, DEV-0470)', ()
       return <div data-testid="loc">{loc.pathname}</div>;
     }
     render(
-      <MemoryRouter initialEntries={['/knowledge']}>
+      <MemoryRouter initialEntries={['/knowledge/graph']}>
         <SentinelShell layer="knowledge" ingested={null}><LocProbe /></SentinelShell>
       </MemoryRouter>,
     );
@@ -226,6 +252,24 @@ describe('SentinelShell 二级导航 sn-subtabs (V9-B2 壳形态, DEV-0470)', ()
     expect(window.localStorage.getItem('bandnav-collapsed')).toBeNull();
   });
 
+  it('移动端底部四入口与侧栏同源, 当前菜单高亮且可导航', () => {
+    function LocProbe() {
+      const loc = useLocation();
+      return <div data-testid="loc">{loc.pathname}</div>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/work']}>
+        <SentinelShell layer="work" ingested={null}><LocProbe /></SentinelShell>
+      </MemoryRouter>,
+    );
+    const bottom = screen.getByRole('navigation', { name: '移动端导航' });
+    expect(Array.from(bottom.querySelectorAll('a')).map(a => a.textContent?.trim()))
+      .toEqual(['资讯雷达', '工作台', '知识库', '设置']);
+    expect(bottom.querySelector('.active')).toHaveTextContent('工作台');
+    fireEvent.click(within(bottom).getByText('知识库'));
+    expect(screen.getByTestId('loc')).toHaveTextContent('/knowledge');
+  });
+
   it('窄屏抽屉: 菜单键展开侧栏 (aria-expanded + .open), 点遮罩收起', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -240,6 +284,41 @@ describe('SentinelShell 二级导航 sn-subtabs (V9-B2 壳形态, DEV-0470)', ()
     expect(document.querySelector('.sn-sidebar.open')).toBeTruthy();
     fireEvent.click(document.querySelector('.sn-scrim') as Element);
     expect(screen.getByRole('button', { name: '菜单' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('窄屏抽屉: Esc 关闭并把焦点还给菜单键', async () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <SentinelShell layer="data" ingested={null}><div>x</div></SentinelShell>
+      </MemoryRouter>,
+    );
+    const btn = screen.getByRole('button', { name: '菜单' });
+    fireEvent.click(btn);
+    await waitFor(() => expect(screen.getByRole('link', { name: /SecNews/ })).toHaveFocus());
+    expect(document.querySelector('.sn-main')).toHaveAttribute('inert');
+    expect(document.querySelector('.sn-mobile-bottom')).toHaveAttribute('inert');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('.sn-sidebar.open')).toBeNull();
+    expect(document.querySelector('.sn-main')).not.toHaveAttribute('inert');
+    expect(document.querySelector('.sn-mobile-bottom')).not.toHaveAttribute('inert');
+    expect(btn).toHaveFocus();
+  });
+
+  it('窄屏抽屉: Tab / Shift+Tab 在抽屉内循环', async () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <SentinelShell layer="data" ingested={null}><div>x</div></SentinelShell>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '菜单' }));
+    const first = screen.getByRole('link', { name: /SecNews/ });
+    const last = within(screen.getByRole('navigation', { name: '主导航' })).getByRole('link', { name: /^设置/ });
+    await waitFor(() => expect(first).toHaveFocus());
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(last).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(first).toHaveFocus();
   });
 });
 

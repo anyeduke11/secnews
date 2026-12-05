@@ -7,14 +7,17 @@
  * demo 的 Anki TSV 导出与「6 张卡片」计数无真实导出端点 → 不实现 (登记偏离)。
  */
 import { Icon } from '../../../primitives/Icon';
+import { AsyncState } from '../../../primitives/AsyncState';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { submitReviewGrade } from '../../../api/action';
 import { cardTitle, formatDue, gradeFromKey, type ReviewCardItem } from './homeModel';
 
-export function CardsView({ cards, loading, onGraded }: {
+export function CardsView({ cards, loading, loadError, onRetry, onGraded }: {
   cards: ReviewCardItem[];
   loading: boolean;
+  loadError?: string | null;
+  onRetry?: () => void;
   /** 评分成功后由页面刷新队列与统计 (本视图不自行重建数据) */
   onGraded: () => void;
 }) {
@@ -74,7 +77,8 @@ export function CardsView({ cards, loading, onGraded }: {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (loading) return <p className="sn-kb-empty">正在加载到期卡片…</p>;
+  if (loading) return <AsyncState status="loading" skeletonRows={3} />;
+  if (loadError) return <AsyncState status="error" errorMessage={loadError} onRetry={onRetry} />;
   if (cards.length === 0) {
     return (
       <div className="sn-kb-empty-block">

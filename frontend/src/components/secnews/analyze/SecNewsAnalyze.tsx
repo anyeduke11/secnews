@@ -6,6 +6,7 @@
  * dsh 双轨段已随 2026-11-21 A5 裁决 (dsh 退役) 移除, 生成走 ai_hub (pi 主力)。
  */
 import { Icon } from '../../../primitives/Icon';
+import { SecNewsHeader } from '../layout/SecNewsHeader';
 import { useState } from 'react';
 import { ApiError } from '../../../lib/api';
 import {
@@ -72,11 +73,13 @@ export function SecNewsAnalyze() {
 
   return (
     <div className="space-y-3 max-w-[var(--read-w)]">
+      <SecNewsHeader title="安全研判" />
       {/* URL 导入 */}
       <section className="p-3 rounded-[var(--radius-sm)]" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}>
         <h3 className="text-xs font-mono font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>URL 导入</h3>
         <div className="flex items-center gap-2">
           <input
+            aria-label="URL"
             value={url}
             onChange={e => setUrl(e.target.value)}
             placeholder="https://..."
@@ -84,15 +87,15 @@ export function SecNewsAnalyze() {
             style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
           />
           <button onClick={handleImport} disabled={importing || !url.trim()}
-            className="btn-secondary text-[10px] px-3 py-1">
+            className="btn-secondary text-meta px-3 py-1">
             {importing ? '导入中...' : '导入'}
           </button>
         </div>
         {importError && (
-          <p className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-error)' }}>{importError}</p>
+          <p className="mt-2 text-meta font-mono" style={{ color: 'var(--color-error)' }}>{importError}</p>
         )}
         {importResult && (
-          <p className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-success)' }}>
+          <p className="mt-2 text-meta font-mono" style={{ color: 'var(--color-success)' }}>
             <Icon name="check-circle" size={12} /> {importResult.id} · {importResult.title}
           </p>
         )}
@@ -104,6 +107,7 @@ export function SecNewsAnalyze() {
           深度研判 (LLM · ai_hub)
         </h3>
         <textarea
+          aria-label="待研判文本"
           value={analyzeInput}
           onChange={e => setAnalyzeInput(e.target.value)}
           placeholder="粘贴待研判的文本..."
@@ -112,13 +116,13 @@ export function SecNewsAnalyze() {
           style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
         />
         <button onClick={handleAnalyze} disabled={analyzing || !analyzeInput.trim()}
-          className="btn-secondary text-[10px] px-3 py-1 mt-2">
+          className="btn-secondary text-meta px-3 py-1 mt-2">
           {analyzing ? '研判中...' : '开始研判'}
         </button>
 
         {(evalError || evalResult) && (
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div className="p-2 rounded text-[10px] font-mono"
+            <div className="p-2 rounded text-meta font-mono"
               style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)' }}>
               <div style={{ color: 'var(--text-muted)' }}>LLM evaluate</div>
               {evalError && <div className="mt-1" style={{ color: 'var(--color-error)' }}>{evalError}</div>}

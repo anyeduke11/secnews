@@ -170,7 +170,7 @@ export function KnowledgeActionBar({ buttons = KNOWLEDGE_ACTION_BUTTONS, compact
     >
       <div className="flex items-center gap-2 mb-2">
         <span
-          className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+          className="text-meta font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
           style={{
             color: 'var(--text-muted)',
             backgroundColor: 'var(--bg-hover)',
@@ -179,7 +179,7 @@ export function KnowledgeActionBar({ buttons = KNOWLEDGE_ACTION_BUTTONS, compact
         >
           c4 · hotspot 独立方案
         </span>
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           知识·执行按钮组（与 dsh-SecNews P3 并列竞争）
         </span>
       </div>

@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "file": "components/HealthDashboard.tsx",
+      "line": 13,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "非核心二级数据；失败不阻塞主流程，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/ItemDetailDialog.tsx",
+      "line": 36,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "非核心二级数据；失败不阻塞主流程，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/KnowledgeFilters.tsx",
+      "line": 35,
+      "pattern": ".catch(() => setTopics([])",
+      "owner": "frontend-maintainers",
+      "reason": "非核心二级数据；失败不阻塞主流程，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/SoulViewer.tsx",
+      "line": 12,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "非核心二级数据；失败不阻塞主流程，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/knowledge/KnowledgeLibraryPage.tsx",
+      "line": 89,
+      "pattern": ".catch(() => { if (alive) setTopics([]); }",
+      "owner": "frontend-maintainers",
+      "reason": "知识页二级筛选/推荐数据；主内容保持可用，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/knowledge/ReviewMode.tsx",
+      "line": 76,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "知识页二级筛选/推荐数据；主内容保持可用，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/knowledge/home/KnowledgeHomePage.tsx",
+      "line": 90,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "知识页二级筛选/推荐数据；主内容保持可用，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/knowledge/home/KnowledgeHomePage.tsx",
+      "line": 98,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "知识页二级筛选/推荐数据；主内容保持可用，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/reader/DeepReaderPage.tsx",
+      "line": 75,
+      "pattern": ".catch(() => { setAnnRows([]); }",
+      "owner": "frontend-maintainers",
+      "reason": "批注侧栏二级数据；正文阅读主流程不受影响，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/report/MonthlyReport.tsx",
+      "line": 39,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "报告周期选择器二级数据；失败保留当前报告，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/report/WeeklyReport.tsx",
+      "line": 46,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "报告周期选择器二级数据；失败保留当前报告，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/secnews/observability/ThresholdEditor.tsx",
+      "line": 47,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "非核心二级数据；失败不阻塞主流程，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/SentinelGraphPage.tsx",
+      "line": 86,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/WorkbenchPage.tsx",
+      "line": 70,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/WorkbenchPage.tsx",
+      "line": 99,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/action/ActionConsoleView.tsx",
+      "line": 39,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/action/ActionConsoleView.tsx",
+      "line": 40,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/advice/AdviceQueuePanel.tsx",
+      "line": 92,
+      "pattern": ".catch(() => { if (!cancelled) setProfiles([]); }",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/ai-push/AiPulseCard.tsx",
+      "line": 27,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/ai-push/AiPulseCard.tsx",
+      "line": 28,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/review/ReviewDataView.tsx",
+      "line": 20,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/review/ReviewDataView.tsx",
+      "line": 21,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/review/ReviewDataView.tsx",
+      "line": 22,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/review/ReviewManageView.tsx",
+      "line": 40,
+      "pattern": ".catch(() => { if (!dead) setCards([]); }",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/review/ReviewManageView.tsx",
+      "line": 53,
+      "pattern": ".catch(() => { if (alive.current) setHits([]); }",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/sentinel/review/ReviewSessionView.tsx",
+      "line": 34,
+      "pattern": ".catch(() => { if (!dead) setRows([]); }",
+      "owner": "frontend-maintainers",
+      "reason": "工作台/行动域二级数据；失败不冒空，保留主路径与既有重试入口，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/CollectionScheduleInfo.tsx",
+      "line": 15,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/ContentPreferencesCard.tsx",
+      "line": 48,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/FeatureGatesCard.tsx",
+      "line": 46,
+      "pattern": ".catch(() => { if (!dead) setGates([]); }",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/MCPSettingsCard.tsx",
+      "line": 83,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/MCPSettingsCard.tsx",
+      "line": 84,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/MCPSettingsCard.tsx",
+      "line": 85,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/ModeSwitcher.tsx",
+      "line": 34,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/PracticeDomainsCard.tsx",
+      "line": 47,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/PracticeDomainsCard.tsx",
+      "line": 71,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/SettingsDashboard.tsx",
+      "line": 36,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/SettingsDashboard.tsx",
+      "line": 37,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/SettingsDashboard.tsx",
+      "line": 38,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/SourceSettings.tsx",
+      "line": 94,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/settings/SourceSettings.tsx",
+      "line": 100,
+      "pattern": ".catch(() => {}",
+      "owner": "frontend-maintainers",
+      "reason": "设置页二级数据；失败保持主壳与显式保存错误可见，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "shell/pipe.tsx",
+      "line": 49,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "壳层心跳兜底；失败显示未知值而非假空，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "file": "shell/pipe.tsx",
+      "line": 58,
+      "pattern": ".catch(() => null",
+      "owner": "frontend-maintainers",
+      "reason": "壳层心跳兜底；失败显示未知值而非假空，排期迁移到 AsyncState。",
+      "expires_at": "2027-03-31"
+    }
+  ]
+}

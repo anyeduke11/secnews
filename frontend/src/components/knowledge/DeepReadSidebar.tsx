@@ -29,7 +29,7 @@ export function DeepReadSidebar({
         style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
       >
         <h3
-          className="text-[10px] font-bold uppercase tracking-wide mb-2"
+          className="text-meta font-bold uppercase tracking-wide mb-2"
           style={{ color: 'var(--text-muted)' }}
         >
           学习进度
@@ -43,7 +43,7 @@ export function DeepReadSidebar({
         style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
       >
         <h3
-          className="text-[10px] font-bold uppercase tracking-wide mb-2"
+          className="text-meta font-bold uppercase tracking-wide mb-2"
           style={{ color: 'var(--text-muted)' }}
         >
           相关概念
@@ -53,7 +53,7 @@ export function DeepReadSidebar({
             {item.concepts.map(c => (
               <span
                 key={c}
-                className="px-2 py-0.5 rounded text-[10px]"
+                className="px-2 py-0.5 rounded text-meta"
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--color-startup) 12%, transparent)',
                   color: 'var(--color-startup)',
@@ -76,7 +76,7 @@ export function DeepReadSidebar({
         style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
       >
         <h3
-          className="text-[10px] font-bold uppercase tracking-wide mb-2"
+          className="text-meta font-bold uppercase tracking-wide mb-2"
           style={{ color: 'var(--text-muted)' }}
         >
           推荐阅读
@@ -105,7 +105,7 @@ export function DeepReadSidebar({
                   <span className="block truncate" title={rec.item.title}>
                     {rec.item.title}
                   </span>
-                  <span className="block text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  <span className="block text-meta mt-0.5" style={{ color: 'var(--text-muted)' }}>
                     共享标签: {rec.shared_tags.join(', ')}
                   </span>
                 </button>

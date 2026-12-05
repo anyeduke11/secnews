@@ -24,7 +24,7 @@ from typing import Any
 
 from backend.logging_config import logger
 from backend.repository.db import get_connection
-from backend.repository.knowledge_repo import knowledge_repo
+from backend.services.metric_service import metric_value
 
 
 def _wiki_chunks_count() -> int:
@@ -63,7 +63,7 @@ def _safe(label: str, fn: Any) -> Any:
 def hub_stats() -> dict[str, Any]:
     """聚合七源统计 (同步函数, 路由层经 to_thread 调用)。"""
     # 1) 编目条目
-    wiki_items = _safe("wiki_items", lambda: knowledge_repo.count_items())
+    wiki_items = _safe("wiki_items", lambda: metric_value("knowledge_items"))
 
     # 2) chunk 总量
     wiki_chunks = _safe("wiki_chunks", _wiki_chunks_count)
@@ -73,7 +73,7 @@ def hub_stats() -> dict[str, Any]:
         from backend.services.review_service import stats as review_stats
 
         s = review_stats()
-        return int(s.get("total", 0)), int(s.get("due", 0))
+        return int(s.get("total", 0)), metric_value("reviews_due")
 
     reviews = _safe("reviews", _reviews)
     review_total, review_due = reviews if reviews else (None, None)

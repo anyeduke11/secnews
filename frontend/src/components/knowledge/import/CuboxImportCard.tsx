@@ -24,7 +24,7 @@ export function CuboxImportCard({ syncing, cliBusy, dirBusy, dirPath, fileRef, o
     >
       <div className="flex items-center gap-2 mb-2">
         <span
-          className="w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold"
+          className="w-6 h-6 rounded-md flex items-center justify-center text-meta font-bold"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--area-accent) 12%, transparent)',
             color: 'var(--area-accent)',
@@ -35,7 +35,7 @@ export function CuboxImportCard({ syncing, cliBusy, dirBusy, dirPath, fileRef, o
         <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
           Cubox 同步
         </h4>
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           收藏夹全文 + 标注
         </span>
       </div>
@@ -64,7 +64,7 @@ export function CuboxImportCard({ syncing, cliBusy, dirBusy, dirPath, fileRef, o
 
       {/* C2 (DEV-0195): 同步异常的人工兜底 — CLI 导出导入 + 本地目录导入 */}
       <div className="mt-3 pt-3 border-t" style={{ borderColor: 'var(--border-color)' }}>
-        <p className="text-[10px] mb-2" style={{ color: 'var(--text-muted)' }}>
+        <p className="text-meta mb-2" style={{ color: 'var(--text-muted)' }}>
           同步异常时的人工兜底：上传 cubox-cli 导出的 JSON，或导入本地 Cubox 知识库目录（.json / .md）。
         </p>
         <div className="flex flex-col gap-2">

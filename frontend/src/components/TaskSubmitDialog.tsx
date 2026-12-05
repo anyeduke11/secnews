@@ -168,7 +168,7 @@ export function TaskSubmitDialog({ open, onClose, onSubmitted }: TaskSubmitDialo
         )}
 
         {taskType === 'soul' && (
-          <p className="text-[10px] mb-3" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-meta mb-3" style={{ color: 'var(--text-muted)' }}>
             soul 任务无参数
           </p>
         )}
@@ -228,7 +228,7 @@ export function TaskSubmitDialog({ open, onClose, onSubmitted }: TaskSubmitDialo
           </button>
           {toast && (
             <span
-              className="text-[10px] ml-auto"
+              className="text-meta ml-auto"
               style={{ color: toast.startsWith('✓') ? 'var(--color-ai)' : 'var(--color-error)' }}
             >
               {toast}

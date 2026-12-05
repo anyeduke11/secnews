@@ -129,6 +129,7 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
       {/* 搜索框 + 来源过滤 */}
       <div className="flex items-center gap-2">
         <input
+          aria-label="搜索热点与知识库"
           value={q}
           onChange={e => setQ(e.target.value)}
           placeholder="搜索热点与知识库... (回车执行)"
@@ -137,7 +138,7 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
           style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
         />
         <button onClick={() => doSearch(q, sources)} disabled={loading || !q.trim()}
-          className="btn-secondary text-[10px] px-3 py-1.5">
+          className="btn-secondary text-meta px-3 py-1.5">
           {loading ? '搜索中...' : '搜索'}
         </button>
       </div>
@@ -146,7 +147,7 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
           const active = sources.includes(s);
           return (
             <button key={s} onClick={() => toggleSource(s)}
-              className="text-[10px] font-mono px-2 py-0.5 rounded transition-colors"
+              className="text-meta font-mono px-2 py-0.5 rounded transition-colors"
               style={{
                 color: active ? 'var(--accent)' : 'var(--text-secondary)',
                 backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-hover)',
@@ -157,7 +158,7 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
           );
         })}
         {sources.length > 0 && (
-          <button onClick={() => setSources([])} className="text-[10px] font-mono px-1.5 py-0.5"
+          <button onClick={() => setSources([])} className="text-meta font-mono px-1.5 py-0.5"
             style={{ color: 'var(--text-muted)' }}>
             清除
           </button>
@@ -198,19 +199,19 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
                         : <a href={href} className="flex-1 min-w-0 truncate hover:underline" title="打开深度阅读">{titleEl}</a>
                     ) : titleEl}
                     {item.category && (
-                      <span className="text-[10px] font-mono px-1 rounded shrink-0"
+                      <span className="text-meta font-mono px-1 rounded shrink-0"
                         style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-secondary)' }}>
                         {item.category}
                       </span>
                     )}
                     {item.ingested_at && (
-                      <span className="text-[10px] font-mono shrink-0" style={{ color: 'var(--text-muted)' }}>
+                      <span className="text-meta font-mono shrink-0" style={{ color: 'var(--text-muted)' }}>
                         {String(item.ingested_at).slice(0, 10)}
                       </span>
                     )}
                   </div>
                   {(plainSummary(item.summary) || item.fts_snippet) && (
-                    <p className="text-[10px] line-clamp-2 mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    <p className="text-meta line-clamp-2 mt-0.5" style={{ color: 'var(--text-muted)' }}>
                       {plainSummary(item.summary) || item.fts_snippet}
                     </p>
                   )}

@@ -11,6 +11,7 @@ import { ApiError } from '../../lib/api';
 import { getDailyOverview } from '../../api/report';
 import { catColors, renderFormatted } from './utils';
 import { HighlightArticleCard } from './shared';
+import { ReportSampleNotice } from './sharedBlocks';
 import type { DailyOverview } from './types';
 
 export function DailyReport() {
@@ -53,7 +54,7 @@ export function DailyReport() {
     );
   }
 
-  const { date, total, main_theme, hot_analysis, highlights, other_news, stats } = overview;
+  const { date, total, sample_size, truncated, main_theme, hot_analysis, highlights, other_news, stats } = overview;
 
   return (
     <div className="space-y-6">
@@ -61,7 +62,7 @@ export function DailyReport() {
       {/* ── Header (AIHot style) ── */}
       <div className="flex items-baseline justify-between flex-wrap gap-2">
         <div>
-          <div className="text-[10px] font-mono tracking-widest" style={{ color: 'var(--text-muted)' }}>
+          <div className="text-meta font-mono tracking-widest" style={{ color: 'var(--text-muted)' }}>
             HOTSPOT DAILY · {total} STORIES · 每日八时
           </div>
           <h3 className="text-lg font-bold tracking-tight mt-1" style={{ color: 'var(--text-primary)' }}>
@@ -72,6 +73,8 @@ export function DailyReport() {
           </p>
         </div>
       </div>
+
+      <ReportSampleNotice total={total} sampleSize={sample_size} truncated={truncated} />
 
       {/* ── 本期主线 (500字, 含加粗标记) ── */}
       <div
@@ -114,25 +117,25 @@ export function DailyReport() {
             <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: 'var(--accent)' }}>
               #{stats.events ?? total}
             </div>
-            <div className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>今日事件</div>
+            <div className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>今日事件</div>
           </div>
           <div className="text-center p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-hover)' }}>
             <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: 'var(--accent)' }}>
               #{stats.selected ?? total}
             </div>
-            <div className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>一手报道</div>
+            <div className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>一手报道</div>
           </div>
           <div className="text-center p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-hover)' }}>
             <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: 'var(--accent)' }}>
               #{stats.sources ?? 0}
             </div>
-            <div className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>信源</div>
+            <div className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>信源</div>
           </div>
           <div className="text-center p-4 rounded-lg" style={{ backgroundColor: 'var(--bg-hover)' }}>
             <div className="text-2xl font-bold font-mono tabular-nums" style={{ color: 'var(--accent)' }}>
               ≈{stats.reading_time ?? 1} min
             </div>
-            <div className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>读完本页</div>
+            <div className="text-meta mt-1" style={{ color: 'var(--text-muted)' }}>读完本页</div>
           </div>
         </div>
       )}
@@ -190,13 +193,13 @@ export function DailyReport() {
                     <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
                       {h.title}
                     </span>
-                    <span className="text-[10px] ml-2 font-mono" style={{ color: 'var(--text-muted)' }}>
+                    <span className="text-meta ml-2 font-mono" style={{ color: 'var(--text-muted)' }}>
                       {h.count} 篇
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
                     {expandedHighlight === h.id ? '收起' : '展开'}
                   </span>
                   <Icon name="chevron-down" size={12} style={{
@@ -239,7 +242,7 @@ export function DailyReport() {
         >
           <h4 className="text-xs font-semibold mb-3 flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
             其他关键资讯
-            <span className="text-[10px] font-normal font-mono" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-meta font-normal font-mono" style={{ color: 'var(--text-muted)' }}>
               {other_news.length} 条
             </span>
           </h4>
@@ -250,7 +253,7 @@ export function DailyReport() {
                 className="flex items-center gap-2 py-2 px-2 -mx-2 rounded transition-colors hover:bg-[var(--bg-secondary)]"
                 style={{ borderBottom: i < other_news.length - 1 ? '1px solid var(--border-light)' : 'none' }}
               >
-                <span className="text-[10px] font-mono shrink-0" style={{ color: 'var(--text-muted)', width: 20 }}>{i + 1}.</span>
+                <span className="text-meta font-mono shrink-0" style={{ color: 'var(--text-muted)', width: 20 }}>{i + 1}.</span>
                 <a
                   href={item.url}
                   target="_blank"
@@ -261,7 +264,7 @@ export function DailyReport() {
                 >
                   {item.title}
                 </a>
-                <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded" style={{
+                <span className="shrink-0 text-meta px-1.5 py-0.5 rounded" style={{
                   backgroundColor: `color-mix(in srgb, ${catColors[Math.abs(item.category.charCodeAt(0) || 0) % catColors.length]} 10%, transparent)`,
                   color: catColors[Math.abs(item.category.charCodeAt(0) || 0) % catColors.length],
                 }}>

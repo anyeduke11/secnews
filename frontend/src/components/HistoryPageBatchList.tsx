@@ -73,15 +73,15 @@ export function HistoryPageBatchList({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold">第 {b.batch_no} 批</span>
-                    <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                    <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
                       {b.item_count} 条
                     </span>
                   </div>
-                  <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  <div className="text-meta mt-0.5" style={{ color: 'var(--text-muted)' }}>
                     {formatBatchRange(b.start, b.end)}
                   </div>
                   {b.favorite_count > 0 && (
-                    <div className="text-[10px] mt-0.5" style={{ color: 'var(--color-finance)' }}>
+                    <div className="text-meta mt-0.5" style={{ color: 'var(--color-finance)' }}>
                       ⭐ {b.favorite_count} 收藏
                     </div>
                   )}

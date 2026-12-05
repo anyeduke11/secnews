@@ -83,7 +83,7 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
           <Icon name="chevron-down" size={14} style={{ transform: collapsed ? 'rotate(-90deg)' : 'rotate(0)', transition: 'transform 0.15s' }} />
           <Icon name="clipboard-check" size={14} />
           <span className="font-semibold">任务监控</span>
-          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
             ({tasks.length})
           </span>
         </button>
@@ -91,7 +91,7 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
           <button
             type="button"
             onClick={() => setAutoRefresh(a => !a)}
-            className="btn-ghost inline-flex items-center gap-1 px-2 py-0.5 text-[10px]"
+            className="btn-ghost inline-flex items-center gap-1 px-2 py-0.5 text-meta"
             style={{ color: autoRefresh ? 'var(--color-ai)' : 'var(--text-muted)' }}
             title={autoRefresh ? '暂停自动刷新' : '恢复自动刷新'}
           >
@@ -102,7 +102,7 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
             type="button"
             onClick={loadTasks}
             disabled={loading}
-            className="btn-ghost inline-flex items-center gap-1 px-2 py-0.5 text-[10px]"
+            className="btn-ghost inline-flex items-center gap-1 px-2 py-0.5 text-meta"
             style={{ color: 'var(--text-muted)', opacity: loading ? 0.6 : 1 }}
             title="手动刷新"
           >
@@ -136,7 +136,7 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
                   style={{ backgroundColor: 'var(--bg-hover)' }}
                 >
                   <span
-                    className="shrink-0 px-1.5 py-0.5 rounded-[var(--radius-sm)] text-[10px] font-medium"
+                    className="shrink-0 px-1.5 py-0.5 rounded-[var(--radius-sm)] text-meta font-medium"
                     style={{
                       backgroundColor: STATUS_COLORS[t.status] || 'var(--text-muted)',
                       color: 'var(--text-on-light)',
@@ -148,14 +148,14 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
                   <span className="shrink-0" style={{ color: 'var(--text-primary)' }} title={t.task_type}>
                     {t.task_type}
                   </span>
-                  <span className="flex-1 truncate text-[10px]" style={{ color: 'var(--text-muted)' }} title={`#${t.id}`}>
+                  <span className="flex-1 truncate text-meta" style={{ color: 'var(--text-muted)' }} title={`#${t.id}`}>
                     #{t.id}
                   </span>
-                  <span className="shrink-0 text-[10px]" style={{ color: 'var(--text-muted)' }} title={`创建: ${t.created_at}\n更新: ${t.updated_at}`}>
+                  <span className="shrink-0 text-meta" style={{ color: 'var(--text-muted)' }} title={`创建: ${t.created_at}\n更新: ${t.updated_at}`}>
                     {t.updated_at}
                   </span>
                   {t.error_message && (
-                    <span className="shrink-0 text-[10px]" style={{ color: 'var(--color-error)' }} title={t.error_message}>
+                    <span className="shrink-0 text-meta" style={{ color: 'var(--color-error)' }} title={t.error_message}>
                       <Icon name="alert-triangle" size={12} />
                     </span>
                   )}

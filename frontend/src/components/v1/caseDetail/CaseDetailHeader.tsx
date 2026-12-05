@@ -24,7 +24,7 @@ export function CaseDetailHeader({ display, loading, error, pendingMutation, onB
       <div className="flex items-start justify-between">
         <div>
           <button onClick={onBack} className="text-sm inline-flex items-center gap-1.5 mb-2" style={{ color: 'var(--text-muted)' }}><Icon name="arrow-left" size={14} />返回事项列表</button>
-          <h2 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>{display.title}</h2>
+          <h1 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>{display.title}</h1>
           <div className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>{display.question}</div>
           <div className="text-xs font-mono mt-1" style={{ color: 'var(--text-muted)' }}>
             {display.id} · rev {display.revision}
@@ -40,7 +40,7 @@ export function CaseDetailHeader({ display, loading, error, pendingMutation, onB
               onClick={onCloseCase}
               disabled={pendingMutation === `close:${display.id}`}
               className="text-xs px-3 py-1.5 rounded font-medium focus-ring disabled:opacity-50"
-              style={{ background: 'var(--color-warning)', color: 'var(--text-on-warning, #fff)' }}
+              style={{ background: 'var(--color-warning)', color: 'var(--text-on-warning)' }}
               data-testid="close-case-btn"
             >
               {pendingMutation === `close:${display.id}` ? '关闭中…' : '关闭事项'}

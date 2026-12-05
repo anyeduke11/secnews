@@ -173,7 +173,7 @@ export function SignalPanel() {
                   onClick={() => openCase(s)}
                   disabled={creatingFor === s.id}
                   className="text-xs px-2.5 py-1 rounded font-medium focus-ring disabled:opacity-50"
-                  style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--text-on-success, #fff)' }}
+                  style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--text-on-success)' }}
                   data-testid="signal-open-case-btn"
                 >
                   {creatingFor === s.id ? '立项中…' : '立项'}

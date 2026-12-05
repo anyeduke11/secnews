@@ -55,11 +55,11 @@ export function ReportPage({ onBack }: ReportPageProps) {
           <Icon name="chevron-left" />
         </button>
         <div>
-          <h2 className="text-base font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+          <h1 className="text-base font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
             <Icon name="file-text" size={16} />
             报告
-          </h2>
-          <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>本系统资讯与标讯 · 自动聚合报告</p>
+          </h1>
+          <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>本系统安全资讯 · 自动聚合报告</p>
         </div>
       </div>
 

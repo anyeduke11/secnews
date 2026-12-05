@@ -64,7 +64,7 @@ export const btnGhostStyle: CSSProperties = {
   cursor: 'pointer',
   color: 'var(--sn-ink-2)',
   background: 'transparent',
-  border: '1px solid var(--border-color, rgba(128,128,128,.4))',
+  border: '1px solid var(--border-color)',
   borderRadius: 'var(--radius-sm, 6px)',
   padding: '3px 10px',
 };

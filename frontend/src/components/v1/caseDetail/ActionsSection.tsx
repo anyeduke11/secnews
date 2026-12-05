@@ -44,7 +44,7 @@ export function ActionsSection({
           disabled={generating !== null || !judgments.some(j => j.status === 'published')}
           title={judgments.some(j => j.status === 'published') ? 'SK-03 inspection-materials' : '需先生成并发布判断 (§10.1)'}
           className="text-xs px-3 py-1.5 rounded font-medium focus-ring disabled:opacity-50"
-          style={{ background: 'var(--color-info)', color: 'var(--text-on-info, #fff)' }}
+          style={{ background: 'var(--color-info)', color: 'var(--text-on-info)' }}
           data-testid="generate-action-btn"
         >
           {generating === 'action' ? '生成中…' : '生成行动 (SK-03)'}
@@ -79,7 +79,7 @@ export function ActionsSection({
                         onClick={() => onApprove(a)}
                         disabled={pendingMutation === `approve:${a.id}`}
                         className="text-xs px-3 py-1 rounded font-medium focus-ring disabled:opacity-50"
-                        style={{ background: 'var(--color-info)', color: 'var(--text-on-info, #fff)' }}
+                        style={{ background: 'var(--color-info)', color: 'var(--text-on-info)' }}
                         data-testid="approve-action-btn"
                       >
                         {pendingMutation === `approve:${a.id}` ? '批准中…' : '批准'}
@@ -90,7 +90,7 @@ export function ActionsSection({
                         onClick={() => onStart(a)}
                         disabled={pendingMutation === `start:${a.id}`}
                         className="text-xs px-3 py-1 rounded font-medium focus-ring disabled:opacity-50"
-                        style={{ background: 'var(--color-success)', color: 'var(--text-on-success, #fff)' }}
+                        style={{ background: 'var(--color-success)', color: 'var(--text-on-success)' }}
                         data-testid="start-action-btn"
                       >
                         {pendingMutation === `start:${a.id}` ? '启动中…' : '启动'}
@@ -157,7 +157,7 @@ export function ActionsSection({
                                   onClick={() => onVerify(art)}
                                   disabled={pendingMutation === `verify:${art.id}`}
                                   className="text-xs px-2 py-0.5 rounded font-medium focus-ring disabled:opacity-50"
-                                  style={{ background: 'var(--color-info)', color: 'var(--text-on-info, #fff)' }}
+                                  style={{ background: 'var(--color-info)', color: 'var(--text-on-info)' }}
                                   data-testid="verify-artifact-btn"
                                 >
                                   {pendingMutation === `verify:${art.id}` ? '验证中…' : '验证'}
@@ -168,7 +168,7 @@ export function ActionsSection({
                                   onClick={() => onAccept(art)}
                                   disabled={pendingMutation === `accept:${art.id}`}
                                   className="text-xs px-2 py-0.5 rounded font-medium focus-ring disabled:opacity-50"
-                                  style={{ background: 'var(--color-success)', color: 'var(--text-on-success, #fff)' }}
+                                  style={{ background: 'var(--color-success)', color: 'var(--text-on-success)' }}
                                   data-testid="accept-artifact-btn"
                                 >
                                   {pendingMutation === `accept:${art.id}` ? '验收中…' : '业务验收'}

@@ -9,7 +9,8 @@ import { Icon } from '../../primitives/Icon';
 
 export function CompoundingSkeleton() {
   return (
-    <div className="space-y-3" data-compounding-dashboard="loading">
+    <div className="space-y-3" data-compounding-dashboard="loading" role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">正在加载复利数据</span>
       {[1, 2, 3, 4].map(i => (
         <div
           key={i}

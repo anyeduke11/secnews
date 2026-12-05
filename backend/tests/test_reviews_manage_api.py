@@ -95,7 +95,7 @@ class TestEnrich:
     def test_enrich_miss_falls_back_to_raw_id(self, client):
         """未注册类型/源行已删除 → 四键置 None, 前端如实渲染裸 id。"""
         client.post("/api/reviews/concept/ghost-1", params={"interval_days": 0})
-        r = client.get("/api/reviews/due", params={"enrich": 1})
+        r = client.get("/api/reviews/due", params={"enrich": 1, "include_orphans": 1})
         item = next(
             i for i in r.json()["items"] if i["entity_id"] == "ghost-1"
         )
@@ -103,6 +103,7 @@ class TestEnrich:
         assert item["url"] is None
         assert item["category"] is None
         assert item["excerpt"] is None
+        assert item["source_found"] is True  # legacy concept 是自包含实体
         # entity 字段保持原样
         assert item["entity_type"] == "concept"
 
@@ -112,6 +113,28 @@ class TestEnrich:
         r = client.get("/api/reviews/due")
         item = r.json()["items"][0]
         assert "title" not in item
+        assert item["source_found"] is True
+
+    def test_registered_missing_source_is_orphan_and_excluded_by_default(self, client):
+        client.post("/api/reviews/hotspot/ghost-hotspot", params={"interval_days": 0})
+
+        default = client.get("/api/reviews/due", params={"enrich": 1, "limit": 200})
+        assert all(i["entity_id"] != "ghost-hotspot" for i in default.json()["items"])
+
+        managed = client.get(
+            "/api/reviews/due", params={"enrich": 1, "include_orphans": 1, "limit": 200}
+        )
+        orphan = next(i for i in managed.json()["items"] if i["entity_id"] == "ghost-hotspot")
+        assert orphan["source_found"] is False
+        assert orphan["title"] is None
+
+        stats = client.get("/api/reviews/stats").json()["stats"]
+        assert stats["orphan_count"] == 1
+        assert stats["due"] == 0
+
+        graded = client.post("/api/reviews/hotspot/ghost-hotspot/grade", json={"grade": 4})
+        assert graded.status_code == 409
+        assert "孤儿" in graded.json()["message"]
 
 
 class TestSubmitGradeWritesLog:

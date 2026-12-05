@@ -12,6 +12,7 @@ import '../sentinel-action.css';
 export function ActionOverviewView() {
   return (
     <section className="ac-scr" aria-label="执行总览：工作流与验收">
+      <h1 className="text-xl font-bold mb-4" style={{ color: 'var(--text-primary)' }}>执行总览</h1>
       {/* v0.8.10 P5 能力区块: 工作流总览 (可折叠: 漏斗/积压/SLA/日报) */}
       <WorkflowOverviewPanel />
 

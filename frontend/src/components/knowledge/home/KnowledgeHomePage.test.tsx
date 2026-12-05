@@ -157,12 +157,13 @@ describe('KnowledgeHomePage — /knowledge 主页 (V9-B5)', () => {
     await waitFor(() => expect(screen.getByText(/今天没有到期卡片/)).toBeInTheDocument());
   });
 
-  it('接口失败 → 页面不崩, pagehead 与 tab 仍在', async () => {
+  it('接口失败 → 图谱显式错误 + 重试, 不伪装空态', async () => {
     vi.stubGlobal('fetch', makeFetch({ fail: () => true }));
     render_();
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('知识库'));
     expect(screen.getByRole('tab', { name: '知识图谱' })).toBeInTheDocument();
-    // 图谱失败降级为空态
-    expect(screen.getByText(/图谱暂无数据/)).toBeInTheDocument();
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
+    expect(screen.queryByText(/图谱暂无数据/)).toBeNull();
   });
 });

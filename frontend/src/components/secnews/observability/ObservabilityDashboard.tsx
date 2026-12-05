@@ -186,7 +186,7 @@ export function ObservabilityDashboard() {
       {error && (
         <div
           className="px-3 py-2 rounded text-xs font-mono"
-          style={{ backgroundColor: 'var(--color-error-soft, rgba(239,68,68,0.1))', color: 'var(--color-error)' }}
+          style={{ backgroundColor: 'var(--red-dim)', color: 'var(--color-error)' }}
           role="alert"
         >
           {error}
@@ -269,7 +269,7 @@ export function ObservabilityDashboard() {
 function Stat({ label, value, color }: { label: string; value: string | number; color?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+      <div className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>
         {label}
       </div>
       <div className="text-lg font-mono" style={{ color: color ?? 'var(--text-primary)' }}>

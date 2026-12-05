@@ -167,10 +167,10 @@ export function HistoryPage({ favoritedIds, onToggleFavorite }: HistoryPageProps
             <Icon name="arrow-left" />
             返回
           </button>
-          <h2 className="text-base font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+          <h1 className="text-base font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
             <Icon name="book-open" size={16} />
             历史资讯
-          </h2>
+          </h1>
           <span className="hidden sm:inline text-xs" style={{ color: 'var(--text-muted)' }}>
             按自然周边界 7 天分批, 永久保留
           </span>

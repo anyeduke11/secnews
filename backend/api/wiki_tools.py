@@ -1,7 +1,4 @@
-"""Wiki MCP tools — v0.5 §18.4: llm-wiki-2.0 消费工具族。
-
-替代传统 RAG retrieve: agent 通过这些端点消费文件系统知识库。
-经 fastapi-mcp 自动暴露为 MCP tool (operation_id 注册见 mcp_config.py)。
+"""Wiki MCP tools — llm-wiki-2.0 消费工具族。
 
 - POST /api/wiki/search    wiki_search  — FTS5 全文搜 items/chunks
 - GET  /api/wiki/read      wiki_read    — 读单个 .md 全文
@@ -11,31 +8,30 @@
 """
 from __future__ import annotations
 
-import json
 import os
 import re
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from backend.logging_config import logger
+from backend.services.wiki_tools_service import (
+    graph_wiki,
+    read_wiki_file,
+    search_wiki,
+    trace_wiki,
+    write_wiki,
+)
+from backend.wiki_fs.paths import wiki_root
 
 router = APIRouter(prefix="/api/wiki", tags=["wiki-tools"])
-
-# knowledge/ 根目录 (与 mcp_agent_tools.CONCEPT_DIR 同源逻辑, 可被测试覆盖)
-KNOWLEDGE_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-    "knowledge",
-)
-
-# 路径白名单校验: 只允许 [子目录/]名称.md, 禁止路径穿越 (P4-9 同款)
-_PATH_RE = re.compile(r"^[a-z0-9][a-z0-9\-_/]*[a-z0-9_]\.md$")
+_PATH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\-_/]*[A-Za-z0-9_]\.md$")
+_ALLOWED_ROOTS = ("items", "concepts", "learning", "content", "summaries")
 
 
-# ---------------------------------------------------------------------------
-# wiki_search — FTS5 全文搜索
-# ---------------------------------------------------------------------------
+def _knowledge_dir() -> str:
+    return str(wiki_root())
+
+
 class WikiSearchInput(BaseModel):
     """wiki_search — 全文搜索 llm-wiki-2.0。"""
 
@@ -45,106 +41,38 @@ class WikiSearchInput(BaseModel):
 
 @router.post("/search")
 def wiki_search(req: WikiSearchInput):
-    """FTS5 全文搜索知识条目 chunks (中文 trigram / ASCII unicode61 / LIKE 回退)。
-
-    SQL 在 chunk_service.wiki_search_chunks (Batch 2 D 下沉);
-    wiki_path 由本层追加 (wiki 命名空间映射)。
-    """
-    from backend.services.chunk_service import wiki_search_chunks
-
-    q = req.q.strip()
-    results = []
-    for d in wiki_search_chunks(q, req.limit):
-        d["wiki_path"] = f"items/{d['item_id']}.md"
-        results.append(d)
-    return {"results": results, "total": len(results)}
+    """FTS5 全文搜索知识条目 chunks (中文 trigram / ASCII unicode61 / LIKE 回退)。"""
+    return search_wiki(req.q.strip(), req.limit)
 
 
-# ---------------------------------------------------------------------------
-# wiki_read — 读单个 .md 全文
-# ---------------------------------------------------------------------------
 @router.get("/read")
-def wiki_read(path: str = Query(..., min_length=1, description="相对 knowledge/ 的路径")):
-    """读取 llm-wiki-2.0 单个 .md 文件全文 (含 frontmatter)。
-
-    路径白名单校验, 只允许 items|concepts|learning|content|summaries 下
-    的 .md 文件, 禁止路径穿越。
-
-    同步 def (P3-1 ASYNC230): 纯阻塞文件 IO 且无 await, FastAPI 自动入线程池,
-    不阻塞事件循环。
-    """
-    normalized = os.path.normpath(path).replace("\\", "/")
-    if not _PATH_RE.fullmatch(normalized):
-        raise HTTPException(status_code=400, detail="path 仅允许 小写字母/数字/-_/.md 组合")
-    allowed_roots = ("items", "concepts", "learning", "content", "summaries")
-    if not normalized.startswith(allowed_roots):
-        raise HTTPException(status_code=400, detail=f"path 必须位于 {allowed_roots} 之下")
-
-    full = os.path.join(KNOWLEDGE_DIR, normalized)
-    # 双保险: resolve 后必须仍在 KNOWLEDGE_DIR 内
-    if not os.path.realpath(full).startswith(os.path.realpath(KNOWLEDGE_DIR)):
+def wiki_read(path: str = Query(..., min_length=1, description="相对 Wiki 根的路径")):
+    """读取 llm-wiki-2.0 单个 .md 文件全文 (含 frontmatter)。"""
+    raw_path = path.replace("\\", "/")
+    if raw_path.startswith("/") or ".." in raw_path.split("/"):
         raise HTTPException(status_code=400, detail="路径穿越被拒绝")
-    if not os.path.isfile(full):
-        raise HTTPException(status_code=404, detail="文件不存在")
+    normalized = os.path.normpath(raw_path)
+    if not _PATH_RE.fullmatch(normalized):
+        raise HTTPException(status_code=400, detail="path 仅允许 字母/数字/-_/.md 组合")
+    if normalized.split("/", 1)[0] not in _ALLOWED_ROOTS:
+        raise HTTPException(status_code=400, detail=f"path 必须位于 {_ALLOWED_ROOTS} 之下")
+    try:
+        return read_wiki_file(_knowledge_dir(), normalized)
+    except PermissionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
-    with open(full, encoding="utf-8") as f:
-        content = f.read()
-    return {"path": normalized, "content": content, "size": len(content)}
 
-
-# ---------------------------------------------------------------------------
-# wiki_graph — 概念邻接
-# ---------------------------------------------------------------------------
 @router.get("/graph")
 def wiki_graph(
     concept: str = Query(..., min_length=1, description="概念名 (小写连字符)"),
     depth: int = Query(1, ge=1, le=2, description="BFS 深度 (1-2)"),
 ):
-    """从 concepts/graph.json 取概念邻接 (BFS k=depth)。
-
-    graph.json 不存在或概念缺失时返回空邻接 (不报错, 方便 agent 探索)。
-    """
-    graph_file = os.path.join(KNOWLEDGE_DIR, "concepts", "graph.json")
-    adjacency: dict[str, list[str]] = {}
-    if os.path.isfile(graph_file):
-        try:
-            with open(graph_file, encoding="utf-8") as f:
-                data = json.load(f)
-            # 兼容两种形态: 直接邻接表 {"concept": [...]} 或 {"edges": [...]}
-            if isinstance(data, dict) and "edges" in data and isinstance(data["edges"], list):
-                for e in data["edges"]:
-                    src, dst = e.get("source"), e.get("target")
-                    if src and dst:
-                        adjacency.setdefault(src, []).append(dst)
-                        adjacency.setdefault(dst, []).append(src)
-            elif isinstance(data, dict):
-                adjacency = {
-                    k: v for k, v in data.items() if isinstance(v, list)
-                }
-        except Exception as exc:
-            logger.warning(f"wiki_graph: failed to load graph.json: {exc}")
-
-    key = concept.strip().lower()
-    seen = {key}
-    frontier = [key] if key in adjacency else []
-    result: dict[str, list[str]] = {}
-    for _ in range(depth):
-        nxt: list[str] = []
-        for node in frontier:
-            neighbors = [n for n in adjacency.get(node, []) if n not in seen]
-            result[node] = adjacency.get(node, [])
-            for n in neighbors:
-                seen.add(n)
-                nxt.append(n)
-        frontier = nxt
-        if not frontier:
-            break
-    return {"concept": key, "found": key in adjacency, "graph": result}
+    """从 Wiki 根 graph.json 取概念邻接 (BFS k=depth)。"""
+    return graph_wiki(_knowledge_dir(), concept, depth)
 
 
-# ---------------------------------------------------------------------------
-# db_trace — 反查事件对应
-# ---------------------------------------------------------------------------
 class DbTraceInput(BaseModel):
     """db_trace — 反查知识条目的事件来源。"""
 
@@ -157,27 +85,15 @@ class DbTraceInput(BaseModel):
 @router.post("/trace")
 async def db_trace(req: DbTraceInput):
     """查 wiki_events 事件对应表 — 一条知识是由哪次采集/哪个 agent 产生的。"""
-    from backend.repository.wiki_event_repo import wiki_event_repo
-
-    if req.wiki_path:
-        events = wiki_event_repo.trace_by_wiki_path(req.wiki_path, req.limit)
-    elif req.db_table and req.db_row_id:
-        events = wiki_event_repo.trace_by_db_ref(req.db_table, req.db_row_id, req.limit)
-    else:
-        raise HTTPException(
-            status_code=400, detail="需要 wiki_path 或 (db_table + db_row_id)"
-        )
-    return {"events": events, "total": len(events)}
+    if not req.wiki_path and not (req.db_table and req.db_row_id):
+        raise HTTPException(status_code=400, detail="需要 wiki_path 或 (db_table + db_row_id)")
+    return trace_wiki(req.wiki_path, req.db_table, req.db_row_id, req.limit)
 
 
-# ---------------------------------------------------------------------------
-# wiki_write — agent 持久产物写回 (v0.5 §18.2 强约束 1: 唯一写路径)
-# ---------------------------------------------------------------------------
 class WikiWriteInput(BaseModel):
     """wiki_write — 新建/更新 knowledge item (md 真源 + SQLite 索引)。"""
 
-    item_id: str = Field(..., min_length=1, max_length=120,
-                         description="条目 ID (即文件名 stem)")
+    item_id: str = Field(..., min_length=1, max_length=120, description="条目 ID (即文件名 stem)")
     title: str = Field(..., min_length=1, description="标题")
     content: str = Field("", description="Markdown 正文 (不含 frontmatter)")
     source: str = Field("mcp", description="来源标识")
@@ -187,46 +103,13 @@ class WikiWriteInput(BaseModel):
 
 @router.post("/write")
 async def wiki_write(req: WikiWriteInput):
-    """agent 持久产物写回 llm-wiki-2.0 — 经 ai_write_back 单一写路径。
-
-    md 是真相源: 写 items/{item_id}.md 成功后同步 SQLite 索引,
-    并在 wiki_events 留 kind=agent_write 痕 (db_trace 可反查)。
-    """
-    from backend.repository.knowledge_repo import knowledge_repo
-    from backend.services import ai_write_back
-
-    # item_id 白名单校验 (同 _PATH_RE 字符集, 防穿越/防非法文件名)
+    """agent 持久产物写回 llm-wiki-2.0 — 经 ai_write_back 单一写路径。"""
     if not re.fullmatch(r"[a-z0-9][a-z0-9\-_]*", req.item_id):
         raise HTTPException(status_code=400, detail="item_id 仅允许 小写字母/数字/-_")
-
-    now = datetime.now(timezone.utc).isoformat()
-    item = {
-        "id": req.item_id,
-        "title": req.title,
-        "source": req.source or "mcp",
-        "source_url": req.source_url,
-        "tags": req.tags,
-        "lifecycle": "kl:raw",
-        "ingested_at": existing.ingested_at if (existing := knowledge_repo.get_item(req.item_id)) is not None else now,
-        "updated_at": now,
-    }
     try:
-        ai_write_back.write_item(item, content=req.content, agent="mcp:wiki_write")
+        return write_wiki(req.item_id, req.title, req.content, req.source, req.source_url, req.tags)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"md 写入失败: {exc}")
 
-    # md 成功后同步 SQLite 索引 (失败不影响真相源, 下次 full_sync 补齐)
-    sync_id = None
-    try:
-        import pathlib
 
-        from backend.services.knowledge_sync import ITEMS_DIR, sync_item_to_db
-        sync_id = sync_item_to_db(pathlib.Path(ITEMS_DIR) / f"{req.item_id}.md")
-    except Exception as exc:
-        logger.warning(f"wiki_write index sync deferred for {req.item_id}: {exc}")
-
-    return {
-        "wiki_path": f"items/{req.item_id}.md",
-        "item_id": req.item_id,
-        "synced": sync_id is not None,
-    }
+__all__ = ["router"]

@@ -57,13 +57,13 @@ export function WikiBrowser() {
           <InboxScanner onScanned={fetchStats} />
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3 rounded-[var(--radius-sm)]" style={{ border: '1px solid var(--border-color)' }}>
-              <div className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>{t('kb.items')}</div>
+              <div className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>{t('kb.items')}</div>
               <div className="text-lg font-mono font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>
                 {stats.items.toLocaleString()}
               </div>
             </div>
             <div className="p-3 rounded-[var(--radius-sm)]" style={{ border: '1px solid var(--border-color)' }}>
-              <div className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>{t('kb.concepts')}</div>
+              <div className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>{t('kb.concepts')}</div>
               <div className="text-lg font-mono font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>
                 {stats.concepts.toLocaleString()}
               </div>
@@ -73,8 +73,8 @@ export function WikiBrowser() {
             <h3 className="text-xs font-mono font-medium mb-2" style={{ color: 'var(--text-primary)' }}>{t('kb.lifecycle_dist')}</h3>
             {Object.entries(stats.stage_distribution ?? {}).map(([stage, count]) => (
               <div key={stage} className="flex items-center justify-between py-0.5">
-                <span className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>{stage}</span>
-                <span className="text-[10px] font-mono tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                <span className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>{stage}</span>
+                <span className="text-meta font-mono tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                   {(count as number).toLocaleString()}
                 </span>
               </div>

@@ -91,12 +91,12 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
           <div className="space-y-3">
             {/* 1. 标题 + slug + domain */}
             <div>
-              <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>概念</p>
+              <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>概念</p>
               <div className="rounded-[var(--radius-sm)] p-2.5" style={{ backgroundColor: 'var(--bg-hover)' }}>
                 <div className="text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
                   {concept.title}
                 </div>
-                <div className="text-[10px] space-y-0.5" style={{ color: 'var(--text-muted)' }}>
+                <div className="text-meta space-y-0.5" style={{ color: 'var(--text-muted)' }}>
                   <div>slug: <code style={{ color: 'var(--color-ai)' }}>{concept.slug}</code></div>
                   <div>domain: {concept.domain || '(未设置)'}</div>
                   <div>updated_at: {concept.updated_at}</div>
@@ -106,7 +106,7 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
 
             {/* 2. 关联条目列表 */}
             <div>
-              <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>
                 关联条目 ({concept.items?.length || 0})
               </p>
               {concept.items && concept.items.length > 0 ? (
@@ -127,7 +127,7 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
                     >
                       <span className="flex-1 truncate" title={it.title}>{it.title}</span>
                       {it.domain && (
-                        <span className="shrink-0 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                        <span className="shrink-0 text-meta" style={{ color: 'var(--text-muted)' }}>
                           {it.domain}
                         </span>
                       )}
@@ -135,14 +135,14 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
                   ))}
                 </div>
               ) : (
-                <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>暂无关联条目</p>
+                <p className="text-meta" style={{ color: 'var(--text-muted)' }}>暂无关联条目</p>
               )}
             </div>
 
             {/* 3. 本地 wiki 关联 */}
             {concept.local_wiki_ref && (
               <div>
-                <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>本地 wiki 关联</p>
+                <p className="text-meta mb-1" style={{ color: 'var(--text-muted)' }}>本地 wiki 关联</p>
                 <div
                   className="rounded-[var(--radius-sm)] p-2.5 text-[11px]"
                   style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}

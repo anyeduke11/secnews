@@ -32,7 +32,7 @@ export function JudgmentsSection({ judgments, loading, generating, evidenceCount
           disabled={generating !== null || evidenceCount === 0}
           title={evidenceCount === 0 ? '需先携带证据材料 (从信号立项)' : 'HEAVY 档生成研判草案, 送行动菜单审批收件箱'}
           className="text-xs px-3 py-1.5 rounded font-medium focus-ring disabled:opacity-50"
-          style={{ background: 'var(--color-info)', color: 'var(--text-on-info, #fff)' }}
+          style={{ background: 'var(--color-info)', color: 'var(--text-on-info)' }}
           data-testid="generate-judgment-btn"
         >
           {generating === 'judgment' ? '起草中…' : 'AI 起草研判'}
@@ -55,7 +55,7 @@ export function JudgmentsSection({ judgments, loading, generating, evidenceCount
                     onClick={() => onPublish(j)}
                     disabled={pendingMutation === `publish:${j.id}`}
                     className="text-xs px-2.5 py-0.5 rounded font-medium focus-ring disabled:opacity-50"
-                    style={{ background: 'var(--color-success)', color: 'var(--text-on-success, #fff)' }}
+                    style={{ background: 'var(--color-success)', color: 'var(--text-on-success)' }}
                     data-testid="publish-judgment-btn"
                   >
                     {pendingMutation === `publish:${j.id}` ? '发布中…' : '发布'}

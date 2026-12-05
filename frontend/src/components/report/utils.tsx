@@ -37,9 +37,8 @@ export function monthStr(offset = 0): string {
   return `${d.getFullYear()}年${d.getMonth() + 1}月`;
 }
 
-/** 看点数字徽标配色 (三个报告模式共用同一组颜色, 与拆分前逐字一致)。
- *  token-exception: 分类序列数据身份色, 刻意三主题恒定 (跨报告可比性优先)。 */
+/** 看点数字徽标配色：报告 DOM 统一消费主题令牌。 */
 export const catColors = [
-  '#4F46E5', '#0EA5E9', '#10B981', '#F59E0B',
-  '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6',
+  'var(--color-ai)', 'var(--color-info)', 'var(--color-success)', 'var(--color-warning)',
+  'var(--color-error)', 'var(--color-startup)', 'var(--color-security)', 'var(--color-tech)',
 ];

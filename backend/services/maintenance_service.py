@@ -99,22 +99,141 @@ def run_vacuum() -> dict:
 # Data cleanup
 # ---------------------------------------------------------------------------
 
+def _quote_ident(name: str) -> str:
+    """Quote a SQLite identifier received from sqlite_master/PRAGMA metadata."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _fts5_tables(conn: sqlite3.Connection, schema: str) -> list[str]:
+    """List real FTS5 virtual tables in one schema."""
+    rows = conn.execute(
+        f"SELECT name FROM {_quote_ident(schema)}.sqlite_master "
+        "WHERE type='table' AND upper(sql) LIKE '%USING FTS5%' ORDER BY name"
+    ).fetchall()
+    return [str(r[0]) for r in rows]
+
+
+def _is_fts5_probe_error(message: str, fts_tables: list[str]) -> bool:
+    """Identify SQLite 3.54 xIntegrity noise already covered by native FTS5 checks."""
+    if not message.startswith("fts5:"):
+        return False
+    return any(f'from table "{table}"' in message for table in fts_tables)
+
+
+def probe_schema(conn: sqlite3.Connection, schema: str, mode: str = "quick") -> dict:
+    """Probe one schema without PRAGMA integrity_check false positives.
+
+    SQLite 3.54 xIntegrity may report transient ``fts5: corruption found
+    reading blob`` from both integrity_check and quick_check while another
+    connection writes a contentless FTS5 table. The same database passes
+    FTS5's native ``integrity-check`` immediately. Full mode therefore runs
+    quick_check, filters only FTS5-table xIntegrity messages, and validates
+    every FTS5 table with its native command. Non-FTS errors remain fatal.
+    Schemas without FTS5 keep full integrity_check.
+    """
+    if mode not in ("quick", "full"):
+        raise ValueError(f"invalid mode: {mode}")
+
+    entry: dict = {
+        "schema": schema,
+        "user_indexes": 0,
+        "auto_indexes": 0,
+        "tables_with_indexes": 0,
+        "stat1_covered": 0,
+        "check": "error",
+        "check_method": "pending",
+        "check_errors": [],
+        "ignored_fts_probe_errors": [],
+        "check_ms": 0,
+        "fts_tables": [],
+        "fts_checks": [],
+    }
+    t0 = time.perf_counter()
+    try:
+        qschema = _quote_ident(schema)
+        entry["user_indexes"] = conn.execute(
+            f"SELECT COUNT(*) FROM {qschema}.sqlite_master "
+            "WHERE type='index' AND name NOT LIKE 'sqlite_auto%'"
+        ).fetchone()[0]
+        entry["auto_indexes"] = conn.execute(
+            f"SELECT COUNT(*) FROM {qschema}.sqlite_master "
+            "WHERE type='index' AND name LIKE 'sqlite_auto%'"
+        ).fetchone()[0]
+        entry["tables_with_indexes"] = conn.execute(
+            f"SELECT COUNT(DISTINCT tbl_name) FROM {qschema}.sqlite_master "
+            "WHERE type='index' AND tbl_name NOT LIKE 'sqlite_%'"
+        ).fetchone()[0]
+        try:
+            entry["stat1_covered"] = conn.execute(
+                f"SELECT COUNT(DISTINCT tbl) FROM {qschema}.sqlite_stat1 "
+                f"WHERE tbl IN (SELECT DISTINCT tbl_name FROM {qschema}.sqlite_master "
+                "WHERE type='index' AND tbl_name NOT LIKE 'sqlite_%')"
+            ).fetchone()[0]
+        except sqlite3.Error:
+            entry["stat1_covered"] = 0
+
+        fts_tables = _fts5_tables(conn, schema) if mode == "full" else []
+        entry["fts_tables"] = fts_tables
+        if mode == "full" and fts_tables:
+            # Avoid SQLite 3.54 xIntegrity false positives under concurrent
+            # FTS5 writes. quick_check covers B-tree pages; native checks the
+            # FTS5 index itself using the same command as offline maintenance.
+            rows = conn.execute(f"PRAGMA {qschema}.quick_check").fetchall()
+            entry["check_method"] = "quick_check+fts5_native"
+            for table in fts_tables:
+                qtable = _quote_ident(table)
+                try:
+                    conn.execute(
+                        f"INSERT INTO {qschema}.{qtable}({qtable}) "
+                        "VALUES('integrity-check')"
+                    )
+                    entry["fts_checks"].append({"table": table, "ok": True, "error": None})
+                except Exception as e:
+                    entry["fts_checks"].append({
+                        "table": table,
+                        "ok": False,
+                        "error": f"{type(e).__name__}: {e}",
+                    })
+        else:
+            pragma = "integrity_check(100)" if mode == "full" else "quick_check"
+            rows = conn.execute(f"PRAGMA {qschema}.{pragma}").fetchall()
+            entry["check_method"] = "integrity_check" if mode == "full" else "quick_check"
+
+        msgs = [str(r[0]) for r in rows]
+        raw_errors = [] if len(msgs) == 1 and msgs[0] == "ok" else msgs
+        if mode == "full" and fts_tables:
+            # SQLite 3.54 quick_check may also invoke FTS5 xIntegrity and emit
+            # the same transient blob error. Native checks below are the
+            # authoritative FTS5 validation, so filter only those messages.
+            entry["ignored_fts_probe_errors"] = [
+                msg for msg in raw_errors if _is_fts5_probe_error(msg, fts_tables)
+            ]
+            errors = [
+                msg for msg in raw_errors
+                if not _is_fts5_probe_error(msg, fts_tables)
+            ]
+        else:
+            errors = raw_errors
+        errors += [
+            f"{item['table']}: {item['error']}"
+            for item in entry["fts_checks"] if not item["ok"]
+        ]
+        entry["check"] = "ok" if not errors else f"{len(errors)} issues"
+        entry["check_errors"] = errors[:10]
+    except Exception as e:
+        entry["check"] = f"probe_failed: {type(e).__name__}: {e}"
+        entry["check_errors"] = [entry["check"]]
+    finally:
+        entry["check_ms"] = int((time.perf_counter() - t0) * 1000)
+    return entry
+
+
 def index_health(mode: str = "quick") -> dict:
     """索引健康探测 (DEV-0320): 逐 schema 如实返回可证实的索引状态。
 
-    只采集 SQLite 能权威回答的三类信号, 不编造指标:
-    - 索引计数: 用户索引 vs 系统 autoindex (sqlite_autoindex% 由 UNIQUE/PK
-      约束派生, 不可独立 REINDEX, 分开展示避免误导)
-    - 结构检查: ``PRAGMA <schema>.quick_check`` (默认, B-tree 页结构校验,
-      毫秒~秒级) 或 ``integrity_check`` (mode="full", 含索引内容一致性,
-      大库秒~分级) — 返回非 "ok" 行即问题清单, 如实带出
-    - ANALYZE planner 统计: ``stat1_covered`` = 已进入 sqlite_stat1 的
-      被索引表数。**不作覆盖率分母展示** — SQLite 3.32+ 起 ANALYZE 对
-      <44 行小表与纯 autoindex 表有意不产统计 (实测 custom_sources 显式
-      ANALYZE 仍 0 行), 分母口径会产生"46 表欠 stats"的误导性异常暗示
-
-    每 schema 独立 try/except: 单库探测失败如实记入该 schema 的
-    ``check`` 字段 (fail-loud), 不让监控自身成为新的静默源。
+    ``full`` 对含 FTS5 的 schema 使用 ``quick_check + FTS5 native
+    integrity-check``，规避 SQLite 3.54 xIntegrity 在并发写时的瞬时误报；
+    无 FTS5 的 schema 仍执行完整 ``integrity_check``。所有失败均 fail-loud。
     """
     if mode not in ("quick", "full"):
         raise ValueError(f"invalid mode: {mode}")
@@ -124,54 +243,9 @@ def index_health(mode: str = "quick") -> dict:
     for row in conn.execute("PRAGMA database_list").fetchall():
         schema, file_path = row[1], row[2]
         if schema == "temp":
-            continue  # 会话级临时对象, 非持久索引载体
-        entry: dict = {
-            "schema": schema,
-            "file": Path(file_path).name if file_path else "",
-            "user_indexes": 0,
-            "auto_indexes": 0,
-            "tables_with_indexes": 0,
-            "stat1_covered": 0,
-            "check": "error",
-            "check_errors": [],
-            "check_ms": 0,
-        }
-        try:
-            entry["user_indexes"] = conn.execute(
-                f"SELECT COUNT(*) FROM \"{schema}\".sqlite_master "
-                "WHERE type='index' AND name NOT LIKE 'sqlite_auto%'"
-            ).fetchone()[0]
-            entry["auto_indexes"] = conn.execute(
-                f"SELECT COUNT(*) FROM \"{schema}\".sqlite_master "
-                "WHERE type='index' AND name LIKE 'sqlite_auto%'"
-            ).fetchone()[0]
-            # planner 统计 (绝对数; 分母 tables_with_indexes 保留供数据侧,
-            # 展示层不组成比率 — 小表/纯 autoindex 表 ANALYZE 有意跳过)
-            entry["tables_with_indexes"] = conn.execute(
-                f"SELECT COUNT(DISTINCT tbl_name) FROM \"{schema}\".sqlite_master "
-                "WHERE type='index' AND tbl_name NOT LIKE 'sqlite_%'"
-            ).fetchone()[0]
-            try:
-                entry["stat1_covered"] = conn.execute(
-                    f"SELECT COUNT(DISTINCT tbl) FROM \"{schema}\".sqlite_stat1 "
-                    f"WHERE tbl IN (SELECT DISTINCT tbl_name "
-                    f"FROM \"{schema}\".sqlite_master "
-                    "WHERE type='index' AND tbl_name NOT LIKE 'sqlite_%')"
-                ).fetchone()[0]
-            except sqlite3.Error:
-                entry["stat1_covered"] = 0  # ANALYZE 从未跑过 → stat1 表不存在
-            t0 = time.perf_counter()
-            pragma = "integrity_check(100)" if mode == "full" else "quick_check"
-            rows = conn.execute(f"PRAGMA \"{schema}\".{pragma}").fetchall()
-            entry["check_ms"] = int((time.perf_counter() - t0) * 1000)
-            msgs = [str(r[0]) for r in rows]
-            if len(msgs) == 1 and msgs[0] == "ok":
-                entry["check"] = "ok"
-            else:
-                entry["check"] = f"{len(msgs)} issues"
-                entry["check_errors"] = msgs[:10]
-        except Exception as e:
-            entry["check"] = f"probe_failed: {type(e).__name__}: {e}"
+            continue
+        entry = probe_schema(conn, schema, mode)
+        entry["file"] = Path(file_path).name if file_path else ""
         schemas.append(entry)
 
     return {

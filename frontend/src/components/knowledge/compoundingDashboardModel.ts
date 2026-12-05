@@ -43,12 +43,11 @@ export interface CompoundingData {
 
 /* ── Helpers ─────────────────────────────────────────────────── */
 
-// token-exception: 健康度阈值色 = 数据语义 (0=绿/低=黄/高=红), 三主题恒定;
-// ECharts 配置层需要字面色 (CSS var 不进 canvas)。
+// 健康度阈值色 = 数据语义；DOM 消费统一走主题令牌。
 export function healthColor(val: number): string {
-  if (val === 0) return '#22c55e';
-  if (val <= 5) return '#eab308';
-  return '#ef4444';
+  if (val === 0) return 'var(--color-success)';
+  if (val <= 5) return 'var(--color-warning)';
+  return 'var(--color-error)';
 }
 
 export function healthLabel(val: number): string {
@@ -64,6 +63,7 @@ export interface DashboardPalette {
   border: string;
   textPrimary: string;
   accentColor: string;
+  masteryColor: string;
 }
 
 /* ── Stage distribution ──────────────────────────────────────── */
@@ -105,7 +105,7 @@ function tooltipHTML(border: string, bg: string, label: string, rows: string): s
 }
 
 export function buildTrendOption(daily_trend: DailyTrendPoint[], palette: DashboardPalette) {
-  const { textMuted, textSec, textPrimary, border, accentColor } = palette;
+  const { textMuted, textSec, textPrimary, border, accentColor, masteryColor } = palette;
 
   const tickStyle = {
     color: textMuted,
@@ -181,7 +181,7 @@ export function buildTrendOption(daily_trend: DailyTrendPoint[], palette: Dashbo
         yAxisIndex: 1,
         smooth: true,
         symbol: 'none',
-        lineStyle: { width: 1.5, type: 'dashed' as const, color: '#8b5cf6' },
+        lineStyle: { width: 1.5, type: 'dashed' as const, color: masteryColor },
         emphasis: { focus: 'series' as const },
         data: daily_trend.map(d => d.avg_score),
       },

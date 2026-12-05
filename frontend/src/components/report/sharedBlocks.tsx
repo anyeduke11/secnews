@@ -8,6 +8,23 @@
 import { Icon } from '../../primitives/Icon';
 import { catColors, renderFormatted } from './utils';
 
+/** 全量统计与 Top-N 样本的明确口径，避免把样本数写成全量总数。 */
+export function ReportSampleNotice({
+  total,
+  sampleSize,
+  truncated,
+}: {
+  total: number;
+  sampleSize: number;
+  truncated: boolean;
+}) {
+  return (
+    <p className="text-[11px]" style={{ color: 'var(--text-muted)' }} role="status">
+      统计全量 {total} 条 · 展示 Top {sampleSize}{truncated ? '（已截断）' : ''}
+    </p>
+  );
+}
+
 /** 本期主线 (周报 / 月报逐字相同) */
 export function ReportMainTheme({ mainTheme }: { mainTheme: string }) {
   return (
@@ -63,13 +80,13 @@ export function ReportHighlightHeader({
           <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
             {title}
           </span>
-          <span className="text-[10px] ml-2 font-mono" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-meta ml-2 font-mono" style={{ color: 'var(--text-muted)' }}>
             {count} 篇
           </span>
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           {expanded ? '收起' : '展开'}
         </span>
         <Icon name="chevron-down" size={12} style={{

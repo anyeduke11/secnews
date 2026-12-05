@@ -172,6 +172,24 @@ export function importKlUrl(url: string): Promise<{ id?: string }> {
   return postJSON<{ id?: string }>('/api/kl/import/url', { url });
 }
 
+export interface MetricPayload {
+  metric_id: string;
+  label: string;
+  value: number;
+  window_start: string | null;
+  window_end: string | null;
+  timezone: string;
+  sample_limit: number;
+}
+
+/** GET /api/metrics/{id} — 注册表口径统计 */
+export function getMetric<T = MetricPayload>(metricId: string, params?: { week_start?: string; offset?: number }): Promise<T> {
+  const qs = new URLSearchParams();
+  if (params?.week_start) qs.set('week_start', params.week_start);
+  if (params?.offset) qs.set('offset', String(params.offset));
+  return getJSON<T>(`/api/metrics/${encodeURIComponent(metricId)}${qs.size ? `?${qs}` : ''}`);
+}
+
 // ---------------------------------------------------------------------------
 // Feature flags
 // ---------------------------------------------------------------------------

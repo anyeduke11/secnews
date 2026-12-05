@@ -84,7 +84,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, State> {
               错误详情
             </summary>
             <pre
-              className="text-[10px] mt-2 p-2 rounded overflow-auto"
+              className="text-meta mt-2 p-2 rounded overflow-auto"
               style={{
                 backgroundColor: 'var(--bg-card)',
                 border: '1px solid var(--border-color)',

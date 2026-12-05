@@ -95,7 +95,7 @@ class QualityLogRepository:
                 f"SELECT COUNT(*) FROM {qcl} l WHERE {where}", (cutoff,),
             ).fetchone()[0]
             rows = conn.execute(
-                f"SELECT l.item_id, l.gate_name, l.score_deduction, l.flags, "
+                f"SELECT l.id, l.item_id, l.gate_name, l.score_deduction, l.flags, "
                 f"l.reason, l.error_msg, l.checked_at, l.mode, "
                 f"r.title AS raw_title, r.url AS raw_url, "
                 f"r.summary AS raw_summary, r.source_id AS raw_source_id, "
@@ -111,6 +111,7 @@ class QualityLogRepository:
             flags_raw = r["flags"]
             has_raw = r["raw_title"] is not None or r["raw_url"] is not None
             items.append({
+                "id": r["id"],
                 "item_id": r["item_id"],
                 "gate_name": r["gate_name"],
                 "score_deduction": r["score_deduction"],

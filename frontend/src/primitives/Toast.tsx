@@ -214,7 +214,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
               item.action!.onClick();
               onDismiss();
             }}
-            className="text-[10px] mt-1 underline focus-ring"
+            className="text-meta mt-1 underline focus-ring"
             style={{ color }}
           >
             {item.action.label}

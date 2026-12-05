@@ -59,7 +59,7 @@ export function CveHeatmap() {
             x={i * (cellSize + gap) + cellSize / 2}
             y={12}
             textAnchor="middle"
-            className="text-[10px]"
+            className="text-meta"
             style={{ fontSize: '10px', fill: 'var(--text-muted)' }}
           >
             {w.slice(5)}

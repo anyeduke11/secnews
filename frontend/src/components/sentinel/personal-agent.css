@@ -384,5 +384,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sentinel .pa-root *, .sentinel .pa-drawer *, .sentinel .pa-toast { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .sentinel .pa-root *, .sentinel .pa-root *::before, .sentinel .pa-root *::after,
+  .sentinel .pa-drawer *, .sentinel .pa-drawer *::before, .sentinel .pa-drawer *::after,
+  .sentinel .pa-toast, .sentinel .pa-toast::before, .sentinel .pa-toast::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+  }
 }

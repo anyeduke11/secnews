@@ -11,7 +11,7 @@
 import { useState, useEffect } from 'react';
 import { ApiError } from '../../lib/api';
 import { getWeeklyAvailable, getWeeklyOverview } from '../../api/report';
-import { ReportMainTheme } from './sharedBlocks';
+import { ReportMainTheme, ReportSampleNotice } from './sharedBlocks';
 import {
   WeeklyArchivePanel,
   WeeklyReportHeader,
@@ -100,7 +100,7 @@ export function WeeklyReportContent() {
     );
   }
 
-  const { period, total, main_theme, highlights, stats } = overview;
+  const { period, total, sample_size, truncated, main_theme, highlights, stats } = overview;
 
   return (
     <div className="space-y-6">
@@ -115,6 +115,8 @@ export function WeeklyReportContent() {
         onPrevWeek={handlePrevWeek}
         onNextWeek={handleNextWeek}
       />
+
+      <ReportSampleNotice total={total} sampleSize={sample_size} truncated={truncated} />
 
       {/* ── 本期主线 (AIHot 风格) ── */}
       <ReportMainTheme mainTheme={main_theme} />

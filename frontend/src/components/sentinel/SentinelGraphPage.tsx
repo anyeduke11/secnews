@@ -225,7 +225,7 @@ export function SentinelGraphPage() {
       <section className="scr kg-scr" aria-label="判断层 · 知识图谱">
         <div className="kg-headrow">
           <div>
-            <h2 className="kg-title">知识图谱</h2>
+            <h1 className="kg-title">知识图谱</h1>
             <p className="kg-sub">把孤立条目织成网：概念之间的同现关联持续累积，点击节点或索引行看它的来源条目。</p>
           </div>
           <div className="kg-settle num">

@@ -47,7 +47,8 @@ export function FeedPanel({ icon, title, desc, cta }: {
 
 export function FeedSkeleton() {
   return (
-    <div className="story-top" aria-busy="true">
+    <div className="story-top" role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">正在加载资讯</span>
       <div className="skel-line w1" /><div className="skel-line w2" /><div className="skel-line w3" /><div className="skel-line w2" />
     </div>
   );

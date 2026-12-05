@@ -80,7 +80,7 @@ export function ComplianceMatrix({ frameworks, eventTypes = DEFAULT_EVENT_TYPES 
                   }}
                 >
                   <div className="font-medium">{col.control_id}</div>
-                  <div className="text-[10px] opacity-70 truncate max-w-[130px]">{col.name}</div>
+                  <div className="text-meta opacity-70 truncate max-w-[130px]">{col.name}</div>
                 </th>
               ))}
             </tr>
@@ -113,7 +113,7 @@ export function ComplianceMatrix({ frameworks, eventTypes = DEFAULT_EVENT_TYPES 
                         <span className="opacity-20">-</span>
                       )}
                       {isExpanded && (
-                        <div className="mt-1 text-[10px] text-left p-1 rounded border"
+                        <div className="mt-1 text-meta text-left p-1 rounded border"
                              style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}>
                           {row.controls
                             .filter(c => c.framework === col.framework && c.control_id === col.control_id)

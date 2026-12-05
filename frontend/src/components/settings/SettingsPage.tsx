@@ -8,7 +8,7 @@
  * 旧 ?cat= 深链经 resolveSection() 兼容映射。
  */
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useGoBack } from '../../hooks/useGoBack';
 import { Icon } from '../../primitives/Icon';
@@ -44,9 +44,14 @@ export function SettingsPage() {
   // ?cat= 深链 (旧 key 经 resolveSection 映射; /quality/rejection → ?cat=ops → 通知与输出)
   // 走 useLocation 而非 window.location — 与路由单一真源一致 (旧实现绕过 router, MemoryRouter 下失效)
   const { search: locationSearch } = useLocation();
-  const [activeSection, setActiveSection] = useState<SectionKey>(
-    resolveSection(new URLSearchParams(locationSearch).get('cat')),
-  );
+  const navigate = useNavigate();
+  const activeSection = resolveSection(new URLSearchParams(locationSearch).get('cat'));
+  const selectSection = (section: SectionKey) => {
+    const params = new URLSearchParams(locationSearch);
+    if (section === 'overview') params.delete('cat');
+    else params.set('cat', section);
+    navigate({ pathname: '/settings', search: params.toString() ? `?${params}` : '' }, { replace: true });
+  };
   const [open] = useState(true);
   const features = useFeatureFlags();
   const { theme, setTheme: setThemeMode } = useTheme();
@@ -54,7 +59,7 @@ export function SettingsPage() {
   const renderContent = () => {
     switch (activeSection) {
       case 'overview':
-        return <SettingsDashboard onJump={setActiveSection} />;
+        return <SettingsDashboard onJump={selectSection} />;
       case 'profile':
         return (
           <div className="space-y-2">
@@ -138,7 +143,7 @@ export function SettingsPage() {
               <button
                 key={s.key}
                 type="button"
-                onClick={() => setActiveSection(s.key)}
+                onClick={() => selectSection(s.key)}
                 className={`sn-set-navitem${isActive ? ' active' : ''}`}
                 title={s.desc}
                 aria-current={isActive ? 'page' : undefined}

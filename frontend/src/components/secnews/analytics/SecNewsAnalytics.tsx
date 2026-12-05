@@ -14,6 +14,7 @@ import { AttackNavigator } from '../AttackNavigator';
 import { ComplianceMatrix } from '../ComplianceMatrix';
 import { NavEfficiencyCard } from './NavEfficiencyCard';
 import { StatCard, StatStrip } from '../../shared/editorial/StatCard';
+import { SecNewsHeader } from '../layout/SecNewsHeader';
 import type { FrameworkOption } from '../FrameworkFilter';
 
 type Tab = 'heatmap' | 'attack' | 'compliance' | 'nav';
@@ -56,6 +57,7 @@ export function SecNewsAnalytics() {
 
   return (
     <div className="space-y-4">
+      <SecNewsHeader title="安全分析" />
       {/* B3 (DEV-0192): 编辑部统计条 — CVE 收录 / 框架覆盖 (真实数据) */}
       <StatStrip>
         <StatCard

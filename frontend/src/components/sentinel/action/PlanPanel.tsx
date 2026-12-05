@@ -35,7 +35,7 @@ const PANEL: React.CSSProperties = {
   marginTop: 6,
   padding: 8,
   borderRadius: 6,
-  background: 'var(--bg-hover, rgba(128,128,128,.08))',
+  background: 'var(--bg-hover)',
   fontSize: 11,
   display: 'grid',
   gap: 6,
@@ -58,7 +58,7 @@ const BTN_GHOST: React.CSSProperties = {
   cursor: 'pointer',
   color: 'var(--sn-ink-2)',
   background: 'transparent',
-  border: '1px solid var(--border-color, rgba(128,128,128,.4))',
+  border: '1px solid var(--border-color)',
   borderRadius: 'var(--radius-sm, 6px)',
   padding: '3px 10px',
 };

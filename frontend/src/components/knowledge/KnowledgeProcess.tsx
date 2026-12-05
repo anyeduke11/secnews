@@ -98,7 +98,7 @@ export function KnowledgeProcess() {
               <button
                 key={v}
                 onClick={() => setGraphView(v)}
-                className="text-[10px] px-2 py-0.5 rounded-[var(--radius-sm)] font-medium"
+                className="text-meta px-2 py-0.5 rounded-[var(--radius-sm)] font-medium"
                 style={{
                   backgroundColor: graphView === v
                     ? 'color-mix(in srgb, var(--area-accent) 10%, transparent)'
@@ -143,7 +143,7 @@ export function KnowledgeProcess() {
             <Icon name="filter" size={11} />
           </span>
           知识条目
-          <span className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-meta font-mono" style={{ color: 'var(--text-muted)' }}>
             {loading ? '加载中…' : `${items.length} 条`}
           </span>
         </h3>
@@ -194,7 +194,7 @@ export function KnowledgeProcess() {
                 }}
               >
                 <span
-                  className="px-2 py-0.5 rounded-[var(--radius-sm)] text-[10px] font-medium shrink-0"
+                  className="px-2 py-0.5 rounded-[var(--radius-sm)] text-meta font-medium shrink-0"
                   style={{
                     backgroundColor: 'color-mix(in srgb, var(--area-accent) 10%, transparent)',
                     color: 'var(--area-accent)',

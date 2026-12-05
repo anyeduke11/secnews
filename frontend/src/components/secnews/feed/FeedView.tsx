@@ -71,7 +71,7 @@ export function FeedView() {
       <FeedFilters category={category} keyword={keyword} onCategoryChange={setCategory} onKeywordChange={setKeyword} />
 
       {/* 统计行 */}
-      <div className="flex items-center justify-between mt-3 mb-2 text-[10px] font-mono"
+      <div className="flex items-center justify-between mt-3 mb-2 text-meta font-mono"
         style={{ color: 'var(--text-muted)', borderBottom: '2px solid var(--text-primary)', paddingBottom: '4px' }}>
         <span>{t('feed.total_count', { total: total.toLocaleString(), shown: items.length })}</span>
         <span>{new Date().toLocaleDateString(dateLocale, { month: 'long', day: 'numeric', weekday: 'long' })}</span>
@@ -105,7 +105,7 @@ export function FeedView() {
       {/* 头版头条 */}
       {hero && (
         <div className="mb-4 pb-4" style={{ borderBottom: '1px solid var(--border-color)' }}>
-          <div className="text-[10px] font-mono uppercase tracking-widest mb-1" style={{ color: 'var(--accent)' }}>
+          <div className="text-meta font-mono uppercase tracking-widest mb-1" style={{ color: 'var(--accent)' }}>
             {t('feed.headlines')}
           </div>
           <a href={hero.url} target="_blank" rel="noopener noreferrer" className="block group">
@@ -119,11 +119,11 @@ export function FeedView() {
               </p>
             )}
             <div className="flex items-center gap-2 mt-2">
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded"
+              <span className="text-meta font-mono px-1.5 py-0.5 rounded"
                 style={{ backgroundColor: 'color-mix(in srgb, var(--accent) 10%, transparent)', color: 'var(--accent)' }}>
                 {hero.source}
               </span>
-              <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{hero.category}</span>
+              <span className="text-meta" style={{ color: 'var(--text-muted)' }}>{hero.category}</span>
             </div>
           </a>
           {reactionsAvailable && (

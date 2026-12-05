@@ -10,14 +10,16 @@
  * B5 续拆: 容器只保留路由参数 / 状态 / 取数与注意力埋点编排;
  * 纯类型 → deepReadModeModel.ts, 展示区块 → DeepReadHeader / DeepReadArticle / DeepReadSidebar。
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getKnowledgeItem, getKnowledgeItemChunks, getRecommendedKnowledge, KnowledgeApiError, postAttentionEvent } from '../../api/knowledge';
+import type { AttentionEventPayload } from '../../api/knowledge';
 import { DeepReadArticle } from './DeepReadArticle';
 import { DeepReadHeader } from './DeepReadHeader';
 import { DeepReadSidebar } from './DeepReadSidebar';
 import type { ChunkInfo, DeepReadItem, RecommendResponse, RecommendResult } from './deepReadModeModel';
 import { AsyncState } from '../../primitives/AsyncState';
+import { useToast } from '../../primitives/Toast';
 
 export function DeepReadMode() {
   const { id } = useParams<{ id: string }>();
@@ -31,6 +33,53 @@ export function DeepReadMode() {
   const [recommendLoading, setRecommendLoading] = useState(false);
   const [chunks, setChunks] = useState<ChunkInfo[]>([]);
   const [chunksLoading, setChunksLoading] = useState(false);
+  const [attentionError, setAttentionError] = useState(false);
+  const toast = useToast();
+  const toastRef = useRef(toast);
+  const pendingAttentionRef = useRef<AttentionEventPayload[]>([]);
+  const mountedRef = useRef(true);
+  toastRef.current = toast;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const queueAttentionFailure = useCallback((payload: AttentionEventPayload) => {
+    pendingAttentionRef.current.push(payload);
+    if (mountedRef.current) setAttentionError(true);
+  }, []);
+
+  const retryAttention = useCallback(async (): Promise<boolean> => {
+    const pending = pendingAttentionRef.current.splice(0);
+    if (pending.length === 0) {
+      if (mountedRef.current) setAttentionError(false);
+      return true;
+    }
+    const results = await Promise.allSettled(pending.map(postAttentionEvent));
+    const failed = pending.filter((_, index) => results[index].status === 'rejected');
+    pendingAttentionRef.current.push(...failed);
+    if (mountedRef.current) setAttentionError(failed.length > 0);
+    return failed.length === 0;
+  }, []);
+
+  const showDwellFailure = useCallback((payload: AttentionEventPayload) => {
+    queueAttentionFailure(payload);
+    toastRef.current.show({
+      type: 'warning',
+      message: '阅读时长未能保存，不影响当前阅读。',
+      action: {
+        label: '重试',
+        onClick: () => {
+          void retryAttention().then(ok => {
+            if (!ok) {
+              toastRef.current.show({ type: 'warning', message: '阅读时长仍未保存，可稍后重试。' });
+            }
+          });
+        },
+      },
+    });
+  }, [queueAttentionFailure, retryAttention]);
 
   // 加载主条目
   useEffect(() => {
@@ -40,6 +89,8 @@ export function DeepReadMode() {
     setError(null);
     setItem(null);
     setContent('');
+    setAttentionError(false);
+    pendingAttentionRef.current = [];
 
     getKnowledgeItem(id)
       .then(data => {
@@ -61,7 +112,8 @@ export function DeepReadMode() {
     // 注意力数据此前为 0 (前端从未 POST /api/attention/events → 热力图/评分空转)
     // 字段契约见 attention_scorer: dwell_seconds / depth_pct
     const startTs = Date.now();
-    postAttentionEvent({ item_id: id, event_type: 'view', detail_json: { source: 'deep-read' } }).catch(() => {});
+    postAttentionEvent({ item_id: id, event_type: 'view', detail_json: { source: 'deep-read' } })
+      .catch(() => { if (!cancelled) queueAttentionFailure({ item_id: id, event_type: 'view', detail_json: { source: 'deep-read' } }); });
 
     let lastScrollSent = 0;
     const onScroll = () => {
@@ -72,7 +124,8 @@ export function DeepReadMode() {
       const maxScroll = el.scrollHeight - el.clientHeight;
       const depthPct = maxScroll > 0 ? Math.round((el.scrollTop / maxScroll) * 100) : 0;
       if (depthPct >= 10) {
-        postAttentionEvent({ item_id: id, event_type: 'scroll', detail_json: { depth_pct: depthPct } }).catch(() => {});
+        postAttentionEvent({ item_id: id, event_type: 'scroll', detail_json: { depth_pct: depthPct } })
+          .catch(() => { if (!cancelled) queueAttentionFailure({ item_id: id, event_type: 'scroll', detail_json: { depth_pct: depthPct } }); });
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -82,14 +135,15 @@ export function DeepReadMode() {
       window.removeEventListener('scroll', onScroll);
       const dwellMs = Date.now() - startTs;
       if (dwellMs > 3000) {
-        postAttentionEvent({
+        const dwellPayload: AttentionEventPayload = {
           item_id: id,
           event_type: 'dwell',
           detail_json: { dwell_seconds: Math.round(dwellMs / 1000) },
-        }).catch(() => {});
+        };
+        postAttentionEvent(dwellPayload).catch(() => showDwellFailure(dwellPayload));
       }
     };
-  }, [id]);
+  }, [id, queueAttentionFailure, showDwellFailure]);
 
   // 加载推荐条目
   useEffect(() => {
@@ -152,6 +206,21 @@ export function DeepReadMode() {
           }}
         >
           {error}
+        </div>
+      )}
+
+      {attentionError && (
+        <div
+          className="rounded-[var(--radius-md)] p-3 text-xs flex items-center justify-between gap-3"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--color-warning) 12%, transparent)',
+            border: '1px solid var(--color-warning)',
+            color: 'var(--color-warning)',
+          }}
+          role="status"
+        >
+          <span>学习记录暂时无法保存，不影响阅读。</span>
+          <button type="button" className="sn-ghostbtn" onClick={retryAttention}>重试</button>
         </div>
       )}
 

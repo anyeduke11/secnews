@@ -179,7 +179,7 @@ export function PracticeDomainsCard() {
             className="st-key"
             role="status"
             data-testid="interest-drift-hint"
-            style={{ marginTop: 8, color: 'var(--color-warning, #8f6417)' }}
+            style={{ marginTop: 8, color: 'var(--color-warning)' }}
           >
             {t('settings.practice_domains.drift_hint', {
               domains: drift.behavioral_top
@@ -201,13 +201,13 @@ export function PracticeDomainsCard() {
                     aria-hidden
                     style={{
                       flex: 1, height: 6, borderRadius: 3,
-                      backgroundColor: 'var(--border-subtle, rgba(128,128,128,0.2))',
+                      backgroundColor: 'var(--border-subtle)',
                       overflow: 'hidden',
                     }}
                   >
                     <div style={{
                       width: `${Math.round(w.blended_score * 100)}%`, height: '100%',
-                      backgroundColor: 'var(--accent, #567019)',
+                      backgroundColor: 'var(--accent)',
                     }} />
                   </div>
                   <span className="st-key" style={{ minWidth: 60, textAlign: 'right' }}>

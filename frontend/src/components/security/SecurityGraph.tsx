@@ -77,7 +77,7 @@ export function SecurityGraph({ view }: SecurityGraphProps) {
               className="card-base p-2 text-center"
             >
               <div className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>{value}</div>
-              <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{labelMap[key] || key}</div>
+              <div className="text-meta" style={{ color: 'var(--text-muted)' }}>{labelMap[key] || key}</div>
             </div>
           );
         })}

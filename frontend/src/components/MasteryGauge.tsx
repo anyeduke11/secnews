@@ -83,7 +83,7 @@ export function MasteryGauge() {
       <EChart option={option} style={{ height: '140px', width: '100%' }} />
       <div className="space-y-1 mt-2 max-h-40 overflow-auto">
         {progress.map(p => (
-          <div key={p.concept_slug} className="flex items-center gap-2 text-[10px]">
+          <div key={p.concept_slug} className="flex items-center gap-2 text-meta">
             <span
               className="truncate"
               style={{ color: 'var(--text-primary)', minWidth: '60px', maxWidth: '100px' }}

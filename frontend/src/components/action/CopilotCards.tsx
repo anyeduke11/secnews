@@ -136,7 +136,7 @@ function CopilotCard({ spec }: { spec: CardSpec }) {
           className="text-xs px-2.5 py-1 rounded font-medium focus-ring disabled:opacity-50 whitespace-nowrap"
           disabled={st.busy || !st.value.trim()}
           onClick={() => { void draft(); }}
-          style={{ background: 'var(--color-info)', color: 'var(--text-on-info, #fff)' }}
+          style={{ background: 'var(--color-info)', color: 'var(--text-on-info)' }}
           data-testid={`copilot-draft-btn-${spec.kind}`}
         >
           {st.busy ? '起草中…' : 'AI 起草'}

@@ -85,7 +85,7 @@ export function PlanningActionCard({ action, isUpdating, onUpdateStatus }: Plann
             </span>
             {/* 优先级徽章 */}
             <span
-              className="text-[10px] font-semibold px-1 rounded"
+              className="text-meta font-semibold px-1 rounded"
               style={priorityBadgeStyle(action.priority)}
             >
               P{action.priority}
@@ -107,7 +107,7 @@ export function PlanningActionCard({ action, isUpdating, onUpdateStatus }: Plann
             <div className="flex items-center gap-1 mt-1.5">
               {action.current_stage && (
                 <span
-                  className="text-[10px] px-1.5 py-0.5 rounded"
+                  className="text-meta px-1.5 py-0.5 rounded"
                   style={{
                     backgroundColor: `color-mix(in srgb, ${stageColor(action.current_stage)} 12%, transparent)`,
                     color: stageColor(action.current_stage),
@@ -119,7 +119,7 @@ export function PlanningActionCard({ action, isUpdating, onUpdateStatus }: Plann
               <span style={{ color: 'var(--text-muted)', fontSize: 10 }}><Icon name="arrow-right" size={11} /></span>
               {action.target_stage && (
                 <span
-                  className="text-[10px] px-1.5 py-0.5 rounded font-medium"
+                  className="text-meta px-1.5 py-0.5 rounded font-medium"
                   style={{
                     backgroundColor: `color-mix(in srgb, ${stageColor(action.target_stage)} 14%, transparent)`,
                     color: stageColor(action.target_stage),

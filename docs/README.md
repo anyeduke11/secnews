@@ -8,6 +8,7 @@
 | 文档 | 职责 |
 |---|---|
 | `HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` | **唯一权威产品文档**：能力/分期/路由/API/验收条件（设计变更先改此文件，再改其他文档） |
+| `v0.9.0/V0.9.0_WHOLE_SITE_REPAIR_SPEC.md` | 整站评审修复执行契约：R0–R2 发布阻断成功标准 / R3 单独审批 |
 | `v0.8.5/V0.8.5_PLAN.md` | **唯一权威 spec**：路由表 §5 / 接口消费表 §6 / 一致性门 §10 |
 | `v0.8.5/ACCEPTANCE.md` | v0.8.5 验收矩阵（真实证据） |
 | `ARCHITECTURE.md` | 现状架构导览（数字经 `generate_meta.py --check` 门禁） |
@@ -28,6 +29,13 @@
 | `quality_gates.md` / `llm_config.md` / `mcp_integration.md` | 质量门禁 / LLM 配置 / MCP 集成参考（现行 21 tools） |
 | ~~`mcp_tools_schema.json`~~ | **⛔ v0.3.0 冻结快照（13 tools 旧版）** — 现行工具清单见 `mcp_integration.md` |
 | ~~`code-wiki/`~~ | **⛔ 历史快照（冻结于 v0.7.4 / 2026-09-01，非现行架构）** — 见下方「归档」区说明 |
+
+## 审计报告（按需阅读）
+
+| 文档 | 一句话结论 | 何时读 |
+|---|---|---|
+| `audit/FRONTEND_CONSISTENCY_DEEP_TEST_2026-12-04.md` | 前端 59 次路由巡检、静态门禁与一致性专项审计：NAV4 壳通过，发现 4 项 P1 与多项 P2 一致性缺口 | 修复前端可访问性、深读链路、设计 token 与状态一致性前 |
+| `audit/P1_REPAIR_2026-12-04.md` | P1 修复留痕：Wiki 单根、attention 跨库 FK、报告全量统计、复习孤儿隔离、移动导航与抽屉；含临时 API/浏览器证据 | 复核 R0-2～R0-5、R2-2 或执行生产迁移/重启前 |
 
 ## 版本目录（快照，不再更新）
 

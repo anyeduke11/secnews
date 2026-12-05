@@ -101,7 +101,7 @@ export function MaintPageVacuumCard({
         onClick={onRunVacuum}
         disabled={vacuum === 'running'}
         className="text-sm px-4 py-2 rounded font-mono disabled:opacity-50"
-        style={{ background: 'var(--mint)', color: 'var(--text-on-success, #fff)' }}
+        style={{ background: 'var(--mint)', color: 'var(--text-on-success)' }}
       >
         {vacuum === 'running' ? t('maint.status.running') : t('maint.vacuum.cta')}
       </button>

@@ -51,19 +51,19 @@ export function InboxScanner({ onScanned }: { onScanned?: () => void }) {
   return (
     <div className="p-3 rounded-[var(--radius-sm)] border" style={{ borderColor: 'var(--border-color)' }}>
       <h3 className="text-xs font-mono font-medium mb-2" style={{ color: 'var(--text-primary)' }}>{t('kb.inbox_scanner')}</h3>
-      <p className="text-[10px] mb-2" style={{ color: 'var(--text-muted)' }}>
+      <p className="text-meta mb-2" style={{ color: 'var(--text-muted)' }}>
         {t('kb.inbox_hint')}
       </p>
 
       {/* inbox 待处理 */}
       {inbox.length > 0 && (
         <div className="mb-2 space-y-0.5">
-          <div className="text-[10px] font-mono" style={{ color: 'var(--color-warning)' }}>
+          <div className="text-meta font-mono" style={{ color: 'var(--color-warning)' }}>
             {t('kb.inbox_pending', { n: inbox.length })}
           </div>
           {inbox.map(f => (
             <div key={f.name}
-              className="text-[10px] font-mono truncate px-1.5 py-0.5 rounded bg-[var(--bg-hover)]"
+              className="text-meta font-mono truncate px-1.5 py-0.5 rounded bg-[var(--bg-hover)]"
               style={{ color: 'var(--text-secondary)' }}
               title={f.preview}>
               {f.name} · {f.size}B
@@ -84,7 +84,7 @@ export function InboxScanner({ onScanned }: { onScanned?: () => void }) {
       </button>
 
       {result && (
-        <div className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-success)' }}>
+        <div className="mt-2 text-meta font-mono" style={{ color: 'var(--color-success)' }}>
           {t('kb.scan_result_ok', {
             moved: result.moved,
             quarantined: result.quarantined > 0 ? t('kb.scan_result_quarantined', { n: result.quarantined }) : '',
@@ -95,13 +95,13 @@ export function InboxScanner({ onScanned }: { onScanned?: () => void }) {
       {/* quarantine 隔离区 */}
       {quarantine.length > 0 && (
         <div className="mt-3 pt-2" style={{ borderTop: '1px dashed var(--border-color)' }}>
-          <div className="text-[10px] font-mono mb-1" style={{ color: 'var(--color-error)' }}>
+          <div className="text-meta font-mono mb-1" style={{ color: 'var(--color-error)' }}>
             Quarantine ({quarantine.length})
           </div>
           <div className="space-y-0.5 max-h-[120px] overflow-y-auto">
             {quarantine.map(f => (
               <div key={f.name}
-                className="text-[10px] font-mono truncate px-1.5 py-0.5 rounded"
+                className="text-meta font-mono truncate px-1.5 py-0.5 rounded"
                 style={{ backgroundColor: 'color-mix(in srgb, var(--color-error) 6%, transparent)', color: 'var(--text-muted)' }}>
                 {f.name}
               </div>

@@ -39,13 +39,13 @@ export function PracticeTag({ domain, hit, outlined }: { domain: string; hit: bo
   if (outlined) {
     return (
       <span className="tag" title={title} style={hit
-        ? { color: 'var(--sn-mint, #2f7a55)', background: 'transparent', border: '1px solid var(--sn-mint, #2f7a55)' }
+        ? { color: 'var(--sn-mint)', background: 'transparent', border: '1px solid var(--sn-mint)' }
         : { color: 'var(--sn-text-dim)', background: 'transparent', border: '1px solid var(--sn-line)' }}>{label}</span>
     );
   }
   return (
     <span className="tag" title={title} style={hit
-      ? { color: 'var(--sn-mint, #2f7a55)', border: '1px solid var(--sn-mint, #2f7a55)' }
+      ? { color: 'var(--sn-mint)', border: '1px solid var(--sn-mint)' }
       : undefined}>{label}</span>
   );
 }

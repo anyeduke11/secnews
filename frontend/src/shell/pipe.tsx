@@ -8,7 +8,7 @@
  *  - fetchIngested24h: 壳未收到 ingested 时的 24h 收录自取口径
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { listHotspots } from '../api/hotspots';
+import { getMetric, type MetricPayload } from '../api/shared';
 import { getSourceHealth, type SourceHealthPayload } from '../api/sources';
 import { getKlPipelineStats } from '../api/pipeline';
 import type { PipeSnapshot, SourceHealthRow } from './types';
@@ -34,11 +34,21 @@ async function fetchPipelineStats(): Promise<Pick<PipeSnapshot, 'funnel' | 'queu
   }
 }
 
-/** 今日收录兜底口径 (与 SentinelGraphPage 同源): 只取 24h total */
+/** 今日收录兜底口径：注册表 Asia/Shanghai 自然日。 */
 export async function fetchIngested24h(): Promise<number | null> {
   try {
-    const data = await listHotspots({ category: 'all', time_range: '24h', limit: 1 });
-    return typeof data.total === 'number' ? data.total : null;
+    const data = await getMetric<MetricPayload>('today_intake');
+    return typeof data.value === 'number' ? data.value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 工作台能力验证口径：注册表滚动 24 小时。 */
+export async function fetchRolling24h(): Promise<number | null> {
+  try {
+    const data = await getMetric<MetricPayload>('rolling_24h');
+    return typeof data.value === 'number' ? data.value : null;
   } catch {
     return null;
   }

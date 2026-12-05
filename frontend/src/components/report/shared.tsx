@@ -46,7 +46,7 @@ export function ItemList({ items, max = 10 }: { items: HotspotItem[]; max?: numb
           >
             {item.title}
           </a>
-          <span className="shrink-0 px-1.5 rounded text-[10px] whitespace-nowrap" style={{
+          <span className="shrink-0 px-1.5 rounded text-meta whitespace-nowrap" style={{
             backgroundColor: `color-mix(in srgb, ${getCategoryColorVar(item.category)} 13%, transparent)`,
             color: getCategoryColorVar(item.category),
           }}>
@@ -55,7 +55,7 @@ export function ItemList({ items, max = 10 }: { items: HotspotItem[]; max?: numb
         </div>
       ))}
       {items.length > max && (
-        <div className="text-[10px] pl-7" style={{ color: 'var(--text-muted)' }}>还有 {items.length - max} 条…</div>
+        <div className="text-meta pl-7" style={{ color: 'var(--text-muted)' }}>还有 {items.length - max} 条…</div>
       )}
     </div>
   );
@@ -81,23 +81,23 @@ export function HighlightArticleCard({ article, last }: { article: ReportHighlig
           <span className="text-[11px] font-medium leading-snug flex-1 min-w-0 hover:underline" style={{ color: 'var(--text-primary)' }}>
             {article.title}
           </span>
-          <span className="shrink-0 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded whitespace-nowrap" style={{ color: 'var(--accent)', border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)' }}>
+          <span className="shrink-0 inline-flex items-center gap-1 text-meta px-2 py-0.5 rounded whitespace-nowrap" style={{ color: 'var(--accent)', border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)' }}>
             阅读<Icon name="arrow-right" size={11} />
           </span>
         </div>
       </a>
       <div className="flex items-center gap-2 mt-1">
-        <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
           {article.source}
         </span>
         {article.score > 0 && (
-          <span className="text-[10px] font-mono" style={{ color: 'var(--color-success)' }}>
+          <span className="text-meta font-mono" style={{ color: 'var(--color-success)' }}>
             {article.score}分
           </span>
         )}
       </div>
       {article.summary && (
-        <p className="text-[10px] mt-1 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+        <p className="text-meta mt-1 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
           {article.summary.slice(0, 120)}
         </p>
       )}
@@ -115,7 +115,7 @@ export function MonthlyArticleRow({ article, index, last }: { article: ReportHig
       className="flex items-start gap-3 py-2.5 px-3 -mx-3 rounded transition-colors hover:bg-[var(--bg-hover)]"
       style={{ borderBottom: last ? 'none' : '1px solid var(--border-light)' }}
     >
-      <span className="text-[10px] font-mono shrink-0 mt-0.5" style={{ color: 'var(--text-muted)', width: 16, textAlign: 'right' }}>
+      <span className="text-meta font-mono shrink-0 mt-0.5" style={{ color: 'var(--text-muted)', width: 16, textAlign: 'right' }}>
         {index + 1}.
       </span>
       <div className="flex-1 min-w-0">
@@ -130,17 +130,17 @@ export function MonthlyArticleRow({ article, index, last }: { article: ReportHig
           {article.title}
         </a>
         <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-meta" style={{ color: 'var(--text-muted)' }}>
             {article.source}
           </span>
           {article.score > 0 && (
-            <span className="text-[10px] font-mono" style={{ color: 'var(--color-success)' }}>
+            <span className="text-meta font-mono" style={{ color: 'var(--color-success)' }}>
               {article.score}分
             </span>
           )}
         </div>
         {article.summary && (
-          <p className="text-[10px] mt-0.5 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-meta mt-0.5 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
             {article.summary.slice(0, 120)}
           </p>
         )}
@@ -149,7 +149,7 @@ export function MonthlyArticleRow({ article, index, last }: { article: ReportHig
         href={article.url}
         target="_blank"
         rel="noreferrer"
-        className="shrink-0 text-[10px] px-2 py-0.5 rounded transition-colors hover:bg-[var(--bg-secondary)]"
+        className="shrink-0 text-meta px-2 py-0.5 rounded transition-colors hover:bg-[var(--bg-secondary)]"
         style={{ color: 'var(--accent)', border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)' }}
       >
         阅读 →

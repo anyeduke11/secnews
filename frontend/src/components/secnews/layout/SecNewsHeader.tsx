@@ -10,15 +10,18 @@ interface SecNewsHeaderProps {
   title?: string;
   onRefresh?: () => void;
   refreshing?: boolean;
+  level?: 1 | 2;
 }
 
-export function SecNewsHeader({ title = '安全看板', onRefresh, refreshing }: SecNewsHeaderProps) {
+export function SecNewsHeader({ title = '安全看板', onRefresh, refreshing, level = 1 }: SecNewsHeaderProps) {
   const { locale, t } = useI18n();
   // locale=en-US 时浏览器输出 "Monday, September 1, 2026" 风格
   const dateLocale = locale === 'en-US' ? 'en-US' : 'zh-CN';
   const today = new Date().toLocaleDateString(dateLocale, {
     year: 'numeric', month: 'long', day: 'numeric', weekday: 'long',
   });
+
+  const Heading = level === 1 ? 'h1' : 'h2';
 
   return (
     // Phase 3 编辑部形态 (DEV-0182): 栏题衬线 + 日期等宽 + hairline 收底, 对齐方案A 原型栏头
@@ -27,12 +30,12 @@ export function SecNewsHeader({ title = '安全看板', onRefresh, refreshing }:
       style={{ borderBottom: '1px solid var(--line)' }}
     >
       <div>
-        <h1
+        <Heading
           className="text-xl font-bold"
           style={{ fontFamily: 'var(--font-serif)', color: 'var(--text-primary)', letterSpacing: '-0.01em' }}
         >
           {title}
-        </h1>
+        </Heading>
         <p className="text-xs mt-0.5 font-mono" style={{ color: 'var(--text-muted)' }}>{today}</p>
       </div>
       {onRefresh && (

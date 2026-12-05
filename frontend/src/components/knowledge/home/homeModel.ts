@@ -69,6 +69,7 @@ export interface ReviewCardItem extends ReviewItem {
   url?: string | null;
   category?: string | null;
   excerpt?: string | null;
+  source_found?: boolean;
 }
 
 /**

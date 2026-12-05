@@ -112,6 +112,12 @@ backend/data/*.db-*
 hotspot.db
 hotspot.db-wal
 hotspot.db-shm
+# 2026-12-05 敏感信息审计加固 (docs/audit/SECRET_AUDIT_2026-12-05.md):
+# 根级 data/ 下任何命名的 sqlite 投影库/临时库也须被忽略 (此前仅裸 hotspot.db 命中)
+data/*.db
+data/*.db-*
+data/*.sqlite
+data/*.sqlite3
 
 # Backup / runtime cache
 .merkle-snapshot.json

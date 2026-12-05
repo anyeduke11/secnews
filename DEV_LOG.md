@@ -1,8 +1,21 @@
 
 
 > **本文件只保留最近 25 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0471_DEV-0469.md`](docs/devlog/archive-DEV-0471_DEV-0469.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0472_DEV-0472.md`](docs/devlog/archive-DEV-0472_DEV-0472.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
+
+## [DEV-0497] 全站功能走查与代码审计（走查 36 页 + 六视角独立审查 + 门禁实测）
+
+- **时间**: 2026-12-05
+- **类型**: 审计批（docs-only；无代码改动；无 migration）
+- **触发**: owner 指令「针对全站进行逐个功能模拟用户访问和点击，同时对整站代码进行梳理和理解，分析其中的优缺点，要言之有理，并提供好的设计和开发方向，输出md格式审计方案和修复建议（含修复和接下来各功能的需求PRD方案）」。
+- **内容**: ① 隔离实例（后端 8766 / 前端 8898 代理、数据 = 生产库只读备份副本、调度器与启动追抓关闭、引擎 allowlist/会话目录指向隔离目录）逐页模拟用户走查 **36 页全走** + 16 条重定向 + 20 余次交互 + 560px 档响应式，全程 API 非 2xx = 0、0 白屏；② 六个互不沟通的独立只读审查（安全 / 数据 / 前端 / 后端 / 测试与 CI / 信息架构，原文在本机 `dev_data/audit_20261205/evidence/`，gitignore 未入仓）；③ 交付
+  [`docs/audit/FULLSITE_AUDIT_2026-12-05.md`](docs/audit/FULLSITE_AUDIT_2026-12-05.md)（约 600 行：结论先行 / 逐页走查表 / 优点 17 条 / 问题清单 P0×4·P1×14·P2·P3 / 根因与设计方向 / 修复批次 A–D / PRD 提案 ×6 / 决策卡 ×8 / 附录）+
+  [`docs/audit/FULLSITE_AUDIT_2026-12-05_WALKTHROUGH.md`](docs/audit/FULLSITE_AUDIT_2026-12-05_WALKTHROUGH.md)（逐页原始日志，含 F-21~F-23 取证与自查更正）。**本文为审计与提案，未经 owner 拍板不构成需求变更**；52 张走查截图与六份审查原文保留在 `dev_data/audit_20261205/`。
+- **关键发现（证据均在报告内）**: P0×4 —— ① 默认 provider 切到 Agnes 后，质量门/评估请求把 Agnes 密钥发往商汤端点（`ai_hub/service.py` 非 ollama 分支写死 sensenova 端点/模型；近 7 天 `gate_detect` 3,497 次 / 失败 3,490，401×1,838；`POST /api/llm/evaluate` 空结果报 `ok:true`；**修复后须轮换 `AGNES_API_KEY`**）；② CI 工作流 YAML 自 2026-08-30（`32895a4c`）损坏：`ScannerError line 241`，80 次运行 = 3 成功 / 77 失败，最后成功 08-19；③ 分类器正则无词边界（`TTP` 命中 URL 的 `http`，threat_intel 65% 假标签）+ 置信度 ≥0.6 自动确认并自动发布（`intel_items` 499 全 agent、已发布知识 102 条全来自情报）；④ 无鉴权控制面可驱动带 bash/写能力的引擎 + 272 个处理器可被跨域简单请求直达（含 `dry_run=false` 清理接口）。另：单测经 `pi` 真实出网调模型 —— `test_t1_trigger::test_score_fallback_when_ai_scores_empty` 间歇失败根因（临时库 `llm_usage_log` 实测 `pi|score|ok=1|3525ms`），T01 出网守卫只挂钩本进程 socket、管不到子进程。
+- **验证（实测数字）**: 门禁基线 tsc exit 0 / vitest 809 passed / vite build exit 0 / ruff 0 违规 / `generate_meta --check` OK（56/19/92/147/72，7/7 文档）/ harness errors 0 / **全量 pytest 1 failed(间歇) / 4,466 passed / 5 skipped**；生产零写入证明 = 走查前后指纹比对（`hotspot.db` sha256 `ae440b34…` 与 warm `1b736d5b…` 一致、mtime 一致，目录差额均为审计开始前已存在的 `.DS_Store`/`.gitkeep`）；隔离实例用后已停（8766/8898/引擎子进程 3211 均退出），~410MB 数据副本已删。
+- **风险/挂账**: ① 修复批次 A–D 与 PRD-1~6、决策卡 1–8 均为提案，待 owner 拍板后才并入权威 PRD / R0–R3 修复线；② F5 独立复核已完成：[`reviews/B-FULLSITE-AUDIT-2026-12-05.md`](reviews/B-FULLSITE-AUDIT-2026-12-05.md) 判定**成立**（9 项必查中 8 项命令/行号/数字精确复现，P1-11 以失败态复现出网机制；报告按复核意见修正 3 处：TTP 计次口径移除改用复核口径 665/6,624 行、659 条口径注记含 F5 近似 629 条、`service.py:420`→`:421`）；③ 11-23~11-28 六天零入库原因等 12 项未证实清单见报告附录 C。
+- **关联文件**: `docs/audit/FULLSITE_AUDIT_2026-12-05.md` · `docs/audit/FULLSITE_AUDIT_2026-12-05_WALKTHROUGH.md` · `reviews/B-FULLSITE-AUDIT-2026-12-05.md` · `DEV_LOG.md`(本条) · `DEV_LOG_INDEX.md`
 
 ## [DEV-0496] 外部批登记收口配套：指标测试改判 + gitleaks 证据豁免
 
@@ -419,45 +432,3 @@
 - **四门证据（2026-12-03，F5 修复后复跑）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 119 passed (119) / Tests 819 passed (819)**；`npx vite build --logLevel error` exit 0；`generate_meta.py --check` → OK（56/19/93/147/73）。
 - **挂账（不阻塞本批）**: ① 评分后 hub-stats 的 `review_due` 不重拉（对象总览与统计格下次进入刷新；到期队列已实时重拉）；② 浏览器像素取证仍受 browser guest 不可用阻塞；③ wiki 页面级浏览待后端补列表端点；④ `e2e/knowledge-flow.spec.ts` 的 6 模式 MODES（briefing/scan/alert/outbox）为 v0.7.0 遗留，待独立清理；⑤ `KnowledgeLayout` 的 KnowledgeActionBar / 知识展示入口仅保留在子路由骨架，主页未重复承载（子路由全部可达，非功能丢失）。
 - **关联文件**: `components/KnowledgePage.tsx` · `knowledge/home/KnowledgeHomePage.tsx` / `.test.tsx` · `home/homeModel.ts` / `.test.ts` · `home/GraphView.tsx` · `home/TaxonomyView.tsx` · `home/WikiView.tsx` · `home/CardsView.tsx` · `home/knowledge-home.css` · `api/knowledge.ts`（concepts 契约）· `components/secnews/knowledge/WikiItemBrowser.tsx`（联动）· `routes/index.tsx`（删 index Navigate）· `shell/shell-tokens.test.ts`（检查域）· `components/KnowledgePage.test.tsx` · `e2e/knowledge-flow.spec.ts` · `.gitignore`
-## [DEV-0472] V9-B4 前端重构：/work 工作台迁 V9 双 tab（今日简报 / 本周行动）
-
-- **时间**: 2026-12-03
-- **类型**: 前端页面重构（批 4/7：V9-B4）；无后端改动、无版本 bump（`backend/version.py` 仍 0.8.12）
-- **触发**: 承接 DEV-0470 六项裁决（NAV4 / 分批增量 / V9 暖纸+lime / 改写亮色 `:root` / V9 左侧栏壳 / 自冲突以 demo 为准），把 `/work`（demo `#page-workbench`）落地。
-- **结构（demo 保真）**: `pagehead`（eyebrow `AI OPERATIONS / 02` + h1 `AI 解读.` + 描述 + head-actions）→ `.sn-work-tabs` 双 tab（今日简报 / 本周行动）→ 两个 `.sn-work-view`。今日简报 = context-bar（真实头条）→ 四步 workflow（信号采集/语义理解/知识沉淀/行动建议）→ `workbench-grid`（左 AI 简报正文 / 右 行动清单 + 置信度 + runlog + 分析输入）；本周行动 = 本周行动队列（SLA）→ 能力验证四格 → 最近能力证据（KPI）→ handoff → 行动建议（advice 卡）→ 既有能力区块 10 卡 → 已挡条目。
-- **真实 API 接线（零 localStorage mock）**:
-  1. 今日简报 = `GET /api/v1/workflow/briefs?limit=7` 的 `body_md`（后端 `workflow_brief_service` 真实生成，`## 摘要/链路漏斗/在途积压/SLA/当日动作` 结构）+ `stats`。
-  2. **「运行分析」= `POST /api/v1/workflow/briefs/generate`**（demo 该按钮的真实对应；幂等命中既有返回 `created=false`），前端 `runAnalysis` → 重拉 briefs → 回今日简报 tab；失败 `role=alert` 提示条。
-  3. 上下文/分析输入 = `GET /api/hotspots?limit=3`（真实头条 + top3，点击进 `/deep/hotspot/:id`）。
-  4. 行动清单 = `GET /api/v1/advice?status=draft&limit=5`（真实建议 + counts）。
-  5. 四步状态 = `fetchPipe()` 的 `kl:*` funnel 真实计数（`kl:raw`→采集，`kl:refine+kl:link`→语义，`kl:structure+kl:publish`→沉淀，advice 总数→行动）。
-  6. 本周行动 = `GET /api/v1/workflow/slas?limit=8`（真实 SLA 跟踪项）。
-  7. 能力验证四格 = hotspots.total / knowledge since 7d total / advice counts.draft / reviews due 条数（全部真实计数）。
-  8. 最近能力证据 = `WorkbenchKpiPanel`（`GET /api/v1/workbench/kpi?days=7`）。
-- **缺陷修复（本批发现）**: `usePipe()` 在页面组件体取不到心跳 —— `PipeProvider` 在 `SentinelShell` 内部，页面组件体在 Provider 之外（`pipe.tsx:82-89` 注释已写明「pipe 只在壳的子树内可读」），context 默认值 `{pipe:null}` 会让四步恒为 pending。修法 = 页面自拉 `fetchPipe()`（壳心跳仍由 Provider 独立持有），并在测试里以 `/api/kl/pipeline/stats` fixture 锁住 done/active 推导。
-- **执行侧偏离（Rule 12 fail loud，demo 均为本地 mock 或无不匹配真实端点）**:
-  1. **「沉淀到知识库」按钮不实现**：`POST /api/v1/knowledge/generate` 必填 `case_id/judgment_id/action_id/cve_id` 四元组，与简报语义不匹配；无其它「写一条 wiki」前端可用端点 → 不造按钮（§4 挂账）。
-  2. **「成长报告」drawer（本地统计）→ 跳既有 `/report`**；**handoff「直接写一篇解读」→「去行动队列」(`/action`)**（无写作端点）。
-  3. **「AI 分析置信度」→「情报确认率」代理指标**：真实后端无置信度字段，`confidenceOf()` 取简报 `stats.funnel.stages[0]` 的 rate + `trunk_span_24h`，无统计时显示「—」（不编造数字）。
-  4. **能力验证四格**：demo 为本地 evidence 打分 → 改四个真实计数（今日情报 / 近 7 日知识 / 待确认建议 / 到期复习）。
-  5. **runlog**：demo 固定四行文案 → 真实 `sources registered / signals collected / deduplicated / graph linked / queue`，`ok=false` 渲染 ⚠（dead>0 或 queue.error>0）。
-  6. **`.action-card/.ability/.stage` 等 demo 通用类名 → 统一 `sn-` 前缀**（避免与既有/未来页面同名冲突）；demo `.work-tabs` 顶部 tab 用 `.sn-work-tab.active{background:var(--sn-inv);color:var(--sn-lime)}` 语义色；demo 字面色（`#e9eedf`/`#f1f2ec`/`#dce2d3` 等）→ `color-mix(--sn-lime/--sn-ink …)` 令牌近似；`.brief-header` 渐变 → 纯色 mix。
-  7. demo `#page-workbench` 的 `<div class="pagehead">` 判定为**页面级头部**（非壳层），放在页面组件内而非壳。
-- **既有功能保留（不因重排丢失）**: 能力区块 10 卡 / `WorkbenchKpiPanel` / `SuppressedItemsPanel` / 近 7 日增量 —— 全部迁入「本周行动」tab；`nav4_shell.test` 的能力卡断言随之指向 `work/WorkActionTab.tsx`（断言意图不变：三个工具入口必须仍可达）。
-- **新增文件**: `components/sentinel/work/workModel.ts`（162 行纯函数：parseBrief / workStages / confidenceOf / runlogLines / adviceDoneRatio / readingMinutes）· `work/WorkBriefTab.tsx`（229 行）· `work/WorkActionTab.tsx`（181 行）· `work/workModel.test.ts`（11 用例）；`WorkbenchPage.tsx` 重写为 182 行（原 133 行导航聚合页）。
-- **测试**: `WorkbenchPage.test.tsx` 重写 8 用例（默认 tab 真实简报正文 + 期号 + 四步 done/active + context-bar 头条；运行分析 POST 恰一次且显示不触发生成；切 tab 后 10 卡 + KPI + 已挡 + 四格 + SLA + 增量；行动清单 headline 与 `0 / 1 已确认`；两处空态；接口失败不崩；NAV4 高亮）。`workModel.test.ts` 11 用例锁语义（分节/加粗剥壳、第一个空档 active 且阻断后续、null 全 pending、置信度档位与「—」、runlog ok 判定、完成率、阅读时长）。
-- **四门证据（2026-12-03）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 117 passed (117) / Tests 805 passed (805)**，0 失败 0 跳过；`npx vite build --logLevel error` exit 0（仅 browserslist 数据旧提示）；`python3 scripts/generate_meta.py --check` → OK（56/19/93/147/73，7/7 文档一致）。悬空 token 守卫（3 用例）随全量绿。
-- **挂账**: ① 「沉淀到知识库」待后端提供简报→wiki 的直接端点后再接；② 浏览器像素取证仍受 browser guest 不可用阻塞（B4 同样只有源码层叠证据）；③ demo 简报的 insight-grid / brief-quote 为 mock 结构，真实 body_md 无对应内容 → 按 markdown 分节渲染（不做假洞察卡）。
-- **F5 双视角独立复核（`reviews/V9-B4-A.md` 保真复算 / `reviews/V9-B4-B.md` 接线与删除行）→ 10 项修复**:
-  1. **advice counts 真实键（B #1，阻断）**: 后端 `advice_service.py` 的 counts 是 `"{status}:{advice_type}"` 复合键（`count_by_status_type()` 拼装），原实现取 `counts.draft` → 生产「待确认建议」恒 `—`、完成率恒 `0/0`（旧 WorkbenchPage 同病）。新增 `sumAdviceCounts(counts, status)` 前缀聚合；测试 fixture 改真实键 `{'draft:detection':1}`，并在 workModel.test 加回归锁（flat `{draft:5}` 必须不生效）。
-  2. **knowledge total 不含 since（B #2，阻断）**: `api/knowledge_items.py` 的 `total = count_items(domain)` 忽略 `since` → 不能声称「近 7 日新增」。口径改为「知识库条目总数」（能力格 + sec-meta 同步），测试断言同步。
-  3. **hotspots 默认 7d（B #3，阻断）**: `api/hotspots.py` `time_range` 默认 `7d` → 「今日情报 · 24h 收录」格改为 `fetchIngested24h()`（复用壳同款 24h 口径）；上下文/分析输入仍用 7d top3（工作台需要更宽上下文，注释写明）。
-  4. **advice 单条埋点丢失（B #4）**: 原落地页每条 advice 有 `card_click{advice:<id>}` 埋点，重排后丢失 → 新增 `goAction(adviceId?)` 在页面层统一 `trackNav + navigate('/action')`，简报行动清单与行动建议卡都带 id。
-  5. **demo 层叠数值回改（A #3/#7/#8 + 新发现，全部主会话复算确认）**: `.sn-pagehead h1` 34→**32px**、`p` 13→**14px**（漏取 demo L55 顶层 refinement）；`.sn-panel` radius 14→**12**；`.sn-panel-title` margin-bottom 12→**18**；`.sn-task-item` flex/gap10/padding 11 13 → **grid 3 列 / gap 13 / padding 16**；`.sn-action-card` padding 20→**22**；`.sn-handoff` gap 12→**8**；`.sn-action-card-head h3` 14→**15px**。
-  6. **文案保真（A #11）**: 「能力验证」副标题恢复 demo 原文「用产出物与验证结果记录「我会了」，而不只是「我做过了」。」
-  7. **可辩护偏离（A #6 判不成立但按既有规则保留）**: demo `.context-bar small` 9px → 实现 10px，沿用 DEV-0471 已登记的「demo 9px 小字抬到 10px 可读性下限」规则，非新偏离。
-  8. **usePipe 自拉的代价（B 补充）**: 页面自拉 `fetchPipe()` 会与壳心跳各拉一次（sources/health + pipeline/stats 各 ×2）——接受：两者职责不同（壳渲染全局心跳、页面要 funnel 四步），且页面组件体在 Provider 外无法读 context。补 `runAnalysis` 成功后重拉 pipe（生成简报后漏斗计数可能变）。SSE 实时刷新未接（工作台为分析视图，登记挂账）。
-  9. **gitignore（B #8）**: 补 `/workspace/intel-*.json`（v0.9.0 P1 运行产物）。
-  10. **A 新发现 14 条未登记项**: 除上述已改数值外，其余为 demo 字面色/渐变→令牌近似、9px→10px、圆角散值收敛（B3 同款规则），逐项属已登记偏离族，不重复登记。
-- **四门证据（2026-12-03，F5 修复后复跑）**: `npx tsc --noEmit` exit 0；`npx vitest run` → **Test Files 117 passed (117) / Tests 805 passed (805)**；`npx vite build --logLevel error` exit 0；`python3 scripts/generate_meta.py --check` → OK（56/19/93/147/73）。悬空 token 守卫随全量绿。
-- **关联文件**: `frontend/src/components/sentinel/WorkbenchPage.tsx` · `WorkbenchPage.test.tsx` · `work/workModel.ts` / `.test.ts` · `work/WorkBriefTab.tsx` · `work/WorkActionTab.tsx` · `components/sentinel/sentinel.css`（V9-B4 段）· `routes/__tests__/nav4_shell.test.tsx`（断言定位迁移）· `.gitignore`

@@ -1,13 +1,14 @@
 # DEV_LOG 全量索引
 
-> 共 361 条（主文件 25 条 + 归档 336 条）；最后更新 2026-12-05 10:43。
+> 共 362 条（主文件 25 条 + 归档 337 条）；最后更新 2026-12-05 15:50。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 25 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 368 个 = 解析条目 361 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 369 个 = 解析条目 362 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
-| [DEV-0496] | 2026-12-05 - | 外部批登记收口配套：指标测试改判 + gitleaks 证据豁免 | `backend/tests/test_metric_registry.py` · `.gitleaks.toml` · | - |
+| [DEV-0497] | 2026-12-05 - | 全站功能走查与代码审计（走查 36 页 + 六视角独立审查 + 门禁实测） | `docs/audit/FULLSITE_AUDIT_2026-12-05.md` · `docs/audit/FULL | - |
+| [DEV-0496] | 2026-12-05 - | 外部批登记收口配套：指标测试改判 + gitleaks 证据豁免 | `backend/tests/test_metric_registry.py` · `frontend/src/shel | - |
 | [DEV-0495] | 2026-12-05 - | 资讯雷达采集核查与优化 + AI 介入抓取设计 | `backend/collectors/ai_security_collector.py` · `docs/v0.9.0 | - |
 | [DEV-0494] | 2026-12-05 - | 后端废弃接口退役（picked / alerts-v2 处置面 / commands） | `backend/api/hotspots.py` · `backend/api/alert_api.py` · `ba | - |
 | [DEV-0493] | 2026-12-04 - | P1 整站修复与五轮独立复核（R0-2～R0-5、R2-2） | `backend/api/wiki_tools.py` · `backend/services/wiki_tools_s | - |

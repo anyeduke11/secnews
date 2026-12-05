@@ -59,9 +59,8 @@ def register_extensions(app: FastAPI) -> None:
     # v0.8.6 P1-1 / M1: 提案审批循环 + Run 账本 (无条件 core)
     from backend.api import run_ledger_api
     app.include_router(run_ledger_api.router, tags=["run-ledger"])
-    # v0.8.6 P1-4 / M4: 对话式命令栏 (无条件 core)
-    from backend.api import command_bar_api
-    app.include_router(command_bar_api.router, tags=["command-bar"])
+    # v0.8.6 P1-4 / M4: 对话式命令栏 — DEV-0494 退役 (前端 CommandBar 随
+    # DEV-0485 删除, /api/commands 零消费者; CommandBarService 本体暂留)
     # v0.8.6 P1-5: 质量门禁拒收回放 (无条件 core)
     from backend.api import quality_api
     app.include_router(quality_api.router, tags=["quality"])

@@ -307,24 +307,5 @@ class TestLoadHelpersDegradation:
         assert ps._load_top_n() == 10
 
 
-class TestListPickedSince:
-    def test_returns_top_by_pick_score(self, temp_db):
-        from datetime import datetime, timedelta, timezone
-
-        from backend.repository.db import get_connection
-        from backend.repository.hotspot_repo import HotspotRepository
-        conn = get_connection()
-        now = datetime.now(timezone.utc)
-        ts = (now - timedelta(hours=1)).isoformat()
-        for i, pscore in enumerate([90.0, 70.0, 80.0]):
-            conn.execute(
-                "INSERT OR IGNORE INTO hotspots (id, title, url, source,"
-                " category, published_at, quality_score, score, summary,"
-                " fetched_at, ingested_at, pick_score)"
-                " VALUES (?, ?, ?, 'src', 'security', ?, 80, 80, '', ?, ?, ?)",
-                (f"pk_{i}", f"t{i}", f"https://y.com/{i}", ts, ts, ts, pscore),
-            )
-        since = (now - timedelta(days=7)).isoformat()
-        rows = HotspotRepository().list_picked_since(since, limit=2)
-        assert [r["pick_score"] for r in rows] == [90.0, 80.0]
-        assert rows[0]["id"] == "pk_0"
+# DEV-0494: TestListPickedSince 已删 — HotspotRepository.list_picked_since
+# 随 /api/hotspots/picked 端点退役 (唯一消费链 route→service→repo 三层同删)。

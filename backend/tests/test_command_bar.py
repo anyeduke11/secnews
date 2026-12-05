@@ -3,8 +3,9 @@
 验收三条映射:
 - ① 查询 "查过去两周 X 的信号" → 结果带来源链接 (v1_signals JOIN materials);
 - ② "为 X 建案" → 生成 proposal 而非直接建案 (source=command, 人审后生效);
-- ③ 每条命令可查 → GET /api/commands (command_log run record; PRD 原文写
-  /api/ops/runs 为 job_runs 专用口, 查询口回写见 DEV-0272 落账)。
+- ③ 每条命令可查 → CommandBarService.list_commands (command_log run record)。
+  DEV-0494: HTTP 面 /api/commands 已退役 (前端 CommandBar 随 DEV-0485 删除,
+  零消费者), 查询口收敛到服务层; 服务与 command_log 表暂留待 M4 整体裁决。
 
 契约 (Rule 9 WHY): 本地规则路由不猜 (unknown 必须给可选动作清单)、
 执行类诚实 unsupported 不伪装 proposal、command_log 行 = 命令 run record。
@@ -182,21 +183,9 @@ class TestRunCommand:
         assert items[0]["outcome"] == "error"
 
 
-# ── HTTP 契约 ───────────────────────────────────────────────────────
+# ── HTTP 契约 (DEV-0494 退役守卫) ─────────────────────────────────────
 
-def test_api_run_command_and_list(e2e_api_client):
-    client = e2e_api_client
-    r = client.post("/api/commands", json={"text": "为API主题建案"})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["intent"] == "create_case"
-    assert body["proposal_id"].startswith("prop_")
-
-    r = client.get("/api/commands")
-    assert r.status_code == 200
-    listing = r.json()
-    assert listing["total"] == 1
-    assert listing["items"][0]["intent"] == "create_case"
-
-    r = client.post("/api/commands", json={"text": ""})
-    assert r.status_code == 422  # Pydantic min_length
+def test_api_commands_retired(e2e_api_client):
+    """/api/commands 路由不得复活: POST/GET 均应 404/405。"""
+    assert e2e_api_client.post("/api/commands", json={"text": "x"}).status_code in (404, 405)
+    assert e2e_api_client.get("/api/commands").status_code in (404, 405)

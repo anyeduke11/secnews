@@ -59,7 +59,7 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "case_api", "judgment_api", "action_api", "action_ops_api", "run_api", "artifact_api",
     "run_ledger_api",  # v0.8.6 P1-1: proposal 审批 + Run 账本
     "run_plan_api",  # v0.8.9 C3-4: ExecutionPlan 审批 (默认拒绝, 无 gate 限制)
-    "command_bar_api",  # v0.8.6 P1-4: M4 命令栏
+    # DEV-0494: "command_bar_api" 随 /api/commands 退役移出白名单
     "quality_api",  # v0.8.6 P1-5: 拒收回放
     "quality_rules_api",  # v0.8.6 P2: 两层质量规则管理面
     "quality_rejection_api",  # DEV-0287 D5: 拒绝统计/信源信誉查询 (quality.py 拆出)

@@ -21,9 +21,20 @@ const SOURCES = { sources: [{ category: 'security', source_name: 'FreeBuf', stat
 function makeFetch() {
   return vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
+    // DEV-0493 口径迁移: 「今日收录」不再由壳拉 /api/hotspots?limit=1 取 total,
+    // 改走指标注册表 /api/metrics/today_intake 的 payload.value — 桩必须跟随契约,
+    // 否则壳渲染 "…" 而用例断言 "7 篇" (2026-12-05 复跑实测)。
     const body = url.startsWith('/api/sources/health') ? SOURCES
-      : url.startsWith('/api/hotspots') ? { total: 7 }
-        : {};
+      : url.startsWith('/api/metrics/today_intake')
+        ? {
+            metric_id: 'today_intake', label: '今日收录', value: 7,
+            window_start: '2026-12-04T16:00:00+00:00', window_end: '2026-12-05T16:00:00+00:00',
+            timezone: 'Asia/Shanghai', sample_limit: 1, source_table: 'hotspots',
+            cutoff_field: 'ingested_at', exclusions: ['is_fallback = 0', 'is_hidden = 0'],
+            consumers: ['shell heartbeat'],
+          }
+        : url.startsWith('/api/hotspots') ? { total: 7 }
+          : {};
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body) } as Response);
   });
 }
@@ -108,7 +119,9 @@ describe('SentinelShell', () => {
         <SentinelShell layer={null} ingested={null}><div>x</div></SentinelShell>
       </MemoryRouter>,
     );
-    expect(fetchMock.mock.calls.filter(c => String(c[0]).startsWith('/api/hotspots')).length).toBe(1);
+    // 守卫意图 (未随口径迁移改变): 显式传 ingested=null = 该页无此口径, 壳不得再自发取数;
+    // 取数口 2026-12-04 起为 /api/metrics/today_intake, 故按该前缀计数。
+    expect(fetchMock.mock.calls.filter(c => String(c[0]).startsWith('/api/metrics/today_intake')).length).toBe(1);
     // 心跳条其它格子无数据时也显示 "…", 只看「今日收录」这一格
     expect(screen.getByText('今日收录').nextElementSibling?.textContent).toBe('…');
   });

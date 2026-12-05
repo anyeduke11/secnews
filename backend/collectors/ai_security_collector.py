@@ -3,7 +3,9 @@
 继承 :class:`BaseCollector`：
 
 - ``category``  : ``Category.AI_SECURITY``
-- ``sources``   : SecurityWeek AI / BleepingComputer AI / Lil'Log / HN AI Security / 安全内参 / FreeBuf AI
+- ``sources``   : HN AI Security / 安全内参 / FreeBuf AI
+  (SecurityWeek / BleepingComputer / Lil'Log 三源 2026-08-02 起 disabled,
+   2026-12-05 DEV-0495 摘出常量 — 反爬受限, 待代理/crawl4ai 接管后回添)
 - ``timeout``   : 25s
 - ``max_items`` : 30（专题领域量级不大，精选即可）
 
@@ -19,33 +21,14 @@ from backend.domain.enums import Category
 
 AI_SECURITY_SOURCES: list[dict] = [
     # ---- English RSS sources ----
-    # 2026-08-02 实测: SecurityWeek RSS 直连 403, 代理 200(17 links), 需 proxy 可修复
-    # 当前 feedparser 路径不支持 proxy, 暂 disabled
-    {
-        "name": "SecurityWeek AI Security",
-        "url": "https://www.securityweek.com/ai-security/",
-        "rss_url": "https://www.securityweek.com/feed/",
-        "score": 83,
-        "keywords": ["AI security", "LLM", "machine learning", "adversarial"],
-        "renderer": "disabled",
-    },
-    # 2026-08-02: BleepingComputer AI 直连/代理均 403 (Cloudflare), 不可抓取
-    {
-        "name": "BleepingComputer AI",
-        "url": "https://www.bleepingcomputer.com/tag/artificial-intelligence/",
-        "score": 80,
-        "keywords": ["AI", "security", "LLM", "vulnerability"],
-        "renderer": "disabled",
-    },
-    # 2026-08-02: Lil'Log RSS 直连/代理均返回 CF 挑战页面(80KB 非 RSS 内容), 不可抓取
-    {
-        "name": "Lil'Log",
-        "url": "https://lilianweng.github.io/",
-        "rss_url": "https://lilianweng.github.io/index.xml",
-        "score": 88,
-        "keywords": ["AI safety", "alignment", "security", "LLM"],
-        "renderer": "disabled",
-    },
+    # DEV-0495 (2026-12-05) 空跑清理: 以下三源 renderer="disabled" 仍留在常量里,
+    # 每轮采集各产生一条 crawler_runs 失败/partial 记录 (7 天 3×~92 次 ≈ 276 次空跑,
+    # 并污染 source_health 24h 失败率信号) — 已摘出注册列表, 复现条件记录在案:
+    #   SecurityWeek AI Security  (2026-08-02: RSS 直连 403, 代理 200 → feedparser 路径不支持 proxy)
+    #   BleepingComputer AI       (2026-08-02: 直连/代理均 403 Cloudflare)
+    #   Lil'Log                   (2026-08-02: 直连/代理均返回 CF 挑战页 80KB 非 RSS;
+    #                              禁用前归档全量重放 4876 fetched / 0 accepted)
+    # 恢复路径: 代理配置就绪或 crawl4ai 渲染接管 (见 docs/v0.9.0/V0.9.0_AI_CRAWL_设计.md) 后回添。
     {
         "name": "HN AI Security",
         "url": "https://news.ycombinator.com/",

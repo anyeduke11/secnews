@@ -1,13 +1,16 @@
 # DEV_LOG 全量索引
 
-> 共 359 条（主文件 25 条 + 归档 334 条）；最后更新 2026-12-05 07:58。
+> 共 361 条（主文件 25 条 + 归档 336 条）；最后更新 2026-12-05 10:43。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 25 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 366 个 = 解析条目 359 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 368 个 = 解析条目 361 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
-| [DEV-0493] | 2026-12-04 - | P1 整站修复与五轮独立复核（R0-2～R0-5、R2-2） | `backend/api/wiki_tools.py` · `backend/services/report_window.py` · `backend/repository/migrations/150_attention_events_drop_fk.sql` · `frontend/src/shell/MenuNav.tsx` | R5 A1–A6 全部成立；Wiki 100/100 真实文件通过 |
+| [DEV-0496] | 2026-12-05 - | 外部批登记收口配套：指标测试改判 + gitleaks 证据豁免 | `backend/tests/test_metric_registry.py` · `.gitleaks.toml` · | - |
+| [DEV-0495] | 2026-12-05 - | 资讯雷达采集核查与优化 + AI 介入抓取设计 | `backend/collectors/ai_security_collector.py` · `docs/v0.9.0 | - |
+| [DEV-0494] | 2026-12-05 - | 后端废弃接口退役（picked / alerts-v2 处置面 / commands） | `backend/api/hotspots.py` · `backend/api/alert_api.py` · `ba | - |
+| [DEV-0493] | 2026-12-04 - | P1 整站修复与五轮独立复核（R0-2～R0-5、R2-2） | `backend/api/wiki_tools.py` · `backend/services/wiki_tools_s | - |
 | [DEV-0492] | 2026-12-04 - | FTS5 P0 健康探测修复（R0-1） | `backend/services/maintenance_service.py` · `backend/api/mai | - |
 | [DEV-0491] | 2026-12-04 - | 整站评审修复 Spec：R0–R3 与量化成功标准 | `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `docs/v0.9.0/V | - |
 | [DEV-0490] | 2026-12-04 - | Lucide 图标系统：全站行内 SVG → name 化 Icon（外部会话改动，本会话登记收口） | `frontend/src/components/icons/*`(新增) · `primitives/Icon.tsx | - |
@@ -32,7 +35,6 @@
 | [DEV-0471] | 2026-12-03 - | V9-B3 前端重构：资讯雷达页（采集轮询 + 雷达带四块）+ B2 悬空 token 回归修复 | `frontend/src/components/sentinel/feed/FeedRadar.tsx`（新）· `F | - |
 | [DEV-0470] | 2026-12-02 - | V9-B2 前端重构：NAV3 反转为 NAV4 四菜单 + V9 232px 暗色侧栏壳（band | `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（§壳形态与一级导航再裁决）· ` | - |
 | [DEV-0469] | 2026-12-02 - | v0.9.0 工具面开放：AGENT_ENGINE_TOOLS 实名白名单生效（无代码改动） | - | - |
-| [DEV-0468] | 2026-12-02 - | v0.9.0 V2 线上闭环：5 条真实 run + 回执 100%（owner 配置 token/ | - | - |
 | [DEV-0467] | 2026-12-02 - | v0.9.0 运行态核验：V1 真库 sweep + V2/V3 演练复跑（无代码改动） | - | - |
 | [DEV-0466] | 2026-12-02 - | v0.9.0 V5: Mac DMG 分发 — Electron 壳 + 内嵌后端（PyInstal | desktop:electron（main / preload / setup）· desktop:launcher（P | - |
 | [DEV-0465] | 2026-12-02 - | v0.9.0 V4: 呈现层 — 静默失败逐条可见 + feedback 死域回收（运行态卡 / s | backend:api（agent_engine_api / _registry_extensions）· backen | - |

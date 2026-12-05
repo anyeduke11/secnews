@@ -1,5 +1,36 @@
 # Changelog
 
+## [Unreleased] — 后端废弃接口退役与采集核查（2026-12-05，DEV-0494/DEV-0495，未发版）
+
+owner 裁决退役挂账零消费接口，并核查资讯雷达 30 分钟自动抓取。
+
+### Changed
+
+- **DEV-0494 接口退役**：`GET /api/hotspots/picked`（含 `hotspot_service.list_picked` /
+  `hotspot_repo.list_picked_since` 孤链）、`/api/alerts/v2` 列表/已读/read-all/resolve/evaluate
+  五端点（含 `alert_service` 四函数）、`/api/commands` 路由文件整体删除
+  （`CommandBarService` 与 `command_log` 表暂留待 M4 整体裁决）；
+  `unread-count` 保留（首页「行动」chip 消费）；routers 93→92；退役守卫测试三条防复活。
+- **DEV-0495 采集核查**：30 分钟节律实证正常（`collect_all` 每轮 :25/:55，
+  近 3 天 103/103 ok，日入库 324–405 篇）；`AI_SECURITY_SOURCES` 摘除 3 个
+  `renderer="disabled"` 源（此前每轮 3 次空跑、7 天 ≈276 条 failed/partial
+  噪声污染 source_health 失败率信号），复现条件留档注释。
+- **DEV-0496 收口配套**：`AppShell.test.tsx` / `SentinelHomePage.test.tsx` 两处桩跟随
+  DEV-0493 契约迁移修正（指标端点取数口 + 头条节点定位），HEAD 态独立 worktree 复跑
+  证实失败归属外部批；新增 `.gitleaks.toml`（`useDefault = true` 继承默认规则集 +
+  单文件 SHA-256 复核证据「路径+行内容双约束」豁免，随机形态密钥对实测仍报 2 条）。
+
+### Docs
+
+- 新增 `docs/v0.9.0/V0.9.0_AI_CRAWL_设计.md`：AI 介入资讯抓取 A1 渲染接管 /
+  A2 ai_hub 结构化抽取 / A3 Pi 意图驱动发现 / A4 衰减自愈 proposal 四分层，
+  每层带可数退出条件（设计提案，未实施）。
+
+### Verification
+
+- 后端聚焦（alert/command/hotspots/pick/core_routers/write_guard/collector 族）**336 passed**；
+  全量 pytest 收口时记录；`generate_meta --fix/--check` 通过（routers 92）；ruff 0。
+
 ## [Unreleased] — P1 整站修复（2026-12-04，DEV-0493，未发版）
 
 按整站修复 Spec R0-2～R0-5、R2-2 修复 Wiki 读取根、attention 跨库 FK、报告统计截断、复习孤儿卡与移动导航/抽屉可访问性。

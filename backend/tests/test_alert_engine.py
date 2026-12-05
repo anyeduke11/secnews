@@ -5,16 +5,17 @@
 2.  test_critical_cve_trigger          — CVSS ≥ 9.0 触发告警
 3.  test_critical_cve_below_threshold  — CVSS < 9.0 不触发
 4.  test_alert_event_stored            — 告警写入 alert_events 表
-5.  test_alert_event_api_get           — GET /api/alerts/v2 返回列表
-6.  test_alert_event_mark_read         — PUT /api/alerts/v2/{id}/read 标记已读
-7.  test_alert_event_read_all          — PUT /api/alerts/v2/read-all 全部标记已读
-8.  test_alert_unread_count            — GET /api/alerts/v2/unread-count 返回计数
-9.  test_alert_rule_disabled           — 禁用规则不被评估
-10. test_alert_concurrent_triggers     — 重复触发不创建重复事件
-11. test_alert_evaluate_all            — evaluate_all 返回正确统计
+5.  test_alert_unread_count            — GET /api/alerts/v2/unread-count 返回计数
+6.  test_alert_rule_disabled           — 禁用规则不被评估
+7.  test_alert_concurrent_triggers     — 重复触发不创建重复事件
+8.  test_alert_evaluate_all            — evaluate_all 返回正确统计
 
 2026-11-19 (四域删除): tech_stack_cve 规则随 CodeGarden 域退役
 (cg_projects 已 DROP) — 对应用例已删除, 引擎只保留 critical_cve。
+
+2026-12-05 (DEV-0494 接口退役): 告警列表 / 标记已读 / read-all / resolve /
+evaluate 端点随前端 NewsAlertList (DEV-0484) 零消费删除 — 对应用例移除,
+unread-count 保留并补退役守卫 (防路由复活)。
 """
 from __future__ import annotations
 
@@ -203,132 +204,56 @@ def test_alert_event_stored(temp_db):
 
 
 # ===========================================================================
-# 5. test_alert_event_api_get
-# ===========================================================================
-
-def test_alert_event_api_get(client, temp_db):
-    """GET /api/alerts/v2 返回告警列表."""
-    conn = get_connection()
-    _seed_rules(conn)
-    # 直接插入测试告警
-    now = datetime.now(timezone.utc).isoformat()
-    conn.execute(
-        "INSERT INTO alert_events (rule_id, rule_type, title, description, severity, source, created_at) "
-        "VALUES (1, 'critical_cve', 'CVE-2024-2222', 'Test alert', 'high', 'CVE-2024-2222', ?)",
-        (now,),
-    )
-    conn.commit()
-
-    r = client.get("/api/alerts/v2")
-    assert r.status_code == 200
-    data = r.json()
-    assert data["count"] >= 1
-    assert len(data["items"]) >= 1
-    assert "id" in data["items"][0]
-    assert "title" in data["items"][0]
-    assert "severity" in data["items"][0]
-
-
-# ===========================================================================
-# 6. test_alert_event_mark_read
-# ===========================================================================
-
-def test_alert_event_mark_read(client, temp_db):
-    """PUT /api/alerts/v2/{id}/read 标记为已读."""
-    conn = get_connection()
-    _seed_rules(conn)
-    # 直接插入测试告警
-    now = datetime.now(timezone.utc).isoformat()
-    conn.execute(
-        "INSERT INTO alert_events (rule_id, rule_type, title, description, severity, source, created_at) "
-        "VALUES (1, 'critical_cve', 'CVE-2024-3333', 'Test alert', 'high', 'CVE-2024-3333', ?)",
-        (now,),
-    )
-    conn.commit()
-
-    # 获取告警 ID
-    r = client.get("/api/alerts/v2")
-    assert r.status_code == 200
-    items = r.json()["items"]
-    assert len(items) >= 1
-    alert_id = items[0]["id"]
-
-    # 标记已读
-    r = client.put(f"/api/alerts/v2/{alert_id}/read")
-    assert r.status_code == 200
-    assert r.json()["status"] == "ok"
-
-    # 验证未读列表为空
-    r = client.get("/api/alerts/v2", params={"status": "unread"})
-    assert r.json()["count"] == 0
-
-
-# ===========================================================================
-# 7. test_alert_event_read_all
-# ===========================================================================
-
-def test_alert_event_read_all(client, temp_db):
-    """PUT /api/alerts/v2/read-all 全部标记已读."""
-    conn = get_connection()
-    _seed_rules(conn)
-    # 直接插入多条测试告警
-    now = datetime.now(timezone.utc).isoformat()
-    conn.execute(
-        "INSERT INTO alert_events (rule_id, rule_type, title, description, severity, source, created_at) "
-        "VALUES (1, 'critical_cve', 'CVE-2024-4444', 'Test alert 1', 'high', 'CVE-2024-4444', ?)",
-        (now,),
-    )
-    conn.execute(
-        "INSERT INTO alert_events (rule_id, rule_type, title, description, severity, source, created_at) "
-        "VALUES (1, 'critical_cve', 'CVE-2024-5555', 'Test alert 2', 'high', 'CVE-2024-5555', ?)",
-        (now,),
-    )
-    conn.commit()
-
-    r = client.put("/api/alerts/v2/read-all")
-    assert r.status_code == 200
-    assert r.json()["status"] == "ok"
-    assert r.json()["updated"] > 0
-
-    # 验证全部已读
-    r = client.get("/api/alerts/v2", params={"status": "unread"})
-    assert r.json()["count"] == 0
-
-
-# ===========================================================================
-# 8. test_alert_unread_count
+# 5. test_alert_unread_count (DEV-0494: v2 收缩后唯一存活端点)
 # ===========================================================================
 
 def test_alert_unread_count(client, temp_db):
-    """GET /api/alerts/v2/unread-count 返回正确计数."""
+    """unread-count 只统计未读, 且 scope=news 只统计资讯 4 规则.
+
+    WHY (Rule 9): 首页今日闭环「行动」chip 依赖 scope=news 口径 — 若把
+    项目告警或已读事件计入, chip 数字失真诱导误报; 处置面 (read/resolve)
+    已退役, 状态流转只剩引擎写入时的 unread。
+    """
     conn = get_connection()
     _seed_rules(conn)
-    # 直接插入测试告警
     now = datetime.now(timezone.utc).isoformat()
     conn.execute(
-        "INSERT INTO alert_events (rule_id, rule_type, title, description, severity, source, created_at) "
-        "VALUES (1, 'critical_cve', 'CVE-2024-6666', 'Test alert', 'high', 'CVE-2024-6666', ?)",
+        "INSERT INTO alert_events (rule_id, rule_type, title, description, severity, source, status, created_at) "
+        "VALUES (1, 'critical_cve', 'CVE-2024-6666', 'unread news-less', 'high', 'CVE-2024-6666', 'unread', ?)",
+        (now,),
+    )
+    conn.execute(
+        "INSERT INTO alert_events (rule_id, rule_type, title, description, severity, source, status, created_at) "
+        "VALUES (1, 'critical_cve', 'CVE-2024-6667', 'already read', 'high', 'CVE-2024-6667', 'read', ?)",
+        (now,),
+    )
+    conn.execute(
+        "INSERT INTO alert_events (rule_id, rule_type, title, description, severity, source, status, created_at) "
+        "VALUES (1, 'critical_vuln', 'SRC-001', 'news unread', 'high', 'SRC-001', 'unread', ?)",
         (now,),
     )
     conn.commit()
 
-    # 触发后应有未读
     r = client.get("/api/alerts/v2/unread-count")
     assert r.status_code == 200
-    assert r.json()["count"] >= 1
+    assert r.json()["count"] == 2  # read 行不计
 
-    # 标记一个已读
-    r = client.get("/api/alerts/v2")
-    alert_id = r.json()["items"][0]["id"]
-    client.put(f"/api/alerts/v2/{alert_id}/read")
+    r = client.get("/api/alerts/v2/unread-count", params={"scope": "news"})
+    assert r.status_code == 200
+    assert r.json()["count"] == 1  # 仅 NEWS_ALERT_RULE_TYPES (critical_vuln)
 
-    # 未读计数应减少
-    r = client.get("/api/alerts/v2/unread-count")
-    assert r.json()["count"] == 0
+
+def test_alert_v2_disposal_endpoints_retired(client, temp_db):
+    """DEV-0494 退役守卫: 列表/处置/evaluate 端点不得复活 (404/405)。"""
+    assert client.get("/api/alerts/v2").status_code in (404, 405)
+    assert client.put("/api/alerts/v2/1/read").status_code in (404, 405)
+    assert client.put("/api/alerts/v2/read-all").status_code in (404, 405)
+    assert client.put("/api/alerts/v2/1/resolve").status_code in (404, 405)
+    assert client.post("/api/alerts/v2/evaluate").status_code in (404, 405)
 
 
 # ===========================================================================
-# 9. test_alert_rule_disabled
+# 6. test_alert_rule_disabled
 # ===========================================================================
 
 def test_alert_rule_disabled(temp_db):
@@ -349,7 +274,7 @@ def test_alert_rule_disabled(temp_db):
 
 
 # ===========================================================================
-# 10. test_alert_concurrent_triggers
+# 7. test_alert_concurrent_triggers
 # ===========================================================================
 
 def test_alert_concurrent_triggers(temp_db):
@@ -371,7 +296,7 @@ def test_alert_concurrent_triggers(temp_db):
 
 
 # ===========================================================================
-# 11. test_alert_evaluate_all
+# 8. test_alert_evaluate_all
 # ===========================================================================
 
 def test_alert_evaluate_all(temp_db):

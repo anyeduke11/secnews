@@ -85,15 +85,8 @@ const REG_FIXTURE: FixtureBody = {
   ],
 };
 
-/** 精选视图 (P2 2026-09-27): GET /api/hotspots/picked 返回, pick_score DESC */
-const PICKED_FIXTURE = {
-  count: 2,
-  items: [
-    { id: 'pk1', title: '精选条目一', url: 'https://example.com/p1', source: 'FreeBuf', category: 'security', summary: '长文摘要', quality_score: 88, pick_score: 92.5, published_at: nowIso(), fetched_at: nowIso() },
-    { id: 'pk2', title: '精选条目二', url: 'https://example.com/p2', source: 'HN', category: 'tech', summary: '', quality_score: 80, pick_score: 85.1, published_at: nowIso(), fetched_at: nowIso() },
-  ],
-};
-
+// DEV-0494: PICKED_FIXTURE 与 /api/hotspots/picked mock 分支已删 —
+// 该端点随前端精选视图退役 (DEV-0484) 后本批从后端摘除, 桩不再需要前置匹配。
 const SOURCES_FIXTURE = {
   version: 'test',
   sources: [
@@ -111,10 +104,6 @@ function mockFetch(hotspotBody: FixtureBody = HOTSPOT_FIXTURE) {
   return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
-    if (url.startsWith('/api/hotspots/picked')) {
-      // 精选视图 (P2 2026-09-27): 分支必须先于 /api/hotspots 前缀匹配
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(PICKED_FIXTURE) } as Response);
-    }
     if (url.startsWith('/api/hotspots') && url.includes('intel_domain=compliance_regulatory')) {
       // V9-B3 监管雷达固定查询 (7d / limit=3): 独立条目集, 不与主列数据集串味
       return Promise.resolve({ ok: true, json: () => Promise.resolve(REG_FIXTURE) } as Response);
@@ -287,9 +276,12 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
 
     // 头条标题 (综合第一位, 不因告警抽取而降位)
+    // DEV-0493 起页面新增标题 <h1>资讯雷达</h1>, 头条本身是 <h2 class="headline"> —
+    // 「数据驱动」的证据必须落在头条节点上, 不能只看页面标题 (否则桩数据没到也绿)。
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('企业自建大模型网关曝出未授权访问风险');
+      expect(document.querySelector('h2.headline')).toHaveTextContent('企业自建大模型网关曝出未授权访问风险');
     });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('资讯雷达');
     // 管道统计: 源在线 2/3, 今日收录 5 篇
     await waitFor(() => {
       expect(screen.getByText('5 篇')).toBeInTheDocument();

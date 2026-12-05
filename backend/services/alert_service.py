@@ -270,35 +270,11 @@ def _load_hotspot(hotspot_id: str) -> dict | None:
 
 
 # ---------------------------------------------------------------------------
-# alert_events CRUD (Phase 12 /api/alerts/v2 SQL 下沉, Batch 2)
+# alert_events 只读面 (Phase 12 /api/alerts/v2 收缩后仅存未读计数)
 # ---------------------------------------------------------------------------
-# alert_events 表暂无 repo (AlertEngine 直写), Batch 2 先把 API 直连 SQL
-# 收敛到本服务; Batch 3 补 AlertEventRepository 后可再迁移.
-def list_alert_events(
-    status: str | None = None,
-    severity: str | None = None,
-    rule_type: str | None = None,
-    limit: int = 50,
-) -> list[dict]:
-    """列出告警事件, 支持 status/severity/rule_type 筛选, created_at 倒序."""
-    sql = "SELECT * FROM alert_events WHERE 1=1"
-    params: list = []
-    if status:
-        sql += " AND status = ?"
-        params.append(status)
-    if severity:
-        sql += " AND severity = ?"
-        params.append(severity)
-    if rule_type:
-        sql += " AND rule_type = ?"
-        params.append(rule_type)
-    sql += " ORDER BY created_at DESC LIMIT ?"
-    params.append(limit)
-
-    rows = get_connection().execute(sql, params).fetchall()
-    return [dict(r) for r in rows]
-
-
+# DEV-0494: list_alert_events / mark_alert_read / mark_all_alerts_read /
+# resolve_alert_event 已删 — 唯一消费方 alert_api 列表/处置端点随前端
+# NewsAlertList (DEV-0484) 退役; alert_events 写者仍是 AlertEngine。
 NEWS_ALERT_RULE_TYPES = (
     "critical_vuln", "major_security_event",
     "major_ai_security_event", "must_know_regulatory",
@@ -319,35 +295,3 @@ def unread_alert_count(rule_types: tuple[str, ...] | None = None) -> int:
             "SELECT COUNT(*) AS c FROM alert_events WHERE status = 'unread'"
         ).fetchone()
     return int(row["c"])
-
-
-def mark_alert_read(alert_id: int) -> bool:
-    """标记单条告警已读. 返回是否真更新了行."""
-    now = datetime.now(timezone.utc).isoformat()
-    cur = get_connection().execute(
-        "UPDATE alert_events SET status = 'read', read_at = ? "
-        "WHERE id = ? AND status = 'unread'",
-        (now, alert_id),
-    )
-    return cur.rowcount > 0
-
-
-def mark_all_alerts_read() -> int:
-    """全部未读标记已读. 返回更新行数."""
-    now = datetime.now(timezone.utc).isoformat()
-    cur = get_connection().execute(
-        "UPDATE alert_events SET status = 'read', read_at = ? "
-        "WHERE status = 'unread'",
-        (now,),
-    )
-    return cur.rowcount
-
-
-def resolve_alert_event(alert_id: int) -> bool:
-    """标记单条告警已解决. 返回是否真更新了行."""
-    now = datetime.now(timezone.utc).isoformat()
-    cur = get_connection().execute(
-        "UPDATE alert_events SET status = 'resolved', read_at = ? WHERE id = ?",
-        (now, alert_id),
-    )
-    return cur.rowcount > 0

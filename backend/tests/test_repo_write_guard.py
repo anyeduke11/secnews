@@ -71,7 +71,7 @@ _EXEMPT_TABLES: dict[str, str] = {
     "feedback_log": "services/agent_memory/memory.py",
     # 告警域
     "alert_deliveries": "services/alert_dispatcher.py",
-    "alert_events": "services/alert_engine.py, services/alert_service.py",
+    "alert_events": "services/alert_engine.py",  # DEV-0491: alert_service 处置面删除后仅剩读
     # 安全图谱域 (ATT&CK 加载器)
     "attack_cwe_map": "services/attack_loader.py",
     "attack_techniques": "services/attack_loader.py",

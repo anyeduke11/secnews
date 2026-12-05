@@ -615,16 +615,9 @@ class HotspotService:
         }
 
     # ------------------------------------------------------------------
-    def list_picked(self, days: int = 2, limit: int = 30) -> list[dict]:
-        """精选视图 Top-N (2026-09-27 四模式 P2): pick_score DESC。
-
-        pick_score 由 pick_service 每轮采集尾部落列, NULL (未入选) 不返回。
-        api 层经本方法读 repo — api 严禁直接 import repository (硬规则)。
-        """
-        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-        return _hrepo.list_picked_since(since, limit)
-
-    # ------------------------------------------------------------------
+    # DEV-0494 接口退役: list_picked (GET /api/hotspots/picked 唯一消费者) 已删 —
+    # 前端精选视图随 DEV-0484 清理; pick_score 列仍由 pick_service 落列、
+    # wiki_archiver 消费, 写入链不动。
     def count_by_category(self, time_range: TimeRange = TimeRange.D7) -> dict[str, int]:
         """每个 category 在指定 time_range 内的热点数。走 static_cache (per-time_range)。
 

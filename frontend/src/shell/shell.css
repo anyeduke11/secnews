@@ -200,7 +200,7 @@
 }
 
 /* DEV-0485: 命令栏 cmdbar/cmd-result 样式块已随 CommandBar 组件删除 —
-   搜索唯一入口 = 页内资讯搜索框 (.search-box-feed); 后端 /api/commands 端点保留未动。 */
+   搜索唯一入口 = 页内资讯搜索框 (.search-box-feed); 后端 /api/commands 已随 DEV-0494 退役。 */
 
 /* ===== topbar 右段: 主题切换 + 时钟 ===== */
 .sentinel .sn-meta{display:flex;align-items:center;gap:14px;flex:none;font-family:var(--sn-mono);font-size:11.5px;color:var(--sn-ink-3)}

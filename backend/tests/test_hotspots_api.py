@@ -293,46 +293,9 @@ class TestPracticeDomainBoost:
 
 # ===========================================================================
 # P2 2026-09-27 — GET /api/hotspots/picked (精选 Top-N)
+# DEV-0494 退役: 前端精选视图随 DEV-0484 清理删除, 本端点零消费者,
+# 路由/service/repo 三层已删 (pick_score 列写入链与 wiki_archiver 消费不受影响)。
 # ===========================================================================
-class TestPickedEndpoint:
-    def _seed_pick_scores(self):
-        """3 条带 pick_score (90/70/80) + 1 条 NULL (未入选)。"""
-        conn = db.get_connection()
-        ts = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
-        for i, pscore in enumerate([90.0, 70.0, 80.0]):
-            conn.execute(
-                "INSERT OR IGNORE INTO hotspots (id, title, url, source,"
-                " category, published_at, quality_score, score, summary,"
-                " fetched_at, ingested_at, pick_score)"
-                " VALUES (?, ?, ?, 'src', 'security', ?, 80, 80, '', ?, ?, ?)",
-                (f"pk_{i}", f"t{i}", f"https://y.com/{i}", ts, ts, ts, pscore),
-            )
-        conn.execute(
-            "INSERT OR IGNORE INTO hotspots (id, title, url, source,"
-            " category, published_at, quality_score, score, summary,"
-            " fetched_at, ingested_at, pick_score)"
-            " VALUES ('pk_null', 't-null', 'https://y.com/n', 'src',"
-            " 'security', ?, 80, 80, '', ?, ?, NULL)",
-            (ts, ts, ts),
-        )
-
-    def test_picked_top_n_by_pick_score_desc_excludes_null(self, client, temp_db):
-        """pick_score DESC 排序 + Top-N 钳制 + NULL (未入选) 不返回。
-
-        路由顺序契约: /picked 注册在 /{item_id} 之前 — 否则该请求被
-        吞成详情查询 (404), 本用例即红。
-        """
-        self._seed_pick_scores()
-        r = client.get("/api/hotspots/picked", params={"days": 7, "limit": 2})
-        assert r.status_code == 200
-        body = r.json()
-        assert body["count"] == 2
-        assert [it["pick_score"] for it in body["items"]] == [90.0, 80.0]
-        assert body["items"][0]["id"] == "pk_0"
-        assert all(it["id"] != "pk_null" for it in body["items"])
-
-    def test_picked_param_validation(self, client, temp_db):
-        """Query 约束: days ∈ [1,7], limit ∈ [1,50], 越界 → 422。"""
-        assert client.get("/api/hotspots/picked", params={"days": 8}).status_code == 422
-        assert client.get("/api/hotspots/picked", params={"limit": 51}).status_code == 422
-        assert client.get("/api/hotspots/picked", params={"days": 0}).status_code == 422
+def test_picked_endpoint_retired(client, temp_db):
+    """退役守卫: /api/hotspots/picked 必须 404 (防止路由复活)。"""
+    assert client.get("/api/hotspots/picked").status_code == 404

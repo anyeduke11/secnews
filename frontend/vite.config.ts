@@ -1,6 +1,33 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { configDefaults } from 'vitest/config'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// v0.9.0 B-4 (DEV-0518): 后端 token 默认启用 — dev 代理统一注入 X-Hotspot-Token,
+// 前端 fetch 与 EventSource (无法带自定义头) 都经此通道, 前端零改动。
+// 与后端 resolve_api_token() 共用同一持久化文件 backend/data/api_token:
+// 存在即读取; 缺失则按同规格预生成并 0600 落盘 (先后端/vite 启动顺序无关)。
+const here = dirname(fileURLToPath(import.meta.url))
+function devApiToken(): string {
+  const explicit = (process.env.HOTSPOT_API_TOKEN ?? '').trim()
+  if (explicit) return explicit
+  const file = resolve(here, '../backend/data/api_token')
+  try {
+    if (existsSync(file)) {
+      const stored = readFileSync(file, 'utf8').trim()
+      if (stored) return stored
+    }
+    const token = randomBytes(32).toString('base64url')
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, `${token}\n`, { mode: 0o600 })
+    return token
+  } catch {
+    return '' // 读写失败: 后端将用进程内随机 token, dev 需显式设 HOTSPOT_API_TOKEN
+  }
+}
 
 // v1.0 R22 服务恢复: 代理目标从 env 读 (dev 模式 8766 / 生产 8000)
 // HOTSPOT_BACKEND_PORT 在 dev_environment.sh start-backend 时 export,
@@ -21,6 +48,14 @@ export default defineConfig({
       '/api': {
         target: backendTarget,
         changeOrigin: true,
+        // B-4: 代理层注入 token (含 SSE /api/events — EventSource 无法自定义头)
+        configure: (proxy) => {
+          const token = devApiToken()
+          if (!token) return
+          proxy.on('proxyReq', (proxyReq) => {
+            proxyReq.setHeader('x-hotspot-token', token)
+          })
+        },
       }
     }
   },

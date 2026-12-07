@@ -5,6 +5,7 @@
  * 增长口径按 concepts.updated_at 实测标注, 后端无 created_at / 无历史快照 → 不伪造时间序列。
  */
 import { Icon } from '../../../primitives/Icon';
+import { DevOnly } from '../../../primitives/DevOnly';
 import {
   domainLabel, domainOf, shortDate,
   type ConceptDetail, type ConceptMeta, type GraphNode, type GraphStats,
@@ -83,7 +84,7 @@ export function GraphSide({ selected, selectedMeta, detail, detailError, selecte
         <h3>关联条目<span className="kg-mod-note num">LINKED ITEMS</span></h3>
         {selected && detailError && <p className="kg-hint">{detailError}</p>}
         {!selected ? (
-          <p className="kg-hint">{'未选择节点 — 关联条目来自 /api/knowledge/concepts/{slug} 的 items 字段。'}</p>
+          <p className="kg-hint">{'未选择节点 — 选中概念节点后，这里列出其关联的知识条目。'}</p>
         ) : detail ? (
           detail.items.length === 0 ? (
             <p className="kg-hint">该概念的 source_items 为空（例如由安全实体导入的 CVE 节点），后端没有可读的来源条目。</p>
@@ -113,7 +114,7 @@ export function GraphSide({ selected, selectedMeta, detail, detailError, selecte
       <section className="kg-mod">
         <h3>本周增长<span className="kg-mod-note num">UPDATED ≤7D</span></h3>
         {metaCount === 0 ? (
-          <p className="kg-hint">/api/knowledge/concepts 未返回数据，增长口径暂不可用。</p>
+          <p className="kg-hint">概念清单暂无数据，增长口径暂不可用。</p>
         ) : (
           <>
             <div className="kg-growth">
@@ -150,7 +151,7 @@ export function GraphSide({ selected, selectedMeta, detail, detailError, selecte
         )}
       </section>
 
-      <p className="kg-side-end mono">数据源 /api/knowledge/graph · /api/knowledge/concepts</p>
+      <p className="kg-side-end mono"><DevOnly>数据源 /api/knowledge/graph · /api/knowledge/concepts</DevOnly></p>
     </aside>
   );
 }

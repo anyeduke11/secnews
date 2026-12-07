@@ -44,7 +44,7 @@ export function GraphCanvas({ loading, error, nodeCount, edgeCount, metaCount, s
             <Icon name="network" size={20} />
           </div>
           <h3>图谱暂无节点</h3>
-          <p>后端 /api/knowledge/graph 返回空集合。条目经编译产出概念后才会出现在这里。</p>
+          <p>知识图谱接口暂无数据 — 条目经编译产出概念后才会出现在这里。</p>
           <button className="empty-cta" onClick={() => onNavigate('/')}>返回资讯首页</button>
         </div>
       ) : (

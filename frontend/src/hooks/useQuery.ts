@@ -7,8 +7,12 @@
  * 设计:
  *   - 模块级缓存 Map<key, entry>, entry 持有不可变快照 (useSyncExternalStore 要求)
  *   - entry 自带取数函数 / 空判定 / 订阅者, invalidate 不依赖旁路注册表
- *   - 同一 key 有在途请求时, 后来者复用同一 Promise (去抖 + 去重)
+ *   - 同一 key 有在途请求时, 后来者复用同一 Promise (去抖 + 去重);
+ *     refetch / invalidate 属「数据已过期」, 中断 (abort) 在途旧请求重新拉取
  *   - 命中缓存立即返回数据 (无 loading 闪烁); refetch / invalidate 才重新拉取
+ *   - 竞态守卫 (v0.9.0 R3 D-2, DEV-0515): 每次 load 带 generation 序号 +
+ *     AbortController; fetcher 收 `{ signal }` (可透传给 fetch), 过期结果
+ *     (gen 不匹配 / AbortError) 一律丢弃, 不再 publish 覆盖新数据
  *   - state 取值与 primitives/AsyncState 的 AsyncStatus 对齐:
  *       loading | ready | empty | error   (契约 §5 的 success ≡ 本实现的 ready)
  *   - invalidate(keyOrPrefix) 支持前缀 (例 'feed:' 命中 'feed:list:1'),
@@ -39,14 +43,22 @@ export interface UseQueryOptions<T> {
   enabled?: boolean;
 }
 
+/** fetcher 上下文 (D-2): signal 随本次 load 的 AbortController, 中断/换代时 aborted */
+export interface QueryFetchContext {
+  signal: AbortSignal;
+}
+
 interface QueryEntry<T> {
   key: string;
   snapshot: QuerySnapshot<T>;
   listeners: Set<() => void>;
   promise: Promise<void> | null;
-  fetcher: (() => Promise<T>) | null;
+  fetcher: ((ctx: QueryFetchContext) => Promise<T>) | null;
   isEmpty: (data: T) => boolean;
   lastUsed: number;
+  /** 请求序号: 每次 load 自增, resolve 时不匹配即判定过期丢弃 */
+  gen: number;
+  controller: AbortController | null;
 }
 
 /** 缓存条目上限: 超过后淘汰无订阅者的最久未用条目 */
@@ -78,11 +90,22 @@ function ensureEntry<T>(key: string): QueryEntry<T> {
       fetcher: null,
       isEmpty: defaultIsEmpty as (data: T) => boolean,
       lastUsed: Date.now(),
+      gen: 0,
+      controller: null,
     };
     entries.set(key, entry as QueryEntry<unknown>);
     evictIfNeeded();
   }
   return entry;
+}
+
+/** 淘汰条目: 顺带中断在途请求, 防止为已无人消费的 key 继续占连接 */
+function dropEntry(key: string): void {
+  const entry = entries.get(key);
+  if (!entry) return;
+  entry.gen += 1;
+  entry.controller?.abort();
+  entries.delete(key);
 }
 
 function evictIfNeeded(): void {
@@ -92,7 +115,7 @@ function evictIfNeeded(): void {
     .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
   for (const [key] of idle) {
     if (entries.size <= MAX_ENTRIES) break;
-    entries.delete(key);
+    dropEntry(key);
   }
 }
 
@@ -104,11 +127,25 @@ function publish<T>(key: string, snapshot: QuerySnapshot<T>): void {
   for (const listener of entry.listeners) listener();
 }
 
-async function load<T>(entry: QueryEntry<T>): Promise<void> {
-  if (entry.promise) return entry.promise;
+/**
+ * 拉取一次并落缓存。
+ * - 默认 (interrupt=false): 已有在途请求则复用 (并发去重)。
+ * - interrupt=true (refetch / invalidate): 数据已过期, abort 旧请求、
+ *   generation 自增使旧结果作废, 立即发起新请求。
+ */
+async function load<T>(entry: QueryEntry<T>, interrupt = false): Promise<void> {
+  if (entry.promise) {
+    if (!interrupt) return entry.promise;
+    entry.gen += 1;
+    entry.controller?.abort();
+    entry.promise = null;
+  }
   const fetcher = entry.fetcher;
   if (!fetcher) return;
   const isEmpty = entry.isEmpty;
+  const controller = new AbortController();
+  const gen = ++entry.gen;
+  entry.controller = controller;
 
   // 已有数据时保持当前状态 (避免重拉导致闪白); 首次加载才置 loading
   if (entry.snapshot.data === undefined && entry.snapshot.state !== 'error') {
@@ -117,13 +154,19 @@ async function load<T>(entry: QueryEntry<T>): Promise<void> {
 
   entry.promise = (async () => {
     try {
-      const data = await fetcher();
+      const data = await fetcher({ signal: controller.signal });
+      if (entry.gen !== gen) return; // 过期结果: 丢弃, 不覆盖新数据
       publish<T>(entry.key, { data, state: isEmpty(data) ? 'empty' : 'ready', error: null });
     } catch (e: unknown) {
+      if (entry.gen !== gen) return;
+      if (e instanceof Error && e.name === 'AbortError') return; // 主动中断: 静默
       const message = e instanceof Error && e.message ? e.message : '请求失败';
       publish<T>(entry.key, { data: entry.snapshot.data, state: 'error', error: message });
     } finally {
-      entry.promise = null;
+      if (entry.gen === gen) {
+        entry.promise = null;
+        entry.controller = null;
+      }
     }
   })();
   return entry.promise;
@@ -137,11 +180,10 @@ export function invalidate(keyOrPrefix: string): void {
   for (const [key, entry] of entries) {
     if (key !== keyOrPrefix && !key.startsWith(keyOrPrefix)) continue;
     if (entry.listeners.size === 0) {
-      entries.delete(key);
+      dropEntry(key);
       continue;
     }
-    if (entry.promise) continue;
-    void load(entry as QueryEntry<unknown>);
+    void load(entry as QueryEntry<unknown>, true);
   }
 }
 
@@ -162,11 +204,12 @@ export function bindInvalidateOn(
  * 查询 hook。
  *
  * @param key     缓存键 (同 key 共享请求); null 表示不查询
- * @param fetcher 取数函数 (通常来自 api/<domain>.ts)
+ * @param fetcher 取数函数 (通常来自 api/<domain>.ts); 收 `{ signal }` —
+ *                透传给 fetch 即可在中断/换代时取消在途请求
  */
 export function useQuery<T>(
   key: string | null,
-  fetcher: () => Promise<T>,
+  fetcher: (ctx: QueryFetchContext) => Promise<T>,
   options: UseQueryOptions<T> = {},
 ): QueryResult<T> {
   const enabled = key !== null && (options.enabled ?? true);
@@ -207,13 +250,13 @@ export function useQuery<T>(
     const entry = ensureEntry<T>(key);
     entry.fetcher = fetcher;
     entry.isEmpty = isEmpty;
-    void load(entry);
+    void load(entry, true);
   }, [key, enabled, fetcher, isEmpty]);
 
   return { ...snapshot, refetch };
 }
 
-/** 仅供测试: 清空模块级缓存 */
+/** 仅供测试: 清空模块级缓存 (顺带中断全部在途请求) */
 export function __resetQueryCache(): void {
-  entries.clear();
+  for (const key of [...entries.keys()]) dropEntry(key);
 }

@@ -16,7 +16,8 @@
  *   <div dangerouslySetInnerHTML={{ __html: renderInlineMarkdown(claim) }} />
  *   React 已经做了 XSS 转义在 dangerouslySetInnerHTML 上不安全; 但前端
  *   judgment claim 是后端 Pydantic 序列化产物, 服务层已限制 ≤ 10KB + 不含 HTML.
- *   进一步 XSS 防护在 server 端 (text/html Content-Type + CSP) 而非 client 渲染层.
+ *   进一步 XSS 防护在 server 端 (v0.9.0 B-4 起后端安全响应头 + 桌面静态层 CSP /
+ *   frontend/index.html 同源策略), 而非 client 渲染层.
  */
 export function renderInlineMarkdown(md: string | null | undefined): string {
   if (!md) return '';

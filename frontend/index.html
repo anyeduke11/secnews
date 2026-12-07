@@ -2,6 +2,13 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <!-- v0.9.0 B-4 (FULLSITE_AUDIT_2026-12-05 §5): SPA 内容安全策略 — 同源资源 +
+         内联主题脚本/字体切换 + Google Fonts; 连接仅自身 (含 SSE ws)。桌面静态层
+         会下发同名 CSP 头, 此处为静态部署兜底。 -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' ws: wss:; base-uri 'self'; form-action 'self'"
+    />
     <!-- R0 防首屏闪烁 (2026-11-30 视觉重做): 先于 CSS 解析与 React 挂载写 data-theme「解析值」。
          localStorage 'hotspot-theme' 存意图 (light|dark|paper|system);
          system/非法值按 prefers-color-scheme 解析 → data-theme 只落 light|dark|paper,

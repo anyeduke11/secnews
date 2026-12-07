@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import type { ConceptDetail } from '../types';
 import { getKnowledgeConceptDetail } from '../api/knowledge';
 import { Icon } from '../primitives/Icon';
+import { Dialog } from '../primitives/Dialog';
 
 interface ConceptDetailDialogProps {
   slug: string | null;
@@ -39,17 +40,14 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
   if (!slug) return null;
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 50,
-        backgroundColor: 'var(--bg-overlay)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}
+    <Dialog
+      open
+      onClose={onClose}
+      labelledBy="concept-dlg-title"
+      overlayClassName="bg-[var(--bg-overlay)] p-4"
+      className="tech-modal p-4"
     >
       <div
-        onClick={e => e.stopPropagation()}
-        className="tech-modal p-4"
         style={{
           width: '640px',
           maxWidth: '90vw',
@@ -59,7 +57,7 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
       >
         {/* 顶部标题 */}
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+          <h3 id="concept-dlg-title" className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
             <Icon name="book-open" size={16} />
             概念详情
           </h3>
@@ -154,6 +152,6 @@ export function ConceptDetailDialog({ slug, onClose, onSelectItem }: ConceptDeta
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -4,7 +4,8 @@ import { listHotspots, triggerRefresh } from '../api/hotspots';
 
 // Phase 38: 页大小可调 (100/200), 居中显示在网格尾部
 // 上限来自后端 Query(50, ge=1, le=200) —— 300/400 会被 API 拒 422。
-export const PAGE_SIZE_OPTIONS = [100, 200] as const;
+// D-2 (DEV-0515): 新增 50 档并设为默认, 与后端 /api/hotspots 默认 limit=50 对齐。
+export const PAGE_SIZE_OPTIONS = [50, 100, 200] as const;
 export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 
 interface PageData {
@@ -54,8 +55,10 @@ export function useHotspotData(
   keyword: string,
   source?: string,  // v1.9.1: 来源精确筛选 (点击条目来源触发)
   intelDomain?: string,  // v0.8.10 P1: 归域筛选 ('' / 'all' = 不筛)
+  securityOnly?: boolean,  // C-4 (v0.9.0 R2): 只看安全 (四域 IN, 排除 other)
 ): UseHotspotDataReturn {
-  const [pageSize, _setPageSize] = useState<number>(100);
+  // D-2 (DEV-0515): 默认页 100→50 — 长列表首屏渲染量减半, 后端默认亦 50 (le=200)
+  const [pageSize, _setPageSize] = useState<number>(50);
   const [page, _setPage] = useState<number>(1);
   const [pageData, setPageData] = useState<Record<number, PageData>>({});
   const [total, setTotal] = useState(0);
@@ -120,6 +123,7 @@ export function useHotspotData(
             cursor: cursor || undefined,
             source: source || undefined,
             intel_domain: intelDomain || undefined,
+            security_only: securityOnly || undefined,
           },
           { signal: controller.signal },
         );
@@ -148,7 +152,7 @@ export function useHotspotData(
         else setLoadingPage(false);
       }
     },
-    [category, timeRange, keyword, source, intelDomain, pageSize]
+    [category, timeRange, keyword, source, intelDomain, securityOnly, pageSize]
   );
 
   // P0.2: 同步 fetchPage 到 ref (每次渲染都更新, 无需 effect)
@@ -157,7 +161,7 @@ export function useHotspotData(
   // P0.2: 首次挂载标志 — 避免筛选 effect 和 page effect 在首次都触发 fetch
   const isFirstMountRef = useRef(true);
 
-  // 切换分类 / 时间窗 / 关键词 / 来源 / 页大小 → 重置到第 1 页, 清空缓存, 显式 fetch
+  // 切换分类 / 时间窗 / 关键词 / 来源 / 归域 / 只看安全 / 页大小 → 重置到第 1 页, 清空缓存, 显式 fetch
   // P0.2: 不再依赖 useEffect [pageData] 触发, 而是显式调用 fetchPageRef
   useEffect(() => {
     // 首次挂载跳过: page effect 会处理首次 fetchPage(1)
@@ -169,7 +173,7 @@ export function useHotspotData(
     _setPage(1);
     // P0.2: 显式触发第 1 页请求 (因为 page 可能没变, useEffect [page] 不会触发)
     fetchPageRef.current(1);
-  }, [category, timeRange, keyword, source, intelDomain, pageSize]);
+  }, [category, timeRange, keyword, source, intelDomain, securityOnly, pageSize]);
 
   // P0.2 修复: useEffect 依赖只保留 [page]
   // - 用 pageDataRef.current 读缓存 (不触发 effect)

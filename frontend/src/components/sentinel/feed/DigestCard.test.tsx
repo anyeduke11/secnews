@@ -1,5 +1,5 @@
 /**
- * DigestCard — 简报卡测试 (v0.9.0 V4-3)
+ * DigestCard — 简报卡测试 (v0.9.0 V4-3; C-1 迁移到资讯雷达首页)
  * 意图: PRD §3.6 #3 — 摘要降级必须显示具体原因 (无输入 / ai_hub 不可用 / 生成失败),
  * 不再只有笼统 "LLM 叙事未生成"; 历史行 (summary_mode=null) 保持旧文案兜底。
  * I18n: 无 provider 时 useI18n 回退 key 字符串, 断言 i18n key 名。

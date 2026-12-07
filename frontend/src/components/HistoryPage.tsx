@@ -48,6 +48,9 @@ export function HistoryPage({ favoritedIds, onToggleFavorite }: HistoryPageProps
   const cursorRef = useRef<string | null>(null);
   const hasMoreRef = useRef<boolean>(false);
   const loadingMoreRef = useRef<boolean>(false);
+  // D-2 (DEV-0515): 版本守卫 — 切批次/筛选(reset)与在途 load-more 可交错,
+  // 旧批次的响应晚到会污染新列表与 cursor。reset 时递增, 过期响应一律丢弃。
+  const epochRef = useRef(0);
   const [archivedIds, setArchivedIds] = useState<Set<string>>(new Set());
   const [archivingIds, setArchivingIds] = useState<Set<string>>(new Set());
 
@@ -92,6 +95,8 @@ export function HistoryPage({ favoritedIds, onToggleFavorite }: HistoryPageProps
   // 2) 加载选中批次的 items + summary
   const loadBatchItems = useCallback(async (batchNo: number, reset: boolean) => {
     if (reset) {
+      epochRef.current++; // 作废所有在途请求 (含上一批次的 load-more)
+      loadingMoreRef.current = false; // 释放被作废请求占用的追加锁
       setItemsLoading(true);
       setItems([]);
       cursorRef.current = null;
@@ -100,6 +105,7 @@ export function HistoryPage({ favoritedIds, onToggleFavorite }: HistoryPageProps
       if (!hasMoreRef.current || loadingMoreRef.current) return;
       loadingMoreRef.current = true;
     }
+    const epoch = epochRef.current;
     setItemsError(null);
     try {
       const params = new URLSearchParams({
@@ -112,14 +118,17 @@ export function HistoryPage({ favoritedIds, onToggleFavorite }: HistoryPageProps
         batchNo,
         params.toString(),
       );
+      if (epoch !== epochRef.current) return;
       setItems(prev => reset ? data.items : [...prev, ...data.items]);
       cursorRef.current = data.cursor;
       hasMoreRef.current = data.has_more;
     } catch (e: any) {
-      setItemsError(e.message || '加载失败');
+      if (epoch === epochRef.current) setItemsError(e.message || '加载失败');
     } finally {
-      setItemsLoading(false);
-      loadingMoreRef.current = false;
+      if (epoch === epochRef.current) {
+        setItemsLoading(false);
+        if (!reset) loadingMoreRef.current = false;
+      }
     }
   }, [category, keyword]);
 

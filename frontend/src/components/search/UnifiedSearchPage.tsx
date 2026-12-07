@@ -4,7 +4,7 @@
  * 跨 hotspots + knowledge_items (+ wiki FTS5 旁路) 统一搜索, 分组渲染。
  * 数据源: GET /api/search?q=&sources=&limit=
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ToolPageHeader } from '../../primitives/ToolPageHeader';
 import { ApiError } from '../../lib/api';
@@ -61,10 +61,14 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
+  // D-2 (DEV-0515): 序号守卫 — 连续两次搜索的 Promise.all 可乱序完成,
+  // 过期结果不得覆盖新一轮 grouped/items/loading。
+  const seqRef = useRef(0);
 
   const doSearch = useCallback(async (query: string, srcs: string[]) => {
     const trimmed = query.trim();
     if (!trimmed) return;
+    const seq = ++seqRef.current;
     setLoading(true);
     setError(null);
     setSearched(true);
@@ -84,6 +88,7 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
           : Promise.resolve(null),
       ]);
 
+      if (seq !== seqRef.current) return;
       const mainGrouped = mainRes?.result?.grouped ?? {};
       const mainItems = mainRes?.result?.items ?? [];
       const chunkItems: SearchItem[] = (chunkRes?.results ?? []).map(c => ({
@@ -99,11 +104,12 @@ export function UnifiedSearchPage({ onBack }: { onBack?: () => void }) {
       );
       setItems([...mainItems, ...chunkItems]);
     } catch (e) {
+      if (seq !== seqRef.current) return;
       setError(e instanceof ApiError
         ? `搜索失败 (${e.status})`
         : '搜索失败: 网络或后端不可达');
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) setLoading(false);
     }
   }, []);
 

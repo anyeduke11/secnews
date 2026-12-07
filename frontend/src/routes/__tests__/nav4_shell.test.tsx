@@ -17,6 +17,7 @@ import { join } from "node:path";
 
 const ROOT = process.cwd();
 const ROUTES_TSX = readFileSync(join(ROOT, "src/routes/index.tsx"), "utf-8");
+const LAZY_TS = readFileSync(join(ROOT, "src/routes/lazy-imports.ts"), "utf-8");
 // B2 (2026-11-17): 壳本体按五层架构拆入 src/shell/ (types/menuOf/pipe/PipeBar/MenuNav/AppShell),
 // components/sentinel/SentinelShell.tsx 曾降为 4 导出的兼容桥。
 // B8-a (2026-11-19): 6 处旧 import 已全量改指, 兼容桥物理删除 —— 本守卫的壳源码集合不变,
@@ -164,17 +165,14 @@ describe("NAV4 §5: SecNewsShell 拆挂 (6 视图 + redirect)", () => {
     expect(ROUTES_TSX).not.toMatch(/<Route\s+path="\/secnews"\s+element=.*SecNewsShell/);
   });
 
-  it("/secnews index → /secnews/feed (Navigate 重定向)", () => {
+  it("/secnews index → / (C-1/D5: 旧 feed 首页并入资讯雷达)", () => {
     const line = ROUTES_TSX.split("\n").find(l => l.includes('path="/secnews"'));
     expect(line).toBeTruthy();
-    expect(line).toMatch(/Navigate.*\/secnews\/feed/);
+    expect(line).toMatch(/Navigate.*"\/"/);
   });
 
   const directRoutes: Array<[string, RegExp]> = [
-    ["/secnews/feed", /SecNewsFeed/],
     ["/secnews/pipeline", /SecNewsPipeline/],
-    ["/secnews/knowledge", /SecNewsKnowledge/],
-    ["/secnews/analyze", /SecNewsAnalyze/],
     ["/secnews/analytics", /SecNewsAnalytics/],
     ["/secnews/observability", /SecNewsObservability/],
   ];
@@ -186,6 +184,37 @@ describe("NAV4 §5: SecNewsShell 拆挂 (6 视图 + redirect)", () => {
       expect(line).not.toMatch(/SecNewsShell/);
     });
   }
+
+  // C-1 (v0.9.0 R2 / D5): 无入口页降级为重定向 — 页面组件已删, 不得复活
+  const c1Redirects: Array<[string, string]> = [
+    ["/secnews/feed", "/"],
+    ["/secnews/knowledge", "/knowledge"],
+    ["/secnews/analyze", "/action"],
+    ["/knowledge/khub", "/knowledge"],
+    ["/knowledge/heatmap", "/knowledge"],
+    ["/extract", "/tags"],
+    ["/reader/:id", "/knowledge/deep-read/"],
+  ];
+  for (const [path, target] of c1Redirects) {
+    it(`C-1/D5: ${path} 必须保留重定向 → ${target}`, () => {
+      const line = routeLine(path);
+      expect(line, `路由 ${path} 缺失`).toBeTruthy();
+      if (path === "/reader/:id") {
+        // 参数重定向由 DeepReadRedirect 生成目标, 目标字面量在组件定义里
+        expect(line).toContain("DeepReadRedirect");
+        expect(ROUTES_TSX).toContain("/knowledge/deep-read/");
+      } else {
+        expect(line).toContain(target);
+        expect(line, `${path} 又挂了真实页面`).toMatch(/Navigate|QueryRedirect/);
+      }
+    });
+  }
+
+  it("C-1/D5: 七个已删页面组件不得在 routes 层复活 (lazy export 已清)", () => {
+    for (const name of ["SecNewsFeed", "SecNewsKnowledge", "SecNewsAnalyze", "ExtractPage", "KnowledgeHubPage", "AttentionHeatmap", "DeepReaderPage"]) {
+      expect(LAZY_TS).not.toMatch(new RegExp(`export const ${name}\\b`));
+    }
+  });
 
   const redirectedRoutes = ["/secnews/image", "/secnews/settings"];
   for (const path of redirectedRoutes) {
@@ -462,7 +491,7 @@ describe("V9-B2 壳形态: 232px 侧栏 + 60px 顶栏 + 二级导航条 (DEV-047
     expect(SHELL_TSX).not.toMatch(/gate: 'sync'/);
   });
 
-  it("二级导航条按层显式计数 3 / 3 / 5 / 2 (V9-B2 收编清单; 增删条目须同批改此门)", () => {
+  it("二级导航条按层显式计数 3 / 3 / 5 / 3 (V9-B2 收编清单 + C-1 挂回系统观测; 增删条目须同批改此门)", () => {
     const block = /const SUBNAV_DEFS[\s\S]*?^\};/m.exec(SHELL_TSX);
     expect(block).toBeTruthy();
     const count = (key: string) => {
@@ -472,7 +501,7 @@ describe("V9-B2 壳形态: 232px 侧栏 + 60px 顶栏 + 二级导航条 (DEV-047
     expect(count('data')).toBe(3);
     expect(count('work')).toBe(3);
     expect(count('knowledge')).toBe(5);
-    expect(count('settings')).toBe(2);
+    expect(count('settings')).toBe(3); // C-1/D5「挂 1」: + 系统观测
   });
 
   it("二级导航 current 判定走 chipIsCurrent 前缀匹配; 归属复用 menuOf (工具页自动高亮)", () => {
@@ -498,8 +527,6 @@ describe("V9-B2 壳形态: 232px 侧栏 + 60px 顶栏 + 二级导航条 (DEV-047
     for (const f of [
       "src/components/search/UnifiedSearchPage.tsx",
       "src/components/tags/TagsPage.tsx",
-      "src/components/extract/ExtractPage.tsx",
-      "src/components/secnews/analyze/SecNewsAnalyze.tsx",
     ]) {
       const src = readFileSync(join(ROOT, f), "utf-8");
       expect(src, `${f} 阅读栏未接 --read-w`).toContain("max-w-[var(--read-w)]");
@@ -514,9 +541,10 @@ describe("V9-B2 壳形态: 232px 侧栏 + 60px 顶栏 + 二级导航条 (DEV-047
   });
 });
 
-describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记 (DEV-0183)", () => {
-  it("5 条新路由声明存在 (均在现有四菜单下, 无新一级入口)", () => {
-    for (const p of ["/knowledge/khub", "/knowledge/library", "/action/events", "/reader/:id", "/quality"]) {
+describe("Phase 4 新增视图: 路由注册 + menuOf 归属 + 未实现登记 (DEV-0183; C-1/D5 收编)", () => {
+  it("活跃视图路由声明存在 (均在现有四菜单下, 无新一级入口)", () => {
+    // C-1/D5: khub 与 reader 已降级为重定向 (断言在上方 C-1 redirects 块)
+    for (const p of ["/knowledge/library", "/action/events", "/quality"]) {
       const line = routeLine(p);
       expect(line, `路由 ${p} 缺失`).toBeTruthy();
     }
@@ -551,12 +579,10 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
     }
   });
 
-  it("5 个视图组件文件存在且带 colocated test", () => {
+  it("视图组件文件存在且带 colocated test (C-1/D5 后 khub/reader 已删)", () => {
     const files = [
-      "src/components/knowledge/KnowledgeHubPage.tsx",
       "src/components/knowledge/KnowledgeLibraryPage.tsx",
       "src/components/events/EventsReviewPage.tsx",
-      "src/components/reader/DeepReaderPage.tsx",
       "src/components/quality/QualityDashboardPage.tsx",
     ];
     for (const f of files) {
@@ -565,23 +591,15 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
     }
   });
 
-  it("未实现端点 TODO 全部闭环 (C1/C2/C3 后 khub/library/reader 均接真实数据)", () => {
-    // C3 (DEV-0191): hub-stats 聚合端点落地, khub 摘除最后的 TODO 印章
-    const hub = readFileSync(join(ROOT, "src/components/knowledge/KnowledgeHubPage.tsx"), "utf-8");
-    expect(hub).not.toContain("backend not implemented");
-    expect(hub).toContain("/api/knowledge/hub-stats");
-    const reader = readFileSync(join(ROOT, "src/components/reader/DeepReaderPage.tsx"), "utf-8");
-    expect(reader).not.toContain("backend not implemented");
+  it("未实现端点 TODO 全部闭环 (library 接真实数据)", () => {
     const library = readFileSync(join(ROOT, "src/components/knowledge/KnowledgeLibraryPage.tsx"), "utf-8");
     expect(library).not.toContain("backend not implemented");
   });
 
-  it("C 收口回归 (DEV-0193): 5 视图不得自嵌 SentinelShell — PageLayout 已提供壳, 自嵌=用户可见的侧栏/顶栏/系统卡双份", () => {
+  it("C 收口回归 (DEV-0193): 视图不得自嵌 SentinelShell — PageLayout 已提供壳, 自嵌=用户可见的侧栏/顶栏/系统卡双份", () => {
     const files = [
-      "src/components/knowledge/KnowledgeHubPage.tsx",
       "src/components/knowledge/KnowledgeLibraryPage.tsx",
       "src/components/events/EventsReviewPage.tsx",
-      "src/components/reader/DeepReaderPage.tsx",
       "src/components/quality/QualityDashboardPage.tsx",
     ];
     for (const f of files) {
@@ -590,11 +608,15 @@ describe("Phase 4 新增视图: 5 路由注册 + menuOf 归属 + 未实现登记
     }
   });
 
-  it("UNIMPLEMENTED 台账存在且覆盖 5 视图", () => {
+  it("UNIMPLEMENTED 台账存在且保留历史记录 (khub/reader 标 C-1 退役)", () => {
     const ledger = readFileSync(join(ROOT, "../docs/UNIMPLEMENTED.md"), "utf-8");
-    for (const key of ["khub", "library", "events", "reader", "quality"]) {
+    for (const key of ["library", "events", "quality"]) {
       expect(ledger).toContain(key);
     }
+    for (const key of ["khub", "reader"]) {
+      expect(ledger).toContain(key);
+    }
+    expect(ledger).toContain("C-1");
   });
 });
 
@@ -679,5 +701,52 @@ describe("Phase 5 无限画布: graph/kcanvas 双模式 (DEV-0184)", () => {
     expect(comp).toMatch(/export function useCanvasCoords/);
     expect(comp).toMatch(/onDoubleClick/);
     expect(comp).toMatch(/data-canvas-node/);
+  });
+});
+
+describe("v0.9.0 R1 收口: CR-3 路由数量守卫 (DEV-0500, 独立复核补)", () => {
+  it("routes/index.tsx `<Route` 计数只降不升 (基线 55 = R2 C-2 收口态, 自 57 下调)", () => {
+    // CR-3 (计划 §7 新增门): 路由树数量以静态源码计数锁定上限, 防止任何批次
+    // 悄悄加一级页。若合法收缩路由, 下调基线并在 DEV_LOG 留痕。
+    // 57 → 55: C-2 把 4 个加工页子路由合并为 1 个流水线页 + 1 个 * 兜底重定向。
+    const count = (ROUTES_TSX.match(/<Route/g) ?? []).length;
+    expect(count).toBeLessThanOrEqual(55);
+  });
+});
+
+describe("v0.9.0 R2 · C-2: 知识加工 4 页合并为知识流水线 (DEV-0502)", () => {
+  it("/knowledge/pipeline 路由存在且挂 KnowledgePipeline", () => {
+    const line = routeLine("/knowledge/pipeline");
+    expect(line).toBeTruthy();
+    expect(line).toMatch(/KnowledgePipeline/);
+  });
+
+  it("旧 4 深链由单段动态兜底重定向到 ?step=<key> (不新增逐条路由)", () => {
+    expect(ROUTES_TSX).toMatch(/<Route path=":legacyStep" element=\{<LegacyKnowledgeRedirect \/>\} \/>/);
+    for (const [p, key] of [
+      ["/knowledge/import", "import"],
+      ["/knowledge/process", "process"],
+      ["/knowledge/compile", "compile"],
+      ["/knowledge/compound", "compound"],
+    ]) {
+      expect(ROUTES_TSX).toContain(`'${p}': '${key}'`);
+    }
+    expect(ROUTES_TSX).toContain("`/knowledge/pipeline?step=${step}`");
+  });
+
+  it("4 个旧加工页惰性导出不得复活 (组件仅作为流水线步骤正文复用)", () => {
+    for (const name of ["KnowledgeImport", "KnowledgeProcess", "KnowledgeCompile", "KnowledgeCompound"]) {
+      expect(LAZY_TS).not.toMatch(new RegExp(`export const ${name}\\b`));
+    }
+    expect(LAZY_TS).toMatch(/export const KnowledgePipeline\b/);
+  });
+
+  it("步骤真源 = KNOWLEDGE_AREAS 4 项 (导入/处理/编译/复利), 步骤条 aria 完整", () => {
+    const pipeline = readFileSync(join(ROOT, "src/components/knowledge/KnowledgePipeline.tsx"), "utf-8");
+    for (const key of ["import", "process", "compile", "compound"]) {
+      expect(pipeline).toContain(`'${key}'`);
+    }
+    expect(pipeline).toContain('aria-label="知识流水线步骤"');
+    expect(pipeline).toContain("aria-current");
   });
 });

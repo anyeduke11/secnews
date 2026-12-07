@@ -68,7 +68,6 @@ vi.mock('./hooks/useSSE', () => ({
 // (真实默认值 codegarden/mcp 关闭, 见 hooks/useFeatureFlags DEFAULT_FLAGS)
 const mockFlags = {
   mcp: true,
-  techStack: true,
   securityGraph: true,
 };
 vi.mock('./hooks/useFeatureFlags', () => ({

@@ -3,7 +3,9 @@
  *
  * 用途:
  *  - 默认 cat=overview, 不点进各分类也能看到"系统还好吗"
- *  - 4 张系统子状态卡 (DB / 采集 / 密钥 / 调度) + 5 张区段跳转 tile + 版本/运行状态卡 + 最近 24h 统计
+ *  - 4 张冷启动真检查卡 (LLM 密钥 / 引擎 / 信源 / 采集) + 5 张区段跳转 tile + 版本/运行状态卡
+ *  - v0.9.0 B-6 (2026-12-06): 旧 DB/密钥/调度卡改为按真实状态判红绿的真检查项, 空库时 4 项均可见
+ *  - v0.9.0 B-5 (2026-12-06): 移除 PRD 式说明段与原始接口路径; 开发者模式默认关, 关闭时隐藏技术值
  *  - 借 settings-shell.css 的 st-card / st-cellgrid / st-tilegrid (状态徽章走 L1 StatusBadge)
  *
  * 数据源 (与哨兵面板一致, 直接 fetch 而非 usePipe):
@@ -18,16 +20,22 @@
  */
 import { Icon } from '../../primitives/Icon';
 import { useEffect, useState } from 'react';
-import { getHealth, getSourcesHealth, getStats } from '../../api/settings';
+import { DevOnly } from '../../primitives/DevOnly';
+import { useDevMode, writeDevMode } from '../../hooks/useDevMode';
+import { getAgentEngineStatus, getHealth, getLlmStatus, getSourcesHealth, getStats } from '../../api/settings';
+import type { AgentEngineStatus, LlmStatus } from '../../api/settings';
 import { QUICK_JUMPS } from './SettingsDashboard.types';
 import type { HealthPayload, Props, StatsPayload, SourcesHealth } from './SettingsDashboard.types';
 import { fmtInt, fmtMs, fmtPct, fmtUptime } from './SettingsDashboard.format';
 import { StatusBadge } from '../../primitives/StatusBadge';
 
 export function SettingsDashboard({ onJump }: Props) {
+  const devMode = useDevMode();
   const [health, setHealth] = useState<HealthPayload | null>(null);
   const [stats, setStats] = useState<StatsPayload | null>(null);
   const [sources, setSources] = useState<SourcesHealth | null>(null);
+  const [llm, setLlm] = useState<LlmStatus | null>(null);
+  const [engine, setEngine] = useState<AgentEngineStatus | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -36,11 +44,15 @@ export function SettingsDashboard({ onJump }: Props) {
       getHealth<unknown>().catch(() => null),
       getStats<unknown>().catch(() => null),
       getSourcesHealth<unknown>().catch(() => null),
+      getLlmStatus().catch(() => null),
+      getAgentEngineStatus().catch(() => null),
     ];
-    Promise.all(fetches).then(([h, st, src]) => {
+    Promise.all(fetches).then(([h, st, src, llmStatus, engineStatus]) => {
       if (cancelled) return;
       setHealth(h as HealthPayload);
       setStats(st as StatsPayload);
+      setLlm((llmStatus as LlmStatus | null) ?? null);
+      setEngine((engineStatus as AgentEngineStatus | null) ?? null);
       // /api/sources/health 是数组 — 聚合
       if (Array.isArray(src)) {
         const arr = src as Array<{ status?: string }>;
@@ -58,73 +70,84 @@ export function SettingsDashboard({ onJump }: Props) {
     return () => { cancelled = true; };
   }, []);
 
-  const db = health?.db;
-  const sched = health?.scheduler;
+  // v0.9.0 B-6: 4 项冷启动真检查 — 每项按真实状态判红绿, 空库 (无数据) 时为红
+  const llmKeyReady = !!llm && ((llm.key_source != null && llm.key_source !== 'none') || llm.effective_provider === 'ollama');
+  const llmTone: 'mint' | 'red' | 'amber' = !llm ? (loading ? 'amber' : 'red') : llmKeyReady ? 'mint' : 'red';
+  const llmLabel = !llm ? (loading ? '…' : '状态不可用') : llmKeyReady ? '已就绪' : '缺密钥';
+  const llmNote = llm
+    ? `${llm.effective_provider ?? '--'} · key ${llm.key_source ?? 'unknown'}`
+    : loading ? '加载中' : '状态不可用';
+
+  const engineTone: 'mint' | 'red' | 'amber' = !engine ? (loading ? 'amber' : 'red') : engine.running ? 'mint' : 'red';
+  const engineLabel = !engine
+    ? (loading ? '…' : '状态不可用')
+    : engine.running ? '运行中'
+      : engine.token_configured === false ? '缺 TOKEN'
+        : engine.gate_enabled === false ? '未启用'
+          : '未运行';
+  const engineNote = !engine
+    ? (loading ? '加载中' : '状态不可用')
+    : engine.running ? `pid ${engine.pid ?? '--'}`
+      : engine.last_error ? `错误: ${String(engine.last_error).slice(0, 48)}`
+        : `token ${engine.token_configured === false ? '缺失' : '就绪'} · gate ${engine.gate_enabled ? '开' : '关'}`;
+
+  const sourcesTone: 'mint' | 'red' | 'amber' = !sources
+    ? (loading ? 'amber' : 'red')
+    : (sources.total ?? 0) > 0 && (sources.healthy ?? 0) > 0 ? 'mint' : 'red';
+  const sourcesLabel = !sources ? (loading ? '…' : '无数据') : `${sources.healthy ?? 0}/${sources.total ?? 0} 存活`;
+  const sourcesNote = !sources
+    ? (loading ? '加载中' : '无可用源健康数据')
+    : `降级 ${sources.warning ?? 0} · 死亡 ${sources.dead ?? 0}`;
+
+  const collectRuns = stats?.collect_runs_24h ?? 0;
+  const collectTone: 'mint' | 'red' | 'amber' = !stats
+    ? (loading ? 'amber' : 'red')
+    : collectRuns > 0
+      ? ((stats.success_rate_24h == null || stats.success_rate_24h >= 0.8) ? 'mint' : 'amber')
+      : 'red';
+  const collectLabel = !stats ? (loading ? '…' : '无数据') : `${fmtInt(collectRuns)} 次`;
+  const collectNote = !stats
+    ? (loading ? '加载中' : '状态不可用')
+    : `成功率 ${fmtPct(stats.success_rate_24h)} · 平均 ${fmtMs(stats.avg_collect_duration_ms)}`;
 
   return (
     <div className="space-y-3" data-testid="settings-dashboard">
-      {/* Q1 收口: 仪表盘用途 / 不加的代价 / 用户习惯 / 业务逻辑 (Vercel/Linear 控制面板模式) */}
-      <section className="st-section" aria-label="仪表盘说明" data-testid="dash-purpose">
-        <h3>为什么需要这张仪表盘</h3>
-        <div className="st-section-body">
-          <div className="st-info">
-            <p style={{ marginBottom: 6 }}>
-              <strong>用途</strong> · 这是 /settings 的首屏, 不点进任何分类也能回答"系统还好吗":
-              4 张子状态卡 (DB / 采集 / 密钥 / 调度) + 5 张区段跳转 + 版本/运行状态卡 + 信源健康, 共 11 个一眼可读的体检项。
-            </p>
-            <p style={{ marginBottom: 6 }}>
-              <strong>不打开会怎样</strong> · 想确认状态必须进 4+ 个分类; 模型密钥缺失要到跑管线失败才意识到;
-              scheduler 静默停摆无人察觉, 采集 24h 数字无从获取。
-            </p>
-            <p style={{ marginBottom: 6 }}>
-              <strong>用户习惯契合</strong> · 对齐 Vercel / Linear / Notion 控制面板的"单屏 glance"模式 — 工程师打开 dashboard
-              0.5 秒可确认系统健康, 与哨兵 /judge /action 全屏风格一致。
-            </p>
-            <p style={{ marginBottom: 0 }}>
-              <strong>业务逻辑对齐</strong> · 哨兵"管道体检"模式已固化 (KL 队列 + 引擎状态), 本页 = 哨兵体检的设置侧镜像;
-              字段复用 /api/health /api/stats 两个观测面, 不引入新数据源。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 4 系统子状态 — st-cellgrid */}
-      <section className="st-cellgrid" aria-label="系统状态">
-        <article className="st-cell" data-testid="dash-db">
-          <span className="st-cellk">DATABASE</span>
-          <span className={`st-cellv ${db?.ok === false ? 'red' : db?.ok ? 'mint' : 'amber'}`}>
-            {loading ? '…' : db?.ok === false ? 'OFFLINE' : db?.ok ? 'ONLINE' : 'N/A'}
-          </span>
-          <span className="st-cellnote">
-            {db ? `${fmtMs(db.latency_ms)} · ${db.size_mb?.toFixed?.(1) ?? '?'} MB` : '加载中'}
-          </span>
-          {db?.hotspots_count != null && (
-            <span className="st-cellnote">{fmtInt(db.hotspots_count)} 行 · hotspot</span>
-          )}
+      {/* 4 项冷启动真检查 — st-cellgrid (v0.9.0 B-6: 真实状态判红绿 + 一键跳转) */}
+      <section className="st-cellgrid" aria-label="冷启动真检查">
+        <article className="st-cell" data-testid="dash-check-llm">
+          <span className="st-cellk">LLM 密钥</span>
+          <span className={`st-cellv ${llmTone}`}>{llmLabel}</span>
+          <span className="st-cellnote">{llmNote}</span>
+          <button type="button" className="st-btn ghost" onClick={() => onJump('ai')} data-testid="dash-check-llm-jump">
+            <Icon name="arrow-right" size={12} />去配置
+          </button>
         </article>
 
-        <article className="st-cell" data-testid="dash-collect">
+        <article className="st-cell" data-testid="dash-check-engine">
+          <span className="st-cellk">AGENT 引擎</span>
+          <span className={`st-cellv ${engineTone}`}>{engineLabel}</span>
+          <span className="st-cellnote">{engineNote}</span>
+          <button type="button" className="st-btn ghost" onClick={() => onJump('ai')} data-testid="dash-check-engine-jump">
+            <Icon name="arrow-right" size={12} />去配置
+          </button>
+        </article>
+
+        <article className="st-cell" data-testid="dash-check-sources">
+          <span className="st-cellk">信源</span>
+          <span className={`st-cellv ${sourcesTone}`}>{sourcesLabel}</span>
+          <span className="st-cellnote">{sourcesNote}</span>
+          <button type="button" className="st-btn ghost" onClick={() => onJump('sources')} data-testid="dash-check-sources-jump">
+            <Icon name="arrow-right" size={12} />去查看
+          </button>
+        </article>
+
+        <article className="st-cell" data-testid="dash-check-collect">
           <span className="st-cellk">COLLECT 24h</span>
-          <span className="st-cellv">{fmtInt(stats?.collect_runs_24h)}</span>
-          <span className="st-cellnote">
-            成功率 {fmtPct(stats?.success_rate_24h)} · 平均 {fmtMs(stats?.avg_collect_duration_ms)}
-          </span>
-        </article>
-
-        <article className="st-cell" data-testid="dash-secrets">
-          <span className="st-cellk">MODEL KEY</span>
-          <span className="st-cellv mint">ENV</span>
-          <span className="st-cellnote">密钥仅从环境变量读取（密钥域已退役）</span>
-        </article>
-
-        <article className="st-cell" data-testid="dash-scheduler">
-          <span className="st-cellk">SCHEDULER</span>
-          <span className={`st-cellv ${sched?.ok === false ? 'red' : sched?.ok ? 'mint' : 'amber'}`}>
-            {!sched ? '…' : sched.ok ? `${sched.jobs?.length ?? 0} JOBS` : 'STOPPED'}
-          </span>
-          <span className="st-cellnote">
-            {health?.uptime_s != null ? `uptime ${fmtUptime(health.uptime_s)}` : sched?.error ?? '加载中'}
-          </span>
+          <span className={`st-cellv ${collectTone}`}>{collectLabel}</span>
+          <span className="st-cellnote">{collectNote}</span>
+          <button type="button" className="st-btn ghost" onClick={() => onJump('tasks')} data-testid="dash-check-collect-jump">
+            <Icon name="arrow-right" size={12} />去查看
+          </button>
         </article>
       </section>
 
@@ -144,25 +167,39 @@ export function SettingsDashboard({ onJump }: Props) {
               data-testid={`dash-tile-${t.key}`}
             >
               <p className="st-tile-label">{t.label}</p>
-              <p className="st-tile-key">cat={t.cat}</p>
+              <DevOnly><p className="st-tile-key">cat={t.cat}</p></DevOnly>
               <span className="st-tile-note">{t.note}</span>
             </button>
           ))}
         </div>
       </section>
 
-      {/* 版本与运行状态 — 吸收自原 About 区块 (口径: GET /api/health 的 version / status / uptime_s) */}
+      {/* 显示偏好 — v0.9.0 B-5: 开发者模式 (关闭时隐藏原始接口/字段等技术值) */}
+      <section className="st-section" aria-label="显示偏好" data-testid="dash-dev-mode">
+        <h3>显示偏好</h3>
+        <label className="st-cellnote" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={devMode}
+            onChange={e => writeDevMode(e.target.checked)}
+            data-testid="dev-mode-toggle"
+          />
+          开发者模式（显示原始接口路径与内部字段, 排障时再打开）
+        </label>
+      </section>
+
+      {/* 版本与运行状态 — 吸收自原 About 区块 */}
       <section className="st-section" aria-label="版本与运行状态" data-testid="dash-version">
         <h3>版本与运行状态</h3>
         <p className="st-section-desc">
-          口径来源 GET /api/health (version / status / uptime_s), 原系统信息区块吸收至此, 故障上报时截图附上。
+          数据在服务运行时自动刷新, 故障上报时截图附上。
         </p>
         <div className="st-section-body">
           <div className="st-cellgrid">
             <div className="st-cell" data-testid="dash-version-tag">
               <span className="st-cellk">版本</span>
               <span className="st-cellv sm">{health?.version ?? '--'}</span>
-              <span className="st-cellnote">git tag · commit short</span>
+              <span className="st-cellnote">当前运行版本</span>
             </div>
             <div className="st-cell" data-testid="dash-version-status">
               <span className="st-cellk">运行状态</span>

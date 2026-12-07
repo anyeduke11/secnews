@@ -33,7 +33,7 @@ export function KnowledgeSection({ items, receipts, reuseSummary, loading }: Pro
         </div>
       )}
       {items.length === 0 ? (
-        <div className="text-sm" style={{ color: 'var(--text-muted)' }}>暂无知识 (SK-04 publish 后出现)</div>
+        <div className="text-sm" style={{ color: 'var(--text-muted)' }}>暂无知识 (知识发布后出现)</div>
       ) : (
         <div className="space-y-3">
           {items.map(k => {

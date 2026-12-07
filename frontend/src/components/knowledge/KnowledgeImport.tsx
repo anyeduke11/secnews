@@ -18,6 +18,7 @@ import {
   openObsidianVault,
   syncKnowledgeSource,
 } from '../../api/knowledge';
+import { isPollable } from '../../hooks/usePoll';
 import { KNOWLEDGE_AREAS } from './KnowledgeTabs';
 import { ImportHero } from './import/ImportHero';
 import { ImportProgressBar, ImportToast } from './import/ImportStatusBar';
@@ -74,6 +75,8 @@ export function KnowledgeImport() {
         const taskId = data?.task_id;
         if (!taskId) throw new Error('no task_id returned');
         syncPollRef.current = setInterval(() => {
+          // D-2 (DEV-0515): 隐藏标签页跳过本轮 (循环保留, 回到前台自动续拉)
+          if (!isPollable()) return;
           getKnowledgeTask<CuboxTask>(taskId)
             .then(task => {
               const params = task?.params || {};

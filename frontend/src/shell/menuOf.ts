@@ -62,6 +62,8 @@ export const SUBNAV_DEFS: Record<PrimaryLayer, BandItem[]> = {
   settings: [
     { label: '全局配置', to: '/settings' },
     { label: '维护诊断', to: '/maint' },
+    // C-1 (v0.9.0 R2 / D5「挂 1」): 系统观测从仅 URL 直达挂回设置二级导航
+    { label: '系统观测', to: '/secnews/observability', gate: 'secnews' },
   ],
 };
 

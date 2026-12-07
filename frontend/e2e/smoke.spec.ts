@@ -27,7 +27,7 @@ function attachConsoleErrorListener(page: Page, errors: string[]) {
   });
 }
 
-test.describe('冒烟测试 - V9 壳与四菜单', () => {
+test.describe('@smoke 冒烟测试 - V9 壳与四菜单', () => {
   let consoleErrors: string[];
 
   test.beforeEach(({ page }) => {

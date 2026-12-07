@@ -42,12 +42,12 @@ export function ActionsSection({
           type="button"
           onClick={onGenerate}
           disabled={generating !== null || !judgments.some(j => j.status === 'published')}
-          title={judgments.some(j => j.status === 'published') ? 'SK-03 inspection-materials' : '需先生成并发布判断 (§10.1)'}
+          title={judgments.some(j => j.status === 'published') ? '按已发布的判断生成行动材料' : '需先生成并发布判断'}
           className="text-xs px-3 py-1.5 rounded font-medium focus-ring disabled:opacity-50"
           style={{ background: 'var(--color-info)', color: 'var(--text-on-info)' }}
           data-testid="generate-action-btn"
         >
-          {generating === 'action' ? '生成中…' : '生成行动 (SK-03)'}
+          {generating === 'action' ? '生成中…' : '生成行动材料'}
         </button>
       </div>
       {actions.length === 0 ? (

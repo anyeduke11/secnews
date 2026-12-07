@@ -20,8 +20,10 @@ import {
   type RvRow, type SearchItem,
 } from './reviewModel';
 import { DataTable, type DataTableColumn } from '../../../primitives/DataTable';
+import { useConfirm } from '../../../primitives/Confirm';
 
 export function ReviewManageView({ onDataChanged }: { onDataChanged: () => void }) {
+  const askConfirm = useConfirm();
   const [cards, setCards] = useState<RvRow[] | null>(null);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<SearchItem[] | null>(null);
@@ -35,7 +37,9 @@ export function ReviewManageView({ onDataChanged }: { onDataChanged: () => void 
 
   useEffect(() => {
     let dead = false;
-    listReviewCards<{ items?: RvRow[] }>(200)
+    // D-2 (DEV-0515): 200→50 — 队列逐张消费, 每轮写操作后重拉即可;
+    // 后端 /api/reviews/cards le=200 兼容
+    listReviewCards<{ items?: RvRow[] }>(50)
       .then(d => { if (!dead) setCards(Array.isArray(d.items) ? d.items : []); })
       .catch(() => { if (!dead) setCards([]); });
     return () => { dead = true; };
@@ -78,13 +82,14 @@ export function ReviewManageView({ onDataChanged }: { onDataChanged: () => void 
       });
   }, [onDataChanged]);
 
-  const removeCard = useCallback((row: RvRow) => {
+  const removeCard = useCallback(async (row: RvRow) => {
+    if (!(await askConfirm({ title: '删除复习卡', message: `确定删除复习卡「${rvTitle(row)}」?`, danger: true }))) return;
     const prev = cards;
     setCards(cs => (cs ?? []).filter(c => c.id !== row.id));
     deleteReview(row.entity_type, row.entity_id)
       .then(() => { if (alive.current) onDataChanged(); })
       .catch(() => { if (alive.current) setCards(prev); });
-  }, [cards, onDataChanged]);
+  }, [cards, onDataChanged, askConfirm]);
 
   /** B14: 复习卡列定义 (闭包 rvTitle / patchCard / removeCard) */
   const cardColumns: DataTableColumn<RvRow>[] = [

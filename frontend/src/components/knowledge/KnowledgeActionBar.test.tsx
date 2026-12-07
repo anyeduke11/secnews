@@ -63,7 +63,7 @@ describe('KnowledgeActionBar', () => {
       </MemoryRouter>
     );
     fireEvent.click(screen.getByText('概念卡'));
-    expect(mockNavigate).toHaveBeenCalledWith('/knowledge/process');
+    expect(mockNavigate).toHaveBeenCalledWith('/knowledge/pipeline?step=process');
   });
 
   it('api button POSTs to /api/digests/generate (写日报周报)', async () => {

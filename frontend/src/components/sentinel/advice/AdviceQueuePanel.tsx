@@ -8,7 +8,7 @@
  * 状态展示 = PRD §6.3 派生四态 (待审/已采纳·未立项/已立项/已驳回) —
  * 「已立项」判定必须用 case_id, 不看 status (escalate 只回填 case_id 不改 status, AC-08/R-08)。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   adoptAdvice,
   dismissAdvice,
@@ -20,6 +20,7 @@ import {
   type AdviceStatus,
   type AdviceType,
 } from '../../../api/advice';
+import { listItems as listIntelItems, type IntelItem } from '../../../api/intel';
 import { listProfiles, type OrgProfile } from '../../../api/orgProfile';
 import { PANEL_SHELL } from '../../v1/panels/panelShell';
 
@@ -58,7 +59,13 @@ export function AdviceQueuePanel() {
   const [items, setItems] = useState<AdviceDraft[] | null>(null);
   const [statusFilter, setStatusFilter] = useState<'' | AdviceStatus>('');
   const [profiles, setProfiles] = useState<OrgProfile[]>([]);
-  const [intelRef, setIntelRef] = useState('');
+  // C-8 (v0.9.0 R2): 不再手填 ID — 已确认情报从下拉选择; 从情报/案件带入的
+  // ?intel_ref= 直接预选 (上下文带入 ID), 无自由文本输入框。
+  const [intelRef, setIntelRef] = useState(
+    () => new URLSearchParams(window.location.search).get('intel_ref') ?? '',
+  );
+  const [intelOptions, setIntelOptions] = useState<IntelItem[]>([]);
+  const [intelError, setIntelError] = useState<string | null>(null);
   const [profileRef, setProfileRef] = useState('');
   const [generating, setGenerating] = useState(false);
   const [batching, setBatching] = useState(false);
@@ -68,6 +75,31 @@ export function AdviceQueuePanel() {
   // 驳回理由引导 (PRD §6.3「可选但强引导」): 点驳回先展开理由输入, 不强校验
   const [dismissTarget, setDismissTarget] = useState<string | null>(null);
   const [dismissReason, setDismissReason] = useState('');
+
+  // C-8: 已确认情报下拉数据源 (生成建议的输入只能来自真实确认情报)
+  useEffect(() => {
+    let alive = true;
+    listIntelItems({ status: 'confirmed', limit: 100 })
+      .then(r => { if (alive) setIntelOptions(r.items || []); })
+      .catch(e => {
+        if (!alive) return;
+        setIntelOptions([]);
+        setIntelError(e instanceof Error ? e.message : '情报列表加载失败');
+      });
+    return () => { alive = false; };
+  }, []);
+
+  const intelChoices = useMemo(() => {
+    const opts = intelOptions.map(it => ({
+      id: it.id,
+      label: String(it.payload?.summary ?? it.payload?.title ?? '').slice(0, 60) || it.id,
+    }));
+    // URL 带入但不在前 100 条内的情报: 保留为可选项, 上下文不丢
+    if (intelRef && !opts.some(o => o.id === intelRef)) {
+      opts.unshift({ id: intelRef, label: `已带入情报 ${intelRef}` });
+    }
+    return opts;
+  }, [intelOptions, intelRef]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -206,15 +238,24 @@ export function AdviceQueuePanel() {
 
       {/* 生成入口: 已确认情报 + 可选画像 */}
       <div className="flex items-center gap-2 mb-3 flex-wrap">
-        <input
+        <select
           className="text-xs flex-1 min-w-[180px] px-2 py-1 rounded border"
           style={{ borderColor: 'var(--sn-line, var(--line))', background: 'transparent', color: 'var(--sn-ink, var(--text-primary))' }}
-          placeholder="已确认情报 ID (intel_ref)"
           value={intelRef}
           onChange={e => setIntelRef(e.target.value)}
-          aria-label="情报 ID"
-          data-testid="advice-intel-input"
-        />
+          aria-label="已确认情报"
+          data-testid="advice-intel-select"
+        >
+          <option value="">选择已确认情报…</option>
+          {intelChoices.map(o => (
+            <option key={o.id} value={o.id}>{o.label}</option>
+          ))}
+        </select>
+        {intelError && (
+          <span className="text-xs" style={{ color: 'var(--color-warning)' }} role="status">
+            情报列表不可用: {intelError}
+          </span>
+        )}
         <select
           className="text-xs px-2 py-1 rounded border"
           style={{ borderColor: 'var(--sn-line, var(--line))', background: 'transparent', color: 'var(--sn-ink, var(--text-primary))' }}
@@ -232,7 +273,7 @@ export function AdviceQueuePanel() {
           className="text-xs px-3 py-1 rounded font-medium"
           style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--sn-bg)' }}
           onClick={() => { void generate(); }}
-          disabled={generating}
+          disabled={generating || !intelRef}
           data-testid="advice-generate-btn"
         >
           {generating ? '生成中…' : '生成建议'}
@@ -260,7 +301,7 @@ export function AdviceQueuePanel() {
         <div className="text-sm" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>加载中…</div>
       ) : items.length === 0 ? (
         <div className="text-sm" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
-          暂无建议 (情报确认后在上方输入 ID 生成, 或到「设置 → 通用」先维护组织画像)
+          暂无建议 (先在上方选择已确认情报生成, 或到「设置 → 通用」先维护组织画像)
         </div>
       ) : (
         <ul className="space-y-2">

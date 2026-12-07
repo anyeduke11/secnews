@@ -13,6 +13,7 @@ import { Icon } from '../primitives/Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
+import { usePoll } from '../hooks/usePoll';
 import { chipIsCurrent, LAYER_DEFS, normalizeLayer } from './menuOf';
 import { trackNav } from '../lib/navTrack';
 import type { BandItem, SentinelLayer } from './types';
@@ -62,10 +63,9 @@ export function MenuNav({ activeLayer, bandItems, showSubTabs = true, heartbeat,
   const crumb = activeChip?.label ?? layerLabel;
   const shouldShowSubTabs = showSubTabs && bandItems.length > 0 && pathname !== '/';
 
-  useEffect(() => {
-    const t = setInterval(() => setClock(clockText(new Date())), 30000);
-    return () => clearInterval(t);
-  }, []);
+  // D-2 (DEV-0515): 时钟改 usePoll — 隐藏页停表 (无网络请求, 纯省渲染);
+  // immediate=true 使回到前台立即校准显示, 不留 30s 旧钟面
+  usePoll(() => setClock(clockText(new Date())), 30_000, { immediate: true });
 
   // 窄屏抽屉: 路由切换后自动收起 (demo 移动端行为)
   useEffect(() => { setDrawerOpen(false); }, [pathname]);

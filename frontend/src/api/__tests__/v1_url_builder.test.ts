@@ -124,7 +124,7 @@ describe("C04 R13: listXxx URL 不应拼出双 ?", () => {
 /**
  * R14 反例基线: V1Prototype 用 6 个 MOCK_* 数组占位, 真实 v1 表空时 usingFallback
  * 走 mock 数据. C04 范围: 标记 MOCK_* 为 deprecated, 但删 MOCK_* 是 C09 范围.
- * 本测试断言: 真实 listSignals 返 0 时, UI 不应继续显示 mock 数据作为"业务记录".
+ * 本测试断言: 真实 /api/v1/signals 返 0 时, UI 不应继续显示 mock 数据作为"业务记录".
  */
 describe("C04 R14: V1Prototype 不应仅靠 MOCK_* 占位 (R14 标记)", () => {
   it("V1Prototype 不应导出 MOCK_CASES / MOCK_JUDGMENTS / MOCK_ACTIONS 等占位 (C09 删)", async () => {

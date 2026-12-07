@@ -68,11 +68,9 @@ function getInitialLocale(): Locale {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'zh-CN' || saved === 'en-US') return saved;
   } catch {}
-  try {
-    if (typeof navigator !== 'undefined' && navigator.language?.startsWith('en')) {
-      return 'en-US';
-    }
-  } catch {}
+  // D-6 (DEV-0516) 卡7 A: 默认恒中文 — 系统语言自动匹配已移除
+  // (单人本地工作站, 英文系统用户首屏被迫英文词条且无法预期; 切换仍走
+  // 设置面板 toggleLocale/setLocale + localStorage 持久化)
   return 'zh-CN';
 }
 

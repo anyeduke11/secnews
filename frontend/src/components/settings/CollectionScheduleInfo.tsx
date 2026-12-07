@@ -22,7 +22,7 @@ export function CollectionScheduleInfo() {
   return (
     <section className="st-section" aria-label="采集调度" data-testid="collection-schedule-info">
       <h3>采集调度</h3>
-      <p className="st-section-desc">当前调度间隔 / 最近一次采集 / 调度任务数 (来自 /api/health)。</p>
+      <p className="st-section-desc">当前调度间隔 / 最近一次采集 / 调度任务数（来自系统健康检查）。</p>
       <div className="st-cellgrid">
         <div className="st-cell">
           <span className="st-cellk">间隔</span>

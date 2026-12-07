@@ -6,9 +6,13 @@
  *  - 切换 locale 后 key lookup 立即生效 (fallback 不命中 — fail loud)
  *  - Skill/Playbook/Dashboard 三个域的 key 数量 ≥33 (覆盖原硬编码文案)
  *  - locale 切换触发 <html lang> 同步
+ *  - D-6 (DEV-0516) 卡7 A: 无 storage 时默认恒中文 — navigator 自动匹配已移除
+ *
+ * D-6 注: en-US 词条用例显式预置 localStorage (原依赖 jsdom
+ * navigator.language=en-US 自动切换, 该分支已删)。
  */
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { I18nProvider, useI18n } from './I18nContext';
 
@@ -18,6 +22,14 @@ function Probe({ k }: { k: string }) {
 }
 
 describe('i18n skill/playbook/dashboard namespaces', () => {
+  beforeEach(() => {
+    // 本文件主体验证 en-US 命名空间完整性 → 显式预置英文 (D-6 后默认恒中文)
+    localStorage.setItem('hotspot-locale', 'en-US');
+  });
+  afterEach(() => {
+    localStorage.removeItem('hotspot-locale');
+  });
+
   const REQUIRED_KEYS = [
     'common.back',
     'dashboard.title',
@@ -158,5 +170,18 @@ describe('i18n skill/playbook/dashboard namespaces', () => {
     );
     const swapped = screen.getByTestId('title').textContent;
     expect(swapped).not.toBe(initial);
+  });
+
+  it('D-6 卡7 A: 无 storage → 默认恒中文 (jsdom navigator.language=en-US 不再自动切英文)', async () => {
+    localStorage.removeItem('hotspot-locale');
+    render(
+      <I18nProvider>
+        <Probe k="dashboard.title" />
+      </I18nProvider>
+    );
+    // 契约: 系统语言不影响初始 locale, 唯一自动切换位点已移除 (I18nContext.getInitialLocale)
+    await waitFor(() =>
+      expect(screen.getByTestId('probe').textContent).toBe('技能看板')
+    );
   });
 });

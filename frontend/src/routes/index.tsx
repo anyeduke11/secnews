@@ -48,6 +48,26 @@ export function QueryRedirect({ to }: { to: string }) {
   return <Navigate to={`${to}${search}`} replace />;
 }
 
+/** C-1 (v0.9.0 R2 / D5): /reader/:id 并入知识深读出口 — 同一 id 切到
+ *  /knowledge/deep-read/:id (CR-2 深读出口保留, 旧书签不失效)。 */
+function DeepReadRedirect() {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={`/knowledge/deep-read/${id ?? ''}`} replace />;
+}
+
+/** C-2 (v0.9.0 R2 / D6): 4 个加工页合并为知识流水线 — 旧深链保留重定向到 ?step=<key> */
+function LegacyKnowledgeRedirect() {
+  const { pathname } = useLocation();
+  const legacy: Record<string, string> = {
+    '/knowledge/import': 'import',
+    '/knowledge/process': 'process',
+    '/knowledge/compile': 'compile',
+    '/knowledge/compound': 'compound',
+  };
+  const step = legacy[pathname.replace(/\/$/, '')];
+  return <Navigate to={step ? `/knowledge/pipeline?step=${step}` : '/knowledge'} replace />;
+}
+
 /** Suspense 全局加载占位 (不进行白屏) */
 function PageFallback() {
   return (
@@ -129,27 +149,31 @@ export function AppRoutes() {
         <Route path="/knowledge" element={<Suspense fallback={<PageFallback />}><P.KnowledgePage onBack={goBack} /></Suspense>}>
           {/* V9-B5 (DEV-0473): index 不再重定向 import — KnowledgePage 在 index 渲染
               V9 主页 (四视图 tab); 子路由仍走 KnowledgeLayout */}
-          <Route path="import" element={<Suspense fallback={<PageFallback />}><P.KnowledgeImport /></Suspense>} />
-          <Route path="process" element={<Suspense fallback={<PageFallback />}><P.KnowledgeProcess /></Suspense>} />
-          <Route path="compile" element={<Suspense fallback={<PageFallback />}><P.KnowledgeCompile /></Suspense>} />
-          <Route path="compound" element={<Suspense fallback={<PageFallback />}><P.KnowledgeCompound /></Suspense>} />
+          {/* C-2 (v0.9.0 R2 / D6): 4 个加工页 (import/process/compile/compound) 合并为
+              顶层 /knowledge/pipeline 页 — 原 4 个子路由由单段动态兜底重定向到 ?step=<key>
+              (不用 * 以免与全局兜底 * 触发「1 path 1 声明」守卫) */}
+          <Route path=":legacyStep" element={<LegacyKnowledgeRedirect />} />
           <Route path="imported" element={<Suspense fallback={<PageFallback />}><P.KnowledgeFavoritesView /></Suspense>} />
           {/* v0.8.5 C4: v1 知识目录 (复盘沉淀 + 采用/复查面板, spec §5/§6.5) */}
           <Route path="v1" element={<Suspense fallback={<PageFallback />}><P.KnowledgeV1Page /></Suspense>} />
           {/* v0.7.0 (D.9): 4 cognitive mode 物理删除 — 删 briefing/scan/alert/outbox 4 路由 */}
-          {/* 保留: deep-read/:id (主路径), review (主路径 SM-2), heatmap (知识图谱) */}
+          {/* 保留: deep-read/:id (主路径), review (主路径 SM-2) */}
           <Route path="deep-read/:id" element={<Suspense fallback={<PageFallback />}><P.DeepReadMode /></Suspense>} />
           {/* DEV-0479: review 移出 /knowledge 嵌套 — KnowledgeLayout 的总览导航
               (主路径卡/4 领域/动作组/知识展示) 会挤在复习卡上方, 首屏看不到卡片。
               复习是独立主路径页 (自带 ReviewHeader), 改挂 PageLayout 直属 */}
-          <Route path="heatmap" element={<Suspense fallback={<PageFallback />}><P.AttentionHeatmap /></Suspense>} />
         </Route>
+        {/* C-2 (v0.9.0 R2 / D6): 知识流水线合并页 — 自带单头部 + 步骤条, 不收编 4 卡片导航 */}
+        <Route path="/knowledge/pipeline" element={<Suspense fallback={<PageFallback />}><P.KnowledgePipeline /></Suspense>} />
         {/* NAV4 (2026-09-13): 图谱从 /judge/graph 迁入知识菜单; DEV-0479 起路由声明
             移至裸 SentinelLayout 组 (页面自带壳, 防壳套壳) */}
         {/* DEV-0295 (2026-10-08): 无限画布 demo 页退役 (静态 mock 与 graph 真实数据+画布模式重叠) — 重定向; InfiniteCanvas 组件保留 (graph 画布模式在用) */}
         <Route path="/knowledge/canvas" element={<QueryRedirect to="/knowledge/graph" />} />
+        {/* C-1 (v0.9.0 R2 / D5): heatmap 并入知识总览 — 热力图无入口且标题错字, 降级为重定向 */}
+        <Route path="/knowledge/heatmap" element={<Navigate to="/knowledge" replace />} />
         {/* Phase 4 (DEV-0183): 资料库前厅 + 编目室 (知识菜单附加视图; 未实现端点见 docs/UNIMPLEMENTED.md) */}
-        <Route path="/knowledge/khub" element={<Suspense fallback={<PageFallback />}><P.KnowledgeHubPage /></Suspense>} />
+        {/* C-1 (v0.9.0 R2 / D5): khub 并入知识总览 — 页面自述「聚合前厅」却无入口, 降级为重定向 */}
+        <Route path="/knowledge/khub" element={<Navigate to="/knowledge" replace />} />
         <Route path="/knowledge/library" element={<Suspense fallback={<PageFallback />}><P.KnowledgeLibraryPage /></Suspense>} />
         {/* DEV-0479 复习主路径: 独立页 (不经 KnowledgeLayout 总览), 走 PageLayout 壳 */}
         <Route path="/knowledge/review" element={<Suspense fallback={<PageFallback />}><P.ReviewMode /></Suspense>} />
@@ -163,7 +187,8 @@ export function AppRoutes() {
         <Route path="/deep/:type/:id" element={<Suspense fallback={<PageFallback />}><P.DeepReadView /></Suspense>} />
         {/* P1.4: /brief (官方每日简报) 已合并进 /knowledge/briefing, 旧路径重定向 */}
         {/* Phase 4 (DEV-0183): 清样深读 — wiki 条目纯阅读流 (/deep/:type/:id 为 AI 判读流) */}
-        <Route path="/reader/:id" element={<Suspense fallback={<PageFallback />}><P.DeepReaderPage /></Suspense>} />
+        {/* C-1 (v0.9.0 R2 / D5): reader 并入知识深读出口 (/knowledge/deep-read/:id), 旧深链保留重定向 */}
+        <Route path="/reader/:id" element={<DeepReadRedirect />} />
         {/* Phase 4 (DEV-0183): 校对室全貌 — 拒收日志已迁 设置→运维 (2026-10-01), 旧深链重定向 /settings?cat=ops */}
         <Route path="/quality" element={<Suspense fallback={<PageFallback />}><P.QualityDashboardPage /></Suspense>} />
         <Route path="/quality/rejection" element={<Navigate to="/settings?cat=ops" replace />} />
@@ -178,11 +203,13 @@ export function AppRoutes() {
          * /secnews index 保留 redirect → /secnews/feed; /secnews/image 与 /secnews/settings 已并入 /settings
          * SecNewsShell + StatusBar 已物理删除 (P2), 心跳条由 SentinelShell pipeline bar 提供
          */}
-        <Route path="/secnews" element={<Navigate to="/secnews/feed" replace />} />
-        <Route path="/secnews/feed" element={<Suspense fallback={<PageFallback />}><P.SecNewsFeed /></Suspense>} />
+        {/* C-1 (v0.9.0 R2 / D5): /secnews/feed 并入资讯雷达首页 (/); 简报卡已迁 / 首页
+         *  /secnews/knowledge → 知识库; /secnews/analyze → 行动 — 三页均无持久入口且与主路径重复 */}
+        <Route path="/secnews" element={<Navigate to="/" replace />} />
+        <Route path="/secnews/feed" element={<Navigate to="/" replace />} />
         <Route path="/secnews/pipeline" element={<Suspense fallback={<PageFallback />}><P.SecNewsPipeline /></Suspense>} />
-        <Route path="/secnews/knowledge" element={<Suspense fallback={<PageFallback />}><P.SecNewsKnowledge /></Suspense>} />
-        <Route path="/secnews/analyze" element={<Suspense fallback={<PageFallback />}><P.SecNewsAnalyze /></Suspense>} />
+        <Route path="/secnews/knowledge" element={<QueryRedirect to="/knowledge" />} />
+        <Route path="/secnews/analyze" element={<QueryRedirect to="/action" />} />
         <Route path="/secnews/image" element={<Navigate to="/settings?cat=models" replace />} />
         <Route path="/secnews/analytics" element={<Suspense fallback={<PageFallback />}><P.SecNewsAnalytics /></Suspense>} />
         <Route path="/secnews/observability" element={<Suspense fallback={<PageFallback />}><P.SecNewsObservability /></Suspense>} />
@@ -193,7 +220,8 @@ export function AppRoutes() {
         {/* 找回丢失前端入口 (v0.6.3): 后端路由已存在, 前端从未接入的 4 域 */}
         {/* DEV-0175: /bid-alert 已随工作台聚焦裁决剔除 (标讯不再属于安全从业者工作台) */}
         <Route path="/tags" element={<Suspense fallback={<PageFallback />}><P.TagsPage onBack={goBack} /></Suspense>} />
-        <Route path="/extract" element={<Suspense fallback={<PageFallback />}><P.ExtractPage onBack={goBack} /></Suspense>} />
+        {/* C-1 (v0.9.0 R2 / D5): 抽取台并入标签页 (/tags), 查询参数透传 */}
+        <Route path="/extract" element={<QueryRedirect to="/tags" />} />
         <Route path="/search" element={<Suspense fallback={<PageFallback />}><P.UnifiedSearchPage onBack={goBack} /></Suspense>} />
 
         {/* D1 OAuth 回调页已随密钥域退役删除 (2026-11-19 四域删除) */}

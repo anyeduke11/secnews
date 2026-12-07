@@ -143,8 +143,8 @@ export function WorkBriefTab(props: BriefTabProps) {
             <div className="sn-brief-body">
               <p className="sn-brief-empty">
                 {briefLoading
-                  ? '正在读取 /api/v1/workflow/briefs …'
-                  : '还没有今日简报。点右上角「运行分析」生成一期（POST /api/v1/workflow/briefs/generate）。'}
+                  ? '正在读取简报 …'
+                  : '还没有今日简报。点右上角「运行分析」生成一期。'}
               </p>
             </div>
           )}

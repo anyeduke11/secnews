@@ -3,7 +3,7 @@
  *
  * v0.8.5 D2 清理: WorkbenchView / IntelView / CasesView 与 WorkbenchPage / IntelPage /
  * CasesPage / V1Prototype 别名已删除 — 三层 Sentinel 为唯一壳 (spec = docs/v0.8.5/V0.8.5_PLAN.md),
- * 对应能力已由 SignalPanel / CaseQueuePanel / ExecOverviewPanel 三区块 + /cases/:caseId 深链承接。
+ * 对应能力已由 CaseQueuePanel / ExecOverviewPanel 两区块 + /cases/:caseId 深链承接。
  * 本文件仅承载:
  *   - KnowledgeView  → /knowledge/v1 (KnowledgeV1Page, 知识目录 + 采用/生命周期)
  *   - CaseDetail/Badge → './CaseDetail' re-export (旧测试 import 路径兼容)

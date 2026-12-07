@@ -14,6 +14,7 @@ import {
   type OrgProfile,
   type OrgProfileStatus,
 } from '../../api/orgProfile';
+import { useConfirm } from '../../primitives/Confirm';
 
 const TLP_OPTIONS = ['', 'WHITE', 'GREEN', 'AMBER', 'RED'];
 
@@ -39,6 +40,7 @@ const EMPTY_FORM: FormState = {
 };
 
 export function OrgProfileCard() {
+  const askConfirm = useConfirm();
   const [profiles, setProfiles] = useState<OrgProfile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -109,6 +111,7 @@ export function OrgProfileCard() {
   };
 
   const remove = async (p: OrgProfile) => {
+    if (!(await askConfirm({ title: '删除组织画像', message: `确定删除画像「${p.name || `#${p.id}`}」?`, danger: true }))) return;
     setError(null);
     try {
       await deleteProfile(p.id);

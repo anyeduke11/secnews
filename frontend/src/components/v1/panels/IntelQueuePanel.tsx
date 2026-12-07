@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { confirmItem, listItems, rejectItem, type IntelItem } from '../../../api/intel';
 import { trackNav } from '../../../lib/navTrack';
+import { Dialog } from '../../../primitives/Dialog';
 import { Icon } from '../../../primitives/Icon';
 
 const DOMAIN_LABEL: Record<string, string> = {
@@ -25,6 +26,8 @@ export function IntelQueuePanel({ intelDomain }: { intelDomain?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<IntelItem | null>(null);
   const [version, setVersion] = useState(0);
+  // C-8 (v0.9.0 R2): 确认后带上下文直达建议生成 (?intel_ref=), 不再手填 ID
+  const [lastConfirmedId, setLastConfirmedId] = useState<string | null>(null);
 
   const reload = useCallback(() => setVersion(v => v + 1), []);
 
@@ -87,28 +90,42 @@ export function IntelQueuePanel({ intelDomain }: { intelDomain?: string }) {
           </ul>
         )}
       </section>
+      {lastConfirmedId && (
+        <div className="rail-note" data-testid="intel-confirmed-next" style={{ margin: '8px 0 0' }}>
+          已确认 — <Link
+            to={`/action?intel_ref=${encodeURIComponent(lastConfirmedId)}`}
+            style={{ color: 'var(--color-info)' }}
+            onClick={() => trackNav('card_click', { target: 'chain:advice', path: '/action', layer: 'work' })}
+          >去生成建议 →</Link>
+        </div>
+      )}
       {active && (
         <IntelDrawer
           item={active}
           onClose={() => setActive(null)}
-          onDone={() => { setActive(null); reload(); }}
+          onDone={(action) => {
+            const id = active.id;
+            setActive(null);
+            reload();
+            setLastConfirmedId(action === 'confirm' ? id : null);
+          }}
         />
       )}
     </>
   );
 }
 
-function IntelDrawer({ item, onClose, onDone }: { item: IntelItem; onClose: () => void; onDone: () => void }) {
+function IntelDrawer({ item, onClose, onDone }: { item: IntelItem; onClose: () => void; onDone: (action: 'confirm' | 'reject') => void }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const act = async (fn: () => Promise<unknown>) => {
+  const act = async (fn: () => Promise<unknown>, action: 'confirm' | 'reject') => {
     setBusy(true);
     setError(null);
     try {
       await fn();
-      onDone();
+      onDone(action);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -117,11 +134,16 @@ function IntelDrawer({ item, onClose, onDone }: { item: IntelItem; onClose: () =
   };
 
   return (
-    <div className="fixed inset-0 flex justify-end" style={{ zIndex: 'var(--z-modal)' }}
-      role="dialog" aria-label="情报详情" data-testid="intel-drawer">
-      <div className="absolute inset-0" style={{ background: 'var(--bg-overlay)' }} onClick={onClose} aria-label="关闭抽屉" />
-      <aside className="relative w-full max-w-md h-full overflow-y-auto p-5"
-        style={{ background: 'var(--bg-card)', borderLeft: '1px solid var(--line)' }}>
+    <Dialog
+      open
+      onClose={onClose}
+      ariaLabel="情报详情"
+      testId="intel-drawer"
+      portal={false}
+      overlayClassName="bg-[var(--bg-overlay)]"
+      className="ml-auto mr-0 w-full max-w-md h-full overflow-y-auto p-5 bg-[var(--bg-card)] border-l border-[var(--line)]"
+    >
+      <aside className="block w-full">
         <header className="flex items-start justify-between mb-4">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider num" style={{ color: 'var(--color-info)' }}>
@@ -170,18 +192,18 @@ function IntelDrawer({ item, onClose, onDone }: { item: IntelItem; onClose: () =
           </div>
         )}
         <div className="flex gap-2 mt-4">
-          <button type="button" disabled={busy} onClick={() => act(() => confirmItem(item.id))}
+          <button type="button" disabled={busy} onClick={() => act(() => confirmItem(item.id), 'confirm')}
             className="flex-1 text-sm px-3 py-2 rounded"
             style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--text-on-success)' }}>
             确认
           </button>
-          <button type="button" disabled={busy} onClick={() => act(() => rejectItem(item.id, reason.trim() || undefined))}
+          <button type="button" disabled={busy} onClick={() => act(() => rejectItem(item.id, reason.trim() || undefined), 'reject')}
             className="flex-1 text-sm px-3 py-2 rounded"
             style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }}>
             驳回
           </button>
         </div>
       </aside>
-    </div>
+    </Dialog>
   );
 }

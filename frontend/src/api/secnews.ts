@@ -68,35 +68,9 @@ export function getNewsAlertUnread(): Promise<{ count: number }> {
   return getJSON('/api/alerts/v2/unread-count?scope=news');
 }
 
-// ── Feed (资讯流) ────────────────────────────────────────────────────
-
-export interface FeedItem {
-  id: string;
-  title: string;
-  url: string;
-  source: string;
-  category: string;
-  summary?: string;
-  published_at?: string;
-}
-
-/** GET /api/secnews/feed — 资讯流分页列表 */
-export function getSecNewsFeed(
-  params: URLSearchParams,
-): Promise<{ items?: FeedItem[]; total?: number }> {
-  return getJSON(`/api/secnews/feed?${params.toString()}`);
-}
-
-export interface KnowledgeStats {
-  items: number;
-  concepts: number;
-  stage_distribution: Record<string, number>;
-}
-
-/** GET /api/secnews/knowledge — 知识条目/概念数 + 阶段分布 */
-export function getSecNewsKnowledge(): Promise<KnowledgeStats> {
-  return getJSON('/api/secnews/knowledge');
-}
+// C-1 (v0.9.0 R2 / D5): 旧 /secnews/feed 页与 /secnews/knowledge 页 (WikiBrowser) 删除,
+// FeedItem / getSecNewsFeed / KnowledgeStats / getSecNewsKnowledge 前端零消费, 同批移除
+// (端点仍在后端注册; 资讯雷达首页走 useHotspotData + /api/hotspots/*)。
 
 /** GET /api/secnews/stats — 资讯全域计数 (sentinel 行动页头部) */
 export function getSecNewsStats<T = Record<string, unknown>>(): Promise<T> {
@@ -114,29 +88,6 @@ export interface RecentCve {
 /** GET /api/cve/recent — 近期 CVE 条目 */
 export function getRecentCves(limit = 50): Promise<{ items?: RecentCve[]; total?: number }> {
   return getJSON(`/api/cve/recent?limit=${limit}`);
-}
-
-export interface EvalResult {
-  score: number;
-  reasoning?: string;
-  error?: string;
-  ok?: boolean;
-}
-
-/** POST /api/llm/evaluate — 深度研判评测 (scenario=deep) */
-export function evaluateContent(content: string, scenario = 'deep'): Promise<EvalResult> {
-  return postJSON('/api/llm/evaluate', { content, scenario });
-}
-
-export interface ImportResult {
-  id: string;
-  title: string;
-  url: string;
-}
-
-/** POST /api/kl/import/url — 抓取 URL 并入库为知识条目 */
-export function importKnowledgeUrl(url: string): Promise<ImportResult> {
-  return postJSON('/api/kl/import/url', { url });
 }
 
 // ── 观测台 (observability) ───────────────────────────────────────────

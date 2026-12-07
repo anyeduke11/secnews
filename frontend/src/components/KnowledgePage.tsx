@@ -7,10 +7,9 @@
  *
  * 4 大领域子路由:
  *  - /knowledge          → V9 主页 (知识图谱 / 知识体系 / LLM-Wiki / 知识卡片)
- *  - /knowledge/import   → 信息导入 (KnowledgeImport)
- *  - /knowledge/process  → 处理数据 (KnowledgeProcess)
- *  - /knowledge/compile  → 知识库编译 (KnowledgeCompile)
- *  - /knowledge/compound → 知识复利 (KnowledgeCompound)
+ *  - /knowledge/pipeline → 知识流水线 (C-2/D6: 原 import/process/compile/compound
+ *    4 页合并为 ?step= 步骤条单页; 旧深链经 * 兜底重定向)
+ *  - /knowledge/{import,process,compile,compound} → 重定向到 pipeline 对应步骤
  */
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';

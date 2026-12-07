@@ -58,7 +58,21 @@ describe("JSONL 持久化", () => {
     const manager = SessionManager.create(sessionsDir, sessionsDir);
     manager.appendCustomEntry("hotspot.session", { role: "analyst" });
     manager.appendMessage({ role: "user", content: "第一轮: CVE-2024-1234", timestamp: Date.now() });
-    manager.appendMessage({ role: "assistant", content: "已记录", timestamp: Date.now() });
+    // AssistantMessage 契约要求 content 为 block 数组 + api/provider/model/usage/stopReason
+    // (D-1 CI typecheck 门补齐时发现, DEV-0510)
+    manager.appendMessage({
+      role: "assistant",
+      content: [{ type: "text", text: "已记录" }],
+      api: "openai-completions",
+      provider: "openai",
+      model: "test-model",
+      usage: {
+        input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: "stop",
+      timestamp: Date.now(),
+    });
     const sessionFile = manager.getSessionFile()!;
     const firstSessionId = manager.getSessionId();
 

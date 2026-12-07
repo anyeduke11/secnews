@@ -63,7 +63,7 @@ export function SecNewsAnalytics() {
         <StatCard
           k="CVE 收录 (近期)"
           v={cveError ? '…' : cveTotal ?? '…'}
-          d={cveError ? cveError : '数据源: /api/cve/recent'}
+          d={cveError ? cveError : '数据源: 近期 CVE 实体'}
         />
         <StatCard
           k="合规框架覆盖"

@@ -118,6 +118,9 @@ function makeFetch() {
     if (url.startsWith('/api/knowledge/concepts')) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve(CONCEPTS_FIXTURE) } as Response);
     }
+    if (url.startsWith('/api/metrics/today_intake')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ metric_id: 'today_intake', value: 106 }) } as Response);
+    }
     if (url.startsWith('/api/hotspots')) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ total: 106, items: [] }) } as Response);
     }
@@ -164,7 +167,7 @@ describe('SentinelGraphPage — 哨兵终端 · 知识图谱', () => {
     expect(knowledgeLinks.length).toBeGreaterThanOrEqual(1);
     expect(knowledgeLinks[0].closest('.navitem')).toHaveClass('active');
     expect(knowledgeLinks[0]).toHaveAttribute('aria-current', 'page');
-    // 今日收录口径由 /api/hotspots total 提供, 不自造数字
+    // 今日收录口径由注册表 metric today_intake 提供, 不自造数字
     expect(container.textContent).toContain('106 篇');  });
 
   it('真实数据驱动: 节点/边计数与今日更新时间出现在界面上', async () => {
@@ -322,6 +325,25 @@ describe('SentinelGraphPage — 哨兵终端 · 知识图谱', () => {
     render(<MemoryRouter><SentinelGraphPage /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText('图谱暂无节点')).toBeInTheDocument());
     expect(screen.getByRole('button', { name: /返回资讯首页/ })).toBeInTheDocument();
+  });
+});
+
+describe('B-5 出口守卫 (DEV-0500 复核补)', () => {
+  let originalEventSource: typeof EventSource;
+  beforeEach(() => {
+    vi.stubGlobal('fetch', makeFetch());
+    originalEventSource = globalThis.EventSource;
+    (globalThis as unknown as { EventSource: unknown }).EventSource = MockEventSource;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    (globalThis as unknown as { EventSource: unknown }).EventSource = originalEventSource;
+    vi.restoreAllMocks();
+  });
+  it('常规模式 (dev 关) 渲染文案无 /api/ 端点 (GraphCanvas 空态/GraphSide 提示已收口)', async () => {
+    const { container } = render(<MemoryRouter><SentinelGraphPage /></MemoryRouter>);
+    await waitFor(() => expect(document.querySelector('svg.kg-graphsvg')).toBeTruthy());
+    expect(container.textContent).not.toMatch(/\/api\//);
   });
 });
 

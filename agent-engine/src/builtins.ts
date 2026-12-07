@@ -41,6 +41,8 @@ export interface ToolEndpoint {
 export interface FetchOptions {
   baseUrl: string;
   timeoutMs?: number;
+  /** B-4: 后端 API token; 非空时以 Authorization Bearer 附带 (空 = 后端关闭态不带) */
+  token?: string;
 }
 
 export interface FetchOutcome {
@@ -174,7 +176,10 @@ export async function performFetch(
       method: "GET",
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { accept: "application/json, text/plain;q=0.9" },
+      headers: {
+        accept: "application/json, text/plain;q=0.9",
+        ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+      },
     });
     // 3xx 不跟随: 重定向目标不受白名单/回环约束, 一律判失败
     if (resp.status >= 300) {

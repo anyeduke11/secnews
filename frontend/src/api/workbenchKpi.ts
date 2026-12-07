@@ -53,6 +53,45 @@ export interface WorkbenchKpiResponse {
   window: { start: string; end: string };
   items: KpiDay[];
   notes: Record<string, string>;
+  /** D7/W-6 (v0.9.0 R2): 三内核 — 与 drill_v3.py / run_receipt_stats 同源可复跑 */
+  kernels?: KernelKpis;
+}
+
+export interface KernelK1 {
+  value: number | null;
+  numerator: number;
+  denominator: number;
+  trace_rate: number | null;
+  traced: number;
+  intel_rows: number;
+  source: string;
+}
+
+export interface KernelK2 {
+  window_days: number;
+  auto_run_7d: number;
+  pi_executed_7d: number;
+  runs_7d: number;
+  with_artifact: number;
+  with_receipt: number;
+  receipt_rate: number | null;
+  queued_over_24h: number;
+  source: string;
+}
+
+export interface KernelK3 {
+  latest_boost_applied: number | null;
+  sum_boost_applied: number;
+  runs_with_meta: number;
+  last_run_at: string | null;
+  source: string;
+}
+
+export interface KernelKpis {
+  window_days: number;
+  k1: KernelK1;
+  k2: KernelK2;
+  k3: KernelK3;
 }
 
 export async function getWorkbenchKpi(

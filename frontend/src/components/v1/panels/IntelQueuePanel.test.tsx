@@ -65,7 +65,7 @@ describe('IntelQueuePanel', () => {
     expect(screen.getByText(/画像未配置/)).toBeTruthy();
   });
 
-  it('确认动作调用 confirmItem 后刷新并关闭抽屉', async () => {
+  it('确认动作调用 confirmItem 后刷新并关闭抽屉, 带上下文直达建议生成 (C-8)', async () => {
     mockList.mockResolvedValue(listResponse([item()]));
     mockConfirm.mockResolvedValue({ version: 'v', item: item({ status: 'confirmed' }) });
     render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
@@ -73,9 +73,12 @@ describe('IntelQueuePanel', () => {
     fireEvent.click(screen.getByText('确认'));
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith('i1'));
     await waitFor(() => expect(screen.queryByTestId('intel-drawer')).toBeNull());
+    // C-8: 确认后给出带 intel_ref 的建议生成入口 (上下文带入 ID)
+    const next = screen.getByTestId('intel-confirmed-next');
+    expect(next.querySelector('a')?.getAttribute('href')).toBe('/action?intel_ref=i1');
   });
 
-  it('驳回携带理由', async () => {
+  it('驳回不产生「去生成建议」上下文入口 (仅确认触发)', async () => {
     mockList.mockResolvedValue(listResponse([item()]));
     mockReject.mockResolvedValue({ version: 'v', item: item({ status: 'rejected' }) });
     render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
@@ -83,6 +86,8 @@ describe('IntelQueuePanel', () => {
     fireEvent.change(screen.getByLabelText('驳回理由'), { target: { value: '与安全无关' } });
     fireEvent.click(screen.getByText('驳回'));
     await waitFor(() => expect(mockReject).toHaveBeenCalledWith('i1', '与安全无关'));
+    await waitFor(() => expect(screen.queryByTestId('intel-drawer')).toBeNull());
+    expect(screen.queryByTestId('intel-confirmed-next')).toBeNull();
   });
 
   it('接口失败 → unavailable 降级, 不伪造数据', async () => {

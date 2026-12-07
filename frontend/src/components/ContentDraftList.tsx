@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ContentDraft } from '../types';
 import {
   createContentDraft,
@@ -18,18 +18,23 @@ export function ContentDraftList() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: '', content: '' });
   const dead = useAbortGuard(); // P1-7 竞态守卫: 卸载后不写状态
+  // D-2 (DEV-0515): 序号守卫 — create/delete 触发的多次 loadDrafts/展开可乱序
+  // 返回, 过期响应不得覆盖更新的列表与正文。
+  const listSeqRef = useRef(0);
+  const expandSeqRef = useRef(0);
 
   const loadDrafts = useCallback(() => {
+    const seq = ++listSeqRef.current;
     setLoading(true);
     setError(null);
     listContentDrafts<ContentDraft>()
       .then(data => {
-        if (dead.current) return;
+        if (dead.current || seq !== listSeqRef.current) return;
         setDrafts(data.drafts || []);
         setLoading(false);
       })
       .catch(e => {
-        if (dead.current) return;
+        if (dead.current || seq !== listSeqRef.current) return;
         setError(e?.message || String(e));
         setLoading(false);
       });
@@ -40,6 +45,7 @@ export function ContentDraftList() {
   }, [loadDrafts]);
 
   const handleExpand = (id: number) => {
+    const seq = ++expandSeqRef.current;
     if (expandedId === id) {
       setExpandedId(null);
       return;
@@ -48,12 +54,12 @@ export function ContentDraftList() {
     setLoadingContent(true);
     getContentDraftContent(id)
       .then(data => {
-        if (dead.current) return;
+        if (dead.current || seq !== expandSeqRef.current) return;
         setExpandedContent(data.content || '');
         setLoadingContent(false);
       })
       .catch(e => {
-        if (dead.current) return;
+        if (dead.current || seq !== expandSeqRef.current) return;
         setExpandedContent(`加载失败: ${e?.message || String(e)}`);
         setLoadingContent(false);
       });

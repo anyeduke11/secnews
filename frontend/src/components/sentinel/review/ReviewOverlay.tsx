@@ -16,15 +16,18 @@
  * (reviewModel / ReviewSessionView / ReviewDataView / ReviewManageView),
  * 本文件只保留弹层壳 (tab 切换 + Escape 关闭) 与视图组合; DOM / class / aria 逐字一致。
  */
-import { useEffect } from 'react';
 import '../sentinel-action.css';
-import { RV_TABS, isEditableTarget, type RvView } from './reviewModel';
+import { RV_TABS, type RvView } from './reviewModel';
+import { Dialog } from '../../../primitives/Dialog';
+import { useTablistNav, tabIdOf, panelIdOf } from '../../../hooks/useTablistNav';
 import { ReviewSessionView } from './ReviewSessionView';
 import { ReviewDataView } from './ReviewDataView';
 import { ReviewManageView } from './ReviewManageView';
 import { Icon } from '../../../primitives/Icon';
 
 export type { RvView };
+
+const RV_TAB_KEYS: RvView[] = RV_TABS.map(t => t.key);
 
 /* =====================================================================
  * 弹层壳 (三视图切换 + Escape 关闭)
@@ -42,34 +45,34 @@ export function ReviewOverlay({
   onClose: () => void;
   onDataChanged: () => void;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isEditableTarget(e.target)) onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
+  // Escape / 遮罩关闭 / 焦点圈定由 Dialog 原语统一承担 (DEV-0514 D-5);
+  // portal={false} 原位渲染 — ac-rv-* 与 --sn-* 变量都依赖 .sentinel 祖先作用域。
+  const onTablistKeyDown = useTablistNav<RvView>({
+    keys: RV_TAB_KEYS,
+    active: view,
+    onSelect: onViewChange,
+    tabId: k => tabIdOf('rv', k),
+  });
   return (
-    <div className="ac-rv-backdrop" onClick={onClose}>
-      <section
-        className="ac-rv-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="复习栈工作台"
-        onClick={e => e.stopPropagation()}
-      >
+    <Dialog
+      open={open}
+      onClose={onClose}
+      ariaLabel="复习栈工作台"
+      portal={false}
+      overlayClassName="p-6 bg-[color-mix(in_srgb,var(--sn-ink)_48%,transparent)]"
+      className="ac-rv-modal"
+    >
         <header className="ac-rv-head">
-          <div className="ac-rv-tabs" role="tablist" aria-label="复习栈视图">
+          <div className="ac-rv-tabs" role="tablist" aria-label="复习栈视图" onKeyDown={onTablistKeyDown}>
             {RV_TABS.map(t => (
               <button
                 key={t.key}
                 type="button"
                 role="tab"
+                id={tabIdOf('rv', t.key)}
+                aria-controls={panelIdOf('rv', t.key)}
                 aria-selected={view === t.key}
+                tabIndex={view === t.key ? 0 : -1}
                 className={`ac-rv-tab${view === t.key ? ' is-active' : ''}`}
                 onClick={() => onViewChange(t.key)}
               >
@@ -81,12 +84,16 @@ export function ReviewOverlay({
             <Icon name="x" size={16} />
           </button>
         </header>
-        <div className="ac-rv-body">
+        <div
+          className="ac-rv-body"
+          role="tabpanel"
+          id={panelIdOf('rv', view)}
+          aria-labelledby={tabIdOf('rv', view)}
+        >
           {view === 'session' && <ReviewSessionView onDataChanged={onDataChanged} />}
           {view === 'data' && <ReviewDataView />}
           {view === 'manage' && <ReviewManageView onDataChanged={onDataChanged} />}
         </div>
-      </section>
-    </div>
+    </Dialog>
   );
 }

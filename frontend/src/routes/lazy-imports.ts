@@ -57,17 +57,10 @@ export const ReportPage = React.lazy(() =>
 export const KnowledgePage = React.lazy(() =>
   import('../components/KnowledgePage').then(m => ({ default: m.KnowledgePage }))
 );
-export const KnowledgeImport = React.lazy(() =>
-  import('../components/knowledge/KnowledgeImport').then(m => ({ default: m.KnowledgeImport }))
-);
-export const KnowledgeProcess = React.lazy(() =>
-  import('../components/knowledge/KnowledgeProcess').then(m => ({ default: m.KnowledgeProcess }))
-);
-export const KnowledgeCompile = React.lazy(() =>
-  import('../components/knowledge/KnowledgeCompile').then(m => ({ default: m.KnowledgeCompile }))
-);
-export const KnowledgeCompound = React.lazy(() =>
-  import('../components/knowledge/KnowledgeCompound').then(m => ({ default: m.KnowledgeCompound }))
+// C-2 (v0.9.0 R2 / D6): 4 个加工页合并为一条「知识流水线」页 (步骤条 ?step=),
+// 旧 KnowledgeImport/Process/Compile/Compound 惰性导出移除 (组件仍被流水线页复用)。
+export const KnowledgePipeline = React.lazy(() =>
+  import('../components/knowledge/KnowledgePipeline').then(m => ({ default: m.KnowledgePipeline }))
 );
 export const KnowledgeFavoritesView = React.lazy(() =>
   import('../components/knowledge/KnowledgeFavoritesView')
@@ -77,9 +70,6 @@ export const DeepReadMode = React.lazy(() =>
 );
 export const ReviewMode = React.lazy(() =>
   import('../components/knowledge/ReviewMode').then(m => ({ default: m.ReviewMode }))
-);
-export const AttentionHeatmap = React.lazy(() =>
-  import('../components/knowledge/AttentionHeatmap').then(m => ({ default: m.AttentionHeatmap }))
 );
 
 // 深读 / 简报 / 质检
@@ -99,17 +89,10 @@ export const DeepReadView = React.lazy(() =>
 // SecNewsShell 物理删除 (P2), 由 menuOf() 按子路由内容归属四菜单
 // (/secnews/inbox 与 /secnews/ledger 独立路由已删: InboxScanner 内嵌知识库,
 //  TokenLedger 内嵌管线观测, 无独立入口需求)
-export const SecNewsFeed = React.lazy(() =>
-  import('../components/secnews/feed/FeedView').then(m => ({ default: m.FeedView }))
-);
+// C-1 (v0.9.0 R2 / D5): SecNewsFeed (→/)、SecNewsKnowledge (→/knowledge)、
+// SecNewsAnalyze (→/action) 已降级为重定向, 对应 lazy export 与组件一并删除
 export const SecNewsPipeline = React.lazy(() =>
   import('../components/secnews/pipeline/PipelineView').then(m => ({ default: m.PipelineView }))
-);
-export const SecNewsKnowledge = React.lazy(() =>
-  import('../components/secnews/knowledge/WikiBrowser').then(m => ({ default: m.WikiBrowser }))
-);
-export const SecNewsAnalyze = React.lazy(() =>
-  import('../components/secnews/analyze/SecNewsAnalyze').then(m => ({ default: m.SecNewsAnalyze }))
 );
 // v0.7.x SettingsHub: 图片模型页与采集设置页已并入 /settings;
 // 旧路由 /secnews/image 与 /secnews/settings 在 index.tsx 用 Navigate 永久 redirect,
@@ -129,9 +112,7 @@ export const SecNewsObservability = React.lazy(() =>
 export const TagsPage = React.lazy(() =>
   import('../components/tags/TagsPage').then(m => ({ default: m.TagsPage }))
 );
-export const ExtractPage = React.lazy(() =>
-  import('../components/extract/ExtractPage').then(m => ({ default: m.ExtractPage }))
-);
+// C-1 (v0.9.0 R2 / D5): ExtractPage 并入 /tags, 仅保留重定向
 export const UnifiedSearchPage = React.lazy(() =>
   import('../components/search/UnifiedSearchPage').then(m => ({ default: m.UnifiedSearchPage }))
 );
@@ -146,17 +127,14 @@ export const MaintPage = React.lazy(() =>
 );
 
 // Phase 4 (DEV-0183): 新增视图 5 件套 — 有壳有占位, 未实现端点见 docs/UNIMPLEMENTED.md
-export const KnowledgeHubPage = React.lazy(() =>
-  import('../components/knowledge/KnowledgeHubPage').then(m => ({ default: m.KnowledgeHubPage }))
-);
+// Phase 4 (DEV-0183): 新增视图 — 有壳有占位, 未实现端点见 docs/UNIMPLEMENTED.md
+// C-1 (v0.9.0 R2 / D5): KnowledgeHubPage (→/knowledge) 与 DeepReaderPage (→/knowledge/deep-read)
+// 已降级为重定向, 对应 lazy export 与组件一并删除
 export const KnowledgeLibraryPage = React.lazy(() =>
   import('../components/knowledge/KnowledgeLibraryPage').then(m => ({ default: m.KnowledgeLibraryPage }))
 );
 export const EventsReviewPage = React.lazy(() =>
   import('../components/events/EventsReviewPage').then(m => ({ default: m.EventsReviewPage }))
-);
-export const DeepReaderPage = React.lazy(() =>
-  import('../components/reader/DeepReaderPage').then(m => ({ default: m.DeepReaderPage }))
 );
 export const QualityDashboardPage = React.lazy(() =>
   import('../components/quality/QualityDashboardPage').then(m => ({ default: m.QualityDashboardPage }))

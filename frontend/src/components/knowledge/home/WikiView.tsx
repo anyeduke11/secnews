@@ -32,7 +32,7 @@ export function WikiView({ stats, loading }: { stats: WikiStats | null; loading:
       <div className="sn-kb-sechead">
         <h2>LLM-Wiki</h2>
         <span>与知识库绑定 · 真实资产统计</span>
-        <button type="button" className="sn-primary-btn" onClick={() => navigate('/knowledge/compile')}>去编译</button>
+        <button type="button" className="sn-primary-btn" onClick={() => navigate('/knowledge/pipeline?step=compile')}>去编译</button>
       </div>
 
       <div className="sn-kb-wiki-stats">

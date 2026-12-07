@@ -13,13 +13,14 @@
 
 | 路径 | 组件 | 说明 |
 |---|---|---|
-| `/` | SentinelHomePage | **情报流**（+ SignalPanel 受管信号区块） |
+| `/` | SentinelHomePage | **情报流**（受管信号面板已于 v0.9.0 B-6 下线；官方每日简报卡 C-1 起迁入首页） |
 | `/judge` | → `/` (QueryRedirect 透传 query) | 判断层拆解：判读台主体归资讯「质量」区 |
 | `/quality` | QualityDashboardPage | **校对室全貌**（门禁统计 + 信息过滤规则; Phase 4） |
 | `/quality/rejection` | → `/settings?cat=ops` | 旧深链重定向（2026-10-01 拒收日志迁设置；V9-B6 起 `?cat=ops` 经 LEGACY_CAT_MAP 落「通知与输出」区） |
 | `/deep/:type/:id` | DeepReadPage | 深读（跨实体, AI 判读流） |
 | `/history` | HistoryPage | 浏览历史 |
-| `/secnews/feed` `/secnews/pipeline` `/secnews/analytics` | SecNewsFeed / PipelineView / AnalyticsView | P1 拆挂 PageLayout（SecNewsShell 退役） |
+| `/secnews/pipeline` `/secnews/analytics` | PipelineView / AnalyticsView | P1 拆挂 PageLayout（SecNewsShell 退役） |
+| `/secnews` `/secnews/feed` | → `/` (Navigate) | C-1/D5 (v0.9.0 R2): 旧 feed 页并入资讯雷达, 简报卡已迁 `/` |
 
 ### 工作台 `/work`（v0.8.11 R4 新增; V9-B4 重构为双 tab; NAV4 四菜单之一）
 
@@ -31,16 +32,20 @@
 
 | 路径 | 组件 | 说明 |
 |---|---|---|
-| `/knowledge` (+ 9 子路由) | KnowledgePage 嵌套 | **V9-B5 知识库主页**：四视图 tab（知识图谱 / 知识体系 / LLM-Wiki / 知识卡片，全部真实 API）+ 工作区入口；index 不再重定向 import。子路由 = import/process/compile/compound/imported/v1/deep-read/review/heatmap（仍走 KnowledgeLayout，DEV-0473） |
+| `/knowledge` (+ 5 子路由) | KnowledgePage 嵌套 | **V9-B5 知识库主页**：四视图 tab（知识图谱 / 知识体系 / LLM-Wiki / 知识卡片，全部真实 API）+ 工作区入口；index 不再重定向 import。子路由 = imported/v1/deep-read/:legacyStep 兜底（仍走 KnowledgeLayout，DEV-0473；C-2 后 4 加工页子路由收编） |
+| `/knowledge/pipeline` | KnowledgePipeline | **C-2/D6 知识流水线**：4 个加工步骤（导入→处理→编译→复利）合并为 `?step=` 步骤条单页，单一头部替代原 4 卡片同构头部 |
+| `/knowledge/import` `/knowledge/process` `/knowledge/compile` `/knowledge/compound` | → `/knowledge/pipeline?step=<key>` (兜底重定向) | C-2/D6: 4 深链保留重定向（单段动态兜底，不逐条声明） |
 | `/knowledge/graph` | SentinelGraphPage | 知识图谱（自 `/judge/graph` 迁入; 内置画布模式开关） |
 | `/knowledge/canvas` | → `/knowledge/graph` (redirect) | 画布 demo 页已退役 (DEV-0295: 静态 mock 与 graph 真实数据+画布模式重叠) |
-| `/knowledge/khub` | KnowledgeHubPage | 资料库前厅（派生统计 + 六域入口; Phase 4, hub-stats 未实现见 UNIMPLEMENTED.md） |
+| `/knowledge/khub` | → `/knowledge` (redirect) | C-1/D5 (v0.9.0 R2): 聚合前厅无入口, 页面组件已删 |
+| `/knowledge/heatmap` | → `/knowledge` (redirect) | C-1/D5: 注意力热力图无入口且标题错字, 页面组件已删 |
 | `/knowledge/library` | KnowledgeLibraryPage | 编目室（占位 + 链路自检; Phase 4, 清单端点未实现见 UNIMPLEMENTED.md） |
-| `/reader/:id` | DeepReaderPage | 清样深读（wiki 条目纯阅读流; 批注未实现见 UNIMPLEMENTED.md） |
+| `/reader/:id` | → `/knowledge/deep-read/:id` (redirect) | C-1/D5: 清样深读并入深读出口（CR-2 深读出口保留） |
 | `/judge/graph` | → `/knowledge/graph` (301) | 旧路径保留 |
-| `/tags` `/extract` `/search` | TagsPage / ExtractPage / UnifiedSearchPage | 加工工具 |
+| `/tags` `/search` | TagsPage / UnifiedSearchPage | 加工工具 |
+| `/extract` | → `/tags` (QueryRedirect) | C-1/D5: 抽取台并入标签页 |
 | `/reviews` | ReviewPage | 间隔复习 |
-| `/secnews/knowledge` | WikiBrowser | P1 拆挂 PageLayout（SecNewsShell 退役） |
+| `/secnews/knowledge` | → `/knowledge` (QueryRedirect) | C-1/D5: 旧知识看板并入知识库 |
 
 ### 行动 `/action`（域路由保留直达; 导航归属工作台; v0.8.12 B4 拆三子路由, 2026-12-01）
 
@@ -56,7 +61,7 @@
 | `/todos` | → `/action` (QueryRedirect 透传 query) | 待办域已退役（R-13）, 仅保留重定向兼容 |
 | `/report` | ReportPage | 周报/月报（产出物） |
 | `/garden` | → `/action` (QueryRedirect 透传 query) | 泳道页已退役（R-14）, 仅保留重定向兼容 |
-| `/secnews/analyze` | SecNewsAnalyze | P1 拆挂 PageLayout（SecNewsShell 退役） |
+| `/secnews/analyze` | → `/action` (QueryRedirect) | C-1/D5: 安全研判页无入口且提交无反馈, 并入行动 |
 
 ### 设置 `/settings`
 
@@ -75,7 +80,7 @@
 | `/cases` | → `/action` | NAV4 案件列表归行动 |
 | `/judge` | → `/` | NAV4 判断层拆解，透传 query |
 | `/judge/graph` | → `/knowledge/graph` | NAV4 图谱迁知识菜单 |
-| `/secnews` (index) | → `/secnews/feed` | 兼容 |
+| `/secnews` (index) | → `/` | 兼容（C-1/D5: 原 → /secnews/feed, feed 已并入资讯雷达） |
 | `/secnews/image` | → `/settings?cat=models` | 模型配置并入设置「AI 分析引擎」区（V9-B6: `?cat=models` 经 LEGACY_CAT_MAP → ai） |
 | `/secnews/settings` | → `/settings?cat=collection` | 采集配置并入设置「情报源管理」区（V9-B6: `?cat=collection` 经 LEGACY_CAT_MAP → sources） |
 | `/category/:cat` | → `/` | 兼容 |
@@ -94,7 +99,7 @@
 | ai_hub | `/api/llm/*` | 有 (深读 + 分析) | |
 | pi agents | `/api/agents/*` | 无 (仅 API 可用, 前端零入口; B5 缺口登记于 `docs/v0.8.10/STATUS_REPORT_2026-11-29.md`) | dsh 已于 v0.8.10 P0-a 退役; 2 端点 core 无条件注册 |
 | agent-engine | `/api/agent-engine/*` | 有 (设置 → 知识管理 → 运行态卡, V4-2; V9-B6 八项 IA 归位) | gate `agent_engine` 默认开 (v0.8.11 R1); token 缺失 fail-closed 拒 spawn 并在卡片红字; 工具 fail-closed |
-| **v1 领域对象** | `/api/v1/signals` `/cases` `/judgments` `/actions` `/runs` `/artifacts` `/knowledge` | 有 (资讯 SignalPanel + 行动 CaseDetail + 知识 v1 目录) | demo 零 gate |
+| **v1 领域对象** | `/api/v1/signals` `/cases` `/judgments` `/actions` `/runs` `/artifacts` `/knowledge` | 有 (行动 CaseDetail + 知识 v1 目录; `/api/v1/signals` 前端自 v0.9.0 B-6 起零调用) | demo 零 gate |
 | MCP 专用 | `/api/mcp/*` `/api/wiki/*` `/api/profile` 等 | 无 (外部 AI Agent 经 MCP 消费) | `mcp` gate; 21 tools 见 `backend/api/mcp_types.py` |
 
 ## 三、待办与迁移计划
@@ -116,6 +121,8 @@
 
 | 决策 | 日期 | 说明 |
 |---|---|---|
+| **C-2 知识流水线合并 (v0.9.0 R2 / D6)** | 2026-12-06 | 4 个加工页（import/process/compile/compound）合并为 `/knowledge/pipeline?step=` 步骤条单页；4 深链经单段动态兜底重定向；去掉 KnowledgeLayout 四卡片同构头部；CR-3 路由计数 57→55 |
+| **C-1 IA 收口 (v0.9.0 R2 / D5)** | 2026-12-06 | 删 5（`/secnews/feed` `/secnews/knowledge` `/secnews/analyze` `/knowledge/khub` `/knowledge/heatmap` → 重定向 + 组件删除）/ 并 2（`/extract`→`/tags`、`/reader/:id`→`/knowledge/deep-read/:id`）/ 挂 1（`/secnews/observability` 进设置二级导航「系统观测」）；简报卡迁 `/` 首页；CR-3 路由守卫基线不变（重定向仍占 `<Route>` 声明） |
 | **NAV4 四菜单 + V9 侧栏壳 (V9-B2)** | 2026-12-02 | owner 裁决反转 R4：一级 = 资讯雷达 `/` · 工作台 `/work` · 知识库 `/knowledge` · 设置 `/settings`（恒为 4，第 5 个需再裁决）；壳改为 V9 232px 暗色左侧栏 + 60px sticky topbar + 内容 max-width 1240px；**bandnav 独立条退役**（二级项在 topbar 之下 `.sn-subtabs` 渲染，侧栏仅 4 个一级入口，`BANDNAV_DEFS` → `SUBNAV_DEFS` 3/3/5/2，偏好键 `bandnav-collapsed` 随功能删除）；管道心跳迁侧栏 `.sn-system-card`；仍只并导航层不动路由树（DEV-0470） |
 | NAV3 三菜单壳 (R4) | 2026-12-01 | v0.8.11 B4：资讯/工作台/设置；`LAYER_DEFS` 收为 3 项，`knowledge`/`action` 降为兼容别名（`normalizeLayer`）；只并导航层不动路由树；`/action` 拆 3 子路由；bandnav 16→10 chip；Logo→`/work` (R12)；埋点经 `trackNav` 接 page_view/chip_click/tab_click/card_click（`/api/v1/nav/events`） |
 | NAV4 四菜单壳 | 2026-09-13 | 资讯/知识/行动/设置；`SentinelShell` 唯一壳，`LAYER_DEFS` 扩展为 4 项（2026-12-01 R4 收口为 NAV3；2026-12-02 V9-B2 再反转为 NAV4，见首行） |

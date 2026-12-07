@@ -5,6 +5,7 @@
  * 纪律: 本文件只渲染, 不取数、不持有状态; 取数编排与状态全在 EventsReviewPage 容器。
  */
 import { Stamp } from '../shared/editorial/Stamp';
+import { DevOnly } from '../../primitives/DevOnly';
 import { EmptyState } from '../../primitives/EmptyState';
 import { PageHeader } from '../../primitives/PageHeader';
 import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
@@ -17,7 +18,7 @@ export function EventsReviewHeader() {
       kicker="WIRE DESK"
       title="通稿审核"
       description="事件类型候选 (LLM 抽取的技战法映射) 逐条人工审定: 通过落映射图, 驳回须写理由; 全部动作写审计日志。"
-      footer={<Stamp color="info" variant="hollow">数据源: /api/event-technique (真实端点)</Stamp>}
+      footer={<DevOnly><Stamp color="info" variant="hollow">数据源: /api/event-technique (真实端点)</Stamp></DevOnly>}
     />
   );
 }

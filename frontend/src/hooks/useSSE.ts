@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { isPollable } from './usePoll';
 
 interface SSEEvent {
   type: string;
@@ -72,6 +73,8 @@ export function useSSE(options: UseSSEOptions = {}): UseSSEResult {
   // types 走 ref: connect 闭包只创建一次, 数组引用变化不应触发重连
   const typesRef = useRef(types);
   const reconnectTimerRef = useRef<number | null>(null);
+  // D-2 (DEV-0515): 隐藏标签页时挂起的重连标记, visibilitychange 回前台兑现
+  const pendingReconnectRef = useRef(false);
   const esRef = useRef<EventSource | null>(null);
 
   // P0.3: raf 批处理 refs
@@ -158,9 +161,28 @@ export function useSSE(options: UseSSEOptions = {}): UseSSEResult {
     if (reconnectTimerRef.current !== null) return;
     reconnectTimerRef.current = window.setTimeout(() => {
       reconnectTimerRef.current = null;
+      // D-2 (DEV-0515): 隐藏标签页不重连 (后台每 3s 重连风暴纯耗资源);
+      // 标记 pending, 由 visibilitychange 恢复 visible 时立即补连
+      // (lastIdRef 续传坐标不受影响, 重连后服务端回放未广播事件)。
+      if (!isPollable()) {
+        pendingReconnectRef.current = true;
+        return;
+      }
       connect();
     }, reconnectDelay);
   }, [autoReconnect, reconnectDelay, connect]);
+
+  // D-2: 回到前台立即兑现挂起的重连
+  useEffect(() => {
+    const onVisibility = () => {
+      if (!document.hidden && pendingReconnectRef.current) {
+        pendingReconnectRef.current = false;
+        connect();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [connect]);
 
   useEffect(() => {
     connect();

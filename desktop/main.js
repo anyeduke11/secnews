@@ -17,6 +17,7 @@
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const { spawn } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -112,6 +113,33 @@ function ensureWikiDirs() {
   return wiki;
 }
 
+// v0.9.0 B-4 (DEV-0518): 后端 token 默认启用 — 桌面壳预解析 token:
+// env 显式设定 (含 "" = 关闭态) 原样继承; 否则读/建 dataDir()/data/api_token
+// (与内嵌后端 HOTSPOT_DATA_DIR 同源, 启动先后无关)。渲染进程 fetch 与
+// EventSource (无法自定义头) 统一由反代层附带 X-Hotspot-Token。
+let apiTokenCache = null;
+function apiToken() {
+  if (apiTokenCache !== null) return apiTokenCache;
+  if (process.env.HOTSPOT_API_TOKEN !== undefined) {
+    apiTokenCache = process.env.HOTSPOT_API_TOKEN.trim();
+    return apiTokenCache;
+  }
+  const file = path.join(dataDir(), 'data', 'api_token');
+  let token = '';
+  try {
+    if (fs.existsSync(file)) token = fs.readFileSync(file, 'utf8').trim();
+    if (!token) {
+      token = crypto.randomBytes(32).toString('base64url');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `${token}\n`, { mode: 0o600 });
+    }
+  } catch {
+    token = token || crypto.randomBytes(32).toString('base64url');
+  }
+  apiTokenCache = token;
+  return apiTokenCache;
+}
+
 function startBackend(cfg) {
   const exe = backendExe();
   log(`startBackend exe=${exe} exists=${fs.existsSync(exe)}`);
@@ -135,6 +163,8 @@ function startBackend(cfg) {
   env.HOTSPOT_WIKI_ROOT = wiki;
   env.HOTSPOT_LLM_WIKI_V2_PATH = wiki;
   env.HOTSPOT_DESKTOP = '1';
+  // B-4: 注入预解析 token ("" = 显式关闭态, 后端同样直通)
+  env.HOTSPOT_API_TOKEN = apiToken();
   // 代理: env 优先级高于 backend/proxy_config.json
   env.HOTSPOT_PROXY_MODE = cfg.proxyMode || 'off';
   if (cfg.httpProxy) env.HOTSPOT_HTTP_PROXY = cfg.httpProxy;
@@ -230,6 +260,26 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+// v0.9.0 B-4: 静态层与 SPA 安全响应头 (审计: Electron 主窗无 CSP / 无安全头)。
+// 同源策略由静态层自身保证; CSP 允许 index.html 的内联主题脚本与 Google Fonts,
+// 连接仅本机 (含 SSE ws); frame-ancestors 'none' 防嵌入。
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+};
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' ws: wss:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+
 function startStaticServer() {
   const root = webDir();
   if (!fs.existsSync(path.join(root, 'index.html'))) {
@@ -241,6 +291,9 @@ function startStaticServer() {
     if (url.startsWith('/api') || url.startsWith('/mcp')) {
       // 反代到内嵌后端 (含 SSE: 直接 pipe, 不缓冲)
       const headers = { ...req.headers, host: `127.0.0.1:${APP_PORT}` };
+      // B-4: 反代统一附带 token 头 (含 /mcp 与非 /api 入口; 关闭态不注入)
+      const hotspotToken = apiToken();
+      if (hotspotToken) headers['x-hotspot-token'] = hotspotToken;
       const proxyReq = http.request(
         { host: '127.0.0.1', port: APP_PORT, path: url, method: req.method, headers },
         proxyRes => {
@@ -274,6 +327,8 @@ function startStaticServer() {
       res.writeHead(200, {
         'content-type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
         'cache-control': filePath.endsWith('index.html') ? 'no-store' : 'public, max-age=3600',
+        ...SECURITY_HEADERS,
+        'content-security-policy': CONTENT_SECURITY_POLICY,
       });
       res.end(data);
     });
@@ -289,6 +344,24 @@ function startStaticServer() {
 // 窗口
 // ---------------------------------------------------------------------------
 
+function mainOrigin() {
+  return `http://127.0.0.1:${WEB_PORT}`;
+}
+
+// v0.9.0 B-4: 仅放行本应用窗口发来的 IPC (主窗 = 本机静态层, 配置窗 = 本地 file)。
+// 审计: IPC handler 原未校验 sender, 任意被加载页面可调 save-config 覆写凭据。
+function isTrustedSender(event) {
+  const frame = event && event.senderFrame;
+  if (!frame || !frame.url) return false;
+  try {
+    const u = new URL(frame.url);
+    if (u.protocol === 'file:') return true; // setup.html (打包内本地资源)
+    return u.protocol === 'http:' && u.hostname === '127.0.0.1' && Number(u.port) === WEB_PORT;
+  } catch {
+    return false;
+  }
+}
+
 function openMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -297,9 +370,22 @@ function openMainWindow() {
     minHeight: 700,
     title: 'Hotspot · SecNews 安全情报工作台',
     backgroundColor: '#0f1115',
-    webPreferences: { contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
   });
-  mainWindow.loadURL(`http://127.0.0.1:${WEB_PORT}/`);
+  // v0.9.0 B-4: 禁新窗口/外跳 — https 外链交给系统浏览器, 其余一律拒绝;
+  // 页内导航限制在同源, 防被注入内容把窗口导航到外部。
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(`${mainOrigin()}/`) && url !== mainOrigin()) event.preventDefault();
+  });
+  mainWindow.loadURL(`${mainOrigin()}/`);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -351,11 +437,15 @@ async function boot() {
 // IPC
 // ---------------------------------------------------------------------------
 
-ipcMain.handle('desktop:load-config', () => loadConfig() || {
-  agentEngineToken: '', proxyMode: 'off', httpProxy: '', httpsProxy: '',
+ipcMain.handle('desktop:load-config', evt => {
+  if (!isTrustedSender(evt)) return null;
+  return loadConfig() || {
+    agentEngineToken: '', proxyMode: 'off', httpProxy: '', httpsProxy: '',
+  };
 });
 
-ipcMain.handle('desktop:save-config', async (_evt, cfg) => {
+ipcMain.handle('desktop:save-config', async (evt, cfg) => {
+  if (!isTrustedSender(evt)) return { ok: false };
   const saved = saveConfig(cfg || {});
   if (setupWindow) setupWindow.close();
   if (mainWindow) {
@@ -373,7 +463,8 @@ ipcMain.handle('desktop:save-config', async (_evt, cfg) => {
   return { ok: true };
 });
 
-ipcMain.handle('desktop:skip-setup', async () => {
+ipcMain.handle('desktop:skip-setup', async evt => {
+  if (!isTrustedSender(evt)) return { ok: false };
   saveConfig({ agentEngineToken: '', proxyMode: 'off', httpProxy: '', httpsProxy: '' });
   if (setupWindow) setupWindow.close();
   await boot();

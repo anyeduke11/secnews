@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CompilePreview } from '../types';
 import { getKnowledgeCompilePreview, triggerKnowledgeCompile } from '../api/knowledge';
+import { Dialog } from '../primitives/Dialog';
 
 interface CompileTriggerProps {
   onTaskCreated?: (task_id: number) => void;
@@ -82,24 +83,14 @@ export function CompileTrigger({ onTaskCreated }: CompileTriggerProps) {
 
       {/* 确认弹窗 */}
       {preview && (
-        <div
-          onClick={handleCancel}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 60,
-            backgroundColor: 'var(--bg-overlay)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}
+        <Dialog
+          open
+          onClose={handleCancel}
+          labelledBy="compile-confirm-title"
+          overlayClassName="bg-[var(--bg-overlay)] p-4"
+          className="w-[380px] max-w-[90vw] rounded-[var(--radius-md)] border border-[var(--border-color)] bg-[var(--bg-elevated)] p-4"
         >
-          <div
-            onClick={e => e.stopPropagation()}
-            className="rounded-[var(--radius-md)] p-4"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border-color)',
-              width: '380px',
-              maxWidth: '90vw',
-            }}
-          >
+          <div>
             {preview.count === 0 ? (
               <div>
                 <p className="text-xs mb-3" style={{ color: 'var(--text-primary)' }}>
@@ -117,7 +108,7 @@ export function CompileTrigger({ onTaskCreated }: CompileTriggerProps) {
               </div>
             ) : (
               <div>
-                <h3 className="text-sm font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
+                <h3 id="compile-confirm-title" className="text-sm font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
                   编译确认
                 </h3>
                 <p className="text-xs mb-3" style={{ color: 'var(--text-primary)' }}>
@@ -144,7 +135,7 @@ export function CompileTrigger({ onTaskCreated }: CompileTriggerProps) {
               </div>
             )}
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

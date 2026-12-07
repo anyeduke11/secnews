@@ -23,6 +23,7 @@ function makeFetch(opts: { due?: unknown[]; fail?: (url: string) => boolean } = 
         wiki_items: 42, wiki_chunks: 180, review_total: 9, review_due: 2,
         funnel_total: 128, queue_pending: 3, quality_checked_24h: 17,
         knowledge_mainline_md: 4, wiki_md_total: 25, mainline_ratio: 0.16,
+        content_tiers: { full: 5, summary: 30, stub: 7, total: 42, full_ratio: 0.119 },
         generated_at: '2026-12-03T06:00:00Z',
       }) } as Response);
     }
@@ -90,6 +91,18 @@ describe('KnowledgeHomePage — /knowledge 主页 (V9-B5)', () => {
     // 对象总览: 概念数来自 concepts 列表, 复习来自 reviews/stats
     await waitFor(() => expect(screen.getByText('MFA 绕过')).toBeInTheDocument());
     expect(screen.getByText('个人安全知识库')).toBeInTheDocument();
+  });
+
+  it('C-3: 内容完整性三级占比来自 hub-stats (全文率 + 三档计数)', async () => {
+    render_();
+    await waitFor(() => expect(screen.getByTestId('content-full-ratio').textContent).toBe('11.9%'));
+    const bar = screen.getByTestId('content-tier-bar');
+    expect(bar.textContent).toContain('全文');
+    expect(bar.textContent).toContain('5');
+    expect(bar.textContent).toContain('摘要');
+    expect(bar.textContent).toContain('30');
+    expect(bar.textContent).toContain('仅元数据');
+    expect(bar.textContent).toContain('7');
   });
 
   it('默认图谱视图: SVG 节点渲染真实概念, 点击节点拉概念详情', async () => {

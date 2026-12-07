@@ -82,7 +82,7 @@ export function WorkbenchKpiPanel() {
           决策 KPI
         </span>
         <span className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
-          K1~K5 · 日粒度 (UTC) · 近 {data?.days ?? KPI_DAYS} 天
+          三内核 + 决策漏斗 · 近 {data?.days ?? KPI_DAYS} 天
         </span>
         <span className="text-xs num ml-auto" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
           悬停数字看 分子/分母 与口径
@@ -102,7 +102,48 @@ export function WorkbenchKpiPanel() {
           近 {KPI_DAYS} 天无判定数据 — 情报经建议链路产生条目后, 这里会逐日显示 K1~K5。
         </div>
       ) : data && (
-        <table className="w-full text-sm" data-testid="kpi-table">
+        <>
+          {/* D7/W-6: 三内核 (数字与 drill_v3.py / run_receipt_stats 复跑同源) */}
+          {data.kernels && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3" data-testid="kernel-kpis">
+              <div className="p-3 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }} data-testid="kernel-k1"
+                title={`${data.kernels.k1.source} · 转化 = 近${data.kernels.window_days}日新增知识 ÷ 新增资讯`}>
+                <div className="text-xs" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>K1 知识转化率</div>
+                <div className="text-lg num font-semibold" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>
+                  {pct(data.kernels.k1.value)}
+                </div>
+                <div className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
+                  溯源率 {pct(data.kernels.k1.trace_rate)} · {data.kernels.k1.numerator}/{data.kernels.k1.denominator}
+                </div>
+              </div>
+              <div className="p-3 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }} data-testid="kernel-k2"
+                title={`${data.kernels.k2.source} · 回执 = with_receipt ÷ runs`}>
+                <div className="text-xs" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>K2 回执率</div>
+                <div className="text-lg num font-semibold" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>
+                  {pct(data.kernels.k2.receipt_rate)}
+                </div>
+                <div className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
+                  自动执行 {data.kernels.k2.auto_run_7d} · 悬挂 {data.kernels.k2.queued_over_24h}
+                </div>
+              </div>
+              <div className="p-3 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }} data-testid="kernel-k3"
+                title={`${data.kernels.k3.source} · 最近一次 advice_auto_tick 真生效条数`}>
+                <div className="text-xs" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>K3 boost_applied</div>
+                <div className="text-lg num font-semibold" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>
+                  {data.kernels.k3.latest_boost_applied ?? '—'}
+                </div>
+                <div className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
+                  近 {data.kernels.window_days} 天累计 {data.kernels.k3.sum_boost_applied}
+                </div>
+              </div>
+            </div>
+          )}
+          {/* 旧 K1~K5 日粒度 → 「决策漏斗」折叠 (D7: 同名异义收编) */}
+          <details data-testid="funnel-kpi">
+            <summary className="text-xs cursor-pointer mb-1" style={{ color: 'var(--sn-ink-2, var(--text-secondary))' }}>
+              决策漏斗 · 旧 K1~K5 日粒度 (悬停看分子/分母与口径)
+            </summary>
+            <table className="w-full text-sm" data-testid="kpi-table">
           <thead>
             <tr style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
               <th className="text-left font-medium py-1 pr-2 text-xs num">日期</th>
@@ -141,7 +182,9 @@ export function WorkbenchKpiPanel() {
               </tr>
             ))}
           </tbody>
-        </table>
+            </table>
+          </details>
+        </>
       )}
     </section>
   );

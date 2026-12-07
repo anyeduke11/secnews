@@ -569,30 +569,9 @@ export function recordKnowledgeOutcome(id: string, body: OutcomeKnowledgeBody): 
 }
 
 // ===========================================================================
-// T15 Signal API (Intel 入口真实化, 复用 T05 v1_signals)
+// v0.9.0 B-6: T15 Signal 前端读取已下线 (v1_signals 停写 / 受管信号面板移除)
+// 后端 /api/v1/signals 端点仍保留, 退役节奏随 C-5 死接口清单统一处理
 // ===========================================================================
-
-export interface V1Signal {
-  id: string;
-  subject_id: string;
-  material_id: string;
-  summary: string;
-  occurred_at: string;
-  confidence: 'verified' | 'likely' | 'unverified' | 'retracted';
-  status: 'verified' | 'likely' | 'unverified';
-  subject_name?: string;
-}
-
-export interface ListSignalsQuery {
-  case_id?: string;
-  days?: number;
-  limit?: number;
-  subject_id?: string;
-}
-
-export function listSignals(q: ListSignalsQuery = {}): Promise<ApiList<V1Signal>> {
-  return getJSON<ApiList<V1Signal>>(`/api/v1/signals${buildQuery(q as Record<string, unknown>)}`);
-}
 
 // ===========================================================================
 // C11 R19: Case 聚合端点 (1 次拉齐 case + judgments + actions + runs + artifacts)

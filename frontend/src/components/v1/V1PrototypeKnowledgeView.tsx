@@ -4,14 +4,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Knowledge } from '../../api/v1';
 import {
-  listKnowledge, getKnowledgeReuse,
+  listKnowledge, getKnowledgeReuse, listCases,
   adoptKnowledge, recordKnowledgeOutcome,
   publishKnowledge, deprecateKnowledge, retractKnowledge,
   type ReuseReceipt, type ConditionDiff, type AdoptKnowledgeBody, type StateChangeBody,
 } from '../../api/v1';
 import { useToast } from '../../primitives/Toast';
 import { SectionTitle } from './V1PrototypeParts';
-import { KnowledgeCard } from './V1PrototypeKnowledgeCard';
+import { KnowledgeCard, type CaseOption } from './V1PrototypeKnowledgeCard';
 import { KnowledgeIntakeBlock } from './KnowledgeIntakeBlock';
 
 // ---------------------------------------------------------------------------
@@ -32,7 +32,28 @@ export function KnowledgeView() {
   const [adoptSubmitting, setAdoptSubmitting] = useState(false);
   // F4b: 生命周期动作 loading 态
   const [lifecycleLoading, setLifecycleLoading] = useState<string | null>(null);
+  // C-8: 目标案件下拉 (采用/记结果不再手填 ID)
+  const [caseOptions, setCaseOptions] = useState<CaseOption[]>([]);
+  const [caseError, setCaseError] = useState<string | null>(null);
   const toast = useToast();
+
+  useEffect(() => {
+    let alive = true;
+    listCases({ limit: 50 })
+      .then(r => {
+        if (!alive) return;
+        setCaseOptions(r.items.map(c => ({
+          id: c.id,
+          label: `${c.title || c.id.slice(0, 8)} (${c.id.slice(0, 8)}…)`,
+        })));
+      })
+      .catch(e => {
+        if (!alive) return;
+        setCaseOptions([]);
+        setCaseError(e instanceof Error ? e.message : '案件列表加载失败');
+      });
+    return () => { alive = false; };
+  }, []);
 
   const loadKnowledge = useCallback(async () => {
     let cancelled = false;
@@ -103,7 +124,7 @@ export function KnowledgeView() {
 
   const submitAdoption = async (kid: string) => {
     if (!adoptCaseId || adoptCaseId.length !== 26) {
-      toast.show({ type: 'error', message: 'case_id 必须是 26 字符 ULID' });
+      toast.show({ type: 'error', message: '案件 ID 格式不正确' });
       return;
     }
     setAdoptSubmitting(true);
@@ -174,7 +195,11 @@ export function KnowledgeView() {
           暂无经验库条目 (行动层复盘产出知识后此处出现)
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <>
+          <div className="text-xs mb-2" style={{ color: 'var(--color-warning)' }} role="status" data-testid="case-options-unavailable" hidden={!caseError}>
+            {caseError ? `案件列表不可用 (${caseError}) — 采用前请在行动域确认案件存在` : ''}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {items.map(k => (
             <KnowledgeCard
               key={k.id}
@@ -186,6 +211,7 @@ export function KnowledgeView() {
               adoptCaseId={adoptCaseId}
               adoptDiff={adoptDiff}
               adoptSubmitting={adoptSubmitting}
+              caseOptions={caseOptions}
               onAdoptOpenChange={setAdoptOpenFor}
               onAdoptCaseIdChange={setAdoptCaseId}
               onAdoptDiffChange={setAdoptDiff}
@@ -194,7 +220,8 @@ export function KnowledgeView() {
               toast={toast}
             />
           ))}
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

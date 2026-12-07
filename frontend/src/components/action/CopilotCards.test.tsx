@@ -78,7 +78,7 @@ describe('CopilotCards', () => {
     await waitFor(() => expect(mockCopilot).toHaveBeenCalledWith(
       'case_suggestion', { case_id: 'case_9' },
     ));
-    fireEvent.change(screen.getByLabelText('复盘草案 (SK-04)锚点 ID'), { target: { value: 'case_9' } });
+    fireEvent.change(screen.getByLabelText('复盘草案锚点 ID'), { target: { value: 'case_9' } });
     fireEvent.click(screen.getByTestId('copilot-draft-btn-report'));
     await waitFor(() => expect(mockCopilot).toHaveBeenCalledWith(
       'report', { case_id: 'case_9' },

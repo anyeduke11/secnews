@@ -1,5 +1,8 @@
 /**
- * DigestCard — 官方每日简报卡 (workbench/BriefingView 并入 SecNews feed)
+ * DigestCard — 官方每日简报卡 (workbench/BriefingView 并入资讯 feed)
+ *
+ * C-1 (v0.9.0 R2 / D5): 从 components/secnews/feed/ 迁入 — 旧 /secnews/feed 页
+ * 已降级为重定向 → /, 简报能力随卡片迁到资讯雷达首页, 能力不丢失。
  *
  * 数据源: GET /api/digests/latest · POST /api/digests/generate · PUT /api/digests/read
  * 反馈契约: 生成中禁用按钮 + error 显式呈现 (不再静默)。
@@ -32,12 +35,14 @@ export function DigestCard() {
         border: '1px solid var(--border-color)',
         borderLeft: '3px solid var(--accent)',
       }}
+      data-testid="digest-card"
     >
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-xs font-mono font-semibold" style={{ color: 'var(--text-primary)' }}>
           {t('feed.digest_title')}
         </h3>
         <button
+          type="button"
           onClick={handleGenerate}
           disabled={loading}
           className="btn-secondary text-meta px-2 py-0.5"

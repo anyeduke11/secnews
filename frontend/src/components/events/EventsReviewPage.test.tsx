@@ -25,6 +25,7 @@ describe('EventsReviewPage — 通稿审核 (/action/events, 全真实 API)', ()
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    localStorage.clear();
     fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/event-technique/candidates')) {
@@ -47,12 +48,18 @@ describe('EventsReviewPage — 通稿审核 (/action/events, 全真实 API)', ()
     vi.unstubAllGlobals();
   });
 
-  it('类型清单渲染进度统计, 数据源印章标注真实端点', async () => {
+  it('类型清单渲染进度统计, 常规模式不出现数据源印章 (B-5)', async () => {
     render(<MemoryRouter><EventsReviewPage /></MemoryRouter>);
     expect(screen.getByText('通稿审核')).toBeInTheDocument();
-    expect(screen.getByText('数据源: /api/event-technique (真实端点)')).toBeInTheDocument();
+    expect(screen.queryByText('数据源: /api/event-technique (真实端点)')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('勒索软件事件')).toBeInTheDocument());
     expect(screen.getByText(/待审 2 · 已过 5 · 驳回 1/)).toBeInTheDocument();
+  });
+
+  it('开发者模式开启后显示数据源印章 (B-5)', async () => {
+    localStorage.setItem('hotspot.dev-mode', '1');
+    render(<MemoryRouter><EventsReviewPage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText('数据源: /api/event-technique (真实端点)')).toBeInTheDocument());
   });
 
   it('选中类型 → 拉候选队列, 通过后行消失且类型进度重拉', async () => {

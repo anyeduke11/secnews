@@ -57,11 +57,11 @@ export function ExecOverviewPanel() {
   }, []);
 
   return (
-    <section aria-label="执行与验收总览 (v1.0 能力区块)" data-testid="exec-overview-panel"
+    <section aria-label="执行与验收总览" data-testid="exec-overview-panel"
       style={PANEL_SHELL}>
       <header className="flex items-center gap-2 mb-3">
         <span className="text-xs font-bold uppercase tracking-wider num" style={{ color: 'var(--sn-mint, var(--color-success))' }}>执行与验收总览</span>
-        <span className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>EXEC · SK-03/04 · 前 8 个活跃事项</span>
+        <span className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>EXEC · 前 8 个活跃事项</span>
         {loading && <span className="text-xs" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>加载中…</span>}
       </header>
 

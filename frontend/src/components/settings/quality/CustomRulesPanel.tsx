@@ -19,6 +19,7 @@ import {
   putQualityRules,
   updateCustomRule,
 } from '../../../api/settingsQuality';
+import { useConfirm } from '../../../primitives/Confirm';
 import { CustomRulesPanelDryRun } from './CustomRulesPanelDryRun';
 import { CustomRulesPanelForm } from './CustomRulesPanelForm';
 import {
@@ -28,6 +29,7 @@ import {
 export type { CustomRule, GateInfo } from './CustomRulesPanel.types';
 
 export function CustomRulesPanel({ open }: { open: boolean }) {
+  const askConfirm = useConfirm();
   const [rules, setRules] = useState<CustomRule[]>([]);
   const [gates, setGates] = useState<GateInfo[]>([]);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -94,6 +96,8 @@ export function CustomRulesPanel({ open }: { open: boolean }) {
   }, [load]);
 
   const removeRule = useCallback(async (id: number) => {
+    const rule = rules.find(r => r.id === id);
+    if (!(await askConfirm({ title: '删除规则', message: `确定删除规则「${rule?.name || `#${id}`}」?`, danger: true }))) return;
     setBusy(true);
     try {
       await deleteCustomRule(id);
@@ -104,7 +108,7 @@ export function CustomRulesPanel({ open }: { open: boolean }) {
     } finally {
       setBusy(false);
     }
-  }, [load, editingId]);
+  }, [load, editingId, rules, askConfirm]);
 
   const toggleGate = useCallback(async (g: GateInfo) => {
     setBusy(true);

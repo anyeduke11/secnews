@@ -27,6 +27,7 @@ import {
 } from '../../../api/secnews';
 import type { FilterRule, GateStatus, PreviewResult } from '../../../api/secnews';
 import { useAbortGuard } from '../../../hooks/useAbortGuard';
+import { useConfirm } from '../../../primitives/Confirm';
 import { InfoFilterAddForm } from './InfoFilterAddForm';
 import { InfoFilterRuleList } from './InfoFilterRuleList';
 import { InfoFilterPreview } from './InfoFilterPreview';
@@ -34,6 +35,7 @@ import type { MatchKind, RuleType } from './infoFilter.types';
 
 export function InfoFilterCard() {
   const { t } = useI18n();
+  const askConfirm = useConfirm();
   const [gateOff, setGateOff] = useState(false);
   const [rules, setRules] = useState<FilterRule[]>([]);
   const [loading, setLoading] = useState(true);
@@ -131,7 +133,7 @@ export function InfoFilterCard() {
   };
 
   const deleteRule = async (id: number) => {
-    if (!window.confirm(t('info_filter.delete_confirm'))) return;
+    if (!(await askConfirm({ title: t('info_filter.delete_title'), message: t('info_filter.delete_confirm'), danger: true }))) return;
     try {
       await deleteInfoFilterRule(id);
       if (dead.current) return;

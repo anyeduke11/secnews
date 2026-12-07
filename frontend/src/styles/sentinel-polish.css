@@ -497,6 +497,13 @@ html[data-theme='paper'] .sentinel.sn-shell :is(h1, h2, h3, .headline, .sub-titl
   padding-left: var(--page-gutter);
 }
 
+/* D-2 (DEV-0515): feed 长列表虚拟化 — 离屏卡片跳过渲染/布局,
+   contain-intrinsic-size 提供离屏占位高度估算, 降低首屏与滚动开销。 */
+.sentinel.sn-shell .flash-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
 /* Feed cards use a three-row structure instead of the legacy four-column row grid. */
 .sentinel.sn-shell .flash-item.flash-card {
   display: grid;

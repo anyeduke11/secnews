@@ -329,6 +329,7 @@ export const messages_enUS: Messages = {
   'info_filter.create_failed': 'Create failed',
   'info_filter.created': 'Created',
   'info_filter.delete': 'Delete',
+  'info_filter.delete_title': 'Delete rule',
   'info_filter.delete_confirm': 'Delete this rule?',
   'info_filter.deleted': 'Deleted',
   'info_filter.enable': 'Enable',

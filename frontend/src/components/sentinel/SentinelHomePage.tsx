@@ -12,26 +12,27 @@
  * B4 起右栏质量门禁与精选走 useQuery, collect_done 经 bindInvalidateOn('feed:')
  * 以 10s 节流整域失效; 主列 (useHotspotData) 保持 3s 防抖合并重拉。
  */
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SSE_EVENTS, useRealtimeInvalidation } from '../../hooks/realtime';
 import { bindInvalidateOn, invalidate, useQuery } from '../../hooks/useQuery';
+import { usePoll } from '../../hooks/usePoll';
 import { useHotspotData } from '../../hooks/useHotspotData';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useReactions } from '../../hooks/useReactions';
 import { HotspotItem, plainSummary } from '../../types';
 import { trackInterest } from '../../lib/interest';
 import { getQualitySummary, getNewsAlertUnread } from '../../api/secnews';
-import { getRefreshIntervalSetting } from '../../api/shared';
+import { getMetric, getRefreshIntervalSetting, type MetricPayload } from '../../api/shared';
 import { useReactionAction } from './ReactionButtons';
 import { SentinelShell } from '../../shell/AppShell';
 import { usePipeReloadOnSse } from '../../shell/pipe';
-import { RailWithPipe, SignalPanelLazy } from './SentinelHomeAux';
-import { SignalPanelCompact } from '../v1/panels/SignalPanelCompact';
+import { RailWithPipe } from './SentinelHomeAux';
 import { IntelQueuePanel } from '../v1/panels/IntelQueuePanel';
 import { AiPushTrack } from './ai-push/AiPushTrack';
 import { FeedToolbar, FeedFilterPanel } from './feed/FeedControls';
 import { FeedErrorPanel, FeedEmptyPanel, FeedSkeleton } from './feed/FeedStates';
 import { FeedMustRead } from './feed/FeedMustRead';
+import { DigestCard } from './feed/DigestCard';
 import { FeedRegRadar, FeedRadarOverview } from './feed/FeedRadar';
 import { FeedQueue, FeedRead } from './feed/FeedStream';
 import type { FeedRowBinding } from './feed/FeedAtoms';
@@ -46,6 +47,17 @@ export function SentinelHomePage() {
   // owner 裁决保留闭环; 资讯流恒为全量 feed, 告警判断转后端 AI 执行链。
   const [channel, setChannel] = useState('all');
   const [timeRange, setTimeRange] = useState('24h');
+  // C-4 (v0.9.0 R2): 默认「只看安全」= 安全四域 IN (排除 other); 偏好持久化, 可一键关闭
+  const [securityOnly, setSecurityOnly] = useState<boolean>(() => {
+    try { return localStorage.getItem('hotspot.security_only') !== '0'; } catch { return true; }
+  });
+  const toggleSecurityOnly = useCallback(() => {
+    setSecurityOnly(prev => {
+      const next = !prev;
+      try { localStorage.setItem('hotspot.security_only', next ? '1' : '0'); } catch { /* 隐私模式忽略 */ }
+      return next;
+    });
+  }, []);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // v0.8.10 P1: 归域筛选 ('' = 全部域); 与 channel 正交
   const [intelDomain, setIntelDomain] = useState('');
@@ -63,7 +75,15 @@ export function SentinelHomePage() {
     items, total, categoryCounts, loading, loadingPage, error,
     hasMore, page, pageSize, totalPages, setPage, refresh, refetch,
     latestIngestionCount, latestIngestionAt, interestDomains, intelDomainCounts,
-  } = useHotspotData(channel, timeRange, keyword, undefined, intelDomain);
+  } = useHotspotData(channel, timeRange, keyword, undefined, intelDomain, securityOnly);
+
+  // C-4: 首屏安全四域占比 = (全部 - other) ÷ 全部 (口径与后端 intel_domain_counts 同源)
+  const securityRatio = useMemo(() => {
+    const totalDomains = Object.values(intelDomainCounts || {}).reduce((a, b) => a + b, 0);
+    if (!totalDomains) return null;
+    const other = (intelDomainCounts || {}).other ?? 0;
+    return (totalDomains - other) / totalDomains;
+  }, [intelDomainCounts]);
 
   // ── 收藏: 模块级单例 store, 乐观更新 + 失败回滚 ──
   const { count: favoriteCount, isFavorite, toggleFavorite } = useFavorites();
@@ -136,19 +156,32 @@ export function SentinelHomePage() {
   const toRead = useMemo(() => flashes.filter(i => !readSet.has(i.id)), [flashes, readSet]);
   const readItems = useMemo(() => flashes.filter(i => readSet.has(i.id)), [flashes, readSet]);
 
+  // 「今日收录」口径: 后端 time_range=24h 即"今日 00:00 起"; 换频道/放宽时间窗/搜索后
+  // total 已不是当日语义, 改标「范围内 / 匹配」, 心跳条该格回退为 '…' 避免误导。
+  const isTodayScope = channel === 'all' && timeRange === '24h' && !keyword && !intelDomain;
+  // B-1: 今日收录统一走口径注册表 (today_intake: Asia/Shanghai 自然日 + 排除回退/隐藏),
+  // 不再用列表 total —— time_range=24h 不含排除项, 与侧栏/工作台口径不一致。
+  const [todayMetric, setTodayMetric] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isTodayScope) { setTodayMetric(null); return; }
+    let alive = true;
+    getMetric<MetricPayload>('today_intake')
+      .then(d => { if (alive && typeof d.value === 'number') setTodayMetric(d.value); })
+      .catch(() => { if (alive) setTodayMetric(null); });
+    return () => { alive = false; };
+  }, [isTodayScope]);
+  const todayCount = todayMetric ?? total;
+
   // 今日一句话摘要条: 从头条 summary 抽首句 (真实数据, 无摘要时回退为收录计数)
   const todayLine = useMemo(() => {
     if (!lead) return null;
     const s = plainSummary(lead.summary);
     const first = s ? (s.split(/(?<=[。！？!?])/)[0] || s).trim() : '';
-    return first ? first.slice(0, 120) : `今日收录 ${total} 篇 · 头条「${lead.title}」`;
-  }, [lead, total]);
+    return first ? first.slice(0, 120) : `今日收录 ${todayCount} 篇 · 头条「${lead.title}」`;
+  }, [lead, todayCount]);
 
-  // 「今日收录」口径: 后端 time_range=24h 即"今日 00:00 起"; 换频道/放宽时间窗/搜索后
-  // total 已不是当日语义, 改标「范围内 / 匹配」, 心跳条该格回退为 '…' 避免误导。
-  const isTodayScope = channel === 'all' && timeRange === '24h' && !keyword && !intelDomain;
   const scopeLabel = keyword ? '匹配' : isTodayScope ? '今日收录' : '范围内';
-  const ingestedForHeader = isTodayScope ? total : null;
+  const ingestedForHeader = isTodayScope ? todayCount : null;
 
   const star = useCallback((item: HotspotItem) => {
     // DEV-0314: 收藏动作入兴趣信号 (favorite 权重 3.0 此前完全闲置); 取消收藏无对应信号型
@@ -181,23 +214,18 @@ export function SentinelHomePage() {
   const activeFilterCount = Number(channel !== 'all') + Number(Boolean(intelDomain));
 
   // V9-B3: 资讯页轮询 — 按采集间隔定时做「只读重拉」(refetch + invalidate + reloadPipe),
-  // 绝不触发 POST /api/refresh (DEV-0167 自激禁令)。readRefreshRef 持最新闭包, effect
-  // 仅随 collectMinutes 重建, 避免 items/refetch 每次渲染都重置定时器。
+  // 绝不触发 POST /api/refresh (DEV-0167 自激禁令)。
+  // D-2 (DEV-0515): 改用 usePoll — 隐藏标签页停止轮询, intervalMs 变化重建定时器;
+  // fnRef 让 fn 闭包始终最新, 不需要 readRefreshRef 手工保活。
   const feedRef = useRef<HTMLElement>(null);
   const scrollToFeed = useCallback(() => {
     feedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
-  const readRefreshRef = useRef<() => void>(() => {});
-  readRefreshRef.current = () => {
+  usePoll(() => {
     void refetch();
     invalidate('feed:');
     reloadPipe();
-  };
-  useEffect(() => {
-    const ms = Math.max(collectMinutes, 1) * 60_000;
-    const t = window.setInterval(() => readRefreshRef.current(), ms);
-    return () => window.clearInterval(t);
-  }, [collectMinutes]);
+  }, Math.max(collectMinutes, 1) * 60_000);
 
   // DEV-0487: 筛选 + 检索两行 controlbar 合并为顶栏工具组 (壳 toolbar 插槽)
   return (
@@ -266,6 +294,31 @@ export function SentinelHomePage() {
       {/* ===== 主布局 ===== */}
       <div className="layout">
         <main className="maincol" ref={feedRef}>
+          {/* C-1 (v0.9.0 R2 / D5): 官方每日简报卡从旧 /secnews/feed 迁入 (能力不丢失) */}
+          <DigestCard />
+          {/* C-4 (v0.9.0 R2): 只看安全开关 (默认开, 持久化) + 首屏安全四域占比 */}
+          <div className="flex items-center gap-2 mb-2" data-testid="security-scope-bar">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={securityOnly}
+              onClick={toggleSecurityOnly}
+              data-testid="security-only-toggle"
+              className="text-xs px-2 py-0.5 rounded border"
+              style={{
+                borderColor: securityOnly ? 'color-mix(in srgb, var(--color-success) 45%, transparent)' : 'var(--border-color)',
+                color: securityOnly ? 'var(--color-success)' : 'var(--text-muted)',
+                background: 'transparent',
+              }}
+            >
+              只看安全
+            </button>
+            {securityRatio != null && (
+              <span className="text-xs num" style={{ color: 'var(--text-muted)' }} data-testid="security-ratio">
+                安全四域 {Math.round(securityRatio * 100)}%
+              </span>
+            )}
+          </div>
           {loading ? (
             <FeedSkeleton />
           ) : error ? (
@@ -306,26 +359,20 @@ export function SentinelHomePage() {
         <aside className="rail">
           {/* B4 (v0.8.11): AI 推手轨 — 抽取轻量条 + 最新行动计划卡 (可折叠, 不打扰主 feed) */}
           <AiPushTrack />
-          {/* R-15: 今日 Signal 摘要 (同一 signals 数据源, 无数据为空态) */}
-          <SignalPanelCompact />
           {/* v0.8.10 P2: 情报待确认 (与 intelDomain 筛选联动) */}
           <IntelQueuePanel intelDomain={intelDomain} />
           <RailWithPipe quality={quality} />
         </aside>
       </div>
 
-      {/* v0.8.5 能力区块: 受管信号 (SK-01 供给, 立项 → /cases/:id)
-          D7 收口: 本区块位于主列之后 (首屏之下), 改为按需加载, 不占首屏 JS 包体 */}
-      <Suspense fallback={<section aria-label="受管信号 (v1.0 能力区块)">载入中…</section>}>
-        <SignalPanelLazy />
-      </Suspense>
+      {/* v0.9.0 B-6: 受管信号面板下线 (v1_signals 已停写, /api/v1/signals 前端零调用) */}
 
       {/* 页脚状态行 */}
       <footer className="endnote">
         <span>SECNEWS EDITORIAL DESK · 资料层</span>
         <span>本地运行 · 无云端依赖</span>
         <span>SSE 已连接 · 每 {collectMinutes} 分钟自动采集 · 采集完成即刷新</span>
-        <span>{scopeLabel} {total} 篇 · 每页 {pageSize}</span>
+        <span>{scopeLabel} {isTodayScope ? todayCount : total} 篇 · 每页 {pageSize}</span>
       </footer>
     </SentinelShell>
   );

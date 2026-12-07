@@ -93,7 +93,8 @@ export function KnowledgeTabs({ counts }: KnowledgeTabsProps) {
   // briefing/scan/alert/outbox 4 个认知模式路由已于 v0.7.0 (D.9) 删除;
   // 深度阅读 (/knowledge/deep-read/:id) 需要 item id, 从知识图谱页 (SentinelGraphPage)
   // 与条目推荐 (DeepReadMode 侧栏) 上下文进入, 无独立列表入口;
-  // 简报能力在 SecNews feed (digest)。
+  // 简报能力在资讯雷达首页 (digest 卡, C-1 起)。
+  // C-2/D6: 4 个加工页已合并 /knowledge/pipeline?step= (下列 path 为旧深链, 走兜底重定向)。
   const MODE_ITEMS = [
     { key: 'review', label: '复习', path: '/knowledge/review' },
     // 2026-09-10 壳统一: v0.8.5 C4 的 v1 知识目录 (采用/复查面板) 此前无任何 UI 入口, 归位到知识页内

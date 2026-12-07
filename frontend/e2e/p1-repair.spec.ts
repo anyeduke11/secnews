@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('日报明确区分全量统计与 Top-N 样本', async ({ page }) => {
+test('@smoke 日报明确区分全量统计与 Top-N 样本', async ({ page }) => {
   await page.route('**/api/reports/daily/overview', route =>
     route.fulfill({
       status: 200,
@@ -29,7 +29,7 @@ test('日报明确区分全量统计与 Top-N 样本', async ({ page }) => {
   await expect(page.getByText('本系统安全资讯 · 自动聚合报告')).toBeVisible();
 });
 
-test('深读注意力写入失败可见且可重试', async ({ page }) => {
+test('@local 深读注意力写入失败可见且可重试', async ({ page }) => {
   await page.route('**/api/attention/events', route =>
     route.fulfill({
       status: 500,
@@ -44,7 +44,7 @@ test('深读注意力写入失败可见且可重试', async ({ page }) => {
   await expect(page.getByText('学习记录暂时无法保存，不影响阅读。')).toBeVisible();
 });
 
-test('深读 dwell 失败 toast 可重试', async ({ page }) => {
+test('@local 深读 dwell 失败 toast 可重试', async ({ page }) => {
   let dwellAttempts = 0;
   await page.route('**/api/attention/events', route => {
     const body = route.request().postDataJSON() as { event_type?: string };
@@ -67,7 +67,7 @@ test('深读 dwell 失败 toast 可重试', async ({ page }) => {
   await expect.poll(() => dwellAttempts).toBe(2);
 });
 
-test('复习页面防御性过滤孤儿卡', async ({ page }) => {
+test('@smoke 复习页面防御性过滤孤儿卡', async ({ page }) => {
   await page.route('**/api/reviews/due?*', route =>
     route.fulfill({
       status: 200,

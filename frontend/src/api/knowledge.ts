@@ -32,7 +32,11 @@ import type {
 // ---------------------------------------------------------------------------
 
 /** 单条详情 = 列表行 + markdown 正文 (后端 get_item 附带 content 字段) */
-export type KnowledgeItemDetail = KnowledgeItem & { content?: string };
+export type KnowledgeItemDetail = KnowledgeItem & {
+  content?: string;
+  /** C-3 (v0.9.0 R2): 内容完整性三级 (md 文件字节口径); stub = 仅元数据 */
+  content_tier?: 'full' | 'summary' | 'stub' | null;
+};
 
 /** 对齐 list_items 的 Query 参数 (未传走后端默认值; limit 后端 Query(50, ge=1, le=200)) */
 export interface KnowledgeItemsQuery {

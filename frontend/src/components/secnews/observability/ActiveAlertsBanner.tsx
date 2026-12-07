@@ -5,8 +5,9 @@
  * 数据源: GET /api/observability/alerts/active + POST /alerts/{id}/ack.
  * 30s 自动刷新 (与 StatusBar 同频).
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ackObservabilityAlert, getActiveAlerts } from '../../../api/secnews';
+import { usePoll } from '../../../hooks/usePoll';
 
 interface AlertItem {
   id: number;
@@ -52,11 +53,9 @@ export function ActiveAlertsBanner() {
     } catch { /* 静默降级 */ }
   };
 
-  useEffect(() => {
-    refresh();
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+  // D-2 (DEV-0515): 轮询统一走 usePoll — 内置 visibilitychange 门控 (隐藏页不空转);
+  // immediate=true 使挂载/恢复可见时立即拉一次, 等价原 mount refresh + 30s interval。
+  usePoll(refresh, REFRESH_MS, { immediate: true });
 
   const items = data?.items ?? [];
   if (items.length === 0) return null;

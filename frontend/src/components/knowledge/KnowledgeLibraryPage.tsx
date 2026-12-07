@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listKnowledgeItems, listKnowledgeTopics } from '../../api/knowledge';
 import { Stamp } from '../shared/editorial/Stamp';
+import { DevOnly } from '../../primitives/DevOnly';
 import { EmptyState } from '../../primitives/EmptyState';
 import { PageHeader } from '../../primitives/PageHeader';
 import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
@@ -29,7 +30,11 @@ interface LibraryItem {
   difficulty: string | null;
   mastery: number | null;
   ingested_at: string;
+  /** C-3 (v0.9.0 R2): 内容完整性三级 — stub (仅元数据) 不提供深读入口 */
+  content_tier?: 'full' | 'summary' | 'stub' | null;
 }
+
+const TIER_LABEL: Record<string, string> = { full: '全文', summary: '摘要', stub: '仅元数据' };
 
 interface LibraryFilters {
   domain: string;
@@ -106,6 +111,15 @@ export function KnowledgeLibraryPage() {
     { key: 'type', header: '类型', align: 'left', render: it => <span className="mono">{it.type ?? '--'}</span> },
     { key: 'difficulty', header: '难度', align: 'left', render: it => <span className="mono">{it.difficulty ?? '--'}</span> },
     { key: 'mastery', header: '掌握度', align: 'left', render: it => <span className="mono">{it.mastery ?? 0}/5</span> },
+    {
+      // C-3: 内容完整性三级标识 (full/summary/stub) — 由后端按 md 文件字节判定
+      key: 'content_tier', header: '内容', align: 'left',
+      render: it => (
+        <span className="mono" data-testid={`tier-${it.id}`} title="full ≥1KB / summary 200B–1KB / stub <200B">
+          {it.content_tier ? TIER_LABEL[it.content_tier] : '--'}
+        </span>
+      ),
+    },
     { key: 'ingested', header: '收录时间', align: 'left', render: it => <span className="mono">{(it.ingested_at || '').slice(0, 10) || '--'}</span> },
     {
       key: 'actions',
@@ -113,13 +127,24 @@ export function KnowledgeLibraryPage() {
       align: 'left',
       render: it => (
         <div style={{ whiteSpace: 'nowrap' }}>
-          <Link
-            to={`/knowledge/deep-read/${encodeURIComponent(it.id)}`}
-            style={{ fontSize: 11, color: 'var(--sn-ink-2)', marginRight: 10 }}
-            aria-label={`深度阅读 ${it.title}`}
-          >
-            深读
-          </Link>
+          {it.content_tier === 'stub' ? (
+            // C-3: 「仅元数据」不进深读 — 不给入口, 显式标注原因
+            <span
+              style={{ fontSize: 11, color: 'var(--text-muted)', marginRight: 10 }}
+              title="仅元数据条目 (<200B), 不进入深读"
+              data-testid={`no-deep-read-${it.id}`}
+            >
+              仅元数据
+            </span>
+          ) : (
+            <Link
+              to={`/knowledge/deep-read/${encodeURIComponent(it.id)}`}
+              style={{ fontSize: 11, color: 'var(--sn-ink-2)', marginRight: 10 }}
+              aria-label={`深度阅读 ${it.title}`}
+            >
+              深读
+            </Link>
+          )}
           <Link
             to={`/action?source=knowledge&knowledge_id=${encodeURIComponent(it.id)}&title=${encodeURIComponent(it.title)}`}
             style={{ fontSize: 11, color: 'var(--sn-mint)' }}
@@ -138,8 +163,8 @@ export function KnowledgeLibraryPage() {
         <PageHeader
           kicker="CATALOG ROOM"
           title="编目室"
-          description="知识条目的编目清单 = knowledge_items 镜像 (wiki-first 单一事实源)。领域 / 主题 / 类型 / 难度多维筛选, 掌握度列取 SM-2 库内代理值。"
-          footer={<Stamp color="info" variant="hollow">数据源: /api/knowledge/items (真实端点)</Stamp>}
+          description="知识条目的编目清单, 与知识库文件保持同步。领域 / 主题 / 类型 / 难度多维筛选, 掌握度来自你的复习记录。"
+          footer={<DevOnly><Stamp color="info" variant="hollow">数据源: /api/knowledge/items (真实端点)</Stamp></DevOnly>}
         />
 
         {/* 筛选条: 枚举与 KnowledgeFilters 同源 */}

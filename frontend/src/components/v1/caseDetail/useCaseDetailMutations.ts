@@ -142,11 +142,11 @@ export function useCaseDetailMutations({
   const handleGenerateAction = async () => {
     const published = judgments.find(j => j.status === 'published');
     if (!published) {
-      toast.show({ type: 'warning', message: '需先有 published 判断 (§10.1: 行动必须引用已发布判断)' });
+      toast.show({ type: 'warning', message: '需先有已发布的判断 (行动必须引用已发布判断)' });
       return;
     }
     if (!cveId) {
-      toast.show({ type: 'error', message: 'case 未解析出 CVE 编号 — SK-03 为 inspection-materials 能力' });
+      toast.show({ type: 'error', message: '该案件未解析出 CVE 编号, 无法生成排查材料' });
       return;
     }
     setGenerating('action');

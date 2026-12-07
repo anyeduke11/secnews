@@ -18,12 +18,16 @@ import { DailyReport } from './DailyReport';
 import { WeeklyReportContent } from './WeeklyReport';
 import { MonthlyReport } from './MonthlyReport';
 import type { Tab, ReportPageProps } from './types';
+import { useTablistNav, tabIdOf, panelIdOf } from '../../hooks/useTablistNav';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'daily', label: '日报' },
   { id: 'weekly', label: '周报' },
   { id: 'monthly', label: '月报' },
 ];
+
+// D-5 (DEV-0514): tablist 键盘导航键序
+const REPORT_TAB_KEYS: Tab[] = TABS.map(t => t.id);
 
 export function ReportPage({ onBack }: ReportPageProps) {
   const [searchParams] = useSearchParams();
@@ -47,6 +51,13 @@ export function ReportPage({ onBack }: ReportPageProps) {
     setActiveTab(tab);
   }, []);
 
+  const onTablistKeyDown = useTablistNav<Tab>({
+    keys: REPORT_TAB_KEYS,
+    active: activeTab,
+    onSelect: handleTabChange,
+    tabId: k => tabIdOf('rp', k),
+  });
+
   return (
     <div className="space-y-4 ed-typo">
       {/* 头部 */}
@@ -64,13 +75,16 @@ export function ReportPage({ onBack }: ReportPageProps) {
       </div>
 
       {/* Tab 导航 — 编辑语汇 .ed-tabs (与 QualityDashboardPage 同源), 不再行内 style */}
-      <div className="ed-tabs" role="tablist" aria-label="报告周期">
+      <div className="ed-tabs" role="tablist" aria-label="报告周期" onKeyDown={onTablistKeyDown}>
         {TABS.map(tab => (
           <button
             key={tab.id}
+            id={tabIdOf('rp', tab.id)}
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
+            aria-controls={panelIdOf('rp', tab.id)}
+            tabIndex={activeTab === tab.id ? 0 : -1}
             className={`ed-tab${activeTab === tab.id ? ' active' : ''}`}
             onClick={() => handleTabChange(tab.id)}
           >
@@ -80,9 +94,11 @@ export function ReportPage({ onBack }: ReportPageProps) {
       </div>
 
       {/* 内容 */}
-      {activeTab === 'daily' && <DailyReport />}
-      {activeTab === 'weekly' && <WeeklyReportContent />}
-      {activeTab === 'monthly' && <MonthlyReport />}
+      <div role="tabpanel" id={panelIdOf('rp', activeTab)} aria-labelledby={tabIdOf('rp', activeTab)}>
+        {activeTab === 'daily' && <DailyReport />}
+        {activeTab === 'weekly' && <WeeklyReportContent />}
+        {activeTab === 'monthly' && <MonthlyReport />}
+      </div>
     </div>
   );
 }

@@ -28,8 +28,11 @@ import { StatusCards, TopTables } from './DatabaseMaintenanceStatus';
 import { MaintenanceActions } from './DatabaseMaintenanceActions';
 import { DangerZone } from './DatabaseMaintenanceDangerZone';
 import { DuplicateDetail } from './DatabaseMaintenanceDuplicates';
+import { useConfirm } from '../../primitives/Confirm';
 
 export function DatabaseMaintenance() {
+  // D-5 (DEV-0514): 非危险区的破坏性动作 (缓存清除 / 质量日志清理) 统一走确认闸
+  const askConfirm = useConfirm();
   const [dbHealth, setDbHealth] = useState<{ size_mb?: number; fragmentation_pct?: number; journal_mode?: string } | null>(null);
   const [tableStats, setTableStats] = useState<any[] | null>(null);
   const [dirtyReport, setDirtyReport] = useState<any | null>(null);
@@ -83,6 +86,7 @@ export function DatabaseMaintenance() {
   };
 
   const handleCleanupQualityLogs = async () => {
+    if (!(await askConfirm({ title: '清理质量日志', message: `确定清理 ${qualityLogDays} 天前的质量检查日志?`, danger: true }))) return;
     setCleaningLogs(true);
     setCleanLogsMsg(null);
     try {
@@ -122,6 +126,7 @@ export function DatabaseMaintenance() {
   };
 
   const handleClearCache = async () => {
+    if (!(await askConfirm({ title: '清空缓存', message: '确定清空缓存?', danger: true }))) return;
     setCacheClearing(true);
     setCacheMsg(null);
     try {

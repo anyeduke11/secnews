@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { getObservabilityRecent, getObservabilitySummary } from '../../../api/secnews';
 import type { RecentEvent } from '../../../api/secnews';
+import { isPollable } from '../../../hooks/usePoll';
 import { useI18n } from '../../../contexts/I18nContext';
 import { AsyncState } from '../../../primitives/AsyncState';
 import { DataTable, type DataTableColumn } from '../../../primitives/DataTable';
@@ -147,13 +148,14 @@ export function ObservabilityDashboard() {
       };
       sse.onerror = () => {
         // SSE 断开, polling 兜底 (浏览器会自动重连, 但这里额外 timer 防失效)
+        // D-2 (DEV-0515): tick 内 isPollable 门控 — 后台标签页不发请求
         if (!cancelled && timer === undefined) {
-          timer = window.setInterval(refresh, REFRESH_MS);
+          timer = window.setInterval(() => { if (isPollable()) void refresh(); }, REFRESH_MS);
         }
       };
     } catch {
       // EventSource 不可用 (老浏览器) → 仅 polling
-      timer = window.setInterval(refresh, REFRESH_MS);
+      timer = window.setInterval(() => { if (isPollable()) void refresh(); }, REFRESH_MS);
     }
 
     return () => {

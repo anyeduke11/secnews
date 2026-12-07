@@ -46,7 +46,7 @@ const CARDS: CardSpec[] = [
     placeholder: '案件 ID (case_…)',
   },
   {
-    kind: 'report', title: '复盘草案 (SK-04)', inputKey: 'case_id',
+    kind: 'report', title: '复盘草案', inputKey: 'case_id',
     hint: '从案件证据与结论起草复盘 → 审批后落产物',
     placeholder: '案件 ID (case_…)',
   },

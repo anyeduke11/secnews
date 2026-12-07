@@ -21,6 +21,7 @@ import {
   toggleCustomSource,
 } from '../../api/sources';
 import { StatusBadge } from '../../primitives/StatusBadge';
+import { useConfirm } from '../../primitives/Confirm';
 import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 
 interface SourceSettingsProps {
@@ -31,6 +32,7 @@ interface SourceSettingsProps {
 type SourceMessage = { type: 'ok' | 'error'; text: string } | null;
 
 export function SourceSettings({ open, onRefreshIntervalChange }: SourceSettingsProps) {
+  const askConfirm = useConfirm();
   const [sources, setSources] = useState<SourceItemData[]>([]);
   const [newUrl, setNewUrl] = useState('');
   const [newName, setNewName] = useState('');
@@ -101,6 +103,7 @@ export function SourceSettings({ open, onRefreshIntervalChange }: SourceSettings
   }, [open]);
 
   const resetSource = useCallback(async (cat: string, name: string) => {
+    if (!(await askConfirm({ title: '重置信源健康度', message: `确定重置信源「${cat}/${name}」的健康度统计?`, danger: true }))) return;
     try {
       await resetSourceHealth(cat, name);
       const d = await getSourceHealthV2();
@@ -109,7 +112,7 @@ export function SourceSettings({ open, onRefreshIntervalChange }: SourceSettings
     } catch (e: any) {
       setSourceMessage({ type: 'error', text: `重置失败: ${e?.message || e}` });
     }
-  }, []);
+  }, [askConfirm]);
 
   // c6 收敛: 刷新间隔单一写入口 = useRefreshInterval hook (setState + localStorage + 后端同步)
   const { interval: currentInterval, setInterval: setRefreshInterval } = useRefreshInterval();
@@ -153,12 +156,12 @@ export function SourceSettings({ open, onRefreshIntervalChange }: SourceSettings
   }, [newUrl, newName, refreshSources]);
 
   const deleteSource = useCallback(async (id: number) => {
-    if (!confirm(`确定删除 source #${id}?`)) return;
+    if (!(await askConfirm({ title: '删除信源', message: `确定删除 source #${id}?`, danger: true }))) return;
     try {
       await deleteCustomSource(id);
     } catch {}
     refreshSources();
-  }, [refreshSources]);
+  }, [refreshSources, askConfirm]);
 
   const toggleSource = useCallback(async (id: number, enabled: boolean) => {
     try {

@@ -1,6 +1,7 @@
 // V1PrototypeKnowledgeCard — 从 V1Prototype.tsx 拆出的知识条目卡 (纯搬迁, 行为不变).
 // 职责: 单条知识卡片 (状态徽标 / blocker 提示 / 复用记录 / 生命周期按钮 / 采用表单).
 
+import { useState } from 'react';
 import { Icon } from '../../primitives/Icon';
 import type { Knowledge } from '../../api/v1';
 import {
@@ -12,6 +13,11 @@ import { Badge } from './CaseDetail';
 
 const allowed = (k: Knowledge) => new Set(k.allowed_actions || []);
 
+export interface CaseOption {
+  id: string;
+  label: string;
+}
+
 interface KnowledgeCardProps {
   k: Knowledge;
   receipt?: ReuseReceipt;
@@ -21,6 +27,8 @@ interface KnowledgeCardProps {
   adoptCaseId: string;
   adoptDiff: ConditionDiff[];
   adoptSubmitting: boolean;
+  /** C-8 (v0.9.0 R2): 目标案件改为下拉选择 (手填 ID 输入框 = 0) */
+  caseOptions: CaseOption[];
   onAdoptOpenChange: (id: string | null) => void;
   onAdoptCaseIdChange: (value: string) => void;
   onAdoptDiffChange: (diff: ConditionDiff[]) => void;
@@ -31,10 +39,12 @@ interface KnowledgeCardProps {
 
 export function KnowledgeCard({
   k, receipt, lifecycleLoading, onLifecycle,
-  adoptOpenFor, adoptCaseId, adoptDiff, adoptSubmitting,
+  adoptOpenFor, adoptCaseId, adoptDiff, adoptSubmitting, caseOptions,
   onAdoptOpenChange, onAdoptCaseIdChange, onAdoptDiffChange,
-  onSubmitAdoption, onRecordOutcome, toast,
+  onSubmitAdoption, onRecordOutcome,
 }: KnowledgeCardProps) {
+  // C-8: 「记结果」案件从下拉选择 (原 prompt 手填 ID)
+  const [recordCaseId, setRecordCaseId] = useState('');
   // C12 R16.4: 撤回/弃用 → blocker 提示 (仅 published/deprecated/retracted 区别)
   const isRetracted = k.status === 'retracted';
   const isDeprecated = k.status === 'deprecated';
@@ -130,15 +140,22 @@ export function KnowledgeCard({
         <div className="mt-3 pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
           {adoptOpenFor === k.id ? (
             <div className="space-y-2">
-              <input
-                type="text"
-                placeholder="目标 case_id (26 字符 ULID)"
+              <select
+                aria-label="目标案件"
                 value={adoptCaseId}
                 onChange={(e) => onAdoptCaseIdChange(e.target.value)}
-                className="w-full px-2 py-1 text-sm border rounded font-mono"
+                className="w-full px-2 py-1 text-sm border rounded"
                 style={{ borderColor: 'var(--line)', background: 'var(--bg-input)' }}
-                maxLength={26}
-              />
+                data-testid="adopt-case-select"
+              >
+                <option value="">选择目标案件…</option>
+                {caseOptions.map(c => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
+                {adoptCaseId && !caseOptions.some(c => c.id === adoptCaseId) && (
+                  <option value={adoptCaseId}>已带入案件 {adoptCaseId}</option>
+                )}
+              </select>
               <textarea
                 placeholder="条件差异 (JSON, 可选): [{field, expected, actual, severity}]"
                 value={adoptDiff.length === 0 ? '' : JSON.stringify(adoptDiff, null, 2)}
@@ -181,15 +198,29 @@ export function KnowledgeCard({
               >
                 采用此经验
               </button>
-              {/* 快捷结果记录 (假设已有 adopted case) */}
+              {/* 快捷结果记录 (假设已有 adopted case) — C-8: 案件下拉, 不再 prompt 手填 ID */}
               {receipt && receipt.total > 0 && (
                 <>
+                  <select
+                    aria-label="记录结果的目标案件"
+                    value={recordCaseId}
+                    onChange={(e) => setRecordCaseId(e.target.value)}
+                    className="px-2 py-1 text-xs border rounded"
+                    style={{ borderColor: 'var(--line)', background: 'var(--bg-input)' }}
+                    data-testid="record-outcome-case"
+                  >
+                    <option value="">选择案件…</option>
+                    {caseOptions.map(c => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
                   <button
                     onClick={() => {
-                      const c = prompt('记录结果的目标 case_id (26 字符):');
-                      if (c && c.length === 26) onRecordOutcome(k.id, c, 'success');
-                      else if (c) toast.show({ type: 'error', message: 'case_id 必须是 26 字符' });
+                      if (!recordCaseId) return;
+                      onRecordOutcome(k.id, recordCaseId, 'success');
+                      setRecordCaseId('');
                     }}
+                    disabled={!recordCaseId}
                     className="px-3 py-1 text-xs rounded"
                     style={{ background: 'var(--color-success)' }}
                   >

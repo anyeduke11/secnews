@@ -5,6 +5,7 @@
  * DOM 结构 / 内联 style / 按钮文案逐字保留; 编辑态与动作由容器传入。
  */
 import type { Annotation } from '../../hooks/useAnnotations';
+import { useConfirm } from '../../primitives/Confirm';
 import {
   actionBtnStyle,
   cancelBtnStyle,
@@ -43,6 +44,12 @@ export function NoteEditorList({
   onCancelEdit: () => void;
   onRemove: (id: string) => void;
 }) {
+  // D-5 (DEV-0514): 删除笔记统一走确认闸 (覆盖 NoteEditor 中转与直接消费两条路径)
+  const askConfirm = useConfirm();
+  const handleRemove = async (id: string) => {
+    if (!(await askConfirm({ title: '删除笔记', message: '确定删除这条笔记?', danger: true }))) return;
+    onRemove(id);
+  };
   return (
     <div style={listStyle}>
       {items.map((a) => (
@@ -82,7 +89,7 @@ export function NoteEditorList({
                   <button
                     type="button"
                     style={{ ...actionBtnStyle, color: 'var(--color-error)' }}
-                    onClick={() => onRemove(a.id)}
+                    onClick={() => void handleRemove(a.id)}
                     disabled={busy}
                   >
                     删除

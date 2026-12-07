@@ -51,6 +51,7 @@ function makeFetch(overrides?: { items?: unknown[]; total?: number }) {
 describe('KnowledgeLibraryPage — 编目室 (/knowledge/library, C1 真实数据)', () => {
   let fetchMock: ReturnType<typeof makeFetch>;
   beforeEach(() => {
+    localStorage.clear();
     fetchMock = makeFetch();
     vi.stubGlobal('fetch', fetchMock);
   });
@@ -61,12 +62,30 @@ describe('KnowledgeLibraryPage — 编目室 (/knowledge/library, C1 真实数�
   it('报头 + 真实端点印章 + 编目行渲染 (标题/领域/掌握度/收录日期)', async () => {
     render(<MemoryRouter><KnowledgeLibraryPage /></MemoryRouter>);
     expect(screen.getByText('编目室')).toBeInTheDocument();
-    expect(screen.getByText('数据源: /api/knowledge/items (真实端点)')).toBeInTheDocument();
+    expect(screen.queryByText('数据源: /api/knowledge/items (真实端点)')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('条目 k01 的标题')).toBeInTheDocument());
     expect(screen.getByText('k01')).toBeInTheDocument();
     expect(screen.getByText('2/5')).toBeInTheDocument();
     expect(screen.getAllByText('2026-09-10').length).toBe(2);
     expect(screen.getByText(/域内 2 条/)).toBeInTheDocument();
+  });
+
+  it('C-3: 内容三级标识 + 仅元数据 (stub) 不提供深读入口', async () => {
+    fetchMock.mockImplementation(makeFetch({
+      items: [
+        itemOf('k-full', { content_tier: 'full' }),
+        itemOf('k-stub', { content_tier: 'stub' }),
+      ],
+      total: 2,
+    }));
+    render(<MemoryRouter><KnowledgeLibraryPage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId('tier-k-full')).toHaveTextContent('全文'));
+    expect(screen.getByTestId('tier-k-stub')).toHaveTextContent('仅元数据');
+    // full 保留深读入口; stub 无入口, 显式标注原因
+    expect(screen.getByRole('link', { name: '深度阅读 条目 k-full 的标题' }))
+      .toHaveAttribute('href', '/knowledge/deep-read/k-full');
+    expect(screen.queryByRole('link', { name: '深度阅读 条目 k-stub 的标题' })).toBeNull();
+    expect(screen.getByTestId('no-deep-read-k-stub')).toBeInTheDocument();
   });
 
   it('领域筛选: select 变更触发带 domain 参数的请求并回到第 1 页', async () => {

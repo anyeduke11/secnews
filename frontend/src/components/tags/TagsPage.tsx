@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ToolPageHeader } from '../../primitives/ToolPageHeader';
+import { useConfirm } from '../../primitives/Confirm';
 import { createTag, deleteTag, listTags, suggestTags } from '../../api/shared';
 
 interface TagItem {
@@ -23,6 +24,7 @@ const TAG_TYPES = ['domain', 'category', 'framework', 'technique', 'source', 'cv
 export function TagsPage({ onBack }: { onBack?: () => void }) {
   const navigate = useNavigate();
   const goBack = onBack ?? (() => navigate('/'));
+  const askConfirm = useConfirm();
 
   const [tags, setTags] = useState<TagItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +74,7 @@ export function TagsPage({ onBack }: { onBack?: () => void }) {
   };
 
   const handleDelete = async (tag: TagItem) => {
-    if (!window.confirm(`删除标签「${tag.label}」(${tag.id})?`)) return;
+    if (!(await askConfirm({ title: '删除标签', message: `删除标签「${tag.label}」(${tag.id})?`, danger: true }))) return;
     setMsg(null);
     try {
       await deleteTag(tag.id);

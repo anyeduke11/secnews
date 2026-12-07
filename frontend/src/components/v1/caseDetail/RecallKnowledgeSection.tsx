@@ -18,7 +18,7 @@ export function RecallKnowledgeSection({ candidates, adoptedIds, onAdopt }: Prop
     <div className="p-4 rounded-lg border" style={{ background: 'color-mix(in srgb, var(--color-info) 6%, transparent)', borderColor: 'var(--line)' }}>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h3 className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-          召回知识 (SK-05 自动){' '}
+          召回知识 (自动){' '}
           <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>
             {candidates.length} 条 · 按本事项文本匹配 · 采用后产生回执
           </span>

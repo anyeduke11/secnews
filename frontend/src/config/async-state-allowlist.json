@@ -66,14 +66,6 @@
       "expires_at": "2027-03-31"
     },
     {
-      "file": "components/reader/DeepReaderPage.tsx",
-      "line": 75,
-      "pattern": ".catch(() => { setAnnRows([]); }",
-      "owner": "frontend-maintainers",
-      "reason": "批注侧栏二级数据；正文阅读主流程不受影响，排期迁移到 AsyncState。",
-      "expires_at": "2027-03-31"
-    },
-    {
       "file": "components/report/MonthlyReport.tsx",
       "line": 39,
       "pattern": ".catch(() => {}",

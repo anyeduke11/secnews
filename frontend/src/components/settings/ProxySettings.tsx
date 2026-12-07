@@ -29,6 +29,7 @@ import {
   ProxyStatusGrid,
 } from './ProxySettingsParts';
 import type { ProxyMessage, ProxyMode } from './ProxySettingsParts';
+import { useConfirm } from '../../primitives/Confirm';
 
 export type { TestResult };
 
@@ -37,6 +38,7 @@ interface ProxySettingsProps {
 }
 
 export function ProxySettings({ open }: ProxySettingsProps) {
+  const askConfirm = useConfirm();
   const [mode, setMode] = useState<ProxyMode>('builtin');
   const [savedMode, setSavedMode] = useState<ProxyMode>('builtin');
   const [noProxy, setNoProxy] = useState('');
@@ -117,6 +119,7 @@ export function ProxySettings({ open }: ProxySettingsProps) {
   }, []);
 
   const handleResetHealth = useCallback(async () => {
+    if (!(await askConfirm({ title: '重置代理熔断器', message: '确定重置代理健康度 (闭合熔断器)?', danger: true }))) return;
     try {
       const data = await resetProxyHealth();
       if (data.health) setHealth(data.health);
@@ -124,7 +127,7 @@ export function ProxySettings({ open }: ProxySettingsProps) {
     } catch {
       setMessage({ type: 'error', text: '重置失败' });
     }
-  }, []);
+  }, [askConfirm]);
 
   const proxyEnabled = savedMode !== 'off' && !!effectiveProxy;
   const circuitOpen = !!health?.circuit_open;

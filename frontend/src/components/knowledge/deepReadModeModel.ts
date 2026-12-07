@@ -30,4 +30,9 @@ export interface ChunkInfo {
 }
 
 /** 主条目 (接口返回 = KnowledgeItem + content/lifecycle 扩展字段) */
-export type DeepReadItem = KnowledgeItem & { content?: string; lifecycle?: string };
+export type DeepReadItem = KnowledgeItem & {
+  content?: string;
+  lifecycle?: string;
+  /** C-3 (v0.9.0 R2): 内容完整性三级; stub = 仅元数据 (深读阻断) */
+  content_tier?: 'full' | 'summary' | 'stub' | null;
+};

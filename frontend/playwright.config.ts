@@ -1,9 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 
 // ESM 中 __dirname 不存在 (package.json "type": "module")
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+const repoRoot = resolve(__dirname, '..');
+// T5 (FULLSITE_AUDIT §6.2 / D-1): CI 密闭化 — e2e 不依赖本机 8000。
+// 自起临时后端 (非 8000 端口 + 临时 DB + 禁调度器), vite 代理经
+// HOTSPOT_BACKEND_URL 指向它; 本地仍复用开发者手动 run.py 的后端。
+const ciBackendPort = process.env.HOTSPOT_E2E_BACKEND_PORT || '8123';
+const ciBackendUrl = `http://127.0.0.1:${ciBackendPort}`;
 
 /**
  * Playwright E2E 配置 (hotspot 单人本地工作站)
@@ -37,11 +45,33 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:8898',
-    timeout: 60_000,
-    reuseExistingServer: true, // 复用已在 8898 运行的 dev server (本机 dev 环境)
-    cwd: __dirname, // frontend/
-  },
+  webServer: process.env.CI
+    ? [
+        {
+          command: `python -m uvicorn backend.main:app --host 127.0.0.1 --port ${ciBackendPort}`,
+          cwd: repoRoot,
+          env: {
+            HOTSPOT_DISABLE_SCHEDULER: '1',
+            HOTSPOT_DB_PATH: join(tmpdir(), 'hotspot-e2e-ci.db'),
+          },
+          url: `${ciBackendUrl}/api/health`,
+          timeout: 120_000,
+          reuseExistingServer: false,
+        },
+        {
+          command: 'npm run dev',
+          url: 'http://localhost:8898',
+          timeout: 120_000,
+          cwd: __dirname,
+          reuseExistingServer: false,
+          env: { HOTSPOT_BACKEND_URL: ciBackendUrl },
+        },
+      ]
+    : {
+        command: 'npm run dev',
+        url: 'http://localhost:8898',
+        timeout: 60_000,
+        reuseExistingServer: true, // 复用已在 8898 运行的 dev server (本机 dev 环境)
+        cwd: __dirname, // frontend/
+      },
 });

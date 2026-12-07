@@ -87,7 +87,8 @@
   --shell-w: 1240px;   /* V9-B2 (DEV-0470): 内容列宽 = demo 桌面**层叠生效**值 .content{max-width:1240px}
                             (L10 基础档 1500px 被后置顶层 refinement L55 顶掉, 非手机档; 见 shell.css 头注释) */
   --read-w: 896px;     /* DEV-0482: 阅读栏列宽 = 原裸 Tailwind max-w-4xl 等值, 页级文本流页面
-                            (/search · /tags · /extract · /secnews/analyze) 统一消费, 宽度不再各写各的 */
+                            (/search · /tags) 统一消费, 宽度不再各写各的 */
+                            /* C-1 (v0.9.0 R2 / D5): /extract 与 /secnews/analyze 已降级重定向, 页面组件删除 */
   --dur-fast: var(--duration-fast);
   --dur-normal: var(--duration-normal);
   --dur-slow: var(--duration-slow);

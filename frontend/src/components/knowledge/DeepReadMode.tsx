@@ -228,7 +228,26 @@ export function DeepReadMode() {
       {loading && <AsyncState status="loading" skeletonRows={6} />}
 
       {/* 双栏主体 */}
-      {!loading && !error && item && (
+      {/* C-3 (v0.9.0 R2): 「仅元数据」不进深读 — 显式阻断并说明原因 (不喂空壳给后续研判) */}
+      {!loading && !error && item?.content_tier === 'stub' && (
+        <div
+          className="rounded-[var(--radius-md)] p-6 text-center space-y-2"
+          style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
+          data-testid="deep-read-stub-blocked"
+        >
+          <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+            该条目仅含元数据，不进入深读
+          </p>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            内容完整度分级为「仅元数据」(&lt;200B)。先补全原文或回到知识流水线重新导入后再深读。
+          </p>
+          <button type="button" className="sn-ghostbtn" onClick={() => navigate('/knowledge/pipeline?step=import')}>
+            去知识流水线
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && item && item.content_tier !== 'stub' && (
         <div className="flex gap-3 items-start">
           {/* 左侧主栏: 文章全文 */}
           <DeepReadArticle item={item} content={content} chunks={chunks} chunksLoading={chunksLoading} />

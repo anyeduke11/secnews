@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { KnowledgeItem } from '../types';
+import { Dialog } from '../primitives/Dialog';
 import { createAnnotation, deleteKnowledgeItem, getKnowledgeItem, listAnnotations, updateKnowledgeItem } from '../api/knowledge';
 import type { KnowledgeItemPatch } from '../api/knowledge';
 import { ItemDetailDialogProps, ItemAnnotation } from './ItemDetailDialog.types';
@@ -149,17 +150,14 @@ export function ItemDetailDialog({ item_id, onClose }: ItemDetailDialogProps) {
   };
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 50,
-        backgroundColor: 'var(--bg-overlay)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}
+    <Dialog
+      open
+      onClose={onClose}
+      ariaLabel="知识条目详情"
+      overlayClassName="bg-[var(--bg-overlay)] p-4"
+      className="tech-modal p-4"
     >
       <div
-        onClick={e => e.stopPropagation()}
-        className="tech-modal p-4"
         style={{
           width: '800px',
           maxWidth: '90vw',
@@ -222,6 +220,6 @@ export function ItemDetailDialog({ item_id, onClose }: ItemDetailDialogProps) {
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

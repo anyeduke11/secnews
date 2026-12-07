@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import type { TaskItem } from '../types';
 import { listKnowledgeTasks } from '../api/knowledge';
+import { usePoll } from '../hooks/usePoll';
 import { Icon } from '../primitives/Icon';
 
 interface TaskMonitorProps {
@@ -20,7 +21,6 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
   const [collapsed, setCollapsed] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const timerRef = useRef<number | null>(null);
 
   const loadTasks = () => {
     setLoading(true);
@@ -44,24 +44,9 @@ export function TaskMonitor({ refreshKey }: TaskMonitorProps) {
     loadTasks();
   }, [refreshKey]);
 
-  // 自动刷新 (10 秒)
-  useEffect(() => {
-    if (!autoRefresh) {
-      if (timerRef.current) {
-        window.clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      return;
-    }
-    timerRef.current = window.setInterval(loadTasks, 10000);
-    return () => {
-      if (timerRef.current) {
-        window.clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRefresh]);
+  // 自动刷新 (10 秒)。D-2 (DEV-0515): usePoll 收口 — autoRefresh=false 传 null 暂停;
+  // 隐藏标签页自动停表, 回到前台续表 (immediate=false: 首拉仍由上方 effect 负责)
+  usePoll(loadTasks, autoRefresh ? 10_000 : null);
 
   return (
     <div

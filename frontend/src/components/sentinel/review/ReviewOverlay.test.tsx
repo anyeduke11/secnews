@@ -272,7 +272,10 @@ describe('ReviewOverlay — 复习栈弹层三视图', () => {
     const onClose = vi.fn();
     render(<Harness initial="data" onClose={onClose} />);
     await waitFor(() => expect(screen.getByText('7 日到期预报')).toBeInTheDocument());
-    fireEvent.keyDown(window, { key: 'Escape' });
+    // D-5 (DEV-0514): Escape 处理已上收至 primitives/Dialog (onKeyDown 挂在
+    // role=dialog panel 上, 非 window), 测试改为在 dialog 元素上触发 —— 与真实
+    // 用户焦点位于弹层内的行为等价。
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

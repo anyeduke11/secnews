@@ -35,6 +35,7 @@ export async function main(): Promise<void> {
           customTools: [
             createBuiltinFetchTool(registry, {
               baseUrl: config.backendBaseUrl,
+              token: config.backendToken,
               timeoutMs: Number(process.env.AGENT_ENGINE_FETCH_TIMEOUT_MS ?? 10_000),
             }, config.auditLogPath),
           ],

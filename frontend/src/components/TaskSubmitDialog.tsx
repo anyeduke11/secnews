@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import type { TaskSubmitParams } from '../types';
 import { createKnowledgeTask } from '../api/knowledge';
 import { Icon } from '../primitives/Icon';
+import { Dialog } from '../primitives/Dialog';
 
 interface TaskSubmitDialogProps {
   open: boolean;
@@ -95,17 +96,14 @@ export function TaskSubmitDialog({ open, onClose, onSubmitted }: TaskSubmitDialo
   };
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 50,
-        backgroundColor: 'var(--bg-overlay)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      labelledBy="task-dlg-title"
+      overlayClassName="bg-[var(--bg-overlay)] p-4"
+      className="tech-modal p-4"
     >
       <div
-        onClick={e => e.stopPropagation()}
-        className="tech-modal p-4"
         style={{
           width: '420px',
           maxWidth: '90vw',
@@ -115,7 +113,7 @@ export function TaskSubmitDialog({ open, onClose, onSubmitted }: TaskSubmitDialo
       >
         {/* 顶部 */}
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+          <h3 id="task-dlg-title" className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
             <Icon name="clipboard-check" size={16} />
             提交任务
           </h3>
@@ -236,6 +234,6 @@ export function TaskSubmitDialog({ open, onClose, onSubmitted }: TaskSubmitDialo
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

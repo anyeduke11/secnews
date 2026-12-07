@@ -41,6 +41,7 @@ interface FixtureBody {
   }[];
   next_cursor: string | null;
   category_counts: Record<string, number>;
+  intel_domain_counts?: Record<string, number>;
   fetched_at: string;
   latest_ingestion_count: number;
   latest_ingestion_at: string;
@@ -62,12 +63,14 @@ const HOTSPOT_FIXTURE: FixtureBody = {
   // 默认无 next_cursor → 单页; 分页用例用 PAGING_FIXTURE 覆盖
   next_cursor: null,
   category_counts: { security: 3, tech: 1 },
+  // C-4: 首屏安全四域占比 = (12-2)/12 ≈ 83%
+  intel_domain_counts: { vulnerability: 6, threat_intel: 2, compliance_regulatory: 1, security_tech: 1, other: 2 },
   fetched_at: nowIso(),
   latest_ingestion_count: 12,
   latest_ingestion_at: nowIso(),
 };
 
-/** 游标分页专用: total > pageSize(100) → totalPages=2 且首屏带 next_cursor */
+/** 游标分页专用: total=140, D-2 默认页 50 → totalPages=ceil(140/50)=3 且首屏带 next_cursor */
 const PAGING_FIXTURE: FixtureBody = { ...HOTSPOT_FIXTURE, total: 140, next_cursor: 'CURSOR_PAGE_1' };
 
 /**
@@ -180,6 +183,15 @@ function mockFetch(hotspotBody: FixtureBody = HOTSPOT_FIXTURE) {
         }),
       } as Response);
     }
+    if (url.startsWith('/api/digests/latest')) {
+      // C-1 (v0.9.0 R2 / D5): 简报卡迁入首页 — 结构对齐 GET /api/digests/latest
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          id: 'digest-1', period: 'daily', summary: '模板摘要', item_ids: ['a'], created_at: '2026-12-06T00:00:00Z', count: 1,
+        }),
+      } as Response);
+    }
     if (url.startsWith('/api/digests')) {
       // V9-B3 闭环「输出」步: 简报列表 (后端 total = 截断后条数, 非全量)
       return Promise.resolve({
@@ -226,6 +238,8 @@ function callsWith(fetchMock: ReturnType<typeof mockFetch>, path: string, method
 /** useQuery 是模块级缓存 — B4 接入后每个用例前清空, 避免跨用例串数据 */
 beforeEach(() => {
   __resetQueryCache();
+  // C-4: 只看安全偏好持久化在 localStorage — 逐用例清空, 避免 toggle 用例污染后续默认值断言
+  try { localStorage.removeItem('hotspot.security_only'); } catch {}
 });
 
 describe('SentinelHomePage — 哨兵终端首页', () => {
@@ -321,6 +335,29 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     expect(hotspotCalls(fetchMock).at(-1)).toContain('category=all');
   });
 
+  // C-4 (v0.9.0 R2): 默认「只看安全」= 四域 IN (排除 other), 偏好持久化可一键关闭
+  it('只看安全: 默认下发 security_only=true 且展示四域占比; 关闭后不再下发并持久化偏好', async () => {
+    render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
+
+    // 默认开: 首个主列请求带 security_only=true (监管雷达固定查询已在 hotspotCalls 中排除)
+    expect(hotspotCalls(fetchMock)[0]).toContain('security_only=true');
+    // 占比口径 = (12-2)/12 ≈ 83% (fixture intel_domain_counts 同源后端)
+    await waitFor(() => {
+      expect(screen.getByTestId('security-ratio')).toHaveTextContent('安全四域 83%');
+    });
+    const toggle = screen.getByTestId('security-only-toggle');
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+    // 关闭 → 重新拉取且不再带 security_only (false → undefined → 不出现在 query)
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(hotspotCalls(fetchMock).at(-1)).not.toContain('security_only=');
+    });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(localStorage.getItem('hotspot.security_only')).toBe('0');
+  });
+
   // DEV-0484: 「阅读模式四态切换 (data-mode)」用例已随四档清理删除 —
   // 壳层不再有 data-mode 属性, 资讯流恒为全量语义。
 
@@ -398,7 +435,8 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
       expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
     });
     const indicator = document.querySelector('.page-indicator')!.textContent!.replace(/\s+/g, ' ');
-    expect(indicator).toBe('第 2 / 2 页 · 共 140 篇');
+    // D-2 (DEV-0515): 默认页 100→50, 140 篇 → ceil(140/50)=3 页
+    expect(indicator).toBe('第 2 / 3 页 · 共 140 篇');
     await waitFor(() => {
       expect(screen.getByRole('button', { name: '上一页' })).toBeEnabled();
     });
@@ -441,8 +479,8 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
     expect(screen.getByRole('button', { name: /^网络安全/ })).toHaveTextContent('3');
     // latest_ingestion_count = 12
     expect(screen.getByText(/最近一轮 \+12/)).toBeInTheDocument();
-    // pageSize 由 hook 提供 (默认 100), 展示在页脚
-    expect(screen.getByText(/每页 100/)).toBeInTheDocument();
+    // pageSize 由 hook 提供 (默认 50, D-2 DEV-0515), 展示在页脚
+    expect(screen.getByText(/每页 50/)).toBeInTheDocument();
   });
 
   it('P2 壳层: 更多菜单已物理删除 (工具页高亮改由 menuOf 接管)', async () => {
@@ -849,13 +887,14 @@ describe('SentinelHomePage — 精选/深度视图 (P2 2026-09-27)', () => {
     expect(screen.getByTestId('today-oneline')).not.toHaveTextContent('后续细节。');
   });
 
-  it('R-15 右栏 Signal 摘要: 复用 signals 端点 (days=1), 无数据时为空态', async () => {
+  it('B-6 受管信号面板已下线: 首页不再请求 /api/v1/signals', async () => {
     render(<MemoryRouter><SentinelHomePage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByTestId('rail-signal-summary')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('today-oneline')).toBeInTheDocument());
 
-    // 同一数据源, 但只取今日 3 条 (不是伪造的"今日信号")
-    const calls = fetchMock.mock.calls.map(c => String(c[0])).filter(u => u.startsWith('/api/v1/signals'));
-    expect(calls.some(u => u.includes('days=1') && u.includes('limit=3'))).toBe(true);
-    expect(await screen.findByText(/今日暂无受管信号/)).toBeInTheDocument();
+    // v0.9.0 B-6: v1_signals 停写, 受管信号面板 (完整 + 右栏摘要) 一并下线 → 前端零调用
+    const calls = fetchMock.mock.calls.map(c => String(c[0])).filter(u => u.includes('/api/v1/signals'));
+    expect(calls).toEqual([]);
+    expect(screen.queryByTestId('signal-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('rail-signal-summary')).not.toBeInTheDocument();
   });
 });

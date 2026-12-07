@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { LearningPlan } from '../types';
 import { generateLearningPlans, getKnowledgeTask, listLearningPlans } from '../api/knowledge';
 import { useAbortGuard } from '../hooks/useAbortGuard';
+import { isPollable } from '../hooks/usePoll';
 import { EmptyState } from '../primitives/EmptyState';
 
 export function LearningPanel() {
@@ -89,6 +90,8 @@ export function LearningPanel() {
         // 轮询任务状态，每 2s 一次，最多 60s
         let polls = 0;
         genPollRef.current = setInterval(() => {
+          // D-2 (DEV-0515): 隐藏标签页跳过本轮 (不计入 polls, 避免后台空转误触 30 次上限)
+          if (!isPollable()) return;
           polls++;
           getKnowledgeTask<{ status?: string; error_message?: string }>(taskId)
             .then(task => {

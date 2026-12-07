@@ -31,13 +31,23 @@ import { sumAdviceCounts } from './work/workModel';
 import { WorkBriefTab } from './work/WorkBriefTab';
 import { WorkActionTab, type AbilityCell } from './work/WorkActionTab';
 import './sentinel.css';
+import { useTablistNav, tabIdOf, panelIdOf } from '../../hooks/useTablistNav';
 
 type WorkTab = 'brief' | 'actions';
+
+// D-5 (DEV-0514): tablist 键盘导航键序
+const WORK_TAB_KEYS: WorkTab[] = ['brief', 'actions'];
 
 export function WorkbenchPage() {
   const navigate = useNavigate();
   const [pipe, setPipe] = useState<PipeSnapshot | null>(null);
   const [tab, setTab] = useState<WorkTab>('brief');
+  const onTablistKeyDown = useTablistNav<WorkTab>({
+    keys: WORK_TAB_KEYS,
+    active: tab,
+    onSelect: setTab,
+    tabId: k => tabIdOf('work', k),
+  });
   const [briefs, setBriefs] = useState<WorkflowBrief[]>([]);
   const [briefLoading, setBriefLoading] = useState(true);
   const [briefError, setBriefError] = useState<string | null>(null);
@@ -140,23 +150,30 @@ export function WorkbenchPage() {
         {runError && <p className="sn-run-error" role="alert">{runError}</p>}
 
 
-        <div className="sn-work-tabs" role="tablist" aria-label="工作台视图">
+        <div className="sn-work-tabs" role="tablist" aria-label="工作台视图" onKeyDown={onTablistKeyDown}>
           <button
             type="button"
+            id={tabIdOf('work', 'brief')}
             role="tab"
             aria-selected={tab === 'brief'}
+            aria-controls={panelIdOf('work', 'brief')}
+            tabIndex={tab === 'brief' ? 0 : -1}
             className={`sn-work-tab ${tab === 'brief' ? 'active' : ''}`}
             onClick={() => setTab('brief')}
           >今日简报</button>
           <button
             type="button"
+            id={tabIdOf('work', 'actions')}
             role="tab"
             aria-selected={tab === 'actions'}
+            aria-controls={panelIdOf('work', 'actions')}
+            tabIndex={tab === 'actions' ? 0 : -1}
             className={`sn-work-tab ${tab === 'actions' ? 'active' : ''}`}
             onClick={() => setTab('actions')}
           >本周行动</button>
         </div>
 
+        <div role="tabpanel" id={panelIdOf('work', tab)} aria-labelledby={tabIdOf('work', tab)}>
         {tab === 'brief' ? (
           <WorkBriefTab
             brief={brief}
@@ -181,6 +198,7 @@ export function WorkbenchPage() {
             onGoAction={goAction}
           />
         )}
+        </div>
       </section>
     </SentinelShell>
   );

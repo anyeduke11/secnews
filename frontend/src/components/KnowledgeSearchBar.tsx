@@ -29,25 +29,32 @@ export default function KnowledgeSearchBar({ onSelect }: KnowledgeSearchBarProps
   const [showResults, setShowResults] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // D-2 (DEV-0515): 序号守卫 — debounce 只挡触发, 挡不住两个在途请求乱序返回
+  // (旧 query 的响应晚到会覆盖新结果), 过期响应一律丢弃。
+  const seqRef = useRef(0);
 
   // Debounced search
   const doSearch = useCallback((q: string) => {
     if (q.trim().length < 2) {
+      seqRef.current++; // 使在途请求作废, 避免清空后又被旧响应填满
       setResults([]);
       setShowResults(false);
       return;
     }
+    const seq = ++seqRef.current;
     setLoading(true);
     searchKnowledge<{ results?: SearchResult[] }>(q.trim(), 20)
       .then(data => {
+        if (seq !== seqRef.current) return;
         setResults(Array.isArray(data?.results) ? data.results : []);
         setShowResults(true);
       })
       .catch(() => {
+        if (seq !== seqRef.current) return;
         setResults([]);
         setShowResults(false);
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (seq === seqRef.current) setLoading(false); });
   }, []);
 
   // Input change handler with 300ms debounce

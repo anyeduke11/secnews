@@ -22,6 +22,7 @@ import { WikiView, type WikiStats } from './WikiView';
 import { CardsView } from './CardsView';
 import type { ReviewCardItem } from './homeModel';
 import './knowledge-home.css';
+import { useTablistNav, tabIdOf, panelIdOf } from '../../../hooks/useTablistNav';
 
 type HubViewKey = 'graph' | 'taxonomy' | 'wiki' | 'cards';
 
@@ -31,6 +32,9 @@ const TABS: { key: HubViewKey; label: string }[] = [
   { key: 'wiki', label: 'LLM-Wiki' },
   { key: 'cards', label: '知识卡片' },
 ];
+
+// D-5 (DEV-0514): tablist 键盘导航键序
+const HUB_TAB_KEYS: HubViewKey[] = TABS.map(t => t.key);
 
 const STAT_KEYS: { key: string; label: string }[] = [
   { key: 'wiki_items', label: '编目条目' },
@@ -43,10 +47,32 @@ const STAT_KEYS: { key: string; label: string }[] = [
 
 const fmt = (v: number | null | undefined): string => (v == null ? '…' : String(v));
 
+/** C-3 (v0.9.0 R2): hub-stats 内容完整性三级 (md 文件字节口径, 与审计 PRD-3 K-1 同源) */
+export interface ContentTierCounts {
+  full: number | null;
+  summary: number | null;
+  stub: number | null;
+  total: number | null;
+  full_ratio: number | null;
+}
+
+type HubStats = WikiStats & Partial<Record<string, number | null>> & {
+  content_tiers?: ContentTierCounts | null;
+};
+
+const pct = (ratio: number | null | undefined): string =>
+  ratio == null ? '…' : `${(ratio * 100).toFixed(1)}%`;
+
 export function KnowledgeHomePage() {
   const navigate = useNavigate();
   const [view, setView] = useState<HubViewKey>('graph');
-  const [stats, setStats] = useState<(WikiStats & Partial<Record<string, number | null>>) | null>(null);
+  const onTablistKeyDown = useTablistNav<HubViewKey>({
+    keys: HUB_TAB_KEYS,
+    active: view,
+    onSelect: setView,
+    tabId: k => tabIdOf('kb', k),
+  });
+  const [stats, setStats] = useState<HubStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [graph, setGraph] = useState<KnowledgeGraphPayload | null>(null);
   const [graphLoading, setGraphLoading] = useState(true);
@@ -108,9 +134,9 @@ export function KnowledgeHomePage() {
         </div>
         <div className="sn-kb-head-actions">
           <KnowledgeSearchBar />
-          <button type="button" className="sn-ghostbtn" onClick={() => navigate('/knowledge/compile')}>AI 体系化</button>
+          <button type="button" className="sn-ghostbtn" onClick={() => navigate('/knowledge/pipeline?step=compile')}>AI 体系化</button>
           <button type="button" className="sn-ghostbtn" onClick={() => navigate('/search')}>联邦检索</button>
-          <button type="button" className="sn-primary-btn" onClick={() => navigate('/knowledge/import')}>新建知识库</button>
+          <button type="button" className="sn-primary-btn" onClick={() => navigate('/knowledge/pipeline?step=import')}>新建知识库</button>
         </div>
       </div>
 
@@ -124,6 +150,20 @@ export function KnowledgeHomePage() {
             <strong>{statsLoading ? '…' : fmt((stats as Record<string, number | null> | null)?.[s.key])}</strong>
           </div>
         ))}
+      </div>
+
+      {/* C-3 (v0.9.0 R2): 内容完整性三级占比 — full ≥1KB / summary 200B–1KB / stub <200B (仅元数据) */}
+      <div
+        className="sn-kb-unified"
+        data-testid="content-tier-bar"
+        title="口径: llm-wiki-2.0/items/*.md 文件字节 (full ≥1024 / summary 200–1023 / stub <200)"
+      >
+        <span className="sn-kb-us">全文率 <b data-testid="content-full-ratio">{statsLoading ? '…' : pct(stats?.content_tiers?.full_ratio)}</b></span>
+        <span className="sn-kb-us">
+          全文 <b>{statsLoading ? '…' : fmt(stats?.content_tiers?.full)}</b>
+          {' · '}摘要 <b>{statsLoading ? '…' : fmt(stats?.content_tiers?.summary)}</b>
+          {' · '}仅元数据 <b>{statsLoading ? '…' : fmt(stats?.content_tiers?.stub)}</b>
+        </span>
       </div>
 
       {/* 对象总览条 (demo .unified-status) */}
@@ -151,20 +191,23 @@ export function KnowledgeHomePage() {
       )}
 
       {/* 四视图 tab (demo .hub-tabs) */}
-      <div className="sn-kb-tabs" role="tablist" aria-label="知识库视图">
+      <div className="sn-kb-tabs" role="tablist" aria-label="知识库视图" onKeyDown={onTablistKeyDown}>
         {TABS.map(t => (
           <button
             key={t.key}
+            id={tabIdOf('kb', t.key)}
             type="button"
             role="tab"
             aria-selected={view === t.key}
+            aria-controls={panelIdOf('kb', t.key)}
+            tabIndex={view === t.key ? 0 : -1}
             className={`sn-kb-tab ${view === t.key ? 'active' : ''}`}
             onClick={() => setView(t.key)}
           >{t.label}</button>
         ))}
       </div>
 
-      <div className="sn-kb-view">
+      <div className="sn-kb-view" role="tabpanel" id={panelIdOf('kb', view)} aria-labelledby={tabIdOf('kb', view)}>
         {view === 'graph' && (
           <GraphView graph={graph} loading={graphLoading} error={graphError} onRetry={() => setReloadKey(k => k + 1)} />
         )}

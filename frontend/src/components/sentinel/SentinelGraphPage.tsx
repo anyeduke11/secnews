@@ -24,7 +24,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRealtimeInvalidation } from '../../hooks/realtime';
-import { listHotspots } from '../../api/hotspots';
+import { getMetric, type MetricPayload } from '../../api/shared';
 import {
   getKnowledgeConceptDetail,
   getKnowledgeGraph,
@@ -81,8 +81,8 @@ export function SentinelGraphPage() {
         getKnowledgeGraph(),
         listKnowledgeConcepts<ConceptMeta>()
           .catch(() => ({ concepts: [] as ConceptMeta[] })),
-        // 今日收录口径: 只取 total, 给心跳条用
-        listHotspots({ category: 'all', time_range: '24h', limit: 1 })
+        // 今日收录口径统一走注册表 today_intake (与首页/侧栏一致)
+        getMetric<MetricPayload>('today_intake')
           .catch(() => null),
       ]);
       const nodes: GraphNode[] = Array.isArray(g?.nodes) ? g.nodes : [];
@@ -92,7 +92,7 @@ export function SentinelGraphPage() {
       const map = new Map<string, ConceptMeta>();
       for (const row of (c.concepts ?? [])) map.set(row.slug, row);
       setMetaBySlug(map);
-      setIngested(h && typeof h.total === 'number' ? h.total : null);
+      setIngested(h && typeof h.value === 'number' ? h.value : null);
     } catch (e) {
       if (dead.current) return;
       setError(e instanceof Error ? e.message : '图谱数据加载失败');

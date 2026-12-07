@@ -17,7 +17,9 @@ import { Stamp } from '../shared/editorial/Stamp';
 import { EmptyState } from '../../primitives/EmptyState';
 import { PageHeader } from '../../primitives/PageHeader';
 import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
+import { DevOnly } from '../../primitives/DevOnly';
 import '../shared/editorial/pages.css';
+import { useTablistNav, tabIdOf, panelIdOf } from '../../hooks/useTablistNav';
 
 interface GateStat {
   pass?: number;
@@ -44,9 +46,18 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'overview', label: '校对总览' },
 ];
 
+// D-5 (DEV-0514): 单 tab 也补全 tablist/tabpanel a11y 关系
+const QD_TAB_KEYS: TabKey[] = TABS.map(t => t.key);
+
 export function QualityDashboardPage() {
   const [, setSearchParams] = useSearchParams();
   const tab: TabKey = 'overview';
+  const onTablistKeyDown = useTablistNav<TabKey>({
+    keys: QD_TAB_KEYS,
+    active: tab,
+    onSelect: () => {},
+    tabId: k => tabIdOf('qd', k),
+  });
 
   const [summary, setSummary] = useState<QualitySummaryShape | null>(null);
   const [rules, setRules] = useState<FilterRule[] | null>(null);
@@ -84,13 +95,16 @@ export function QualityDashboardPage() {
           description="收录质量的全貌: 门禁通过情况、信息过滤规则、以及被校对拦下的样本。"
         />
 
-        <div className="ed-tabs" role="tablist" aria-label="校对室分区">
+        <div className="ed-tabs" role="tablist" aria-label="校对室分区" onKeyDown={onTablistKeyDown}>
           {TABS.map(t => (
             <button
               key={t.key}
+              id={tabIdOf('qd', t.key)}
               type="button"
               role="tab"
               aria-selected={tab === t.key}
+              aria-controls={panelIdOf('qd', t.key)}
+              tabIndex={tab === t.key ? 0 : -1}
               className={`ed-tab${tab === t.key ? ' active' : ''}`}
               onClick={() => setSearchParams({}, { replace: true })}
             >
@@ -99,9 +113,10 @@ export function QualityDashboardPage() {
           ))}
         </div>
 
+        <div role="tabpanel" id={panelIdOf('qd', tab)} aria-labelledby={tabIdOf('qd', tab)}>
         <div className="ed-sechead">
           <span>门禁统计 (24h)</span>
-          <span className="ed-note">/api/quality/summary</span>
+          <DevOnly><span className="ed-note">/api/quality/summary</span></DevOnly>
         </div>
         {gates.length === 0 ? (
           <EmptyState title="暂无门禁统计" description="等待下一轮质量检查写入数据, 或确认后端运行中。" />
@@ -127,7 +142,7 @@ export function QualityDashboardPage() {
 
         <div className="ed-sechead">
           <span>信息过滤规则</span>
-          <span className="ed-note">/api/info-filter/rules</span>
+          <DevOnly><span className="ed-note">/api/info-filter/rules</span></DevOnly>
         </div>
         {rules === null ? (
           <EmptyState title="规则加载中…" />
@@ -140,6 +155,7 @@ export function QualityDashboardPage() {
         ) : (
           <DataTable columns={ruleColumns} rows={rules.slice(0, 50)} rowKey={(r, i) => String(r.id ?? i)} stickyHeader={false} caption="信息过滤规则" />
         )}
+        </div>
       </div>
   );
 }

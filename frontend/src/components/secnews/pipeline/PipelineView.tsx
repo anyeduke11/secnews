@@ -6,9 +6,10 @@
  * B11 (2026-11-21): loading / error 两态收敛到 L1 原语 AsyncState（骨架 + 显式错误 + 重试，
  * 原实现 error 态无重试入口）；stats 就绪后的区块组合逐字保留。
  */
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ApiError } from '../../../lib/api';
 import { getSecNewsPipeline } from '../../../api/secnews';
+import { usePoll } from '../../../hooks/usePoll';
 import { SecNewsHeader } from '../layout/SecNewsHeader';
 import { AliveCard } from './AliveCard';
 import { FunnelBar, type StageThroughput } from './FunnelBar';
@@ -56,11 +57,9 @@ export function PipelineView() {
     }
   };
 
-  useEffect(() => { fetchStats(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  useEffect(() => {
-    const timer = window.setInterval(fetchStats, 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  // D-2 (DEV-0515): 原「mount 首拉 + 30s interval」两个 effect 合并为 usePoll
+  // (immediate=true: 可见时 start 内立即补拉一次; 隐藏页暂停, 回到前台续拉)
+  usePoll(fetchStats, 30_000, { immediate: true });
 
   if (loading && !stats) {
     return (

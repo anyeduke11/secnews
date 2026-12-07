@@ -22,7 +22,7 @@ export function UrlImport({ onDone }: { onDone: () => void }) {
     try {
       // apiFetch 非 ok 抛错 → catch 显式报错 (message 为后端 detail; 原实现拼接 HTTP 状态)
       const data = await importKlUrl(url.trim());
-      setMsg({ kind: 'ok', text: `已入库 ${data.id ?? ''} · kl:raw` });
+      setMsg({ kind: 'ok', text: `已入库 ${data.id ?? ''}` });
       setUrl('');
       onDone();
     } catch {

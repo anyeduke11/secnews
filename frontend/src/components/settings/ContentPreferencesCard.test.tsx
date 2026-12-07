@@ -94,7 +94,7 @@ function patchCalls() {
 beforeEach(() => {
   mockFetch.mockReset();
   vi.stubGlobal('fetch', mockFetch);
-  // jsdom navigator.language=en-US → Provider 默认英文; 本文件断言中文文案
+  // D-6 (DEV-0516) 卡7 后默认已恒中文, 此处显式 zh-CN 保留双保险; 本文件断言中文文案
   localStorage.setItem('hotspot-locale', 'zh-CN');
 });
 

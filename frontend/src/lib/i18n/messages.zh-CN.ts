@@ -329,6 +329,7 @@ export const messages_zhCN: Messages = {
   'info_filter.create_failed': '新建失败',
   'info_filter.created': '已新增',
   'info_filter.delete': '删除',
+  'info_filter.delete_title': '删除规则',
   'info_filter.delete_confirm': '确认删除该规则？',
   'info_filter.deleted': '已删除',
   'info_filter.enable': '启用',
@@ -349,7 +350,7 @@ export const messages_zhCN: Messages = {
   'rotation_banner.howto': '如何轮换 →',
   // ── NAV4 P3 (2026-09-13, DEV-0178): 临时页面 /maint /knowledge/canvas ──
   'maint.title': '维护诊断',
-  'maint.subtitle': '备份 / 索引 / 清理 / 健康 — 走 /api/maintenance/* 真实端点',
+  'maint.subtitle': '备份 / 索引 / 清理 / 健康 — 全部在本机执行',
   'maint.refresh': '刷新',
   'maint.health.title': '健康',
   'maint.health.dbSize': '数据库大小',

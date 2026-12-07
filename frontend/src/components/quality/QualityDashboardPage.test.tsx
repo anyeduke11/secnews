@@ -48,6 +48,14 @@ describe('QualityDashboardPage — 校对室 (/quality)', () => {
     expect(screen.getByRole('tab', { name: '校对总览' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: '拒绝样本' })).toBeNull();
   });
+
+  it('B-5 出口: 常规模式 (dev 关) 渲染文案无 /api/ 端点 (DEV-0500 复核补)', async () => {
+    // 审计 B-5 口径: debug 文案仅开发者模式可见 — 端点徽章已包 DevOnly,
+    // 常规渲染文本扫不到 /api/ 即出口成立。
+    const { container } = render(<MemoryRouter initialEntries={['/quality']}><QualityDashboardPage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText('90%')).toBeInTheDocument());
+    expect(container.textContent).not.toMatch(/\/api\//);
+  });
 });
 
 describe('A5: /quality/rejection → /settings?cat=ops (2026-10-01 迁设置运维区)', () => {

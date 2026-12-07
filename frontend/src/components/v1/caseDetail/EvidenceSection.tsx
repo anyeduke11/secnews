@@ -10,7 +10,7 @@ export function EvidenceSection({ materials }: { materials: CaseEvidenceMaterial
       <h3 className="font-semibold mb-3" style={{ color: 'var(--text-primary)' }}>
         证据 (Evidence){' '}
         <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>
-          {materials.length} 条 · 来自立项信号 · SK-02 evidence 输入
+          {materials.length} 条 · 来自立项信号 · 作为证据输入
         </span>
       </h3>
       {(materials ?? []).length === 0 ? (

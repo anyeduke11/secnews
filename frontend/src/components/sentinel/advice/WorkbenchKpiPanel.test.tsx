@@ -35,6 +35,33 @@ function mockFetch(payload: unknown) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('D7: 三内核卡片渲染 (K1 转化+溯源 / K2 回执 / K3 boost_applied), 旧 K1~K5 折叠为决策漏斗', async () => {
+  mockFetch({
+    version: 'v0.9.0', days: 7, window: { start: '2026-11-25', end: '2026-12-01' },
+    items: [day()],
+    notes: {},
+    kernels: {
+      window_days: 7,
+      k1: { value: 0.0633, numerator: 79, denominator: 1248, trace_rate: 1, traced: 12, intel_rows: 12, source: 'scripts/drill_v3.py' },
+      k2: { window_days: 7, auto_run_7d: 5, pi_executed_7d: 5, runs_7d: 5, with_artifact: 5, with_receipt: 5, receipt_rate: 1, queued_over_24h: 0, source: 'kpi_service.run_receipt_stats' },
+      k3: { latest_boost_applied: 33, sum_boost_applied: 60, runs_with_meta: 2, last_run_at: '2026-12-01T00:00:00+00:00', source: 'job_runs.meta_json' },
+    },
+  });
+  render(<WorkbenchKpiPanel />);
+  await screen.findByTestId('kernel-kpis');
+  expect(screen.getByTestId('kernel-k1')).toHaveTextContent('6.3%');
+  expect(screen.getByTestId('kernel-k1')).toHaveTextContent('溯源率 100.0%');
+  expect(screen.getByTestId('kernel-k1')).toHaveTextContent('79/1248');
+  expect(screen.getByTestId('kernel-k2')).toHaveTextContent('100.0%');
+  expect(screen.getByTestId('kernel-k2')).toHaveTextContent('自动执行 5');
+  expect(screen.getByTestId('kernel-k3')).toHaveTextContent('33');
+  expect(screen.getByTestId('kernel-k3')).toHaveTextContent('累计 60');
+  // 旧 K1~K5 收进「决策漏斗」折叠区
+  const funnel = screen.getByTestId('funnel-kpi');
+  expect(funnel.querySelector('summary')?.textContent).toContain('决策漏斗');
+  expect(funnel).toContainElement(screen.getByTestId('kpi-table'));
+});
+
 it('K1~K5 日粒度表格渲染, 分子/分母与 notes 口径透传 (AC-15)', async () => {
   mockFetch({
     version: 'v0.8.12', days: 7, window: { start: '2026-11-25', end: '2026-12-01' },

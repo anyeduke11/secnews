@@ -44,6 +44,8 @@ export interface ListHotspotsQuery {
   tag_mode?: 'and' | 'or';
   /** v0.8.10 P1: 资讯归域筛选 (与 category 正交; 空/其它值 → 后端不筛) */
   intel_domain?: string;
+  /** C-4 (v0.9.0 R2): 只看安全 — 后端按四域 IN (排除 other); 显式 intel_domain 优先 */
+  security_only?: boolean;
 }
 
 export interface ListHotspotsOptions {

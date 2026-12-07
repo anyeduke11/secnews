@@ -78,6 +78,17 @@ function mockStore(
         json: () => Promise.resolve({ version: 'v1', advice: row }),
       });
     }
+    if (url.startsWith('/api/intel/items')) {
+      // C-8: 已确认情报下拉数据源
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          version: 'v1',
+          items: [{ id: 'INTEL1', intel_domain: 'security_tech', payload: { summary: '测试已确认情报' } }],
+          counts: {},
+        }),
+      });
+    }
     if (url.startsWith('/api/v1/advice/suppressions')) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
     }
@@ -107,21 +118,39 @@ describe('AdviceQueuePanel', () => {
     await waitFor(() => expect(screen.getByText(/暂无建议/)).toBeInTheDocument());
   });
 
-  it('未填情报 ID 时生成按钮给出提示, 不发 POST', async () => {
+  it('C-8: 未选择情报时生成按钮禁用, 不发 POST; 页面无自由文本 ID 输入框', async () => {
     mockStore([]);
     render(<AdviceQueuePanel />);
     await waitFor(() => expect(screen.getByText(/暂无建议/)).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('advice-generate-btn'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('请填写已确认的情报 ID');
+    expect(screen.queryByPlaceholderText(/ID/)).toBeNull(); // 手填 ID 输入框 = 0
+    expect(screen.getByTestId('advice-intel-select')).toBeInTheDocument();
+    expect(screen.getByTestId('advice-generate-btn')).toBeDisabled();
     const posts = mockFetch.mock.calls.filter(([, init]) => init?.method === 'POST');
     expect(posts).toHaveLength(0);
   });
 
-  it('生成建议: POST /generate 并刷新出新草稿', async () => {
+  it('C-8: ?intel_ref= 上下文带入 → 下拉预选并可生成', async () => {
+    window.history.replaceState({}, '', '/action?intel_ref=INTEL1');
+    try {
+      mockStore([]);
+      render(<AdviceQueuePanel />);
+      await waitFor(() => expect(screen.getByText(/暂无建议/)).toBeInTheDocument());
+      await waitFor(() =>
+        expect((screen.getByTestId('advice-intel-select') as HTMLSelectElement).value).toBe('INTEL1'));
+      fireEvent.click(screen.getByTestId('advice-generate-btn'));
+      await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+      const post = mockFetch.mock.calls.find(([url, init]) => url === '/api/v1/advice/generate' && init?.method === 'POST');
+      expect(JSON.parse(String(post?.[1]?.body ?? '{}')).intel_ref).toBe('INTEL1');
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
+  it('生成建议: 选择已确认情报后 POST /generate 并刷新出新草稿', async () => {
     mockStore([]);
     render(<AdviceQueuePanel />);
     await waitFor(() => expect(screen.getByText(/暂无建议/)).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('情报 ID'), { target: { value: 'INTEL1' } });
+    fireEvent.change(screen.getByLabelText('已确认情报'), { target: { value: 'INTEL1' } });
     fireEvent.click(screen.getByTestId('advice-generate-btn'));
     await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
     expect(screen.getByText(/已生成 1 条建议草稿/)).toBeInTheDocument();

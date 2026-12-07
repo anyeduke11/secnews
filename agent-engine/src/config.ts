@@ -19,6 +19,8 @@ export interface EngineConfig {
   toolRegistryPath: string;
   /** builtin_fetch 取数的后端基址 (必须是回环地址, 由 builtins.INTERNAL_HOSTS 二次把关) */
   backendBaseUrl: string;
+  /** B-4: 后端 API token (supervisor 注入已解析值; 空 = 后端鉴权关闭态, fetch 不带凭据) */
+  backendToken: string;
   /** 取数审计 JSONL (与出站网关同一通道) */
   auditLogPath: string;
   /** B1~B4 工具边界策略文件 (后端 agentdir.write_tool_policy 物化) */
@@ -116,6 +118,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
     tools,
     toolRegistryPath: (env.AGENT_ENGINE_TOOL_REGISTRY ?? "").trim() || defaultToolRegistryPath(agentDir),
     backendBaseUrl: (env.AGENT_ENGINE_BACKEND_BASE_URL ?? "").trim() || DEFAULT_BACKEND_BASE_URL,
+    // B-4 (DEV-0518): 后端默认 token 启用后, builtin_fetch 须带 Bearer 才能取数;
+    // supervisor._env 注入的是后端 resolve_api_token() 已解析值, 引擎不自行生成。
+    backendToken: (env.HOTSPOT_API_TOKEN ?? "").trim(),
     auditLogPath: (env.AGENT_ENGINE_AUDIT_LOG ?? "").trim() || defaultAuditLog(),
     // B1~B4 策略文件 (缺失时 loadToolPolicy 回落 fail-closed, 见 toolguard.ts)
     toolPolicyPath: (env.AGENT_ENGINE_TOOL_POLICY ?? "").trim() || defaultToolPolicyPath(agentDir),

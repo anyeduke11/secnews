@@ -16,10 +16,12 @@ vi.mock('./realtime', () => ({
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
-  const promise = new Promise<T>((res) => {
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 afterEach(() => {
@@ -125,6 +127,70 @@ describe('useQuery', () => {
     round = 2;
     act(() => result.current.refetch());
     await waitFor(() => expect(result.current.data).toBe('v2'));
+  });
+
+  // ---- D-2 (DEV-0515) 竞态守卫 ----
+
+  it('乱序竞态: 换代后旧请求晚返回被丢弃, 不覆盖新数据', async () => {
+    const d1 = deferred<string>();
+    const d2 = deferred<string>();
+    const signals: AbortSignal[] = [];
+    const fetcher = vi.fn(({ signal }: { signal: AbortSignal }) => {
+      signals.push(signal);
+      return signals.length === 1 ? d1.promise : d2.promise;
+    });
+    const { result } = renderHook(() => useQuery<string>('feed:test:race-stale', fetcher));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    act(() => result.current.refetch()); // 数据过期: 中断在途旧请求重拉
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(signals[0].aborted).toBe(true); // AbortController 已透传给 fetcher
+
+    await act(async () => { d2.resolve('new'); });
+    await waitFor(() => expect(result.current.data).toBe('new'));
+
+    await act(async () => { d1.resolve('stale'); }); // 旧请求乱序晚到
+    expect(result.current.data).toBe('new'); // 过期结果丢弃, 旧不覆新
+  });
+
+  it('乱序竞态: 旧请求晚到失败不会把新数据打成 error', async () => {
+    const d1 = deferred<string>();
+    let calls = 0;
+    const fetcher = vi.fn(() => {
+      calls += 1;
+      return calls === 1 ? d1.promise : Promise.resolve('new');
+    });
+    const { result } = renderHook(() => useQuery<string>('feed:test:race-err', fetcher));
+    act(() => result.current.refetch());
+    await waitFor(() => expect(result.current.data).toBe('new'));
+
+    await act(async () => { d1.reject(new Error('boom')); }); // 过期轮次的失败
+    expect(result.current.state).toBe('ready');
+    expect(result.current.error).toBeNull();
+  });
+
+  it('AbortError 静默: 中断拒绝不转 error、不清空已有状态', async () => {
+    const abortErr = new Error('aborted');
+    abortErr.name = 'AbortError';
+    const { result } = renderHook(() =>
+      useQuery<string>('feed:test:abort-silent', async () => { throw abortErr; }),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(result.current.state).not.toBe('error');
+    expect(result.current.error).toBeNull();
+  });
+
+  it('invalidate 无订阅者的条目直接淘汰, 重新挂载会重拉', async () => {
+    const fetcher = vi.fn(async () => 'v1');
+    const first = renderHook(() => useQuery('feed:test:evict', fetcher));
+    await waitFor(() => expect(first.result.current.state).toBe('ready'));
+    first.unmount();
+
+    act(() => invalidate('feed:test:evict')); // 无订阅者 → 淘汰
+    const second = renderHook(() => useQuery('feed:test:evict', fetcher));
+    expect(second.result.current.state).toBe('loading'); // 缓存已失效, 重新拉取
+    await waitFor(() => expect(second.result.current.data).toBe('v1'));
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it('bindInvalidateOn 复用 realtime 注册器并转发前缀失效', async () => {

@@ -11,12 +11,15 @@
 
 ### Fixed
 - **SSRF 旁路（离线化暴露的真缺陷）**：`backend/utils/url_safety.py::_parse_url` 对未加方括号的 IPv6 字面地址
-  （如 `http://fc00::1/`）会被 `urlparse` 切成 `host="fc00"` 从而绕过私有 IP 判定，此前仅靠 DNS 解析失败兜底；
-  现按 RFC 3986 在解析层直接拒收。
+  （如 `http://fc00::1/`）会被 `urlparse` 切成 `host="fc00"` 从而绕过私有 IP 判定，此前仅靠 DNS 解析失败兜底
+  （F5 复核实测：模拟泛解析 DNS 时 `http://fd00::1/` 直接放行）；现按 RFC 3986 在解析层直接拒收。
+- **字面 IP 判定被自身异常吞掉**：`validate_url` 第 2 步把判定与 `ipaddress.ip_address` 解析写在同一个 `try`，
+  而 `UrlSafetyError` 是 `ValueError` 子类 → 自身 raise 被 `except ValueError: pass` 吞掉，每个字面私网 IP 都退回 DNS 兜底；
+  已拆分解析与判定，并加回归用例（monkeypatch `getaddrinfo` 抛错仍以「是 private 地址」拒绝）。
 
 ### Changed
 - **根目录真实污染摘索引**：`skill_eval/`（技能域退役后遗留 5 fixture，零引用）、`secnews-dashboard/`（设计导出 4 文件，零引用）
-  摘除 git 索引并写入 `.gitignore`，本地文件保留；已 gitignore 的 30 个隐藏工具目录不做搬动。
+  摘除 git 索引并写入 `.gitignore`，本地文件保留；根目录 40 个一级 dot 条目中 33 个本就被 `.*/` 忽略（受跟踪仅 7 个），故不做搬动。
 
 ## [Unreleased] — v0.9.0 收口批：权威 PRD 数字纠偏 + 守卫逃逸修复（2026-12-07，DEV-0526，未发版）
 

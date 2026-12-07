@@ -181,17 +181,21 @@ def validate_url(
         )
 
     # 2) 字面 IP 检查
+    # 注意: UrlSafetyError 是 ValueError 子类 — 判定与「是否字面 IP」的解析必须
+    # 分开, 否则自身的 raise 会被 except ValueError 吞掉, 退化成依赖 DNS 兜底
+    # (P0-1 离线化暴露: 无网时变成 AssertionError, 有网时判据不再是字面值)。
     try:
-        ip = ipaddress.ip_address(host)
-        reason = _ip_is_blocked(ip)
+        literal_ip = ipaddress.ip_address(host)
+    except ValueError:
+        literal_ip = None  # 不是字面 IP, 走 DNS 解析路径
+    if literal_ip is not None:
+        reason = _ip_is_blocked(literal_ip)
         if reason is not None and not allow_private:
             raise UrlSafetyError(
                 f"SSRF blocked: host {host!r} 是 {reason} 地址"
             )
         # 字面 IP 通过, 不做 DNS 解析
         return url
-    except ValueError:
-        pass  # 不是字面 IP, 走 DNS 解析路径
 
     # 3) 域名 → DNS 解析 → IP 检查
     if not allow_private:

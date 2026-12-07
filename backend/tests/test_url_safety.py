@@ -139,6 +139,22 @@ class TestLiteralIPv4:
         """公网字面 IP 应放行 (虽然 collector 走域名)。"""
         assert validate_url(f"http://{ip}/") == f"http://{ip}/"
 
+    def test_literal_private_ip_rejected_without_dns(self, monkeypatch):
+        """字面私网 IP 必须在第 2 步判定, 不得退化到 DNS 兜底。
+
+        回归: ``UrlSafetyError`` 是 ``ValueError`` 子类, 若判定与 ``ip_address``
+        解析写在同一个 try 里, 自身 raise 会被 ``except ValueError`` 吞掉 —
+        表现为「每次字面 IP 校验都多打一次 DNS」, 离线时则变成隔离守卫报错。
+        """
+        import socket
+
+        def _no_dns(*args, **kwargs):
+            raise AssertionError("字面 IP 不应触发 DNS 解析")
+
+        monkeypatch.setattr(socket, "getaddrinfo", _no_dns)
+        with pytest.raises(UrlSafetyError, match="是 private 地址"):
+            validate_url("http://192.168.1.1/")
+
 
 # ---------------------------------------------------------------------------
 # validate_url — 字面 IPv6 拒收

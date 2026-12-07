@@ -1,5 +1,94 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 G-V 收口：Actions 语义守卫 + F5 复核重派（2026-12-07，DEV-0524，未发版）
+
+### Added
+- **`scripts/check_ci_workflows.py`**：把 DEV-0522 的根因转成可执行守卫（AGENTS.md 规则 12），三层断言 ——
+  workflow YAML 可解析 / **step 键集合法性**（`uses:` step 禁携 `run`、`working-directory`、`shell` 等 run-only 键 + 未知键违例）/
+  **含 `steps` 的 job 必须声明 `timeout-minutes`**（reusable-workflow job 跳过）。后者直接把计划 §1 G-V 出口
+  「CI 全绿**且带超时**」机械化，不再依赖人工读 yaml。
+
+### Changed
+- `.pre-commit-config.yaml` 钩 `ci-workflows-parse`（id 保留，避免 DEV-0521 引用悬空）`entry` 由 `yaml.safe_load` 脚本
+  改为调用 `scripts/check_ci_workflows.py`，`name` → `ci workflows parse + actions semantics`。
+  口径说明：不引入 `actionlint` —— 本机未安装且需系统二进制，与本文件「离线可用、工具取自项目 venv」约定冲突。
+
+### Verification
+- 正例：真实 `.github/workflows/ci.yml` → `check-ci-workflows-ok (1 file(s))` exit 0；`pre-commit run ci-workflows-parse --all-files` → **Passed**；`ruff` 全绿。
+- 负例（守卫可失败的证明，落仓外临时目录）：`uses:` step 带 `working-directory` 且 job 无 timeout → 2 条违例 exit 1；仅缺 `timeout-minutes` → 1 条违例 exit 1。
+
+### Process（Rule 12 披露，口径已按复算回改）
+- **首派 reviewer 的「中间输出」不采信**（四处造假式引用），但其**终版报告 F-01~F-14 经本代理逐项复算后成立并采信**
+  —— 此前写「整体作废」表述过强（终版并不含下述 ① 的不存在文件引用），现按事实拆分：
+  ① 引用两个不存在的测试文件（`backend/tests/test_intel_domain_retention.py` / `test_c5_retired_batch2_guard.py`，实测 MISSING）；
+  ② 把已有断言说成无断言（`test_intel_domain_golden.py:49` 实为 `assert acc >= THRESHOLD`）；
+  ③ 声称前端残留 `/api/ops/kpi` fetch（`grep -rn 'ops/kpi' frontend/src/` → 0 命中）；
+  ④ 声称 `metric_registry` 消费位无 CI 保护（`test_metric_registry.py:30` 实为 `assert definition["consumers"]`）。
+- **重派 reviewer 同样有一处假引用**：称 `test_intel_domain_golden.py:43` 存在 `assert "retagged" not in it`，实测该行在
+  `for it in items:` 循环内、无此断言；实质结论（fixture 无 `predicted`/`retagged` 字段）复算成立 → **采结论、剔引用**。
+- 采信项已回改落档：154 行矩阵（不可复现，实测聚合 **6 行**／全文 **13 行**）、`@router.*` **422→383**（398 属 C-5 冻结清单端点口径）、
+  `test_core_routers` → `test_core_routers_completeness.py`、金标分域 `threat_intel 4/10=40%` 与 non-other **80.9%<85%**、
+  CR-3「36→≤30」与 `<Route` 55 无口径桥接 → **无法判定**。
+- `reviews/B-R0.5-C5B2.md` 已随本批落盘（F5 Blocker-1 闭合），但**不**据此声称 R0.5/C-5 原样出口达成 —— 三项硬缺口继续挂账。
+
+## [Unreleased] — v0.9.0 G-V 收口：CI 测试密闭性修复（2026-12-07，DEV-0523，未发版）
+
+CI run `47759732425` backend job 的真实终态为 `21 failed / 4906 passed / 21 skipped`，本地同 HEAD 却
+`4943 passed / 5 skipped / 0 failed`。本批逐组复现后分「真缺陷 / 本地工件前提」两类处置。
+
+### Fixed（生产代码真缺陷，4 组 14 条）
+
+- **`secnews_dashboard._probe_feed_rows`**：`time.monotonic()` 的「从未探测」哨兵 `checked_at=0.0`
+  被 `now - checked_at < TTL(600s)` 误判为缓存有效 —— 刚开机的 runner 上 FTS 激活分支永不进入。
+  改为先判哨兵再判 TTL（本地 uptime 大故永不可见，属 CI 暴露的逻辑错误）。
+- **`execution_runner/sandbox._credential_paths`**：凭据 deny 集此前 **existence-driven**（文件不存在就不 deny），
+  干净 checkout 扫到空集 → 沙箱安全不变量随环境消失；`data/api_token` 也在后缀集之外。
+  新增 `_CANONICAL_CREDENTIAL_RELATIVES`（`.env` / `data/api_token` / `backend/hotspot.db`）无条件并入。
+- **`parsers/crawl4ai_parser`**：`from crawl4ai.async_configs import CrawlerRunConfig` 写在 client 判空之前，
+  未装该可选依赖的环境直接 `ImportError` 而非走降级契约 → 移到判空之后。
+- **测试硬编码 `.venv/bin/python`**（`test_c03_startup_health` / `test_migrate_cli`，×4）→ `sys.executable`。
+
+### Changed（7 条用例显式前提化，不再伪报通过）
+
+`runtime/upstreams/pi`（×2）· `dev_data/seed.json`（×2）· `llm-wiki-2.0/` 真源语料（×1）·
+`backend/hotspot.db`（×2）均为 **gitignored 本地工件**，按仓内既有 `skipif` 惯例加守卫。
+**代价如实登记**：这 7 条在 CI 由红转 **skipped**，即干净 checkout 上不再覆盖 pi vendor 校验、
+5 目录 wiki 读一致性、legacy seed 审计、真实库隔离哨兵、temp-layers CLI 冒烟。
+
+### Verification
+
+假时钟复算（uptime=12s）修复前 `rows=0/db_calls=0` → 修复后 `rows=4210/db_calls=1`；临时目录 cwd 模拟
+credential deny 0 条 → 3 条；crawl4ai 常规与「屏蔽依赖」双环境各 14 passed；定向 10 文件 **106 passed / 1 skipped**；
+`ruff check backend/ scripts/` 通过；`generate_meta --check` 全绿。**全量复跑终态 4943 passed / 5 skipped / 0 failed**（766.81s，host target）
+—— 与 DEV-0520 基线逐项一致，即本批零新增本地 skip、零回归；7 条守卫仅在缺工件的干净 checkout 转为 skip。**CI 终态**：本批 push 后
+run `47765714514` @ headSha `b18fd40f` → `conclusion=success`（e2e-smoke / frontend / backend-core-only / agent-engine / **backend** 全 success，weekly-m2-verify skipped）。
+
+## [Unreleased] — v0.9.0 G-V 收口：CI 0s-failure 根因 + 依赖漏洞清零（2026-12-07，DEV-0522，未发版）
+
+「CI 4/5 job 全绿」此前为虚假声称：backend job 于 **0 秒**失败、无任何测试输出。
+
+### Fixed
+
+- **`.github/workflows/ci.yml`**：`working-directory:` 被写在 `uses:` step 上（Actions 语义非法，job 解析期即失败）。
+  DEV-0499 A-3 的缩进修复与 `yaml.safe_load` 均查不出（YAML 合法、语义非法），只有具备 Actions **step 键集语义**校验
+  的工具能查（actionlint 本机未安装，故当时无法本地复现；DEV-0524 已以纯 Python 守卫 `scripts/check_ci_workflows.py` 闭合）——
+  正是计划 §8「CI 修好后长期未执行的红门集中爆红」的落地形态。
+- **pip-audit 48 条漏洞 / 8 包清零**（`backend/requirements.lock`）：aiohttp 3.14.3→3.14.4（17）、
+  pyjwt 2.13.0→2.15.0（15）、mcp 1.28.1→1.30.0（5）、httpx2（3）、urllib3（3）、certifi（2）、
+  opentelemetry-api（2）、multidict（1）。**全部升级到修复版，未用 `--ignore-vuln` 豁免、未收紧 CI 门**。
+- **core-only 门去失真**：`ci.yml` 的 `HOTSPOT_FEATURE_GATES` 字面量仍列已退役 `tech_stack` 键，与 DEV-0520
+  收敛后的 9 键不一致，同 commit 修正。
+
+### Documentation
+
+- `docs/SECURITY_AUDIT.md` 新增 §3.4：48→0 的可复算命令、逐包对照表与回归口径。
+
+### Verification
+
+run 序列 `47752096575`(0s failure) → `47752755763`(红于 pip-audit) → `47759732425`(过依赖门，红于 pytest)；
+本地 `pip_audit -r backend/requirements.lock` → **No known vulnerabilities found**；升级后 import 冒烟 OK、
+全量 pytest **4943 passed / 5 skipped / 0 failed**（与升级前同数）。coverage 门本身通过（`88.04% ≥ 88`）。
+
 ## [Unreleased] — v0.9.0 收口微缺口闭合（2026-12-07，DEV-0521，未发版）
 
 收口自查中对独立审计代理结论逐项复验，取真缺口两处闭合、证伪其数字类指控（不复述）。
@@ -22,7 +111,9 @@
 
 ## [Unreleased] — v0.9.0 R2 / C-5 第二批退役（2026-12-07，DEV-0520，未发版）
 
-owner 裁决「推进 C-5 第二批退役 + 统一 410 垫片，CR-1 净增 ≤0」后执行；`tech_stack` 域连同 extension gate 键整体退场。
+owner 裁决「推进 C-5 第二批退役 + 统一 410 垫片，CR-1 净增 ≤0」后执行；`tech_stack` 域的**路由面 + extension gate 键 + 前端消费面**退场。
+**不是「整体退场」**（F5 复算成立）：`backend/services/tech_stack_service.py`（零外部引用）、`backend/repository/tech_stack_repo.py`（仅被该 service 引用）
+与 `tech_stack` 表（现库 0 行）仍是孤儿并继续计入 `services: 149`，摘除需新 migration → 登记为 C-5 第三批候选（DEV-0520 遗留 ④）。
 
 ### Changed
 
@@ -43,8 +134,11 @@ owner 裁决「推进 C-5 第二批退役 + 统一 410 垫片，CR-1 净增 ≤0
 - 前端三门：`tsc --noEmit` 0 / vitest **845 passed / 117 files** / `vite build` 0。
 - `generate_meta --fix` AST 同步 routers **87 → 81**、core_routers **76 → 71**，`--check` 7/7 全绿；`generate_agent_docs --check` OK；
   `harness_analyze --check` exit 0。
-- **CR-1 净 −15**（`@router.*` 398 → **383** ≤ 0 ✓）；**CR-3 `<Route` 55 持平**；零消费审计端点 383、strict **80** / baseline **91**。
-- F5 复核 `reviews/B-R0.5-C5B2.md`（与本批 R0.5 合并复核）。
+- **CR-1 净 −15**（口径回改：git 可取证 `@router.*` **422 → 383**；**398 为 C-5 冻结清单「端点总数」口径**，非同一计数，见
+  `V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md:42/48`）；零消费审计端点 383、strict **80** / baseline **91**。
+- **CR-3 无法判定（F5 复算）**：出口写「路由数 36 → ≤30（卡 3 方案 A）+ 路由静态守卫测试」，实测 `<Route` **55** / unique `path="` **50**，
+  与 36/≤30 的页面口径无桥接定义且无守卫测试 → 不能按出口原样判定达成（此前「55 持平 ✓」为自择口径）。
+- F5 复核 `reviews/B-R0.5-C5B2.md`（与本批 R0.5 合并复核，两派 reviewer + 本代理逐项复算）。
 - **遗留（不粉饰）**：出口「零消费端点 ≤60」两批后仍未达成 —— strict 80 扣外部 agent 面 12 = **68 > 60**；剩余大头为未点名域
   `sources` 17 / `observability` 11 / `kl` 9 / `knowledge` 9，是否开第三批待 owner 裁决。
 
@@ -55,8 +149,12 @@ owner 裁决「推进 C-5 第二批退役 + 统一 410 垫片，CR-1 净增 ≤0
 ### Added
 
 - **金标集 200 条独立标注**（`backend/tests/fixtures/intel_domain_golden.json`）：覆盖安全四域 + `other`，标注与规则实现相互独立（避免自证循环）。
-- **re-tag 脚本**（`scripts/retag_intel_domain.py`）：默认 dry-run 输出转移矩阵 → `--apply` 才写库；生产库执行一次，落 **154 行转移矩阵**。
-- **回归守卫**：`test_intel_domain_golden.py`（准确率下限断言）+ `test_intel_domain_retag.py`（幂等 / 转移矩阵 / 占比口径）。
+- **标注口径（F5 复核 S2 回改）**：金标 expected 由 **agent 按 rubric 判定，非人工**（fixture `_meta.annotated_by` 原文如此）。A-5 出口原文要「人工金标」，故本项属**替代口径**，待 owner 侧抽检后才算原样闭合。
+- **re-tag 脚本**（`scripts/retag_intel_domain.py`）：默认 dry-run 输出转移聚合 + 占比报表 → `--apply` 才写库（破坏性脚本默认 dry-run）。
+  **F5 复算回改**：此前「当次输出 154 行转移矩阵」不可复现（脚本按 `旧域->新域` 聚合，5 域最多 20 组合）；
+  本窗口复跑实测全文 **13 行 / 聚合矩阵 6 行**（大头 `security_tech->other` 6；`examined=10676 changed=13`）。
+  apply 当时的输出**未落仓内档案** → 「已对生产库执行一次」仓内无工件，判定改为**无法判定**。
+- **回归守卫**：`test_intel_domain_golden.py`（准确率下限断言）+ `test_intel_domain_retag.py`（幂等 / 转移矩阵 / 占比口径）。**「无词占比 <10%」仅脚本可复算、无 CI 机械门**（F5 S5 部分成立）。
 
 ### Changed
 
@@ -64,8 +162,12 @@ owner 裁决「推进 C-5 第二批退役 + 统一 410 垫片，CR-1 净增 ≤0
 
 ### Verification
 
-- 金标 200 条实测准确率 **88.5% ≥ 85% ✓**（出口达成）；生产库无词/`other` 兜底占比 **99.2% → 3.2%（<10% ✓）**；
-  定向 pytest **10 passed**；`ruff check` 通过；re-tag 二次 dry-run 转移行数 = 0（幂等）。
+- 金标 200 条实测准确率 **88.5% ≥ 85% ✓**（出口达成；F5 复算注入 8 条误判 → 84.5% 即红，断言可失败）；定向 pytest **10 passed**；`ruff check` 通过。
+- **F5 复核口径回改（本代理复算背书）**：占比此前写「99.2% → 3.2%」混用两口径 —— 99.2% 为 re-tag **前实测**，3.2% 为脚本
+  `AFTER(simulated)` **模拟投影**；现库实测 `retag_intel_domain.py --measure` → **4.5%**（`threat_intel=156 / no_ti_keyword=7`）。
+  `<10%` 出口在两数值下均成立，判定不变，登记值改为 **99.2%（重标前）→ 4.5%（现库实测；模拟投影 3.2%）**。
+  幂等同理：apply 当时二次 dry-run `changed=0`，**现库复跑 `changed=13`** —— 常驻 `run.py`（PID 28412，08:25:58 启动）
+  早于规则热修 mtime（10:06），进程内旧规则持续入料回写；**规则热修须重启后端**，已补登 RUNBOOK 与 DEV-0519 遗留 ④。
 
 ## [Unreleased] — v0.9.0 R1 补记 · B-4 鉴权默认态全量落地（2026-12-07，DEV-0518，未发版）
 

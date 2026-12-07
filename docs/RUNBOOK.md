@@ -317,6 +317,34 @@ ORDER BY RANDOM() LIMIT 10;"
   的条目仍会被自动确认（快照 2026-12-01 实测该类 0 行；若抽取侧出现 1.0 满分需改用
   `> 1.0` 之外的手段，如关 job）。
 
+## intel_domain 分类规则热修与存量重标（v0.9.0 R0.5，DEV-0519）
+
+`backend/services/intel_domain_service.py` 的词表/匹配规则改动**不会在常驻进程内生效**：
+`run.py` 启动时已加载模块，此后新入料仍按旧规则打标，会把重标结果增量回写。
+（实测根因：PID 28412 启动 08:25:58 早于热修 mtime 10:06 → 现库复跑 `changed=13`。）
+
+正确顺序 —— **改规则 → 重启后端 → re-tag 收敛 → 复算**：
+
+```bash
+# 1. 重启后端（否则第 2 步的结论会被旧规则回写）
+#    见 §启动与停止；dev 并行模式加 HOTSPOT_DISABLE_SCHEDULER=1
+
+# 2. dry-run 看转移（默认不写库，scripts/AGENTS.md 硬规则 3）
+.venv/bin/python3 scripts/retag_intel_domain.py
+
+# 3. 确认无误后落库
+.venv/bin/python3 scripts/retag_intel_domain.py --apply
+
+# 4. 复算现库「threat_intel 无关键词」占比（P0-3 出口 <10%）
+.venv/bin/python3 scripts/retag_intel_domain.py --measure
+# 现库实测（2026-12-07）: CURRENT: threat_intel=156 no_ti_keyword=7 ratio=4.5%
+# 注：dry-run 的 AFTER(simulated) 行是**模拟投影**（同批 3.2%），不等于现库实测值。
+```
+
+回归基准：`backend/tests/test_intel_domain_golden.py`（金标 200 条，`assert acc >= 0.85`；
+整体 88.5%，但分域 `threat_intel` 仅 4/10=40%、非 `other` 合并 55/68=80.9%，headline 由 `other` 主导）。
+若扩域或改词表，须同批扩充金标集并重测下限。
+
 ## Agent 引擎（Pi，v0.8.10）运维
 
 引擎默认**关闭**（gate `agent_engine`，裁决 D5=a），且工具**fail-closed**——

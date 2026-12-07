@@ -48,6 +48,39 @@ pip-audit 实测 **148 包 / 0 漏洞**; npm audit **0 漏洞**。处置清单:
 
 ---
 
+## 3.4 依赖漏洞清零 (2026-12-07, v0.9.0 收口批 DEV-0522)
+
+**触发**: CI run `47752755763`（本仓**第一个真实执行**的 run — 见 DEV-0522 的 0s-failure 根因）
+backend job 在 `Dependency audit (pip-audit)` 步失败: **48 条已知漏洞 / 8 包**。这正是 §8 风险表
+「CI 修好后长期未执行的红门集中爆红」预测的情形落地。
+
+**复算口径**（本地权威，可复现）:
+
+```bash
+git show HEAD~1:backend/requirements.lock > /tmp/old_lock.txt
+.venv/bin/python3 -m pip_audit -r /tmp/old_lock.txt --skip-editable   # → 48 known vulnerabilities (8 packages)
+.venv/bin/python3 -m pip_audit -r backend/requirements.lock --skip-editable  # → No known vulnerabilities found
+```
+
+| 包 (修复前 → 修复后) | 漏洞数 | 处置 |
+|---|---|---|
+| aiohttp 3.14.3 → **3.14.4** | 17 | lock 同步升级（`yarl` 1.24.5 → 1.25.1 随其约束抬升） |
+| pyjwt 2.13.0 → **2.15.0** | 15 | lock 同步升级（`PYSEC-2026-4146` 无 fix 版本条目，但 2.15.0 复扫不再命中，说明受影响区间不含 2.15.0） |
+| mcp 1.28.1 → **1.30.0** | 5 | lock 同步升级（`requirements.txt` 约束 `mcp>=1.12,<2` 允许；`fastapi-mcp==0.4.0` 兼容） |
+| httpx2 2.10.0 → **2.12.0** | 3 | lock 同步升级（`httpcore2` 2.10.0 → 2.12.0 随约束抬升） |
+| urllib3 2.7.0 → **2.8.0** | 3 | lock 同步升级 |
+| certifi 2026.7.22 → **2026.10.18** | 2 | lock 同步升级（venv 原 2026.6.17 亦已对齐，消除 §3.1 教训的 lock/venv 漂移） |
+| opentelemetry-api 1.44.0 → **1.45.2** | 2 | lock 同步升级 |
+| multidict 6.7.1 → **6.9.1** | 1 | lock 同步升级 |
+
+**口径**: 全部走「升级到修复版」，**未使用 `--ignore-vuln` 豁免**，未收紧 CI 门（Fidelity）。
+
+**回归**: `.venv/bin/pip install -r backend/requirements.lock` 后
+`from backend.main import app` 冒烟 OK；全量 pytest **4943 passed / 5 skipped / 0 failed**
+（与升级前基线同数，`mcp` 1.28→1.30 与 `pyjwt` 2.13→2.15 无 API 断裂）。
+
+---
+
 ## 1. 工具链现状
 
 | 工具 | 类型 | 入口 | 现状 |

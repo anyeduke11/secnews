@@ -1,9 +1,37 @@
 
 
 > **本文件只保留最近 25 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0502_DEV-0502.md`](docs/devlog/archive-DEV-0502_DEV-0502.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0503_DEV-0503.md`](docs/devlog/archive-DEV-0503_DEV-0503.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0528] 2026-12-07 · v0.9.0 治理批 P0-3 · 巨型文件拆分（prompts / maintenance_service）+ 行数守卫
+
+- **类型**: 重构（纯物理搬迁，零行为变更）；新增守卫。零端点/路由变更（CR-1 净增 0），services 计数保持 149。
+- **背景**: 外部分析指出巨型文件可维护性下降。本批先把「口头约定」变成可失败守卫，再拆两个可机械搬迁的文件。
+- **内容**:
+  1. **行数守卫**（`backend/tests/test_large_file_guard.py` 新建）: 阈值 800 行；三条断言 = 超阈值必须登记 / 登记项只减不增 / 失效登记必须删除。
+     负例实证：注入 801 行探针文件 → 变红（`{'backend/_large_probe.py': 801}`），删除后复绿。
+  2. **守卫首次扫描即发现 5 个此前无人登记的存量巨型文件**：`scheduler/jobs/maintenance.py` **1599** / `repository/hotspot_repo.py` **1578** /
+     `collectors/fetchers.py` **1043** / `repository/db.py` **837** / `repository/knowledge_repo.py` **817**。本批只登记锁「不增长」，不拆（改面过大会失控）。
+  3. **`services/ai_hub/prompts.py` 1019 行 → 包 `prompts/`**（8 文件，最大 251 行）：`_scoring` / `deep_read` / `cve_brief` / `inspection` /
+     `knowledge_publish` / `daily_intel` / `advisors` + `__init__.py` 显式 re-export **47** 个名（含私有名）。原 `prompts.py` 已删。
+  4. **`services/maintenance_service.py` 877 行 → 薄门面 55 行 + 包 `maintenance/`**（5 文件，最大 295 行）：`db_health` / `retention` / `telemetry` / `dedup`；
+     门面显式 re-export **27** 个名。**保留门面的原因**：`generate_meta.py:176` 的 `count_services()` 按 `services/*.py` 顶层文件计数（149），
+     若把文件直接变成同名包会掉到 148 并使 CI 数字门变红。
+     连带改动：`test_repo_write_guard.py` 的 `_EXEMPT_TABLES`（`export_cache` / `quality_check_logs_archive` → `services/maintenance/retention.py`）
+     与 `_DYNAMIC_SQL_FILES`（原单条拆为 `retention.py` / `dedup.py` / `db_health.py` 三条）；
+     `TELEMETRY_RETENTION_PATH` 的相对深度 `parents[2] → parents[3]`（文件下移一层，须仍指向仓库根）。
+  5. **`services/ai_hub/gateway.py` 明确不拆（登记基线锁不增长）**：1375 行中 **1187 行是单个类 `LLMService`**，内含红线方法
+     `_try_order` / `resolve_provider_for_task` 与 9 个 provider 适配方法；拆它等于重排类组合（mixin/委托），属架构变更而非机械搬迁，
+     须按 AGENTS.md「ai_hub 红线」由 owner 单独裁决。尾部 6 个 `_parse_score` 类方法是 v0.7 已外移至 prompts 的**向后兼容委托**，非重复代码。
+- **验证**:
+  - 全量 pytest **4953 passed / 5 skipped / 0 failed**（730.83s）；较上批 4950 净增 **3**（行数守卫 3 条），零回归。
+  - `generate_meta.py --check`：services 仍为 **149**（门面保住计数）、routers 81 / core_routers 71 / migrations 150 / mcp_tools 21 全 OK。
+  - `ruff check backend/`：All checks passed。
+  - **独立复算（不采纳子代理自评）**: 以 `git show HEAD:backend/services/ai_hub/prompts.py` 与拆分后 8 个文件的
+    AST 字符串常量做多重集比对 —— 差异仅「1 条旧模块 docstring → 8 条新模块 docstring」，**全部提示词文本逐字节相同**。
+- **口径声明**: 两个拆分由子代理并行执行，但实现侧结论一律经主代理独立复算后才采信（Rule 2「实现与验证分离」）；
+  测试全量与常量比对均由主代理亲跑。
 ## [DEV-0527] 2026-12-07 · v0.9.0 治理批 P0-1/P0-2 · 测试离线化（DNS fail-closed 守卫）+ 根目录卫生守卫
 
 - **类型**: 测试质量 / 仓库卫生；零产品功能变更、零端点/路由变更（CR-1 净增 0）。
@@ -432,18 +460,3 @@
 - **验证**: 后端 `pytest test_engine_sandbox + test_agent_engine + test_agent_engine_b1` **108 passed**；其中**真机 drill**：允许目录写成功、仓库根越界写被内核拒（`test_engine_sandbox.py::TestRealDrill`）；**引擎实起 drill**：sandbox-exec 包装下 `node dist/main.js` 启动、`/health` 200（`{"status":"ok","sdkVersion":"1.7.0"}`）、`tools read,write,edit,find,grep,ls,bash,builtin_fetch`、`tool-guard policy=loaded`；ruff 触碰文件全过；`generate_meta --check` OK（services 149 不变）。
 - **风险/挂账**: ① Seatbelt 仅 macOS；Linux 生产需容器隔离（沿用 sandbox.py 既有声明，`sandbox=unavailable` 如实回报）；② 读面仍为 blanket（node 依赖复杂），工具级读路径由 B1 toolguard 约束 — 已在 PI_SCOPE §2.1 显式记录；③ R2 其余项（C-4/C-5/C-6/C-8、KPI 面板）未完成；④ 本批未提交。
 - **关联文件**: `backend/agent_engine/sandbox.py`(新) · `backend/agent_engine/supervisor.py` · `backend/services/execution_runner/sandbox.py` · `backend/tests/test_engine_sandbox.py`(新) · `backend/tests/test_agent_engine.py` · `docs/v0.9.0/V0.9.0_PI_SCOPE.md` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `DEV_LOG.md`(本条)
-## [DEV-0503] v0.9.0 R2 · C-3 知识全文率三级标识（full/summary/stub + 首页占比 + 深读门控）
-
-- **时间**: 2026-12-06
-- **类型**: 修复批（后端服务 + API 字段 + 前端标识/门控；无 migration）
-- **触发**: 计划 §3 R2 C-3（审计 PRD-3 K-1 / C-3，P1-1「仅元数据不进深读/沉淀」）。
-- **内容**:
-  - **口径服务**：新增 `backend/services/content_tier_service.py` — 真源 = `llm-wiki-2.0/items/*.md` 文件字节（含 frontmatter，与审计 §PRD-3 的 574B/89.1%<1KB 同口径）；`full ≥1024B / summary 200–1023B / stub <200B（仅元数据）`；`classify_size` / `item_tier(s)` / `tier_counts`（单次 rglob，独立复算命令写进 docstring）。
-  - **hub-stats**：新增第 8 源 `content_tiers` = `{full, summary, stub, total, full_ratio}`（逐源容错，失败置 None）。
-  - **items API**：`GET /api/knowledge/items` 每行附 `content_tier`（单页 ≤200 次 stat）；`GET /api/knowledge/items/{id}` 同样附 `content_tier`（供深读页门控）。
-  - **深读门控（后端）**：`deep_read_service._fetch_source` wiki 分支 — 空正文仍先报 empty body；`stub` 条目显式抛 `DeepReadError`「仅元数据条目 (<200B), 不进入深读」（`knowledge` 旧兼容分支不动，DEVIATION 登记）。
-  - **前端**：知识首页新增「全文率 + 全文/摘要/仅元数据」条（`data-testid=content-tier-bar`）；编目室新增「内容」列三级徽标，stub 行不给深读链接、显式标「仅元数据」；DeepReadMode 对 `content_tier=stub` 渲染阻断卡（不渲染正文栏，给出「去知识流水线」入口）。
-  - **说明**：验收原文「首页占比与 SQL 复算一致」——真源为 md 文件系统而非 DB 表，无 SQL 可复算；以独立 os.stat 复算等价（测试断言二者相等），**DEVIATION 登记**：口径复算命令 = `find llm-wiki-2.0/items -name '*.md' -exec stat -f%z {} +`（macOS）。
-- **验证**: 后端 `pytest test_content_tier + test_hub_stats + test_deep_read_service + test_knowledge_api` **39 passed**；ruff 触碰文件 All checks passed；`generate_meta --check` OK（services 148→**149** 已 --fix 同步 7/7 文档）；前端 `tsc` 0 / 全量 vitest **812 passed / 113 files**；新增守卫：后端 `test_content_tier.py`（阈值/独立复算一致/hub-stats 暴露/深读拒 stub）6 例、前端 KnowledgeHomePage 三级占比、KnowledgeLibraryPage stub 无深读入口、DeepReadMode stub 阻断 2 例。
-- **风险/挂账**: ① 「知识沉淀」侧仅保留既有类目闸（A-6），stub 不参与 compile 的过滤未做（编译队列口径变更影响面大，列后续批次）；② `entity_type=knowledge` 深读旧兼容分支未加 stub 闸（既有测试依赖，登记 DEVIATION）；③ R2 其余项（C-4~C-8、KPI 面板）未完成；④ 本批未提交。
-- **关联文件**: `backend/services/content_tier_service.py`(新) · `services/hub_stats_service.py` · `services/deep_read_service.py` · `api/knowledge_items.py` · `tests/test_content_tier.py`(新) · `tests/test_deep_read_service.py` · `backend/services/AGENTS.md`+`scripts/AGENTS.md`+`README.md`+`PROJECT.md`(数字 --fix) · `frontend/src/components/knowledge/home/KnowledgeHomePage{,.test}.tsx` · `components/knowledge/KnowledgeLibraryPage{,.test}.tsx` · `components/knowledge/DeepReadMode{,.test}.tsx` · `components/knowledge/deepReadModeModel.ts` · `api/knowledge.ts` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-06.md` · `DEV_LOG.md`(本条)

@@ -130,9 +130,10 @@ _EXEMPT_TABLES: dict[str, str] = {
     # legacy 迁移 (一次性迁移服务, 证据写入 v1_legacy_*)
     "v1_legacy_mapping": "services/legacy_migrate_v1.py",
     "v1_legacy_promote_log": "services/legacy_migrate_v1.py",
-    # maintenance_service 的两个静态写 (该文件的动态 DELETE 另见 _DYNAMIC_SQL_FILES)
-    "export_cache": "services/maintenance_service.py",
-    "quality_check_logs_archive": "services/maintenance_service.py",
+    # maintenance 子包的两个静态写 (retention.py; 同文件动态 DELETE 另见
+    # _DYNAMIC_SQL_FILES, maintenance_service.py 现为薄门面无 SQL)
+    "export_cache": "services/maintenance/retention.py",
+    "quality_check_logs_archive": "services/maintenance/retention.py",
     # ------------------------------------------------------------------
     # P1-2 扩面新增 (扫到全 backend 后新纳入的存量直写表, 逐条标注宿主)
     # ------------------------------------------------------------------
@@ -163,13 +164,22 @@ _EXEMPT_TABLES: dict[str, str] = {
 
 # 动态 SQL 文件级豁免 — 文件整体跳过表级扫描 (但 dynamic 命中仍须登记在此)。
 _DYNAMIC_SQL_FILES: dict[str, str] = {
-    # 表名来自局部变量的参数化 DELETE (f"DELETE FROM {var}"):
+    # maintenance 子包 (原 services/maintenance_service.py 拆分): 表名来自
+    # 局部变量的参数化 DELETE/INSERT (f"DELETE FROM {var}"), 无静态表名字面量,
+    # 无法逐表登记; 收敛到 repo 时一并删除本豁免。
     # {sh}=sync_history, {table}=collection_history/hotspot_history,
-    # {qcl}=quality_check_logs, {ki}=knowledge_items — 无静态表名字面量,
-    # 无法逐表登记; Batch 3+ 该文件收敛到 repo 时一并删除本豁免。
-    "services/maintenance_service.py": (
+    # {qcl}=quality_check_logs — retention.py
+    "services/maintenance/retention.py": (
         "表名参数化 DELETE (sync_history/collection_history/hotspot_history/"
-        "quality_check_logs/knowledge_items), 无静态表名字面量"
+        "quality_check_logs), 无静态表名字面量"
+    ),
+    # {ki}=knowledge_items — dedup.py
+    "services/maintenance/dedup.py": (
+        "表名参数化 DELETE (knowledge_items), 无静态表名字面量"
+    ),
+    # FTS5 原生命令 INSERT INTO {qschema}.{qtable} — db_health.py
+    "services/maintenance/db_health.py": (
+        "FTS5 integrity-check 命令 INSERT INTO {schema}.{table}, 无静态表名字面量"
     ),
     # P1-2 扩面新增: 同款参数化 TTL 清理 f"DELETE FROM {table} WHERE {col} < ?"
     # (表/列对来自本文件常量表: attention_events/audit_log/api_events/…,

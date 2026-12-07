@@ -9,15 +9,15 @@
 
 ### Changed（纯物理搬迁，零行为变更）
 - `services/ai_hub/prompts.py`（1019 行）→ 包 `services/ai_hub/prompts/`：`_scoring` / `deep_read` / `cve_brief` / `inspection` /
-  `knowledge_publish` / `daily_intel` / `advisors`（各 ≤251 行），`__init__.py` 显式 re-export 47 个名字（含私有名）。
+  `knowledge_publish` / `daily_intel` / `advisors`（各 ≤251 行），`__init__.py` 显式 re-export **39** 个符号（含私有名，`__all__` 31 项与原版相等）。
   独立验证：与 HEAD 版 AST 字符串常量多重集比对，除模块 docstring 外**提示词文本逐字节相同**。
 - `services/maintenance_service.py`（877 行）→ 薄门面 55 行 + 包 `services/maintenance/`：`db_health` / `retention` / `telemetry` / `dedup`
   （各 ≤295 行），门面 re-export 27 个名字。保留门面的原因：`generate_meta.py` 的 services 计数按 `services/*.py` 顶层文件（149）。
   连带同步 `test_repo_write_guard.py` 的静态写宿主路径与动态 SQL 文件豁免，以及 `TELEMETRY_RETENTION_PATH` 相对深度。
 
 ### Not changed
-- `services/ai_hub/gateway.py`（1375 行）**不拆**：1187 行为单个 `LLMService` 类，含 ai_hub 红线方法 `_try_order` / `resolve_provider_for_task`
-  与 9 个 provider 适配器；拆分属架构变更，需 owner 单独裁决。已登记基线锁「不增长」。
+- `services/ai_hub/gateway.py`（1375 行）**不拆**：**1184 行**为单个 `LLMService` 类（AST 跨度 188–1371），含 ai_hub 红线方法
+  `_try_order` / `resolve_provider_for_task` 与 9 个 provider 适配器；拆分属架构变更，需 owner 单独裁决。已登记基线锁「不增长」。
 
 ## [Unreleased] — v0.9.0 治理批 P0-1/P0-2：测试离线化 + 根目录卫生守卫（2026-12-07，DEV-0527，未发版）
 

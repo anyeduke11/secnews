@@ -557,15 +557,19 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 ### 6.1 后端
 
+> **口径提示（2026-12-07）**：下表数字已按 `scripts/generate_meta.py` AST 反推值复跑同步（v0.9.0 收口批）。
+> **本 PRD 不在 `generate_meta --check` 受管文档集合内**（受管 = `AGENTS_DOC_SOURCES` 7 项 + `docs/ARCHITECTURE.md`，清单见 `scripts/generate_meta.py:80-88`），
+> 故本表数字**必须人工随批同步**，不得依赖 CI 发现漂移 —— 2026-12-02→12-07 期间正是因此多行数字漂移、未被任何守卫发现（留痕 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-07.md` §1.2）。
+
 | 指标 | 数值 | 说明 |
 |---|---|---|
-| **Routers / core_routers** | **93 / 73** | AST 反推，2026-12-02 V4 复跑 `python3 scripts/generate_meta.py`（feedback_api 随 V4-4 死域回收删除 → 94→93） |
-| **Services** | **147** | 同上复跑命令（V3 删 2 桥 + V4 删 feedback/user_memory 2 → 151→147） |
-| **Migrations** | 146 文件（编号至 149） | 001-149 (缺号 066-069 为历史编号空洞 informational 勿改名; 046 有 up/down 双文件); 137 = 四域 DROP · 138 = dsh settings DROP · 139 = intel_domain · 140 = intel_items · 141 = P3 knowledge intake · 142 = P4 org_profile/advice · 143 = P5 workflow_slas/workflow_briefs · 144 = nav_events (v0.8.11 B3) · 145 = advice_suppressions (v0.8.12 B1) · 146 = v1_run_receipts (v0.9.0 V2, DEV-0463) · 147 = 死表 DROP (V3, DEV-0464) · 148 = digests.summary_mode / 149 = feedback 死域 DROP (V4, DEV-0465) |
-| **Jobs** | **56** | APScheduler，2026-12-02 V4 复跑 `python3 scripts/generate_meta.py`（v0.9.0 V1 +1 `intel_backlog_sweep` / V2 +1 `run_auto_execute_tick`；逐批明细见 `DEV_LOG.md`） |
+| **Routers / core_routers** | **81 / 71** | AST 反推，**2026-12-07 收口批复跑** `python3 scripts/generate_meta.py`（历史：feedback_api 随 V4-4 死域回收 94→93 → v0.8.12 批 → **C-5 第二批退役 6 路由文件 87→81**，DEV-0520） |
+| **Services** | **149** | 同上复跑命令（V3 删 2 桥 + V4 删 feedback/user_memory 2 → 151→147；此后各批净增 → **149**。注：`tech_stack_service.py` 已零外部引用但文件仍在仓，孤儿清理待 C-5 第三批，DEV-0520 口径） |
+| **Migrations** | 150 文件（编号至 153） | 001-153 (缺号 066-069 为历史编号空洞 informational 勿改名; 046 有 up/down 双文件); 137 = 四域 DROP · 138 = dsh settings DROP · 139 = intel_domain · 140 = intel_items · 141 = P3 knowledge intake · 142 = P4 org_profile/advice · 143 = P5 workflow_slas/workflow_briefs · 144 = nav_events (v0.8.11 B3) · 145 = advice_suppressions (v0.8.12 B1) · 146 = v1_run_receipts (v0.9.0 V2, DEV-0463) · 147 = 死表 DROP (V3, DEV-0464) · 148 = digests.summary_mode / 149 = feedback 死域 DROP (V4, DEV-0465) · **150 = attention_events DROP FK · 151 = quality_logs 归档主表 · 152 = hotspot_url_dedup (R1 B-3) · 153 = command_log 退役 (R2 C-5)** |
+| **Jobs** | **56** | APScheduler，2026-12-07 复跑 `python3 scripts/generate_meta.py`（v0.9.0 V1 +1 `intel_backlog_sweep` / V2 +1 `run_auto_execute_tick`；逐批明细见 `DEV_LOG.md`） |
 | **Collectors** | 19 | SSRF 防护走 url_safety (2026-11-14 实测) |
-| **Feature Gates** | 10 | 2026-11-19: codegarden / codegarden_phase2b / sync / skill_registry 四 gate 随域删除 |
-| **Tests** | **4,956 passed / 5 skipped / 0 failed** | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short`（2026-12-02 v0.9.0 V4 批二次全量实测 562.48s；首轮发现 `v1_run_receipts` 未登记 `retention.json`（V2 遗留），补登记后转绿；5 skip 逐项原因见 `DEV_LOG.md` DEV-0461「门禁」行 —— 4 例 `test_import.py` 依赖已不存在的 `backend/cache_data.json`，1 例 `test_c03_startup_health.py` 因 `/api/health` 无 `components.exec` 字段而跳过（**该项为 V2/V4 输入，不是纯环境噪音**）） |
+| **Feature Gates** | **9**（默认开 8 / 默认关 1 = mcp） | 2026-11-19: codegarden / codegarden_phase2b / sync / skill_registry 四 gate 随域删除；2026-11-24 dsh 退役；2026-11-28 新增 agent_engine；**2026-12-07 `tech_stack` 键随 C-5 第二批退役（10→9，DEV-0520）** |
+| **Tests** | **4,943 passed / 5 skipped / 0 failed** | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short`（**2026-12-07 v0.9.0 收口批 tip commit `589a244e` 复跑：480.42s / exit 0**；CI `backend` job run `47765714514` **1020s success** 为独立复验。5 skip 为环境性豁免，逐项原因以当次 `-rs` 输出为准 —— 原 2026-12-02 记的 4 例 `test_import.py` / 1 例 `test_c03_startup_health.py` 已在 DEV-0523 批前提化改造） |
 | **MCP Tools** | 21 | 14 读 + 7 写 (2026-11-21; dsh_analyze/dsh_session 2 读随 dsh 退役删除) |
 
 ### 6.2 前端
@@ -660,19 +664,19 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 ## 附录 B：关键代码事实速查
 
-> 本表已于 2026-12-02 全量复跑更新，来源列即复跑命令所在文件。架构数字受 `scripts/generate_meta.py --check` 门禁（权威口径 = `docs/ARCHITECTURE.md` L7）。**采集漂移提示**：`hotspots` / `v1_materials` / `v1_signals` 随采集与 intake job 持续增长，复跑出现 ±10 行属正常（独立复核已在 `reviews/A-2026-12-02-断言复核.md` 记录此抖动），不要把瞬时行数写进发布说明。
+> 本表已于 **2026-12-07 复跑更新**（上一版 2026-12-02），来源列即复跑命令所在文件。受 `scripts/generate_meta.py --check` 门禁的文档集合 = `AGENTS_DOC_SOURCES`（根 `AGENTS.md` / `CLAUDE.md` / `backend/api`·`backend/services`·`scripts` 三个 scoped `AGENTS.md` / `README.md` / `PROJECT.md`，清单见 `scripts/generate_meta.py:80-88`）+ `docs/ARCHITECTURE.md`——**本 PRD 不在受管集合内**，下表数字须**人工随批同步**（2026-12-07 DEV-0526 发现 2026-12-02 版因 C-5 第二批退役而整体过时：Routers 93→81、Services 147→149、Migrations 146→150、gates 10→9、pytest 4,956→4,943、vitest 768→845）。**采集漂移提示**：`hotspots` / `v1_materials` / `v1_signals` 随采集与 intake job 持续增长，复跑出现 ±10 行属正常（独立复核已在 `reviews/A-2026-12-02-断言复核.md` 记录此抖动），不要把瞬时行数写进发布说明。
 
 **代码规模（可复跑：`python3 scripts/generate_meta.py`）**
 
 | 维度 | 数值 | 来源 |
 |---|---|---|
-| Routers / core_routers | 93 / 73 | `python3 scripts/generate_meta.py` 输出 |
-| Services | 147 | 同上 |
+| Routers / core_routers | **81 / 71** | `python3 scripts/generate_meta.py` 输出（2026-12-07 复跑；C-5 第二批退役 6 路由文件） |
+| Services | **149** | 同上（`tech_stack` service 文件仍在仓，孤儿待 C-5 第三批） |
 | Jobs / Collectors | **56** / 19 | 同上（v0.9.0 V1 +1 `intel_backlog_sweep` / V2 +1 `run_auto_execute_tick`） |
-| Migrations | 146 文件（编号至 149，缺号 066–069） | `ls backend/repository/migrations/*.sql \| wc -l` |
-| Feature gates | 10（默认开 9 / 默认关 1 = mcp） | `backend/config/feature_gates.toml` |
-| pytest | **4,956 passed / 5 skipped / 0 failed**（2026-12-02 v0.9.0 V4 批二次全量实测 562.48s） | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` |
-| Vitest | **768 passed / 114 文件**（2026-12-02 V4 全量实测） | `cd frontend && npx vitest run` |
+| Migrations | **150** 文件（编号至 153，缺号 066–069） | `ls backend/repository/migrations/*.sql \| wc -l` |
+| Feature gates | **9**（默认开 8 / 默认关 1 = mcp） | `backend/config/feature_gates.toml`（`tech_stack` 键随 C-5 第二批退役，DEV-0520） |
+| pytest | **4,943 passed / 5 skipped / 0 failed**（2026-12-07 收口批 tip commit `589a244e` 复跑 480.42s；CI `backend` job run `47765714514` 1020s success 独立复验） | `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` |
+| Vitest | **845 passed / 117 文件**（2026-12-07 收口批 DEV-0520 实测；CI `frontend` job run `47765714514` success 复验） | `cd frontend && npx vitest run` |
 | ~~技能域三行（builtin/v1/total skills）~~ | 已删除 | 2026-11-19 技能域整体退役 |
 
 **库内事实（可复跑：`sqlite3 -readonly backend/hotspot.db "select count(*) from <表>"`，2026-12-02 实测）**

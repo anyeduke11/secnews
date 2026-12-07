@@ -1,5 +1,43 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 收口批：权威 PRD 数字纠偏 + 守卫逃逸修复（2026-12-07，DEV-0526，未发版）
+
+### Changed
+- **`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` 附录 B + §6.1 两表按 AST 反推值同步**（上一版 2026-12-02，因 C-5 第二批退役整体过时）：
+  Routers/core_routers `93/73 → 81/71`、Services `147 → 149`、Migrations `146（编号至 149）→ 150（编号至 153）`、
+  Feature gates `10 → 9`、pytest `4,956 → 4,943`、Vitest `768/114 → 845/117`；migration 履历补 150~153 四条。
+- **失实声称纠正（Rule 12）**：附录 B 前言原写「架构数字受 `scripts/generate_meta.py --check` 门禁」——**对 PRD 不成立**
+  （受管集合 = `AGENTS_DOC_SOURCES` 8 项 + `ARCHITECTURE.md`，**不含本 PRD**），这正是 12-02→12-07 期间 `--check` 全绿
+  而 PRD 五~六行数字漂移未被发现的根因；两处均已改为「不在受管集合内，须人工随批同步」并给出复跑命令。
+- **`scripts/AGENTS.md` 数字口径行**：`68 core_routers → 71 core routers`。
+
+### Fixed
+- **守卫逃逸修复（AGENTS.md 规则 12）**：`scripts/generate_meta.py` 的 `_AGENTS_NUM` 正则要求 `core\s+routers?`（空格分隔），
+  故 `scripts/AGENTS.md` 里的下划线写法 **`core_routers` 完全不进校验**，数字 **68**（真值 **71**）长期失真而 CI 全绿。
+  探针证据（本代理复跑，非推测）：`_AGENTS_NUM.finditer('及 68 core_routers …')` → `[]`；改写法后 → `[('71','core_routers')]`。
+  对照：`backend/api/AGENTS.md:53` 写「71 个 core router」（空格形式）→ 一直受管且正确。
+  本批按最小改动处理（改文书写法使其受管，不改正则），正则扩围 `core[_\s-]routers?` 列为后续可选加固
+  （需先验 `--fix` 回写不被 `ARCHITECTURE.md` L7 的 JSON 槽位 `"core_routers": 71` 误伤）。
+
+### Added
+- **`docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-07.md`**（规则 11 留痕）：登记收口批与权威 PRD/计划的七项偏差
+  （C-5 ≤60 **不成立** 68>60 / A-5 人工金标为 AI 替代口径 · non-other 80.9%<85% **部分成立** / CR-3 **无法判定** /
+  `tech_stack` 「整体退役」实为路由面+gate+前端消费面退场（孤儿待第三批）/ 410 垫片 `sunset_date=0.9.0` 待摘 /
+  R0.2 owner 侧 blocked / re-tag 154 行数字回改 + apply 无法判定）+ G-V 闭合证据（run `47765714514`，`backend` job **1020s**）
+  + docs-only run 被 `concurrency.cancel-in-progress` 取消的如实说明。
+
+### Verification
+- `generate_meta.py --check` → 7/7 **OK**（`{"jobs":56,"collectors":19,"routers":81,"services":149,"core_routers":71,"migrations":150,"mcp_tools":21}`）；
+  改动后 `scripts/AGENTS.md` 该行**进入受管面**（探针见上），下次漂移将被 CI 拦下。
+- **负例实证（守卫可失败证明）**：把该行临时改回 `68 core routers` 后复跑 `--check` →
+  `MISMATCH: AGENTS.md 架构数字声明与代码反推值不一致 (doc vs code): scripts/AGENTS.md: core_routers 68 vs 71`；
+  还原 71 后 `--check` 复绿。对照：改前同样错的 `68 core_routers`（下划线写法）跑 `--check` **零告警** —— 差异只在写法。
+- CI 侧：本批为 docs-only，前序 tip run `47782622505`（`589a244e`）已 **`conclusion=success`**；本批 push 触发的 run 终态在会话侧汇报留证。
+- 悬空引用体检：退役的 6 个 router 文件名仅出现在历史档案（`docs/audit/P0_R0*_2026-11-10.md`、`docs/devlog/archive-*`、
+  `docs/progress-archive/*`、CHANGELOG 历史条目）与 C-5 冻结清单，**活的指令文件与运维文档零引用**
+  （`grep -rn "api/tech-stack|/api/ops/kpi|api/kl/metrics" AGENTS.md CLAUDE.md docs/ARCHITECTURE.md docs/ADMIN_MANUAL.md frontend/src/AGENTS.md` → 0 命中）。
+- 本批零代码变更（仅 `scripts/AGENTS.md` 文书 + PRD 数字 + 审计留痕），CR-1 净增 0、CR-3 不变。
+
 ## [Unreleased] — v0.9.0 收口批：F5 复核落盘 + CI 绿灯终态 + 失实登记回改（2026-12-07，DEV-0525，未发版）
 
 ### Added
@@ -24,8 +62,10 @@
 ### Verification
 - 交付面 commit `c46714b6`（docs-only）：pre-commit `generate_meta --check` **Passed**、`gitleaks --staged` **Passed**；
   已 push，`git ls-remote origin main` = `c46714b639…`。
-- CI 终态：run `47765714514`（HEAD `b18fd40f`）`conclusion=success`；本 docs 批触发 run `47782261754`（终态另行回填）。
-  诚实口径：**未取得 job 级起止耗时**（`gh run view --json jobs` 不含 `startedAt/completedAt`），故只声称终态。
+- CI 终态：run `47765714514`（HEAD `b18fd40f`）`conclusion=success`，**job 级耗时已取得**（`gh run view <id> --json jobs` 的 `jobs[]` 含 `startedAt/completedAt`；
+  此前记「字段不存在」系 `--jq` 投影用错字段）：`backend` **1020s** / e2e-smoke 89s / frontend 71s / backend-core-only 29s / agent-engine 27s / weekly-m2-verify skipped。
+  本 docs 批 push 另触发 run `47782261754`（`c46714b6`）→ 被 `concurrency.cancel-in-progress`（`ci.yml:15-17`，DEV-0510 引入）在新 push 时**取消**
+  —— 属配置预期行为、非失败；tip run `47782622505`（`589a244e`）→ **`status=completed / conclusion=success`**（docs-only 批同样过全部门禁）。
 - 本批所有回填数字均为当次复算输出，非引用 reviewer 结论。
 
 ## [Unreleased] — v0.9.0 G-V 收口：Actions 语义守卫 + F5 复核重派（2026-12-07，DEV-0524，未发版）

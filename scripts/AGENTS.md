@@ -82,7 +82,7 @@ pytest/vitest 非 AST 口径仍人工),**绝不允许手改文档数字**。
    长期堆在 scripts/ 会让审计扫描噪声放大。
 6. **不改 docs 数字** — `docs/ARCHITECTURE.md` 中的架构计数
    (81 routers / 56 jobs / 19 collectors / 149 services,
-   及 68 core_routers / 150 迁移文件 / 21 MCP 工具)
+   及 71 core routers / 150 迁移文件 / 21 MCP 工具)
    一律来自 `scripts/generate_meta.py`,手改会立刻被 `--check` 拦下;
    各 AGENTS.md 中 `N routers/services/jobs/collectors` 形式的数字声明
    同样纳入 `--check` 校验,漂移即 CI fail。

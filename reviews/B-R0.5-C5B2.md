@@ -41,7 +41,7 @@ AGENTS.md F5 纪律要求「无上下文只读 reviewer」。本批复用了两�
 | F-05 | 金标 88.5% 代表四域回归 | **成立** | 复算分域：`threat_intel 4/10=40.0%`、non-other `55/68=80.9% <85%`，headline 由 `other`（132/200=66%）主导 |
 | F-06 | 「占比 99.2% → 3.2%」 | **成立** | 99.2% 为重标**前**实测；3.2% 为 `AFTER(simulated)` **模拟投影**；现库 `--measure` 实测 **4.5%** |
 | F-07 | 「`@router.*` 398 → 383」 | **成立（口径错）** | 所有 git 口径下 398 不可复现；实测 `d2a492b3`=**422** → `5315d3e8`/HEAD=**383**；398 出处为 C-5 冻结清单「端点总数」 |
-| F-08 | 「全量 4943 passed」挂三个时点、缺带时间戳取证 | **成立** | DEV-0520/0522/0523 三处同数；本批补当前工作树全量 **4943 passed / 5 skipped / 0 failed, 1077.49s, exit 0（2026-12-07）** |
+| F-08 | 「全量 4943 passed」挂三个时点、缺带时间戳取证 | **成立** | DEV-0520/0522/0523 三处同数；取证：同数两次全量（DEV-0523 批本代理亲跑 **766.81s**，2026-12-07 复核时点 **1077.49s**）+ CI `backend` job run `47765714514` **1020s success** 独立复验 |
 | F-09 | CR-3 出口「路由数 36 → ≤30 + 静态守卫测试」判为「`<Route` 55 持平 ✓」 | **成立（原样无法判定）** | 实测 `<Route` **55**、unique `path="` **50**；36/≤30 为**页面口径**、无桥接定义；守卫测试**存在**（`nav4_shell.test.tsx`：一级 4 项 / path 唯一 / chip 3-3-5-3）但**不锁总数** —— 本文件原写「无守卫」已回改，见 §2.5 |
 | F-10 | 「`tech_stack` 域连同 extension gate 键**整体退场**」 | **成立（表述过强）** | service / repo / 表仍在（见 §2.6）；本批只退路由面 + gate + 前端消费面 |
 | F-11 | 验证段引用 `test_core_routers` | **成立（文件名失实）** | `ls backend/tests | grep core_router` 仅 `test_core_routers_completeness.py` |
@@ -187,11 +187,12 @@ grep -rn "tech_stack_service\|TechStackService" backend scripts --include="*.py"
 | 缺口 | 本批处置 |
 |---|---|
 | 复核文件缺失 | 本文件落盘（Blocker 闭合） |
-| 未跑全量 pytest | 本代理跑当前工作树全量：**4943 passed / 5 skipped / 0 failed**，1077.49s，exit 0（2026-12-07） |
+| 未跑全量 pytest | 本代理于 tip commit `589a244e` 工作树**亲自复跑全量**：`4943 passed / 5 skipped / 0 failed` · **480.42s** · exit 0（2026-12-07，`.venv/bin/python3 -m pytest backend/tests/ -q --tb=line -p no:cacheprovider`）。同数第三方复验：CI `backend` job（run `47765714514`，**1020s** completed/success）；历史两次 766.81s（DEV-0523 本代理）／1077.49s（复核时点会话输出）三时点同数（用例集合未变），耗时 480s～1077s 的**差异本批未归因**（不臆测原因，仅登记数字）。 |
 | 99.2% 无快照 | 改为可复算：`retag_intel_domain.py --measure` → `CURRENT: threat_intel=156 no_ti_keyword=7 ratio=4.5%` |
 | 398 口径未定义 | 定位为 C-5 冻结清单端点口径，并在 DEV-0520 / CHANGELOG 写明与 `@router.*`（422）不同源 |
-| CI 六 job 完整终态 | **成立**（本文件落盘后取得）：run `47765714514` · headSha `b18fd40f8882936c7cfb787485932cf939903052` · `status=completed conclusion=success`；6 job = `e2e-smoke` **success** / `frontend` **success** / `backend-core-only` **success** / `agent-engine` **success** / `backend` **success** / `weekly-m2-verify` **skipped**。复算命令 `gh run view 47765714514 --json status,conclusion,headSha,jobs`。观测过程中的 backend job `in_progress` 已终结为 success。job 级起止时长**未取得**（`gh run view --json jobs` 的 job 对象无 `startedAt/completedAt` 字段），故只声称终态不声称耗时。 |
+| CI 六 job 完整终态 | **成立**（本文件落盘后取得）：run `47765714514` · headSha `b18fd40f8882936c7cfb787485932cf939903052` · `status=completed conclusion=success`；6 job = `e2e-smoke` **success** / `frontend` **success** / `backend-core-only` **success** / `agent-engine` **success** / `backend` **success** / `weekly-m2-verify` **skipped**。复算命令 `gh run view 47765714514 --json status,conclusion,headSha,jobs`。观测过程中的 backend job `in_progress` 已终结为 success。**job 级耗时已取得**（`jobs[]` 含 `startedAt/completedAt`；此前本文件写「未取得」系误用 `--jq` 投影所致，已回改）：`backend` **1020s** / `e2e-smoke` 89s / `frontend` 71s / `backend-core-only` 29s / `agent-engine` 27s / `weekly-m2-verify` skipped —— `backend` 跑满 1020s 直接证明「真实执行」，与 DEV-0522 修复前 **0 秒即红**形成对照。 |
 | apply 落库工件 | 无 → 判 **无法判定**，已补 RUNBOOK 操作序（§4）替代口头声称 |
+| 本批 docs 交付面的 CI | 两次 docs-only push 触发 run `47782261754`（`c46714b6`）与 tip run（`589a244e`）。`47782261754` 被 `concurrency.cancel-in-progress: true`（`ci.yml:15-17`，DEV-0510 引入）在新 push 时**取消** —— 属**配置预期行为**、非失败。CI 绿灯证据链以 run `47765714514` @ `b18fd40f`（含 backend job 1020s 的完整门禁 run）为准，docs 批终态记于 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-07.md` §3。 |
 
 ---
 

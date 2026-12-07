@@ -213,7 +213,7 @@ def validate_url(
 def safe_aiohttp_connector(
     host: str,
     *,
-    ssl: bool = False,
+    ssl: bool = True,
     **kwargs: object,
 ) -> aiohttp.TCPConnector:
     """构造 ``aiohttp.TCPConnector``, 把 host 锁到解析后的 IP 防 DNS rebinding。
@@ -227,7 +227,7 @@ def safe_aiohttp_connector(
 
     Args:
         host: 目标域名 (已通过 ``validate_url``)。
-        ssl: 是否校验 TLS (默认 False — 与现有 collector 行为一致)。
+        ssl: 是否校验 TLS (**默认 True**, C-6 起禁止关闭证书校验)。
         **kwargs: 透传给 ``aiohttp.TCPConnector``。
 
     Raises:
@@ -289,7 +289,7 @@ def safe_aiohttp_get(
     url: str,
     *,
     timeout: float = 30.0,
-    ssl: bool = False,
+    ssl: bool = True,
     **kwargs: object,
 ):
     """带 SSRF 防护的 aiohttp GET (前置 ``validate_url``)。用法::
@@ -380,9 +380,22 @@ def safe_urlopen(
     return urllib.request.urlopen(req, timeout=timeout)
 
 
+def redirect_target(current_url: str, location: str) -> str:
+    """C-6: 解析重定向目标并逐跳校验 — 返回绝对 URL 或抛 ``UrlSafetyError``。
+
+    恶意信源返回 ``302 Location: http://127.0.0.1:8000/...`` 时在此被拒
+    (相对 Location 先按当前 URL 解析)。
+    """
+    from urllib.parse import urljoin
+
+    target = urljoin(current_url, location)
+    return validate_url(target)
+
+
 __all__ = [
     "UrlSafetyError",
     "pre_resolve_ip",
+    "redirect_target",
     "safe_aiohttp_connector",
     "safe_aiohttp_get",
     "safe_urllib_request",

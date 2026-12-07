@@ -2,7 +2,7 @@
 
 Phase 10 — covers the ``kl:publish`` → ``kl:refine`` rollback trigger.
 
-8 cases
+7 cases
 -------
 - T5.1  Normal rollback, lifecycle becomes kl:refine
 - T5.2  .md backup file written to knowledge/backups/
@@ -10,8 +10,11 @@ Phase 10 — covers the ``kl:publish`` → ``kl:refine`` rollback trigger.
 - T5.4  Non-existent item_id raises ValueError
 - T5.5  Non-publish item rejects rollback
 - T5.6  Backup file content matches original .md
-- T5.7  POST /api/kl/rollback/{id} works correctly
 - T5.8  Concurrent rollback of same item doesn't conflict
+
+C-5 第二批 (v0.9.0): 原 T5.7 (POST /api/kl/rollback/{id}) 随 HTTP 面零消费
+退役移除 — 回滚路径收敛为 T5Trigger 服务层 (job/CLI); 410 垫片由
+test_retired_endpoints_410.py 统一守卫。
 """
 from __future__ import annotations
 
@@ -19,13 +22,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
-from backend.api import register_routers
-from backend.api.middleware import TraceIDMiddleware
 from backend.config import config
-from backend.exceptions import register_exception_handlers
 from backend.repository import db as db_module
 from backend.repository.db import get_connection
 from backend.services.kl_state_machine import (
@@ -81,16 +79,6 @@ def knowledge_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         items_dir,
     )
     return items_dir, backups_dir
-
-
-@pytest.fixture
-def api_client(temp_db, knowledge_dir):
-    """FastAPI TestClient with all routers registered."""
-    app = FastAPI()
-    app.add_middleware(TraceIDMiddleware)
-    register_exception_handlers(app)
-    register_routers(app)
-    return TestClient(app)
 
 
 # ---------------------------------------------------------------------------
@@ -281,60 +269,6 @@ This content must be preserved in the backup.
     assert len(backup_files) == 1
     backup_content = backup_files[0].read_text(encoding="utf-8")
     assert backup_content == original_content
-
-
-# ---------------------------------------------------------------------------
-# T5.7 — POST /api/kl/rollback/{id} works correctly
-# ---------------------------------------------------------------------------
-
-def test_t5_api_endpoint(temp_db, knowledge_dir, api_client):
-    items_dir, _backups_dir = knowledge_dir
-    conn = get_connection()
-    _insert_publish_item(conn, "api-item")
-    _create_md_file(items_dir, "api-item")
-    conn.commit()
-
-    response = api_client.post("/api/kl/rollback/api-item")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["status"] == "ok"
-    assert data["result"]["item_id"] == "api-item"
-    assert data["result"]["new_lifecycle"] == LIFECYCLE_REFINE
-
-    # Verify DB state through the API
-    row = conn.execute(
-        "SELECT lifecycle FROM knowledge_items WHERE id = ?", ("api-item",)
-    ).fetchone()
-    assert row["lifecycle"] == LIFECYCLE_REFINE
-
-
-def test_t5_api_endpoint_not_found(api_client):
-    """API returns 400 for non-existent item."""
-    response = api_client.post("/api/kl/rollback/ghost-item")
-    assert response.status_code == 400
-    data = response.json()
-    # D13: 扁平 envelope
-    assert data["code"] == "E_VALIDATION"
-
-
-def test_t5_api_endpoint_wrong_state(api_client, temp_db, knowledge_dir):
-    """API returns 400 for item not in kl:publish state."""
-    conn = get_connection()
-    now = datetime.now(timezone.utc).isoformat()
-    conn.execute(
-        """
-        INSERT INTO knowledge_items
-            (id, title, source, source_url, concepts, tags,
-             mastery, compiled, ingested_at, updated_at, lifecycle)
-        VALUES (?, 'Raw Item', 'web', 'https://example.com/raw',
-                '[]', '[]', 0, 1, ?, ?, ?)
-        """,
-        ("raw-item", now, now, "kl:raw"),
-    )
-    conn.commit()
-
-    response = api_client.post("/api/kl/rollback/raw-item")
-    assert response.status_code == 400
 
 
 # ---------------------------------------------------------------------------

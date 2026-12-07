@@ -7,9 +7,13 @@
 - 移到 failed/ 的任务在 frontmatter 追加 reason 字段
 
 成功标准: pending/ 总数 < 20 (预计 13)
+
+D-6 (DEV-0516): 补 --execute 门 (scripts/AGENTS.md 硬规则 3) —
+默认 dry-run 只输出扫描/计划, 加 --execute 才移动文件。
 """
 from __future__ import annotations
 
+import argparse
 import re
 import shutil
 from datetime import datetime, timezone
@@ -37,7 +41,28 @@ def parse_task(path: Path) -> dict:
     }
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--execute", action="store_true",
+        help="真实移动文件 (默认 dry-run, 只输出扫描与计划)",
+    )
+    args = ap.parse_args(argv)
+
+    if not args.execute:
+        tasks = [parse_task(md) for md in sorted(PENDING_DIR.glob("task-*.md"))]
+        compile_tasks = [t for t in tasks if t["task_type"] == "compile"]
+        keep = compile_tasks[:KEEP_LATEST_COMPILE]
+        drop = compile_tasks[KEEP_LATEST_COMPILE:]
+        print(f"[scan] total={len(tasks)} compile={len(compile_tasks)} "
+              f"other={len(tasks) - len(compile_tasks)}")
+        print(f"[plan] keep compile={len(keep)} drop compile={len(drop)}")
+        print(f"[backfill] dry-run: {len(drop)} 个任务待移 failed/, "
+              "未移动 (加 --execute 执行)")
+        return
+
     FAILED_DIR.mkdir(parents=True, exist_ok=True)
     tasks = []
     for md in PENDING_DIR.glob("task-*.md"):

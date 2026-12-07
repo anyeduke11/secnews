@@ -156,6 +156,91 @@ def test_ensure_run_records_swaps_all_funcs() -> None:
 
 
 # ---------------------------------------------------------------------------
+# v0.9.0 B-2: job 失败面如实 (errors>0 / 超时 / 启动对账)
+# ---------------------------------------------------------------------------
+
+
+def _last_run(job_type: str):
+    return get_connection().execute(
+        "SELECT status, error, meta_json FROM job_runs WHERE job_type = ? "
+        "ORDER BY id DESC LIMIT 1",
+        (job_type,),
+    ).fetchone()
+
+
+def test_job_dict_errors_marks_failed(temp_db) -> None:
+    """job 返回 dict 且 errors>0 → status=failed (此前一律 ok, 掩盖内部失败)。"""
+    import asyncio
+
+    async def _partial_failure() -> dict:
+        return {"ok": 3, "errors": 5}
+
+    wrapped = jobs_mod.ensure_instrumented(_partial_failure, "quality_gate_probe")
+    asyncio.run(wrapped())
+
+    row = _last_run("quality_gate_probe")
+    assert row is not None
+    assert row["status"] == "failed"
+    assert "5 sub-errors" in row["error"]
+    # 失败 job 的指标 meta 仍要落库, 否则错误计数不可查
+    assert '"errors": 5' in row["meta_json"]
+
+
+def test_job_dict_zero_errors_keeps_ok(temp_db) -> None:
+    """errors=0 或缺省 → 仍为 ok (不得把正常 job 误判失败)。"""
+    import asyncio
+
+    async def _clean() -> dict:
+        return {"ok": 3, "errors": 0}
+
+    wrapped = jobs_mod.ensure_instrumented(_clean, "clean_probe")
+    asyncio.run(wrapped())
+    row = _last_run("clean_probe")
+    assert row is not None and row["status"] == "ok"
+
+
+def test_job_timeout_marks_failed(temp_db, monkeypatch) -> None:
+    """逐 job 硬超时: 卡死 job 以 failed 收尾, 不再永久 running。"""
+    import asyncio
+
+    monkeypatch.setattr(
+        "backend.scheduler.jobs._runtime.JOB_TIMEOUT_SECONDS", 0.05
+    )
+
+    async def _hang() -> None:
+        await asyncio.sleep(5)
+
+    wrapped = jobs_mod.ensure_instrumented(_hang, "hang_probe")
+    with pytest.raises(asyncio.TimeoutError):
+        asyncio.run(wrapped())
+
+    row = _last_run("hang_probe")
+    assert row is not None
+    assert row["status"] == "failed"
+    assert "TimeoutError" in row["error"]
+
+
+def test_reconcile_interrupted_job_runs(temp_db) -> None:
+    """启动对账: 进程中断残留的 running 行收尾为 failed, 且幂等。"""
+    from backend.observability_records import reconcile_interrupted_job_runs
+
+    conn = get_connection()
+    conn.execute(
+        "INSERT INTO job_runs (job_id, job_type, trace_id, started_at, status) "
+        "VALUES ('collect_all-1', 'collect_all', NULL, ?, 'running')",
+        (datetime.now(tz=timezone.utc).isoformat(),),
+    )
+    assert reconcile_interrupted_job_runs() >= 1
+
+    row = _last_run("collect_all")
+    assert row is not None
+    assert row["status"] == "failed"
+    assert "interrupted" in row["error"]
+    # 幂等: 已无 running 行 → 0
+    assert reconcile_interrupted_job_runs() == 0
+
+
+# ---------------------------------------------------------------------------
 # 丢弃 → 记录: EVENT_MISSED listener
 # ---------------------------------------------------------------------------
 

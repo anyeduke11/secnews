@@ -52,13 +52,10 @@ def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
 @pytest.fixture
 def client(temp_db, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setattr(config, "feature_review", True)
-    # v1 (/api/alerts/{id}) 与 v2 (/api/alerts/v2) 按生产配置共存 —
-    # 注册序契约 (v2 先注册, 见 _registry.py) 保证 /api/alerts/v2 不被
-    # v1 的 /{alert_id} 捕获; 此处锁定该契约 (2026-10-01 前曾以关闭 v1 绕过,
-    # 导致测试全绿而生产告警列表恒空).
-    monkeypatch.setattr(config, "feature_alert", True)
-    monkeypatch.setattr(config, "feature_recommendation", True)
+    # C-5 (v0.9.0 R2): alerts v1 路由已退役, /api/alerts/v2/unread-count 为
+    # 唯一 alerts 路由 — 历史「v2 先于 v1 注册」序契约不再需要锁定;
+    # 生产 app 对退役前缀的 410 语义见 test_retired_endpoints_410.py。
+    # D-6 (DEV-0516): config.feature_* 开关已删, 路由无条件注册。
     app = FastAPI()
     app.add_middleware(TraceIDMiddleware)
     register_exception_handlers(app)
@@ -244,7 +241,10 @@ def test_alert_unread_count(client, temp_db):
 
 
 def test_alert_v2_disposal_endpoints_retired(client, temp_db):
-    """DEV-0494 退役守卫: 列表/处置/evaluate 端点不得复活 (404/405)。"""
+    """DEV-0494 退役守卫: 列表/处置/evaluate 端点不得复活 (裸 app → 404/405).
+
+    生产 app 的 410 + E_GONE 迁移说明由 test_retired_endpoints_410.py 覆盖。
+    """
     assert client.get("/api/alerts/v2").status_code in (404, 405)
     assert client.put("/api/alerts/v2/1/read").status_code in (404, 405)
     assert client.put("/api/alerts/v2/read-all").status_code in (404, 405)

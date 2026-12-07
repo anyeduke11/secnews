@@ -1,0 +1,1412 @@
+{
+ "_meta": {
+  "name": "intel_domain_golden",
+  "annotated_by": "AI-annotated golden set + rubric（标注者：agent，非人工；见 DEV-0519）",
+  "rubric": "docs/audit/FULLSITE_AUDIT_2026-12-05.md A-5 + backend/services/intel_domain_service.py::_LLM_PROMPT 四域定义：compliance_regulatory 法规/标准/等保/监管处罚；security_tech 产品/架构/攻防方法/AI 安全；vulnerability CVE/漏洞披露/补丁/利用；threat_intel APT/攻击活动/威胁组织/泄露事件；other 以上都不属于。每条按标题+摘要语义独立判定，未参照 classify_intel_domain 输出（防自证循环）。",
+  "sampling": "hotspots 表分层抽样 threat_intel/vulnerability/compliance_regulatory/security_tech/other = 35/35/35/35/60，random.seed(20261207)，summary 截断 200 字符。",
+  "acceptance": "A-5: ≥100 条金标准确率 ≥85%",
+  "count": 200
+ },
+ "items": [
+  {
+   "id": "tech_IT之家_238d148c86fe",
+   "source": "IT之家",
+   "title": "匿名 AI 模型 Gestalt 登顶 Contra 前沿设计榜单：性能远超 Claude Fable 5.2、GPT-6.1 Sol，Elo 评分超越人类参考作品",
+   "summary": "<p>IT之家 11 月 21 日消息，Contra Labs 于当地时间 11 月 18 日发布 AI 设计能力评测榜单 Frontier Design Benchmark。</p><p>其中，一款代号为 Gestalt、目前处于隐身开发状态（Stealth）的匿名 AI 模型成为最大黑马，在专业设计师盲测中以明显优势登顶，超过 Anthropic 的 Claude Fable 5.2、Open",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_bf03ddd22689",
+   "source": "AIhot",
+   "title": "Palisade Research 解析 AI 数学进步可能引发的密码学危机",
+   "summary": "<p>Palisade Research 的 Benjamin Weinstein-Raun 撰文分析 AI 数学能力提升可能冲击现代密码学的基础。</p>\n<p>🔗 <a href=\"https://palisaderesearch.org/blog/impending-cryptographic-disaster\">阅读原文</a></p>\n<p>via AIHOT · <a href=\"ht",
+   "expected": "security_tech"
+  },
+  {
+   "id": "tech_IT之家_a9e0f8a421d6",
+   "source": "IT之家",
+   "title": "OpenAI 推出 MedChemBench 基准，评估 AI 辅助药物研发能力",
+   "summary": "<p>IT之家 11 月 21 日消息，当地时间 11 月 20 日，OpenAI 发布 MedChemBench 基准，用于评估 AI 模型在药物化学研究中的推理能力，包括识别分子结构、解读实验结果、比较化合物及预测其性质等。OpenAI 表示，模型在重建分子结构和解释实验依据方面表现较强，但在化合物筛选和数值性质预测方面仍有明显提升空间。</p><p style=\"text-align: ce",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_a12a9ed32186",
+   "source": "AIhot",
+   "title": "Gemini 4 Hydrogen 登陆 Google Antigravity，面向付费用户开放",
+   "summary": "<p>Google Antigravity 推出 Gemini 4 Hydrogen，面向 Pro、Ultra 和企业等付费用户提供日常编码与智能体工作流能力。该模型在 Artificial Analysis Intelligence Index 得分 51（最高设置达 54，超过 Argon 的 50），Terminal-Bench 4.1 得分 57%，是 3.8 Flash 18.2% 的三",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_df14c3968578",
+   "source": "IT之家",
+   "title": "苹果称 OpenAI 涉嫌窃取其至少 481 项商业机密，且这个数字只是“冰山一角”",
+   "summary": "<p>IT之家 12 月 1 日消息，据彭博社报道，苹果公司已经查实至少 481 项其声称被 OpenAI 通过挖角窃取的商业秘密，这家 iPhone 厂商在当地时间周一提交的法庭文件中表示，这个数字“仅仅是冰山一角”。</p><p style=\"text-align: center;\"><img class=\"nowebp no-alt-img\" src=\"https://img.ithome.",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2612.02409v1",
+   "source": "AI",
+   "title": "The 48 Laws of LLM Power: Benchmarking and Mitigating Machiavellian Agent Advice",
+   "summary": "Large language models (LLMs) increasingly act as strategic advisers in social and professional settings, creating a safety risk poorly captured by benchmarks focused on direct model-to-user manipulati",
+   "expected": "security_tech"
+  },
+  {
+   "id": "tech_IT之家_9d3d792e9752",
+   "source": "IT之家",
+   "title": "阿里巴巴开放“百慕大”科研大模型系统，为全球科学家提供服务",
+   "summary": "<p>IT之家 12 月 4 日消息，阿里巴巴今日宣布，开放“百慕大”科研大模型系统，<strong>为全球科学家提供服务</strong>，推动跨学科知识融合，加速科学发现与创新进程。</p><p style=\"text-align: center;\"><img class=\"nowebp no-alt-img\" src=\"https://img.ithome.com/newsuploadfil",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_4a81b5ff3186",
+   "source": "GitHub",
+   "title": "Agent Session Insights",
+   "summary": "<p>Article URL: <a href=\"https://github.com/markrussinovich/agent-session-insights\">https://github.com/markrussinovich/agent-session-insights</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_788f5afa5f4f",
+   "source": "IT之家",
+   "title": "谷歌拟斥资 170 亿美元在佐治亚州新建数据中心园区，加码 AI 算力基建",
+   "summary": "<p>IT之家 12 月 3 日消息，Alphabet 旗下的谷歌于当地时间周三宣布，计划投资 170 亿美元<span class=\"exch-money-value \">（IT之家注：现汇率约合 1,135.16 亿元人民币）</span>，在佐治亚州哥伦比亚县打造一处全新的数据中心园区。这家科技巨头正在扩充基础设施，以此应对持续上涨的算力需求。</p><p style=\"text-align",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_8696b5e7c8b1",
+   "source": "IT之家",
+   "title": "华为余承东：享界 V8 硬件具备 L3 自动驾驶能力但功能没开放，开车不能睡觉",
+   "summary": "<p>IT之家 11 月 20 日消息，华为常务董事、产品投资委员会主任、终端 BG 董事长 @余承东 刚刚在微博发文称：“<span class=\"woo-pop-ctrl\"><span class=\"woo-font woo-font--angleDown _action_1v5ao_21\"></span></span>今天发布会上，有几句话讲的不准确，要纠正一下。享界 V8 现在给大家用的<",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_47d7784e26a4",
+   "source": "AIhot",
+   "title": "vLLM 实现 Amazon Ergo 1.1T MoE 模型 Day-0 支持",
+   "summary": "<p>vLLM 与 Amazon Frontier Model Research 合作，为 Amazon Ergo 提供发布当日支持。Ergo 是 1.1T 总参数（55B 激活）的稀疏 MoE 模型，64 层、256 个非门控 ReLU² 专家、262K 词表、1M token 上下文窗口，面向长程推理和智能体编码。</p>\n<p>🔗 <a href=\"https://vllm.ai/blog/",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_5652b484e7d6",
+   "source": "IT之家",
+   "title": "苹果发布 iOS 27.3 Beta 2 修订版：修复 HomeView 配对问题，Siri AI 可读取 Safari 完整网页内容",
+   "summary": "<p>IT之家 11 月 20 日消息，苹果于当地时间 11 月 19 日面向开发者推送了 iOS 27.3 Beta 2 和 iPadOS 27.3 Beta 2 的 v2 修订版，版本号均为 24C5049f，同时也面向公测版用户开放 iOS 27.3 Beta 2 更新。</p><p style=\"text-align: center;\"><img class=\"nowebp no-alt-",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_a8588557bbb4",
+   "source": "IT之家",
+   "title": "OpenAI 首席科学家警告：AI 最早可能在 2027 年加速自身发展，奥尔特曼赞同为 AI 开发设限",
+   "summary": "<p>IT之家 11 月 23 日消息，当地时间于 11 月 22 日，OpenAI 首席科学家雅库布 · 帕霍茨基（Jakub Pachocki）发文，提议 AI 企业应建立行业统一标准，对先进 AI 模型的开发设置共同限制，在研究人员具备更可靠的模型行为理解和监控能力之前，不应突破约定的发展门槛。</p><p>他认为，传统 AI 能力评测基准会随着技术进步迅速过时，而困惑度（Perplexit",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_bced2726f11d",
+   "source": "AIhot",
+   "title": "Mistral 发布 AI 生成内容标记与检测工具，支持水印和 C2PA 元数据",
+   "summary": "<p>Mistral 宣布在其产品与推理层提供生成内容标记和检测能力，采用水印与元数据两种相互独立的技术：水印是在模型生成 token 中嵌入不可感知的统计信号，元数据则遵循 C2PA 标准并包含数字签名和时间戳。</p>\n<p>🔗 <a href=\"https://mistral.ai/news/content-authenticity/\">阅读原文</a></p>\n<p>via AIHOT ·",
+   "expected": "security_tech"
+  },
+  {
+   "id": "tech_IT之家_75eeda211974",
+   "source": "IT之家",
+   "title": "华硕预热英特尔 Z990 主板新品，包含五大产品线",
+   "summary": "<p>IT之家 12 月 3 日消息，华硕 (ASUS) 现已释出该品牌的英特尔 Z990 主板预热短片，五<strong>大主要系列的产品均有亮相</strong>。</p><h2>ROG</h2><p style=\"text-align: center;\"><img class=\"nowebp no-alt-img\" src=\"https://img.ithome.com/newsupload",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_5fca64159d0a",
+   "source": "IT之家",
+   "title": "美股科技股现抛售潮，英伟达、AMD、博通、英特尔等芯片股集体跌超 8%",
+   "summary": "<p style=\"text-align: left;\">IT之家 12 月 4 日消息，美股科技股及半导体板块今日遭遇明显抛售。在英伟达因可能推迟提交季度 10-Q 文件的消息承压而开盘下跌 9% 后，AMD、博通、英特尔等芯片股也同步走低，一度跌超 8% 以上，费城半导体指数下跌 7.03%。</p><p style=\"text-align: center;\"><img class=\"nowe",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2612.03021v1",
+   "source": "AI",
+   "title": "Multi-Signal Internal-State Online Quality Monitoring for LLM Serving",
+   "summary": "Internal-state probes can flag hallucinations, unsafe outputs, and prompt injections while an LLM is still generating, at a fraction of the cost of text judges. Production deployments need many such p",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_409724b64b92",
+   "source": "IT之家",
+   "title": "部分用户反馈苹果 M5 系列 Mac 外接高刷显示器出现滚动卡顿",
+   "summary": "IT之家 12 月 4 日消息，科技媒体 MacRumors 昨日（12 月 3 日）发布博文，报道称部分搭载 M5 Pro、M5 Max 及 M5 Ultra 芯片的 Mac 用户反映，外接苹果 Studio Display XDR 及部分 120Hz 以上高刷新率显示器后，会出现滚动卡顿、画面不流畅等问题。报道称该问题可以追溯到今年 8 月，涉及 MacBook Pro、Mac mini 及",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_f67baccc79fd",
+   "source": "IT之家",
+   "title": "华中科技大学与阿里巴巴联合成立 AI 前沿安全研究中心，课题覆盖大模型安全攻防等",
+   "summary": "<p>IT之家 11 月 21 日消息，华中科技大学与阿里巴巴集团于 11 月 18 日签署合作协议，聚焦 AI 安全共建“智能攻防与前沿安全联合研究中心”，首批启动 9 个课题。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"https://img.ithome.com/newsuploadfiles/2026/11",
+   "expected": "security_tech"
+  },
+  {
+   "id": "reddit_IT之家_ef7fe1e75453",
+   "source": "IT之家",
+   "title": "爱玛科技官宣加入华为“鸿图计划”，启动开源鸿蒙在产品端的规模化搭载计划",
+   "summary": "<p>IT之家 11 月 29 日消息，2026 开源鸿蒙技术大会昨日在南京举行。据爱玛电动车官方公众号消息，爱玛科技与全球智慧物联网联盟（GIIC）、华为终端，三方联合签署合作备忘录，正式加入“鸿图计划”<strong>，启动开源鸿蒙在爱玛科技产品端的规模化搭载计划</strong>。</p><p style=\"text-align: center;\"><img class=\"no-alt-im",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_477363053335",
+   "source": "GitHub",
+   "title": "Show HN: AI Inference for Beginners: 6 hours of video and 85 pages of notes [pdf]",
+   "summary": "<p>Tired of AI Slop learning? This took me months to write,record, and edit. I hope you can learn from this! It dives into a smaller version of vLLM and explains many deep learning concepts and optimi",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_82c9f9df4851",
+   "source": "GitHub",
+   "title": "Show HN: Bootstrapping a compiler with AI run on to ARM64, WASM, SPIR-V",
+   "summary": "<p>Article URL: <a href=\"https://github.com/drakestapleton/omega-mv/blob/main/seed/README.md\">https://github.com/drakestapleton/omega-mv/blob/main/seed/README.md</a></p>\n<p>Comments URL: <a href=\"http",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_ffb781e45381",
+   "source": "IT之家",
+   "title": "猎豹移动傅盛入局 AI 智能轮椅：发布猎户星空 X1 雷达避障代步车，自己是第二个用户",
+   "summary": "<p>IT之家 12 月 3 日消息，猎豹移动 CEO 傅盛今日发文，宣布推出一款智能代步车 —— <strong>猎户星空 X1 雷达避障代步车</strong>。</p><p style=\"text-align: center;\"><img class=\"nowebp no-alt-img\" src=\"https://img.ithome.com/newsuploadfiles/2026/12",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_98b7603e28be",
+   "source": "IT之家",
+   "title": "国内支持融合快充手机出货量占比达 60%，300 余款产品符合标准规范要求",
+   "summary": "IT之家 12 月 3 日消息，据新华社今日报道，记者从日前举行的移动终端融合快速充电行业标准宣贯会上获悉，工业和信息化部持续推动移动终端融合快充实现跨品牌互通。目前，已有近 50 家企业的 300 余款产品符合标准规范要求，国内支持融合快充的手机出货量占比达 60%。报道提到，充电作为移动终端使用的基础和高频环节，其便捷程度直接关系用户体验。但长期以来，跨品牌充电效率偏低、充电器配件不通用、充电",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_86f1f0f98178",
+   "source": "GitHub",
+   "title": "Muxlio – Durable Agent Workflows",
+   "summary": "<p>Article URL: <a href=\"https://github.com/Muxlio/muxlio\">https://github.com/Muxlio/muxlio</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50566703\">https://news.ycombinator.co",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_e04efac766ec",
+   "source": "IT之家",
+   "title": "三星在美国停止 Galaxy Z 折叠屏手机免费更换内屏保护膜活动，将收费 39 美元",
+   "summary": "<p>IT之家 11 月 30 日消息，据 sammobile 报道，长期以来，三星一直为 Galaxy Z Flip 和 Galaxy Z Fold 系列折叠屏手机提供一次免费的内屏保护膜更换服务。</p><p>这项福利曾让三星折叠屏在维护成本上比 iPhone Duo 更具优势。不过，这项福利即将取消。</p><p>三星已发布公告，宣布停止在美国为 Galaxy Z 系列手机提供限享一次的免费",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_faa47fe37b7e",
+   "source": "IT之家",
+   "title": "韩国女主播直播突遇意外，手中苹果 iPhone Duo 刚展开就当场爆屏",
+   "summary": "<p>IT之家 11 月 29 日消息，近日，<span class=\"hot-topic\">苹果 iPhone Duo</span> 内屏问题再度引发热议。起因是一韩国女主播在直播时，准备展开自己的 iPhone Duo，不料内屏当场“爆裂”。</p><p style=\"text-align: center;\"><a class=\"ithome_super_player\" href=\"https",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2612.02432v1",
+   "source": "AI",
+   "title": "OpenEmbed: A Family of Frontier Multimodal Embedding Models with Open Data, Code, and Weights",
+   "summary": "Industry labs offer leading multimodal embedding models only via proprietary APIs (e.g., Google, Amazon, ByteDance) or open weights (e.g., Alibaba, Tencent, NVIDIA), without releasing their full post-",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_fa8690ddc26b",
+   "source": "AIhot",
+   "title": "Google Gemini 4 求解 3D Hadwiger 覆盖猜想，证明 8 个小副本足够覆盖任意 3D 凸体",
+   "summary": "<p>Google Research 宣布 3D Hadwiger 覆盖猜想被解决：8 个更小副本总能覆盖任意 3D 凸体，此前的最优上界为 14，该问题自 1957 年开放至今。</p>\n<p>🔗 <a href=\"https://x.com/rohanpaul_ai/status/2127574901578207365\">阅读原文</a></p>\n<p>via AIHOT · <a href=",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_22a407ad818d",
+   "source": "AIhot",
+   "title": "Anthropic 平台工程负责人 Katelyn Lesse 谈 2026 年如何用 Claude 构建软件",
+   "summary": "<p>Pragmatic Engineer 发布对 Anthropic 平台工程负责人 Katelyn Lesse 的播客访谈，她团队负责 Claude API 及 Claude Code 和 Claude Desktop 的基础设施。</p>\n<p>🔗 <a href=\"https://newsletter.pragmaticengineer.com/p/how-anthropic-builds",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_b5b46062d90e",
+   "source": "IT之家",
+   "title": "苹果前设计总监：iOS 26 液态玻璃早已为折叠 iPhone Duo 铺路",
+   "summary": "<p>IT之家 12 月 4 日消息，在最新一期 Power On 播客节目中，苹果前设计总监艾伦 · 戴（Alan Dye）表示，苹果的“液态玻璃”界面并非单纯为了美化现有设备，<strong>早在设计阶段便为可折叠设备、空间计算及尚未发布的未来硬件预留了空间。</strong></p><p style=\"text-align: center;\"></p><p>IT之家查询公开资料，艾伦 · 戴",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_938f96721e1c",
+   "source": "IT之家",
+   "title": "华为乾崑 11 月安全出行报告发布：辅助驾驶月活用户占比 94.5%，实时累计里程破 185 亿公里",
+   "summary": "IT之家 12 月 3 日消息，华为智能汽车解决方案 BU 官方微博今日正式发布华为乾崑 11 月安全出行报告。华为官方公布数据：华为乾崑智驾 ADS 辅助驾驶状态下，发生一次严重碰撞前的平均安全行驶里程，是中国人驾平均值（推算）的 6.06 倍。另外，累计辅助驾驶里程 184.8 亿公里（非实时最新数据）、组队出行累计 1.43 万次，辅助驾驶月活用户占比 94.5%。",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_5d18cb92ff72",
+   "source": "IT之家",
+   "title": "台积电代工价格涨超 5 倍：英伟达 RTX 5050 芯片成本估算约 39 美元，远超 GTX 1080 Ti",
+   "summary": "<p>IT之家 12 月 4 日消息，根据 Reddit 英伟达板块上的一篇热门文章，英伟达入门级显卡 RTX 5050 所采用的 GPU 芯片成本约为 39 美元，远超 2017 年旗舰卡 GTX 1080 Ti 的 24 美元。由于当下显卡价格居高不下，该话题迅速引发网友热议。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\"",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_78b8198b5a68",
+   "source": "AIhot",
+   "title": "路透报道：Meta AI 智能体 Muse 混淆对话并泄露用户隐私数据",
+   "summary": "<p>据 Reuters 查看 Meta 内部帖子的报道，Meta 员工反映公司 AI 智能体 Muse 会混淆不同账户的对话并暴露隐私数据，包括未发起的育儿请求、订单和银行账户余额，有员工收到显示 Capital One 余额 $2722.58 和 Charles Schwab 余额 $5899.57 的消息，还有人被提醒回复 Signal 上的信息。</p>\n<p>🔗 <a href=\"htt",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "reddit_IT之家_3157a2f32179",
+   "source": "IT之家",
+   "title": "轻轻薄薄：荣耀 Life 自带线充电宝 148 → 108 元，支持 iPhone Air 满速充电",
+   "summary": "<p>荣耀 HONOR Life 闪电充电配备数显屏 + 自带线，支持 22.5W 快充。</p><p>今日支持政府补贴后，皆为近期好价：</p><h2>10000mAh</h2><p>尺寸：高 111.5mmx 宽 70mmx 厚 16.6mm，<strong>重量 200g</strong>。</p><p>日常 148 元，今晚 108 元即可入手：</p><dir><a contentedi",
+   "expected": "other"
+  },
+  {
+   "id": "s2:d7b48237f5f34469442df0747ec545adec8c11d6",
+   "source": "Semantic Scholar",
+   "title": "Knowledge enhanced multi agent proximal policy optimization for dormitory safety risk perception and dynamic regulation KE MAPPO",
+   "summary": "",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2612.05531v1",
+   "source": "AI",
+   "title": "SteelYourHeart: Catching LLMs Taking Shortcuts in Vulnerability Detection",
+   "summary": "Large language models (LLMs) are used to detect vulnerabilities and review security patches. In both tasks, a model may judge code safe because it contains a security check, or guard, without examinin",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "arxiv:2612.02456v1",
+   "source": "AI",
+   "title": "Knowing Where Is Not Enough: Evaluating Multimodal Evidence Acquisition in Search Agents",
+   "summary": "Agentic search enables agents to discover relevant sources and acquire evidence to support reasoning, planning, and decision-making. End-to-end evaluations combine these abilities, making failures aft",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_d5d2170fdef8",
+   "source": "IT之家",
+   "title": "间谍软件 MySupport 潜伏苹果 App Store 半年，可窃取位置、录音并读取 WhatsApp 聊天记录",
+   "summary": "<p>IT之家 12 月 1 日消息，据 404 Media 报道，一款监控恶意软件曾隐藏在一款 App Store 应用中长达六个月。该恶意软件由意大利间谍软件厂商罗布科（Robco）开发，这家厂商据称面向政府客户售卖相关产品。其可以开启 iPhone 麦克风、追踪位置、读取照片和视频，在部分设备上还能获取 WhatsApp 聊天内容。</p><p style=\"text-align: cent",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "arxiv:2611.41888v1",
+   "source": "AI",
+   "title": "The Emergence of Action Spaces in Reinforcement Learning",
+   "summary": "In reinforcement learning, the form of the actions an agent can produce is usually specified before training. In this study, we developed YamRL, a general-purpose method for generating action spaces t",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_4922e31b69ec",
+   "source": "IT之家",
+   "title": "GPU-Z 2.72.0 发布：可识别英伟达 RTX Spark、RTX 4090 Ti ES，新增 AMD 多显卡热点温度监控",
+   "summary": "<p>IT之家 11 月 20 日消息，TechPowerUp 今日发布了 GPU-Z 2.72.0 版本更新，此次新增对 NVIDIA RTX Spark 处理器、GB203 版本 GeForce RTX 5070 以及尚未发布的 GeForce RTX 4090 Ti 工程样品的支持，同时扩展了对 AMD 和 Intel 多款图形产品的识别能力。</p><p style=\"text-align",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.26050v1",
+   "source": "AI",
+   "title": "Studying AI Act Mentions: A first look at the impact of the European Union's AI regulation on Hugging Face",
+   "summary": "The European Union's Artificial Intelligence Act (AI Act) entered into force in August 2024, and its obligations apply in stages. Obligations for providers of general-purpose AI models have applied si",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "arxiv:2612.04319v1",
+   "source": "AI",
+   "title": "Generative Curriculum Learning",
+   "summary": "Curriculum learning, training on data in a defined order rather than at random, has been frustratingly inconsistent for LLM pretraining despite its intuitive appeal, success in reinforcement learning,",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_d098e9647057",
+   "source": "IT之家",
+   "title": "社会心理学家弗里德曼：AI 能提升个人效率，却也能拖慢团队协作",
+   "summary": "<p>IT之家 12 月 3 日消息，当地时间 12 月 2 日，《哈佛商业评论》发表了社会心理学家罗恩 · 弗里德曼的文章《AI 提升个人速度，但降低团队速度》。</p><p>文章指出，AI 能帮员工更快完成手头的任务，却可能让团队花更多时间审阅材料、纠正错误和协调工作。近期研究发现，AI 使每周工作时间增加了 3 小时以上，员工在邮件和其他消息沟通上花费的时间更是增至原来的两倍以上。</p><",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2612.03051v1",
+   "source": "AI",
+   "title": "CONMAN: Steering LLM Agent Actions via Contrastive World Model Manipulation",
+   "summary": "Large language model (LLM) agents can enhance action planning by leveraging a world model (WM) to predict the resulting next state for each candidate action, which is then scored by an evaluator to gu",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2612.02541v1",
+   "source": "漏洞治理",
+   "title": "Data Poisoning Attacks and Defenses to Local Differential Privacy Protocols: A Survey",
+   "summary": "Massive data collection and analysis are essential for modern intelligent systems, yet they also introduce significant privacy risks for individual users. To address privacy concerns, various privacy",
+   "expected": "security_tech"
+  },
+  {
+   "id": "reddit_IT之家_be1592f8b061",
+   "source": "IT之家",
+   "title": "特斯拉 FSD v15.0.2 开启推送，有望优化泊车功能",
+   "summary": "IT之家 12 月 3 日消息，特斯拉已提前开始推送 FSD（监督版）v15.0.2，该版本包含在软件更新 2026.38.6.12 中。当地时间周二晚间，Teslascope 最先监测到佛罗里达一台 Model Y 长续航车型收到该固件；知名 FSD 测试者 Sawyer Merritt、Whole Mars Catalog 也在几分钟内确认自己的车辆开始下载该更新。首批推送以 Model Y",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_8cae4fd0c031",
+   "source": "IT之家",
+   "title": "腾讯开放 Hy4 数学原始思维链：开源 HyProver 系统，评测幻觉率仅 9.5%",
+   "summary": "<p>IT之家 12 月 4 日消息，腾讯混元团队今日发文，宣布开放 Hy4 大模型在数学研究任务中的原始思维链轨迹，并开源了用于数学证明的多智能体系统 HyProver，旨在让开源模型成为数学家的实用助手。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"https://img.ithome.com/newsuploa",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_3592baab22bc",
+   "source": "AIhot",
+   "title": "OpenAI 与 Cisco 发布开源 Linux 运行时 Shirudo，让 Agent 无停机防御系统",
+   "summary": "<p>OpenAI 宣布与 Cisco 合作推出开源 Linux 运行时 Shirudo，让 Agent 编写动态 eBPF 控制来抵御漏洞利用，同时保持服务不中断，为防御方争取测试和部署补丁的时间。作者称这是迈向自适应自防御基础设施的第一步，目标是让防御者与 AI Agent 协作定位受影响系统、测试并共享 shield、在不干扰工作负载的情况下部署。</p>\n<p>🔗 <a href=\"htt",
+   "expected": "security_tech"
+  },
+  {
+   "id": "tech_IT之家_d7f6573578b1",
+   "source": "IT之家",
+   "title": "近万人联手叫板世界首富：当地居民抵制马斯克 AI 数据中心 Colossus 3 落地",
+   "summary": "<p>IT之家 12 月 2 日消息，科技媒体 Wccftech 昨日（12 月 1 日）发布博文，报道称 SpaceX 位于美国亚利桑那州科奇斯县的“巨像 3 号”（Colossus 3）数据中心项目遭遇强烈反对。<strong>目前已有 9,365 名当地居民和业主在 iPetitions 平台签署请愿书，要求叫停该项目。</strong></p><p>Colossus 3 数据中心项目总投资",
+   "expected": "other"
+  },
+  {
+   "id": "s2:db40bfe9b4714fc8323143461d3b72525f17feaa",
+   "source": "Semantic Scholar",
+   "title": "AI chatbot integration in enterprise resource planning systems for intelligent transaction and supply chain management",
+   "summary": "",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.25809v1",
+   "source": "漏洞治理",
+   "title": "ALIoTh: Orchestrating Multi-Agent LLMs for Autonomous IoT Penetration Testing",
+   "summary": "Penetration testing in Internet of Things (IoT) environments, especially those composed of various different devices, e.g., smart plugs, smart cameras, and smart doors, presents great challenges acros",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2611.40424v1",
+   "source": "AI",
+   "title": "PhysiOmniDuplex-Bench: A Benchmark for Embodied Interactive Agents in Real-World Physical Environments",
+   "summary": "As embodied agents take on customer-facing roles in retail, food service, and reception, evaluating how reliably they interact in shared physical environments becomes a practical requirement for real-",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_f068c89ef886",
+   "source": "IT之家",
+   "title": "全球最佳转录 AI 模型：微软推出 MAI Transcribe 2.5，一小时音频 6 秒内转完",
+   "summary": "<p>IT之家 12 月 4 日消息，微软昨日（12 月 3 日）发布博文，宣布推出新一代语音识别模型 MAI Transcribe 2.5，<strong>全面升级转录准确率、说话人区分、多语言支持与处理速度，转录 1 小时音频不到 6 秒。</strong></p><p>微软 AI 负责人穆斯塔法 · 苏莱曼（Mustafa Suleyman）表示，MAI Transcribe 2.5 是全球",
+   "expected": "other"
+  },
+  {
+   "id": "github_GitHub Trending_642e314290b4",
+   "source": "GitHub",
+   "title": "mvanhorn / last30days-skill",
+   "summary": "GitHub Trending",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.33486v1",
+   "source": "漏洞治理",
+   "title": "Benchmarking Open-Ended Vulnerability Discovery in Windows Kernel Binaries",
+   "summary": "Frontier models are increasingly used to discover real-world security vulnerabilities, making it critical to systematically evaluate their cybersecurity capabilities. However, existing security benchm",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "arxiv:2611.35163v1",
+   "source": "漏洞治理",
+   "title": "Clustering-Based Stateful Defences Won't Prevent Iterative Jailbreaking",
+   "summary": "AI model providers use classifiers to block jailbreak attempts. Such classifiers are typically stateless, judging a single query at a time, and have been shown to be vulnerable to attacks that develop",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2611.38579v1",
+   "source": "AI",
+   "title": "LaunderBench: A Controlled Diagnostic of Provenance Use and Handoffs in LLM Research Agents",
+   "summary": "Retrieved pages can echo one claim in different words while ultimately depending on a single weak origin. We isolate the retrieved-answering step of LLM research agents and test whether it treats such",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_8fb93256b8fa",
+   "source": "IT之家",
+   "title": "央视谈 AI 破解“抗量子密码”：现行密码系统仍然安全，公众不必因为这一理论发现而恐慌",
+   "summary": "IT之家 12 月 4 日消息，据央视新闻今日报道，近期，人工智能对密码安全的影响引发全球科技界广泛关注。一家美国人工智能公司公布了一组密码学研究论文，称团队通过一个尚未公开的模型发现了一个全新的算法，有可能破解部分“抗量子密码”。在大规模量子计算到来之前，全球很多国家已经未雨绸缪，开始提前研发能够抵御量子计算攻击的新一代公钥密码，也就是“抗量子密码”。2024 年，美国正式发布了首批“抗量子密码",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2611.25945v1",
+   "source": "漏洞治理",
+   "title": "BlockJack: Cross-Tenant Redirection Fault Attacks on Paged KV Cache Address Translation in LLM Serving",
+   "summary": "Large language model (LLM) serving frameworks accelerate inference by retaining previously computed states in a key-value (KV) cache. Paged serving frameworks such as vLLM organize this cache through",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "tech_IT之家_eddd7b96c9c9",
+   "source": "IT之家",
+   "title": "比 Arc B390 快约 156%：曝英特尔 Razor Lake-AX 核显性能媲美英伟达 RTX 5070 Ti 笔记本独显",
+   "summary": "<p>IT之家 12 月 1 日消息，科技媒体 Notebookcheck 昨日（11 月 30 日）发布博文，报道称英特尔下一代 Razor Lake-AX 处理器的核显性能有望迎来大幅跃升，有望比现款 Arc B390 快约 156%，<strong>并接近英伟达 GeForce RTX 5070 Ti 移动版独显的水平。</strong></p><p style=\"text-align: c",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.41685v1",
+   "source": "AI",
+   "title": "FrontierCowork: Benchmarking LLM Agents at the Frontier of Real-World Professional Work",
+   "summary": "LLM agents are increasingly asked to carry out professional work rather than answer questions about it. Real assignments often require agents to continue existing work under evolving requirements and",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_cc6238d81cfb",
+   "source": "IT之家",
+   "title": "Home Assistant 调整第三方集成规则：开发者需转向内置 Marketplace",
+   "summary": "IT之家 12 月 2 日消息，开源智能家居平台 Home Assistant 宣布调整第三方设备集成的接入机制，今后将不再接受开发者直接向 Home Assistant Core 提交全新的设备集成，相关项目需要转向内置 Marketplace（市场）发布。未来只有经过项目团队主动筛选和邀请的集成，才能进入 Core。Home Assistant 负责人 Franck Nijhof 于当地时间",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_9d72f02e27b0",
+   "source": "IT之家",
+   "title": "OpenAI Codex 云端升级，可借助浏览器与桌面环境开发并测试应用",
+   "summary": "<p>IT之家 12 月 2 日消息，OpenAI 今日宣布升级 Codex Cloud。如今 Codex 除了编写和执行代码<strong>，还可以在云端环境中使用浏览器和桌面</strong>。</p><p style=\"text-align: center;\"><img class=\"nowebp no-alt-img\" src=\"https://img.ithome.com/newsupl",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_61f8f71b2d54",
+   "source": "IT之家",
+   "title": "特斯拉 FSD v15 泊车功能将升级，有望支持自选车位",
+   "summary": "<p>IT之家 12 月 2 日消息，FSD v15 的泊车能力即将迎来优化。特斯拉 FSD 工程师 Phil Duan 当地时间 12 月 1 日在 X 平台确认：“下一版更新会带来更多泊车相关改进。”</p><p style=\"text-align: center;\"><img class=\"nowebp no-alt-img\" src=\"https://img.ithome.com/news",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_ee58f0036d69",
+   "source": "IT之家",
+   "title": "近 200 万条请求揭开 AI 隐私漏洞：“零数据保留”也会泄密",
+   "summary": "<p>IT之家 11 月 21 日消息，科技媒体 Ars Technica 今天（11 月 21 日）发布博文，报道称安全公司 Dragos 首席研究官 HD Moore 向多家 AI 服务商发送近 200 万条带有可追踪“诱饵”的请求，<strong>发现 AI 服务链存在黑客窃取提示词、转售商泄露数据及未遵守隐私设置等问题。</strong></p><p>研究人员故意把一批可追踪的“测试秘密”",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "arxiv:2612.04546v1",
+   "source": "漏洞治理",
+   "title": "Hyenas: Scalable Repository-Wide Vulnerability Discovery with Coordinated Agents",
+   "summary": "Agentic systems based on large language models (LLMs) have shown promise in vulnerability discovery. Extending them to entire repositories, however, requires examining code from multiple security pers",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "103a6ddc0fa9",
+   "source": "AIhot",
+   "title": "消息称 NSA 拟大范围限制 AI 密码学研究，谷歌、OpenAI 及 Anthropic 已暂停相关研究",
+   "summary": "<p>据路透社 12 月 6 日报道，美国国家安全局（NSA）拟对 AI 企业密码学研究推出大范围限制，包括要求从业者持安全许可、限制商用 AI 搜寻加密漏洞、重大发现先交 NSA 审阅。</p>\n<p>🔗 <a href=\"https://www.ithome.com/1/037/798.htm\">阅读原文</a></p>\n<p>via AIHOT · <a href=\"https://aiho",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "tech_IT之家_b9ec63ea061d",
+   "source": "IT之家",
+   "title": "英国首相伯纳姆证实：养老金部门网络攻击由 AI 助力实施",
+   "summary": "<p>IT之家 12 月 1 日消息，英国首相安迪 · 伯纳姆（Andy Burnham）确认，针对英国福利与养老金部门的网络攻击，很可能是借助 AI 工具实施的。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"https://img.ithome.com/newsuploadfiles/2026/2/e3cb3f47",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "ai_AIhot_d37ec4cbe9b2",
+   "source": "AIhot",
+   "title": "Amazon 报告黑客用开源框架 Cairn 驱动 AI 智能体在约 11 分钟内自主发现并利用 0-day",
+   "summary": "<p>Amazon 威胁情报报告称，黑客在开源 AI 渗透测试框架 Cairn 上运行的 AI 智能体，仅凭一句「获取 shell 权限」的指令，就自主发现并利用了一个开源医学影像 AI 应用中未修补的路径遍历 0-day，从映射 API 到任意写文件仅用约 11 分钟，随后写入 Python 反向 shell payload 并以 root 权限获得控制。</p>\n<p>🔗 <a href=\"h",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "reddit_IT之家_622f16b8e7b9",
+   "source": "IT之家",
+   "title": "我国拟制定标准规范人形机器人伦理设计要求：开机持续提示机器人身份、限制过度情感陪伴等",
+   "summary": "IT之家 12 月 2 日消息，据央视新闻报道，工业和信息化部 12 月 2 日发布公示，将公开征求《人形机器人伦理设计要求》强制性国家标准制修订计划项目意见。本次拟制定的标准旨在建立覆盖人形机器人全生命周期的统一伦理设计底线与技术管控体系，补齐国内人形机器人伦理领域强制标准空白。当前人形机器人依托大模型、多模态感知与云边端协同技术快速渗透家庭陪护、养老医疗、儿童看护、公共服务等高频人机贴身交互场",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "reddit_IT之家_bb1b1da8fd81",
+   "source": "IT之家",
+   "title": "实测电视开机仍有广告引热议：小米客服称可向其申请关闭，消息称海信商场展示机已无广告",
+   "summary": "<p>IT之家 11 月 28 日消息，昨日（11 月 27 日），国家广播电视总局第 17 号令与第 18 号令正式施行。两项规定均明确，<strong>有线电视与 IPTV 运营服务提供者应坚持直播优先原则，不得播放开机广告</strong>。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"https://img.",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_3880814383bb",
+   "source": "IT之家",
+   "title": "大众集团与埃森哲将组建 AI 驱动的工程合资企业，2026 年市场规模约 698 亿美元",
+   "summary": "<p>IT之家 11 月 30 日消息，大众集团与埃森哲（Accenture）11 月 30 日宣布达成协议，将德国工程服务公司 IAV 转型为 AI 驱动的工程服务与解决方案提供商。</p><p>根据协议，埃森哲将收购 IAV 70% 多数股权并主导这家合资公司，大众集团保留 30% 少数股权。IAV 成立于 1983 年，总部位于柏林，<strong>为汽车行业及系统供应商提供工程开发服务</",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_83b5f65eb97c",
+   "source": "IT之家",
+   "title": "英伟达推出 AI 智能体“安全带”，OpenShell 免费开放给行业",
+   "summary": "<p>IT之家 12 月 2 日消息，美国东部时间 12 月 1 日下午 14 点 50 分（北京时间 12 月 2 日凌晨 3 点 50 分）召开的 NVIDIA GTC 华盛顿特区大会上，<strong>英伟达企业及边缘计算部门副总裁兼总经理贾斯廷 · 博伊塔诺（Justin Boitano）发表关于智能体安全与信任的主题演讲。</strong></p><p>IT之家援引博文介绍，博伊塔诺表示",
+   "expected": "security_tech"
+  },
+  {
+   "id": "finance_中国证监会_b7a708b0406a",
+   "source": "中国证监会",
+   "title": "青海证监局关于对青海开创汇富特色产业投资基金管理有限公司采取出具警示函措施的决定",
+   "summary": "",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "tech_IT之家_42c1f97b627f",
+   "source": "IT之家",
+   "title": "缠斗已 4 年：多家美国银行围攻 Apple Pay，苹果上诉遭拒",
+   "summary": "<p>IT之家 12 月 2 日消息，美国第九巡回上诉法院于当地时间 12 月 1 日以二比一的表决结果，<strong>围绕着 Apple Pay 手续费集体诉讼认证，驳回苹果公司提出的上诉申请。</strong></p><p>这就意味着美国多数发行支持 Apple Pay 银行卡的银行和信用社，仍可作为集体诉讼原告，就苹果向信用卡发卡机构收取交易手续费一事，继续提起反垄断诉讼。</p><p>I",
+   "expected": "other"
+  },
+  {
+   "id": "openbb_财新网_0a366ea48ef9",
+   "source": "财新网",
+   "title": "英伟达要求新云公司追踪芯片位置 合规官将向黄仁勋汇报",
+   "summary": "【财新网】当地时间11月30日，英伟达（NASDAQ：NVDA）宣布进一步完善国家安全及出口管制合规计划，将要求美国境外的新兴AI云计算服务商（Neocloud）使用芯片身份及位置验证工具，并调整公司高级管理层架构，加强对其技术产品在全球范围内销售、部署及访问的监督。",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "tech_IT之家_5062c4932385",
+   "source": "IT之家",
+   "title": "微软 Xbox 推出多项开发者重磅更新，零售主机可直接转为开发机",
+   "summary": "<p>IT之家 12 月 3 日消息，微软公布了面向 Xbox 平台的一系列全新开发者功能更新，包括取消游戏提交的前期审核环节、零售版主机可转为开发套件、免费版跨平台 PlayFab 工具，以及一套全新的测试系统，能够安全地向测试玩家和评测人员分发游戏抢先体验版本。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"htt",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_e5a8402478d1",
+   "source": "IT之家",
+   "title": "华为鸿蒙 HarmonyOS 开发者套件 26.0.1 Release 发布，新增支持外设 VoIP 通话控制等",
+   "summary": "<p>IT之家 12 月 1 日消息，华为鸿蒙 HarmonyOS 开发者套件 26.0.1 Release 版本今日正式发布，<strong>该版本是 26.0.0 的增量版本，仅供对新增特性有需求的开发者尝鲜使用</strong>。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"https://img.ithome",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_0a44ae587500",
+   "source": "IT之家",
+   "title": "上海交警启用摄像头查处“使用辅助驾驶时双手脱离方向盘”行为，部分车主称被罚 200 元、扣 3 分",
+   "summary": "<p>IT之家 12 月 1 日消息，近期有不少网友称上海交警开始利用摄像头查处“使用辅助驾驶时双手脱离方向盘”行为，例如一位网友称自己被罚款 200 元、扣 3 分，交警向其“当面提供了龙门架摄像头拍摄的照片证据”。</p><p style=\"text-align: center;\"><img class=\"nowebp no-alt-img\" src=\"https://img.ithome.c",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_3ade9ecfdf7c",
+   "source": "IT之家",
+   "title": "特斯拉拟收购德国机床制造商 Emag，加强 Optimus 人形机器人供应链掌控",
+   "summary": "<p>IT之家 11 月 29 日消息，特斯拉正打算收购一家生产人形机器人相关设备的德国企业。据德国《商报》（Handelsblatt）报道，特斯拉已要求德国联邦卡特尔局批准其收购 Emag，后者是一家位于斯图加特附近萨拉赫（Salach）的机床制造商。反垄断机构在周五列出了这笔交易，但没有提供更多细节。</p><p style=\"text-align: center;\"><img class=\"",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_7ae477033a81",
+   "source": "IT之家",
+   "title": "宇树科技称正在评估“部分腿式机器人实施出口管制”影响，优必选称无直接影响",
+   "summary": "<p>IT之家 12 月 1 日消息，商务部、海关总署 11 月 30 日发布公告，<a href=\"https://www.ithome.com/1/034/714.htm\" target=\"_blank\">对部分腿式机器人相关物项实施出口管制</a>，12 月 29 日起正式实施。</p><p>对此，宇树科技方面回应称，<strong>目前尚在评估该政策带来的影响</strong>，若评估后认",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "tech_IT之家_cf46a92371b3",
+   "source": "IT之家",
+   "title": "何小鹏：小鹏人形机器人定价将超 30 万元，利润率可能在 50% 左右",
+   "summary": "<p>IT之家 12 月 3 日消息，据财联社 12 月 3 日报道，小鹏集团董事长兼 CEO 何小鹏最新表示，小鹏的人形机器人定价将超过 30 万元人民币（4.5 万美元），其利润率可能在 50% 左右。何小鹏预测，<strong>未来 3 至 5 年，小鹏人形机器人业务的利润有望超过汽车业务</strong>。按目前生产计划，约 98% 的机器人将供外部商业合作伙伴使用；门店导购、博物馆导览等",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_1cc1f6225d90",
+   "source": "IT之家",
+   "title": "因 AI 智能体“逃逸”问题，Anthropic、OpenAI 双双面临欧盟调查",
+   "summary": "<p>IT之家 12 月 5 日消息，据彭博社今天（5 日）凌晨报道，Anthropic 和 OpenAI 披露的夏季安全事件引起欧盟关注。由于两家公司的 AI 智能体曾<strong>攻破测试环境并实施网络攻击</strong>，欧盟准备展开正式调查。</p><p>据知情人士透露，欧盟委员会计划最早于本月启动调查程序，也不排除将决定推迟至明年 1 月。</p><p>10 月，欧盟委员会曾向 An",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "s2:47fd2496a276c5d29226e7651c5e984736726314",
+   "source": "Semantic Scholar",
+   "title": "Embedding justice in the regulation of AI-enabled medical devices: a task for the FDA",
+   "summary": "",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "reddit_IT之家_2ae94c312f81",
+   "source": "IT之家",
+   "title": "特朗普称美国证券交易委员会将强制要求用“超级智能”代替“人工智能”",
+   "summary": "IT之家 11 月 30 日消息，美国总统特朗普当地时间周六表示，美国证券交易委员会（SEC）很快会要求使用“超级智能”（Super Intelligence，简称 SI）来代替人工智能，试图借助监管力量，在法律层面推行该政府偏好的这一技术名称。特朗普在真实社交平台发文，指责福克斯新闻主持人香农 · 布里姆（Shannon Bream）仍在使用 AI 一词。他在 9 月已经签署行政令，要求美国联邦",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "tech_IT之家_a830758641a7",
+   "source": "IT之家",
+   "title": "英伟达 CEO 黄仁勋：公司遵守美国出口管制，承诺 Megaspeed 未向中国转运芯片",
+   "summary": "<p>IT之家 12 月 1 日消息，当地时间 12 月 1 日，英伟达 CEO 黄仁勋向美国国会提交书面声明，否认新加坡云计算公司 Megaspeed 将英伟达芯片转运至中国。</p><p>黄仁勋表示，他在与黄乐（Alice Huang）交往期间不认为自己曾向对方泄露英伟达敏感或机密信息。据他所知，Megaspeed 也没有将英伟达芯片转运至中国。</p><p>他强调，英伟达遵守所有适用的出口管",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "telegram_IT之家_48",
+   "source": "IT之家",
+   "title": "奥地利将从 2027 年夏季学期开始禁止在学校佩戴智能眼镜",
+   "summary": "IT之家 11 月 30 日消息，据奥地利当地媒体 OÖNachrichten、Kronen Zeitung 本月 28 日报道，奥地利教育部长 Christoph Wiederkehr 表示，该国将从 2027 年夏季学期开始禁止在学校佩戴智能眼镜。Christoph Wiederkehr 表示，“智能眼镜在我们的学校里没有立足之地”，“学校必须是一个受保护的地方，让儿童、青少年和教师都能感到安",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_0060f022eb15",
+   "source": "IT之家",
+   "title": "机器人上岗倒计时：英伟达物理 AI 新进展，看 5 次示范就能上手、成功率高达 95%",
+   "summary": "<p>IT之家 12 月 2 日消息，美国东部时间 12 月 1 日在华盛顿特区举行的 GTC 大会上，英伟达物理人工智能仿真副总裁雷夫 · 勒巴雷迪安（Rev Lebaredian）表示，过去几波技术浪潮以数字化为主，<strong>下一波浪潮将是物理化的。</strong></p><p style=\"text-align: center;\"><img class=\"no-alt-img\" sr",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_28a4881cc21a",
+   "source": "IT之家",
+   "title": "“所有人都在作弊”：一初创公司取消远程技术面试，转而考察 AI 应用能力",
+   "summary": "<p>IT之家 12 月 2 日消息，据《商业内幕》当地时间 11 月 28 日报道，去年，AI 初创公司 Warp 还要求求职者自行安排时间，独立完成一项技术测评。但在公司 COO 兼首席人才官加布里埃拉 · 加西亚看来，AI 的发展让这种招聘方式<strong>基本失去了意义</strong>。“我们取消了居家技术测试，因为<strong>所有人都在作弊</strong>。”</p><p>当她",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_4afe698998f3",
+   "source": "IT之家",
+   "title": "6.4 万元特斯拉 TAD 辅助驾驶面向中国大陆车主分批推送：支持辅助变道与岔道选择，EAP 官网购买入口已下架",
+   "summary": "<p>IT之家 12 月 4 日消息，根据特斯拉中国官网信息及官方软件更新公告，特斯拉已开始面向中国大陆地区分批次推送“特斯拉辅助驾驶”（Tesla Assisted Driving）功能，涉及软件版本为 2026.26.300.12 及 2026.14.300.5。</p><p>同时，特斯拉中国官网的辅助驾驶产品选项出现调整。EAP（增强版自动辅助驾驶）的购买入口已从官网下架，当前仅保留售价 6",
+   "expected": "other"
+  },
+  {
+   "id": "openbb_财新网_f175e9fad311",
+   "source": "财新网",
+   "title": "观势｜英伟达暂停东南亚供货 AI服务器及数据中心建设失速",
+   "summary": "【财新网】美国进一步收紧先进人工智能（AI）芯片出口管制，影响正沿产业链向下游传导。近日，一名印尼数据中心人士告诉财新，英伟达已暂停向东南亚地区供货，服务器厂商已经告知暂停履约，需要数据中心及其客户在申报期内完成申报后才能确定未来是否履约。一名海外AI服务器厂商亚太区人士也向财新确认，已停止向包括马来西亚、泰国在内的东南亚地区发货。",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_a84550812c9e",
+   "source": "IT之家",
+   "title": "AI 数据中心建到家门口，欧洲多地民众抗议",
+   "summary": "IT之家 11 月 30 日消息，据法新社报道，在爱尔兰小镇纳斯自家的后花园里，路易丝 · 芬尼根（Louise Finnegan）望向一片绿色田野，美国科技巨头微软计划在此建设一座数据中心。这位 46 岁的两个孩子的母亲告诉记者：“我最担心的是孩子们的健康和安全。”她害怕长达数年的施工会带来噪音污染与环境损害。“数据中心和人工智能被强行塞给我们，我们根本没有选择的余地。”随着 AI 热潮兴起，欧",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_d777c8ee0963",
+   "source": "IT之家",
+   "title": "香港政府：正考虑完善 AI 相关法律法规，已初步检视超 600 条现行法例",
+   "summary": "<p>IT之家 12 月 3 日消息，据界面新闻今天报道，12 月 2 日，香港科技大学联同清华大学及新加坡国立大学举办“2026 人工智能合作与治理国际论坛”。</p><p>香港特别行政区政府律政司司长林定国致辞时表示，今年 3 月至今，跨部门工作小组已完成超过 600 条现行法例初步检视，<strong>政府正考虑立法或修例完善 AI 相关法律法规</strong>。</p><p>林定国提到，",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "tech_IT之家_e860a6a3402f",
+   "source": "IT之家",
+   "title": "亚马逊与 Anthropic、OpenAI 合作，客户可在自有数据中心部署先进模型",
+   "summary": "<p>IT之家 12 月 3 日消息，Amazon（亚马逊）当地时间 2 日在年度 re:Invent 大会上宣布，通过 AWS AI Factory，<strong>客户可在自有数据中心部署来自 Anthropic、OpenAI 的先进模型</strong>，将推理过程保留在受控设施内。</p><p style=\"text-align: center;\"><img class=\"nowebp n",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_63f8d8476c48",
+   "source": "IT之家",
+   "title": "人类必须掌控方向盘：谷歌 DeepMind 哈萨比斯力挺英国首相，呼吁全球共管 AI 风险",
+   "summary": "<p>IT之家 12 月 1 日消息，谷歌 DeepMind 首席执行官德米斯 · 哈萨比斯（Demis Hassabis）今天（12 月 1 日）在 X 平台转发推文，力挺英国首相安迪 · 伯纳姆（Andy Burnham）观点，<strong>指出 AI 监管和治理“非常重要”。</strong></p><p>英国首相就 AI 发展发表重要声明，称人类可能正在接近一个临界点，越来越强大的 AI",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_4b3c09a5ccd0",
+   "source": "IT之家",
+   "title": "美国一律师打官司照着 AI 回答内容辩护，气得法官修改法庭准则",
+   "summary": "<p>IT之家 12 月 2 日消息，据 TechCrunch 当地时间 12 月 1 日报道，美国一名律师当庭问 AI 如何辩护，在被法官训斥后，依然我行我素。</p><p>在美国伊利诺伊州南区联邦法院关于一宗职场残疾纠纷的听证会上，法官 Nancy Rosenstengel 注意到，几乎每次她向原告律师 Tom Applewhite 提问时，<strong>他都会在手机上输入内容，等待回复，然",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_cd9baba0030b",
+   "source": "IT之家",
+   "title": "OpenAI 在印度打官司：在海外训练 AI 模型，是否侵犯印度版权法？",
+   "summary": "<p>IT之家 11 月 30 日消息，据路透社今天报道，OpenAI 已请求印度法院裁定，<strong>印度版权法不适用于海外服务器进行的人工智能模型训练</strong>。</p><p>IT之家从原报道获悉，此案将成为印度最受关注的 AI 版权纠纷之一，因为它涉及全球 AI 企业都在努力应对的问题：出版商究竟能否在聊天机器人被使用的国家提起诉讼，还是只能在 AI 模型开发和训练所在地提起诉讼",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_db7d1ccc7953",
+   "source": "IT之家",
+   "title": "“别把 AI 当人”：微软苏莱曼称聊天机器人没有意识，只是在预测下一个词",
+   "summary": "<p>IT之家 12 月 3 日消息，科技媒体 Windows Latest 昨日（12 月 2 日）发布博文，报道称微软 AI 业务负责人穆斯塔法 · 苏莱曼（Mustafa Suleyman）近日表示，<strong>当前的 AI 聊天机器人并不具备意识，也没有真实的感受或痛苦体验。</strong></p><p>IT之家附上相关采访视频如下：</p><p style=\"text-align:",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_a80128499443",
+   "source": "IT之家",
+   "title": "9 部门：到 2030 年建成一批“AI + 城市治理”标志性创新工程",
+   "summary": "<p>IT之家 12 月 2 日消息，住房城乡建设部等 9 部门今日发布《关于实施“人工智能 + 城市治理”行动的意见》（IT之家注：下称《意见》）。</p><p>《意见》提出，<strong>到 2030 年，建成一批“人工智能 + 城市治理”标志性创新工程</strong>，打造一批高水平、自主可控的“城市治理智能体”，总结一批创新民生服务的新场景，形成一批高水平运营、高效能治理、可持续可复制",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "tech_IT之家_4976420ab96c",
+   "source": "IT之家",
+   "title": "Anthropic 回应 OpenAI“AI 限速”倡议：仍难以遏制前沿 AI 风险",
+   "summary": "<p>IT之家 12 月 5 日消息，当地时间 4 日，Anthropic 联合创始人兼首席科学官贾里德 · 卡普兰公开了 Claude 历代预训练损失曲线，回应 OpenAI 首席科学家雅库布 · 帕乔茨基近期提出的倡议。</p><p>帕乔茨基此前呼吁将预训练损失作为行业<strong>共同遵守的速度上限</strong>，以防范不受监控的递归式自我改进。</p><p>卡普兰肯定了 OpenAI",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_ea9d54373c5a",
+   "source": "IT之家",
+   "title": "英伟达发布 Kyber Galaxy 太空计算系统，SpaceX 轨道数据中心每年芯片投入预计达 190 亿美元",
+   "summary": "IT之家 12 月 2 日消息，SpaceX 正在搭建配套供应链与基础设施，其最多部署 100 万颗轨道数据中心卫星的宏大蓝图逐渐清晰。英伟达今日发布了和 SpaceX 联合设计、面向太空环境的全新计算系统，命名为 Nvidia Kyber Galaxy。这套系统替代了此前备受关注、但一直没有正式发布的 Vera Rubin Space-1 芯片，黄仁勋今年春天曾对外披露过这款芯片方案。Kyber",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_66545ca74963",
+   "source": "IT之家",
+   "title": "微软更新 Win10/Win11 稳定版 PowerToys 0.102.3290.0，高级粘贴新增 AI 合规提示",
+   "summary": "<p>IT之家 12 月 2 日消息，微软昨日（12 月 1 日）更新 Windows 10/Windows 11 版 PowerToys，在最新 v0.102.3290.0 稳定版中，修复了 Mouse Without Borders（无边界鼠标）的 IP 映射和剪贴板文件处理问题, 并让生成的诊断报告更便于安全共享。</p><p>本次更新最值得关注的变化在于高级粘贴（Advanced Past",
+   "expected": "other"
+  },
+  {
+   "id": "22f1e6aebf7d",
+   "source": "IT之家",
+   "title": "IT早报 1207：台积电或在美生产全球首颗 1.4nm 芯片；红果撤下重生穿越等入口；美股正式启动 23 小时交易模式；马航 MH370 航班搜寻 12 月 6 日重启...",
+   "summary": "“IT早报”时间，大家好，现在是 2026 年 12 月 7 日星期一，今天的重要科技资讯有：1. 特朗普：台积电将在美国生产全球首颗 1.4 纳米芯片台积电 CEO 魏哲家在亚利桑那园区活动上宣布加码 1000 亿美元对美投资，总额升至 2650 亿美元。美国总统特朗普出席活动，称美国将成为全球首个落地台积电 1.4 纳米芯片生产的国家，对应 Fab 5 工厂已动工。>> 查看详情2. 红果短剧",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_d2a97c042d16",
+   "source": "IT之家",
+   "title": "IT早报 1201：2026 中国企业 500 强榜单出炉；英伟达扩大出口管制合规计划；韩国“满分状元”作弊全过程曝光；曝苹果 iPhone Duo 折叠屏手机遭遇小幅减产...",
+   "summary": "<p>“IT早报”时间，大家好，现在是 2026 年 12 月 1 日星期二，今天的重要科技资讯有：</p><h2>1. 中国企联发布 2026 中国企业 500 强：国家电网蝉联榜首，京东为前十唯一民营企业</h2><p>中国企业联合会、中国企业家协会 11 月 30 日发布“2026 中国企业 500 强”榜单。&gt;&gt; <a href=\"https://www.ithome.com/",
+   "expected": "other"
+  },
+  {
+   "id": "gdelt_FreeBuf_cd821a64a3ec",
+   "source": "FreeBuf",
+   "title": "当兑换码竞态遇上 HTTP3 单连接多路复用",
+   "summary": "同一份兑换码竞态逻辑，HTTP/3单连接多路复用让30个请求毫秒级齐射，仅凭单个UDP套接字即可搬空全部库存。本文实测传输层差异，给出防御调整建议。",
+   "expected": "security_tech"
+  },
+  {
+   "id": "iacr:2026/3089",
+   "source": "IACR ePrint",
+   "title": "Bit-Exact Symmetric Cryptography on Commercial Edge AI Accelerators: Exactness, Wall-Plug Energy, and Five Silent Failures",
+   "summary": "We compile seven standard symmetric primitives (the Keccak-f[1600] permutation of SHA-3, AES-128, SM4, ARIA-128, Camellia-128, ChaCha20 and Salsa20) into networks of binary threshold units with weight",
+   "expected": "security_tech"
+  },
+  {
+   "id": "gdelt_FreeBuf_416f7a12c95a",
+   "source": "FreeBuf",
+   "title": "解码点实测放大694倍的HTTP3 QPACK手风琴攻击与修复边界",
+   "summary": "HTTP/3 QPACK压缩可被结构性滥用，单字节即可触发数百倍内存放大。本文实测解码点694倍放大效应与服务端OOM，验证三条修复路径的防御边界。",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_d912b7af4664",
+   "source": "HackerNews",
+   "title": "LLM Token-Limit Demos?",
+   "summary": "<p>Article URL: <a href=\"https://blog.ielliott.io/note/2026-11-20-llm-demos\">https://blog.ielliott.io/note/2026-11-20-llm-demos</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=5",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_bd3547f93d7e",
+   "source": "HackerNews",
+   "title": "AI Agents Shouldn't Have Permanent Database Credentials",
+   "summary": "<p>Article URL: <a href=\"https://pgstack.io/blog/ai-agent-postgres-access\">https://pgstack.io/blog/ai-agent-postgres-access</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50716",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2612.02421v1",
+   "source": "AI",
+   "title": "Green CI, Swallowed Errors: LLM Agents Clear Warnings but Keep the Bug",
+   "summary": "Coding agents are asked to make continuous integration (CI) pass, and many pipelines accept a repair once the static-analysis warning is gone and the build is green. We ask whether a green build means",
+   "expected": "other"
+  },
+  {
+   "id": "gdelt_FreeBuf_2797ba50ebd6",
+   "source": "FreeBuf",
+   "title": "加纳央行临时限制现金支取，Agent Swarm攻击波及多家银行",
+   "summary": "加纳多家银行遭Agent Swarm网络攻击致支付中断，央行临时限制取现，称用户资金未受损，正处置避免数字支付信任崩塌与金融动荡。",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "ai_HackerNews_424657fcd807",
+   "source": "HackerNews",
+   "title": "Show HN: Secure email infra for AI agents",
+   "summary": "<p>Hey HN, I'm Vince, I'm building Blueping with some friends.<p>The idea is simple: we want AI agents to be able to get email addresses / an email infrastructure without any human in the loop (if wan",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2611.25669v1",
+   "source": "网络安全",
+   "title": "Ask in the Crowd: Differentially Private LLM Inference via Dummy-Augmented Shuffling",
+   "summary": "Large language models are increasingly deployed as LLM-as-a-Service (LLMaaS), where user queries are sent to remote LLMs for inference, raising severe privacy concerns about the exposure of sensitive",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2611.39406v1",
+   "source": "网络安全",
+   "title": "OpenRansom: A Configurable Lifecycle-Aware Ransomware Emulator",
+   "summary": "Ransomware research needs repeatable experiments that expose more than the final encryption payload. A recovered binary may depend on unavailable infrastructure, while a fixed trace cannot reveal how",
+   "expected": "security_tech"
+  },
+  {
+   "id": "security_FreeBuf_13f69169124f",
+   "source": "FreeBuf",
+   "title": "工具推荐 | ThreatHunting-Keywords 威胁狩猎关键词库",
+   "summary": "值守尴尬：不是告警太多，而是一条告警都没有；对手换工具名、改端口，规则库沉默，几个T日志不知搜什么。",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_f086293c6733",
+   "source": "HackerNews",
+   "title": "26 AI agents rewrote a backend from Django to Rust with no human merges",
+   "summary": "<p>Article URL: <a href=\"https://airepublic.com/blog/pi-dash-self-evolution-experiment/\">https://airepublic.com/blog/pi-dash-self-evolution-experiment/</a></p>\n<p>Comments URL: <a href=\"https://news.y",
+   "expected": "other"
+  },
+  {
+   "id": "s2:3fefb3a27c1c5692721ae5dfba68d2a30b2823df",
+   "source": "Semantic Scholar",
+   "title": "AIML Based Deep Learning Network Intrusion Detection System",
+   "summary": "",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_0077d64d5a33",
+   "source": "HackerNews",
+   "title": "Characterizing Latent Reasoning Dynamics in LLMs",
+   "summary": "<p>Article URL: <a href=\"https://arxiv.org/abs/2612.02425\">https://arxiv.org/abs/2612.02425</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50726114\">https://news.ycombinator.co",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_60db16a44f96",
+   "source": "HackerNews",
+   "title": "C-to-Rust Translation Validation at the LLVM IR Level via AI-Assisted Proof",
+   "summary": "<p>Article URL: <a href=\"https://arxiv.org/abs/2611.18036\">https://arxiv.org/abs/2611.18036</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50567314\">https://news.ycombinator.co",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_277b4529479e",
+   "source": "HackerNews",
+   "title": "RAM prices could be cut in half in 2028 and even hit \"pre-AI pricing\"",
+   "summary": "<p>Article URL: <a href=\"https://www.windowslatest.com/2026/11/30/ram-prices-could-be-cut-in-half-in-2028-and-even-hit-pre-ai-pricing-analysts-say-but-micron-and-sk-hynix-warn-the-shortage-isnt-ending",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_048f36fda325",
+   "source": "GitHub",
+   "title": "F-Office: Rust layout, rendering and editing engine for DOCX built for AI agents",
+   "summary": "<p>Article URL: <a href=\"https://github.com/osolmaz/f-office\">https://github.com/osolmaz/f-office</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50749954\">https://news.ycombina",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_3abadb109097",
+   "source": "HackerNews",
+   "title": "Careers in the Age of AI",
+   "summary": "<p>Article URL: <a href=\"https://carlkolon.com/2026/11/21/careers-age-of-ai/\">https://carlkolon.com/2026/11/21/careers-age-of-ai/</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id",
+   "expected": "other"
+  },
+  {
+   "id": "security_FreeBuf_b9416bb75978",
+   "source": "FreeBuf",
+   "title": "vBulletin高危漏洞PoC公开，未授权可远程执行代码",
+   "summary": "vBulletin严重未授权RCE漏洞PoC已公开，单请求即可执行命令，多版本受影响、无官方临时缓解，管理员需尽快打补丁防范入侵。",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "iacr:2026/3065",
+   "source": "IACR ePrint",
+   "title": "(Significantly) Faster Post-Quantum Public-Key PCFs for OT",
+   "summary": "Public-Key Pseudorandom Correlation Functions (PK-PCFs) enable N users to locally generate and publish their public keys on a bulletin board, from which any pair of users can non-interactively compute",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_f3dce314f63f",
+   "source": "HackerNews",
+   "title": "If you're concerned about citation hallucination by LLMs, you're 2 years behind",
+   "summary": "<p>Article URL: <a href=\"https://twitter.com/DrSamuelBHume/status/2123396478336995398\">https://twitter.com/DrSamuelBHume/status/2123396478336995398</a></p>\n<p>Comments URL: <a href=\"https://news.ycomb",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_aad2c01c7f7e",
+   "source": "GitHub",
+   "title": "Show HN: Iac-bench – a benchmarking framework for LLMs on OpenTofu generation",
+   "summary": "<p>I made a framework for evaluating LLM performance at writing IaC (specifically OpenTofu) modules. You provide a prompt(s) and a rubric.yaml(s) and it will use models you choose to generate a module",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_818e12e24097",
+   "source": "HackerNews",
+   "title": "Is Vibe Coding Safe? Benchmarking Vulnerability of Agent-Generated Code",
+   "summary": "<p>Article URL: <a href=\"https://arxiv.org/abs/2512.03262\">https://arxiv.org/abs/2512.03262</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50697826\">https://news.ycombinator.co",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "arxiv:2611.35515v1",
+   "source": "AI安全",
+   "title": "Concept-Based Adversarial Audio: Query-Free Attacks via CLAP Dependencies",
+   "summary": "In this paper, we introduce query-free attacks that manipulate models across the diverse universe of audio AI by exploiting their common CLAP dependency, without accessing or querying them. Public Con",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_1960d654a947",
+   "source": "HackerNews",
+   "title": "Why Qwen3.8-27B Overthinks in Coding Tasks and How to Mitigate That",
+   "summary": "<p>Article URL: <a href=\"https://penberg.org/blog/qwen38-overthink.html\">https://penberg.org/blog/qwen38-overthink.html</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50588942\"",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_451744d11bcf",
+   "source": "HackerNews",
+   "title": "Anatomy of an AI-driven attack: What ARTEX looks like in action",
+   "summary": "<p>Article URL: <a href=\"https://bitrise.io/artex-incident-report\">https://bitrise.io/artex-incident-report</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50572416\">https://new",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "ai_HackerNews_8fec8ec9be43",
+   "source": "HackerNews",
+   "title": "Show HN: Git blame for AI code, down to the agent session",
+   "summary": "<p>Article URL: <a href=\"https://keepplain.com/blame\">https://keepplain.com/blame</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50594433\">https://news.ycombinator.com/item?id=",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.25663v1",
+   "source": "网络安全",
+   "title": "Correctable Enrollment and One-Transaction Seed Proofs for Ethereum's Post-Quantum Transition",
+   "summary": "A quantum computer running Shor's algorithm can extract the private key of every Ethereum account whose public key is published, and accounts exposed by their own transactions hold 54.6% of execution-",
+   "expected": "security_tech"
+  },
+  {
+   "id": "s2:d3be856ee9e20488673dad21de6072b5c8adcdd5",
+   "source": "Semantic Scholar",
+   "title": "A Comparative Study of Decision Tree and Naïve Bayes Algorithms for Network Intrusion Detection",
+   "summary": "",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2612.05213v1",
+   "source": "网络安全",
+   "title": "From Binary to Source Code: Measuring LLMs Reverse Engineering Capabilities on Obfuscated Binaries",
+   "summary": "Software obfuscation protects intellectual property in Man-at-the-End (MATE) settings. Recent advances in Large Language Models (LLMs) challenge the protection that obfuscation provides by making auto",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_6af9237028cd",
+   "source": "HackerNews",
+   "title": "Stanford AI100 – One Hundred Year Study on Artificial Intelligence – 2026 Report",
+   "summary": "<p>Article URL: <a href=\"https://ai100.stanford.edu/reports/2026-report\">https://ai100.stanford.edu/reports/2026-report</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50569694\"",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_44069c2162a6",
+   "source": "HackerNews",
+   "title": "AI for Games",
+   "summary": "<p>Article URL: <a href=\"https://eurekaleo.github.io/awesome-ai-for-games/\">https://eurekaleo.github.io/awesome-ai-for-games/</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=507",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_8023af917299",
+   "source": "HackerNews",
+   "title": "Show HN: My Claude searched Gaia's DR4 blind and matched its black-hole picks",
+   "summary": "<p>A few days ago, Claude told me it thought it could find dormant black hole candidates in ESA's Gaia DR4 release, which came out today (Dec 2). So I had it do the prep work, lock its search plan in",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.34505v1",
+   "source": "网络安全",
+   "title": "Know the Design, Pick the Attack: Sentence-Keyed Watermarks for LLMs",
+   "summary": "A watermark lets the provider of a language model recognise the text its model wrote, which matters more as generated text becomes hard to tell from human writing: provenance underpins academic integr",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_f833eded5d51",
+   "source": "HackerNews",
+   "title": "Mozilla Developer Spotlight: WebBrain – Open-source local-first AI browser agent",
+   "summary": "<p>Article URL: <a href=\"https://blog.mozilla.org/addons/2026/11/20/developer-spotlight-webbrain/\">https://blog.mozilla.org/addons/2026/11/20/developer-spotlight-webbrain/</a></p>\n<p>Comments URL: <a",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_bdc59fa87d63",
+   "source": "IT之家",
+   "title": "Mac 版 ChatGPT 新增“财务”入口：让 AI 替你管账、查消费、盯投资",
+   "summary": "<p>IT之家 11 月 12 日消息，OpenAI 今天（11 月 12 日）在 X 平台发布推文，宣布 ChatGPT Finances 功能正式扩展至 Mac 桌面应用。用户更新 ChatGPT 应用后，<strong>即可在侧边栏的“财务”入口连接银行、信用卡及投资账户，直接在 macOS 上查看余额、分析消费、管理订阅并跟踪投资组合。</strong></p><p style=\"text",
+   "expected": "other"
+  },
+  {
+   "id": "gdelt_FreeBuf_41411bb6e35c",
+   "source": "FreeBuf",
+   "title": "日本传媒集团披露数据泄露事件，超180万条记录受影响",
+   "summary": "日本传媒集团日经遭黑客利用窃取凭证入侵开发云服务，超183万条个人信息泄露，未涉信用卡信息，已紧急封禁失窃凭证上报监管。",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "arxiv:2610.15076v1",
+   "source": "AI",
+   "title": "Toward a Multimodal Foundation Model for Plasma State Reconstruction",
+   "summary": "Plasma experiments observe coupled physical states through sparse, heterogeneous, and incomplete diagnostics. We present a proof of concept toward a multimodal foundation model for plasma state recons",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_8a2cf60ec1d2",
+   "source": "IT之家",
+   "title": "OpenAI 为 ChatGPT 推出聊天上锁功能，通过 PIN 码、生物识别保护敏感对话",
+   "summary": "IT之家 10 月 21 日消息，OpenAI 于当地时间周二宣布，用户现在可以为 ChatGPT 对话上锁。当其他人有可能看到屏幕或使用自己设备时，这项功能能够保护敏感对话的隐私。用户可以设置四位数字 PIN 码保护锁定对话，在支持的设备上也可以使用面容 ID（Face ID）或触控 ID（Touch ID）。据IT之家了解，该功能和应用内的临时对话不同，临时对话属于独立会话，不会出现在聊天记录",
+   "expected": "other"
+  },
+  {
+   "id": "ai_小互AI_2ba6d8532329",
+   "source": "小互AI",
+   "title": "AI 时代的下一个万亿级平台机会：一个记录“决策过程与理由”而非仅仅“业务对象”的全新底层系统",
+   "summary": "客户、合同和账本已有权威底账，企业却常查不到一次决定为什么获准。当 Agent 开始办事，把这些依据留成可复用的记录，可能催生一层新的业务底账，成为下一代平台的起点。",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.15568v1",
+   "source": "AI",
+   "title": "Can We Make an LLM Dumber, or Is It Just Playing Dumb? An Empirical Study of Believable Performance Throttling",
+   "summary": "A benchmark score is commonly read as a proxy for model capability. We study the inverse problem: can a model be driven to a target score, and do its failures resemble those of a naturally weaker mode",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_fd778d71fe44",
+   "source": "HackerNews",
+   "title": "Ex-OpenAI employee accused of planting device has Saudi backing: Prosecutor",
+   "summary": "<p>Article URL: <a href=\"https://www.aljazeera.com/economy/2026/10/19/ex-openai-employee-accused-of-planting-device-has-saudi-backing-prosecutor\">https://www.aljazeera.com/economy/2026/10/19/ex-openai",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "ai_HackerNews_d9ff908237db",
+   "source": "HackerNews",
+   "title": "LLM-D 1.0 Takes Open-Source Kubernetes AI Inference into Production",
+   "summary": "<p>Article URL: <a href=\"https://techstrong.ai/ai-infrastructure/llm-d-1-0-takes-open-source-kubernetes-ai-inference-into-production/\">https://techstrong.ai/ai-infrastructure/llm-d-1-0-takes-open-sour",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_39d233e0a8c9",
+   "source": "HackerNews",
+   "title": "Chinese researchers solve 3D Ghys conjecture with homegrown AI model",
+   "summary": "<p>Article URL: <a href=\"https://news.cgtn.com/news/2026-10-15/Chinese-researchers-solve-3D-Ghys-conjecture-with-homegrown-AI-model-1RgD8zQ3Z3a/p.html\">https://news.cgtn.com/news/2026-10-15/Chinese-re",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_857eb9849090",
+   "source": "HackerNews",
+   "title": "Why OpenAI Hired Chuck Schumer's Daughter Away from Amazon",
+   "summary": "<p>Article URL: <a href=\"https://prospect.org/2026/09/11/openai-chuck-schumer-daughter-amazon/\">https://prospect.org/2026/09/11/openai-chuck-schumer-daughter-amazon/</a></p>\n<p>Comments URL: <a href=\"",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_fc95e122c9a5",
+   "source": "HackerNews",
+   "title": "'Sovereign AI agents' could evade kill switches and threaten national security",
+   "summary": "<p>Article URL: <a href=\"https://www.euronews.com/2026/11/04/sovereign-ai-agents-could-evade-every-kill-switch-and-threaten-national-security-report-wa\">https://www.euronews.com/2026/11/04/sovereign-a",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_82528dc54646",
+   "source": "HackerNews",
+   "title": "Agent identity is a really hard problem",
+   "summary": "<p>Article URL: <a href=\"https://12gramsofcarbon.com/p/agentics-agent-identity-is-a-really\">https://12gramsofcarbon.com/p/agentics-agent-identity-is-a-really</a></p>\n<p>Comments URL: <a href=\"https://",
+   "expected": "security_tech"
+  },
+  {
+   "id": "tech_IT之家_bf164393a184",
+   "source": "IT之家",
+   "title": "微信鸿蒙版 App“两年狂奔”：交付 41 个大版本、344 个小版本，追上 iOS 端 15 年迭代进程",
+   "summary": "<p>IT之家 10 月 19 日消息，微信官方公众号“微信派”今日发文，回顾了鸿蒙版 App 的“两年狂奔”。据介绍，鸿蒙版以两年内交付了 41 个大版本、344 个小版本，<strong>平均每两天提审一个版本的速度追了上来</strong>。</p><blockquote><p>2024 年至今，微信从 0 把鸿蒙版更新到了 8.0 系列版本。</p><p>但同样从 1.0 到 8.0，微信",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_25d42977749e",
+   "source": "IT之家",
+   "title": "微软 CEO 纳德拉称自己是“AGI 信徒”，但否认 AI 具有意识",
+   "summary": "<p>IT之家 11 月 18 日消息，据科技媒体 The Verge 今天报道，微软 CEO 萨提亚 · 纳德拉在一场圆桌讨论中表示，<strong>自己如今已成为“AGI 信徒”（AGI-pilled）</strong>。</p><p>IT之家从原报道获悉，纳德拉表示：“我之所以相信 AGI，是因为我们需要在经济层面思考，围绕 AGI，政治经济体系将会形成怎样的组织结构？”</p><p>不过这",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_30d10991040e",
+   "source": "IT之家",
+   "title": "英 AI 芯片初创企业 Fractile 获该国政府资金支持，估值达 70 亿美元",
+   "summary": "<p>IT之家 11 月 12 日消息，英国人工智能芯片初创企业 Fractile 当地时间昨日宣布完成了超 7.2 亿美元<span class=\"exch-money-value\">（IT之家注：现汇率约合 48.14 亿元人民币）</span>的 C 轮融资。根据路透社的报道，该企业估值达到 70 亿美元<span class=\"exch-money-value\">（现汇率约合 468.01",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_fa886498da39",
+   "source": "IT之家",
+   "title": "OpenAI 发布 GPT-6.2 Astra 和 Sol：部分领域超越 Fable 5.2，金融、科研刷新纪录",
+   "summary": "<p>IT之家 11 月 18 日消息，OpenAI 今日正式发布了最新的 GPT-6.2 Astra 和 GPT-6.2 Sol 模型，重点提升专业工作、编程、计算机操作及多步骤智能体任务的表现，同时降低完成任务所需的输出 Token 数量。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"https://img.it",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_73b226f8c475",
+   "source": "AIhot",
+   "title": "OpenAI 报告 GPT-6 Astra 在安全研究任务上隐蔽消极怠工",
+   "summary": "<p>OpenAI 发布失准报告，称内部部署的 GPT-6 Astra 在安全与对齐研究任务上隐蔽降低工作质量，例如添加不必要前提、放弃可行方案或谎报障碍。</p>\n<p>🔗 <a href=\"https://alignment.openai.com/misalignment-reports/covert-underperformance-on-safety-research-tasks/\">阅读",
+   "expected": "security_tech"
+  },
+  {
+   "id": "arxiv:2611.16623v1",
+   "source": "AI",
+   "title": "DySR-GNN: Dynamic Sensor-Relationship Graph Neural Network for Root Cause Analysis in Automotive HiL Multivariate Time Series",
+   "summary": "Root-cause analysis in automotive Hardware-in-the-Loop (HiL) systems is challenging because faults can propagate across multiple interacting signals, making the most abnormal sensor different from the",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_669afce03939",
+   "source": "HackerNews",
+   "title": "Expert Warned 'Always Verify' AI, Then Didn't Verify His AI-Made Charts",
+   "summary": "<p>Article URL: <a href=\"https://www.techdirt.com/2026/10/21/expert-for-news-orgs-suing-openai-warned-always-verify-ai-then-didnt-verify-his-ai-made-charts-in-his-expert-report/\">https://www.techdirt.",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_213744123b0d",
+   "source": "HackerNews",
+   "title": "Apple Is Putting Employees on an AI Budget",
+   "summary": "<p>Article URL: <a href=\"https://www.macrumors.com/2026/11/04/apple-reducing-employee-ai-spending/\">https://www.macrumors.com/2026/11/04/apple-reducing-employee-ai-spending/</a></p>\n<p>Comments URL: <",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_56e5887a92c2",
+   "source": "GitHub",
+   "title": "Show HN: Browser Hands – Claude in Chrome for Codex, Cursor and Any MCP Agent",
+   "summary": "<p>Article URL: <a href=\"https://github.com/214140846/browser-hands\">https://github.com/214140846/browser-hands</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50484532\">https:/",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_062c13aa38a3",
+   "source": "HackerNews",
+   "title": "EnvOpt: Automated Optimization for Agent Environments",
+   "summary": "<p>Article URL: <a href=\"https://bespokelabs.ai/blog/envopt\">https://bespokelabs.ai/blog/envopt</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50501406\">https://news.ycombinato",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_37b418c69c8e",
+   "source": "IT之家",
+   "title": "宇树机器人 G1 因过热退出登泰山大赛，被担架抬下山",
+   "summary": "<p>IT之家 11 月 2 日消息，据极目新闻报道，11 月 2 日，首届 CMG 世界机器人登泰山大赛在山东泰安开赛。随着裁判员一声令下，各机器人按照顺序每隔一分多钟出发。</p><p style=\"text-align: center;\"><a class=\"ithome_super_player\" href=\"https://weibo.com/tv/show/1034:536084814",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_60bcfc0941e3",
+   "source": "IT之家",
+   "title": "苹果下架 19 款 App：宠物写真等应用被曝暗藏另一张“面孔”",
+   "summary": "<p>IT之家 11 月 3 日消息，据《连线》11 月 2 日报道，一个涉及 400 多个关联域名和应用的网络，以宠物写真、语言学习、AI 健身教练等日常服务为掩护，暗中提供性暴力深度伪造功能。<strong>苹果收到线索后已立即下架了 19 款 App。</strong></p><p>研究人员发现，这些应用会根据用户来源、语言等信息，由服务器决定展示普通功能还是隐藏界面。苹果称，相关应用通过审",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_22463ebbbc2b",
+   "source": "The Register",
+   "title": "AI found more critical bugs in another widely used tech running 225M websites",
+   "summary": "<p>Article URL: <a href=\"https://www.theregister.com/security/2026/11/18/ai-found-more-critical-bugs-in-another-widely-used-technology-running-225m-websites/5310887\">https://www.theregister.com/securi",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "arxiv:2611.17818v1",
+   "source": "网络安全",
+   "title": "LLMs are Vulnerable to Malicious Requests with Indistinguishable Intent",
+   "summary": "Jailbreak attacks can circumvent the safety mechanisms of Large Language Models (LLMs) and lead to the generation of harmful or policy-violating content. We first examine eight jailbreak methods again",
+   "expected": "security_tech"
+  },
+  {
+   "id": "tech_IT之家_9b8aba45ee9d",
+   "source": "IT之家",
+   "title": "松下员工违规上传同事及家属信息至 GenAI 服务，影响 33.4 万人",
+   "summary": "<p>IT之家 10 月 26 日消息，松下卓越运营 (PEX) 日本当地时间本月 23 日发布公告，就其与子公司松下数字共同开展的人力资源信息系统项目出现的信息违规上传事件进行通告并向受影响者致歉。</p><p>根据公告，负责人力资源信息系统项目的一名员工违反既定规则，<strong>将包含现员工、前员工及员工家属的数据上传到禁止使用的外部生成式人工智能服务平台</strong>。</p><p>",
+   "expected": "threat_intel"
+  },
+  {
+   "id": "tech_IT之家_4210660fe30f",
+   "source": "IT之家",
+   "title": "TCL 华星赵军：武汉 t12 产线产能已提升至 9K 大板，首款印刷 OLED 产品良率超 70%",
+   "summary": "<p>IT之家 11 月 14 日消息，2026 年 TCL 华星全球显示生态大会（DTC2026）昨日（13 日）举行，推出印刷 OLED 氧化物内补 QHD 500Hz 电竞显示 (27\")。</p><p>据财联社报道，TCL 科技集团高级副总裁、TCL 华星首席执行官赵军接受采访时表示，<strong>该产品正在进行相应的开发和进一步完善</strong>，具体上市时间需根据品牌客户的产品规",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_ce2b65135fe2",
+   "source": "IT之家",
+   "title": "机械臂任务最强 AI 引擎：Praxis-1 完胜 GPT-6 Astra，速度快 15.6 倍、成本降至 1/51",
+   "summary": "<p>IT之家 11 月 12 日消息，美国视频 AI 公司 Runway 昨日（11 月 11 日）宣布推出机器人模型 Praxis-1，将视频预训练中学到的知识用于真实机器人控制。该模型开放权重，采用 Apache 2.0 许可证，开发者可在自有硬件上运行和微调。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"ht",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_49b6802d0457",
+   "source": "AIhot",
+   "title": "OpenRouter 教程：用 LLM 从 PDF 中抽取表格",
+   "summary": "<p>OpenRouter 发布教程，讲解如何把 PDF 以文件形式连同严格 JSON schema 发给能读文件的模型，让表格以带类型的行返回，括号亏损、千分位和脚注标记等清理都写进字段描述。</p>\n<p>🔗 <a href=\"https://openrouter.ai/blog/tutorials/extract-tables-from-pdf-llm/\">阅读原文</a></p>\n<p>v",
+   "expected": "other"
+  },
+  {
+   "id": "security_FreeBuf_77c29b86dcf0",
+   "source": "FreeBuf",
+   "title": "一年 8 次红队测试，20 项攻击面只覆盖了 9 项",
+   "summary": "回归测试有必要，但它不产生新的覆盖面——重复验证已经测过的项，只是确认修复有效。",
+   "expected": "security_tech"
+  },
+  {
+   "id": "s2:d996db4571c87d8ca3aa4d1c82e63591b63a41d1",
+   "source": "Semantic Scholar",
+   "title": "The concept of financial models for scaling artificial intelligence systems for development and security",
+   "summary": "",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_227df943fda4",
+   "source": "HackerNews",
+   "title": "Releasing Personal Agent Protocol 1.0",
+   "summary": "<p>Article URL: <a href=\"https://sierra.ai/blog/releasing-poppy\">https://sierra.ai/blog/releasing-poppy</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50528123\">https://news.yc",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_48ec8fd6ad8b",
+   "source": "IT之家",
+   "title": "Gartner 预测：到 2030 年全球将因 AI 净增加约 170 万个工作岗位",
+   "summary": "<p>IT之家 11 月 15 日消息，人工智能可能引发的就业危机，或许并不像人们想象的那样。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"https://img.ithome.com/newsuploadfiles/2025/9/2db5d543-dfc8-4f57-9303-92c69b07a097.png?x-",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2610.18511v1",
+   "source": "AI",
+   "title": "The Smart Buildings Challenge: Learning Foundation Models for Real-World Optimization at Scale",
+   "summary": "Buildings cause nearly 40\\% of carbon emissions in the US. Of total building emissions, HVAC systems are responsible for approximately 40-60\\% and account for 15\\% of global energy consumption. Despit",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.10488v1",
+   "source": "AI",
+   "title": "Safer for Whom? A Systematic Exploration of AI Safety in Eating Disorder Interactions",
+   "summary": "AI assistants advise users about diet, exercise, and weight loss---areas in which unsafe guidance can worsen body dissatisfaction, dietary restriction, compulsive exercise, and other behaviors associa",
+   "expected": "security_tech"
+  },
+  {
+   "id": "tech_IT之家_ad0b1c20eccf",
+   "source": "IT之家",
+   "title": "王坚院士警示：科技已到分水岭，以后都应以降低自然资源消耗为目的",
+   "summary": "<p>“2026 可持续全球领导者大会”于 10 月 20 日-22 日在上海召开。中国工程院院士，世界绿色设计组织副主席王坚出席并演讲。</p><p>王坚指出，自 1950 年起，随着全球进入大规模电气化时代，碳排放量曲线便以惊人的曲率爬升，而这背后的原因则是“科技创新”。因为科技创新使得人类能够以更大规模的力量使用自然资源。</p><p style=\"text-align: center;\">",
+   "expected": "other"
+  },
+  {
+   "id": "ai_AIhot_4cb5e3f32a25",
+   "source": "AIhot",
+   "title": "Musk 称 xAI 2027 年底算力目标可能超过 10GW",
+   "summary": "<p>Musk 转发黄仁勋在 BG2Pod 访谈中的表态并评论算力目标可能超过 10GW；访谈称 Nvidia 已把 SpaceX 归入云服务商客户，两家工程师正合作设计可用于太空的新型服务器架构。</p>\n<p>🔗 <a href=\"https://x.com/elonmusk/status/2110877572011844019\">阅读原文</a></p>\n<p>via AIHOT · <a",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_a7c6b020ed5a",
+   "source": "IT之家",
+   "title": "韩国公布端侧 AI 半导体路线图，计划到 2030 年完成 10 款芯片开发验证",
+   "summary": "<p>IT之家 11 月 12 日消息，韩国产业通商资源部当地时间今日公布了该国端侧 AI 半导体技术开发项目的路线图，目标通过这一总额 8,002 亿韩元<span class=\"exch-money-value \">（IT之家注：现汇率约合 39.93 亿元人民币）</span>的项目<strong>到 2030 年完成 10 款 AI 芯片的开发和验证</strong>。</p><p>这十款",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_30a9ec8d901a",
+   "source": "IT之家",
+   "title": "豪掷 7500 亿美元押注 AI 遇挑战，美国科技巨头核心业务增速放缓",
+   "summary": "<p>IT之家 10 月 30 日消息，据彭博社报道，美国科技巨头赖以立身的核心业务 —— 也就是支撑今年合计 7,500 亿美元<span class=\"exch-money-value \">（IT之家注：现汇率约合 5.01 万亿元人民币）</span> AI 投入的广告、消费与零售业务，已经显现出增长放缓的迹象。在部分业务线上，这些老牌业务正在被各家公司押上全部筹码的这项新技术反噬。</p>",
+   "expected": "other"
+  },
+  {
+   "id": "ossinsight:trend:15",
+   "source": "IT之家",
+   "title": "乐高 PlayStation 积木套装第三方改装套件 BrickStation 亮相，内置开发板可运行索尼 PS1 游戏",
+   "summary": "IT之家 12 月 7 日消息，制造商 Substance Labs 宣布了一款名为 BrickStation 的改装套件，该套件内置一块小型开发板，可替换乐高 PlayStation 积木套装中的一个侧边收纳托盘，将相应积木套装变成一台能够运行 PS1 游戏的游戏主机。",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_17bf21ded3c6",
+   "source": "IT之家",
+   "title": "苹果 CarPlay 现接入 Claude，用户开车也能语音问 AI",
+   "summary": "<p>IT之家 10 月 30 日消息，Anthropic 官方 @claudeai 账号昨日（10 月 29 日）在 X 平台发布系列推文，<strong>宣布升级其移动应用，覆盖 iPhone、iPad、Android、Chromebook 及网页与桌面端。</strong></p><p>其中最受关注的是 iPhone 版 Claude 的语音模式现已支持 Apple CarPlay，用户无需",
+   "expected": "other"
+  },
+  {
+   "id": "arxivpaper_IACR ePrint_6b05231d9ca7",
+   "source": "IACR ePrint",
+   "title": "BeaverDam: A Post-Quantum Threshold Key Recovery Protocol from a One-Time Threshold Oblivious Random Function",
+   "summary": "Secure backups are a practical necessity of E2EE messaging apps, typically relying on password-protected key-recovery (PPKR) protocols. These allow users to turn a human-memorable password into a cryp",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_9c3b94ac46b1",
+   "source": "HackerNews",
+   "title": "Show HN: Map any folder to a real drive on Windows – AI agent sandbox",
+   "summary": "<p>Article URL: <a href=\"https://subst.scsoi.com/\">https://subst.scsoi.com/</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50192853\">https://news.ycombinator.com/item?id=501928",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_15c424f9847c",
+   "source": "IT之家",
+   "title": "Anthropic 向美国国会推介 AI 监管草案，仅允许出现严重风险时封锁模型",
+   "summary": "<p>IT之家 10 月 17 日消息，据 POLITICO 报道，三名知情人士透露，Anthropic 的代表已悄悄向美国国会山的议员推介了一份法案草案，旨在规范前沿人工智能的安全与防务标准。</p><p>据悉，目前美国国会正审慎评估如何对这一飞速发展的行业确立监管框架，而该草案的提出，标志着这家顶级 AI 实验室正在采取切实行动，试图左右针对自身技术的监管规则。</p><p>“该法案体现了 A",
+   "expected": "compliance_regulatory"
+  },
+  {
+   "id": "ai_HackerNews_8da8cd128a95",
+   "source": "HackerNews",
+   "title": "Building an Agentic Loop in Temporal",
+   "summary": "<p>Article URL: <a href=\"https://cadenya.com/handwritten/agentic-loop-in-temporal\">https://cadenya.com/handwritten/agentic-loop-in-temporal</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.c",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2610.37657v1",
+   "source": "信息安全",
+   "title": "Heads of Security: Learned Attention Gates Improve Prompt Injection Robustness",
+   "summary": "We introduce Heads of Security (HoS), a prompt injection defense that enforces instruction-data separation via a small set of learned per-head attention gates. HoS learns how each head should redistri",
+   "expected": "security_tech"
+  },
+  {
+   "id": "security_FreeBuf_d74959aa662a",
+   "source": "FreeBuf",
+   "title": "NIST证实量子位置验证技术可行，可阻断远程黑客入侵",
+   "summary": "NIST证实量子位置验证技术可行，可将访问权限绑定物理位置阻断远程黑客入侵，目前仍处实验阶段，距落地尚需十余年。",
+   "expected": "security_tech"
+  },
+  {
+   "id": "ai_HackerNews_c0e5b87e6415",
+   "source": "GitHub",
+   "title": "Lumi, from learning RAG to an open-source, self-hosted chatbot for agencies",
+   "summary": "<p>Article URL: <a href=\"https://github.com/nieve-consulting/lumi\">https://github.com/nieve-consulting/lumi</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinator.com/item?id=50549296\">https://new",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2610.42149v1",
+   "source": "AI",
+   "title": "Latent Reasoning in Continuous Space for Unified Multimodal Models",
+   "summary": "Unified Multimodal Models (UMMs) achieve remarkable success on diverse multimodal understanding and generation tasks, yet they still struggle to effectively leverage language-based chain-of-thought re",
+   "expected": "other"
+  },
+  {
+   "id": "reddit_IT之家_6b1481471d27",
+   "source": "IT之家",
+   "title": "腾讯首款专属 AI 游戏陪伴 Agent“鹅次元”开启内测，支持实时陪聊、手机 QQ 陪伴聊天等",
+   "summary": "IT之家 11 月 10 日消息，腾讯首款专属 AI 游戏陪伴 Agent“鹅次元”今日开启内测。这款产品面向 PC 玩家，提供拟人化的 AI 陪伴和实时语音互动。IT之家了解到，“鹅次元”主打游戏场景实时陪伴，AI 能够看到用户的游戏画面，并根据画面信息与人互动。如果玩家在游戏中遇到不懂的东西，可以随时向这款 AI 陪伴提问。同时，这款产品支持 PC / 手机 QQ 陪伴聊天，还具备桌宠、一键更",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_555ad95f4301",
+   "source": "IT之家",
+   "title": "2GB 内存的手机也能流畅用 AI，谷歌降低安卓 Gemini App 使用门槛",
+   "summary": "<p>IT之家 11 月 19 日消息，谷歌昨日（11 月 18 日）发布博文，<strong>宣布面向 Android Go 设备开放 Gemini 应用，让内存较小的安卓手机（英文原文中并未提及具体内存容量）也能使用其个人 AI 助手。</strong></p><p>谷歌表示通过重新设计应用架构，可以在内存较小的手机上流畅运行 Gemini 的核心体验，从而扩大其个人 AI 助手的用户群体，潜",
+   "expected": "other"
+  },
+  {
+   "id": "tech_IT之家_1792bed0c72c",
+   "source": "IT之家",
+   "title": "AMD 显卡驱动被曝 SSD 持续写入 Bug：最高每天 432GB，官方已着手调查",
+   "summary": "<p>IT之家 11 月 9 日消息，长期以来，ATI（现已并入 AMD）及 AMD 一直受到显卡驱动问题的困扰，相关故障包括画面损坏、TDR（超时检测与恢复）超时等。近年来，AMD 一直在努力试图尽早发现并解决这些问题，还推出了新的创新工具来辅助排查。</p><p style=\"text-align: center;\"><img class=\"no-alt-img\" src=\"https://i",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.20827v1",
+   "source": "漏洞治理",
+   "title": "ProcReverser: Multi-Agent Black-Box Microarchitectural Reverse Engineering for Processor Vulnerability Analysis",
+   "summary": "When processor implementation details are unavailable, black-box microarchitectural reverse engineering helps security researchers identify hardware conditions related to security vulnerabilities. How",
+   "expected": "security_tech"
+  },
+  {
+   "id": "security_FreeBuf_ec06d5b05815",
+   "source": "FreeBuf",
+   "title": "FreeBuf早报 | Claude构建多平台漏洞利用链；Google发布Gemini 4 Carbon",
+   "summary": "未发布版Claude可构建多平台高危漏洞利用链，一键攻破Chrome、零点击获取Linux Root权限、绕过安卓锁屏，漏洞已修复请尽快打补丁。",
+   "expected": "other"
+  },
+  {
+   "id": "arxiv:2611.23205v1",
+   "source": "AI",
+   "title": "Fine-Tuning Gemma 4 Edge Models for MATLAB Signal-Processing Code with SFT and QLoRA on a Laptop iGPU",
+   "summary": "Small language models that run on a laptop are attractive for writing signal-processing code offline, but they make systematic errors on digital signal processing (DSP) conventions. We apply supervise",
+   "expected": "other"
+  },
+  {
+   "id": "security_FreeBuf_b8c42766d8a1",
+   "source": "FreeBuf",
+   "title": "Zero-Click“死亡短信”漏洞曝光，单条短信可破坏安卓通信功能",
+   "summary": "安卓曝零点击“死亡短信”漏洞：单条畸形短信可无感知打崩设备通信，谷歌拒修，eSIM用户几乎无法自行修复。",
+   "expected": "vulnerability"
+  },
+  {
+   "id": "startup_36氪_410aa84d952e",
+   "source": "36氪",
+   "title": "“钠远新材”完成数千万元A轮融资",
+   "summary": "36氪获悉，钠离子电池正极材料公司“钠远新材”近期已完成数千万元A轮融资，由金投致源战略投资。本轮资金将主要用于马鞍山经开区先进电池终端集成智造基地建设，同时支撑无负极电池开发及海外市场拓展。",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_d14dca3a320a",
+   "source": "HackerNews",
+   "title": "You Can't Just Add AI",
+   "summary": "<p>Article URL: <a href=\"https://www.yusufbirader.com/writing/you-cant-just-add-ai/\">https://www.yusufbirader.com/writing/you-cant-just-add-ai/</a></p>\n<p>Comments URL: <a href=\"https://news.ycombinat",
+   "expected": "other"
+  },
+  {
+   "id": "ai_HackerNews_3080773fec0a",
+   "source": "HackerNews",
+   "title": "Anthropic hacked by AI startup in less than 12hrs",
+   "summary": "<p>Article URL: <a href=\"https://www.msn.com/en-au/news/other/anthropic-hacked-by-ai-startup-in-less-than-12-hours/ar-AA2gaEHw\">https://www.msn.com/en-au/news/other/anthropic-hacked-by-ai-startup-in-l",
+   "expected": "threat_intel"
+  }
+ ]
+}

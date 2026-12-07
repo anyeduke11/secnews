@@ -43,6 +43,9 @@ LOGS_DIR.mkdir(exist_ok=True)
 PROJECT_ROOT = SCRIPT_DIR.parent.parent
 COMMON_DIR = SCRIPT_DIR.parent / "common"
 
+sys.path.insert(0, str(SCRIPT_DIR.parent))
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
+
 # 7 个分类（含 "all"）
 CATEGORIES: list[str] = ["ai", "security", "finance", "startup", "bid", "github", "all"]
 
@@ -71,7 +74,9 @@ def _http_get_json(url: str, timeout: float = 5.0) -> tuple[int, float, Any]:
     """GET 一个 URL，返回 (status, duration_ms, body_or_error)."""
     t0 = time.time()
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with urllib.request.urlopen(
+            urllib.request.Request(url, headers=auth_headers()), timeout=timeout
+        ) as r:
             body = r.read()
             try:
                 parsed = json.loads(body.decode("utf-8", errors="replace"))

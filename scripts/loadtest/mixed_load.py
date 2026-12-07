@@ -35,6 +35,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 LOGS_DIR = SCRIPT_DIR.parent / "logs"
 LOGS_DIR.mkdir(exist_ok=True)
 
+sys.path.insert(0, str(SCRIPT_DIR.parent))
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
+
 CATEGORIES = ["ai", "security", "finance", "startup", "bid", "github", "all"]
 
 
@@ -75,7 +78,9 @@ def _pick_endpoint() -> tuple[str, str]:
 def _http_get(url: str, timeout: float = 10.0) -> tuple[int, float, str]:
     t0 = time.time()
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "loadtest-B/1.0"})
+        req = urllib.request.Request(
+            url, headers={**auth_headers(), "User-Agent": "loadtest-B/1.0"}
+        )
         with urllib.request.urlopen(req, timeout=timeout) as r:
             r.read(2048)
             return r.status, round((time.time() - t0) * 1000, 2), ""

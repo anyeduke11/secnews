@@ -216,7 +216,7 @@ class GitHubCollector(BaseCollector):
                 timeout_obj = aiohttp.ClientTimeout(total=self.timeout)
                 async with ProxySession(
                     headers={"User-Agent": _base.UA}, timeout=timeout_obj
-                ) as session, session.get(source_url, ssl=False) as resp:
+                ) as session, session.get(source_url, ssl=True) as resp:
                     if resp.status == 200:
                         html = await read_text_lenient(resp)
                     else:
@@ -239,7 +239,7 @@ class GitHubCollector(BaseCollector):
                     async with session.get(
                         source_url,
                         headers={"User-Agent": _base.UA},
-                        ssl=False,
+                        ssl=True,
                     ) as resp:
                         if resp.status == 200:
                             html = await resp.text()
@@ -267,7 +267,7 @@ class GitHubCollector(BaseCollector):
                     async with ProxySession(
                         headers={"User-Agent": _base.UA},
                         timeout=timeout_obj,
-                    ) as session, session.get(source_url, ssl=False) as resp:
+                    ) as session, session.get(source_url, ssl=True) as resp:
                         if resp.status == 200:
                             html = await resp.text()
                             self.logger.debug(f"github proxy OK {source_name!r}")

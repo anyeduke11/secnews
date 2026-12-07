@@ -265,12 +265,81 @@ class TestFixDocNumbers:
         assert len(changes) == 1 and changes[0].startswith("ERROR")
 
     def test_parse_and_fix_share_patterns(self, gm, tmp_path: Path, monkeypatch):
-        """check 与 fix 必须认同一组槽位: fix 后 parse 读到的就是反推值。"""
+        """check 与 fix 必须认同一组槽位: fix 后 parse 读到的就是反推值。
+
+        D-4 起 parse 返回 dict[key, tuple[声明值, …]] (每 key 可有图内 +
+        口径线双声明); 本样本无口径线, 各 key 只有单声明值。"""
         arch = tmp_path / "ARCHITECTURE.md"
         arch.write_text(ARCH_SAMPLE, encoding="utf-8")
         monkeypatch.setattr(gm, "ARCHITECTURE", arch)
         gm.fix_doc_numbers(ACTUAL)
-        assert gm.parse_doc_numbers(arch.read_text(encoding="utf-8")) == ACTUAL
+        assert gm.parse_doc_numbers(arch.read_text(encoding="utf-8")) == {
+            k: (v,) for k, v in ACTUAL.items()
+        }
+
+
+# ============================================================================
+# 6b. 「数字口径」行纳管 (D-4 / v0.9.0 R3: 根治口径线漂移而门绿)
+# ============================================================================
+
+CALIBER_SAMPLE = (
+    "# 架构\n"
+    "> 数字口径：迁移 151 文件（编号至 153）/ routers 88 / jobs 57 "
+    "/ collectors 13 / services 152 / core_routers 66 / MCP 20 "
+    "/ pytest 4,000+5skip / vitest 701。P0-a dsh 退役 −3 routers / −2 MCP。\n"
+    "│ scheduler/ 57 jobs │\n"
+    "13 个 BaseCollector\n"
+    "api/ 89 router\n"
+    "services/ 152 \n"
+)
+
+
+class TestCaliberLine:
+    """> 数字口径行: parse 收集双声明, fix 写回全部口径槽位, 幂等。"""
+
+    def test_parse_collects_all_claims(self, gm):
+        parsed = gm.parse_doc_numbers(CALIBER_SAMPLE)
+        # 图内槽位 + 口径线 = 同一 key 两个声明值 (顺序: 图内在前)
+        assert parsed["routers"] == (89, 88)
+        assert parsed["jobs"] == (57, 57)
+        # 仅口径线持有的量 (D-4 新增反推)
+        assert parsed["migrations"] == (151,)
+        assert parsed["core_routers"] == (66,)
+        assert parsed["mcp_tools"] == (20,)
+        # pytest/vitest 非 AST 口径, 不得被误采
+        assert "pytest" not in parsed and "vitest" not in parsed
+
+    def test_fix_rewrites_caliber_slots_idempotent(self, gm, tmp_path: Path, monkeypatch):
+        arch = tmp_path / "ARCHITECTURE.md"
+        arch.write_text(CALIBER_SAMPLE, encoding="utf-8")
+        monkeypatch.setattr(gm, "ARCHITECTURE", arch)
+        actual = {**ACTUAL, "migrations": 150, "core_routers": 68, "mcp_tools": 21}
+        changes = gm.fix_doc_numbers(actual)
+        text = arch.read_text(encoding="utf-8")
+        assert "迁移 150 文件" in text
+        assert "routers 90" in text
+        assert "core_routers 68" in text
+        assert "MCP 21" in text
+        # 叙述散文不被改写 (负号形态 −3 routers / −2 MCP 无「词+空格+数字」)
+        assert "−3 routers" in text and "−2 MCP" in text
+        # parse/fix 同口径: fix 后每个声明值都等于反推值, 二次 fix 零变更
+        parsed = gm.parse_doc_numbers(text)
+        for k, v in actual.items():
+            assert parsed[k], f"{k} 口径槽位丢失"
+            assert all(c == v for c in parsed[k]), f"{k} 仍有声明值 ≠ 反推值: {parsed[k]}"
+        assert gm.fix_doc_numbers(actual) == []
+        assert any("数字口径线" in c for c in changes)
+
+    def test_real_repo_caliber_line_matches_ast(self, gm):
+        """真实仓 self-check: ARCHITECTURE.md 口径行全部声明值 = AST 反推。"""
+        arch_text = (REPO_ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+        actual = gm.collect()
+        parsed = gm.parse_doc_numbers(arch_text)
+        for k, v in actual.items():
+            assert parsed.get(k), f"{k} 在 ARCHITECTURE.md 无槽位 (口径线/图内均未覆盖)"
+            assert all(c == v for c in parsed[k]), (
+                f"{k}: code {v} vs doc {parsed[k]} — 跑 --fix 写回, 禁止手改"
+            )
 
 
 class TestFixAgentsNumbers:

@@ -275,6 +275,7 @@ class HotspotService:
         practice_multiplier: dict[str, float] | None = None,  # DEV-0182: 兴趣引擎连续乘子 (优先于 boost)
         content_preferences: dict | None = None,  # DEV-0315: 内容偏好 (类目/来源) 第二轴因子
         intel_domain: str | None = None,  # v0.8.10 P1: 资讯四域筛选
+        security_only: bool = False,  # C-4 (v0.9.0 R2): 只看安全 (四域 IN, 排除 other)
     ) -> dict:
         """列表查询。
 
@@ -298,6 +299,10 @@ class HotspotService:
         limit = min(max(1, limit), self.MAX_LIMIT)
         # v0.8.10 P1: 四域筛选白名单校验 (非法值 → InvalidParamException)
         dom_value = IntelDomain.from_str(intel_domain).value if intel_domain else None
+        # C-4: 只看安全 = 四个安全域 IN (排除 other); 显式 intel_domain 优先
+        dom_values: list[str] | None = None
+        if security_only and not dom_value:
+            dom_values = [d.value for d in IntelDomain if d.value != "other"]
 
         # balanced 模式: 只在 cursor=None (首页) 且 category=="all" 时启用
         # 翻页 (cursor 有值) 时回退到原行为, 避免分类均衡的 cursor 实现复杂度
@@ -307,6 +312,7 @@ class HotspotService:
             and not source
             and category == "all"
             and not dom_value
+            and not dom_values
         )
 
         mult_key = (
@@ -322,6 +328,7 @@ class HotspotService:
             f":{mult_key}"
             f":{pref_key}"
             f":{dom_value or ''}"
+            f":{','.join(dom_values) if dom_values else ''}"
             f":{'bal' if balanced else 'raw'}"
         )
         if cache_key in list_cache:
@@ -353,6 +360,7 @@ class HotspotService:
                 source=source,
                 exclude_category=exclude_category,
                 intel_domain=dom_value,
+                intel_domains=dom_values,
             )
 
         # Phase 9 修复:同 url 多条 → 保留 winner
@@ -389,7 +397,7 @@ class HotspotService:
         cat_for_count = None if category == "all" else category
         true_total = _hrepo.count_unique_urls_in_range(
             tr, category=cat_for_count, keyword=keyword, exclude_category=exclude_category,
-            intel_domain=dom_value,
+            intel_domain=dom_value, intel_domains=dom_values,
         )
 
         # Phase 39: 最近一次采集的产出

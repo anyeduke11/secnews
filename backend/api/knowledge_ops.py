@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
 
 @router.post("/sync")
-async def trigger_sync(source: str = Query("cubox")):
+def trigger_sync(source: str = Query("cubox")):
     """Trigger cubox sync as an async task. Returns task_id for polling."""
 
     import json as _json
@@ -27,7 +27,7 @@ async def trigger_sync(source: str = Query("cubox")):
     if source not in ("cubox", "all"):
         raise InvalidParamException("only source=cubox or source=all is supported")
 
-    # Create task record
+    # Create task record (D-3: handler 同步化, sqlite 不再跑在事件循环线程)
     task = knowledge_repo.create_task(
         task_type="cubox_sync",
         params={"source": source, "limit": 100, "phase": "pending", "current": 0, "total": 0},
@@ -64,7 +64,7 @@ async def trigger_sync(source: str = Query("cubox")):
 
 
 @router.post("/tasks")
-async def create_task(data: dict):
+def create_task(data: dict):
     """Submit a task (e.g. generate_learning_plan)."""
     task_type = data.get("task_type", "unknown")
     params = data.get("params")
@@ -73,14 +73,14 @@ async def create_task(data: dict):
 
 
 @router.get("/tasks")
-async def list_tasks(status: str | None = Query(None)):
+def list_tasks(status: str | None = Query(None)):
     """List knowledge tasks."""
     tasks = knowledge_repo.list_tasks(status=status)
     return {"tasks": [t.to_dict() for t in tasks]}
 
 
 @router.get("/tasks/{task_id}")
-async def get_task(task_id: int):
+def get_task(task_id: int):
     """Get a single knowledge task by id (for polling progress)."""
     import json
     task = knowledge_repo.get_task(task_id)
@@ -96,7 +96,7 @@ async def get_task(task_id: int):
 
 
 @router.get("/health")
-async def knowledge_health():
+def knowledge_health():
     """Get knowledge wiki health metrics."""
     total = knowledge_repo.count_items()
     compiled_count = knowledge_repo.count_items(compiled=True)

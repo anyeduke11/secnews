@@ -139,10 +139,10 @@ async def run(
     try:
         item = await svc.run(entity_type, entity_id, force=force, framework=framework or None)
     except DeepReadError as e:
-        logger.warning("DeepRead failed: %s/%s — %s", entity_type, entity_id, e)
+        logger.warning("DeepRead failed: {}/{} — {}", entity_type, entity_id, e)
         raise _err_to_http(e)
     except Exception as e:
-        logger.exception("DeepRead unexpected error: %s/%s", entity_type, entity_id)
+        logger.exception("DeepRead unexpected error: {}/{}", entity_type, entity_id)
         raise _err_to_http(e)
     return _to_response(item.to_dict())
 

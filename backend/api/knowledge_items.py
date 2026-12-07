@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
 
 @router.get("/items")
-async def list_items(
+def list_items(
     domain: str | None = Query(None),
     source: str | None = Query(None),
     compiled: bool | None = Query(None),
@@ -37,11 +37,18 @@ async def list_items(
         limit=limit, offset=offset,
     )
     total = knowledge_repo.count_items(domain=domain)
-    return {"items": [i.to_dict() for i in items], "total": total}
+    rows = [i.to_dict() for i in items]
+    # C-3 (v0.9.0 R2): 每条附内容完整性三级 (full/summary/stub), 供列表徽标与深读入口门控
+    from backend.services.content_tier_service import item_tiers
+
+    tiers = item_tiers([r.get("id", "") for r in rows])
+    for r in rows:
+        r["content_tier"] = tiers.get(r.get("id", ""))
+    return {"items": rows, "total": total}
 
 
 @router.get("/topics")
-async def list_topics(domain: str | None = Query(None)):
+def list_topics(domain: str | None = Query(None)):
     """List distinct topics for filter dropdown."""
     return {"topics": knowledge_repo.list_topics(domain=domain)}
 
@@ -63,11 +70,15 @@ def get_item(item_id: str):
             content = text
     result = item.to_dict()
     result["content"] = content
+    # C-3 (v0.9.0 R2): 内容完整性三级 — stub (仅元数据) 由前端阻断深读
+    from backend.services.content_tier_service import item_tier
+
+    result["content_tier"] = item_tier(item_id)
     return result
 
 
 @router.patch("/items/{item_id}")
-async def update_item(item_id: str, data: dict):
+def update_item(item_id: str, data: dict):
     """Update knowledge item fields (classification, tags, mastery)."""
     item = knowledge_repo.get_item(item_id)
     if item is None:
@@ -85,7 +96,7 @@ async def update_item(item_id: str, data: dict):
 
 
 @router.delete("/items/{item_id}")
-async def delete_item(item_id: str):
+def delete_item(item_id: str):
     """Delete a knowledge item."""
     item = knowledge_repo.get_item(item_id)
     if item is None:
@@ -99,7 +110,7 @@ async def delete_item(item_id: str):
 
 
 @router.get("/search")
-async def search(q: str = Query(..., min_length=1), limit: int = Query(20, ge=1, le=100)):
+def search(q: str = Query(..., min_length=1), limit: int = Query(20, ge=1, le=100)):
     """Phase 1i Task 9.13: Federated search across hotspot + local wiki."""
     from backend.services.federation_service import search as do_search
     return do_search(query=q, limit=limit)

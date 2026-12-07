@@ -89,7 +89,10 @@ def _insert_hotspot(
             f"{cat}_{src}_{title[:20]}",
             title,
             src,
-            "https://example.com/" + title[:20],
+            # B-3: url 含 source — 同 title 跨源保持不同 URL (贴合真实: 转载链接
+            # 域名不同), 既满足 hotspots.url 唯一索引, 又不影响 cross_source
+            # (该检查按 (category, title_key) 分组, 与 url 无关)。
+            f"https://example.com/{src}/" + title[:20],
             cat,
             ingested_at,
             ingested_at,

@@ -85,7 +85,7 @@ async def set_refresh_interval(body: RefreshIntervalRequest, request: Request):
         try:
             sched.reschedule(interval_seconds)
             logger.info(
-                "refresh interval updated: %s min (%ss) -> %s min (%ss)",
+                "refresh interval updated: {} min ({}s) -> {} min ({}s)",
                 old // 60, old, body.minutes, interval_seconds,
             )
         except Exception as e:

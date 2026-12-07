@@ -179,38 +179,10 @@ def test_idempotent_apply_skips_existing(warm_attached) -> None:
 
 # ---------------------------------------------------------------------------
 # API 端到端 (FastAPI TestClient + 独立 tmp_path)
+# C-5 (v0.9.0 R2): legacy items migrate HTTP 面退役 — 原 dry-run/status 两个
+# 端点用例随 router 删除; service 层行为仍由本文件其余用例覆盖,
+# 410 垫片语义见 test_retired_endpoints_410.py。
 # ---------------------------------------------------------------------------
-def test_legacy_items_migrate_api_dry_run_endpoint(warm_attached) -> None:
-    """POST /api/dsh/legacy/items/migrate/run?apply=false → dry-run counts (3 排除 deduped)."""
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-
-    from backend.api.legacy_items_migrate_api import router
-    app = FastAPI()
-    app.include_router(router)
-    client = TestClient(app)
-    r = client.post("/api/dsh/legacy/items/migrate/run?apply=false")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["mode"] == "dry-run"
-    assert body["result"]["items_candidates"] == 3
-    assert "ki1" in body["result"]["sample_ids"]
-
-
-def test_legacy_items_migrate_api_status_endpoint(warm_attached) -> None:
-    """GET /api/dsh/legacy/items/migrate/status → warm_db_candidates."""
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-
-    from backend.api.legacy_items_migrate_api import router
-    app = FastAPI()
-    app.include_router(router)
-    client = TestClient(app)
-    r = client.get("/api/dsh/legacy/items/migrate/status")
-    assert r.status_code == 200
-    assert r.json()["warm_db_candidates"] == 3
-
-
 def test_legacy_items_migrate_no_warm_db_graceful(tmp_path, monkeypatch) -> None:
     """无 WARM_DB 文件 → service 返 0 candidates + 优雅不抛."""
     from backend.config import config

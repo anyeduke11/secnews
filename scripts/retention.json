@@ -348,19 +348,6 @@
       "notes": ""
     },
     {
-      "table": "command_log",
-      "temp": "HOT",
-      "layer": "db",
-      "ts_column": "",
-      "ts_format": "iso",
-      "retention_days": null,
-      "action": "keep",
-      "source": "telemetry",
-      "recovery": "unrecoverable",
-      "scheduled_in": "none",
-      "notes": ""
-    },
-    {
       "table": "content_calendar",
       "temp": "WARM",
       "layer": "db",

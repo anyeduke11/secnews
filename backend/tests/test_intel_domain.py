@@ -66,6 +66,37 @@ class TestClassifyRules:
         domain, tier = classify_intel_domain("36氪", "某公司完成 B 轮融资")
         assert (domain, tier) == (IntelDomain.OTHER.value, "none")
 
+    @pytest.mark.parametrize(
+        "title",
+        [
+            # A-5 (P0-3) 回归: 旧词表 re.I 无边界, 以下子串曾全部误标 threat_intel
+            "某浏览器发布 http/3 性能优化白皮书",
+            "某公司 adapt 模型并公开 capture 接口",
+            "本站支持 HTTPS 访问",
+        ],
+    )
+    def test_acronym_substrings_do_not_fake_threat_intel(self, title):
+        domain, tier = classify_intel_domain("某科技媒体", title)
+        assert (domain, tier) == ("other", "none"), \
+            f"非威胁内容被误标: {title} → {domain}"
+
+    @pytest.mark.parametrize(
+        "title,expected",
+        [
+            # 中英紧贴时整词边界仍须命中 (CJK 属 \w, 不能用 \b 实现)
+            ("APT组织利用钓鱼邮件投递恶意载荷", IntelDomain.THREAT_INTEL),
+            ("某团伙 IOC 清单公开", IntelDomain.THREAT_INTEL),
+            ("SOC团队建设实践", IntelDomain.SECURITY_TECH),
+            ("resource 与 source 字段优化", IntelDomain.OTHER),
+        ],
+    )
+    def test_acronym_word_boundary_keeps_true_hits(self, title, expected):
+        domain, tier = classify_intel_domain("某科技媒体", title)
+        if expected is IntelDomain.OTHER:
+            assert (domain, tier) == ("other", "none")
+        else:
+            assert (domain, tier) == (expected.value, "keyword")
+
     def test_empty_input_is_safe(self):
         assert classify_intel_domain(None, None, None) == ("other", "none")
 

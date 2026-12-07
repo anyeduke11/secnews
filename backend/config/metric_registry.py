@@ -72,6 +72,58 @@ METRICS: dict[str, dict] = {
         "sample_limit": 20,
         "consumers": ["/knowledge", "/work", "GET /api/reviews/stats"],
     },
+    "ai_extracted_today": {
+        "label": "今日 AI 抽取情报",
+        "window": "Asia/Shanghai calendar day",
+        "timezone": "Asia/Shanghai",
+        "exclusions": [],
+        "source_table": "intel_items",
+        "cutoff_field": "created_at",
+        "sample_limit": 1,
+        "consumers": ["/work", "GET /api/metrics/ai_extracted_today"],
+    },
+    "sources_total": {
+        "label": "启用信源数",
+        "window": "all",
+        "timezone": "UTC",
+        "exclusions": ["enabled = 0"],
+        "source_table": "crawler_sources",
+        "cutoff_field": None,
+        "sample_limit": 1,
+        "consumers": ["shell heartbeat", "GET /api/metrics/sources_total"],
+    },
+    "signals_today": {
+        "label": "今日受管信号",
+        "window": "Asia/Shanghai calendar day",
+        "timezone": "Asia/Shanghai",
+        "exclusions": [],
+        "source_table": "v1_signals",
+        "cutoff_field": "occurred_at",
+        "sample_limit": 1,
+        # 口径修正 2026-12-07（DEV-0521）：B-6 signals 下线后 SignalPanel 消费位已移除，
+        # 前端全域 grep `signals_today` 零命中 → 仅剩注册表通用出口，无 UI 消费位。
+        "consumers": ["GET /api/metrics/signals_today"],
+    },
+    "intel_pending": {
+        "label": "待确认情报",
+        "window": "status = draft",
+        "timezone": "UTC",
+        "exclusions": [],
+        "source_table": "intel_items",
+        "cutoff_field": None,
+        "sample_limit": 1,
+        "consumers": ["/work", "GET /api/metrics/intel_pending"],
+    },
+    "hotspots_total": {
+        "label": "资讯总条数",
+        "window": "all",
+        "timezone": "UTC",
+        "exclusions": [],
+        "source_table": "hotspots",
+        "cutoff_field": None,
+        "sample_limit": 1,
+        "consumers": ["/settings", "GET /api/metrics/hotspots_total"],
+    },
 }
 
 
@@ -95,7 +147,7 @@ def metric_window(
     if ref.tzinfo is None:
         ref = ref.replace(tzinfo=timezone.utc)
 
-    if metric_id == "today_intake":
+    if metric_id in {"today_intake", "ai_extracted_today", "signals_today"}:
         local = ref.astimezone(SHANGHAI)
         start = local.replace(hour=0, minute=0, second=0, microsecond=0)
         return start.astimezone(timezone.utc).isoformat(), (start + timedelta(days=1)).astimezone(timezone.utc).isoformat(), definition["timezone"]

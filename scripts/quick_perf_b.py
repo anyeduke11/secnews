@@ -1,9 +1,14 @@
 """Quick scenario B: mixed endpoints, 200 requests."""
+import sys
 import time
 import random
 import requests
 import statistics
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 
 BASE = "http://127.0.0.1:8000"
 N = 300
@@ -30,7 +35,7 @@ def pick():
 def hit(path):
     t0 = time.time()
     try:
-        r = requests.get(BASE + path, timeout=10)
+        r = requests.get(BASE + path, timeout=10, headers=auth_headers())
         dt = (time.time() - t0) * 1000
         return dt, r.status_code
     except Exception:

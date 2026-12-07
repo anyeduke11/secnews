@@ -18,7 +18,8 @@ from backend.api import register_routers
 
 ALL_OFF = {
     "mcp": False,
-    "tech_stack": False, "security_graph": False,
+    # C-5 第二批 (v0.9.0): tech_stack 扩展域整体退役, 不再列入矩阵
+    "security_graph": False,
     "secnews": False,
     "info_filter": False, "interest_engine": False,
     "semantic_filter": False, "ai_classify": False, "pipeline_ner": False,
@@ -40,14 +41,15 @@ CORE_PATHS = [
     "/api/cache/clear",
     "/api/events",
     "/api/attention/events",
-    "/api/kl/metrics",
+    # C-5 第二批 (v0.9.0): /api/kl/metrics 随零消费退役 (410 垫片, 见
+    # test_retired_endpoints_410.py)
     "/api/kl/compounding",
     "/api/settings/features",
     "/api/tags",
     "/api/annotations",
     "/api/digests/latest",
-    "/api/catchup/status",
-    "/api/alerts/rules",
+    # /api/catchup 与 /api/alerts v1 已于 v0.9.0 C-5 整体退役 (410 垫片,
+    # 见 backend/main.py::register_retired_endpoint_shims + tests/test_retired_endpoints_410.py)
     "/api/llm/status",
 ]
 
@@ -58,7 +60,7 @@ EXTENSION_PATHS = {
         "/api/profile",
         "/api/cubox/sync",
     ],
-    "tech_stack": ["/api/tech-stack"],
+    # tech_stack 域已随 C-5 第二批 (v0.9.0) 整体退役 (路由删除 + gate 键移除)
     "secnews": [
         "/api/kl/pipeline/stats",
     ],
@@ -236,7 +238,6 @@ class TestFeaturesEndpoint:
         with TestClient(app) as client:
             data = client.get("/api/settings/features").json()
         assert data["mcp"] is False
-        assert data["tech_stack"] is False
         assert data["security_graph"] is False
 
     def test_all_on(self, monkeypatch):
@@ -246,8 +247,9 @@ class TestFeaturesEndpoint:
         assert data["mcp"] is True
         # dsh 键已随 v0.8.10 P0-a (A5) 退役, 不再出现在 enabled_extensions
         # agent_engine 为 v0.8.10 P0-b B2 新增 (EXTENSION_ROUTERS 键序末位)
+        # tech_stack 已随 C-5 第二批 (v0.9.0) 整体退役, EXTENSION_ROUTERS 现 5 键
         assert data["enabled_extensions"] == [
-            "mcp", "tech_stack", "secnews", "info_filter",
+            "mcp", "secnews", "info_filter",
             "interest_engine", "agent_engine",
         ]
 
@@ -261,9 +263,10 @@ class TestExtensionsModule:
         monkeypatch.delenv("HOTSPOT_FEATURE_GATES", raising=False)
         reset_gates()
         try:
-            # D5 Batch ⑧: tech_stack / security_graph 扩展开闸
-            assert is_extension_enabled("tech_stack") is True
+            # D5 Batch ⑧: security_graph 扩展开闸 (tech_stack 已随
+            # C-5 第二批 v0.9.0 整体退役)
             assert is_extension_enabled("security_graph") is True
+            assert is_extension_enabled("secnews") is True
             assert is_extension_enabled("mcp") is False
         finally:
             reset_gates()
@@ -278,12 +281,12 @@ class TestExtensionsModule:
         import backend.extensions as extensions
         monkeypatch.setenv(
             "HOTSPOT_FEATURE_GATES",
-            '{"extensions": {"mcp": true, "tech_stack": true}}',
+            '{"extensions": {"mcp": true}}',
         )
         extensions.reset_gates()
         try:
-            assert extensions.is_extension_enabled("mcp") is True
-            assert extensions.is_extension_enabled("tech_stack") is True  # TOML 值保留
+            assert extensions.is_extension_enabled("mcp") is True  # env 覆盖 TOML false
+            assert extensions.is_extension_enabled("security_graph") is True  # TOML 值保留
         finally:
             extensions.reset_gates()
 
@@ -318,10 +321,12 @@ class TestSetTomlGate:
         toml_path = tmp_path / "feature_gates.toml"
         toml_path.write_text("# empty config\n", encoding="utf-8")
         monkeypatch.setattr(ext, "_GATES_PATH", toml_path)
-        ext.set_toml_gate("tech_stack", False)
+        # C-5 第二批 (v0.9.0): 键名换 mcp — tech_stack 已退役, set_toml_gate
+        # 对非 _DEFAULT_GATES 键抛 ValueError
+        ext.set_toml_gate("mcp", False)
         text = toml_path.read_text(encoding="utf-8")
         assert "[extensions]" in text
-        assert "tech_stack = false" in text
+        assert "mcp = false" in text
 
     def test_appends_to_file_tail_when_extensions_is_last_section(self, tmp_path, monkeypatch):
         """[extensions] 为最后一节时仍插文件尾 (行为不变, 显式锚定)。"""

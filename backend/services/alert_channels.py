@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
 import smtplib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -59,7 +60,8 @@ def _validate_url(url: str, *, allow_http: bool = False) -> str:
 
     # 兼容旧语义: webhook 强制 https (除测试 allow_http)
     if not allow_http and not url.startswith("https://"):
-        raise ValueError(f"URL 必须 https; 不允许 http: {url[:30]}")
+        # 不回显 URL 片段: webhook URL 常内嵌 token, 回显会经 API 错误体泄漏凭据
+        raise ValueError("URL 必须 https; 不允许 http")
     try:
         return _v(url)
     except UrlSafetyError as e:
@@ -351,6 +353,58 @@ def registered_channel_types() -> list[str]:
     return list(_REGISTRY.keys())
 
 
+# ============ 凭据掩码 (API 回传边界) ============
+# B-4 验收: 告警 API 响应中 token 命中 = 0。存储层保留原始凭据 (发送需要),
+# 仅在 API 回传时脱敏 —— 见 observability_router 的 channels GET/PUT/test。
+_SENSITIVE_KEY_RE = re.compile(
+    r"(secret|password|passwd|token|api[-_]?key|apikey|authorization|credential|private[-_]?key|signature)",
+    re.IGNORECASE,
+)
+_URL_KEYS = frozenset({"url", "webhook", "webhook_url", "endpoint", "endpoint_url", "href"})
+_URL_RE = re.compile(r"^(?P<scheme>https?)://(?P<host>[^/?#]+)(?P<rest>.*)$", re.IGNORECASE)
+
+
+def _mask_url(url: str) -> str:
+    """保留 ``scheme://host``, 掩码路径 / 查询 / 凭据 (webhook URL 常内嵌 token)。"""
+    m = _URL_RE.match(url)
+    if not m:
+        return "***"
+    return f"{m.group('scheme')}://{m.group('host')}/***"
+
+
+def mask_config(obj: Any) -> Any:
+    """递归脱敏: 敏感键名整值替换, url 类键仅保留 origin, headers 全掩码。"""
+    if isinstance(obj, dict):
+        out: dict[Any, Any] = {}
+        for k, v in obj.items():
+            lk = k.lower() if isinstance(k, str) else ""
+            if lk == "headers" and isinstance(v, dict):
+                out[k] = dict.fromkeys(v, "***")
+            elif lk and _SENSITIVE_KEY_RE.search(lk):
+                out[k] = "***"
+            elif lk in _URL_KEYS and isinstance(v, str):
+                out[k] = _mask_url(v)
+            else:
+                out[k] = mask_config(v)
+        return out
+    if isinstance(obj, list):
+        return [mask_config(x) for x in obj]
+    return obj
+
+
+def mask_channels(channels: Any) -> Any:
+    """对 ``[{type, config}, ...]`` 通道列表做脱敏 (GET / PUT 响应用)。"""
+    return mask_config(channels)
+
+
+_TXT_URL_RE = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
+
+
+def sanitize_text(text: str) -> str:
+    """脱敏任意文本内的 URL (如 httpx 异常信息), 防止凭据经错误体泄漏。"""
+    return _TXT_URL_RE.sub(lambda m: _mask_url(m.group(0)), text)
+
+
 __all__ = [
     "AlertChannel",
     "AlertPayload",
@@ -360,5 +414,8 @@ __all__ = [
     "SlackChannel",
     "WebhookChannel",
     "build_channel",
+    "mask_channels",
+    "mask_config",
     "registered_channel_types",
+    "sanitize_text",
 ]

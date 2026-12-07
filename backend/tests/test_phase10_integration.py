@@ -5,7 +5,8 @@
 - I.1  3 KL jobs are registered with the correct intervals
 - I.2  T1 advances a raw item to refine; T2 then advances it to link
 - I.3  end-to-end: T1 → T2 chain produces knowledge_links row
-- I.4  metrics endpoint reflects T1 + T2 activity
+- I.4  kl_metrics singleton reflects T1 + T2 activity (C-5 第二批: HTTP
+       端点 /api/kl/metrics 已零消费退役, 改直断内部指标单例)
 - I.5  dead_letter_retry_job is non-fatal when DB is empty
 - I.6  3 jobs survive a scheduler start/stop cycle (replace_existing works)
 """
@@ -16,10 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
-from backend.api.kl_metrics_api import router as kl_router
 from backend.config import config
 from backend.repository import db as db_module
 from backend.repository.db import get_connection
@@ -44,13 +42,6 @@ def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     db_module.init_db()
     yield test_db
     db_module.close_db()
-
-
-@pytest.fixture
-def client(temp_db):
-    app = FastAPI()
-    app.include_router(kl_router)
-    return TestClient(app)
 
 
 def _insert_raw_item(conn, id: str, title: str = "Sample") -> None:
@@ -163,10 +154,12 @@ def test_end_to_end_writes_knowledge_link(temp_db):
 
 
 # ---------------------------------------------------------------------------
-# I.4 — metrics endpoint reflects activity
+# I.4 — kl_metrics singleton reflects activity
 # ---------------------------------------------------------------------------
 
-def test_metrics_endpoint_reflects_activity(temp_db, client):
+def test_kl_metrics_reflects_activity(temp_db):
+    from backend.metrics.kl_metrics import kl_metrics
+
     conn = get_connection()
     _insert_raw_item(conn, "m-1")
     _insert_raw_item(conn, "m-2")
@@ -175,12 +168,10 @@ def test_metrics_endpoint_reflects_activity(temp_db, client):
     T1Trigger().run_once()
     T2Trigger().run_once()
 
-    resp = client.get("/api/kl/metrics")
-    assert resp.status_code == 200
-    data = resp.json()
-    # Both triggers ran
-    assert data["counters"]["t1_triggered"] >= 1
-    assert data["counters"]["t2_triggered"] >= 1
+    # Both triggers ran (C-5 第二批: 原经 /api/kl/metrics 读 snapshot,
+    # 端点退役后直接断内部单例计数器)
+    assert kl_metrics.counter_value("t1_triggered") >= 1
+    assert kl_metrics.counter_value("t2_triggered") >= 1
 
 
 # ---------------------------------------------------------------------------

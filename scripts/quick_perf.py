@@ -15,9 +15,14 @@ import argparse
 import os
 import random
 import statistics
+import sys
 import time
+from pathlib import Path
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 
 BASE = os.getenv("PERF_BASE_URL", "http://127.0.0.1:8000")
 N = int(os.getenv("PERF_N", "200"))
@@ -37,7 +42,7 @@ def build_url(cold: bool) -> str:
 
 def clear_cache() -> None:
     try:
-        requests.post(BASE + "/api/cache/clear", timeout=5)
+        requests.post(BASE + "/api/cache/clear", timeout=5, headers=auth_headers())
     except Exception:
         pass
 
@@ -59,7 +64,7 @@ def main() -> None:
             clear_cache()
         try:
             t0 = time.time()
-            r = requests.get(build_url(args.cold), timeout=10)
+            r = requests.get(build_url(args.cold), timeout=10, headers=auth_headers())
             dt = (time.time() - t0) * 1000
             latencies.append(dt)
             sc = r.status_code

@@ -44,7 +44,7 @@ async def probe_url(url: str, proxy: str | None) -> dict[str, Any]:
     try:
         timeout = aiohttp.ClientTimeout(total=PROBE_TIMEOUT_S)
         async with aiohttp.ClientSession(timeout=timeout) as session, session.get(
-            url, proxy=proxy, headers={"User-Agent": _PROBE_UA}, ssl=False, allow_redirects=True
+            url, proxy=proxy, headers={"User-Agent": _PROBE_UA}, ssl=True, allow_redirects=True
         ) as resp:
             await resp.read()
             return {"ok": resp.status < 500, "status": resp.status, "ms": int((time.monotonic() - t0) * 1000)}
@@ -117,7 +117,7 @@ async def is_reachable(url: str, timeout: float = 5.0) -> bool:
     try:
         timeout_obj = aiohttp.ClientTimeout(total=timeout)
         async with ProxySession(timeout=timeout_obj) as ps, ps.get(
-            url, headers={"User-Agent": _PROBE_UA}, ssl=False, allow_redirects=True
+            url, headers={"User-Agent": _PROBE_UA}, ssl=True, allow_redirects=True
         ) as resp:
             await resp.read()
             return resp.status < 500

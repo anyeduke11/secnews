@@ -14,7 +14,6 @@ import pytest
 
 from backend.config import config
 from backend.repository import db
-from backend.services.command_bar_service import CommandBarService
 from backend.services.search_service import build_fts_query, unified_search
 
 
@@ -109,43 +108,9 @@ class TestP43FtsPrimaryEngine:
 
 
 class TestP44CommandQueryConvergence:
-    def test_command_query_merges_unified_results(self, temp_db):
-        """CommandBar 查询: 信号面 + hotspots/knowledge 统一面 merge;
-        同 title (同一证据两态) 去重不重复展示。"""
-        from datetime import datetime as dt
-        from datetime import timedelta as td
+    """P4-4 CommandBar 查询收敛 — C-5 (v0.9.0 R2) 随命令栏退役.
 
-        _insert_hotspot("h_u", "统一面独有整合关键词热点", "")
-        _insert_hotspot("h_dup", "同名去重关键词条目", "")  # 与信号同 url 域不同 title
-        conn = db.get_connection()
-        occ = (dt.now(timezone.utc) - td(hours=1)).isoformat()
-        conn.execute(
-            "INSERT OR REPLACE INTO v1_subjects (id, entity_type, canonical_name, "
-            "first_seen_at, last_seen_at) VALUES ('subj-1', 'other', 'x', ?, ?)",
-            (occ, occ),
-        )
-        # 信号 material 的 url 指向 h_dup 原文 (同一证据) → 应被去重
-        conn.execute(
-            "INSERT OR REPLACE INTO v1_materials (id, source_kind, url, title, "
-            "content_hash, content_length, published_at, fetched_by, fetched_at) "
-            "VALUES ('mat-1', 'url', 'https://example.com/h_dup', '同名去重关键词条目', 'h', 10, ?, 't', ?)",
-            (occ, occ),
-        )
-        conn.execute(
-            "INSERT OR REPLACE INTO v1_signals (id, subject_id, material_id, summary, "
-            "occurred_at, admission_rule_version, admission_reason, confidence, status) "
-            "VALUES ('sig-1', 'subj-1', 'mat-1', '同名去重关键词条目', ?, 'v', 'r', 'unverified', 'unverified')",
-            (occ,),
-        )
-        result = CommandBarService().run_command("查 同名去重 信号")
-        ids = [i["signal_id"] for i in result["results"]]
-        assert "sig-1" in ids                                   # 信号面
-        # 同证据 (信号 url 与 hotspot 原文相同) → 统一面去重不重复展示
-        assert "unified:hotspot:h_dup" not in ids
-        assert result["outcome"] == "done"
-
-        # 统一面独有条目: 换词查
-        result2 = CommandBarService().run_command("查 整合关键词 信号")
-        ids2 = [i["signal_id"] for i in result2["results"]]
-        assert "unified:hotspot:h_u" in ids2                    # 统一面 merge (P4-4)
-        assert result2["outcome"] == "done"
+    CommandBarService (含 _query_signals 的信号面 + 统一面 merge 去重) 已整体删除,
+    /api/commands 与 command_log 表随之退役 (migration 153)。统一检索面本身
+    仍由 TestP41/P43 直接覆盖 unified_search; 原两条命令串查询用例不再有入口。
+    """

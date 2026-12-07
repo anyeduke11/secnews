@@ -254,8 +254,28 @@ class HotspotRepository:
         with stage_span("item", target=f"item:batch:{len(items)}"):
             try:
                 conn.execute("BEGIN")
+                # B-3 (v0.9.0): URL 规范化去重耐久化。item_builder 已改
+                # id = URL 规范化哈希 (item_id_from_url), 但历史行的旧 id
+                # ({collector}_{source}_{hash}) 与新哈希 id 不同。同 URL 重采
+                # 时若直接 INSERT, 会新建同 URL 重复行, 摧毁 152 存量去重结果
+                # (url 硬唯一索引有意未建, 见 152 头注 DEVIATION)。这里按 url 预查已有行的 id,
+                # 命中则复用旧 id → ON CONFLICT(id) 合并到原行 (保留其
+                # favorites / tags 等关联), 既杜绝同 URL 新重复组, 又不误删引用。
+                url_to_id: dict[str, str] = {}
+                batch_urls = [str(i.url) for i in items if i.url]
+                if batch_urls:
+                    ph = ",".join("?" * len(batch_urls))
+                    for r in conn.execute(
+                        "SELECT url, id FROM hotspots "
+                        f"WHERE url IN ({ph}) AND url IS NOT NULL AND url <> ''",
+                        batch_urls,
+                    ).fetchall():
+                        url_to_id[str(r[0])] = str(r[1])
                 for item in items:
-                    params = self._item_to_params(item)
+                    params = list(self._item_to_params(item))
+                    eid = url_to_id.get(str(item.url)) if item.url else None
+                    if eid is not None and eid != params[0]:
+                        params[0] = eid
                     cur = conn.execute(sql, params)
                     total_affected += cur.rowcount
                 conn.execute("COMMIT")
@@ -288,6 +308,7 @@ class HotspotRepository:
         source: str | None = None,  # v1.9.1: 来源筛选 (头条/条目行来源可点击)
         exclude_category: str | None = None,  # DEV-0175: 工作台聚焦裁决, 排除单一分类 (前端默认排除 bid)
         intel_domain: str | None = None,  # v0.8.10 P1: 资讯四域筛选
+        intel_domains: list[str] | None = None,  # C-4 (v0.9.0 R2): 多域 IN 筛选 (只看安全)
     ) -> tuple[list[HotspotItem], str | None]:
         """List hotspots with category / time / keyword / cursor
         / source filters.
@@ -335,7 +356,11 @@ class HotspotRepository:
             where_clauses.append("category != ?")
             params.append(exclude_category)
 
-        if intel_domain:
+        if intel_domains:
+            placeholders = ",".join("?" for _ in intel_domains)
+            where_clauses.append(f"intel_domain IN ({placeholders})")
+            params.extend(intel_domains)
+        elif intel_domain:
             where_clauses.append("intel_domain = ?")
             params.append(intel_domain)
 
@@ -667,6 +692,7 @@ class HotspotRepository:
         keyword: str = "",
         exclude_category: str | None = None,
         intel_domain: str | None = None,
+        intel_domains: list[str] | None = None,
     ) -> int:
         """Phase 42 修复: 统计时间窗口内的 **去重 url 数** (供 list 翻页 total)。
 
@@ -699,7 +725,11 @@ class HotspotRepository:
             else:
                 where_clauses.append("category = ?")
                 params.append(category)
-        if intel_domain:
+        if intel_domains:
+            placeholders = ",".join("?" for _ in intel_domains)
+            where_clauses.append(f"intel_domain IN ({placeholders})")
+            params.extend(intel_domains)
+        elif intel_domain:
             where_clauses.append("intel_domain = ?")
             params.append(intel_domain)
         kw_sql, kw_params = self._keyword_condition(keyword)
@@ -1027,6 +1057,33 @@ class HotspotRepository:
             "ORDER BY ingested_at DESC LIMIT ?",
             (max(1, limit),),
         ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_intel_domain_rows(
+        self, domains: tuple[str, ...] | None = None, limit: int = 20000,
+    ) -> list[dict]:
+        """R0.5 (DEV-0519): re-tag 用存量行快照 (含当前 intel_domain)。
+
+        与 :meth:`list_pending_intel_domain` 不同: 本方法面向「已定域但可能
+        错标」的行 (如旧规则 TTP⊂http 假阳性的 threat_intel), 需带回
+        intel_domain 现值供比对; 不过滤 is_hidden (修复应覆盖全部存量)。
+        一次性快照返回, 避免 re-tag 更新过程中域过滤集漂移导致漏行。
+        """
+        conn = get_connection()
+        if domains:
+            placeholders = ",".join("?" * len(domains))
+            rows = conn.execute(
+                f"SELECT id, source, title, summary, intel_domain FROM hotspots "
+                f"WHERE intel_domain IN ({placeholders}) "
+                f"ORDER BY ingested_at DESC LIMIT ?",
+                (*domains, max(1, limit)),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, source, title, summary, intel_domain FROM hotspots "
+                "ORDER BY ingested_at DESC LIMIT ?",
+                (max(1, limit),),
+            ).fetchall()
         return [dict(row) for row in rows]
 
     def update_intel_domain(self, hotspot_id: str, domain: str) -> bool:

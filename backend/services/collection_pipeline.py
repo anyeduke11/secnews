@@ -238,6 +238,13 @@ async def run_one_collector_safe(
         )
 
 
+def _fetch_crawler_source_row(source_id: str):
+    """D-3: 单条 crawler_sources 读取 — 供 async 侧经 to_thread 调用."""
+    return get_connection().execute(
+        "SELECT * FROM crawler_sources WHERE id = ?", (source_id,)
+    ).fetchone()
+
+
 async def run_single_source(
     source_id: str, collectors: dict, logger
 ) -> dict:
@@ -246,10 +253,8 @@ async def run_single_source(
     Returns a dict with: source_id, fetched_count, accepted_count,
     duration_ms, status ('success'|'failed'), error_msg
     """
-    conn = get_connection()
-    row = conn.execute(
-        "SELECT * FROM crawler_sources WHERE id = ?", (source_id,)
-    ).fetchone()
+    # D-3: async 内同步 sqlite → to_thread
+    row = await asyncio.to_thread(_fetch_crawler_source_row, source_id)
     if row is None:
         return {
             "source_id": source_id,

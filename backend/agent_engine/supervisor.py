@@ -18,6 +18,7 @@ from backend.services.process_supervisor import ProcessSupervisor
 
 from .agentdir import ensure_agent_dir
 from .config import EngineConfig, load_config
+from .sandbox import build_spawn_command, engine_sandbox_mode
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +28,15 @@ _proc = ProcessSupervisor(max_restarts=3)
 
 
 def _command(cfg: EngineConfig) -> list[str]:
+    """逻辑命令 (不含沙箱包装) — 供 command_guard argv 白名单校验。"""
     return ["node", str(cfg.entry)]
+
+
+def _spawn_command(cfg: EngineConfig) -> list[str]:
+    """实际 spawn 命令 — C-7: macOS 下套 sandbox-exec (写/网络/凭据读边界),
+    非 macOS 降级为原 argv (mode=unavailable, 由状态快照如实回报)。"""
+    argv, _mode = build_spawn_command(cfg)
+    return argv
 
 
 def _env(cfg: EngineConfig) -> dict[str, str]:
@@ -44,6 +53,11 @@ def _env(cfg: EngineConfig) -> dict[str, str]:
     env["AGENT_ENGINE_TOOL_POLICY"] = str(cfg.tool_policy_path)
     # T3 ① fail-closed: 后端默认不向引擎放行任何工具; 需要时由 operator 显式设白名单覆盖
     env.setdefault("AGENT_ENGINE_TOOLS", "none")
+    # v0.9.0 B-4 (DEV-0518): 注入已解析后端 token (三态在此统一解析一次),
+    # 供引擎 builtin_fetch 附带 Bearer — 默认启用态取数不断链
+    from backend.api.api_token import resolve_api_token
+
+    env["HOTSPOT_API_TOKEN"] = resolve_api_token()
     return env
 
 
@@ -53,6 +67,8 @@ def _snapshot(cfg: EngineConfig, snap: dict[str, Any]) -> dict[str, Any]:
     out["token_configured"] = cfg.token_configured
     out["base_url"] = cfg.base_url
     out["entry_exists"] = cfg.entry.is_file()
+    # C-7: 如实回报 L3 沙箱形态 (disabled / unavailable / sandbox-exec)
+    out["sandbox"] = engine_sandbox_mode()
     return out
 
 
@@ -69,7 +85,7 @@ def status() -> dict[str, Any]:
     """状态快照; token 已配置时顺带做意外退出检测 (崩溃则有限自动重启)。"""
     cfg = load_config()
     if cfg.token_configured:
-        snap = _proc.poll(SUPERVISED_NAME, command=_command(cfg),
+        snap = _proc.poll(SUPERVISED_NAME, command=_spawn_command(cfg),
                           cwd=str(cfg.cwd), env=_env(cfg))
     else:
         snap = _proc.status(SUPERVISED_NAME)
@@ -92,7 +108,9 @@ def start() -> dict[str, Any]:
         validate_command_argv(command)
     except ValueError as e:
         return _refuse(cfg, str(e))
-    return _snapshot(cfg, _proc.start(SUPERVISED_NAME, command,
+    # C-7: 校验通过后再套 L3 沙箱 (sandbox-exec 不在 command_guard 白名单内,
+    # 故白名单校验针对逻辑命令 node <entry>, 包装只发生在 spawn 层)
+    return _snapshot(cfg, _proc.start(SUPERVISED_NAME, _spawn_command(cfg),
                                       cwd=str(cfg.cwd), env=_env(cfg)))
 
 

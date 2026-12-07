@@ -64,10 +64,8 @@ class Settings(BaseSettings):
     # 是 crawler_runs 噪声与封禁风险的根源; 资讯时效目标 30 分钟。
     # per-source 差异节奏走 crawler_sources.cadence_seconds (migration 109)。
     collect_interval_seconds: int = 1800
-    # v0.4.0 注: collect_timeout_seconds / collect_single_source_timeout 为预留 —
-    # 抓取超时目前在 fetchers.py 内按路径各自设置, 待统一 BackendSession 接线后启用
-    collect_timeout_seconds: int = 60
-    collect_single_source_timeout: int = 30
+    # D-6 (DEV-0516) 配置单轨: collect_timeout_seconds / collect_single_source_timeout
+    # 已删 — v0.4.0 起即预留零消费, 抓取超时在 fetchers.py 内按路径各自设置
     # v0.8.7 P3-D (DEV-0290): gate_detect 限频预算可调。
     # 旧值 6/60s 系「商汤免费 rpm」时代常量; 现 gate 走付费 sensenova key
     # (flash-lite, max_tokens=8), 采集爆发期 (catchup/夜间批) 单小时 300+ 调用
@@ -94,11 +92,9 @@ class Settings(BaseSettings):
     # Quality
     quality_strict_mode: bool = False
     quality_min_score: int = 50
-    # v0.4.0 注: quality_url_check_enabled 为预留 — URL 内容校验由 collect_all
-    # 尾部 post-ingest 链统一执行 (独立调度已收敛); interval 同样由链内节奏决定
-    quality_url_check_enabled: bool = True
+    # D-6 (DEV-0516) 配置单轨: quality_url_check_enabled / interval 已删 —
+    # v0.4.0 起即预留零消费, URL 内容校验由 collect_all 尾部 post-ingest 链统一执行
     quality_url_check_timeout: int = 8
-    quality_url_check_interval_seconds: int = 300
     # v0.4.0: 接线到 source_reputation_rebuild 调度间隔
     quality_reputation_interval_seconds: int = 21600
 
@@ -109,26 +105,16 @@ class Settings(BaseSettings):
     # v1.4 Phase 1c Group N: Obsidian watchdog (knowledge/ .md file watcher)
     knowledge_watchdog_enabled: bool = True
 
-    # v1.7 Phase 6 Task 6.2: Feature Flags
-    # 控制 v1.7 新功能的启用状态; 默认开启已稳定功能, 未稳定功能默认关闭
-    feature_tag: bool = True              # 标签系统 (Phase 1)
-    feature_auto_extract: bool = True      # 三层自动提取 (Phase 1)
-    feature_annotation: bool = True      # 笔记/标注 (Phase 2)
-    feature_unified_search: bool = True   # 统一跨层搜索 (Phase 3)
-    feature_tech_stack: bool = True       # 技术栈管理 (Phase 2)
-    # 待观察功能 (默认关闭, 验证后再开启)
-    # P0-3 (2026-08-15): 以下三个 flag 对应的前端 UI 均已可达 (ReviewMode/
-    # AlertMode/RecommendationSidebar), flag=False 时路由不注册 → 前端 404。
-    # 后端实现完备 (数据流断裂问题由 Phase 3 修复), 因此改为默认开启,
-    # 消除"页面可达但 API 404"的脱钩。
-    feature_review: bool = True           # SM-2 间隔复习 (Phase 2)
-    feature_alert: bool = True            # 告警规则 + SSE (Phase 3)
-    feature_recommendation: bool = True   # 个性化推荐 (Phase 4)
-    feature_personalization: bool = False # 个人画像 EMA (Phase 4)
-    feature_source_health: bool = True    # 数据源健康指示 (Phase 4)
-    feature_digest: bool = True          # 每日简报 (Phase 4)
-    # v1.8: feature_kv_cache 已删除 (kv_cache_service 于 Phase 7 移除)
-    # v1.7 Phase 7 Option A: MCP server 替代 Phase 5 内部 hotspot-agent
+    # v1.7 Phase 6 Task 6.2 → D-6 (DEV-0516) 配置单轨收敛:
+    # 原 12 个 feature_* 字段现仅剩 feature_mcp —
+    #   tag/auto_extract/review/annotation/tech_stack/unified_search/recommendation/digest
+    #   (8 个路由开关, 默认恒真且无人切换过) 已转无条件注册 (_registry_flags.py),
+    #   它们全部是 core 白名单路由, "core 永不消失"与字段开关本相矛盾;
+    #   alert/personalization/source_health (3 个零消费死字段) 直接删除
+    #   (alert v1 路由已随 C-5 退役, v2 本就无条件注册)。
+    # feature_mcp 保留: 与 extensions gate 的双开关契约 (调试路由受
+    # is_extension_enabled("mcp"), server 本体受本字段, 见 mcp_config.py
+    # docstring 与根 AGENTS.md「开关源」节), 勿删勿并入 gates。
     feature_mcp: bool = True       # MCP Server (Phase 7, 替代 feature_agent)
     # v0.9.0 V2 (owner 裁决, docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md):
     # pi 执行体默认开 — 与 feature gate `agent_engine` 语义对齐 (消除「引擎控制面开、

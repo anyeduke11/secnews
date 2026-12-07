@@ -45,7 +45,9 @@ os.environ.setdefault("HOTSPOT_DB_PATH", str(_DRILL_TMP / "drill.db"))
 os.environ.setdefault("HOTSPOT_DATA_DIR", str(_DRILL_TMP / "data"))
 
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
 
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 import backend.agent_engine.supervisor as supervisor  # noqa: E402
 from backend.agent_engine import tools_registry  # noqa: E402
 from backend.agent_engine.client import AgentEngineClient, EngineClientError  # noqa: E402
@@ -84,7 +86,7 @@ def _free_port() -> int:
 def _http(method: str, url: str, body: dict | None = None, token: str = TOKEN,
           timeout: float = 10.0):
     data = json.dumps(body).encode("utf-8") if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method)
+    req = urllib.request.Request(url, data=data, method=method, headers=auth_headers())
     if token:
         req.add_header("Authorization", f"Bearer {token}")
     if data is not None:

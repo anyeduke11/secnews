@@ -7,7 +7,6 @@ mcp        = false      # 只控制 /api/mcp/* 调试路由 (v0.8.1 Day 0 演练
                         # MCP server 本体 (/mcp/sse + stdio + 21 tools) 由 is_mcp_enabled()
                         # 读 config.feature_mcp (env/.env 可覆盖, 默认 true) — 双开关契约
                         # 见 mcp_config.is_mcp_enabled docstring; 启动日志同时打印两态。
-tech_stack = true       # D5 Batch ⑧: 技术栈管理 + 漂移评估 (开闸)
 security_graph = true    # D5 Batch ⑧: Security Graph + MITRE 同步 (开闸)
 secnews    = true       # SecNews 安全看板 (KL 管线 + Feed + Wiki 浏览)
 info_filter = true   # v0.8 P1 独立资讯筛选门禁 — allow/deny 规则 CRUD + 实时启停
@@ -32,4 +31,8 @@ agent_engine = true      # v0.8.10 P0-b B2 引擎基座 (受管子进程 + 出�
 # agent_loop / playbook_engine / skill_eval 三个死配置键已移除 (v0.8.2 X-B3 治理):
 # 三者服务本体不受 gate 控制 (无 router / 无 job / 无 API 消费点), TOML 键被
 # _load_gates 过滤属无效配置。gate 化须随消费点同时登记 (user_skills 先例)。
+# tech_stack 键随 C-5 第二批 (v0.9.0) 扩展域整体退役移除: /api/tech-stack
+# 路由零消费 (audit_zero_consumption_endpoints strict 实证), 410 垫片见
+# main._RETIRED_PREFIXES; 同批退役 kl_metrics/kl_rollback/image/kpi/
+# knowledge_classify 五条零消费路由。
 

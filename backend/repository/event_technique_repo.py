@@ -84,7 +84,7 @@ class IncidentReportRepo:
                 ),
             )
         except Exception as e:
-            logger.error("incident_reports upsert failed: %s", e)
+            logger.error("incident_reports upsert failed: {}", e)
             raise InternalException(f"incident_reports upsert failed: {e}") from e
         return rid
 
@@ -165,7 +165,7 @@ class EventTechniqueCandidateRepo:
         except Exception as e:
             # UNIQUE 冲突由 service 层 catch + 处理; 其它错误向上抛
             logger.warning(
-                "candidate insert failed (likely UNIQUE conflict): %s",
+                "candidate insert failed (likely UNIQUE conflict): {}",
                 str(e)[:200],
             )
             raise
@@ -191,7 +191,7 @@ class EventTechniqueCandidateRepo:
                 (new_status, _now_iso(), owner_action_by, reject_reason, candidate_id),
             )
         except Exception as e:
-            logger.error("candidate update failed: %s", e)
+            logger.error("candidate update failed: {}", e)
             raise InternalException(f"candidate update failed: {e}") from e
 
     def list_by_event_type(
@@ -298,7 +298,7 @@ class EventTechniqueMapRepo:
                 ),
             )
         except Exception as e:
-            logger.warning("event_technique_map insert failed: %s", str(e)[:200])
+            logger.warning("event_technique_map insert failed: {}", str(e)[:200])
             raise
 
     def list_by_event_type(self, event_type_id: str) -> list[dict]:
@@ -419,7 +419,7 @@ class Mp2AuditRepo:
             )
             return int(cursor.lastrowid or 0)
         except Exception as e:
-            logger.error("audit_log_mp2_review write failed: %s", e)
+            logger.error("audit_log_mp2_review write failed: {}", e)
             raise InternalException(f"audit write failed: {e}") from e
 
     def list_by_target(self, target_id: str, limit: int = 50) -> list[dict]:

@@ -29,7 +29,8 @@ _GATES_TTL = 5.0
 # 全部扩展域名称（含无 router 的 security_graph —— 只占 job）
 _EXTENSION_NAMES = (
     "mcp",
-    "tech_stack", "security_graph", "secnews",
+    # C-5 第二批 (v0.9.0): tech_stack 扩展域整体退役 (路由零消费 + gate 键删除)
+    "security_graph", "secnews",
     # crm 域已整体删除 (migration 116), 不再登记
     # dsh 域已整体退役 (v0.8.10 P0-a, 2026-11-21 owner A5 裁决), 不再登记
     # v0.8 P1 info_filter: 独立资讯筛选门禁 (源级 allow/deny 名单, 实时启停)
@@ -59,7 +60,6 @@ EXTENSION_ROUTERS: dict[str, list[str]] = {
         "mcp_agent_tools",      # 4 个 Agent 侧写 tool
         "mcp_phase5_tools",     # Phase 5 扩展 tool (kl_router; dsh_router 随 A5 退役)
     ],
-    "tech_stack": ["tech_stack"],  # 技术栈管理 + 漂移评估
     "secnews": [                  # 安全看板 (KL 管线 + Feed + Dashboard)
         "kl_pipeline_api",
         "secnews_dashboard_api",
@@ -85,9 +85,9 @@ EXTENSION_ROUTERS: dict[str, list[str]] = {
 # 此前 _JOB_EXT_MAP 散落在 backend/scheduler/scheduler.py + 测试三处重复;
 # 现统一在此声明, scheduler.py 与测试反向派生.
 EXTENSION_JOBS: dict[str, list[str]] = {
-    "tech_stack": [
-        "cg_drift_assess",                  # 技术栈漂移评估 (3600s)
-    ],
+    # C-5 第二批 (v0.9.0): tech_stack 块删除 — cg_drift_assess 系工坊四域
+    # 清理后的陈旧条目 (scheduler 无此 job 实现, 见 test_feature_gates.py
+    # test_registered_job_count 注释), 路由删除后扩展零消费
     "security_graph": [
         "mitre_sync",                       # MITRE ATT&CK 同步 (Sun 04:00)
         "cve_sync_to_security",             # CVE 同步到 security 实体 (1800s)

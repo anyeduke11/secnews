@@ -1,6 +1,11 @@
 """Phase 9 端点健康检查。"""
+import sys
 import urllib.request
 import json
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 
 PATHS = [
     "/api/health",
@@ -16,7 +21,10 @@ PATHS = [
 
 for path in PATHS:
     try:
-        r = urllib.request.urlopen(f"http://127.0.0.1:8000{path}", timeout=5)
+        r = urllib.request.urlopen(
+            urllib.request.Request(f"http://127.0.0.1:8000{path}", headers=auth_headers()),
+            timeout=5,
+        )
         body = r.read()
         d = json.loads(body) if body else {}
         if path == "/api/health":

@@ -113,6 +113,30 @@ def record_missed_job_run(job_type: str, job_id: str,
         return None
 
 
+def reconcile_interrupted_job_runs() -> int:
+    """启动对账: 把进程中断残留的 status='running' 行收尾为 failed。
+
+    v0.9.0 B-2: 单 worker (WORKERS=1) 语义下, scheduler 启动时不可能存在
+    在跑 job — 所有 running 行均为上次进程 kill/重启遗留的僵尸行。此前
+    这些行永久 running (仅 summarize 的 stale_running 计数暴露, 永不收尾),
+    失败面板看不到。返回收尾行数。
+    """
+    try:
+        cur = get_connection().execute(
+            "UPDATE job_runs SET status = 'failed', finished_at = ?, "
+            "error = COALESCE(error, 'interrupted: 进程重启时 job 仍在 running') "
+            "WHERE status = 'running'",
+            (_now_iso(),),
+        )
+        n = cur.rowcount or 0
+        if n:
+            log.warning(f"reconciled {n} interrupted job_runs -> failed")
+        return n
+    except Exception as e:
+        log.debug(f"reconcile_interrupted_job_runs failed: {e}")
+        return 0
+
+
 # 失败优先排序权重 (failed 最先) — 查询面与写面同文件 (job_runs 单表单一 owner)
 _ORDER_RANK = (
     "CASE status WHEN 'failed' THEN 0 WHEN 'missed' THEN 1 "

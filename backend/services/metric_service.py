@@ -32,6 +32,39 @@ def metric_value(
         row = conn.execute(f"SELECT COUNT(*) FROM {knowledge_items_table()}").fetchone()
         return int(row[0]) if row else 0
 
+    if metric_id == "signals_today":
+        start, end, _ = metric_window(metric_id, now)
+        conn = get_connection()
+        row = conn.execute(
+            "SELECT COUNT(*) FROM v1_signals WHERE occurred_at >= ? AND occurred_at < ?",
+            (start, end),
+        ).fetchone()
+        return int(row[0]) if row else 0
+
+    if metric_id == "ai_extracted_today":
+        start, end, _ = metric_window(metric_id, now)
+        conn = get_connection()
+        row = conn.execute(
+            "SELECT COUNT(*) FROM intel_items WHERE created_at >= ? AND created_at < ?",
+            (start, end),
+        ).fetchone()
+        return int(row[0]) if row else 0
+
+    if metric_id == "intel_pending":
+        conn = get_connection()
+        row = conn.execute("SELECT COUNT(*) FROM intel_items WHERE status = 'draft'").fetchone()
+        return int(row[0]) if row else 0
+
+    if metric_id == "sources_total":
+        conn = get_connection()
+        row = conn.execute("SELECT COUNT(*) FROM crawler_sources WHERE enabled = 1").fetchone()
+        return int(row[0]) if row else 0
+
+    if metric_id == "hotspots_total":
+        conn = get_connection()
+        row = conn.execute("SELECT COUNT(*) FROM hotspots").fetchone()
+        return int(row[0]) if row else 0
+
     if metric_id == "reviews_due":
         from backend.services.review_service import stats
 

@@ -24,6 +24,10 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 
 PASS, DEGRADED, FAIL = "PASS", "DEGRADED", "FAIL"
 FIXTURE_PREFIX = "v085g3-fixture"
@@ -60,7 +64,8 @@ class Walker:
         req = urllib.request.Request(
             f"{self.base}{path}",
             method=method,
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            headers={"Content-Type": "application/json", "Accept": "application/json",
+                     **auth_headers()},
             data=json.dumps(body).encode() if body is not None else None,
         )
         try:

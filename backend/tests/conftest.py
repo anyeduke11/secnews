@@ -79,6 +79,12 @@ if _ISOLATION_GUARDED:
     # v0.8.12 FR-P1-03: AI 失败样本留档根同样指向隔离根 (防测试写真实 workspace/)
     os.environ["HOTSPOT_AI_FAILURE_ARCHIVE_DIR"] = str(_ISOLATION_ROOT / "ai-failures")
 
+# v0.9.0 B-4 (DEV-0518): token 默认启用后, 测试会话强制显式 "" (三态之关闭态,
+# TokenAuth/RequestGuard 直通) — 既有 4900+ 用例零破坏; 守卫测试用
+# monkeypatch.setenv/delenv 显式开启, HOTSPOT_TRUSTED_HOSTS 追加 testserver。
+# 必须位于 _ENV_SNAPSHOT 之前, 使 per-test env 复原保留此基线。
+os.environ["HOTSPOT_API_TOKEN"] = ""
+
 # 哨兵对象 = 真实数据根 (与上方 env 无关, 永远指向仓库实际位置)。
 # 目录根: p == root 或 p 前缀 = root + sep; 文件根: p == root 或 p 前缀 = root
 # (文件根不带 sep — 否则 ".../hotspot.db/" 永远匹配不上, 且可覆盖 -wal/-shm 侧车)。
@@ -179,11 +185,12 @@ _ENV_SNAPSHOT = {k: v for k, v in os.environ.items() if k.startswith("HOTSPOT_")
 # autouse fixture 运行晚于 collection, 无力回天)。
 # 这里在 backend.main 被 import 前铺好"测试全开" env, 与下方 autouse
 # fixture 语义一致 (setdefault 尊重外部显式覆盖, 如 CI core-only job)。
-# dsh 键已随 2026-11-21 A5 退役移除 (存量键会被 reset_gates 忽略)。
+# dsh 键已随 2026-11-21 A5 退役移除 (存量键会被 reset_gates 忽略);
+# tech_stack 键已随 v0.9.0 C-5 第二批退役移除。
 # ---------------------------------------------------------------------------
 os.environ.setdefault(
     "HOTSPOT_FEATURE_GATES",
-    '{"extensions": {"mcp": true, "tech_stack": true, "security_graph": true}}',
+    '{"extensions": {"mcp": true, "security_graph": true}}',
 )
 
 # v0.8.1 Day 0: graceful drain 默认 0s — 否则每个 TestClient lifespan 关闭
@@ -343,7 +350,8 @@ def _feature_gates_all_on_for_tests() -> None:
     from backend.extensions import reset_gates
 
     prev = os.environ.get("HOTSPOT_FEATURE_GATES")
-    # 动态 gate 读数 (per-request) 与注册期快照保持一致 (dsh 键随 A5 退役移除)
+    # 动态 gate 读数 (per-request) 与注册期快照保持一致 (dsh 键随 A5 退役移除;
+    # tech_stack 键随 v0.9.0 C-5 第二批退役移除)
     # 2026-09-27 pi 主力化 (DEV-0234): 管线 LLM 三 gate 显式 false — 开闸是
     # 生产配置决策 (TOML), 不属于测试默认态; 否则测试机 pi 真通道可达时,
     # filter_items/t1 的 neutral 路径会打真 LLM (慢 + 不确定 + 隐式付费)。
@@ -351,7 +359,7 @@ def _feature_gates_all_on_for_tests() -> None:
     # setenv 显式开 (fixture 先跑, 测试体后跑, 覆盖生效)。
     os.environ["HOTSPOT_FEATURE_GATES"] = (
         '{"extensions": {"mcp": true, '
-        '"tech_stack": true, "security_graph": true, '
+        '"security_graph": true, '
         '"semantic_filter": false, "ai_classify": false, "pipeline_ner": false}}'
     )
     reset_gates()
@@ -361,6 +369,28 @@ def _feature_gates_all_on_for_tests() -> None:
     else:
         os.environ["HOTSPOT_FEATURE_GATES"] = prev
     reset_gates()
+
+
+@pytest.fixture(autouse=True)
+def _disable_pi_transport_in_tests(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """v0.9.0 A-7 测试密闭: 禁止测试进程真实 spawn ``pi`` 子进程出网.
+
+    T1 评分 (``_score_with_llm``) 等路径在 content 非空时会真实调用 LLM;
+    pi 通道走 ``subprocess`` 子进程, 不受本文件 socket 审计钩子约束
+    (钩子只管当前进程) → 单测隐性出网、偶发超时/失败 (test_t1_trigger
+    模块级复跑 13 次 2 败的根因)。这里在传输层单点封死: 网关是函数内
+    ``from … import run_pi_print`` (调用时取模块属性), 因此 patch 模块
+    属性即对全部消费点生效; 调用方按既有降级路径回落 (T1 → 最新
+    ai_scores, 无行则 0.0)。需要真实/伪 pi 的用例 (test_pi_transport)
+    在测试体内显式 monkeypatch 覆盖 (fixture 先跑, 测试体后跑)。
+    """
+    from backend.services.ai_hub import pi_transport
+
+    def _blocked(*_args, **_kwargs):
+        raise RuntimeError("pi transport disabled in tests (v0.9.0 A-7 测试密闭)")
+
+    monkeypatch.setattr(pi_transport, "run_pi_print", _blocked)
+    yield
 
 
 # DEV-0477: _oauth_provider_mock autouse fixture 随 backend/services/oauth_provider.py

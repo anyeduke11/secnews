@@ -52,12 +52,14 @@ def test_audit_log_endpoint_filters_by_action(app_client) -> None:
 
 
 # ---------------------------------------------------------------------------
-# T16 收口 — LegacyMigrate API
+# T16 收口 — LegacyMigrate API (C-5 v0.9.0 R2 退役)
 # ---------------------------------------------------------------------------
-def test_legacy_migrate_api_dry_run(app_client) -> None:
-    """POST /api/dsh/legacy/migrate/run?apply=false → dry-run 计数."""
+def test_legacy_migrate_api_retired(app_client) -> None:
+    """C-5: legacy migrate HTTP 面已退役 — 裸 app (未挂 410 垫片) 应 404.
+
+    生产 app 的「410 + E_GONE + 迁移说明」语义由
+    backend/tests/test_retired_endpoints_410.py 覆盖; 迁移能力保留在
+    service 层 (LegacyMigrateService / LegacyMigrateServiceV1) 与 job/CLI。
+    """
     r = app_client.post("/api/dsh/legacy/migrate/run?apply=false")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["mode"] == "dry-run"
-    assert body["result"]["knowledge_candidates"] == 15
+    assert r.status_code == 404

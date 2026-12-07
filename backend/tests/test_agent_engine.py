@@ -192,7 +192,10 @@ class TestSupervisor:
         monkeypatch.setattr(supervisor, "load_config", lambda: _cfg(tmp_path))
         snap = supervisor.start()
         assert snap["running"] is True and snap["ok"] is True
-        assert fake_proc.started == [("agent_engine", ["node", str(entry)])]
+        # C-7: macOS 下 spawn argv 外层套 sandbox-exec, 逻辑命令仍是 node <entry>
+        argv = fake_proc.started[0][1]
+        assert argv[-2:] == ["node", str(entry)]
+        assert snap["sandbox"] in {"sandbox-exec", "unavailable", "disabled"}
 
     def test_start_materializes_agent_dir_and_injects_env(self, monkeypatch, tmp_path, fake_proc):
         """B4 GW-1: spawn 前必须物化 agentDir, 否则引擎会回落到 ~/.pi/agent 直连 provider。"""

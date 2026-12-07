@@ -28,6 +28,7 @@ Phase 10 用户反馈: krebsonsecurity.com 抓取的资讯标题错抓为 "X Com
 """
 from __future__ import annotations
 
+import argparse
 import re
 import sqlite3
 import ssl
@@ -104,7 +105,18 @@ def slug_to_title(slug: str) -> str:
     return " ".join(w[:1].upper() + w[1:] for w in text.split())
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    # D-6 (DEV-0516): 补 --execute 门 (scripts/AGENTS.md 硬规则 3) —
+    # 默认 dry-run 只输出变更面, 加 --execute 才落库
+    ap = argparse.ArgumentParser(
+        description="KrebsOnSecurity 噪声回溯修复 (默认 dry-run)",
+    )
+    ap.add_argument(
+        "--execute", action="store_true",
+        help="真实写入 (默认 dry-run, 只扫描报告 DELETE/UPDATE 变更面)",
+    )
+    args = ap.parse_args(argv)
+
     db_path = Path("backend/hotspot.db")
     if not db_path.exists():
         print(f"[ERR] DB not found: {db_path}")
@@ -146,6 +158,11 @@ def main() -> int:
         print(f"[scan] to_strip_anchor: {len(to_strip_anchor)}")
         print(f"[scan] to_strip_permalink: {len(to_strip_permalink)}")
         print(f"[scan] to_retitle: {len(to_retitle)}")
+
+        if not args.execute:
+            print("[backfill] dry-run: 以上为变更面, 未写入 (加 --execute 落库; "
+                  "entity/noise/slug 等后置启发式仅在 execute 时统计)")
+            return 0
 
         if (
             not to_delete

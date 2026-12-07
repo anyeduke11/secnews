@@ -43,7 +43,7 @@ def _audit(source_ident: str, reason: str, executed_by: str) -> None:
 
 
 @router.get("/system")
-async def list_system_sources():
+def list_system_sources():
     """列出注册层 (crawler_sources) 全部源, 供前端矩阵/管理面消费。"""
     rows = SourceSchedulerRepository().list_all()
     return {
@@ -55,7 +55,7 @@ async def list_system_sources():
 
 
 @router.delete("/system/{sid}")
-async def delete_system_source(sid: str, reason: str = Query(min_length=1)):
+def delete_system_source(sid: str, reason: str = Query(min_length=1)):
     """删除系统源: 必带 reason → 审计 → 删注册行 + 级联删同类目统计行。
 
     级联按 (name, category) 限定: 同名跨类目的其他统计行仍在供给,
@@ -93,7 +93,7 @@ async def delete_system_source(sid: str, reason: str = Query(min_length=1)):
 
 
 @router.patch("/system/{sid}")
-async def toggle_system_source(sid: str, req: SystemSourcePatchRequest):
+def toggle_system_source(sid: str, req: SystemSourcePatchRequest):
     """启停系统源 (toggle enabled), 先审计后动数据。"""
     repo = SourceSchedulerRepository()
     row = repo.get_by_id(sid)

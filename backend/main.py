@@ -29,6 +29,7 @@ from backend.api.mcp_config import (
     mount_sse_endpoint,
 )
 from backend.api.middleware import TokenAuthMiddleware, TraceIDMiddleware
+from backend.api.request_guard_middleware import RequestGuardMiddleware
 from backend.cache import invalidate as cache_invalidate
 from backend.cache import warmup
 from backend.config import config
@@ -64,7 +65,7 @@ def _apply_persisted_refresh_interval() -> None:
 
             config.collect_interval_seconds = persisted
             log.info(
-                "refresh interval restored from settings: %ss", persisted
+                "refresh interval restored from settings: {}s", persisted
             )
     except Exception as e:  # pragma: no cover
         log.warning(f"persisted refresh interval restore failed (ignored): {e}")
@@ -89,7 +90,7 @@ def _apply_persisted_feature_flags() -> None:
                 attr = f"feature_{key.removeprefix('feature.')}"
                 if hasattr(config, attr):
                     setattr(config, attr, value)
-                    log.info("feature flag restored: %s=%s", key, value)
+                    log.info("feature flag restored: {}={}", key, value)
     except Exception as e:  # pragma: no cover
         log.warning(f"persisted feature flags restore failed (ignored): {e}")
 
@@ -105,7 +106,8 @@ async def _run_startup(app: FastAPI) -> None:
     boot_start = time.time()
     set_start_time(boot_start)
     setup_logging()
-    init_db()
+    # D-3: async 内同步 sqlite → to_thread
+    await asyncio.to_thread(init_db)
     warmup()
     try:
         rebuild_export_cache()
@@ -362,7 +364,8 @@ async def _run_shutdown_chain(app: FastAPI) -> None:
     except Exception as e:
         log.warning(f"cache_invalidate error (ignored): {e}")
     try:
-        close_db()
+        # D-3: async 内同步 sqlite → to_thread
+        await asyncio.to_thread(close_db)
     except Exception as e:
         log.warning(f"close_db error (ignored): {e}")
 
@@ -429,9 +432,43 @@ app.add_middleware(TraceIDMiddleware, exclude_paths=["/api/health"])
 # v0.8.2 X-C2 (CRITICAL_REVIEW §3.2): 全局 gzip 压缩 — >1000B 响应体才压,
 # 小 JSON 不压缩避免 CPU 浪费; SettingsHub 17 cat / quality rules 等大 payload 显著省带宽
 app.add_middleware(GZipMiddleware, minimum_size=1000)
-# P0-A 配套 (FIRST_PRINCIPLES_ANALYSIS §0.1): 最小 token 鉴权 — env
-# HOTSPOT_API_TOKEN 设置时对 /api/* 校验 X-Hotspot-Token, 未设置时完全关闭。
+# v0.9.0 B-4 (DEV-0518, 裁决 D1=A): token 鉴权默认启用 — env 三态
+# (显式 ""=关闭 / 非空=设定值 / 未设置=读或生成 data/api_token);
+# 校验 X-Hotspot-Token 或 Authorization Bearer (引擎出站网关方案 α)。
 app.add_middleware(TokenAuthMiddleware, exempt_paths=["/api/health"])
+# v0.9.0 B-4 配套来源守卫: Host 回环 (DNS rebinding) + Origin/Sec-Fetch-Site
+# + 写接口 JSON 强制; 跟随 token 三态门控 (显式关闭即直通)。
+app.add_middleware(RequestGuardMiddleware)
+
+# v0.9.0 B-4 (FULLSITE_AUDIT_2026-12-05 §5 安全): 安全响应头。
+# 审计原文: 后端无 X-Content-Type-Options / X-Frame-Options / Referrer-Policy,
+# 桌面内嵌静态层与 SPA 也无 CSP。此处给后端全部响应加基础头; CSP 仅约束
+# text/html (API JSON 响应不需要), SPA 的 CSP 由桌面静态层 delivery 与
+# frontend/index.html 的同域资源策略共同约束。
+_SECURITY_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' data: https://fonts.gstatic.com; "
+    "img-src 'self' data: blob:; "
+    "connect-src 'self' ws: wss:; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers.setdefault("Content-Security-Policy", _SECURITY_CSP)
+    return response
+
+
 register_exception_handlers(app)
 register_routers(app)
 
@@ -446,25 +483,153 @@ async def root():
     }
 
 
-# v0.8.8 R-13 (PRD §4.13 P1-18): 待办域退役垫片 — B 档兼容, 观察一版后于
-# v0.9.0 移除。不经 include_router, 故 generate_meta 的 router 计数不受影响。
-_TODOS_GONE_BODY = {
-    "detail": "todos 域已于 v0.8.8 退役",
-    "code": "E_GONE",
-    "deprecated_since": "0.8.8",
-    "replacement": "/action",
-    "sunset_date": "0.9.0",
-}
+# v0.8.8 R-13 (PRD §4.13 P1-18) + C-5 (v0.9.0 R2): 死接口退役统一 410 垫片 —
+# B 档兼容, 观察一版后于 v0.9.0 收口。口径: 「已退役」必须可与「从未存在」
+# 区分 (410 ≠ 404), 响应体恒定五键: detail / code / deprecated_since /
+# replacement / sunset_date。不经 include_router, 故 generate_meta 的 router
+# 计数不受影响。匹配顺序: 真实路由先于垫片 (register_routers 在前) — 存活
+# 端点 (/api/alerts/v2/unread-count) 不会被前缀垫片吞掉。
+_RETIRED_PREFIXES: tuple[tuple[str, dict], ...] = (
+    (
+        "/api/todos",
+        {
+            "detail": "todos 域已于 v0.8.8 退役",
+            "code": "E_GONE",
+            "deprecated_since": "0.8.8",
+            "replacement": "/action",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/commands",
+        {
+            "detail": "对话式命令栏 (M4) 已于 v0.9.0 退役",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "/",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/alerts",
+        {
+            "detail": "告警规则/实例 API (v1) 已于 v0.9.0 退役; 告警评估由调度器自动执行",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "/api/alerts/v2/unread-count",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/catchup",
+        {
+            "detail": "追抓手动 API 已于 v0.9.0 退役; 自动追抓由调度器 watchdog 执行",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "scheduler: catchup watchdog",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/dsh/legacy",
+        {
+            "detail": "legacy 数据迁移 API 已于 v0.9.0 退役; 迁移能力保留在 service 层与 job",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": None,
+            "sunset_date": "0.9.0",
+        },
+    ),
+    # C-5 第二批 (v0.9.0): 零消费 15 端点 / 6 路由退役, 7 条前缀按共享前缀
+    # 冲突裁剪 — /api/kl/metrics 吞 counters/stage-counts 子路径;
+    # /api/kl/health 与 /api/kl/rollback 分列 (互不吞并, 亦不吞 kl_* 存活路由);
+    # /api/ops/kpi 不可写 /api/ops (ops_runs_api /api/ops/runs 存活);
+    # /api/knowledge/classify 不吞 /api/knowledge 存活面。
+    (
+        "/api/tech-stack",
+        {
+            "detail": "技术栈管理 API 已于 v0.9.0 退役 (零消费 + tech_stack 扩展域整体退役)",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": None,
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/image",
+        {
+            "detail": "图片生成/图理解 HTTP 端点已于 v0.9.0 退役 (零消费); 能力保留在 ai_hub 服务层供内部链路调用",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "internal: services/ai_hub.image_service",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/kl/metrics",
+        {
+            "detail": "KL 触发器指标 HTTP 端点已于 v0.9.0 退役 (零消费); 指标仍由进程内单例采集",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "internal: backend/metrics/kl_metrics",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/kl/health",
+        {
+            "detail": "KL 管线健康检查端点已于 v0.9.0 退役 (零消费); 健康检查统一走 /api/health",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "/api/health",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/kl/rollback",
+        {
+            "detail": "KL 回滚 HTTP 端点已于 v0.9.0 退役 (零消费); 回滚能力保留在 T5Trigger 服务层",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "internal: services/triggers.T5Trigger.rollback",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/knowledge/classify",
+        {
+            "detail": "知识分类 HTTP 端点已于 v0.9.0 退役 (零消费); 分类由管线 job 自动执行",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "job: knowledge_classify_job",
+            "sunset_date": "0.9.0",
+        },
+    ),
+    (
+        "/api/ops/kpi",
+        {
+            "detail": "新口径 KPI HTTP 端点已于 v0.9.0 退役 (零消费); KPI 计算保留在 kpi_service 供内部消费",
+            "code": "E_GONE",
+            "deprecated_since": "0.9.0",
+            "replacement": "internal: services/kpi_service",
+            "sunset_date": "0.9.0",
+        },
+    ),
+)
 
 
 def register_retired_endpoint_shims(app: FastAPI) -> None:
-    """注册已退役端点的 410 Gone 垫片 (B 档兼容期, 观察至 v0.9.0)。"""
+    """注册已退役端点的 410 Gone 垫片 (统一五键迁移说明)。"""
     methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
-    @app.api_route("/api/todos", methods=methods, include_in_schema=False)
-    @app.api_route("/api/todos/{rest:path}", methods=methods, include_in_schema=False)
-    async def todos_retired(rest: str = ""):
-        return JSONResponse(status_code=410, content=_TODOS_GONE_BODY)
+    for prefix, body in _RETIRED_PREFIXES:
+        def _retired(rest: str = "", _body: dict = body):
+            return JSONResponse(status_code=410, content=_body)
+
+        app.api_route(prefix, methods=methods, include_in_schema=False)(_retired)
+        app.api_route(
+            f"{prefix}/{{rest:path}}", methods=methods, include_in_schema=False
+        )(_retired)
 
 
 register_retired_endpoint_shims(app)

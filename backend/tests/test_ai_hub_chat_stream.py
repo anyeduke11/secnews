@@ -17,6 +17,7 @@ import httpx
 import pytest
 
 from backend.config.llm_schema import ProviderConfig, ProviderModels
+from backend.repository.db import get_connection
 from backend.services.ai_hub import gateway as gw
 from backend.services.ai_hub.gateway import LLMService, _parse_stream_line
 
@@ -349,3 +350,30 @@ class TestChatStreamSemantics:
         with pytest.raises(RuntimeError):
             async for _ in svc.chat_stream([]):
                 pass
+
+
+class TestStreamUsageLedger:
+    """v0.9.0 B-2: 流式帧里的真实 usage 必须进账本 (tokens_estimated=0)。
+
+    业务意图: 审计 P1-3 发现账本 100% 按 len//4 估算, 无法据此判断
+    provider 计费/成本 —— 流式路径拿到 usage 后不得再回退估算。
+    """
+
+    @pytest.mark.asyncio
+    async def test_stream_usage_written_to_ledger(self, monkeypatch, temp_db):
+        svc = _service_with(monkeypatch, {"a": "openai_compatible"})
+
+        async def fake_iter(self, cfg, model, messages, **kw):
+            kw["usage_out"].update({"prompt_tokens": 11, "completion_tokens": 5})
+            yield {"content": "hi", "tool_calls": None}
+
+        monkeypatch.setattr(LLMService, "_iter_provider_chat_stream", fake_iter)
+        _ = [e async for e in svc.chat_stream_events([], model="m")]
+        row = get_connection().execute(
+            "SELECT tokens, tokens_estimated, prompt_tokens, completion_tokens "
+            "FROM llm_usage_log ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        assert int(row["tokens"]) == 16
+        assert int(row["tokens_estimated"]) == 0
+        assert int(row["prompt_tokens"]) == 11
+        assert int(row["completion_tokens"]) == 5

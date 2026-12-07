@@ -32,7 +32,7 @@ repos:
         pass_filenames: false
         stages: [pre-commit]
 
-      # ci.yml: python scripts/harness_analyze.py --check
+      # 2026-12 A-4: 由 CI 移入 pre-commit (.agents/ 被 .gitignore 忽略, CI 跑必红)
       # .agents/skills/ 资产 lint (error 阻断, warning 放行)
       - id: harness-analyze-check
         name: harness_analyze --check (agent 资产 lint)
@@ -49,6 +49,15 @@ repos:
         language: system
         pass_filenames: false
         files: '^frontend/'
+        stages: [pre-commit]
+
+      # R0.3 后半补齐 (2026-12-07 DEV-0521): A-3 修的是 YAML 缩进, 本钩防回归 —
+      # workflow 文件必须可被 yaml.safe_load 解析 (CI 损坏 97 天 P0-2 的直接守卫)
+      - id: ci-workflows-parse
+        name: ci workflows yaml.safe_load
+        entry: .venv/bin/python3 -c "import sys, yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in sys.argv[1:]]; print('ci-workflows-parse-ok')"
+        language: system
+        files: '^\.github/workflows/.*\.ya?ml$'
         stages: [pre-commit]
 
       # F8: gitleaks 密钥扫描 (2026-11-24 批次A) — 系统二进制 (homebrew), 不入 venv;

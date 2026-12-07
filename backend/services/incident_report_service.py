@@ -125,7 +125,7 @@ class IncidentReportService:
 
         md_files = sorted(dir_path.glob("*.md"))
         if not md_files:
-            logger.warning("no .md files in %s", dir_path)
+            logger.warning("no .md files in {}", dir_path)
             return {"total": 0, "ingested": 0, "skipped_existing": 0, "errors": []}
 
         ingested = 0
@@ -164,7 +164,7 @@ class IncidentReportService:
                 else:
                     skipped += 1
             except Exception as e:
-                logger.error("bulk ingest error %s: %s", md_file, e)
+                logger.error("bulk ingest error {}: {}", md_file, e)
                 errors.append({"file": str(md_file), "error": str(e)})
 
         logger.info(

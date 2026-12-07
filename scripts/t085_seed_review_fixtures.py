@@ -22,6 +22,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 
 FIX_A_TITLE_PREFIX = "v085-review-A"
 FIX_B_TITLE_PREFIX = "v085-review-B"
@@ -99,7 +102,7 @@ def _http_create_case(title: str, question: str, base: str) -> dict:
     import urllib.request
     req = urllib.request.Request(
         f"{base}/api/v1/cases", method="POST",
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **auth_headers()},
         data=json.dumps({"title": title, "question": question, "priority": "p1", "source": "manual"}).encode(),
     )
     with urllib.request.urlopen(req, timeout=15) as r:

@@ -3,7 +3,9 @@
 
 主要职责：
 
-1. **架构数字反推** (CI 校验 docs/ARCHITECTURE.md 与代码 AST 一致)
+1. **架构数字反推** (CI 校验 docs/ARCHITECTURE.md 与代码 AST 一致；D-4 起
+   覆盖 jobs / collectors / routers / services / core_routers / migrations /
+   mcp_tools 七量 × 「模块地图」槽位 + L7「数字口径」行双槽位源)
 2. **core 路径分类 (--classify)** (v0.6+): 读取仓库根 core.include / core.exclude
    (gitignore-style glob), 对传入路径逐个判定 core|non-core;
    任一命中即整体为 core (CI 据此走完整门)。core.include 缺失时回退到
@@ -207,6 +209,29 @@ def count_core_routers() -> int:
     return 0
 
 
+def count_migrations() -> int:
+    """migrations/*.sql 文件数 — ARCHITECTURE.md 数字口径线「迁移 N 文件」口径
+    (含 up/down 双文件, 与 D-4 前人工口径一致)。"""
+    return len(list((ROOT / "backend" / "repository" / "migrations").glob("*.sql")))
+
+
+def count_mcp_tools() -> int:
+    """AST 反推 backend/api/mcp_types.py 的 MCP_TOOLS 列表元素数 —
+    数字口径线「MCP N」口径 (与 test_mcp_server 21 断言同源)。"""
+    path = ROOT / "backend" / "api" / "mcp_types.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if (
+                    isinstance(target, ast.Name)
+                    and target.id == "MCP_TOOLS"
+                    and isinstance(node.value, (ast.List, ast.Tuple))
+                ):
+                    return len(node.value.elts)
+    return 0
+
+
 def collect() -> dict:
     return {
         "jobs": count_jobs(),
@@ -214,16 +239,35 @@ def collect() -> dict:
         "routers": count_routers(),
         "services": count_services(),
         "core_routers": count_core_routers(),
+        "migrations": count_migrations(),
+        "mcp_tools": count_mcp_tools(),
     }
 
 
 def parse_doc_numbers(text: str) -> dict:
-    """从 ARCHITECTURE.md 提取数字（与 collect() 的 key 对应）。"""
-    out: dict[str, int | None] = {}
+    """提取 ARCHITECTURE.md 对每个 key 声明的全部数字（与 collect() 的 key 对应）。
+
+    槽位有两处（D-4 / v0.9.0 R3: 数字口径全覆盖, 根治「门绿而口径线漂移」）:
+    1. 「模块地图」图内数字 — `_ARCH_NUM_PATTERNS` (全文搜索);
+    2. L7 「> 数字口径：」行 — `_CALIBER_PATTERNS` (限定该行内搜索)。
+
+    返回 dict[key, tuple[int, ...]] — 同一 key 的全部声明值; --check 要求
+    每个声明值都等于 AST 反推值, 任一处漂移即报 (pytest / vitest 非 AST
+    反推口径, 不在槽位内, 保持人工维护)。
+    """
+    claims: dict[str, list[int]] = {}
     for key, pat in _ARCH_NUM_PATTERNS.items():
         m = pat.search(text)
-        out[key] = int(m.group("num")) if m else None
-    return out
+        if m:
+            claims.setdefault(key, []).append(int(m.group("num")))
+    cm = _CALIBER_LINE.search(text)
+    if cm:
+        body = cm.group("body")
+        for key, pat in _CALIBER_PATTERNS.items():
+            m = pat.search(body)
+            if m:
+                claims.setdefault(key, []).append(int(m.group("num")))
+    return {k: tuple(v) for k, v in claims.items()}
 
 
 # ARCHITECTURE.md 数字槽位 — parse_doc_numbers (check) 与 fix_doc_numbers (--fix)
@@ -234,6 +278,24 @@ _ARCH_NUM_PATTERNS: dict[str, re.Pattern] = {
     "collectors": re.compile(r"(?P<pre>)(?P<num>\d+)(?P<post>\s*个\s*BaseCollector)"),
     "routers": re.compile(r"(?P<pre>api/\s*)(?P<num>\d+)(?P<post>\s*router)"),
     "services": re.compile(r"(?P<pre>services/\s*)(?P<num>\d+)(?P<post>\s*)"),
+}
+
+# ARCHITECTURE.md 「> 数字口径：」行槽位 (D-4 / v0.9.0 R3): migrations /
+# core_routers / mcp_tools 已入 AST 反推 (count_migrations /
+# count_core_routers / count_mcp_tools), 该行此前只靠人工同步, 现与
+# parse_doc_numbers / fix_doc_numbers 共用同一组模式钉进门禁。
+# 口径行格式约定: 每 key 一个「词 + 空格 + 数字」槽位; parse 取每个 key 的
+# 首个匹配, fix 也只重写首个匹配 (count=1) — parse/fix 对称, 行内其余叙述
+# 若误写「词 + 数字」形态会被 check 忽略但不被 --fix 改写。
+_CALIBER_LINE = re.compile(r"^> 数字口径：(?P<body>.*)$", re.MULTILINE)
+_CALIBER_PATTERNS: dict[str, re.Pattern] = {
+    "migrations": re.compile(r"(?P<pre>迁移 )(?P<num>\d+)(?= 文件)"),
+    "routers": re.compile(r"(?P<pre>(?<!core_)routers )(?P<num>\d+)"),
+    "jobs": re.compile(r"(?P<pre>jobs )(?P<num>\d+)"),
+    "collectors": re.compile(r"(?P<pre>collectors )(?P<num>\d+)"),
+    "services": re.compile(r"(?P<pre>services )(?P<num>\d+)"),
+    "core_routers": re.compile(r"(?P<pre>core_routers )(?P<num>\d+)"),
+    "mcp_tools": re.compile(r"(?P<pre>MCP )(?P<num>\d+)"),
 }
 
 
@@ -255,6 +317,24 @@ def fix_doc_numbers(actual: dict) -> list[str]:
         if candidate != new_text:
             changed.append(f"docs/ARCHITECTURE.md: {key} → {val}")
             new_text = candidate
+    # 「数字口径」行槽位 (D-4): 与 parse_doc_numbers 共用 _CALIBER_PATTERNS,
+    # 仅重写每 key 首个匹配, 幂等。
+    cm = _CALIBER_LINE.search(new_text)
+    if cm:
+        body = cm.group("body")
+        new_body = body
+        for key, pat in _CALIBER_PATTERNS.items():
+            if key not in actual:
+                continue
+            val = str(actual[key])
+            candidate = pat.sub(lambda m: f"{m.group('pre')}{val}", new_body, count=1)
+            if candidate != new_body:
+                changed.append(f"docs/ARCHITECTURE.md 数字口径线: {key} → {val}")
+                new_body = candidate
+        if new_body != body:
+            new_text = (
+                new_text[: cm.start("body")] + new_body + new_text[cm.end("body") :]
+            )
     if new_text != text:
         ARCHITECTURE.write_text(new_text, encoding="utf-8")
     return changed
@@ -443,14 +523,14 @@ def check(actual: dict) -> int:
         return 1
     arch_text = ARCHITECTURE.read_text(encoding="utf-8")
 
-    # 1) 架构数字 vs 文档声明
-    # doc.get(k): actual 可能含 ARCHITECTURE.md 未设槽位的量 (如 core_routers,
-    # 仅由 AGENTS.md 声明纳管) — 无槽位即跳过, 不参与本节比对。
+    # 1) 架构数字 vs 文档声明 (模块地图槽位 + 数字口径线; doc[k] 为 key k 的
+    # 全部声明值 tuple — 任一处 ≠ 反推值即 MISMATCH, D-4 根治口径线漂移盲区。
+    # doc.get(k): actual 仍可能含 ARCHITECTURE.md 未设槽位的量 — 无槽位即跳过)。
     doc = parse_doc_numbers(arch_text)
     mismatches = {
-        k: (actual[k], doc.get(k))
+        k: (actual[k], doc[k])
         for k in actual
-        if doc.get(k) is not None and doc.get(k) != actual[k]
+        if doc.get(k) and any(v != actual[k] for v in doc[k])
     }
 
     # 2) draft 文档登记校验
@@ -472,7 +552,7 @@ def check(actual: dict) -> int:
             file=sys.stderr,
         )
         for k, (a, d) in sorted(mismatches.items()):
-            print(f"  {k}: {a} vs {d}", file=sys.stderr)
+            print(f"  {k}: code {a} vs doc {d}", file=sys.stderr)
         print(
             "修复方式: `python scripts/generate_meta.py --fix` "
             "(按 AST 反推值写回数字槽位; 禁止手改)。",

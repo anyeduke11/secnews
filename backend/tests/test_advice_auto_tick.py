@@ -347,14 +347,17 @@ def test_archive_downgrades_draft_without_reject_side_effects(temp_db) -> None:
 
 
 def test_run_intel_backlog_sweep_confirms_and_expires(temp_db, monkeypatch) -> None:
-    """V1-4: 高分历史 draft → confirm; 过期低分 draft → archive; 其余留队。"""
+    """V1-4: 高分历史 draft → confirm; 过期低分 draft → archive; 其余留队。
+
+    v0.9.0 A-6 起自动确认门槛为 0.9, 故「高分」样本取 0.95 (旧样本 0.8 现属人审区间)。
+    """
     now = datetime.now(timezone.utc).isoformat()
     stale = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
     calls: dict[str, list] = {"confirm": [], "archive": []}
 
     monkeypatch.setattr(intel_service, "list_items", lambda **kw: {
         "items": [
-            {"id": "d-high", "confidence": 0.8, "created_at": stale},
+            {"id": "d-high", "confidence": 0.95, "created_at": stale},
             {"id": "d-stale-low", "confidence": 0.2, "created_at": stale},
             {"id": "d-fresh-low", "confidence": 0.2, "created_at": now},
         ],
@@ -482,13 +485,14 @@ def test_intel_backlog_age_days_default_and_clamp_floor(
 def test_intel_auto_confirm_conf_default_and_clamp_range(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``HOTSPOT_INTEL_AUTO_CONFIRM_CONF``: 默认 0.6; 钳位 [0,1]; 非数字回落默认。
+    """``HOTSPOT_INTEL_AUTO_CONFIRM_CONF``: 默认 0.9 (v0.9.0 A-6); 钳位 [0,1]; 非数字回落默认。
 
     该 θ 同时是 sweep (a) 步「自动确认」与 (b) 步「过期降级」的判据, 越界值
     (>1 永不确认 / <0 全部确认) 会让 draft 队列单向堆积或单向清空。
+    v0.9.0 A-6 把默认门槛由 0.6 提到 0.9 (自证循环加闸, 卡2 方案 A), 0.6~0.9 留人审。
     """
     monkeypatch.delenv("HOTSPOT_INTEL_AUTO_CONFIRM_CONF", raising=False)
-    assert maintenance._intel_auto_confirm_conf() == 0.6
+    assert maintenance._intel_auto_confirm_conf() == 0.9
     monkeypatch.setenv("HOTSPOT_INTEL_AUTO_CONFIRM_CONF", "0.8")
     assert maintenance._intel_auto_confirm_conf() == 0.8
     monkeypatch.setenv("HOTSPOT_INTEL_AUTO_CONFIRM_CONF", "1.5")
@@ -496,4 +500,4 @@ def test_intel_auto_confirm_conf_default_and_clamp_range(
     monkeypatch.setenv("HOTSPOT_INTEL_AUTO_CONFIRM_CONF", "-0.2")
     assert maintenance._intel_auto_confirm_conf() == 0.0
     monkeypatch.setenv("HOTSPOT_INTEL_AUTO_CONFIRM_CONF", "oops")
-    assert maintenance._intel_auto_confirm_conf() == 0.6
+    assert maintenance._intel_auto_confirm_conf() == 0.9

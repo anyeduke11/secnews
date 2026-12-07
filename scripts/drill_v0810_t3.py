@@ -48,7 +48,9 @@ os.environ.setdefault("HOTSPOT_DB_PATH", str(_DRILL_TMP / "drill.db"))
 os.environ.setdefault("HOTSPOT_DATA_DIR", str(_DRILL_TMP / "data"))
 
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
 
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 import backend.agent_engine.supervisor as supervisor  # noqa: E402
 
 PY = sys.executable
@@ -70,7 +72,7 @@ def _free_port() -> int:
 
 def _http(method: str, url: str, body: dict | None = None, timeout: float = 10.0):
     data = json.dumps(body).encode("utf-8") if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method)
+    req = urllib.request.Request(url, data=data, method=method, headers=auth_headers())
     req.add_header("Authorization", f"Bearer {TOKEN}")
     if data is not None:
         req.add_header("content-type", "application/json")

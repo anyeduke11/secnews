@@ -16,14 +16,14 @@ router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 # ── Learning Plans ─────────────────────────────────────────────
 
 @router.get("/plans")
-async def list_plans(status: str | None = Query(None)):
+def list_plans(status: str | None = Query(None)):
     """List weekly learning plans, optionally filtered by status."""
     from backend.services.learning_service import list_plans as svc_list_plans
     return {"plans": svc_list_plans(status=status)}
 
 
 @router.post("/plans")
-async def create_plan(data: dict):
+def create_plan(data: dict):
     """Manually create a weekly learning plan."""
     from backend.services.learning_service import create_plan as svc_create_plan
     week = data.get("week")
@@ -35,7 +35,7 @@ async def create_plan(data: dict):
 
 
 @router.post("/plans/generate")
-async def generate_plan(data: dict):
+def generate_plan(data: dict):
     """Generate a learning plan directly by scanning knowledge items."""
     from backend.services.learning_service import generate_plan_direct
     domains = data.get("domains")
@@ -43,7 +43,7 @@ async def generate_plan(data: dict):
 
 
 @router.get("/plans/{week}")
-async def get_plan(week: str):
+def get_plan(week: str):
     """Get a single learning plan by week (e.g. '2026-W29')."""
     from backend.services.learning_service import get_plan as svc_get_plan
     plan = svc_get_plan(week)
@@ -53,7 +53,7 @@ async def get_plan(week: str):
 
 
 @router.patch("/plans/{week}")
-async def update_plan(week: str, data: dict):
+def update_plan(week: str, data: dict):
     """Update plan status or task completions.
 
     Body: {status?: str, task_completions?: {item_id: bool}}
@@ -86,14 +86,14 @@ async def update_plan(week: str, data: dict):
 # ── Learning Progress ──────────────────────────────────────────
 
 @router.get("/progress")
-async def list_progress(domain: str | None = Query(None)):
+def list_progress(domain: str | None = Query(None)):
     """List mastery progress for concepts, optionally filtered by domain."""
     from backend.services.progress_service import list_progress as svc_list_progress
     return {"progress": svc_list_progress(domain=domain)}
 
 
 @router.post("/progress/sync")
-async def sync_progress():
+def sync_progress():
     """Manually trigger .json ↔ SQLite sync for progress data."""
     from backend.services.progress_service import sync_progress_from_md, write_progress_to_md
     synced = sync_progress_from_md()
@@ -102,7 +102,7 @@ async def sync_progress():
 
 
 @router.get("/progress/{concept_slug}")
-async def get_progress(concept_slug: str):
+def get_progress(concept_slug: str):
     """Get mastery progress for a single concept."""
     from backend.services.progress_service import get_progress as svc_get_progress
     progress = svc_get_progress(concept_slug)
@@ -112,7 +112,7 @@ async def get_progress(concept_slug: str):
 
 
 @router.patch("/progress/{concept_slug}")
-async def update_progress(concept_slug: str, data: dict):
+def update_progress(concept_slug: str, data: dict):
     """Update mastery progress.
 
     Body: {mastery?: int, tested?: bool}
@@ -130,14 +130,14 @@ async def update_progress(concept_slug: str, data: dict):
 # ── Phase 1j Task 10.8: Weekly summaries ────────────────────────
 
 @router.get("/summaries")
-async def list_summaries():
+def list_summaries():
     """List all weekly summary files (year_week DESC)."""
     from backend.services.summary_service import list_summaries as svc_list_summaries
     return {"summaries": svc_list_summaries()}
 
 
 @router.post("/summaries/weekly")
-async def generate_weekly_summary(data: dict | None = None):
+def generate_weekly_summary(data: dict | None = None):
     """Generate the weekly summary markdown for a given ISO week.
 
     Body: {year_week?: "YYYY-Www"} — defaults to current ISO week.

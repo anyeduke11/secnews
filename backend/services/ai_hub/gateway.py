@@ -135,6 +135,56 @@ def _parse_stream_line(provider_type: str, line: str) -> str:
     return (_parse_stream_delta(provider_type, line) or {}).get("content") or ""
 
 
+def _extract_usage(data: dict) -> dict[str, int]:
+    """从 provider 响应体提取真实 token 用量 (v0.9.0 B-2)。
+
+    审计 P1-3: llm_usage_log 100% tokens_estimated=1 —— 引擎已有 usage 字段
+    但账本只按 len//4 估算。三种协议位置:
+      - OpenAI 兼容: ``usage.prompt_tokens / completion_tokens``
+      - Anthropic:   ``usage.input_tokens / output_tokens``
+      - Ollama:      顶层 ``prompt_eval_count / eval_count``
+    缺失项不填 (record_llm_call 仍可回退估算), 值必须是非负 int。
+    """
+    u = data.get("usage") or {}
+    prompt = u.get("prompt_tokens", u.get("input_tokens", data.get("prompt_eval_count")))
+    completion = u.get(
+        "completion_tokens", u.get("output_tokens", data.get("eval_count")
+    ))
+    out: dict[str, int] = {}
+    if isinstance(prompt, int) and prompt >= 0:
+        out["prompt_tokens"] = prompt
+    if isinstance(completion, int) and completion >= 0:
+        out["completion_tokens"] = completion
+    return out
+
+
+def _capture_stream_usage(
+    provider_type: str, line: str, usage_out: dict[str, int]
+) -> None:
+    """从流式帧抓 usage 写入 ``usage_out`` (v0.9.0 B-2)。
+
+    Ollama 末帧 NDJSON 天然带 ``prompt_eval_count / eval_count``; OpenAI 兼容
+    只有在请求声明 ``stream_options.include_usage`` 时末帧才带 ``usage`` —
+    缺席则保持无值 (账本回退估算, 不伪造真值)。解析失败静默忽略 (热路径不抛)。
+    """
+    try:
+        if provider_type == "ollama":
+            if not line.strip():
+                return
+            data = json.loads(line)
+        else:
+            if not line.startswith("data:"):
+                return
+            body = line[5:].strip()
+            if not body or body == "[DONE]":
+                return
+            data = json.loads(body)
+        if isinstance(data, dict):
+            usage_out.update(_extract_usage(data))
+    except (TypeError, ValueError):
+        return
+
+
 class LLMService:
     """统一 LLM 入口，支持多 provider + 降级 + 缓存.
 
@@ -318,8 +368,10 @@ class LLMService:
                 cfg = self._config.providers[provider_name]
                 model = self._resolve_model(provider_name, "score")
                 prompt = _build_score_prompt(content)
+                usage: dict = {}
                 raw = await self._call_provider(cfg, model, prompt,
-                                                provider_name=provider_name)
+                                                provider_name=provider_name,
+                                                usage_out=usage)
                 # P0-6 (E3): 响应解析不出分数 = 失败 — 不缓存不记 ok=True
                 try:
                     score = _parse_score(raw)
@@ -333,6 +385,8 @@ class LLMService:
                         provider=provider_name, model=model, task="score",
                         prompt=prompt, response=raw, ok=False,
                         error=f"unparseable response: {spe}",
+                        prompt_tokens=usage.get("prompt_tokens"),
+                        completion_tokens=usage.get("completion_tokens"),
                         latency_ms=(time.monotonic() - t0) * 1000,
                         scene="t1_score",
                         config_source=self._config_source_for("score", provider_name),
@@ -343,6 +397,8 @@ class LLMService:
                 record_llm_call(
                     provider=provider_name, model=model, task="score",
                     prompt=prompt, response=raw, ok=True,
+                    prompt_tokens=usage.get("prompt_tokens"),
+                    completion_tokens=usage.get("completion_tokens"),
                     latency_ms=(time.monotonic() - t0) * 1000,
                     scene="t1_score",
                     config_source=self._config_source_for("score", provider_name),
@@ -388,12 +444,16 @@ class LLMService:
                 cfg = self._config.providers[provider_name]
                 model = self._resolve_model(provider_name, "summary")
                 prompt = _build_summary_prompt(text)
+                usage: dict = {}
                 raw = await self._call_provider(cfg, model, prompt,
-                                                provider_name=provider_name)
+                                                provider_name=provider_name,
+                                                usage_out=usage)
                 set_llm_cache(cache_key, raw)
                 record_llm_call(
                     provider=provider_name, model=model, task="summarize",
                     prompt=prompt, response=raw, ok=True,
+                    prompt_tokens=usage.get("prompt_tokens"),
+                    completion_tokens=usage.get("completion_tokens"),
                     latency_ms=(time.monotonic() - t0) * 1000,
                     scene="t3_summary",
                     config_source=self._config_source_for("summary", provider_name),
@@ -442,13 +502,17 @@ class LLMService:
                 cfg = self._config.providers[provider_name]
                 model = self._resolve_model(provider_name, "ner")
                 prompt = _build_extract_entities_prompt(content)
+                usage: dict = {}
                 raw = await self._call_provider(cfg, model, prompt,
-                                                provider_name=provider_name)
+                                                provider_name=provider_name,
+                                                usage_out=usage)
                 entities = _parse_entity_list(raw)
                 set_llm_cache(cache_key, json.dumps(entities))
                 record_llm_call(
                     provider=provider_name, model=model, task="extract_entities",
                     prompt=prompt, response=raw, ok=True,
+                    prompt_tokens=usage.get("prompt_tokens"),
+                    completion_tokens=usage.get("completion_tokens"),
                     latency_ms=(time.monotonic() - t0) * 1000,
                     scene="t1_entities",
                     config_source=self._config_source_for("ner", provider_name),
@@ -502,16 +566,20 @@ class LLMService:
             try:
                 cfg = self._config.providers[provider_name]
                 model = self._resolve_model(provider_name, task)
+                usage: dict = {}
                 raw = await self._call_provider(
                     cfg, model, prompt,
                     max_tokens=max_tokens, temperature=temperature,
                     provider_name=provider_name,
+                    usage_out=usage,
                 )
                 if raw:
                     set_llm_cache(cache_key, raw)
                 record_llm_call(
                     provider=provider_name, model=model, task=task or "generate",
                     prompt=prompt, response=raw, ok=True,
+                    prompt_tokens=usage.get("prompt_tokens"),
+                    completion_tokens=usage.get("completion_tokens"),
                     latency_ms=(time.monotonic() - t0) * 1000,
                     # 通用 generate 接口: scene 推断; deep_read 显式识别
                     scene="deep_read" if task == "deep_read" else "generate",
@@ -600,10 +668,11 @@ class LLMService:
             try:
                 cfg = self._config.providers[provider_name]
                 resolved_model = model or self._resolve_model(provider_name, task)
+                usage: dict = {}
                 raw = await self._call_provider_chat(
                     cfg, resolved_model, messages,
                     max_tokens=max_tokens, temperature=temperature,
-                    provider_name=provider_name,
+                    provider_name=provider_name, usage_out=usage,
                 )
                 if raw:
                     set_llm_cache(cache_key, raw)
@@ -611,6 +680,8 @@ class LLMService:
                     provider=provider_name, model=resolved_model,
                     task=task or "chat",
                     prompt=messages_key, response=raw, ok=True,
+                    prompt_tokens=usage.get("prompt_tokens"),
+                    completion_tokens=usage.get("completion_tokens"),
                     latency_ms=(time.monotonic() - t0) * 1000,
                     scene="chat",
                     config_source=self._config_source_for(task, provider_name),
@@ -733,11 +804,13 @@ class LLMService:
             t0 = time.monotonic()
             parts: list[str] = []
             started = False
+            usage: dict = {}
             try:
                 async for delta in self._iter_provider_chat_stream(
                     cfg, resolved_model, messages,
                     max_tokens=max_tokens, temperature=temperature,
                     provider_name=provider_name, tools=tools, tool_choice=tool_choice,
+                    usage_out=usage,
                 ):
                     started = True
                     if delta.get("content"):
@@ -763,6 +836,8 @@ class LLMService:
             record_llm_call(
                 provider=provider_name, model=resolved_model, task=task or "chat",
                 prompt=messages_key, response="".join(parts), ok=True,
+                prompt_tokens=usage.get("prompt_tokens"),
+                completion_tokens=usage.get("completion_tokens"),
                 latency_ms=(time.monotonic() - t0) * 1000,
                 scene="chat",
                 config_source=self._config_source_for(task, provider_name),
@@ -791,17 +866,21 @@ class LLMService:
         provider_name: str | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: Any | None = None,
+        usage_out: dict | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """provider 级流式迭代: 能真流式的走 HTTP 增量, 其余回退单 chunk。
 
         回退路径 (anthropic / pi) 不支持 OpenAI 工具协议 —— 带 ``tools`` 调用
         会显式 ``RuntimeError`` (fail loud), 不静默丢弃工具声明。
+        ``usage_out`` v0.9.0 B-2: 真流式帧里抓到的 usage 与回退整段调用的
+        usage 都写入同一 dict, 由 ``chat_stream_events`` 记账。
         """
         if cfg.type in _STREAM_TOOL_TYPES:
             async for delta in self._iter_http_chat_stream(
                 cfg, model, messages,
                 max_tokens=max_tokens, temperature=temperature,
                 provider_name=provider_name, tools=tools, tool_choice=tool_choice,
+                usage_out=usage_out,
             ):
                 yield delta
             return
@@ -813,7 +892,7 @@ class LLMService:
         text = await self._call_provider_chat(
             cfg, model, messages,
             max_tokens=max_tokens, temperature=temperature,
-            provider_name=provider_name,
+            provider_name=provider_name, usage_out=usage_out,
         )
         if text:
             yield {"content": text, "tool_calls": None}
@@ -829,6 +908,7 @@ class LLMService:
         provider_name: str | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: Any | None = None,
+        usage_out: dict | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """OpenAI 兼容 SSE / Ollama NDJSON 增量解析 (无 cache, messages 原样)。"""
         from backend.utils.concurrency import get_semaphore
@@ -879,6 +959,8 @@ class LLMService:
                     async with client.stream("POST", url, json=payload, headers=headers) as resp:
                         resp.raise_for_status()
                         async for line in resp.aiter_lines():
+                            if usage_out is not None:
+                                _capture_stream_usage(cfg.type, line, usage_out)
                             delta = _parse_stream_delta(cfg.type, line)
                             if delta:
                                 yield delta
@@ -900,6 +982,7 @@ class LLMService:
         max_tokens: int | None = None,
         temperature: float | None = None,
         provider_name: str | None = None,
+        usage_out: dict | None = None,
     ) -> str:
         """调用指定 provider 的 LLM API.
 
@@ -907,6 +990,8 @@ class LLMService:
         既有调用点 (score / summarize / extract_entities) 行为不变。
         ``provider_name`` v0.7.x Batch ⑥: 下传给 _call_openai/_call_anthropic,
         让 ``_get_api_key`` 走 AIService 单点四级链。
+        ``usage_out`` v0.9.0 B-2: 调用方传入空 dict, 分支就绪后填真实
+        prompt/completion tokens (账本 tokens_estimated<20% 验收)。
         """
         t0 = time.monotonic()
 
@@ -926,22 +1011,23 @@ class LLMService:
             try:
                 if cfg.type == "ollama":
                     result = await self._call_ollama(
-                        cfg, model, prompt, max_tokens=max_tokens, temperature=temperature
+                        cfg, model, prompt, max_tokens=max_tokens, temperature=temperature,
+                        usage_out=usage_out,
                     )
                 elif cfg.type == "openai":
                     result = await self._call_openai(
                         cfg, model, prompt, max_tokens=max_tokens, temperature=temperature,
-                        provider_name=provider_name,
+                        provider_name=provider_name, usage_out=usage_out,
                     )
                 elif cfg.type == "openai_compatible":
                     result = await self._call_openai_compatible(
                         cfg, model, prompt, max_tokens=max_tokens, temperature=temperature,
-                        provider_name=provider_name,
+                        provider_name=provider_name, usage_out=usage_out,
                     )
                 elif cfg.type == "anthropic":
                     result = await self._call_anthropic(
                         cfg, model, prompt, max_tokens=max_tokens, temperature=temperature,
-                        provider_name=provider_name,
+                        provider_name=provider_name, usage_out=usage_out,
                     )
                 elif cfg.type == "pi":
                     # 2026-09-18 方案 B: pi provider — 子进程 pi -p --mode json,
@@ -976,6 +1062,7 @@ class LLMService:
         max_tokens: int | None = None,
         temperature: float | None = None,
         provider_name: str | None = None,
+        usage_out: dict | None = None,
     ) -> str:
         """v1.0 T10: 多消息 chat 调用 — messages 原样下发, 不压缩 tool 项。
 
@@ -1004,6 +1091,8 @@ class LLMService:
                 resp = await client.post(url, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
+            if usage_out is not None:
+                usage_out.update(_extract_usage(data))
             return (data.get("message") or {}).get("content", "") or ""
         if cfg.type in ("openai", "openai_compatible"):
             base_url = cfg.base_url or "https://api.openai.com/v1"
@@ -1024,6 +1113,8 @@ class LLMService:
                 resp = await client.post(url, json=payload, headers=headers)
                 resp.raise_for_status()
                 data = resp.json()
+            if usage_out is not None:
+                usage_out.update(_extract_usage(data))
             return data["choices"][0]["message"]["content"]
         if cfg.type == "anthropic":
             url = "https://api.anthropic.com/v1/messages"
@@ -1043,6 +1134,8 @@ class LLMService:
                 resp = await client.post(url, json=payload, headers=headers)
                 resp.raise_for_status()
                 data = resp.json()
+            if usage_out is not None:
+                usage_out.update(_extract_usage(data))
             return data["content"][0]["text"]
         if cfg.type == "pi":
             # 2026-09-27 pi 主力化: chat 场景补 pi 通道 — messages 序列化为
@@ -1070,6 +1163,7 @@ class LLMService:
         *,
         max_tokens: int | None = None,
         temperature: float | None = None,
+        usage_out: dict | None = None,
     ) -> str:
         """调用 Ollama API."""
         base_url = cfg.base_url or "http://127.0.0.1:11434"
@@ -1089,6 +1183,8 @@ class LLMService:
             resp = await client.post(url, json=payload)
             resp.raise_for_status()
             data = resp.json()
+            if usage_out is not None:
+                usage_out.update(_extract_usage(data))
             return data.get("response", "")
 
     async def _call_openai(
@@ -1100,6 +1196,7 @@ class LLMService:
         max_tokens: int | None = None,
         temperature: float | None = None,
         provider_name: str | None = None,
+        usage_out: dict | None = None,
     ) -> str:
         """调用 OpenAI API."""
         api_key = self._get_api_key(cfg.api_key_env, provider_name)
@@ -1129,6 +1226,8 @@ class LLMService:
             resp = await client.post(url, json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
+            if usage_out is not None:
+                usage_out.update(_extract_usage(data))
             return data["choices"][0]["message"]["content"]
 
     async def _call_openai_compatible(
@@ -1140,12 +1239,13 @@ class LLMService:
         max_tokens: int | None = None,
         temperature: float | None = None,
         provider_name: str | None = None,
+        usage_out: dict | None = None,
     ) -> str:
         """调用兼容 OpenAI API 的 provider（如 Qwen）. """
         return await self._call_openai(
             cfg, model, prompt,
             max_tokens=max_tokens, temperature=temperature,
-            provider_name=provider_name,
+            provider_name=provider_name, usage_out=usage_out,
         )
 
     async def _call_anthropic(
@@ -1157,6 +1257,7 @@ class LLMService:
         max_tokens: int | None = None,
         temperature: float | None = None,
         provider_name: str | None = None,
+        usage_out: dict | None = None,
     ) -> str:
         """调用 Anthropic API."""
         api_key = self._get_api_key(cfg.api_key_env, provider_name)
@@ -1180,6 +1281,8 @@ class LLMService:
             resp = await client.post(url, json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
+            if usage_out is not None:
+                usage_out.update(_extract_usage(data))
             return data["content"][0]["text"]
 
     # ── 辅助方法 ──────────────────────────────────────────────────

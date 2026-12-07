@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from backend.domain.enums import Category
 from backend.services import knowledge_intake_service as svc
 
 
@@ -24,12 +25,19 @@ class _FakeKnowledgeService:
 
 
 def _cand(intel_id: str, kind: str | None = "intel_brief") -> dict:
-    return {"id": intel_id, "suggested_kind": kind, "intel_domain": "threat_intel"}
+    return {
+        "id": intel_id,
+        "suggested_kind": kind,
+        "intel_domain": "threat_intel",
+        "anchor_hotspot_id": f"h-{intel_id}",
+    }
 
 
-def _patch(monkeypatch, candidates, results, fake_svc):
+def _patch(monkeypatch, candidates, results, fake_svc, *, security: bool = True):
     monkeypatch.setattr(svc, "list_intake_candidates", lambda limit=50: candidates)
     monkeypatch.setattr(svc, "KnowledgeService", lambda: fake_svc)
+    # A-6 发布闸默认放行 (security=True); 闸门行为单独用下面的用例断言
+    monkeypatch.setattr(svc, "_source_is_security", lambda _aid: security)
 
     def fake_generate(intel_id, *, ai_caller=None):
         outcome = results[intel_id]
@@ -161,6 +169,74 @@ def test_parse_output_repairs_unescaped_quotes_and_newlines():
     assert '"企业破产 → 资产批量转让"' in obj["body"]
     assert "\n" in obj["body"]
     assert obj["evidence_refs"][0]["material_id"] == "intel_i1"
+
+
+class _FakeHotspot:
+    def __init__(self, category):
+        self.category = category
+
+
+class _FakeHotspotRepo:
+    def __init__(self, hotspot):
+        self._hotspot = hotspot
+
+    def get_by_id(self, _id):
+        return self._hotspot
+
+
+def _patch_hotspot_repo(monkeypatch, repo):
+    monkeypatch.setattr(svc, "HotspotRepository", lambda: repo)
+
+
+@pytest.mark.parametrize("category", [Category.SECURITY, Category.AI_SECURITY])
+def test_source_is_security_accepts_security_domains(monkeypatch, category):
+    """A-6 类目闸: security / ai_security 视为安全域, 允许自动发布。"""
+    _patch_hotspot_repo(monkeypatch, _FakeHotspotRepo(_FakeHotspot(category)))
+    assert svc._source_is_security("h1") is True
+
+
+@pytest.mark.parametrize("category", [Category.PAPER, Category.AI, Category.TECH])
+def test_source_is_security_rejects_non_security_domains(monkeypatch, category):
+    """A-6 类目闸: 非安全类目 (paper/ai/tech) 不放行, 只进人审队列。"""
+    _patch_hotspot_repo(monkeypatch, _FakeHotspotRepo(_FakeHotspot(category)))
+    assert svc._source_is_security("h1") is False
+
+
+def test_source_is_security_false_without_anchor():
+    """无锚点热点 → 保守判非安全 (进人审, 不自动发布)。"""
+    assert svc._source_is_security(None) is False
+    assert svc._source_is_security("") is False
+
+
+def test_source_is_security_false_when_lookup_fails(monkeypatch):
+    """取热点异常 (DB 故障等) → fail-closed 判非安全, 不冒进发布。"""
+
+    class _RaisingRepo:
+        def get_by_id(self, _id):
+            raise RuntimeError("db down")
+
+    _patch_hotspot_repo(monkeypatch, _RaisingRepo())
+    assert svc._source_is_security("h1") is False
+
+
+def test_source_is_security_false_when_hotspot_missing(monkeypatch):
+    """锚点 hotspot 查不到 (已清理) → None → 判非安全。"""
+    _patch_hotspot_repo(monkeypatch, _FakeHotspotRepo(None))
+    assert svc._source_is_security("h1") is False
+
+
+def test_tick_skips_publish_for_non_security_source(monkeypatch):
+    """A-6 发布闸: 非安全来源生成 draft 但不 publish, 计 skipped_non_security。"""
+    fake_svc = _FakeKnowledgeService()
+    results = {"i1": {"idempotent": False, "knowledge": {"id": "k1", "revision": 1}}}
+    _patch(monkeypatch, [_cand("i1")], results, fake_svc, security=False)
+
+    stats = svc.run_publish_tick(limit=5)
+
+    assert stats["generated"] == 1
+    assert stats["published"] == 0
+    assert stats["skipped_non_security"] == 1
+    assert fake_svc.published == []
 
 
 if __name__ == "__main__":

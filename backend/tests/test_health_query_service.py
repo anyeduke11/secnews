@@ -26,18 +26,21 @@ CREATE TABLE IF NOT EXISTS collection_runs (
     status          TEXT    NOT NULL,
     item_count      INTEGER NOT NULL DEFAULT 0,
     fallback_count  INTEGER NOT NULL DEFAULT 0,
-    error_msg       TEXT,
-    duration_ms     INTEGER
+    error_msg       TEXT
 );
 """
 
 def _insert_run(category: str, started_at: str, status: str, duration_ms: int,
                 fallback_count: int = 0) -> None:
+    # v0.9.0 A-8: 与生产温库列结构对齐 (无 duration_ms), 用 finished_at
+    # 承载耗时 — collect_stats_24h 由 finished_at - started_at 计算均值。
+    started = datetime.fromisoformat(started_at)
+    finished = (started + timedelta(milliseconds=duration_ms)).isoformat()
     db.get_connection().execute(
         "INSERT INTO warm.collection_runs "
-        "(category, started_at, status, item_count, fallback_count, duration_ms) "
+        "(category, started_at, finished_at, status, item_count, fallback_count) "
         "VALUES (?, ?, ?, ?, ?, ?)",
-        (category, started_at, status, 1, fallback_count, duration_ms),
+        (category, started_at, finished, status, 1, fallback_count),
     )
 
 

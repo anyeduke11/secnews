@@ -71,15 +71,12 @@ def register_extensions(app: FastAPI) -> None:
     from backend.api import knowledge_api
     app.include_router(knowledge_api.router, tags=["v1-knowledge"])
     # v1.0 T16 收口: audit_log 查询 + LegacyMigrate API 暴露
-    from backend.api import legacy_migrate_api, observability_audit_api
+    from backend.api import observability_audit_api
     app.include_router(observability_audit_api.router, tags=["observability-audit"])
-    app.include_router(legacy_migrate_api.router, tags=["legacy-migrate"])
-    # v1.0 T18 旧 knowledge_items 数据迁移 API
-    from backend.api import legacy_items_migrate_api
-    app.include_router(legacy_items_migrate_api.router, tags=["legacy-items-migrate"])
-    # v1.0 C13: LegacyMigrateServiceV1 API (3 源独立 + mapping 表 + promote)
-    from backend.api import legacy_migrate_v1_api
-    app.include_router(legacy_migrate_v1_api.router, tags=["legacy-migrate-v1"])
+    # C-5 (v0.9.0 R2): legacy_migrate_api / legacy_items_migrate_api /
+    # legacy_migrate_v1_api 三路由 (8 端点, /api/dsh/legacy/*) 整体退役 —
+    # 迁移能力保留在 service 层 (LegacyMigrateService(V1) / LegacyItemsMigrateService)
+    # 与 job/CLI; HTTP 面由 main.register_retired_endpoint_shims 统一回 410 带迁移说明。
     # v1.0 T15: Signal API (Intel 入口真实化, 复用 T05 v1_signals)
     from backend.api import v1_signals_api
     app.include_router(v1_signals_api.router, tags=["v1-signals"])

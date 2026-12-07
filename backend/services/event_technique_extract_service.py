@@ -112,7 +112,7 @@ async def _call_llm_extract(
         result = await llm_service.generate(prompt, task="summary", max_tokens=1024)
         return result or ""
     except Exception as e:
-        logger.warning("llm extract call failed: %s", e)
+        logger.warning("llm extract call failed: {}", e)
         return ""
 
 
@@ -377,7 +377,7 @@ class EventTechniqueExtractService:
                 if "UNIQUE" in str(e).upper() or "duplicate" in str(e).lower():
                     rejected.append({"reason": "duplicate_candidate", "candidate": cand})
                 else:
-                    logger.error("candidate insert failed: %s", e)
+                    logger.error("candidate insert failed: {}", e)
                     raise InternalException(f"candidate insert failed: {e}") from e
 
         duration_ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
@@ -502,7 +502,7 @@ class EventTechniqueExtractService:
                     "auto_reject_reason": "duplicate_candidate",
                     "accepted": False,
                 }
-            logger.error("submit_candidate insert failed: %s", e)
+            logger.error("submit_candidate insert failed: {}", e)
             raise InternalException(f"candidate insert failed: {e}") from e
 
         return {"candidate_id": cid, "auto_reject_reason": None, "accepted": True}

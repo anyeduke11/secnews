@@ -141,13 +141,10 @@ class TraceIDMiddleware(BaseHTTPMiddleware):
         return response
 
 
-# DEV-0287: TokenAuth 迁 token_auth_middleware.py — re-export 保旧导入路径
-from backend.api.token_auth_middleware import (
-    API_TOKEN_ENV,
-    API_TOKEN_EXEMPT_PATHS,
-    API_TOKEN_HEADER,
-    TokenAuthMiddleware,
-)
+# DEV-0287: TokenAuth 迁 token_auth_middleware.py; DEV-0518: token 三态原语
+# 再迁 api_token.py (api 层单文件 ≤150 行守卫) — re-export 保旧导入路径
+from backend.api.api_token import API_TOKEN_ENV, API_TOKEN_EXEMPT_PATHS, API_TOKEN_HEADER
+from backend.api.token_auth_middleware import TokenAuthMiddleware
 
 __all__ = [
     "API_TOKEN_ENV",

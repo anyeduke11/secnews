@@ -181,10 +181,15 @@ def collect_stats_24h() -> dict[str, Any]:
     try:
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
         cr_table = warm_table("collection_runs", get_connection())
+        # v0.9.0 A-8: collection_runs 实际无 duration_ms 列 (温库 PRAGMA 实测),
+        # 原 AVG(duration_ms) 抛错被下方 except 吞成 WARNING → 面板恒 0;
+        # 改由 finished_at - started_at 现场计算, 未完成的 run 不计入均值。
         row = get_connection().execute(
             "SELECT COUNT(*) AS n, "
             "SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) AS ok, "
-            "AVG(duration_ms) AS avg_dur, "
+            "AVG(CASE WHEN finished_at IS NOT NULL AND finished_at != '' "
+            "THEN (julianday(finished_at) - julianday(started_at)) * 86400000.0 "
+            "END) AS avg_dur, "
             "MAX(fallback_count) AS max_fallback "
             f"FROM {cr_table} WHERE started_at >= ?",
             (cutoff,),
@@ -192,7 +197,9 @@ def collect_stats_24h() -> dict[str, Any]:
         if row and row["n"]:
             collect_runs_24h = int(row["n"])
             success_rate_24h = round((int(row["ok"] or 0) / collect_runs_24h), 4)
-            avg_collect_duration_ms = int(row["avg_dur"] or 0)
+            # julianday 浮点精度会让整毫秒落在 999.99… → 四舍五入而非截断
+            if row["avg_dur"] is not None:
+                avg_collect_duration_ms = round(row["avg_dur"])
     except Exception as e:
         logger.warning(f"stats: 24h collect stats failed: {e}")
     return {

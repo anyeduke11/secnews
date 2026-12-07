@@ -675,6 +675,12 @@ class HotspotScheduler:
         if self.service is None:
             raise RuntimeError("service not attached; call attach_service() first")
 
+        # v0.9.0 B-2: 启动对账 — 单 worker 启动时不可能有在跑 job,
+        # 残留 status='running' 行必为上次进程中断 (kill/重启) 的僵尸行,
+        # 收尾为 failed 使失败面板可见 (此前永久 running)。
+        from backend.observability_records import reconcile_interrupted_job_runs
+        reconcile_interrupted_job_runs()
+
         self.scheduler = create_scheduler()
         # Phase 24: 用 start_date 替代 next_run_time=None (原因见模块 docstring
         # 与 _register_ingest_jobs 内注释)。

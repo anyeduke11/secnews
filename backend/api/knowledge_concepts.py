@@ -16,14 +16,14 @@ router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
 
 @router.get("/concepts")
-async def list_concepts(domain: str | None = Query(None)):
+def list_concepts(domain: str | None = Query(None)):
     """List knowledge concepts."""
     concepts = knowledge_repo.list_concepts(domain=domain)
     return {"concepts": [c.to_dict() for c in concepts]}
 
 
 @router.get("/concepts/{slug}")
-async def get_concept(slug: str):
+def get_concept(slug: str):
     """Get concept detail with related items."""
     concept = knowledge_repo.get_concept(slug)
     if concept is None:
@@ -39,7 +39,7 @@ async def get_concept(slug: str):
 
 
 @router.get("/graph")
-async def get_graph(
+def get_graph(
     domain: str | None = Query(None),
     include_local: bool = Query(True),
 ):
@@ -54,14 +54,14 @@ async def get_graph(
 
 
 @router.get("/federation")
-async def get_federation():
+def get_federation():
     """Get local wiki federation status."""
     from backend.services.federation_service import get_federation_status
     return get_federation_status()
 
 
 @router.post("/concepts/link/batch")
-async def link_concepts_batch():
+def link_concepts_batch():
     """Auto-link tags to concepts for all items without concepts.
 
     Phase 1: Map existing tags to existing concept slugs.

@@ -42,7 +42,7 @@ def is_enabled(name: str) -> bool:
     attr = f"feature_{name}"
     if not hasattr(config, attr):
         logger.warning(
-            "unknown feature flag '%s' (attr=%s); defaulting to False", name, attr
+            "unknown feature flag '{}' (attr={}); defaulting to False", name, attr
         )
         return False
     return bool(getattr(config, attr))
@@ -98,7 +98,7 @@ def _persist(name: str, value: bool) -> None:
 
         SettingsService().set(f"feature.{name}", value)
     except Exception as e:  # pragma: no cover
-        logger.warning("feature flag persist failed for %s: %s", name, e)
+        logger.warning("feature flag persist failed for {}: {}", name, e)
 
 
 __all__ = ["disable", "enable", "enabled_names", "is_enabled"]

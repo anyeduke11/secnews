@@ -136,7 +136,7 @@ async def _fetch_article(url: str) -> str | None:
         logger.debug("article fetch ssrf_block for %s: %s", url[:80], e)
         return None
     try:
-        connector = aiohttp.TCPConnector(ssl=False)
+        connector = aiohttp.TCPConnector(ssl=True)
         timeout = aiohttp.ClientTimeout(total=FETCH_TIMEOUT)
         async with connector, aiohttp.ClientSession(connector=connector) as session:
             async with session.get(

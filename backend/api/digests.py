@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/digests", tags=["digests"])
 
 
 @router.get("")
-async def list_digests(
+def list_digests(
     period: str | None = Query(None, description="按周期过滤 (daily/weekly)"),
     limit: int = Query(20, ge=1, le=100),
 ):
@@ -32,7 +32,7 @@ async def list_digests(
 
 
 @router.get("/latest")
-async def get_latest_digest(period: str | None = Query(None)):
+def get_latest_digest(period: str | None = Query(None)):
     """获取最新一条简报. 无则 404."""
     repo = DigestRepository()
     item = repo.get_latest(period=period)
@@ -45,7 +45,7 @@ async def get_latest_digest(period: str | None = Query(None)):
 
 
 @router.get("/{digest_id}")
-async def get_digest(digest_id: str):
+def get_digest(digest_id: str):
     """获取单条简报."""
     repo = DigestRepository()
     item = repo.get(digest_id)
@@ -75,14 +75,14 @@ async def generate_digest(top_n: int = Query(3, ge=1, le=10)):
 
 
 @router.put("/read")
-async def mark_read():
+def mark_read():
     """标记当前最新简报已读 (写 kv_cache)."""
     mark_digest_read()
     return {"version": API_VERSION, "status": "ok"}
 
 
 @router.delete("/{digest_id}")
-async def delete_digest(digest_id: str):
+def delete_digest(digest_id: str):
     """删除简报."""
     repo = DigestRepository()
     ok = repo.delete(digest_id)

@@ -18,7 +18,11 @@ import argparse
 import http.client
 import http.server
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HTML_PATH = REPO_ROOT / "docs" / "demos" / "NAV4_IA_DEMO.html"
@@ -41,7 +45,7 @@ class DemoHandler(http.server.BaseHTTPRequestHandler):
     def _proxy(self, method: str) -> None:
         length = int(self.headers.get("Content-Length", 0) or 0)
         body = self.rfile.read(length) if length else None
-        headers = {}
+        headers = dict(auth_headers())  # B-4: 上游后端默认启用 token 鉴权, 反代需带 token
         if self.headers.get("Content-Type"):
             headers["Content-Type"] = self.headers["Content-Type"]
         try:

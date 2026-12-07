@@ -14,7 +14,7 @@
   ``knowledge_mainline_md`` = items/knowledge_*.md (kl_pipeline/intake 主线产物)
   ``wiki_md_total`` = items/*.md 全量, ``mainline_ratio`` = 两者相除
 
-前端消费: /knowledge/khub (KnowledgeHubPage)。
+前端消费: /knowledge 首页 (C-1 前的 khub 页已删除) + 内容完整性三级占比 (C-3)。
 """
 from __future__ import annotations
 
@@ -111,6 +111,14 @@ def hub_stats() -> dict[str, Any]:
     counts = _safe("mainline", _wiki_mainline_counts)
     mainline_md, md_total = counts if counts else (None, None)
 
+    # 8) C-3 (v0.9.0 R2): 内容完整性三级 (full/summary/stub) — 首页占比与独立复算同口径
+    def _content_tiers() -> dict[str, Any]:
+        from backend.services.content_tier_service import tier_counts
+
+        return tier_counts()
+
+    content_tiers = _safe("content_tiers", _content_tiers)
+
     return {
         "wiki_items": wiki_items,
         "wiki_chunks": wiki_chunks,
@@ -126,6 +134,7 @@ def hub_stats() -> dict[str, Any]:
             if mainline_md is not None and md_total
             else None
         ),
+        "content_tiers": content_tiers,
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 

@@ -141,7 +141,7 @@ class HNCollector(BaseCollector):
                     api_url,
                     headers={"User-Agent": _base.UA},
                     timeout=aiohttp.ClientTimeout(total=self.timeout),
-                    ssl=False,
+                    ssl=True,
                 ) as resp:
                     if resp.status != 200:
                         raise aiohttp.ClientError(
@@ -176,7 +176,7 @@ class HNCollector(BaseCollector):
                             timeout=aiohttp.ClientTimeout(
                                 total=self.timeout
                             ),
-                            ssl=False,
+                            ssl=True,
                         ) as resp2:
                             if resp2.status != 200:
                                 return None

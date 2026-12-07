@@ -56,9 +56,20 @@ class AIService:
         "sensenova": "sensenova-6.8-flash-lite",
         "ollama": "qwen2.5:7b",
     }
+    # A-1 (FULLSITE_AUDIT 2026-12-05, P0-1): evaluate/gate_detect 仅支持
+    # OpenAI 兼容 /chat/completions 的 provider。未在名单内的一律 ok:false,
+    # 不再回退到 sensenova 端点 (否则会拿 A 家 key 打 B 家域名, 即凭据跨域泄漏)。
+    EVAL_SUPPORTED_PROVIDERS: ClassVar[frozenset[str]] = frozenset(
+        {"sensenova", "agnes", "openai", "qwen", "ollama"}
+    )
+    # 401/403 连续失败熔断 (A-1): 达到阈值后冷却 AUTH_COOLDOWN_S 秒不再出站。
+    AUTH_FAIL_THRESHOLD = 3
+    AUTH_COOLDOWN_S = 600
 
     def __init__(self) -> None:
         self._gate_calls: deque[float] = deque(maxlen=128)
+        self._auth_fail: dict[str, int] = {}
+        self._auth_open_until: dict[str, float] = {}
 
     # ------------------------------------------------------------------
     # provider / 凭据（llm.yaml 单一来源 + env 覆盖）
@@ -209,9 +220,39 @@ class AIService:
         except Exception:
             return False
 
+    @staticmethod
+    def _is_auth_error(exc: Exception) -> bool:
+        """401/403 判定 (A-1 熔断只对凭据类失败计数)。"""
+        return (
+            isinstance(exc, httpx.HTTPStatusError)
+            and exc.response is not None
+            and exc.response.status_code in (401, 403)
+        )
+
+    def _auth_blocked(self, provider: str) -> bool:
+        return time.monotonic() < self._auth_open_until.get(provider, 0.0)
+
+    def _note_auth_failure(self, provider: str) -> None:
+        """累计连续凭据失败; 达阈值则熔断冷却并告警。"""
+        n = self._auth_fail.get(provider, 0) + 1
+        self._auth_fail[provider] = n
+        if n >= self.AUTH_FAIL_THRESHOLD:
+            self._auth_fail.pop(provider, None)
+            self._auth_open_until[provider] = time.monotonic() + self.AUTH_COOLDOWN_S
+            _logger.error(
+                "ai auth circuit OPEN for provider={} after {} consecutive 401/403; "
+                "cooldown {}s — 请检查 {} 对应的 API key",
+                provider, n, self.AUTH_COOLDOWN_S, provider,
+            )
+
+    def _note_auth_success(self, provider: str) -> None:
+        self._auth_fail.pop(provider, None)
+
     def available(self, provider: str | None = None) -> bool:
-        """provider 是否就绪。"""
+        """provider 是否就绪 (含 A-1 熔断态)。"""
         p = provider or self._resolve_provider()
+        if self._auth_blocked(p):
+            return False
         if p == "ollama":
             return self._ollama_up()
         return bool(self._resolve_api_key(p))
@@ -265,15 +306,31 @@ class AIService:
         if self._cache_get(cache_key) is not None:
             return self._cache_get(cache_key)
 
+        # A-1: 不支持 OpenAI 兼容协议的 provider 直接失败, 绝不落到 sensenova 端点
+        if p not in self.EVAL_SUPPORTED_PROVIDERS:
+            self._record(p, "", "evaluate", ok=False,
+                         error="provider_unsupported", scene="evaluate_article",
+                         config_source=self._config_source(), key_source="none")
+            return {"ok": False, "provider": p, "error": "provider_unsupported"}
+        if self._auth_blocked(p):
+            self._record(p, self._eval_model(p), "evaluate", ok=False,
+                         error="auth_circuit_open", scene="evaluate_article",
+                         config_source=self._config_source(),
+                         key_source=self._key_source(p))
+            return {"ok": False, "provider": p, "error": "auth_circuit_open"}
+
         try:
             t0 = time.monotonic()
             if p == "ollama":
                 result = self._call_ollama_eval(title, content, timeout)
             else:
                 result = self._call_sensenova_eval(
-                    title, content, key, timeout
+                    title, content, key, timeout, provider=p
                 )
+            self._note_auth_success(p)
         except Exception as e:
+            if self._is_auth_error(e):
+                self._note_auth_failure(p)
             self._record(p, self._eval_model(p), "evaluate",
                          ok=False, error=f"{type(e).__name__}: {e}",
                          latency_ms=(time.monotonic() - t0) * 1000,
@@ -312,6 +369,18 @@ class AIService:
         """
         t0 = time.monotonic()
         p = provider or self._resolve_provider()
+        # A-1: 与 evaluate 同一路由闸 — 不支持/熔断态不出站
+        if p not in self.EVAL_SUPPORTED_PROVIDERS:
+            self._record(p, "", "gate_detect", ok=False,
+                         error="provider_unsupported", scene="gate_detect",
+                         config_source=self._config_source(), key_source="none")
+            return None
+        if self._auth_blocked(p):
+            self._record(p, self._eval_model(p), "gate_detect", ok=False,
+                         error="auth_circuit_open", scene="gate_detect",
+                         config_source=self._config_source(),
+                         key_source=self._key_source(p))
+            return None
         if not self.available(p):
             self._record(p, self._eval_model(p), "gate_detect", ok=False,
                          error="provider_unavailable", scene="gate_detect",
@@ -332,8 +401,13 @@ class AIService:
                 score = self._call_ollama_detect(title, summary, timeout)
             else:
                 self.gate_rate_mark()
-                score = self._call_sensenova_detect(title, summary, key, timeout)
+                score = self._call_sensenova_detect(
+                    title, summary, key, timeout, provider=p
+                )
+            self._note_auth_success(p)
         except Exception as e:
+            if self._is_auth_error(e):
+                self._note_auth_failure(p)
             self._record(p, self._eval_model(p), "gate_detect", ok=False,
                          error=f"{type(e).__name__}: {e}",
                          latency_ms=(time.monotonic() - t0) * 1000,
@@ -379,15 +453,19 @@ class AIService:
     # ------------------------------------------------------------------
     # 商汤日日新 / ollama 调用
     # ------------------------------------------------------------------
-    def _call_sensenova_eval(self, title: str, content: str, key: str, timeout: float) -> dict:
+    def _call_sensenova_eval(
+        self, title: str, content: str, key: str, timeout: float,
+        provider: str = "sensenova",
+    ) -> dict:
         from backend.services.ai_hub.tasks import _eval_prompt, _parse_eval_json
+        # A-1: base_url / model 按解析出的 provider 取, 不再硬编码 sensenova
+        base_url = self._base_url(provider)
         # C3: 凭据出站前过代码侧白名单 (base_url 可被同步包写入 llm.yaml, E2)
-        base_url = self._base_url("sensenova")
         check_credential_egress(base_url)
         prompt = _eval_prompt(title, content)
         url = base_url + "/chat/completions"
         payload = {
-            "model": self._eval_model("sensenova"),
+            "model": self._eval_model(provider),
             "messages": [{"role": "user", "content": prompt}],
             "stream": False, "temperature": 0.2, "max_tokens": 600,
         }
@@ -397,7 +475,7 @@ class AIService:
             resp.raise_for_status()
             data = resp.json()
         raw = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
-        return _parse_eval_json(raw, provider="sensenova")
+        return _parse_eval_json(raw, provider=provider)
 
     def _call_ollama_eval(self, title: str, content: str, timeout: float) -> dict:
         from backend.services.ai_hub.tasks import _eval_prompt, _parse_eval_json
@@ -415,15 +493,19 @@ class AIService:
         raw = (data.get("message") or {}).get("content", "") or ""
         return _parse_eval_json(raw, provider="ollama")
 
-    def _call_sensenova_detect(self, title: str, summary: str, key: str, timeout: float) -> float:
+    def _call_sensenova_detect(
+        self, title: str, summary: str, key: str, timeout: float,
+        provider: str = "sensenova",
+    ) -> float:
         from backend.services.ai_hub.tasks import _parse_score01
+        # A-1: base_url / model 按解析出的 provider 取, 不再硬编码 sensenova
+        base_url = self._base_url(provider)
         # C3: 凭据出站前过代码侧白名单 (base_url 可被同步包写入 llm.yaml, E2)
-        base_url = self._base_url("sensenova")
         check_credential_egress(base_url)
         text = f"标题：{title}\n摘要：{summary}"
         url = base_url + "/chat/completions"
         payload = {
-            "model": self._eval_model("sensenova"),
+            "model": self._eval_model(provider),
             "messages": [
                 {"role": "system", "content": _DETECT_SYSTEM},
                 {"role": "user", "content": text},

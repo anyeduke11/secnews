@@ -49,10 +49,8 @@ def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
 @pytest.fixture
 def client(temp_db, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    # 关闭旧 API 以避免路由冲突
-    monkeypatch.setattr(config, "feature_review", True)
-    monkeypatch.setattr(config, "feature_alert", False)
-    monkeypatch.setattr(config, "feature_recommendation", True)
+    # D-6 (DEV-0516): config.feature_* 开关已删, 路由无条件注册 —
+    # 历史「关旧 alert API 避路由冲突」需求已随 C-5 alert v1 退役消失
     app = FastAPI()
     app.add_middleware(TraceIDMiddleware)
     register_exception_handlers(app)

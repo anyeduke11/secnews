@@ -191,7 +191,7 @@ def run_agent_task(
                 cwd=cwd,
             )
         except subprocess.TimeoutExpired:
-            logger.warning("agent %s timeout after %ss", agent_name, runner.timeout_seconds)
+            logger.warning("agent {} timeout after {}s", agent_name, runner.timeout_seconds)
             result = {
                 "ok": False, "agent": agent_name, "protocol": runner.protocol,
                 "error": f"timeout after {runner.timeout_seconds}s (§19.4 kill)",

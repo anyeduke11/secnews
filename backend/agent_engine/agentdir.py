@@ -10,8 +10,11 @@ D1=a 裁决要求引擎的模型调用先经本机 hotspot 网关 (``backend/api
   首个可用模型。因此必须同时写 provider 与 settings, 才能确定性锁定网关模型。
 - 自定义 provider 至少需 ``baseUrl`` + ``api`` + ``apiKey``/``oauth`` 之一才算 "已配置"。
 
-``apiKey`` 写占位符而非真实凭据: 网关只监听回环, 不校验 ``Authorization``; 真实密钥仍由
-ai_hub 从 env 读取, 任何密钥都不落在 agentDir。
+``apiKey`` 物化后端 token 三态已解析值 (v0.9.0 B-4 DEV-0518 方案 α): 默认 token
+启用后出站网关路由由 TokenAuthMiddleware 把守, pi SDK 原生发 ``Authorization:
+Bearer <apiKey>`` 即可通行, 引擎零 TS 改动; 显式关闭态 (env="") 回落占位符。
+真实 provider 密钥仍由 ai_hub 从 env 读取, 上游密钥不落在 agentDir (本地回环
+凭据除外, data/ 不入库)。
 """
 from __future__ import annotations
 
@@ -32,6 +35,16 @@ MAX_TOKENS = 8_192
 SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024
 
 
+def _gateway_api_key() -> str:
+    """B-4 (DEV-0518): 出站网关凭据 = 后端 token 三态已解析值; 关闭态回占位符。
+
+    延迟 import: 避免 agent_engine ↔ api 模块加载环, 且 agentdir 单独可测。
+    """
+    from backend.api.api_token import resolve_api_token
+
+    return resolve_api_token() or API_KEY_PLACEHOLDER
+
+
 def models_payload(cfg: EngineConfig) -> dict[str, Any]:
     """models.json: 单 provider hotspot, baseUrl 指向出站网关, OpenAI 兼容协议。"""
     return {
@@ -40,7 +53,8 @@ def models_payload(cfg: EngineConfig) -> dict[str, Any]:
                 "name": "Hotspot ai_hub gateway",
                 "baseUrl": cfg.gateway_url,
                 "api": "openai-completions",
-                "apiKey": API_KEY_PLACEHOLDER,
+                # B-4 方案 α: 默认 token 启用时物化真实回环凭据, 关闭态保持占位符
+                "apiKey": _gateway_api_key(),
                 "models": [
                     {
                         "id": MODEL_ID,

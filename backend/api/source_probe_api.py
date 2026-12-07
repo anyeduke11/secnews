@@ -12,6 +12,7 @@ probe 流程
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 
@@ -126,7 +127,8 @@ async def _probe_url(url: str, timeout: float = 8.0) -> dict:
 @router.post("/custom/{sid}/probe")
 async def re_probe_source(sid: int):
     repo = CustomSourceRepository()
-    items = repo.list()
+    # D-3: 保留 async (需 await _probe_url), sqlite 调用移线程
+    items = await asyncio.to_thread(repo.list)
     src = next((s for s in items if s.id == sid), None)
     if src is None:
         raise HTTPException(
@@ -134,7 +136,8 @@ async def re_probe_source(sid: int):
             detail={"message": f"source id={sid} not found"},
         )
     probe = await _probe_url(src.url)
-    repo.update_probe_result(
+    await asyncio.to_thread(
+        repo.update_probe_result,
         sid,
         "ok" if probe["ok"] else "fail",
         probe["latency_ms"],

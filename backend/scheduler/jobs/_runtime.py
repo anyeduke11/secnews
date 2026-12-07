@@ -10,6 +10,7 @@ v0.7 Observability Batch 1 (PRD §7.1): instrument_job 在 enter/finally
 等自动串联。
 """
 import asyncio
+import os
 import time
 
 from backend.logging_config import logger
@@ -32,6 +33,11 @@ def reset_service() -> None:
 
 # fire-and-forget 任务的强引用集 (RUF006): 防止事件循环在任务完成前 GC 掉弱引用 task
 _pending_event_tasks: set[asyncio.Task] = set()
+
+# v0.9.0 B-2: 逐 job 硬超时 — 采集间隔 1800s, 默认取 1500s 留 5min 余量;
+# 超时抛 asyncio.TimeoutError → job_runs.status=failed (此前无超时, 卡死即
+# 永久 running)。运维可用 HOTSPOT_JOB_TIMEOUT_SECONDS 覆盖。
+JOB_TIMEOUT_SECONDS = int(os.environ.get("HOTSPOT_JOB_TIMEOUT_SECONDS", "1500"))
 
 
 def job_done_event(job_type: str, job_id: str, duration_ms: int, ok: bool) -> None:
@@ -94,9 +100,23 @@ def instrument_job(job_type: str):
             error_msg: str | None = None
             result = None
             try:
-                result = await coro(*args, **kwargs)
+                # v0.9.0 B-2: 逐 job 硬超时 — 卡死不再永久 running
+                result = await asyncio.wait_for(
+                    coro(*args, **kwargs), timeout=JOB_TIMEOUT_SECONDS
+                )
                 ok = True
+                # v0.9.0 B-2: job 返回 dict 且 errors>0 = 内部部分失败。
+                # 此前一律 ok=True, job_runs 全绿 (20,267 ok / 0 failed) 掩盖
+                # 质量门 7 天 99.8% 失败 (审计 P1-3)。
+                errors = result.get("errors") if isinstance(result, dict) else None
+                if errors:
+                    ok = False
+                    error_msg = f"{errors} sub-errors"
                 return result
+            except asyncio.TimeoutError:
+                error_msg = f"TimeoutError: job exceeded {JOB_TIMEOUT_SECONDS}s"
+                _logger.error(f"{job_type} timed out after {JOB_TIMEOUT_SECONDS}s")
+                raise
             except Exception as e:
                 _logger.error(f"{job_type} crashed: {e}")
                 error_msg = f"{type(e).__name__}: {e}"
@@ -107,7 +127,7 @@ def instrument_job(job_type: str):
                 # v0.8.8 P2.5 M2: job 返回 dict → 落 job_runs.meta_json (指标可观测)
                 finish_job_run(rowid, ok=ok, duration_ms=duration_ms,
                                error=error_msg,
-                               meta=result if ok and isinstance(result, dict) else None)
+                               meta=result if isinstance(result, dict) else None)
                 reset_trace_id(trace_token)
 
         wrapper.__name__ = coro.__name__

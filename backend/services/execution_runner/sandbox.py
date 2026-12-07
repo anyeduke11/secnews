@@ -293,11 +293,67 @@ def describe_limits(spec: SandboxSpec, *, sandbox: str | None = None) -> dict[st
     }
 
 
+def credential_paths(root: str) -> list[str]:
+    """公开入口: 收集 root 一层内的凭据载体 (供引擎 L3 profile 复用)。"""
+    return _credential_paths(root)
+
+
+def build_engine_profile(
+    *,
+    write_paths: tuple[str, ...] | list[str],
+    deny_read_paths: tuple[str, ...] | list[str] = (),
+    allow_loopback_net: bool = True,
+) -> str:
+    """引擎级 Seatbelt profile (C-7, v0.9.0 R2) — 套在 pi 引擎**整个进程树**外。
+
+    与 :func:`build_sandbox_profile` (per-plan 执行器) 的差异:
+    - 读面 blanket 放行 (node 运行时依赖复杂, 白名单化会 abort), 收窄靠
+      ``deny_read_paths`` 定向禁读 (仓库根凭据载体);
+    - 写面 = 调用方给出的 B1 allowlist + 引擎运行目录 (仅这些 subpath 可写);
+      临时目录额外放行 (node/pi 运行需要), 其余写一律被内核拒;
+    - 网络 = 仅 loopback (引擎 HTTP server + 后端出站网关都在本机), 不出公网。
+
+    平台: 仅 macOS 有 sandbox-exec; 非 macOS 由调用方降级并如实标注
+    (``sandbox=unavailable``), 不假装有沙箱。
+    """
+    import tempfile
+
+    lines: list[str] = [
+        "(version 1)",
+        "(deny default)",
+        "(allow process-fork)",
+        "(allow process-exec)",
+        "(allow sysctl-read)",
+        "(allow mach-lookup)",
+        # 系统读 blanket 放行 (node 需读自身二进制/dylib/缓存); 收窄靠定向 deny。
+        "(allow file-read*)",
+    ]
+    for path in deny_read_paths:
+        lines.append(f'(deny file-read* (subpath "{_realpath(path)}"))')
+    for path in write_paths:
+        lines.append(f'(allow file-write* (subpath "{_realpath(path)}"))')
+    # node/pi 运行时需要的临时目录 (不放开会让 SDK 会话缓冲直接 EPERM)。
+    lines.append(f'(allow file-write* (subpath "{_realpath(tempfile.gettempdir())}"))')
+    if allow_loopback_net:
+        lines.append('(allow network-outbound (remote ip "localhost:*"))')
+        lines.append('(allow network-inbound (local ip "localhost:*"))')
+        lines.append('(allow network-bind (local ip "localhost:*"))')
+    return "\n".join(lines)
+
+
+def wrap_engine_argv(argv: list[str], profile: str) -> list[str]:
+    """把引擎 argv 套进 sandbox-exec (profile 为内联文本, 不落临时文件)。"""
+    return ["/usr/bin/sandbox-exec", "-p", profile, "--", *argv]
+
+
 __all__ = [
     "SandboxSpec",
+    "build_engine_profile",
     "build_limited_argv",
     "build_sandbox_profile",
+    "credential_paths",
     "describe_limits",
     "run_with_limits",
     "sandbox_supported",
+    "wrap_engine_argv",
 ]

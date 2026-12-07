@@ -215,7 +215,10 @@ def test_fetch_source_wiki_reads_md_body(temp_db, tmp_path, monkeypatch):
     items_dir = tmp_path / "items"
     items_dir.mkdir()
     (items_dir / "wiki-abc.md").write_text(
-        "---\ntitle: WIKI 标题\ndomain: security\n---\n\n这是 wiki 正文本体，含足够长的分析内容。",
+        "---\ntitle: WIKI 标题\ndomain: security\n---\n\n这是 wiki 正文本体，含足够长的分析内容。"
+        "C-3 起 stub (<200B) 条目被深读拒绝, 故正文补足 200B 以上, 保持本用例测的是"
+        "「原文来自 md body」而非内容分级: 追加一段用于跨过内容完整性阈值的占位正文, "
+        "确保 full/summary 档条目可以正常进入深读流程。",
         encoding="utf-8",
     )
     monkeypatch.setenv("HOTSPOT_WIKI_ROOT", str(tmp_path))

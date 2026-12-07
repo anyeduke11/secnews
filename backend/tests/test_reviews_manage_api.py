@@ -36,7 +36,7 @@ def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path):
 
 @pytest.fixture
 def client(temp_db, monkeypatch) -> TestClient:
-    monkeypatch.setattr(config, "feature_review", True)
+    # D-6 (DEV-0516): config.feature_review 开关已删, 路由无条件注册
     app = FastAPI()
     app.add_middleware(TraceIDMiddleware)
     register_exception_handlers(app)

@@ -221,9 +221,9 @@ def write_task_override(
                     "backup": backup.name},
         )
     except Exception as e:  # 留痕失败不阻塞写入
-        logger.warning("llm_routing audit log skipped: %s", e)
+        logger.warning("llm_routing audit log skipped: {}", e)
     logger.info(
-        "llm routing updated: %s -> %s/%s (provider_block_created=%s, backup=%s)",
+        "llm routing updated: {} -> {}/{} (provider_block_created={}, backup={})",
         override_key, provider, model, provider_created, backup.name,
     )
     warn = key_check.get("warning")

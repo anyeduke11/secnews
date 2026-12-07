@@ -110,7 +110,7 @@ class ProcessSupervisor:
             except OSError as e:
                 mp.last_error = f"spawn failed: {e}"
                 mp.popen = None
-                logger.warning("supervisor spawn %s failed: %s", name, e)
+                logger.warning("supervisor spawn {} failed: {}", name, e)
                 record_process_event(
                     name=name, event="crash",
                     detail=f"spawn failed: {e}",
@@ -125,7 +125,7 @@ class ProcessSupervisor:
             threading.Thread(
                 target=self._drain_output, args=(mp,), daemon=True, name=f"sup-{name}",
             ).start()
-            logger.info("supervisor started %s: %s", name, " ".join(command))
+            logger.info("supervisor started {}: {}", name, " ".join(command))
             record_process_event(
                 name=name, event="spawn",
                 pid=mp.popen.pid,
@@ -154,7 +154,7 @@ class ProcessSupervisor:
             except OSError as e:
                 mp.last_error = f"stop failed: {e}"
             mp.started_at = None
-            logger.info("supervisor stopped %s", name)
+            logger.info("supervisor stopped {}", name)
             record_process_event(
                 name=name, event="exit",
                 pid=mp.popen.pid if mp.popen else None,
@@ -211,7 +211,7 @@ class ProcessSupervisor:
 
         if mp.restarts >= self._max_restarts:
             mp.last_error = f"exited rc={rc}; auto-restart limit ({self._max_restarts}) reached"
-            logger.warning("supervisor %s: %s", name, mp.last_error)
+            logger.warning("supervisor {}: {}", name, mp.last_error)
             record_process_event(
                 name=name, event="crash",
                 pid=mp.popen.pid if mp.popen else None,
@@ -224,7 +224,7 @@ class ProcessSupervisor:
 
         mp.restarts += 1
         mp.last_error = f"exited rc={rc}; auto-restarting ({mp.restarts}/{self._max_restarts})"
-        logger.warning("supervisor %s exited rc=%s; restart %s/%s",
+        logger.warning("supervisor {} exited rc={}; restart {}/{}",
                        name, rc, mp.restarts, self._max_restarts)
         record_process_event(
             name=name, event="exit",

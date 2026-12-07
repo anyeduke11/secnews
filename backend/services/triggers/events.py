@@ -26,6 +26,6 @@ def log_stage_transition(trigger: str, item_id: str, stage: str) -> None:
         )
     except Exception as exc:
         logger.warning(
-            "kl_transition log failed (%s %s -> %s): %s",
+            "kl_transition log failed ({} {} -> {}): {}",
             trigger, item_id, stage, exc,
         )

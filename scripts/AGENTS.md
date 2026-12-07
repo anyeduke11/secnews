@@ -9,7 +9,9 @@
 
 60+ 独立运维 / 数据修复 / 审计 / 元数据生成脚本(扁平结构 + `common/` 共享)。
 `scripts/generate_meta.py` 是 CI 的事实来源(FoS)— 它反推 `docs/ARCHITECTURE.md`
-中的 jobs/collectors/routers/services 计数,**绝不允许手改文档数字**。
+中的 jobs/collectors/routers/services/core_routers/migrations/mcp_tools 七量
+计数(D-4 / v0.9.0 R3 起「模块地图」图内槽位 + L7「数字口径」行双源同钉;
+pytest/vitest 非 AST 口径仍人工),**绝不允许手改文档数字**。
 
 | 类别前缀 | 角色 | 互斥命名 |
 |---------|------|----------|
@@ -19,7 +21,7 @@
 | `collect_*.py` | 一次性采集/回填任务(不属 collectors/ 生产路径) | 严禁替换 `backend/collectors/*` 日常调度 |
 | `debug_*.py` | 临时诊断脚本(本地运行,不进 CI) | 跑通后必须删除或迁到 `backend/tests/` |
 | `fix_*.py` | 数据修复脚本 | 同 cleanup,必须 dry-run + 备份链路 |
-| `generate_*.py` | 元数据生成(目前只有 `generate_meta.py`) | 严禁改 docs 数字 — 数字必须 AST 反推 |
+| `generate_*.py` | 元数据生成(`generate_meta.py` / `generate_agent_docs.py`) | 严禁改 docs 数字 — 数字必须 AST 反推 |
 | `backfill_*.py` | 历史数据补齐 | 同 cleanup |
 | `find_*.py` | 去重 / 重查找 | 仅打印,不写 |
 | `common/` | 跨脚本共享 helpers(常量、客户端封装) | 不放独立可执行脚本 |
@@ -37,6 +39,8 @@
   `backend/services/*` 任一注册点后,只要新增/删除 `add_job`、`BaseCollector` 子类、
   `include_router`、`*_service.py` 文件,CI 会 fail,必须跑
   `python scripts/generate_meta.py --fix` 写回数字 (幂等, 无漂移零写入)。
+  新增/删除 `backend/repository/migrations/*.sql`、改 `CORE_ROUTERS` 白名单
+  或 `MCP_TOOLS` 列表同样触发口径线 MISMATCH (D-4 纳管)。
 - **审计脚本入口**:
   ```bash
   python scripts/audit_quality_gates.py        # 扫 DB,统计各大分类质量门禁覆盖
@@ -77,7 +81,8 @@
 5. **删除临时 `debug_*.py`** — 调试脚本跑通后必须删除或迁到 `backend/tests/`,
    长期堆在 scripts/ 会让审计扫描噪声放大。
 6. **不改 docs 数字** — `docs/ARCHITECTURE.md` 中的架构计数
-   (92 routers / 56 jobs / 19 collectors / 147 services)
+   (81 routers / 56 jobs / 19 collectors / 149 services,
+   及 68 core_routers / 150 迁移文件 / 21 MCP 工具)
    一律来自 `scripts/generate_meta.py`,手改会立刻被 `--check` 拦下;
    各 AGENTS.md 中 `N routers/services/jobs/collectors` 形式的数字声明
    同样纳入 `--check` 校验,漂移即 CI fail。

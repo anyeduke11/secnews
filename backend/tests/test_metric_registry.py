@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -18,10 +18,12 @@ def _insert_hotspot(conn, item_id: str, ingested_at: str, *, fallback: int = 0, 
     )
 
 
-def test_registry_has_six_complete_metrics() -> None:
+def test_registry_has_eleven_complete_metrics() -> None:
     assert set(METRICS) == {
         "today_intake", "rolling_24h", "weekly_report", "monthly_report", "knowledge_items", "reviews_due",
+        "ai_extracted_today", "sources_total", "signals_today", "intel_pending", "hotspots_total",
     }
+    assert len(METRICS) >= 11
     required = {"label", "window", "timezone", "exclusions", "source_table", "cutoff_field", "sample_limit", "consumers"}
     for metric_id, definition in METRICS.items():
         assert required <= set(definition), metric_id
@@ -75,12 +77,17 @@ def test_knowledge_and_review_metrics(temp_db) -> None:
         "INSERT INTO knowledge_items (id, title, source, ingested_at, updated_at) VALUES (?, ?, ?, ?, ?)",
         ("k-1", "K1", "test", "2026-12-04T00:00:00+00:00", "2026-12-04T00:00:00+00:00"),
     )
-    for review_id, due_at, suspended in (
-        ("r1", "2026-12-04T00:00:00+00:00", 0),
-        ("r2", "2026-12-04T01:00:00+00:00", 0),
-        ("r3", "2026-12-06T00:00:00+00:00", 0),
-        ("r4", "2026-12-04T02:00:00+00:00", 1),
-    ):
+    # reviews_due 口径是 `due_at <= now` 且 metric_value 默认取真实 now —— 原先
+    # 硬编码 2026-12-06 作「未到期」样本, 跨到该日即变成到期 (3≠2), 属时间腐坏。
+    # 改为相对 now 偏移: r1/r2 已到期, r3 未来到期, r4 已到期但 suspended。
+    _now = datetime.now(timezone.utc)
+    _due = [
+        ("r1", (_now - timedelta(days=2)).isoformat(), 0),
+        ("r2", (_now - timedelta(days=1)).isoformat(), 0),
+        ("r3", (_now + timedelta(days=2)).isoformat(), 0),
+        ("r4", (_now - timedelta(days=1)).isoformat(), 1),
+    ]
+    for review_id, due_at, suspended in _due:
         conn.execute(
             "INSERT INTO sm2_reviews "
             "(id, entity_type, entity_id, due_at, created_at, updated_at, suspended) "
@@ -96,9 +103,59 @@ def test_knowledge_and_review_metrics(temp_db) -> None:
     assert payload["sample_limit"] == 1
 
 
+def test_intel_signal_and_source_metrics(temp_db) -> None:
+    conn = db.get_connection()
+    now = datetime(2026, 12, 5, 0, 30, tzinfo=timezone.utc)
+    # intel_items: 今日 AI 抽取与待确认口径 —— 今日一条 draft, 一条 confirmed, 窗口外一条。
+    for item_id, status, created_at in (
+        ("i-today-draft", "draft", "2026-12-04T18:00:00+00:00"),
+        ("i-today-confirmed", "confirmed", "2026-12-04T19:00:00+00:00"),
+        ("i-old", "draft", "2026-12-01T00:00:00+00:00"),
+    ):
+        conn.execute(
+            "INSERT INTO intel_items (id, intel_domain, item_type, anchor_hotspot_id, status, created_at) "
+            "VALUES (?, 'security', 'advisory', ?, ?, ?)",
+            (item_id, item_id, status, created_at),
+        )
+    # v1_signals: 今日 occurred_at 两条, 窗口外一条 (先建 FK 父行 subject/material)。
+    conn.execute(
+        "INSERT INTO v1_subjects (id, entity_type, canonical_name, first_seen_at, last_seen_at) "
+        "VALUES ('subj', 'cve', 'CVE-X', '2026-12-01', '2026-12-01')"
+    )
+    conn.execute(
+        "INSERT INTO v1_materials (id, source_kind, title, content_hash, content_length, fetched_at) "
+        "VALUES ('mat', 'url', 'M', 'hash', 1, '2026-12-01')"
+    )
+    for sig_id, occurred_at in (
+        ("s-today-1", "2026-12-04T17:00:00+00:00"),
+        ("s-today-2", "2026-12-04T20:00:00+00:00"),
+        ("s-old", "2026-12-01T00:00:00+00:00"),
+    ):
+        conn.execute(
+            "INSERT INTO v1_signals (id, subject_id, material_id, summary, occurred_at, admission_rule_version) "
+            "VALUES (?, 'subj', 'mat', ?, ?, 'v1')",
+            (sig_id, sig_id, occurred_at),
+        )
+    # crawler_sources: 已由迁移种入一批启用源 —— 以基线差验证「仅计启用」口径。
+    base_sources = metric_value("sources_total", now)
+    for src_id, enabled in (("src-on-1", 1), ("src-on-2", 1), ("src-off", 0)):
+        conn.execute(
+            "INSERT INTO crawler_sources (id, category, name, enabled) VALUES (?, 'security', ?, ?)",
+            (src_id, src_id, enabled),
+        )
+
+    assert metric_value("ai_extracted_today", now) == 2
+    assert metric_value("signals_today", now) == 2
+    assert metric_value("intel_pending", now) == 2
+    assert metric_value("sources_total", now) == base_sources + 2
+    assert metric_value("hotspots_total", now) == 0
+
+
 def test_metric_endpoint_is_registered(e2e_api_client, temp_db) -> None:
     conn = db.get_connection()
-    _insert_hotspot(conn, "today", "2026-12-04T17:00:00+00:00")
+    # 端点走真实 now (Asia/Shanghai 日窗), 不能用写死的 2026-12-04 时间戳 —
+    # 否则跨天后窗内无行, value 恒 0 (2026-12-06 全量跑实测)。
+    _insert_hotspot(conn, "today", datetime.now(timezone.utc).isoformat())
     response = e2e_api_client.get("/api/metrics/today_intake")
     assert response.status_code == 200
     body = response.json()

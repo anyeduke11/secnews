@@ -1,9 +1,25 @@
 # SecNews Knowledge Dashboard — 安全从业者 AI 助手的平台看板层
 
-> **当前状态 (2026-12-01, v0.8.12)**〔发布留痕：`v0.8.10` annotated tag @ 39ad159 已打，远端推送与 GitHub release 待 owner；v0.8.11/v0.8.12 未打 tag〕: Sentinel 壳**唯一** = **NAV4 四菜单 + V9 左侧栏壳** (`/` 资讯雷达 → `/work` 工作台 → `/knowledge` 知识库 → `/settings` 设置) (232px 暗色侧栏 + 60px sticky topbar + 内容 max-width 1240px（demo 桌面**层叠生效**值）; 二级导航为 topbar 下 `.sn-subtabs` (侧栏仅 4 个一级入口); 管道心跳为侧栏 `.sn-system-card`; Logo 首页指向 `/work`; 设计源 `docs/SENTINEL_V9_产品设计PRD_实现版.md` + `docs/sentinel-v9-linked-demo.zip`, 自冲突以 demo 为准)。**2026-12-02 V9-B2 owner 裁决** (`DEV-0470`) 反转 **2026-12-01 R4 的 NAV3 收口**, 并推翻 2026-09-10「左侧 AppNav 物理删除不得复活」条款; bandnav 独立版面条与偏好键 `bandnav-collapsed` 随之退役。〔历史: v0.8 曾为**四菜单** (`/` 资讯 → `/knowledge` 知识 → `/action` 行动 → `/settings` 设置) — **2026-12-01 R4 曾反转为 NAV3**, 路由树原样保留直达、仅菜单归属层合并, 见 `docs/v0.8.11/V0.8.11_PLAN.md` §0 R4 + DEV-0445〕; v1.0 九领域对象/三类 receipt 只能以嵌入菜单的能力区块进入 (SignalPanel/CaseQueuePanel/ExecOverviewPanel); v1 四入口 `/workbench` `/intel` `/cases` 仅为重定向兼容 (透传 query)。**唯一权威产品文档 = `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`**; 唯一权威 spec = `docs/v0.8.5/V0.8.5_PLAN.md` (§5 路由表 / §6 接口消费表 / §10 一致性门); 实现与验证分离, 实现侧不得自评 PASS。新能力只能以 NAV4 四菜单区块进入, 禁止第 5 个一级入口/新壳 (frontend/src/AGENTS.md 硬规则 0)。dsh **已整体退役** (2026-11-24: 运行时/控制面/gate/MCP 工具/前端卡全删, 生成路径收敛 ai_hub 直调; argv 守卫迁至 `backend/services/command_guard.py`), 新文档勿再写 dsh 运行时或"独立网关"。**v0.8.10 主线** (P0~P6 收口 2026-11-30 已交付): Pi 引擎嵌入 (`backend/agent_engine/` 受管子进程 + 出站网关; gate `agent_engine` v0.8.10 默认关 D5=a → **v0.8.11 R1 起默认开**, 见 DEV-0444; **引擎工具 fail-closed** — `AGENT_ENGINE_TOOLS` unset/"none" → 零工具暴露, 仅显式配置放开) + 四类资讯→情报→知识→场景化三类建议→工作流理解跟踪; T3 红线演练四项全 PASS 归档 `docs/audit/V0810_PILOT_DRILL_2026-11-30.md` (发布门预审 `docs/audit/V0810_RELEASE_GATE_2026-11-30.md`; F5 复核 `reviews/B-P6.md`)。版本族文档与裁决史 (`docs/v0.8.10/` 的 PRD/IMPLEMENTATION_PLAN/DECISION_BRIEF/P0_PI_VERIFICATION: dsh 去掉 + pi 核心保留, D1=a/D2=a/D4=a/D5=a, pi CLI 1.5.2 + SDK @earendil-works/* 1.7.0) 见该目录 + `docs/CHANGELOG.md` + git log + `PROGRESS.md` 活跃段, 不在本文件累积。v0.8.9 观测窗遗留 (M-9/M-10/G1) 加固见 DEV-0438 (`scripts/drill_v089_m10.py` M-10 预跑 PASS 1.53% / `scripts/report_v089_window.py` 满窗报告器 / Watchdog 观测心跳), 满窗判定节点 **2026-12-14**。
-> **2026-12-02 v0.9.0 立项 (DEV-0460, 未发版: `backend/version.py` 仍 0.8.12)**: owner 第一性原理复诊裁决 → 权威 PRD **全面改写** (目标改为 K1 知识转化率 / K2 有回执的行动 / K3 可观测的学习回路 三内核; 分期 **F0~F5 作废 → V1~V5** 每行带可数退出条件; 事实基线以 `sqlite3 -readonly backend/hotspot.db` 全量复跑并撤销 blanket 免责; 四轴本体收敛裁决; 文件内叠加的 v0.8.6 九章版物理拆分至 `docs/archived/`)。**Pi 引擎安全闸放开** (引擎获写/执行能力), 现行边界契约唯一权威 = `docs/v0.9.0/V0.9.0_PI_SCOPE.md` §1 **B1 目录 allowlist / B2 复用 command_guard 黑名单 / B3 env 显式白名单 (`AGENT_ENGINE_TOOLS` 默认仍 "none") / B4 全工具审计 + 写快照**; 原「八条底线与四层防线全继承」「workspace 外写 = 不做」条款**已作废** (Rule 7 显式记录, 不与历史折中); 唯一待 owner 确认项 = `AGENT_ENGINE_ALLOWED_PATHS` 首发目录清单 (**2026-12-02 已确认**: `workspace/,llm-wiki-2.0/`, 见 DEV-0468; token/allowlist 配置后 V2 线上 5 run 闭环)。留痕 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-02.md`, 依据 `docs/audit/PRD_FIRST_PRINCIPLES_AUDIT_2026-12-02.md`, 断言复核 `reviews/A-2026-12-02-断言复核.md` (5/5 成立)。
-> 历史决策 (三层架构裁决 / wiki-first 存储哲学 / Phase 7 退役冻结 / v1.0 四入口弯路与回摆) 见 `PROJECT.md`、`PROGRESS.md`、`docs/README.md` 与 `git log`, 不在此重复。
-> **2026-11-19 四域整体删除裁决**: owner 裁决工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync **四域整体删除** (前端页面+路由、后端 router/service/repo、feature gate、数据库表、技能域内部运行时), gate 16 → 10、routers 99 → 88、services 155 → 138、jobs 56 → 48; 阅读前提见权威 PRD `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`「阅读前提：2026-11-19 四域整体删除裁决」, 审计留痕 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-11-19.md`。
+> **当前状态 (2026-12-01, v0.8.12)**：现行规则核心见下；历史状态 / 裁决沿革见 [`docs/AGENTS_HISTORY.md`](docs/AGENTS_HISTORY.md)。
+
+<!-- SHARED-RULES:START -->
+## 现行核心规则
+
+> 本块是根 `AGENTS.md` 的 master 副本；`CLAUDE.md` 的同名块由 `scripts/generate_agent_docs.py --fix` 生成，禁止手改。`--check` 保证两文件规则差异 = 0。
+
+1. **唯一权威文档**：产品 = `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`；spec = `docs/v0.8.5/V0.8.5_PLAN.md`。设计 / 计划 / PRD 变更先改产品文档再改其他；实现与 spec 冲突须同 commit 修正，禁止静默漂移。
+2. **实现与验证分离**：实现侧不得自评 PASS；批次收尾须派无上下文只读 reviewer 输出 `reviews/` 复核文件，结论只用「成立 / 不成立 / 无法判定」。
+3. **架构数字门禁**：jobs / collectors / routers / services 由 `scripts/generate_meta.py` AST 反推；改动注册代码后跑 `python scripts/generate_meta.py --fix`，CI 跑 `--check`。禁止手改文档数字。
+4. **指令文件单一源**：根 `AGENTS.md` 为 master，`CLAUDE.md` 同块由 `scripts/generate_agent_docs.py --fix` 生成；CI 跑 `--check`，差异即失败。
+5. **壳与导航**：唯一壳 = SentinelShell **NAV4 四菜单 + V9 左侧栏**（`/` 资讯雷达 → `/work` 工作台 → `/knowledge` 知识库 → `/settings` 设置）。新能力只能以四菜单区块进入，禁止第 5 个一级入口 / 新壳（`frontend/src/AGENTS.md` 硬规则 0）。
+6. **四域已删**：工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync 已于 2026-11-19 整体删除；dsh 已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调。新文档勿再写这些运行时。
+7. **Pi 引擎 fail-closed**：`backend/agent_engine/` 受管子进程；gate `agent_engine` 默认开；`AGENT_ENGINE_TOKEN` 缺失拒 spawn；`AGENT_ENGINE_TOOLS` unset / `"none"` → 零工具暴露，仅显式配置放开。
+8. **Core 路径边界**：`core.include` / `core.exclude` 定向识别 core vs non-core；core 变更跑完整架构门，non-core 可缩范围（`python scripts/generate_meta.py --classify`）。
+9. **Feature gates**：开关源 `backend/config/feature_gates.toml`；扩展 router / job 按 gate 条件注册；env `HOTSPOT_FEATURE_GATES` 优先级更高。
+10. **DEV_LOG**：变更登记 `DEV_LOG.md`（全量索引 `DEV_LOG_INDEX.md`，历史在 `docs/devlog/archive-*.md`）；新号取当前最大 +1，不得复用历史编号。
+11. **审计留痕**：重大设计 / 计划变更写 `docs/audit/PRD_ALIGNMENT_AUDIT_YYYY-MM-DD.md`。
+12. **守卫测试优先**：技术原则写成可执行守卫测试（`docs/audit/FULLSITE_AUDIT_2026-12-05.md` §6.2），不靠口头约定。
+<!-- SHARED-RULES:END -->
 
 ## 文档地图
 
@@ -12,10 +28,6 @@
 - **ai_hub 红线**: 未裁决前勿动 ai_hub 调用链 (`gateway._try_order` / `service._resolve_provider`)
 - 归档: 已交付版本族/一次性审计在 `docs/archived/` (2026-09-09 整理批 = `2026-09-09-sweep/`), 台账中的旧路径以归档目录同名文件为准
 - **架构图**: `hotspot-architecture.html` + `hotspot-architecture.candidate.json` 已入仓 — **candidate.json 是唯一编辑入口**, HTML 由 `archify deliver` 生成不手改; 硬约束: viewBox 宽 ≤~1390 (context 字号 9px 上限 × 投影 ≥6px @1440) / 列距 ≥40px (26px 以下渲染器崩溃) / 副标签长度按盒宽预算 → **加节点必先删节点**; 复跑 archify 会覆盖入仓产物
-
-## 架构数字门禁
-
-架构数字由 `scripts/generate_meta.py` AST 反推维护 (56 jobs / 19 collectors / 92 routers / 147 services)。改动注册代码后必须同步 ARCHITECTURE.md: `python scripts/generate_meta.py --fix` (CI 有 `--check`)。
 
 ## 单一权威 PRD 维护纪律
 
@@ -29,7 +41,7 @@
 - **DEV_LOG 三层结构**（2026-11-24 起；2026-11-28 修脚本方向性 bug）：`DEV_LOG.md` 只保留最近条目全文（当前 21 条 / 118KB；DEV-0464 批已按 `--keep 25` 重拆（24→21）。注：本行触发口径以「按 `--keep` 保留数」为准，与同条后文「条目数超 50」为历史阈值 —— 2026-12-01 起实践已收紧为 keep 25，冲突已显式记录不折中）；全量索引见 `DEV_LOG_INDEX.md`（脚本 2026-12-02 重生成：共 331 条 = 主 21（含 DEV-0464/0463/0462）+ 归档 310）；历史条目归档在 `docs/devlog/archive-*.md`（当前 18 个文件）。查旧记录先查索引再进归档——不要假设 `DEV_LOG.md` 是全量。条目数超 50 或体积超 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project .` 重新拆分（2026-11-30 DEV-0438 批后已触发一次：33→31 条，新归档 `archive-DEV-0408_DEV-0407.md`；2026-12-01 v0.8.12 B1 开工前再触发：31→25 条 `--keep 25`，新归档 `archive-DEV-0429_DEV-0424.md`，为 DEV-0455 腾体积余量；2026-12-02 v0.9.0 V1 批（DEV-0461 落地后）再触发：27→25 条 `--keep 25`，新归档 `archive-DEV-0436_DEV-0435.md`；2026-12-02 V1 F5 回改批（DEV-0462 落地后）再触发：26→25 条 `--keep 25`，新归档 `archive-DEV-0437_DEV-0437.md`；2026-12-02 v0.9.0 V2 批（DEV-0463 落地后）再触发：26→23 条 `--keep 25`，新归档 `archive-DEV-0440_DEV-0438.md`；2026-12-02 v0.9.0 V3 批（DEV-0464 落地后）再触发：24→21 条 `--keep 25`，新归档 `archive-DEV-0443_DEV-0441.md`；**方向已修正**：主文件保留最新、归档承接最旧；脚本 2026-11-28 修版，仓外 `~/`，原版备份 `.bak-20261128`，指纹 `md5=de4a65b74f913f462232a30e14753ce6`）。**owner 裁决 2026-11-28：维持仓外**（不纳入仓内 `scripts/`，闭合 DEV-0424 风险①）—— 换机/重装 `~/.ai-usage` 后按上述指纹比对脚本版本。
 - **DEV 号唯一性**：2026-11-24 审计发现 `DEV-0179`~`DEV-0190` 等 20 个编号在历史中重复出现（既有缺陷，非拆分引入）。新增条目必须取当前最大号 +1，不得复用历史编号；引用旧记录时用 `DEV_LOG_INDEX.md` 定位唯一条目。
 
-- **开关源**: `backend/config/feature_gates.toml` — **10 gate**: 默认开启 9 (tech_stack / security_graph / secnews + info_filter · interest_engine · semantic_filter · ai_classify · pipeline_ner · agent_engine); 默认关闭 1 (mcp — extension gate 只管 /api/mcp/* 调试路由, server 本体由 is_mcp_enabled() 读 config.feature_mcp, 双开关契约见 mcp_config.py docstring; crm 键已随 migration 116 整体删除)。agent_engine — v0.8.11 R1 裁决 (DEV-0444) 由 D5=a 默认关转**默认开**: gate 只控控制面 (路由注册 + main.py autostart), `AGENT_ENGINE_TOKEN` 缺失仍 fail-closed 拒绝 spawn, 工具面另受第三道闸 `AGENT_ENGINE_TOOLS` (默认 "none" → 零工具; builtin_fetch 须 operator 显式点名 + 端点白名单 registry 非空) 约束, 一键回关即回 v0.8.10 行为。2026-11-19 四域删除退役 6 键: codegarden / codegarden_phase2b / sync / skill_registry / trigger_gate / user_skills; **2026-11-24 dsh 键随 A5 裁决退役** (P0-a 已落地, 见 DEV_LOG DEV-0421); **2026-11-28 P0-b B2 新增 agent_engine 键** (见 DEV_LOG DEV-0422)。gate 化须随消费点同时登记 (历史遗漏先例: user_skills 曾漏登记, 该域已于 2026-11-19 退役)
+- **开关源**: `backend/config/feature_gates.toml` — **9 gate**: 默认开启 8 (security_graph / secnews + info_filter · interest_engine · semantic_filter · ai_classify · pipeline_ner · agent_engine); 默认关闭 1 (mcp — extension gate 只管 /api/mcp/* 调试路由, server 本体由 is_mcp_enabled() 读 config.feature_mcp, 双开关契约见 mcp_config.py docstring; crm 键已随 migration 116 整体删除)。agent_engine — v0.8.11 R1 裁决 (DEV-0444) 由 D5=a 默认关转**默认开**: gate 只控控制面 (路由注册 + main.py autostart), `AGENT_ENGINE_TOKEN` 缺失仍 fail-closed 拒绝 spawn, 工具面另受第三道闸 `AGENT_ENGINE_TOOLS` (默认 "none" → 零工具; builtin_fetch 须 operator 显式点名 + 端点白名单 registry 非空) 约束, 一键回关即回 v0.8.10 行为。2026-11-19 四域删除退役 6 键: codegarden / codegarden_phase2b / sync / skill_registry / trigger_gate / user_skills; **2026-11-24 dsh 键随 A5 裁决退役** (P0-a 已落地, 见 DEV_LOG DEV-0421); **2026-11-28 P0-b B2 新增 agent_engine 键** (见 DEV_LOG DEV-0422); **2026-12-07 tech_stack 键随 v0.9.0 C-5 第二批退役** (路由域删除 + 410 垫片, 见 DEV_LOG DEV-0520)。gate 化须随消费点同时登记 (历史遗漏先例: user_skills 曾漏登记, 该域已于 2026-11-19 退役)
 - **core 永不消失**: `backend/core/routers.py` core router 白名单, 与扩展域防重叠断言; 扩展 router 按 `is_extension_enabled()` 条件注册 (关闭时路由 404)
 - **job 门控**: `scheduler.py` `_is_job_enabled()` 按扩展归属过滤 8 个扩展 job
 - **env 覆盖**: `HOTSPOT_FEATURE_GATES='{"extensions": {...}}'` 优先级高于 TOML (CI core-only 用)
@@ -61,7 +73,7 @@ git diff --name-only origin/main | python scripts/generate_meta.py --classify --
 声明级别 (声明与机械化门一致, 不可被静默忽略):
 
 - **warning** = 非阻断建议 (reviewer 备注 / PR 评论, 不阻断 CI); 资产当前可保留使用, 但需附 reviewer 在 PR 中说明后续处理计划。
-- **error** = 强制阻断 (CI 退出非零, 必须修复才能合并); 声明的验证步骤在 `.github/workflows/ci.yml` `backend` job 中机械化执行, 任何 error 都标记 job 失败。
+- **error** = 强制阻断 (pre-commit 退出非零, 必须修复才能提交); 声明的验证步骤在 `.pre-commit-config.yaml` 的 `harness-analyze-check` 钩子中机械化执行, 任何 error 都阻断提交。
 
 资产规则 (`.agents/skills/<name>/SKILL.md`):
 
@@ -70,8 +82,8 @@ git diff --name-only origin/main | python scripts/generate_meta.py --classify --
 
 机械执行:
 
-- **CI**: `.github/workflows/ci.yml` 的 `backend` job 追加 `python scripts/harness_analyze.py --check` 步骤, errors 非零 → job 失败; warnings 通过 reviewer 备注保留。
-- **本地**: `python scripts/harness_analyze.py` (默认人类可读) 或 `--format json` (脚本消费)。CI 与本地两条路径均执行同一脚本同一规则, 避免声明与验证漂移。
+- **pre-commit**: `.pre-commit-config.yaml` 的 `harness-analyze-check` 钩子执行 `python scripts/harness_analyze.py --check`, errors 非零 → 提交被阻断; warnings 通过 reviewer 备注保留。(2026-12 起移出 CI: `.agents/` 被 `.gitignore` 的 `.*/` 忽略, 干净 checkout 无该资产, CI 跑必红 — A-4)
+- **本地**: `python scripts/harness_analyze.py` (默认人类可读) 或 `--format json` (脚本消费)。pre-commit 与本地两条路径均执行同一脚本同一规则, 避免声明与验证漂移。
 - **豁免收紧**: 在 `scripts/harness_baseline.json` 删除某 skill 条目 = 立刻对该 skill 强制 ERROR (用于逐步清理历史债)。
 
 ## 安全扫描插件消歧 — `codex-security` vs `security-scan`
@@ -138,8 +150,8 @@ HOTSPOT_DISABLE_SCHEDULER=1 python run.py
 # Test
 python -m pytest backend/tests/ --tb=short -q
 
-# Agent assets lint gate (warning/error 分离, error 阻断 CI)
-python scripts/harness_analyze.py --check        # CI 同款
+# Agent assets lint gate (warning/error 分离, error 阻断 pre-commit)
+python scripts/harness_analyze.py --check        # pre-commit 同款
 python scripts/harness_analyze.py                # 本地预览
 ```
 

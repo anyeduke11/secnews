@@ -20,3 +20,7 @@ watchdog>=6.0
 # v1.7 Phase 7: MCP Server (Option A) — hotspot ↔ 外部 AI Agent via MCP
 # 锁版本 0.4.x: 0.5+ 的 Server 构造签名变化 (CI 2026-08 验证 0.4.0 可用)
 fastapi-mcp>=0.4.0,<0.5
+# 传递依赖防护: fastapi-mcp 0.4.0 声明 mcp>=1.12 (无上界), 但 mcp 2.x 改变了
+# Server 构造签名 (CHANGELOG v0.4.3 记录), 重解析会拉入不兼容的 mcp 2.x。
+# 显式上界 <2 保证 requirements.lock 重生成后仍停在 1.x。
+mcp>=1.12,<2

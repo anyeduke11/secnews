@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from backend.api import register_routers
 from backend.api.middleware import TraceIDMiddleware
 from backend.config import config
-from backend.domain.enums import Category
+from backend.domain.enums import Category, TimeRange
 from backend.domain.models import HotspotItem
 from backend.exceptions import register_exception_handlers
 from backend.repository import db
@@ -134,6 +134,56 @@ class TestNoTagsFilter:
 
 
 # ===========================================================================
+# 3b. C-4 (v0.9.0 R2): 只看安全 = 四域 IN (排除 other)
+# ===========================================================================
+class TestSecurityOnlyFilter:
+    def _seed_domains(self):
+        now = datetime.now(timezone.utc)
+        domains = {
+            "s-vuln": "vulnerability",
+            "s-tech": "security_tech",
+            "s-comp": "compliance_regulatory",
+            "s-threat": "threat_intel",
+            "o-other": "other",
+        }
+        HotspotRepository().upsert_many([
+            HotspotItem(
+                id=hid, title=hid, source="test",
+                url=f"https://example.com/{hid}",  # type: ignore[arg-type]
+                category=Category.AI, intel_domain=dom,
+                published_at=now - timedelta(hours=1), fetched_at=now,
+            )
+            for hid, dom in domains.items()
+        ])
+
+    def test_security_only_excludes_other(self, client, temp_db):
+        """默认「只看安全」: 安全四域在, other 不在, total 同口径 (去重 url 计数)。"""
+        self._seed_domains()
+        body = client.get(
+            "/api/hotspots", params={"security_only": "true", "time_range": "24h"}
+        ).json()
+        ids = {it["id"] for it in body["items"]}
+        assert ids == {"s-vuln", "s-tech", "s-comp", "s-threat"}
+        assert body["total"] == 4, "total 必须与过滤后去重 url 口径一致"
+
+    def test_off_by_default(self, client, temp_db):
+        self._seed_domains()
+        body = client.get("/api/hotspots", params={"time_range": "24h"}).json()
+        ids = {it["id"] for it in body["items"]}
+        assert ids == {"s-vuln", "s-tech", "s-comp", "s-threat", "o-other"}
+        assert body["total"] == 5
+
+    def test_explicit_intel_domain_wins(self, client, temp_db):
+        """显式 intel_domain=other 优先于 security_only (可单独看非安全域)。"""
+        self._seed_domains()
+        body = client.get(
+            "/api/hotspots",
+            params={"security_only": "true", "intel_domain": "other", "time_range": "24h"},
+        ).json()
+        assert {it["id"] for it in body["items"]} == {"o-other"}
+
+
+# ===========================================================================
 # 4. 详情页返回 tags (验收 1)
 # ===========================================================================
 class TestHotspotDetailTags:
@@ -222,15 +272,22 @@ class TestExcludeCategory:
 # ===========================================================================
 def _make_titled_hotspot(hid: str, title: str, hours_ago: int) -> HotspotItem:
     now = datetime.now(timezone.utc)
+    # Phase 48 语义: D7 = 上海本周一 00:00 起 (日历周, 非滚动 7 天)。固定
+    # now-N 小时在周初零点后数小时内会整体落在窗外 → 列表为空 (DEV-0513
+    # 排查实证: 周一 00:10 跑全量 3 失败)。按窗口已流逝时长比例摆放,
+    # 新→旧相对时序不变, 任何时刻运行都在窗内。
+    start = TimeRange.D7.start_datetime()
+    span = max((now - start).total_seconds(), 60.0)
+    ts = start + timedelta(seconds=span * (1.0 - hours_ago / 4.0))
     return HotspotItem(
         id=hid,
         title=title,
         source="test",
         url=f"https://example.com/{hid}",
         category=Category.AI,
-        published_at=now - timedelta(hours=hours_ago),
+        published_at=ts,
         fetched_at=now,
-        ingested_at=now - timedelta(hours=hours_ago),
+        ingested_at=ts,
         quality_flags=[],
     )
 

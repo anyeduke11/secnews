@@ -2,9 +2,28 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+<!-- SHARED-RULES:START -->
+## 现行核心规则
+
+> 本块是根 `AGENTS.md` 的 master 副本；`CLAUDE.md` 的同名块由 `scripts/generate_agent_docs.py --fix` 生成，禁止手改。`--check` 保证两文件规则差异 = 0。
+
+1. **唯一权威文档**：产品 = `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`；spec = `docs/v0.8.5/V0.8.5_PLAN.md`。设计 / 计划 / PRD 变更先改产品文档再改其他；实现与 spec 冲突须同 commit 修正，禁止静默漂移。
+2. **实现与验证分离**：实现侧不得自评 PASS；批次收尾须派无上下文只读 reviewer 输出 `reviews/` 复核文件，结论只用「成立 / 不成立 / 无法判定」。
+3. **架构数字门禁**：jobs / collectors / routers / services 由 `scripts/generate_meta.py` AST 反推；改动注册代码后跑 `python scripts/generate_meta.py --fix`，CI 跑 `--check`。禁止手改文档数字。
+4. **指令文件单一源**：根 `AGENTS.md` 为 master，`CLAUDE.md` 同块由 `scripts/generate_agent_docs.py --fix` 生成；CI 跑 `--check`，差异即失败。
+5. **壳与导航**：唯一壳 = SentinelShell **NAV4 四菜单 + V9 左侧栏**（`/` 资讯雷达 → `/work` 工作台 → `/knowledge` 知识库 → `/settings` 设置）。新能力只能以四菜单区块进入，禁止第 5 个一级入口 / 新壳（`frontend/src/AGENTS.md` 硬规则 0）。
+6. **四域已删**：工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync 已于 2026-11-19 整体删除；dsh 已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调。新文档勿再写这些运行时。
+7. **Pi 引擎 fail-closed**：`backend/agent_engine/` 受管子进程；gate `agent_engine` 默认开；`AGENT_ENGINE_TOKEN` 缺失拒 spawn；`AGENT_ENGINE_TOOLS` unset / `"none"` → 零工具暴露，仅显式配置放开。
+8. **Core 路径边界**：`core.include` / `core.exclude` 定向识别 core vs non-core；core 变更跑完整架构门，non-core 可缩范围（`python scripts/generate_meta.py --classify`）。
+9. **Feature gates**：开关源 `backend/config/feature_gates.toml`；扩展 router / job 按 gate 条件注册；env `HOTSPOT_FEATURE_GATES` 优先级更高。
+10. **DEV_LOG**：变更登记 `DEV_LOG.md`（全量索引 `DEV_LOG_INDEX.md`，历史在 `docs/devlog/archive-*.md`）；新号取当前最大 +1，不得复用历史编号。
+11. **审计留痕**：重大设计 / 计划变更写 `docs/audit/PRD_ALIGNMENT_AUDIT_YYYY-MM-DD.md`。
+12. **守卫测试优先**：技术原则写成可执行守卫测试（`docs/audit/FULLSITE_AUDIT_2026-12-05.md` §6.2），不靠口头约定。
+<!-- SHARED-RULES:END -->
+
 ## 产品定位
 
-hotspot 是面向 **AI + 安全从业者** 的单机 AI Native 证据工作台（v0.8.10）。知识域以 `llm-wiki-2.0/` md 文件为唯一真相源（wiki-first 哲学），SQLite 仅做投影索引；AI 调用经 `backend/services/ai_hub/` 包单出口；SecNews 壳为 **SentinelShell NAV4 四菜单 + V9 左侧栏壳**（`/` 资讯雷达 → `/work` 工作台 → `/knowledge` 知识库 → `/settings` 设置，唯一壳：232px 暗色侧栏 + 60px sticky topbar + 内容 max-width 1240px（demo 桌面**层叠生效**值，非「最早出现的那组声明」），二级导航为 topbar 之下的 V9 tab 语言条 `.sn-subtabs`（侧栏仅 4 个一级入口），工具页经 `PageLayout` 挂入；**2026-12-02 V9-B2 owner 裁决反转 2026-12-01 R4 的 NAV3 收口**，`/action` 等旧路由树保留直达仅并菜单层，见 `frontend/src/AGENTS.md` 硬规则 0 + DEV-0470 + `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-02.md`）；**v0.8.10 Pi 执行引擎**经 `backend/agent_engine/`（受管子进程 + 出站网关，feature gate `agent_engine` **默认开**（v0.8.11 R1 覆盖 D5=a，一键回关即回 v0.8.10 行为；`AGENT_ENGINE_TOKEN` 缺失仍 fail-closed 拒 spawn）；**工具 fail-closed**：`AGENT_ENGINE_TOOLS` unset/`"none"` → 零工具暴露，仅显式配置放开——勿假设引擎默认带 read/bash/edit/write）；pi 执行 agent 经 `/api/agents/*`（dsh 认知大脑已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调）。架构数字由 `scripts/generate_meta.py` AST 反推维护（当前 56 jobs / 19 collectors / 92 routers / 147 services）。**工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync 四域已于 2026-11-19 整体删除**（含前端页面与路由、后端 router/service/repo、feature gate、数据库表、技能域内部运行时；ai_hub 密钥解析改 env-only，工作区根改 `workspace/`）。唯一权威 PRD 见 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`，详细机制见 `docs/ARCHITECTURE.md`，跑测试与生成迁移见 `backend/requirements*.txt` 与 `backend/repository/migrations/`。历史设计见 `docs/archived/`。
+hotspot 是面向 **AI + 安全从业者** 的单机 AI Native 证据工作台（v0.8.10）。知识域以 `llm-wiki-2.0/` md 文件为唯一真相源（wiki-first 哲学），SQLite 仅做投影索引；AI 调用经 `backend/services/ai_hub/` 包单出口；SecNews 壳为 **SentinelShell NAV4 四菜单 + V9 左侧栏壳**（`/` 资讯雷达 → `/work` 工作台 → `/knowledge` 知识库 → `/settings` 设置，唯一壳：232px 暗色侧栏 + 60px sticky topbar + 内容 max-width 1240px（demo 桌面**层叠生效**值，非「最早出现的那组声明」），二级导航为 topbar 之下的 V9 tab 语言条 `.sn-subtabs`（侧栏仅 4 个一级入口），工具页经 `PageLayout` 挂入；**2026-12-02 V9-B2 owner 裁决反转 2026-12-01 R4 的 NAV3 收口**，`/action` 等旧路由树保留直达仅并菜单层，见 `frontend/src/AGENTS.md` 硬规则 0 + DEV-0470 + `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-02.md`）；**v0.8.10 Pi 执行引擎**经 `backend/agent_engine/`（受管子进程 + 出站网关，feature gate `agent_engine` **默认开**（v0.8.11 R1 覆盖 D5=a，一键回关即回 v0.8.10 行为；`AGENT_ENGINE_TOKEN` 缺失仍 fail-closed 拒 spawn）；**工具 fail-closed**：`AGENT_ENGINE_TOOLS` unset/`"none"` → 零工具暴露，仅显式配置放开——勿假设引擎默认带 read/bash/edit/write）；pi 执行 agent 经 `/api/agents/*`（dsh 认知大脑已于 2026-11-24 整体退役，生成路径收敛 ai_hub 直调）。架构数字由 `scripts/generate_meta.py` AST 反推维护（当前 56 jobs / 19 collectors / 81 routers / 149 services）。**工坊 CodeGarden / 技能库 skills / 密钥 secrets / 跨端同步 sync 四域已于 2026-11-19 整体删除**（含前端页面与路由、后端 router/service/repo、feature gate、数据库表、技能域内部运行时；ai_hub 密钥解析改 env-only，工作区根改 `workspace/`）。唯一权威 PRD 见 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`，详细机制见 `docs/ARCHITECTURE.md`，跑测试与生成迁移见 `backend/requirements*.txt` 与 `backend/repository/migrations/`。历史设计见 `docs/archived/`。
 
 ## Commands
 
@@ -44,7 +63,7 @@ cd frontend && npx tsc --noEmit           # 类型检查
 | 02 | **Knowledge LLM-Wiki** | `/knowledge` | `llm-wiki-2.0/` md 真源 · kl_pipeline 五阶段 · FTS5 · 案件队列 |
 | 03 | ~~CodeGarden~~ | — | **已退役** (2026-11-19 四域整体删除, 脚手架目录 `codegarden/` 由 `workspace/` 取代) |
 | 04 | **Security Graph** | `/knowledge/process` | MITRE ATT&CK · NVD CVE · 等保 / 关基 / 数安法 |
-| 05 | **SentinelShell NAV4 四菜单 + V9 侧栏壳** | `/` `/work` `/knowledge` `/settings` | 唯一壳 (232px 暗色侧栏 + 60px sticky topbar + 内容 max-width 1240px，demo 桌面层叠生效值); 二级导航为 topbar 下 `.sn-subtabs`（侧栏仅 4 个一级入口，bandnav 独立条已退役）; 管道心跳为侧栏 `.sn-system-card`; 工具页经 PageLayout+menuOf 挂入; v1 能力以 SignalPanel/CaseQueuePanel/ExecOverviewPanel 嵌入; 2026-12-02 V9-B2 由 NAV3 反转为 NAV4, `/action` 等路由保留直达 |
+| 05 | **SentinelShell NAV4 四菜单 + V9 侧栏壳** | `/` `/work` `/knowledge` `/settings` | 唯一壳 (232px 暗色侧栏 + 60px sticky topbar + 内容 max-width 1240px，demo 桌面层叠生效值); 二级导航为 topbar 下 `.sn-subtabs`（侧栏仅 4 个一级入口，bandnav 独立条已退役）; 管道心跳为侧栏 `.sn-system-card`; 工具页经 PageLayout+menuOf 挂入; v1 能力以 CaseQueuePanel/ExecOverviewPanel 嵌入 (SignalPanel 已于 v0.9.0 B-6 随 signals 下线); 2026-12-02 V9-B2 由 NAV3 反转为 NAV4, `/action` 等路由保留直达 |
 
 > 表内子系统的编号保留历史 03 空位; 技能库 skills / 密钥 secrets / 跨端同步 sync 三域同批删除, 不再单列。
 
@@ -52,7 +71,7 @@ cd frontend && npx tsc --noEmit           # 类型检查
 
 ```
 backend/
-├── api/            # REST routers (92 include_router, core 白名单 + 扩展按 feature_gates 条件注册)
+├── api/            # REST routers (81 include_router, core 白名单 + 扩展按 feature_gates 条件注册)
 │   ├── __init__.py # register_routers() aggregates all (lazy imports)
 │   ├── knowledge_chunks_api.py  # v0.3.0 Phase 17: 知识库 chunk 级 API + FTS5
 │   ├── attention_events_api.py  # v0.3.0 Phase 17: 注意力事件追踪
@@ -80,7 +99,7 @@ backend/
 │   └── *_gate.py   # ai_quality, author_verification, category_match, content_quality, custom_rules, duplicate, final_url, noise_content, recency, schema, source_reputation, title_summary, url_content, url_validity
 ├── repository/     # SQLite DAO layer (51 *_repo.py 模块, one per table)
 │   ├── db.py       # init_db, get_connection (thread-local, autocommit)
-│   ├── migrations/ # 143 SQL migration files (001-146, 缺号 066-069; 046 有 up/down 双文件; 137 = 四域 DROP, 138 = dsh settings DROP, 139 = P1 intel_domain, 140 = P2 intel_items, 141 = P3 knowledge intake source_intel_id, 142 = P4 org_profiles + advice_drafts, 143 = P5 workflow_slas + workflow_briefs, 144 = nav_events, 145 = advice_suppressions, 146 = v1_run_receipts)
+│   ├── migrations/ # 150 SQL migration files (001-153, 缺号 066-069; 046 有 up/down 双文件; 137 = 四域 DROP, 138 = dsh settings DROP, 139-143 = v0.9.0 P1-P5, 144 = nav_events, 145 = advice_suppressions, 146 = v2_run_receipts, 147 = dead tables DROP, 148 = digests summary_mode, 149 = feedback 域退役, 150 = attention_events DROP FK, 151 = quality_logs 归档主表, 152 = hotspot_url_dedup, 153 = command_log 退役)
 │   ├── security_repo.py  # Security Knowledge Graph + Terminology
 │   └── knowledge_repo.py
 ├── scheduler/      # APScheduler jobs (collection, trends, security)
@@ -89,7 +108,7 @@ backend/
 │   ├── graph.py         # SecurityGraphEngine
 │   ├── enricher.py      # CVE/ATT&CK/合规提取
 │   └── compliance.py    # 合规种子数据
-├── services/       # Business logic (147 services / 6 包, ai_hub/llm/pi/execution_plan/execution_runner/triggers)
+├── services/       # Business logic (149 services / 6 包, ai_hub/llm/pi/execution_plan/execution_runner/triggers)
 │   ├── auto_classifier.py      # Tag→domain classification
 │   ├── concept_linker.py       # Tag→concept mapping
 │   ├── soul_service.py         # SOUL profile generation
@@ -113,7 +132,7 @@ Key patterns:
 
 ```
 frontend/src/
-├── components/     # 233 个 React tsx 组件 (另有 66 个 *.test.tsx; 17 组件域) — secnews/ + sentinel NAV4 四菜单区块 (SignalPanel/CaseQueuePanel/ExecOverviewPanel)
+├── components/     # 233 个 React tsx 组件 (另有 66 个 *.test.tsx; 17 组件域) — secnews/ + sentinel NAV4 四菜单区块 (CaseQueuePanel/ExecOverviewPanel)
 │   ├── Icon.tsx    # Shared SVG icon component
 │   ├── ReportPage.tsx  # v0.3.0: 日报/周报/月报 (AIHot 风格)
 │   ├── RegionFilter.tsx  # 标讯地区筛选 (Phase 8)
@@ -172,7 +191,7 @@ llm-wiki-2.0/
 - **Backend**: 4,827 passed / 5 skipped @ 2026-11-30 (v0.8.10; 5 环境性 skip), pytest with `tmp_path` + `monkeypatch` for DB isolation
 - **Frontend**: Vitest + jsdom, tests colocated with components, 0 失败为新常态
 - **New tests (no DB)**: `test_auto_classifier.py`, `test_knowledge_watcher.py`, `test_kl_pipeline.py`, `test_secnews_dashboard.py` — pure function tests, fastest to run
-- **CI**: `.github/workflows/ci.yml` — Python compile + pytest + tsc + vitest + vite build + `generate_meta.py --check` + `harness_analyze.py --check`
+- **CI**: `.github/workflows/ci.yml` — Python compile + pytest + tsc + vitest + vite build + `generate_meta.py --check`（`harness_analyze.py --check` 已移出 CI，改由 pre-commit 的 `harness-analyze-check` 钩子执行）
 
 ### Key Design Decisions
 

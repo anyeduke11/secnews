@@ -63,7 +63,7 @@ async def _proxy_retry(source: dict, timeout: int) -> str | None:
         async with _base.ProxySession(
             headers={"User-Agent": _base.UA},
             timeout=aiohttp.ClientTimeout(total=timeout),
-        ) as session, session.get(target_url, ssl=False) as resp:
+        ) as session, session.get(target_url, ssl=True) as resp:
             if resp.status == 200:
                 html = await read_text_lenient(resp)
                 if html and len(html.strip()) >= 100:
@@ -98,7 +98,7 @@ async def _proxy_json_retry(source: dict, timeout: int) -> dict | None:
         async with _base.ProxySession(
             headers={"User-Agent": _base.UA},
             timeout=aiohttp.ClientTimeout(total=timeout),
-        ) as session, session.get(api_url, ssl=False) as resp:
+        ) as session, session.get(api_url, ssl=True) as resp:
             if resp.status == 200:
                 data = await resp.json(content_type=None)
                 if data:
@@ -134,7 +134,7 @@ class FetchersMixin:
                 ),
                 "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
             },
-            ssl=False,
+            ssl=True,
         ) as resp:
             body = await resp.read()
             return int(resp.status), dict(resp.headers), body
@@ -449,7 +449,7 @@ class FetchersMixin:
                     timeout_obj = aiohttp.ClientTimeout(total=self.timeout)
                     async with ProxySession(
                         headers={"User-Agent": _base.UA}, timeout=timeout_obj
-                    ) as session, session.get(source["url"], ssl=False) as resp:
+                    ) as session, session.get(source["url"], ssl=True) as resp:
                         if resp.status == 200:
                             html = await read_text_lenient(resp)
                             crawler_used = "aiohttp"
@@ -470,7 +470,7 @@ class FetchersMixin:
                     source["url"],
                     headers={"User-Agent": _base.UA},
                     timeout=aiohttp.ClientTimeout(total=self.timeout),
-                    ssl=False,
+                    ssl=True,
                 ) as resp:
                     if resp.status != 200:
                         raise aiohttp.ClientError(f"HTTP {resp.status}")
@@ -583,7 +583,7 @@ class FetchersMixin:
                 api_url,
                 headers=base_headers,
                 timeout=aiohttp.ClientTimeout(total=self.timeout),
-                ssl=False,
+                ssl=True,
             ) as resp:
                 if resp.status != 200:
                     raise aiohttp.ClientError(f"HTTP {resp.status}")

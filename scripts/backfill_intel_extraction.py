@@ -3,7 +3,7 @@
 
 背景: ``intel_extraction`` job 只消费近 2h 资讯 ⇒ 停机/低频时段的存量资讯永远
 进不了情报链 (当前 10,123 条热点零情报)。本脚本按「最新优先」分批补提取, 并沿用
-与 job 相同的置信门槛自动确认 (env ``HOTSPOT_INTEL_AUTO_CONFIRM_CONF``, 默认 0.6),
+与 job 相同的置信门槛自动确认 (env ``HOTSPOT_INTEL_AUTO_CONFIRM_CONF``, 默认 0.9),
 使存量资讯可以继续走 intel → knowledge 主线。
 
 用法 (破坏性脚本: 默认 dry-run, 对齐 scripts/AGENTS.md 硬约束 3):
@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.repository.intel_repo import IntelRepository
 from backend.services import intel_service
 
-_AUTO_CONFIRM_DEFAULT = 0.6
+_AUTO_CONFIRM_DEFAULT = 0.9  # v0.9.0 A-6: 与 intel_extraction_job 同口径 (0.6→0.9)
 _BATCH_DEFAULT = 10
 _MAX_DEFAULT = 100
 _SINCE_DAYS_DEFAULT = 365

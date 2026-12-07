@@ -91,7 +91,7 @@ async def list_source_health(category: str | None = None):
 
 
 @router.get("/health/by-source/{category}/{source_name}")
-async def get_source_health(category: str, source_name: str):
+def get_source_health(category: str, source_name: str):
     """返回单条 source 的累计统计。"""
     repo = SourceStatsRepository()
     row = repo.get_one(category, source_name)
@@ -118,7 +118,7 @@ async def get_source_health(category: str, source_name: str):
 
 
 @router.post("/health/by-source/{category}/{source_name}/reset")
-async def reset_source(category: str, source_name: str):
+def reset_source(category: str, source_name: str):
     """手动重置 zero_yield_runs（运维工具，确认源已恢复时调用）。"""
     repo = SourceStatsRepository()
     row = repo.get_one(category, source_name)
@@ -132,7 +132,7 @@ async def reset_source(category: str, source_name: str):
 
 
 @router.post("/health/by-source/{category}/{source_name}/dead")
-async def mark_dead_source(category: str, source_name: str):
+def mark_dead_source(category: str, source_name: str):
     """手动标 dead（运维工具，确认源已下线时调用）。"""
     repo = SourceStatsRepository()
     row = repo.get_one(category, source_name)

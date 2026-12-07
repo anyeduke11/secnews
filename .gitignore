@@ -118,11 +118,17 @@ data/*.db
 data/*.db-*
 data/*.sqlite
 data/*.sqlite3
+# DEV-0518: 默认启用的 API token 落盘文件 (0600) — 严禁入仓
+backend/data/api_token
+backend/data/api_token.*.tmp
+data/api_token
 
 # Backup / runtime cache
 .merkle-snapshot.json
 backend/hotspot.db.bak-*
 backend/hotspot.db.bak-dedup-*
+backend/hotspot-warm.db.bak-*
+backend/hotspot-cold.db.bak-*
 backend/cache_data.json
 backend/cache_data.bak.*.json
 backend/proxy_config.json

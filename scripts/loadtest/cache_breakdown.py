@@ -35,6 +35,9 @@ PROJECT_ROOT = SCRIPT_DIR.parent.parent
 
 # 把项目根加到 sys.path，确保可 import backend
 sys.path.insert(0, str(PROJECT_ROOT))
+sys.path.insert(0, str(SCRIPT_DIR.parent))
+
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 
 
 # ---------------------------------------------------------------------------
@@ -73,7 +76,9 @@ def _wait_backend(base_url: str, timeout_s: float = 30.0) -> bool:
 def _http_get(url: str, timeout: float = 10.0) -> tuple[int, float]:
     t0 = time.time()
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "loadtest-C/1.0"})
+        req = urllib.request.Request(
+            url, headers={**auth_headers(), "User-Agent": "loadtest-C/1.0"}
+        )
         with urllib.request.urlopen(req, timeout=timeout) as r:
             r.read(1024)
             return r.status, round((time.time() - t0) * 1000, 2)

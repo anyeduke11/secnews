@@ -35,7 +35,7 @@ def test_quality_defaults():
     s = Settings()
     assert s.quality_strict_mode is False
     assert s.quality_min_score == 50
-    assert s.quality_url_check_enabled is True
+    # D-6 (DEV-0516): quality_url_check_enabled 死字段已删, timeout 保留
     assert s.quality_url_check_timeout == 8
 
 

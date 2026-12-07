@@ -39,8 +39,10 @@ async def run_url_content_check(
     all_items: list[HotspotItem] = []
     cursor: str | None = None
     while True:
-        batch, cursor = hrepo.query(
-            category=None, time_range=TimeRange.D7, cursor=cursor, limit=1000
+        # D-3: async 内同步 sqlite → to_thread
+        batch, cursor = await asyncio.to_thread(
+            hrepo.query,
+            category=None, time_range=TimeRange.D7, cursor=cursor, limit=1000,
         )
         all_items.extend(batch)
         if not cursor or not batch:

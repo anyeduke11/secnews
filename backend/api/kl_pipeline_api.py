@@ -67,7 +67,7 @@ class UpdateItemRequest(BaseModel):
 # Routes
 # ---------------------------------------------------------------------------
 @router.post("/import/url")
-async def import_url(req: ImportUrlRequest) -> dict:
+def import_url(req: ImportUrlRequest) -> dict:
     """Import a URL as a new wiki item (fetch → kl:raw)."""
     wiki_fs = _get_wiki_fs()
     # For Phase 0, we create a stub item. Full fetch is in Phase 1.
@@ -79,7 +79,7 @@ async def import_url(req: ImportUrlRequest) -> dict:
 
 
 @router.post("/import/bookmarks")
-async def import_bookmarks(req: ImportBookmarksRequest) -> dict:
+def import_bookmarks(req: ImportBookmarksRequest) -> dict:
     """Import Netscape bookmark HTML."""
     wiki_fs = _get_wiki_fs()
     result = wiki_fs.import_bookmarks(req.html)
@@ -91,7 +91,7 @@ async def import_bookmarks(req: ImportBookmarksRequest) -> dict:
 
 
 @router.post("/inbox/scan")
-async def scan_inbox() -> dict:
+def scan_inbox() -> dict:
     """Scan inbox/ and move items to items/ or quarantine/."""
     wiki_fs = _get_wiki_fs()
     result = wiki_fs.scan_inbox()
@@ -101,13 +101,13 @@ async def scan_inbox() -> dict:
 
 
 @router.get("/inbox/list")
-async def list_inbox() -> dict:
+def list_inbox() -> dict:
     """S1-5: 列出 inbox/ 待处理文件。"""
     return {"files": _get_wiki_fs().list_inbox()}
 
 
 @router.get("/quarantine/list")
-async def list_quarantine() -> dict:
+def list_quarantine() -> dict:
     """S1-5: 列出 quarantine/ 隔离区文件。"""
     return {"files": _get_wiki_fs().list_quarantine()}
 
@@ -158,14 +158,14 @@ async def liveness_sweep() -> dict:
 
 
 @router.post("/pipeline/drain")
-async def drain_pipeline() -> dict:
+def drain_pipeline() -> dict:
     """Manually consume due pipeline tasks."""
     pipeline = _get_pipeline()
     return pipeline.drain_due()
 
 
 @router.post("/pipeline/advance")
-async def advance_item(req: AdvanceRequest) -> dict:
+def advance_item(req: AdvanceRequest) -> dict:
     """Advance a single item to its next stage."""
     pipeline = _get_pipeline()
     try:
@@ -176,7 +176,7 @@ async def advance_item(req: AdvanceRequest) -> dict:
 
 
 @router.post("/pipeline/retry")
-async def retry_errors(req: RetryRequest) -> dict:
+def retry_errors(req: RetryRequest) -> dict:
     """Retry error tasks (optionally filtered by wiki_id)."""
     pipeline = _get_pipeline()
     count = pipeline.retry_errors(req.wiki_id)
@@ -184,7 +184,7 @@ async def retry_errors(req: RetryRequest) -> dict:
 
 
 @router.get("/items/{item_id}")
-async def get_item(item_id: str) -> dict:
+def get_item(item_id: str) -> dict:
     """Get a wiki item's frontmatter + body."""
     wiki_fs = _get_wiki_fs()
     try:
@@ -198,7 +198,7 @@ async def get_item(item_id: str) -> dict:
 
 
 @router.put("/items/{item_id}")
-async def update_item(item_id: str, req: UpdateItemRequest) -> dict:
+def update_item(item_id: str, req: UpdateItemRequest) -> dict:
     """Update a wiki item's frontmatter (one-way projection)."""
     wiki_fs = _get_wiki_fs()
     try:
@@ -219,7 +219,7 @@ async def update_item(item_id: str, req: UpdateItemRequest) -> dict:
 
 
 @router.get("/concepts")
-async def list_concepts() -> dict:
+def list_concepts() -> dict:
     """List all concept cards."""
     wiki_fs = _get_wiki_fs()
     concepts = wiki_fs.list_concepts()

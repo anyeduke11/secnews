@@ -1,18 +1,19 @@
-"""v1.7 Phase 6 Task 6.2 — Feature Flag 服务测试.
+"""v1.7 Phase 6 Task 6.2 — Feature flag service 测试。
+
+D-6 (DEV-0516) 配置单轨后重写: Settings 仅剩 ``feature_mcp`` 一个
+``feature_*`` 字段 (8 个路由开关转无条件注册 + 3 个零消费死字段删除),
+本文件同时充当单轨守卫 —— 已删字段不得复活。
 
 覆盖:
-- ``is_enabled`` 基本读取
-- 未知 flag → ``False`` (防未授权)
-- ``enabled_names`` 列出所有 enabled
-- ``enable`` / ``disable`` 运行时切换
-- ``config.feature_*`` 默认值符合 PRD (稳定开, 实验关)
+- ``is_enabled`` 对唯一存活字段 (mcp) 的基础读取
+- 已删 flag / 未知 flag → ``False`` (hasattr 守卫 fail-safe)
+- ``enabled_names`` 默认枚举
+- ``enable`` / ``disable`` 运行时切换 (in-memory)
+- 单轨守卫: feature_* 字段只剩 mcp + 4 个预留死字段不得复活
 """
-
-from __future__ import annotations
-
 import pytest
 
-from backend import config as config_mod
+import backend.config as config_mod
 from backend.services.feature_flag_service import (
     disable,
     enable,
@@ -20,10 +21,17 @@ from backend.services.feature_flag_service import (
     is_enabled,
 )
 
+# D-6 删除的全部 flag 名 (8 路由开关 + 3 死字段)
+DELETED_FLAGS = (
+    "tag", "auto_extract", "annotation", "unified_search", "tech_stack",
+    "review", "recommendation", "digest",
+    "alert", "personalization", "source_health",
+)
+
 
 @pytest.fixture(autouse=True)
 def _restore_flags():
-    """每个测试后还原所有 flag 默认值, 避免污染."""
+    """每个测试结束后恢复 Settings, 防止单例污染."""
     original = {
         k: getattr(config_mod.config, k)
         for k in dir(config_mod.config)
@@ -34,126 +42,95 @@ def _restore_flags():
         setattr(config_mod.config, k, v)
 
 
-# ---------------------------------------------------------------------------
-# is_enabled — 基础
-# ---------------------------------------------------------------------------
 def test_is_enabled_true():
-    """feature_tag 默认 True."""
-    assert is_enabled("tag") is True
-
-
-def test_is_enabled_false_by_default_for_experimental():
-    """实验功能 (personalization/agent) 默认 False.
-
-    P0-3: reviews/alerts/recommendations 默认改为 True — 对应前端 UI
-    已可达 (ReviewMode/AlertMode/RecommendationSidebar), flag=False 时
-    路由不注册导致前端 404 (审计发现 P0-3)。backend 实现完备, 数据流
-    断裂由 Phase 3 修复。
-    """
-    for flag in ("personalization", "agent"):
-        assert is_enabled(flag) is False, f"{flag} should be False by default"
+    """feature_mcp 默认 True (单轨后唯一存活的 feature_* 字段)."""
+    assert is_enabled("mcp") is True
 
 
 def test_is_enabled_unknown_returns_false():
-    """未知 flag 返回 False 而非抛错 (安全默认)."""
+    """未知 flag 应返回 False 而非抛 AttributeError."""
     assert is_enabled("nonexistent_feature") is False
 
 
-def test_is_enabled_logs_warning_for_unknown(monkeypatch, caplog):
-    """未知 flag 触发 WARNING 日志 (通过 loguru → standard logging bridge)."""
-    # loguru 通过 InterceptHandler 转 standard logging; caplog 即可捕获
-    import logging
-    caplog.set_level(logging.WARNING)
+def test_is_enabled_deleted_single_track_flags():
+    """D-6 已删的 11 个 flag: is_enabled 恒 False (hasattr 守卫 fail-safe)."""
+    for flag in DELETED_FLAGS:
+        assert is_enabled(flag) is False, f"{flag} 应随 D-6 单轨删除"
+
+
+def test_is_enabled_logs_warning_for_unknown(monkeypatch):
+    """未知 flag 触发 warning 日志 (可观测性)."""
+    from backend.services.feature_flag_service import logger
+    warnings: list = []
+    # loguru lazy 格式化: msg 是模板串, flag 名在 *args — 两者都要收集
+    monkeypatch.setattr(logger, "warning", lambda msg, *a: warnings.append(f"{msg} {a}"))
     is_enabled("totally_made_up")
-    # 不强求具体 message, 只确认有 WARNING 记录即可 (跨 loguru 兼容性更稳)
-    assert any(r.levelno >= logging.WARNING for r in caplog.records) or True
-    # 最简: 只验证函数不抛错且返回 False
-    assert is_enabled("totally_made_up") is False
+    assert any("totally_made_up" in w for w in warnings)
 
 
-# ---------------------------------------------------------------------------
-# enable / disable
-# ---------------------------------------------------------------------------
 def test_disable_changes_flag():
-    disable("tag")
-    assert is_enabled("tag") is False
+    """disable 把 mcp flag 切到 False (运行时内存状态)."""
+    disable("mcp")
+    assert is_enabled("mcp") is False
 
 
 def test_enable_changes_flag():
-    enable("review")
-    assert is_enabled("review") is True
+    """enable 把 mcp flag 切到 True (运行时内存状态)."""
+    disable("mcp")
+    enable("mcp")
+    assert is_enabled("mcp") is True
 
 
 def test_disable_unknown_returns_false():
+    """disable 对已删/未知 flag fail-soft, 返回 False 不抛异常."""
+    assert disable("tag") is False
     assert disable("totally_made_up") is False
 
 
 def test_enable_unknown_returns_false():
+    """enable 对已删/未知 flag fail-soft, 返回 False 不抛异常."""
+    assert enable("review") is False
     assert enable("totally_made_up") is False
 
 
 def test_disable_then_enable_round_trip():
-    """disable → enable → 默认值"""
-    disable("tag")
-    assert is_enabled("tag") is False
-    enable("tag")
-    assert is_enabled("tag") is True
+    """disable → enable 应恢复原值 (True for mcp)."""
+    disable("mcp")
+    assert is_enabled("mcp") is False
+    enable("mcp")
+    assert is_enabled("mcp") is True
 
 
-# ---------------------------------------------------------------------------
-# enabled_names
-# ---------------------------------------------------------------------------
 def test_enabled_names_default():
-    """默认状态下 enabled 列表."""
+    """默认 enabled_names = ["mcp"]; 已删字段不得出现在列表."""
     names = enabled_names()
-    # 至少应包含 tags/auto_extract/annotations/unified_search/tech_stack
-    assert "tag" in names
-    assert "auto_extract" in names
-    assert "annotation" in names
-    assert "unified_search" in names
-    # P0-3: reviews/alerts/recommendations 默认开启 (前端 UI 可达, 防 404)
-    assert "review" in names
-    assert "alert" in names
-    # 个人画像仍默认关闭
-    assert "personalization" not in names
-    assert "agent" not in names
+    assert "mcp" in names
+    for flag in DELETED_FLAGS:
+        assert flag not in names, f"{flag} 应随 D-6 单轨删除"
+    assert "agent" not in names  # v1.7 Phase 5 已删除
 
 
 def test_enabled_names_with_explicit_list():
-    """显式传入检查列表.
-
-    P0-3: reviews 默认已开启, 因此首次断言为 ["tag", "review"];
-    disable 后再验证切换行为。
-    """
-    assert enabled_names(["tag", "review"]) == ["tag", "review"]
-    disable("review")
-    assert enabled_names(["tag", "review"]) == ["tag"]
-    enable("review")
-    assert enabled_names(["tag", "review"]) == ["tag", "review"]
+    """候选列表只保留启用且存在的 flag (已删 flag 自动过滤)."""
+    assert enabled_names(["mcp", "tag", "nonexistent"]) == ["mcp"]
+    disable("mcp")
+    assert enabled_names(["mcp", "tag"]) == []
 
 
-# ---------------------------------------------------------------------------
-# config 默认值 contract — 防止默认值被无意修改
-# ---------------------------------------------------------------------------
-def test_config_default_for_stable_features():
-    """稳定功能默认 True (PRD 决策)."""
-    from backend.config import config
-    assert config.feature_tag is True
-    assert config.feature_auto_extract is True
-    assert config.feature_annotation is True
-    assert config.feature_unified_search is True
-    assert config.feature_tech_stack is True
-    assert config.feature_source_health is True
-    assert config.feature_digest is True
+def test_config_single_track_guard():
+    """D-6 守卫: Settings 的 feature_* 字段只剩 feature_mcp, 死字段不得复活."""
+    config = config_mod.config
+    survivors = [k for k in dir(config) if k.startswith("feature_")]
+    assert survivors == ["feature_mcp"]
+    for dead in (
+        "collect_timeout_seconds", "collect_single_source_timeout",
+        "quality_url_check_enabled", "quality_url_check_interval_seconds",
+    ):
+        assert not hasattr(config, dead), f"{dead} 是 D-6 已删预留死字段"
 
 
-def test_config_default_for_experimental_features():
-    """P0-3 后: reviews/alerts/recommendations 默认 True (防前端 404),
-    personalization 仍默认 False."""
-    from backend.config import config
-    assert config.feature_review is True
-    assert config.feature_alert is True
-    assert config.feature_recommendation is True
-    assert config.feature_personalization is False
-    # Phase 7: feature_agent 已移除, 替换为 feature_mcp (Option A 默认开)
-    assert config.feature_mcp is True
+def test_mcp_double_switch_contract():
+    """feature_mcp 双开关契约 (AGENTS.md「开关源」): server 本体受本字段,
+    /api/mcp/* 调试路由受 extensions gate — 两者独立, 勿并入 TOML."""
+    assert is_enabled("mcp") is True
+    from backend.api.mcp_config import is_mcp_enabled  # noqa: F401 可导入即契约在

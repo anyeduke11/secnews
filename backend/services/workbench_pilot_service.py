@@ -176,7 +176,7 @@ def _stage_extraction(
     try:
         payload = _llm_extract(hotspot, domain, caller) if config.enable_extraction else _rule_extract(hotspot)
     except Exception as e:
-        logger.warning("pilot extraction 回退规则: %s", e)
+        logger.warning("pilot extraction 回退规则: {}", e)
         payload = _rule_extract(hotspot)
         return StageResult("extraction", True, detail=f"fallback_rule:{type(e).__name__}",
                            latency_ms=int((time.monotonic() - t0) * 1000)), payload
@@ -414,7 +414,7 @@ def run_batch(
         try:
             out.append(run_hotspot(h, domain=domain_of(h), config=cfg, caller=cb).as_dict())
         except Exception as e:  # 单条炸不拖垮整批
-            logger.warning("pilot run_hotspot 异常 %s: %s", h.get("id"), e)
+            logger.warning("pilot run_hotspot 异常 {}: {}", h.get("id"), e)
             out.append({"hotspot_id": str(h.get("id")), "intel_domain": domain_of(h),
                         "stages": {}, "payload": None, "knowledge_text": "",
                         "advice_text": "", "case_id": None, "error": str(e)})

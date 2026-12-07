@@ -3,11 +3,16 @@
 Phase 8: 通过 PERF_BASE_URL 环境变量支持自定义后端地址。
 """
 import os
+import sys
 import time
 import random
 import requests
 import statistics
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from common.api_token import auth_headers  # noqa: E402  B-4 token 头
 
 BASE = os.getenv("PERF_BASE_URL", "http://127.0.0.1:8000")
 N = int(os.getenv("PERF_N", "200"))
@@ -34,7 +39,7 @@ def pick():
 def hit(path):
     t0 = time.time()
     try:
-        r = requests.get(BASE + path, timeout=10)
+        r = requests.get(BASE + path, timeout=10, headers=auth_headers())
         dt = (time.time() - t0) * 1000
         return dt, r.status_code
     except Exception:
@@ -46,7 +51,7 @@ def hit(path):
 print("[warmup] 3 rounds of all endpoints")
 for round_n in range(3):
     for path, _ in ENDPOINTS:
-        requests.get(BASE + path, timeout=10)
+        requests.get(BASE + path, timeout=10, headers=auth_headers())
     time.sleep(0.5)
 
 print(f"[measure] starting test")

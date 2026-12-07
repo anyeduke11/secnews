@@ -167,7 +167,7 @@ class RunLedgerService:
             payload = drafter({"case_id": case_id, "evidence": evidence})
         except Exception as e:
             logger.warning(
-                "judgment draft failed for case=%s: %s: %s",
+                "judgment draft failed for case={}: {}: {}",
                 case_id, type(e).__name__, e,
             )
             return self.record_failed_proposal(
@@ -232,7 +232,7 @@ class RunLedgerService:
             payload = drafter(context)
         except Exception as e:
             logger.warning(
-                "copilot draft failed kind=%s case=%s: %s: %s",
+                "copilot draft failed kind={} case={}: {}: {}",
                 kind, anchor_case, type(e).__name__, e,
             )
             return self.record_failed_proposal(
@@ -446,7 +446,7 @@ class RunLedgerService:
             )
         except Exception as e:
             reason = f"proposal artifact materialization failed: {type(e).__name__}: {e}"
-            logger.error("run %s → failed: %s", run_id, reason)
+            logger.error("run {} → failed: {}", run_id, reason)
             self.runs.update_status(
                 run_id, "failed", finished_at=_utcnow_iso(), error=str(e)[:500],
             )

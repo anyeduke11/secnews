@@ -50,7 +50,7 @@ def load_attack_data() -> dict:
                 rows,
             )
             result["techniques"] = len(rows)
-            logger.info("attack_loader: loaded %d techniques", len(rows))
+            logger.info("attack_loader: loaded {} techniques", len(rows))
 
         # 2. attack_cwe_map
         count = conn.execute("SELECT COUNT(*) AS n FROM attack_cwe_map").fetchone()["n"]
@@ -62,9 +62,9 @@ def load_attack_data() -> dict:
                 rows,
             )
             result["cwe_mappings"] = len(rows)
-            logger.info("attack_loader: loaded %d cwe mappings", len(rows))
+            logger.info("attack_loader: loaded {} cwe mappings", len(rows))
     except Exception as exc:
-        logger.error("attack_loader failed: %s", exc)
+        logger.error("attack_loader failed: {}", exc)
     finally:
         conn.commit()
 

@@ -40,10 +40,7 @@ def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path):
 
 @pytest.fixture
 def client(temp_db, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    # v1.8: feature flag 已接线到 router 注册, 测试需显式开启实验功能
-    monkeypatch.setattr(config, "feature_review", True)
-    monkeypatch.setattr(config, "feature_alert", True)
-    monkeypatch.setattr(config, "feature_recommendation", True)
+    # D-6 (DEV-0516): config.feature_* 开关已删, 路由无条件注册
     app = FastAPI()
     app.add_middleware(TraceIDMiddleware)
     register_exception_handlers(app)
@@ -107,46 +104,49 @@ def _insert_knowledge(kid: str, title: str, topic: str = "", domain: str = "secu
 class TestAcceptance1RuleTriggersAlert:
     """验收 1: 新建规则后 60s 内匹配的文章触发告警.
 
+    C-5 (v0.9.0 R2): alerts v1 HTTP 面 (/api/alerts/rules 等 11 端点) 已退役 —
+    规则创建/评估/查询改走 service/repo 层 (AlertRuleRepository /
+    evaluate_hotspot / AlertRepository), 验收语义 (规则 → 匹配 → 告警落库 →
+    60s 耗时预算) 不变; scheduler 亦直调 evaluate_hotspot (collect.py)。
+
     流程:
-      1. POST /api/alerts/rules 创建规则 (tag_match: contains_any ["fastapi"])
+      1. AlertRuleRepository.add 创建规则 (tag_match: contains_any ["fastapi"])
       2. 插入带 "fastapi" 标签的热点
-      3. POST /api/alerts/evaluate/{hotspot_id} 触发评估
-      4. GET /api/alerts 验证告警已生成
+      3. evaluate_hotspot(hotspot_id) 触发评估
+      4. AlertRepository.list 验证告警已生成
       5. 验证整个流程耗时 < 60s (实际 < 1s)
     """
 
     def test_rule_triggers_alert_within_60s(self, client):
+        from backend.repository.alerts_repo import AlertRepository, AlertRuleRepository
+        from backend.services.alert_service import evaluate_hotspot
+
         t0 = time.perf_counter()
 
-        # 1. 创建规则
-        rule_payload = {
-            "name": "FastAPI 漏洞告警",
-            "condition": {
+        # 1. 创建规则 (原 POST /api/alerts/rules)
+        rule_id = "rule-acc1"
+        AlertRuleRepository().add(
+            id=rule_id,
+            name="FastAPI 漏洞告警",
+            condition={
                 "type": "tag_match",
                 "operator": "OR",
                 "conditions": [{"op": "contains_any", "value": ["fastapi"]}],
             },
-            "action": {"type": "sse"},
-            "cooldown_sec": 3600,
-            "enabled": True,
-        }
-        r = client.post("/api/alerts/rules", json=rule_payload)
-        assert r.status_code == 201
-        rule_id = r.json()["item"]["id"]
+            action={"type": "sse"},
+            cooldown_sec=3600,
+            enabled=True,
+        )
 
         # 2. 插入带标签的热点
         _insert_hotspot_with_tags("h-acc1", "FastAPI RCE 漏洞", ["fastapi", "security"])
 
-        # 3. 触发评估
-        r = client.post("/api/alerts/evaluate/h-acc1")
-        assert r.status_code == 200
-        fired = r.json()["fired_rules"]
+        # 3. 触发评估 (原 POST /api/alerts/evaluate/h-acc1)
+        fired = evaluate_hotspot("h-acc1")
         assert rule_id in fired, f"规则应被触发, fired_rules={fired}"
 
-        # 4. 验证告警已生成
-        r = client.get("/api/alerts")
-        assert r.status_code == 200
-        alerts = r.json()["items"]
+        # 4. 验证告警已生成 (原 GET /api/alerts)
+        alerts = AlertRepository().list(rule_id=rule_id)
         assert len(alerts) >= 1
         assert alerts[0]["rule_id"] == rule_id
         assert alerts[0]["entity_id"] == "h-acc1"
@@ -157,21 +157,23 @@ class TestAcceptance1RuleTriggersAlert:
 
     def test_non_matching_hotspot_does_not_trigger(self, client):
         """不匹配的热点不应触发告警。"""
-        client.post("/api/alerts/rules", json={
-            "name": "Go 漏洞告警",
-            "condition": {
+        from backend.repository.alerts_repo import AlertRuleRepository
+        from backend.services.alert_service import evaluate_hotspot
+
+        AlertRuleRepository().add(
+            id="rule-go",
+            name="Go 漏洞告警",
+            condition={
                 "type": "tag_match",
                 "operator": "OR",
                 "conditions": [{"op": "contains_any", "value": ["golang"]}],
             },
-            "action": {"type": "sse"},
-            "cooldown_sec": 3600,
-            "enabled": True,
-        })
+            action={"type": "sse"},
+            cooldown_sec=3600,
+            enabled=True,
+        )
         _insert_hotspot_with_tags("h-nomatch", "FastAPI 文章", ["fastapi"])
-        r = client.post("/api/alerts/evaluate/h-nomatch")
-        assert r.status_code == 200
-        assert r.json()["fired_rules"] == []
+        assert evaluate_hotspot("h-nomatch") == []
 
 
 # ---------------------------------------------------------------------------
@@ -256,8 +258,11 @@ class TestAcceptance2UnifiedSearchUnder500ms:
 class TestAcceptance3SSEPush:
     """验收 3: 告警 SSE 推送到达前端.
 
+    C-5 (v0.9.0 R2): alerts v1 HTTP 面退役 — 规则/评估/查询改走 service/repo 层,
+    SSE 发布路径 (evaluate_hotspot → publish_event("alert", ...)) 不变。
+
     流程:
-      1. 创建规则 + 带标签的热点
+      1. 创建规则 + 带标签的热点 (AlertRuleRepository.add)
       2. 验证 evaluate_hotspot 内部调用 publish_event("alert", ...)
          通过检查 _subscribers 机制: 注册一个 subscriber queue,
          evaluate 后 queue 应收到 "alert" 事件
@@ -265,7 +270,8 @@ class TestAcceptance3SSEPush:
     """
 
     def test_alert_evaluation_publishes_sse_event(self, client):
-        import asyncio
+        from backend.repository.alerts_repo import AlertRuleRepository
+        from backend.services.alert_service import evaluate_hotspot
 
         # 1. 注册一个 subscriber 模拟前端 SSE 连接
         test_queue: asyncio.Queue = asyncio.Queue(maxsize=10)
@@ -273,23 +279,23 @@ class TestAcceptance3SSEPush:
 
         try:
             # 2. 创建规则 + 热点
-            client.post("/api/alerts/rules", json={
-                "name": "SSE 测试规则",
-                "condition": {
+            AlertRuleRepository().add(
+                id="rule-sse",
+                name="SSE 测试规则",
+                condition={
                     "type": "tag_match",
                     "operator": "OR",
                     "conditions": [{"op": "contains_any", "value": ["sse-test"]}],
                 },
-                "action": {"type": "sse"},
-                "cooldown_sec": 3600,
-                "enabled": True,
-            })
+                action={"type": "sse"},
+                cooldown_sec=3600,
+                enabled=True,
+            )
             _insert_hotspot_with_tags("h-sse", "SSE 测试热点", ["sse-test"])
 
             # 3. 触发评估 — 内部应调用 publish_event("alert", ...)
-            r = client.post("/api/alerts/evaluate/h-sse")
-            assert r.status_code == 200
-            assert len(r.json()["fired_rules"]) == 1
+            fired = evaluate_hotspot("h-sse")
+            assert len(fired) == 1
 
             # 4. 验证 SSE 事件已推送到 subscriber queue
             # publish_event 是 async, 但在同步上下文中通过 asyncio.run() 执行
@@ -311,31 +317,35 @@ class TestAcceptance3SSEPush:
             if test_queue in _subscribers:
                 _subscribers.remove(test_queue)
 
-    def test_frontend_alert_center_receives_sse(self, client):
-        """前端 AlertCenter 组件测试已验证 SSE 事件处理 (见 AlertCenter.test.tsx).
+    def test_alert_persisted_after_evaluation(self, client):
+        """告警落库验证 (替代原「前端 GET /api/alerts 拉取」链路).
 
-        此后端测试验证: evaluate_hotspot 产生的告警可通过 GET /api/alerts
-        被前端拉取, 且 SSE 推送的告警与 API 返回的一致。
+        alerts v1 HTTP 面退役后, 前端不再拉取该列表; 本测试锁定
+        evaluate_hotspot 产生的告警实例可通过 AlertRepository 查询到,
+        与 SSE 推送的是同一份数据 (service → repo → DB 链路)。
         """
-        client.post("/api/alerts/rules", json={
-            "name": "前端验证规则",
-            "condition": {
+        from backend.repository.alerts_repo import AlertRepository, AlertRuleRepository
+        from backend.services.alert_service import evaluate_hotspot
+
+        AlertRuleRepository().add(
+            id="rule-frontend",
+            name="前端验证规则",
+            condition={
                 "type": "keyword_match",
                 "field": "title",
                 "value": ["前端测试"],
             },
-            "action": {"type": "sse"},
-            "cooldown_sec": 3600,
-            "enabled": True,
-        })
+            action={"type": "sse"},
+            cooldown_sec=3600,
+            enabled=True,
+        )
         _insert_hotspot("h-frontend", "前端测试关键词热点", "")
 
         # 评估
-        client.post("/api/alerts/evaluate/h-frontend")
+        evaluate_hotspot("h-frontend")
 
-        # 前端通过 GET /api/alerts 拉取
-        r = client.get("/api/alerts")
-        alerts = r.json()["items"]
+        # 告警实例落库 (原「前端通过 GET /api/alerts 拉取」的等价断言)
+        alerts = AlertRepository().list()
         assert any(a["entity_id"] == "h-frontend" for a in alerts)
 
 

@@ -41,9 +41,10 @@ def test_migration_131_schema(temp_db):
         "prompt_version", "status", "error_msg", "reject_reason",
         "reviewed_by", "reviewed_at", "run_id", "created_at",
     } <= props
+    # command_log 表由 131 建、由 153_drop_command_log.sql 随 C-5 (v0.9.0) 退役删除
     assert conn.execute(
         "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='command_log'"
-    ).fetchone()[0] == 1
+    ).fetchone()[0] == 0
 
 
 def test_legacy_runs_have_null_outcome(temp_db):

@@ -29,3 +29,30 @@ paths = ["reviews/B-P1-REPAIR-2026-12-04-R3.md"]
 regexes = [
   '''(?i)\b(disk|api)_?sha256\s*=\s*[0-9a-f]{64}''',
 ]
+
+# ---------------------------------------------------------------------------
+# allowlist #2 — generic-api-key 对「非凭据字面量」的误报 (2026-12-06, DEV-0510 D-1)
+#
+# 背景: CI gitleaks 门采用 `detect --no-git` (干净 checkout = HEAD 工作树) 口径,
+#       实测 HEAD 导出命中 2 处, 逐一定性后按「路径 + 内容双约束」豁免:
+# ① backend/services/content_pref_advisor.py:169
+#    LLM 调用参数 `max_tokens=_MAX_TOKENS, temperature=_TEMPERATURE` —
+#    generic-api-key 的 `token(s)=<值>` 形态误报, 值为模块常量名, 非凭据。
+# ② backend/tests/test_alert_channels.py:177
+#    钉钉签名单测夹具 `secret = "ding-secret-123"` — 固定假值, 仅用于本地
+#    hmac 计算断言, 不指向任何真实服务。
+# 边界: 仅上述两文件 + 仅该行内容形态; 其他文件/其他赋值仍按默认规则报错。
+# ---------------------------------------------------------------------------
+[[allowlists]]
+description = "max_tokens keyword argument matched by generic-api-key shape (module constant, not a credential)"
+paths = ["backend/services/content_pref_advisor.py"]
+regexes = [
+  '''max_tokens=_MAX_TOKENS''',
+]
+
+[[allowlists]]
+description = "hardcoded fake dingtalk secret in signing unit test (not a real credential)"
+paths = ["backend/tests/test_alert_channels.py"]
+regexes = [
+  '''secret = "ding-secret-123"''',
+]

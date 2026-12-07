@@ -253,7 +253,7 @@ class ImageGenerationService:
                 key_source=self._ai._key_source(provider),
             )
         except Exception as e:
-            logger.debug("image_service._record swallow: %s", e)
+            logger.debug("image_service._record swallow: {}", e)
 
 
 __all__ = ["ImageGenerationError", "ImageGenerationService"]

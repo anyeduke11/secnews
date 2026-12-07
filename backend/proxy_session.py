@@ -3,7 +3,7 @@
 用法与 aiohttp.ClientSession 相同; ``get()`` / ``post()`` 返回可 ``async with`` 的对象::
 
     async with ProxySession(headers=..., timeout=...) as session:
-        async with session.get("https://github.com/trending", ssl=False) as resp:
+        async with session.get("https://github.com/trending", ssl=True) as resp:
             html = await resp.text()
 
 cadence 修正批 T5 (代理内置可选项 + 失效自动切回直连):

@@ -88,7 +88,7 @@ def resolve_scenario_model(
     env_key = f"HOTSPOT_SCENARIO_{scenario.value.upper()}_MODEL"
     if env_val := os.environ.get(env_key, "").strip():
         model = env_val
-        logger.debug("scenarios[%s] resolved from env %s=%s", scenario.value, env_key, env_val)
+        logger.debug("scenarios[{}] resolved from env {}={}", scenario.value, env_key, env_val)
     else:
         model = _settings_lookup(scenario) or _router_lookup(scenario, config)
 
@@ -106,10 +106,10 @@ def _settings_lookup(scenario: Scenario) -> str:
         from backend.repository.settings_repo import SettingsRepository
         kv = SettingsRepository().get(f"llm.scenario.{scenario.value}_model")
         if isinstance(kv, str) and kv.strip():
-            logger.debug("scenarios[%s] resolved from settings.kv: %s", scenario.value, kv)
+            logger.debug("scenarios[{}] resolved from settings.kv: {}", scenario.value, kv)
             return kv.strip()
     except Exception as e:
-        logger.debug("scenarios._settings_lookup(%s) swallow: %s", scenario.value, e)
+        logger.debug("scenarios._settings_lookup({}) swallow: {}", scenario.value, e)
     return ""
 
 
@@ -133,7 +133,7 @@ def _router_lookup(scenario: Scenario, config: Any) -> str:
         if routed:
             return routed[1]
     except Exception as e:
-        logger.debug("scenarios._router_lookup(%s) fallback: %s", scenario.value, e)
+        logger.debug("scenarios._router_lookup({}) fallback: {}", scenario.value, e)
     return SCENARIO_DEFAULT_MODEL[scenario]
 
 

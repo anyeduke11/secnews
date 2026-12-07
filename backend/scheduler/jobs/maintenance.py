@@ -81,7 +81,7 @@ async def intel_domain_backfill_job() -> None:
         _logger.error(f"intel_domain_backfill crashed: {e}")
 
 
-_INTEL_AUTO_CONFIRM_DEFAULT = 0.6
+_INTEL_AUTO_CONFIRM_DEFAULT = 0.9
 
 
 def _intel_draft_count() -> int:
@@ -92,16 +92,17 @@ def _intel_draft_count() -> int:
         counts = (intel_service.list_items(status="draft", limit=1) or {}).get("counts") or {}
         return sum((counts.get("draft") or {}).values())
     except Exception as exc:  # 统计口径失败不该让提取停摆 (fail-open)
-        _logger.warning("intel_draft_count 取数失败, 跳过背压判定: %s", exc)
+        _logger.warning("intel_draft_count 取数失败, 跳过背压判定: {}", exc)
         return 0
 
 
 def _intel_auto_confirm_conf() -> float:
-    """AI 自动确认情报的 confidence 门槛 (env 覆盖, 默认 0.6)。
+    """AI 自动确认情报的 confidence 门槛 (env 覆盖, 默认 0.9)。
 
-    v0.8.12 AI 原生自动推进: 拆除「人工确认情报」节点 —— 草案 confidence 达到
-    门槛即自动 confirmed, 供下游 advice tick 消费。低于门槛保留 draft 等人工复核,
-    不造伪成功。``HOTSPOT_INTEL_AUTO_CONFIRM_CONF`` 可覆盖。
+    v0.9.0 A-6 (审计 P0-3 自证循环加闸, 卡2 方案 A): 门槛由 0.6 提到 0.9 ——
+    仅高置信草案自动 confirmed; 0.6~0.9 保留 draft 进人审队列 (计数见
+    ``intel_service.list_items(status='draft')['counts']``), 不再让低置信提取
+    自证进下游。``HOTSPOT_INTEL_AUTO_CONFIRM_CONF`` 仍可覆盖 (回滚设 0.6)。
     """
     raw = os.environ.get("HOTSPOT_INTEL_AUTO_CONFIRM_CONF")
     try:
@@ -118,8 +119,8 @@ async def intel_extraction_job() -> None:
     引擎不可用时, ``create_draft_from_hotspot`` 走 ai_hub 可见降级路径 (R2, 引擎
     优先语义保留于服务层)。单条失败仅记日志不中断整批, 不造伪成功 — 下一轮再试。
 
-    v0.8.12: 草案 confidence ≥ 门槛即 **自动 confirmed** (AI 自主决策, 无人工),
-    打通「情报确认」这一人工节点, 让下游 advice tick 无需人工确认即可消费。
+    v0.8.12: 草案 confidence ≥ 门槛即 **自动 confirmed** (AI 自主决策, 无人工)。
+    v0.9.0 A-6: 门槛提到 0.9, 0.6~0.9 留在 draft 人审, 切断「低置信自证」。
     """
     try:
         from backend.services import intel_service
@@ -131,7 +132,7 @@ async def intel_extraction_job() -> None:
             backlog = await asyncio.to_thread(_intel_draft_count)
             if backlog > cap:
                 _logger.warning(
-                    "intel_extraction: draft 队列已满 (%s > 上限 %s), 本轮跳过投料; "
+                    "intel_extraction: draft 队列已满 ({} > 上限 {}), 本轮跳过投料; "
                     "请先跑 intel_backlog_sweep 或人工评审",
                     backlog, cap,
                 )
@@ -150,7 +151,7 @@ async def intel_extraction_job() -> None:
                     max_polls=90,
                 )
             except Exception as e:  # 单条失败不中断整批 (fail-soft)
-                _logger.warning("intel_extraction: 建草案失败 %s: %s", hotspot.get("id"), e)
+                _logger.warning("intel_extraction: 建草案失败 {}: {}", hotspot.get("id"), e)
                 continue
             if item is None:
                 continue
@@ -164,7 +165,7 @@ async def intel_extraction_job() -> None:
                     await asyncio.to_thread(intel_service.confirm, item["id"])
                     confirmed += 1
                 except Exception as e:  # 确认失败不阻断整批, 留 draft 待人工/下轮
-                    _logger.warning("intel_extraction: 自动确认失败 %s: %s", item.get("id"), e)
+                    _logger.warning("intel_extraction: 自动确认失败 {}: {}", item.get("id"), e)
         if candidates:
             _logger.info(
                 f"intel_extraction: {created}/{len(candidates)} drafts created, "
@@ -312,7 +313,7 @@ def _run_intel_backlog_sweep() -> dict:
             survivors.append((conf, created, str(intel_id)))
         except Exception as e:  # 单条失败不中断整批 (fail-soft, 下轮再试)
             failed += 1
-            _logger.warning("intel_backlog_sweep: %s 处理失败: %s", intel_id, e)
+            _logger.warning("intel_backlog_sweep: {} 处理失败: {}", intel_id, e)
 
     # (c) 有界队列: 低分优先出队, 同分按「最旧先出」保证消融/续跑可复现
     queue_cap = _intel_draft_queue_cap()
@@ -326,7 +327,7 @@ def _run_intel_backlog_sweep() -> dict:
                 archived_overflow += 1
             except Exception as e:
                 failed += 1
-                _logger.warning("intel_backlog_sweep: %s 溢出归档失败: %s", intel_id, e)
+                _logger.warning("intel_backlog_sweep: {} 溢出归档失败: {}", intel_id, e)
 
     total = sum(sum(v.values()) for v in counts.values())
     draft_total = sum((counts.get("draft") or {}).values())
@@ -351,8 +352,8 @@ async def intel_backlog_sweep_job() -> None:
     try:
         result = await asyncio.to_thread(_run_intel_backlog_sweep)
         _logger.info(
-            "intel_backlog_sweep: scanned=%s confirmed=%s archived=%s overflow=%s "
-            "(队列上限 %s) failed=%s draft %s→%s (积压率 %s, θ=%s, 过期 %s 天)%s",
+            "intel_backlog_sweep: scanned={} confirmed={} archived={} overflow={} "
+            "(队列上限 {}) failed={} draft {}→{} (积压率 {}, θ={}, 过期 {} 天){}",
             result["scanned"], result["confirmed"], result["archived"],
             result["archived_overflow"], result["queue_cap"],
             result["failed"], result["draft_before"], result["draft_remaining"],
@@ -412,7 +413,7 @@ def _rank_by_interest(
 
         boost_map = InterestEngineService().get_intel_domain_boost_map() or {}
     except Exception as e:  # 兴趣引擎不可用 → 降级原序
-        _logger.warning("advice_auto_tick: 兴趣加权不可用 (%s), 按默认序处理", e)
+        _logger.warning("advice_auto_tick: 兴趣加权不可用 ({}), 按默认序处理", e)
         if stats is not None:
             stats.update({"boost_applied": 0, "boost_uniform": len(items), "key_miss": 0})
         return items[:_ADVICE_TICK_TOP]
@@ -440,7 +441,7 @@ def _rank_by_interest(
 
     if miss:
         _logger.warning(
-            "advice_auto_tick: %s/%s 条情报 intel_domain 未入 boost 桥 (乘子按 1.0), "
+            "advice_auto_tick: {}/{} 条情报 intel_domain 未入 boost 桥 (乘子按 1.0), "
             "请核对 IntelDomain 取值与 INTEL_DOMAIN_BOOST_BRIDGE 是否漂移",
             miss, len(items),
         )
@@ -474,13 +475,13 @@ def _run_advice_tick() -> dict:
         if llm_pi_service.available():
             caller = llm_pi_service.call
     except Exception as e:  # pi 适配层不可用不阻断 (退回 ai_hub)
-        _logger.debug("advice_auto_tick: pi 通道不可用 (%s), 退回默认 ai_hub", e)
+        _logger.debug("advice_auto_tick: pi 通道不可用 ({}), 退回默认 ai_hub", e)
 
     settings = SettingsRepository()
     fail_count = int(settings.get(_ADVICE_TICK_FAIL_KEY, 0) or 0)
     if fail_count >= _ADVICE_TICK_FAIL_LIMIT:
         _logger.error(
-            "advice_auto_tick 熔断开启 (连续 %s 次失败 ≥%s), 本轮跳过并等待成功清零",
+            "advice_auto_tick 熔断开启 (连续 {} 次失败 ≥{}), 本轮跳过并等待成功清零",
             fail_count, _ADVICE_TICK_FAIL_LIMIT,
         )
         return {"skipped": "circuit_open", "generated": 0, "fail_count": fail_count}
@@ -508,24 +509,24 @@ def _run_advice_tick() -> dict:
                 selected = workbench_pilot_service.ai_relevant_profile_ids(item, caller)
                 relevance_caller = lambda p, _i, _s=selected: p.id in _s  # noqa: E731
             except Exception as e:  # 判定失败退回确定性匹配
-                _logger.warning("advice_auto_tick: AI 相关性判定失败 intel=%s: %s", intel_ref, e)
+                _logger.warning("advice_auto_tick: AI 相关性判定失败 intel={}: {}", intel_ref, e)
         try:
             drafts = advice_service.generate_for_intel(
                 intel_ref, ai_caller=caller, relevance_caller=relevance_caller
             )
         except Exception as e:  # 异常并入失败计数 (下方 None 分支统一处理)
-            _logger.warning("advice_auto_tick: generate_for_intel 异常 intel=%s: %s", intel_ref, e)
+            _logger.warning("advice_auto_tick: generate_for_intel 异常 intel={}: {}", intel_ref, e)
             drafts = None
         # None = AI 不可用 / 生成失败; [] = 成功但无匹配或已去重 (幂等跳过)
         if drafts is None:
             fail_count += 1
             settings.set(_ADVICE_TICK_FAIL_KEY, fail_count)
             _logger.warning(
-                "advice_auto_tick: 生成失败 intel=%s (连续第 %s 次)",
+                "advice_auto_tick: 生成失败 intel={} (连续第 {} 次)",
                 intel_ref, fail_count,
             )
             if fail_count >= _ADVICE_TICK_FAIL_LIMIT:
-                _logger.error("advice_auto_tick 熔断: 连续 %s 次失败, 本轮停止", fail_count)
+                _logger.error("advice_auto_tick 熔断: 连续 {} 次失败, 本轮停止", fail_count)
                 break
             continue
         # 成功 → 连续失败计数清零
@@ -556,14 +557,14 @@ async def advice_auto_tick_job() -> None:
         if result.get("skipped") == "circuit_open":
             return
         _logger.info(
-            "advice_auto_tick done: pool=%s candidates=%s boost_applied=%s "
-            "key_miss=%s suppressed=%s attempted=%s generated=%s",
+            "advice_auto_tick done: pool={} candidates={} boost_applied={} "
+            "key_miss={} suppressed={} attempted={} generated={}",
             result.get("pool"), result.get("candidates"), result.get("boost_applied"),
             result.get("key_miss"), result.get("suppressed"),
             result.get("attempted"), result.get("generated"),
         )
     except Exception as e:
-        _logger.error("advice_auto_tick job failed: %s", e)
+        _logger.error("advice_auto_tick job failed: {}", e)
 
 
 # ---------------------------------------------------------------------------
@@ -585,7 +586,7 @@ def _settle_abandoned_run(svc: Any, run_id: str, err: BaseException) -> None:
             svc.finish(run_id, outcome="failed",
                       error=f"E_EXECUTOR_ABORT: {err}")
     except Exception as e2:
-        _logger.error("run_auto_execute_tick: 收口 run=%s 失败: %s", run_id, e2)
+        _logger.error("run_auto_execute_tick: 收口 run={} 失败: {}", run_id, e2)
 
 
 def _run_auto_execute_tick() -> dict[str, int]:
@@ -629,7 +630,7 @@ def _run_auto_execute_tick() -> dict[str, int]:
         except Exception as e:
             # CAS 竞争 (已被别的执行者认领) / 已终态 → 跳过, 不算失败
             stats["skipped"] += 1
-            _logger.warning("run_auto_execute_tick: 认领跳过 run=%s: %s", run_id, e)
+            _logger.warning("run_auto_execute_tick: 认领跳过 run={}: {}", run_id, e)
             continue
         stats["attempted"] += 1
         try:
@@ -637,7 +638,7 @@ def _run_auto_execute_tick() -> dict[str, int]:
                 run_id, envelope, workspace=f"workspace/runs/{run_id}")
         except Exception as e:
             stats["failed"] += 1
-            _logger.error("run_auto_execute_tick: 执行异常 run=%s: %s", run_id, e)
+            _logger.error("run_auto_execute_tick: 执行异常 run={}: {}", run_id, e)
             _settle_abandoned_run(svc, run_id, e)
             continue
         if getattr(result, "ok", False):
@@ -645,7 +646,7 @@ def _run_auto_execute_tick() -> dict[str, int]:
         else:
             stats["failed"] += 1
             _logger.warning(
-                "run_auto_execute_tick: 执行未成功 run=%s reason=%s",
+                "run_auto_execute_tick: 执行未成功 run={} reason={}",
                 run_id, getattr(result, "reason_code", "?"))
     return stats
 
@@ -661,10 +662,10 @@ async def run_auto_execute_tick_job() -> None:
     try:
         result = await asyncio.to_thread(_run_auto_execute_tick)
         _logger.info(
-            "run_auto_execute_tick done: attempted=%s done=%s failed=%s skipped=%s",
+            "run_auto_execute_tick done: attempted={} done={} failed={} skipped={}",
             result["attempted"], result["done"], result["failed"], result["skipped"])
     except Exception as e:
-        _logger.error("run_auto_execute_tick job failed: %s", e)
+        _logger.error("run_auto_execute_tick job failed: {}", e)
 
 
 async def source_reputation_rebuild_job() -> None:
@@ -1208,9 +1209,16 @@ async def attention_aggregate_job() -> None:
         from backend.repository.db import get_connection
 
         cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
-        conn = get_connection()
-        conn.execute("DELETE FROM attention_events WHERE created_at < ?", (cutoff,))
-        deleted = conn.total_changes
+
+        # D-3: async 内同步 sqlite → to_thread
+        def _purge_expired_events(cutoff_iso: str) -> int:
+            conn = get_connection()
+            conn.execute(
+                "DELETE FROM attention_events WHERE created_at < ?", (cutoff_iso,)
+            )
+            return conn.total_changes
+
+        deleted = await asyncio.to_thread(_purge_expired_events, cutoff)
         _logger.info(f"attention_aggregate_job: cleaned {deleted} expired events")
     except Exception as e:
         _logger.error(f"attention_aggregate_job crashed: {e}")
@@ -1298,16 +1306,20 @@ async def observability_ttl_job() -> None:
             "api_events": "occurred_at",
             "observability_alerts": "fired_at",
         }
-        deleted_total = 0
-        per_table = {}
-        for table, cutoff in ttl_table.items():
-            col = ts_column[table]
-            cur = get_connection().execute(
-                f"DELETE FROM {table} WHERE {col} < ?", (cutoff.isoformat(),)
-            )
-            n = cur.rowcount
-            per_table[table] = n
-            deleted_total += n
+        # D-3: async 内同步 sqlite → to_thread
+        def _delete_ttl_rows() -> tuple[int, dict]:
+            total = 0
+            per = {}
+            for table, cutoff in ttl_table.items():
+                col = ts_column[table]
+                cur = get_connection().execute(
+                    f"DELETE FROM {table} WHERE {col} < ?", (cutoff.isoformat(),)
+                )
+                per[table] = cur.rowcount
+                total += cur.rowcount
+            return total, per
+
+        deleted_total, per_table = await asyncio.to_thread(_delete_ttl_rows)
         # P0-E: 顺路回收超时 evidence intent (小时级周期与 INTENT_TIMEOUT_SEC
         # 匹配)。失败只 warning — intent 回收是尽力而为, 不拖垮 TTL 清理主链。
         try:
@@ -1357,45 +1369,50 @@ async def observability_aggregator_job() -> None:
         now = datetime.now(timezone.utc)
         cutoff = (now - timedelta(hours=2)).isoformat()
 
-        # 1) 拉取每个 (hour, path_template) 的 duration_ms 列表
-        rows = get_connection().execute(
-            "SELECT strftime('%Y-%m-%dT%H', occurred_at) AS hr, "
-            "path_template, duration_ms, status "
-            "FROM api_events WHERE occurred_at > ? ORDER BY hr, path_template, duration_ms",
-            (cutoff,),
-        ).fetchall()
+        # D-3: async 内同步 sqlite → to_thread (整段拉取 + 聚合 + 幂等写回)
+        def _aggregate_buckets(since: str) -> int:
+            # 1) 拉取每个 (hour, path_template) 的 duration_ms 列表
+            rows = get_connection().execute(
+                "SELECT strftime('%Y-%m-%dT%H', occurred_at) AS hr, "
+                "path_template, duration_ms, status "
+                "FROM api_events WHERE occurred_at > ? ORDER BY hr, path_template, duration_ms",
+                (since,),
+            ).fetchall()
 
-        # 2) Python 聚合: p50/p95 + total/errors/max
-        buckets: dict[tuple[str, str], list[int]] = {}
-        errors_map: dict[tuple[str, str], int] = {}
-        max_map: dict[tuple[str, str], int] = {}
-        for r in rows:
-            key = (r["hr"], r["path_template"])
-            buckets.setdefault(key, []).append(int(r["duration_ms"]))
-            if int(r["status"]) >= 500:
-                errors_map[key] = errors_map.get(key, 0) + 1
-            v = int(r["duration_ms"])
-            if key not in max_map or v > max_map[key]:
-                max_map[key] = v
+            # 2) Python 聚合: p50/p95 + total/errors/max
+            agg_buckets: dict[tuple[str, str], list[int]] = {}
+            errors_map: dict[tuple[str, str], int] = {}
+            max_map: dict[tuple[str, str], int] = {}
+            for r in rows:
+                key = (r["hr"], r["path_template"])
+                agg_buckets.setdefault(key, []).append(int(r["duration_ms"]))
+                if int(r["status"]) >= 500:
+                    errors_map[key] = errors_map.get(key, 0) + 1
+                v = int(r["duration_ms"])
+                if key not in max_map or v > max_map[key]:
+                    max_map[key] = v
 
-        # 3) 写回 (幂等)
-        n = 0
-        conn = get_connection()
-        for (hr, path), durs in buckets.items():
-            durs_sorted = sorted(durs)
-            n_count = len(durs_sorted)
-            p50 = durs_sorted[max(0, int(n_count * 0.50))] if n_count else 0
-            p95 = durs_sorted[max(0, min(n_count - 1, int(n_count * 0.95)))] if n_count else 0
-            total = n_count
-            errors = errors_map.get((hr, path), 0)
-            max_ms = max_map.get((hr, path), 0)
-            conn.execute(
-                "INSERT OR REPLACE INTO api_metrics_hourly "
-                "(hour, path_template, total, errors, p50_ms, p95_ms, max_ms) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (hr, path, total, errors, p50, p95, max_ms),
-            )
-            n += 1
+            # 3) 写回 (幂等)
+            n = 0
+            conn = get_connection()
+            for (hr, path), durs in agg_buckets.items():
+                durs_sorted = sorted(durs)
+                n_count = len(durs_sorted)
+                p50 = durs_sorted[max(0, int(n_count * 0.50))] if n_count else 0
+                p95 = durs_sorted[max(0, min(n_count - 1, int(n_count * 0.95)))] if n_count else 0
+                total = n_count
+                errors = errors_map.get((hr, path), 0)
+                max_ms = max_map.get((hr, path), 0)
+                conn.execute(
+                    "INSERT OR REPLACE INTO api_metrics_hourly "
+                    "(hour, path_template, total, errors, p50_ms, p95_ms, max_ms) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (hr, path, total, errors, p50, p95, max_ms),
+                )
+                n += 1
+            return n
+
+        n = await asyncio.to_thread(_aggregate_buckets, cutoff)
         _logger.info(f"observability_aggregator_job: upserted={n} buckets (since {cutoff})")
         # D3 (Batch ⑧): SSE 推送到前端, 替代 polling
         try:
@@ -1445,31 +1462,34 @@ async def observability_threshold_check_job() -> None:
 
         # 2) 计算最近 60min api 摘要 (复用 Batch ③ summary 逻辑的轻量版)
         cutoff = (now - timedelta(minutes=60)).isoformat()
-        conn = get_connection()
-        row = conn.execute(
-            "SELECT COUNT(*) AS total, "
-            "SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END) AS errors "
-            "FROM api_events WHERE occurred_at > ?",
-            (cutoff,),
-        ).fetchone()
-        total = int(row["total"] or 0)
-        errors = int(row["errors"] or 0)
-        error_rate_pct = (errors / total * 100) if total > 0 else 0.0
 
-        # p95: 拉所有 duration_ms 排序取位 (与 aggregator 同算法, 单次扫描)
-        durations = [
-            int(r["duration_ms"])
-            for r in conn.execute(
-                "SELECT duration_ms FROM api_events WHERE occurred_at > ? "
-                "ORDER BY duration_ms",
-                (cutoff,),
-            ).fetchall()
-        ]
-        if durations:
+        # D-3: async 内同步 sqlite → to_thread
+        def _api_summary(since: str) -> tuple[int, int, int]:
+            conn = get_connection()
+            row = conn.execute(
+                "SELECT COUNT(*) AS total, "
+                "SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END) AS errors "
+                "FROM api_events WHERE occurred_at > ?",
+                (since,),
+            ).fetchone()
+            agg_total = int(row["total"] or 0)
+            agg_errors = int(row["errors"] or 0)
+            # p95: 拉所有 duration_ms 排序取位 (与 aggregator 同算法, 单次扫描)
+            durations = [
+                int(r["duration_ms"])
+                for r in conn.execute(
+                    "SELECT duration_ms FROM api_events WHERE occurred_at > ? "
+                    "ORDER BY duration_ms",
+                    (since,),
+                ).fetchall()
+            ]
+            if not durations:
+                return agg_total, agg_errors, 0
             idx = max(0, min(len(durations) - 1, int(len(durations) * 0.95)))
-            p95_latency_ms = durations[idx]
-        else:
-            p95_latency_ms = 0
+            return agg_total, agg_errors, durations[idx]
+
+        total, errors, p95_latency_ms = await asyncio.to_thread(_api_summary, cutoff)
+        error_rate_pct = (errors / total * 100) if total > 0 else 0.0
 
         # 3) 评估
         breaches = evaluate(
@@ -1479,7 +1499,11 @@ async def observability_threshold_check_job() -> None:
 
         # 4) cooldown 去重 + 写入
         new_alerts = 0
-        for breach in breaches:
+
+        # D-3: async 内同步 sqlite → to_thread
+        def _insert_breach_alert(breach) -> int | None:
+            """cooldown 窗口内不写 → None; 否则返回新告警行 id。"""
+            conn = get_connection()
             existing = conn.execute(
                 "SELECT id, cooldown_until FROM observability_alerts "
                 "WHERE metric = ? AND level = ? AND acked = 0 "
@@ -1487,7 +1511,7 @@ async def observability_threshold_check_job() -> None:
                 (breach.metric, breach.level),
             ).fetchone()
             if existing and existing["cooldown_until"] > now.isoformat():
-                continue  # cooldown 期间跳过
+                return None  # cooldown 期间跳过
             conn.execute(
                 "INSERT INTO observability_alerts "
                 "(level, metric, value, threshold, window_minutes, detail, "
@@ -1500,7 +1524,12 @@ async def observability_threshold_check_job() -> None:
                     (now + timedelta(minutes=cooldown_min)).isoformat(),
                 ),
             )
-            alert_rowid = conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+            return conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+
+        for breach in breaches:
+            alert_rowid = await asyncio.to_thread(_insert_breach_alert, breach)
+            if alert_rowid is None:
+                continue
             new_alerts += 1
             # 同步入 audit_log (沿用 Batch ② audit pattern, action=threshold.breach)
             try:

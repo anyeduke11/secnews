@@ -32,7 +32,7 @@ async def test_tool_messages_preserved_in_call(temp_db, monkeypatch):
     captured: dict[str, Any] = {}
 
     async def fake_chat(self, cfg, model, messages, *, max_tokens=None,
-                        temperature=None, provider_name=None):
+                        temperature=None, provider_name=None, usage_out=None):
         captured["messages"] = list(messages)
         captured["model"] = model
         return "ok-reply"
@@ -67,7 +67,7 @@ async def test_tool_call_id_round_trip(temp_db, monkeypatch):
     captured: dict[str, Any] = {}
 
     async def fake_chat(self, cfg, model, messages, *, max_tokens=None,
-                        temperature=None, provider_name=None):
+                        temperature=None, provider_name=None, usage_out=None):
         captured["messages"] = list(messages)
         return "ok"
 
@@ -102,7 +102,7 @@ async def test_aiservice_generate_text_delegates(temp_db, monkeypatch):
     captured: dict[str, Any] = {}
 
     async def fake_chat(self, cfg, model, messages, *, max_tokens=None,
-                        temperature=None, provider_name=None):
+                        temperature=None, provider_name=None, usage_out=None):
         captured["messages"] = list(messages)
         return "via-aiservice"
 
@@ -133,7 +133,7 @@ async def test_chat_cache_isolates_tool_call_ids(temp_db, monkeypatch):
     call_count = [0]
 
     async def fake_chat(self, cfg, model, messages, *, max_tokens=None,
-                        temperature=None, provider_name=None):
+                        temperature=None, provider_name=None, usage_out=None):
         call_count[0] += 1
         return f"reply-{call_count[0]}"
 
@@ -167,7 +167,7 @@ async def test_f05_failure_status_code(temp_db, monkeypatch):
     调用方按 status_code 判定, 不依赖文本关键字。
     """
     async def fake_chat(self, cfg, model, messages, *, max_tokens=None,
-                        temperature=None, provider_name=None):
+                        temperature=None, provider_name=None, usage_out=None):
         raise RuntimeError("provider connection refused")
 
     monkeypatch.setattr(LLMService, "_call_provider_chat", fake_chat)
@@ -200,7 +200,7 @@ async def test_f09_cancellation_status(temp_db, monkeypatch):
             self._cancelled = True
 
     async def fake_chat(self, cfg, model, messages, *, max_tokens=None,
-                        temperature=None, provider_name=None):
+                        temperature=None, provider_name=None, usage_out=None):
         # 若走到这里说明取消信号未拦截 — 测试失败
         raise AssertionError("provider 不应被调用 — 取消信号应提前终止")
 

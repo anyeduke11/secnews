@@ -29,6 +29,63 @@ DEFAULT_WINDOW_MINUTES = 10080  # 7d (v0.7 默认)
 DEFAULT_COOLDOWN_MINUTES = 1440  # 1d (v0.7 默认)
 
 
+def _fire_alert_row(
+    *,
+    metric: str,
+    level: str,
+    value: float,
+    detail: dict[str, Any] | None,
+    threshold: float,
+    window_minutes: int,
+    cooldown_minutes: int,
+    dedupe_key: str | None,
+    now: datetime,
+) -> int | None:
+    """D-3: ``observability_alerts`` 同步 sqlite 段 (cooldown 判定 + INSERT)。
+
+    从 ``fire_alert`` 体内提出, 由 async 侧经 ``asyncio.to_thread`` 调用,
+    避免阻塞事件循环。语义与原内联实现一致: 被 cooldown 抑制返回 None,
+    否则返回新行 id。
+    """
+    from backend.repository.db import get_connection
+
+    conn = get_connection()
+    existing = conn.execute(
+        "SELECT id, detail, cooldown_until FROM observability_alerts "
+        "WHERE metric = ? AND level = ? AND acked = 0 "
+        "ORDER BY fired_at DESC LIMIT 1",
+        (metric, level),
+    ).fetchone()
+    suppressed = bool(
+        existing and existing["cooldown_until"] > now.isoformat()
+    )
+    if suppressed and dedupe_key is not None:
+        # 同 (metric, level) 但**不同** dedupe_key → 不抑制 (各自可见)。
+        try:
+            prev = json.loads(existing["detail"] or "{}")
+        except (TypeError, ValueError):
+            prev = {}
+        suppressed = prev.get("_dedupe_key") == dedupe_key
+    if suppressed:
+        return None
+    payload = dict(detail or {})
+    if dedupe_key is not None:
+        payload["_dedupe_key"] = dedupe_key
+    conn.execute(
+        "INSERT INTO observability_alerts "
+        "(level, metric, value, threshold, window_minutes, detail, "
+        "fired_at, cooldown_until, acked) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
+        (
+            level, metric, value, threshold,
+            window_minutes, json.dumps(payload, ensure_ascii=False),
+            now.isoformat(),
+            (now + timedelta(minutes=cooldown_minutes)).isoformat(),
+        ),
+    )
+    return conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+
+
 async def fire_alert(
     *,
     metric: str,
@@ -54,47 +111,22 @@ async def fire_alert(
 
     任何内部失败只 log — 告警链路不抛 (主链不被告警拖垮)。
     """
-    alert_id: int | None = None
     now = datetime.now(timezone.utc)
+    alert_id: int | None = None
     try:
-        from backend.repository.db import get_connection
-
-        conn = get_connection()
-        existing = conn.execute(
-            "SELECT id, detail, cooldown_until FROM observability_alerts "
-            "WHERE metric = ? AND level = ? AND acked = 0 "
-            "ORDER BY fired_at DESC LIMIT 1",
-            (metric, level),
-        ).fetchone()
-        suppressed = bool(
-            existing and existing["cooldown_until"] > now.isoformat()
+        # D-3: async 内同步 sqlite → to_thread
+        alert_id = await asyncio.to_thread(
+            _fire_alert_row,
+            metric=metric,
+            level=level,
+            value=value,
+            detail=detail,
+            threshold=threshold,
+            window_minutes=window_minutes,
+            cooldown_minutes=cooldown_minutes,
+            dedupe_key=dedupe_key,
+            now=now,
         )
-        if suppressed and dedupe_key is not None:
-            # 同 (metric, level) 但**不同** dedupe_key → 不抑制 (各自可见)。
-            try:
-                prev = json.loads(existing["detail"] or "{}")
-            except (TypeError, ValueError):
-                prev = {}
-            suppressed = prev.get("_dedupe_key") == dedupe_key
-        if not suppressed:
-            payload = dict(detail or {})
-            if dedupe_key is not None:
-                payload["_dedupe_key"] = dedupe_key
-            conn.execute(
-                "INSERT INTO observability_alerts "
-                "(level, metric, value, threshold, window_minutes, detail, "
-                "fired_at, cooldown_until, acked) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
-                (
-                    level, metric, value, threshold,
-                    window_minutes, json.dumps(payload, ensure_ascii=False),
-                    now.isoformat(),
-                    (now + timedelta(minutes=cooldown_minutes)).isoformat(),
-                ),
-            )
-            alert_id = conn.execute(
-                "SELECT last_insert_rowid() AS id"
-            ).fetchone()["id"]
     except Exception as e:
         _log.error(f"{metric} alert write failed: {e}")
 

@@ -228,13 +228,18 @@ async def knowledge_chunk_generation_job() -> None:
         from backend.services.chunk_service import generate_chunks_for_item
 
         _BATCH = 200
-        conn = get_connection()
-        rows = conn.execute(
-            f"SELECT id FROM {knowledge_items_table()} ki "
-            "WHERE NOT EXISTS (SELECT 1 FROM knowledge_chunks c WHERE c.item_id = ki.id) "
-            "ORDER BY ki.ingested_at ASC LIMIT ?",
-            (_BATCH,),
-        ).fetchall()
+
+        # D-3: async 内同步 sqlite → to_thread
+        def _select_chunkless_items(batch: int) -> list:
+            conn = get_connection()
+            return conn.execute(
+                f"SELECT id FROM {knowledge_items_table()} ki "
+                "WHERE NOT EXISTS (SELECT 1 FROM knowledge_chunks c WHERE c.item_id = ki.id) "
+                "ORDER BY ki.ingested_at ASC LIMIT ?",
+                (batch,),
+            ).fetchall()
+
+        rows = await asyncio.to_thread(_select_chunkless_items, _BATCH)
         if not rows:
             return
 
@@ -272,10 +277,14 @@ async def wiki_projection_rebuild_job() -> None:
             full_sync_items_to_db,
         )
 
-        conn = get_connection()
-        db_items = conn.execute(
-            f"SELECT COUNT(*) FROM {knowledge_items_table()}"
-        ).fetchone()[0]
+        # D-3: async 内同步 sqlite → to_thread
+        def _count_db_items() -> int:
+            conn = get_connection()
+            return conn.execute(
+                f"SELECT COUNT(*) FROM {knowledge_items_table()}"
+            ).fetchone()[0]
+
+        db_items = await asyncio.to_thread(_count_db_items)
         md_items = len(list(ITEMS_DIR.glob("*.md")))
         if md_items != db_items:
             _logger.warning(
@@ -369,26 +378,36 @@ async def auto_extract_job() -> None:
 
         items = await asyncio.to_thread(_scan_and_extract)
         tag_repo = TagRepository()
-        extracted = 0
-        for item in items:
-            tags = extract_tags(item.get("summary") or "", item.get("title") or "", item.get("category") or "")
-            for t in tags:
-                tag_id = t.get("tag_id") or t.get("id")
-                if not tag_id:
-                    continue
-                confidence = float(t.get("confidence", 0.5))
-                try:
-                    # ensure tag
-                    existing = tag_repo.get(tag_id)
-                    if existing is None:
-                        tag_repo.add(
-                            tag_id, tag_id, "technique",
-                            weight=confidence, description=tag_id,
-                        )
-                    tag_repo.attach(item["id"], tag_id, confidence=confidence)
-                except Exception as e:
-                    _logger.warning(f"auto_extract: tag {tag_id} failed: {e}")
-            extracted += 1
+
+        # D-3: async 内同步 sqlite → to_thread
+        def _persist_tags() -> int:
+            done = 0
+            for item in items:
+                tags = extract_tags(
+                    item.get("summary") or "",
+                    item.get("title") or "",
+                    item.get("category") or "",
+                )
+                for t in tags:
+                    tag_id = t.get("tag_id") or t.get("id")
+                    if not tag_id:
+                        continue
+                    confidence = float(t.get("confidence", 0.5))
+                    try:
+                        # ensure tag
+                        existing = tag_repo.get(tag_id)
+                        if existing is None:
+                            tag_repo.add(
+                                tag_id, tag_id, "technique",
+                                weight=confidence, description=tag_id,
+                            )
+                        tag_repo.attach(item["id"], tag_id, confidence=confidence)
+                    except Exception as e:
+                        _logger.warning(f"auto_extract: tag {tag_id} failed: {e}")
+                done += 1
+            return done
+
+        extracted = await asyncio.to_thread(_persist_tags)
 
         if extracted:
             _logger.debug(f"auto_extract_job: extracted {extracted} hotspots")  # P0-10: 60s 例行

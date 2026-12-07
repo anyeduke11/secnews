@@ -21,6 +21,7 @@ from backend.quality.base import BaseGate, GateContext
 from backend.quality.title_summary_gate import _tokenize
 from backend.utils.url_safety import (
     UrlSafetyError,
+    redirect_target,
     safe_aiohttp_connector,
     validate_url,
 )
@@ -52,35 +53,52 @@ async def _fetch_title(
        DNS 解析到私网 IP 同样拒 — 错误串以 ``SSRF blocked`` 开头;
     2. ``safe_aiohttp_connector`` 锁解析 IP 防 DNS rebinding;
     3. **不再传 ``ssl=False``** — TLS 证书校验默认开启 (ssl=True)。
+    4. **逐跳重定向校验 (C-6)** — ``allow_redirects=False`` + 手动跳转循环,
+       每一跳 Location 先 ``redirect_target`` 校验再连接 (恶意信源 302 → 内网被拒);
+       每跳按当前 host 重建 pinned connector (锁 IP 防 rebinding)。
     """
-    try:
-        validate_url(url)
-    except UrlSafetyError as e:
-        return "", f"SSRF blocked: {e}"
-    connector: aiohttp.TCPConnector | None = None
-    try:
-        host = urlparse(url).hostname or ""
-        connector = safe_aiohttp_connector(host, ssl=True)
-        client_timeout = aiohttp.ClientTimeout(total=timeout)
-        async with aiohttp.ClientSession(
-            timeout=client_timeout, connector=connector
-        ) as session, session.get(
-            url,
-            headers={"User-Agent": "hotspot-quality/1.0"},
-        ) as resp:
-            connector = None  # session 关闭时负责关闭 connector
-            if resp.status >= 400:
-                return "", f"HTTP {resp.status}"
-            # 只读 64KB 足以拿到 <title>
-            body = await resp.content.read(64 * 1024)
-            html = body.decode("utf-8", errors="ignore")
-            return _extract_title(html), None
-    except Exception as e:
-        return "", f"{type(e).__name__}: {str(e)[:100]}"
-    finally:
-        if connector is not None:
-            # Session 构造失败等早退路径, connector 未被 session 接管
-            await connector.close()
+    client_timeout = aiohttp.ClientTimeout(total=timeout)
+    current = url
+    for _hop in range(6):
+        try:
+            validate_url(current)
+        except UrlSafetyError as e:
+            prefix = "SSRF blocked: " if current == url else "SSRF blocked: redirect → "
+            return "", f"{prefix}{e}"
+        connector: aiohttp.TCPConnector | None = None
+        try:
+            host = urlparse(current).hostname or ""
+            connector = safe_aiohttp_connector(host, ssl=True)
+            async with aiohttp.ClientSession(
+                timeout=client_timeout, connector=connector
+            ) as session, session.get(
+                current,
+                headers={"User-Agent": "hotspot-quality/1.0"},
+                allow_redirects=False,
+            ) as resp:
+                connector = None  # session 关闭时负责关闭 connector
+                if resp.status in (301, 302, 303, 307, 308):
+                    location = resp.headers.get("Location")
+                    if not location:
+                        return "", f"HTTP {resp.status} (no Location)"
+                    try:
+                        current = redirect_target(current, location)
+                    except UrlSafetyError as e:
+                        return "", f"SSRF blocked: redirect → {e}"
+                    continue
+                if resp.status >= 400:
+                    return "", f"HTTP {resp.status}"
+                # 只读 64KB 足以拿到 <title>
+                body = await resp.content.read(64 * 1024)
+                html = body.decode("utf-8", errors="ignore")
+                return _extract_title(html), None
+        except Exception as e:
+            return "", f"{type(e).__name__}: {str(e)[:100]}"
+        finally:
+            if connector is not None:
+                # Session 构造失败等早退路径, connector 未被 session 接管
+                await connector.close()
+    return "", "too many redirects (>6)"
 
 
 class URLContentGate(BaseGate):

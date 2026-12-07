@@ -99,7 +99,7 @@ def _parse_sections_v3(
         return _normalize_sections(data, keys), framework, headline
 
     logger.warning(
-        "DeepRead JSON 解析失败, fallback 到整段首节 (raw=%d 字符, 期望 %d 节)",
+        "DeepRead JSON 解析失败, fallback 到整段首节 (raw={} 字符, 期望 {} 节)",
         len(raw), len(keys),
     )
     fallback = dict.fromkeys(keys, "")
@@ -300,6 +300,13 @@ def _fetch_source(entity_type: str, entity_id: str) -> tuple[str, dict[str, str]
         body = str(doc.get("body") or "")
         if not body.strip():
             raise DeepReadError(f"wiki item has empty body: {entity_id}")
+        # C-3 (v0.9.0 R2): 「仅元数据」条目 (md < 200B) 不进入深读 — 不基于一句话做研判。
+        from backend.services.content_tier_service import item_tier
+
+        if item_tier(entity_id) == "stub":
+            raise DeepReadError(
+                f"仅元数据条目 (content_tier=stub, <200B), 不进入深读: {entity_id}"
+            )
         return body, metadata
 
     raise DeepReadError(
@@ -401,7 +408,7 @@ class DeepReadService:
             latency_ms=latency_ms,
         )
         logger.info(
-            "DeepRead generated entity=%s/%s provider=%s model=%s latency_ms=%d",
+            "DeepRead generated entity={}/{} provider={} model={} latency_ms={}",
             entity_type, entity_id, provider, model, latency_ms,
         )
         return item

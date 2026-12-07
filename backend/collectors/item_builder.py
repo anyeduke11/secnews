@@ -129,18 +129,29 @@ class ItemBuilderMixin:
                 # 抓取列表枚举下标: 源顺序变化 → 同 URL 变新 ID → 重复入库;
                 # 内容漂移 → 同 ID 被不同 URL 覆盖 (收藏/标签按 id 关联出错)。
                 # 改为: 可读前缀 + URL 指纹哈希 (同 URL 恒同 ID, 跨轮稳定)。
+                # B-3 (v0.9.0): URL 规范化去重 — 旧 hash 路径 id = 
+                # `f"{name}_{source}_{url_hash}"` 含采集器名, 同一 URL 跨源/跨轮
+                # 得到不同 id → 重复入库 (审计 P1-2, 821 组)。去掉前缀, hash 路径
+                # id = item_id_from_url(url) (URL 规范化指纹哈希), 同 URL 恒同 id;
+                # 配合 upsert_many「按 url 复用已有行 id」+ migration 152 存量去重,
+                # 消除同 URL 重复组。采集器显式给 raw["id"] (hn/reddit/arxiv 可读
+                # id, 源原生稳定) 时保留该 id, 跨 id 形态的同 URL 合并由 upsert 兜底。
                 if raw.get("id"):
                     item_id = raw["id"]
-                else:
+                elif url:
                     try:
-                        from backend.services.data_cleaning import item_id_from_url
-                        url_hash = item_id_from_url(raw["url"])
+                        from backend.services.data_cleaning import (
+                            item_id_from_url,
+                        )
+                        item_id = item_id_from_url(url)
                     except Exception:
                         import hashlib
-                        url_hash = hashlib.sha256(
-                            str(raw.get("url", "")).encode("utf-8")
+                        item_id = hashlib.sha256(
+                            url.encode("utf-8")
                         ).hexdigest()[:12]
-                    item_id = f"{self.name}_{source['name']}_{url_hash[:12]}"
+                else:
+                    # 既无显式 id 又无 url (理论不应发生): 退化为枚举位兜底。
+                    item_id = f"{self.name}_{source['name']}_{i}"
                 items.append(
                     HotspotItem(
                         id=item_id,

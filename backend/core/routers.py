@@ -12,6 +12,10 @@ v0.8.6 P0-8 (审计 E11, 2026-10-02) 白名单语义重组:
 - ``backend/extensions.EXTENSION_ROUTERS`` = 按 ``is_extension_enabled``
   (feature_gates.toml) 条件注册的扩展域模块 (不在本文件)。
 
+D-6 (DEV-0516) 配置单轨: 原 CONDITIONAL_ROUTERS 8 项 (tags/extract/reviews/
+reviews_manage/annotations/search/recommend/digests) 已移入 CORE_ROUTERS
+无条件注册 — 字段开关全部删除, CONDITIONAL_ROUTERS 置空保留占位。
+
 完整性由 ``backend/tests/test_core_routers_completeness.py`` AST 静态核对:
 _registry.py 实际注册面必须与三张表逐一对上, 新增 router 漏登记即 CI 红。
 """
@@ -26,7 +30,8 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     # R-02: "categories" 已随分类元数据端点退役移除 (count_by_category 保留)
     "hotspots", "sources", "health",
     "health_stats",  # Batch 2: /api/stats 自 health.py 拆出 (P0-8 补登记)
-    "export", "proxy", "quality", "refresh", "catchup",
+    "export", "proxy", "quality", "refresh",
+    # C-5 (v0.9.0 R2): "catchup" HTTP 面退役 (服务层 catchup_service 保留供 watchdog/job)
     # 知识库
     "knowledge", "knowledge_chunks_api", "knowledge_imported",
     "mode",
@@ -38,21 +43,22 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "content",
     "reports", "maintenance",
     # 复利引擎 (kl_* core 域)
-    "kl_compounding_api", "kl_metrics_api", "kl_rollback_api", "kl_planning_api",
+    # C-5 第二批 (v0.9.0): kl_metrics_api / kl_rollback_api 随零消费退役移出
+    "kl_compounding_api", "kl_planning_api",
     "attention_events_api",
     # 系统
     "settings", "cache", "events", "favorites", "history", "security",
     "content_preferences_api",  # DEV-0315: 内容偏好 (自 settings.py 拆出, R3 行数守卫)
-    "alert_api",  # Phase 12 告警 v2 (无条件; v1 alerts 在 CONDITIONAL)
+    "alert_api",  # Phase 12 告警 v2 (无条件; v1 已随 C-5 退役)
     "llm_status",
     "llm_pool_api",  # DEV-0244: LLM 模型池 (P0-8 补登记)
-    "image",  # v0.7.4-image 图片生成/图理解 (P0-8 补登记)
+    # C-5 第二批 (v0.9.0): "image" 随零消费退役移出白名单
     # 存量 bug 清扫 C4: 以下模块在 _registry.py 无条件注册 (事实 core),
     # 但此前未登记白名单 → 防漂移覆盖不完整
     "wiki_tools", "observability_router",
     # v0.8.6 P0-5: 统一 run record 查询 (基础设施, 无条件注册)
     "ops_runs_api",
-    "kpi_api",  # DEV-0289 P3-C: 新口径 KPI (分诊时延 + artifact 产出率)
+    # C-5 第二批 (v0.9.0): "kpi_api" 随零消费退役移出白名单
     # ungated 基础设施 (gate 管理面自身不受 gate 限制; P0-8 补登记)
     "mcp_settings_api", "settings_flags_api",
     # v1.0 端到端 API (T08-T18/C13/MP-2 等, 无 gate 限制; P0-8 补登记)
@@ -65,9 +71,10 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "quality_rejection_api",  # DEV-0287 D5: 拒绝统计/信源信誉查询 (quality.py 拆出)
     "quality_rules_dry_run_api",  # DEV-0287 D5: dry-run 预览 (quality_rules_api 拆出)
     "knowledge_api",
-    "knowledge_classify_api",  # DEV-0287 D5: 分类查询面 (knowledge_import 拆出)
+    # C-5 第二批 (v0.9.0): "knowledge_classify_api" 随零消费退役移出白名单
     "observability_audit_api",
-    "legacy_migrate_api", "legacy_items_migrate_api", "legacy_migrate_v1_api",
+    # C-5 (v0.9.0 R2): legacy_migrate_api / legacy_items_migrate_api /
+    # legacy_migrate_v1_api 随死接口退役移出白名单 (410 垫片统一语义)
     "v1_signals_api",
     "intel_api",  # v0.8.10 P2: 情报链 (无条件注册, 引擎关闭时人工路径可用)
     "v1_knowledge_intake_api",  # v0.8.10 P3: 情报 → 知识沉淀 (无条件注册)
@@ -81,20 +88,17 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     # v0.8.10 P0-a: agents_api (pi/agent_bridge 执行层可用性面板) 随 dsh 退役
     # 改无条件注册 — 功能上属 pi 面而非 dsh 面
     "agents_api",
+    # D-6 (DEV-0516): 原 CONDITIONAL_ROUTERS 8 项转无条件注册 (config.feature_*
+    # 字段开关整体删除, 见 _registry_flags.py)
+    "tags", "extract", "reviews", "reviews_manage", "annotations",
+    "search", "recommend", "digests",
 })
 
-# core 域但按 config.feature_* flag 条件注册 (flag=False 时不注册, v1.8 接线)
-CONDITIONAL_ROUTERS: frozenset[str] = frozenset({
-    "tags",           # config.feature_tag
-    "extract",        # config.feature_auto_extract
-    "reviews",        # config.feature_review (+ reviews_manage 同 flag)
-    "reviews_manage",
-    "annotations",    # config.feature_annotation
-    "alerts",         # config.feature_alert (v1; v2 alert_api 无条件在 CORE)
-    "search",         # config.feature_unified_search
-    "recommend",      # config.feature_recommendation
-    "digests",        # config.feature_digest
-})
+# core 域按 config.feature_* flag 条件注册的模块 (v1.8 接线)。
+# D-6 (DEV-0516) 置空保留占位: 原 8 项已移入 CORE_ROUTERS — 若 _registry
+# 再出现 config.feature_* 分支必须登记于此, 否则完整性守卫
+# (test_core_routers_completeness 双向核对) CI 红。
+CONDITIONAL_ROUTERS: frozenset[str] = frozenset()
 
 # 防漂移断言 (P0-8 扩为三向): core / conditional / extension 三表互不重叠,
 # 程序员错误时 import 即炸。完整性 (漏登记) 由

@@ -1,5 +1,4 @@
-"""Tests for :class:`backend.metrics.kl_metrics.KLMetrics` and the
-``/api/kl/metrics`` HTTP endpoint.
+"""Tests for :class:`backend.metrics.kl_metrics.KLMetrics`.
 
 Covers
 ------
@@ -9,37 +8,21 @@ Covers
 - :meth:`KLMetrics.observe` appends samples to a bounded ring buffer
 - :meth:`KLMetrics.snapshot` returns a JSON-serialisable dict with the
   expected shape (counters / gauges / histograms)
-- The HTTP endpoint returns the same snapshot when no items are in the DB
+
+C-5 第二批 (v0.9.0): ``/api/kl/metrics`` / ``/api/kl/health`` HTTP 面零消费
+退役 (内部采集直接用 kl_metrics 单例), 端点测试移除; 410 垫片由
+test_retired_endpoints_410.py 统一守卫。
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
-from backend.api.kl_metrics_api import router as kl_router
-from backend.config import config
 from backend.metrics.kl_metrics import (
-    ALL_STAGES,
     COUNTER_KEYS,
     HISTOGRAM_KEYS,
     KLMetrics,
     kl_metrics,
 )
-from backend.repository import db as db_module
-
-
-@pytest.fixture
-def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    test_db = tmp_path / "test_kl_metrics.db"
-    monkeypatch.setattr(config, "db_path", test_db)
-    db_module.close_db()
-    db_module.init_db()
-    yield test_db
-    db_module.close_db()
-
 
 # ---------------------------------------------------------------------------
 # Counter / gauge / histogram unit tests
@@ -136,46 +119,6 @@ class TestHistograms:
         snap = m.snapshot()
         # Only the most recent 100 samples are kept.
         assert snap["histograms"]["t1_latency_ms"]["count"] == 100
-
-
-# ---------------------------------------------------------------------------
-# HTTP endpoint smoke test
-# ---------------------------------------------------------------------------
-
-class TestKLMetricsEndpoint:
-    @pytest.fixture
-    def client(self, temp_db) -> TestClient:
-        app = FastAPI()
-        app.include_router(kl_router)
-        return TestClient(app)
-
-    def test_metrics_endpoint_returns_snapshot(self, client):
-        resp = client.get("/api/kl/metrics")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "counters" in data
-        assert "gauges" in data
-        assert "histograms" in data
-        # Default state: all 8 counters at 0, all 5 stage counts at 0
-        for key in COUNTER_KEYS:
-            assert data["counters"][key] == 0
-        for stage in ALL_STAGES:
-            assert data["gauges"]["by_stage_count"][stage] == 0
-
-    def test_counters_endpoint(self, client):
-        resp = client.get("/api/kl/metrics/counters")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "t1_succeeded" in data
-        assert "t2_dead_letter" in data
-
-    def test_health_endpoint(self, client):
-        resp = client.get("/api/kl/health")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["ok"] is True
-        assert "counters" in data
-        assert "stages" in data
 
 
 # ---------------------------------------------------------------------------

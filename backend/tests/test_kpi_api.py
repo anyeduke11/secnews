@@ -2,23 +2,17 @@
 
 口径裁决: 转化率带退场, 主指标 = triage_latency (signal→case P50/P90) +
 artifact_yield (done 且有产物 / done); signals_ratio 降级参考值。
+
+C-5 第二批 (v0.9.0): GET /api/ops/kpi 零消费退役 (kernel_kpi_service 直调
+KpiService 服务层), 路由测试随之移除; 410 垫片由
+test_retired_endpoints_410.py 统一守卫。本文件只保留 KpiService 口径测试。
 """
 from __future__ import annotations
 
 import json
 
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
-from backend.api.kpi_api import router as kpi_router
 from backend.repository.db import get_connection
 from backend.services.kpi_service import KpiService
-
-
-def _client() -> TestClient:
-    app = FastAPI()
-    app.include_router(kpi_router)
-    return TestClient(app)
 
 
 def _seed_parents() -> None:
@@ -173,19 +167,6 @@ def test_artifact_yield_ratio(temp_db) -> None:
     out = KpiService().artifact_yield(days=7)
     assert out["runs_done"] == 3 and out["runs_with_artifact"] == 2
     assert out["yield_ratio"] == 0.6667
-
-
-def test_kpi_endpoint_contract(temp_db) -> None:
-    """GET /api/ops/kpi → 三块结构齐 + signals_ratio 带降级注记。"""
-    c = _client()
-    r = c.get("/api/ops/kpi")
-    assert r.status_code == 200
-    d = r.json()
-    assert "triage_latency" in d and "artifact_yield" in d
-    ref = d["signals_ratio_reference"]
-    assert "降级参考值" in ref["note"]
-    assert d["triage_latency"]["window_days"] == 30
-    assert d["artifact_yield"]["window_days"] == 7
 
 
 def test_signals_ratio_reference_math(temp_db) -> None:

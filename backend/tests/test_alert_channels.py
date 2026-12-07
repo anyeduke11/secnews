@@ -340,6 +340,40 @@ def test_put_channels_roundtrip(client):
     assert chs[0]["type"] == "webhook"
 
 
+def test_channels_response_masks_credentials(client):
+    """B-4 验收: 告警 API 响应中 token 命中 = 0 (PUT 回显 / GET 读回 / test 错误体)."""
+    secret = "SUPER_SECRET_TOKEN_123"
+    payload = {
+        "channels": [{
+            "type": "webhook",
+            "config": {
+                "url": f"https://hooks.example.com/services/{secret}",
+                "headers": {"Authorization": f"Bearer {secret}"},
+                "api_key": secret,
+            },
+        }]
+    }
+    r = client.put("/api/observability/channels", json=payload)
+    assert r.status_code == 200
+    assert secret not in r.text
+
+    r2 = client.get("/api/observability/channels")
+    assert r2.status_code == 200
+    assert secret not in r2.text
+    cfg = r2.json()["channels"][0]["config"]
+    assert cfg["api_key"] == "***"
+    assert cfg["url"].endswith("/***")
+    assert cfg["headers"]["Authorization"] == "***"
+
+    # test 端点: http URL 触发校验错误, 错误体不得回显 URL 中的 token
+    r3 = client.post(
+        "/api/observability/channels/test",
+        json={"type": "webhook", "config": {"url": f"http://hooks.example.com/{secret}"}},
+    )
+    assert r3.status_code == 400
+    assert secret not in r3.text
+
+
 def test_deliveries_empty(client):
     r = client.get("/api/observability/deliveries")
     assert r.status_code == 200

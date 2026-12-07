@@ -75,7 +75,8 @@ class OutboxDispatcher:
         from backend.repository.outbox_repo import OutboxRepo
 
         repo = OutboxRepo()
-        rows = repo.list_undelivered(limit=self._batch_size)
+        # D-3: async 内同步 sqlite → to_thread
+        rows = await asyncio.to_thread(repo.list_undelivered, limit=self._batch_size)
         if not rows:
             return 0
         delivered_ids: list[int] = []
@@ -90,7 +91,7 @@ class OutboxDispatcher:
                 # Mimosa 禁 silent, 但 dispatcher 自身不能因单条失败整体停
                 logger.warning(f"outbox broadcast failed for id={row['id']}: {e}")
         if delivered_ids:
-            repo.mark_delivered(delivered_ids)
+            await asyncio.to_thread(repo.mark_delivered, delivered_ids)
         return len(delivered_ids)
 
     def _schedule_handlers(self, row: dict) -> None:

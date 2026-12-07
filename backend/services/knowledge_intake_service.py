@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from backend.domain.enums import Category
 from backend.exceptions import InvalidParamException, NotFoundException
 from backend.logging_config import logger
 from backend.repository import db
@@ -393,6 +394,25 @@ def list_intake_queue(*, limit: int = 50) -> list[dict[str, Any]]:
 _KNOWLEDGE_TICK_DEFAULT_LIMIT = 5   # 每轮最多处理的已确认情报数 (真实 AI 调用)
 _KNOWLEDGE_TICK_FAIL_LIMIT = 3      # 连续失败达此数 → 本轮熔断 (provider 全挂时不空转)
 
+# v0.9.0 A-6 (审计 P0-3 自证循环加闸 / K-2 发布闸): 自动发布只放行「来源属安全域」
+# 的知识; 其余来源只留 draft 进人审队列 (不删不丢, 待人工 publish)。
+_SECURITY_CATEGORIES = (Category.SECURITY, Category.AI_SECURITY)
+
+
+def _source_is_security(anchor_hotspot_id: str | None) -> bool:
+    """来源热点是否属安全域 (security / ai_security)。
+
+    判据取锚点 hotspot 的 ``category`` (知识本身无类目列, 由来源推导)。
+    无锚点 / 查不到 / 取值异常一律返回 False (保守: 进人审队列, 不自动发布)。
+    """
+    if not anchor_hotspot_id:
+        return False
+    try:
+        hotspot = HotspotRepository().get_by_id(str(anchor_hotspot_id))
+    except Exception:
+        return False
+    return getattr(hotspot, "category", None) in _SECURITY_CATEGORIES
+
 
 def run_publish_tick(
     *,
@@ -411,15 +431,18 @@ def run_publish_tick(
         走 CAS + wiki 落盘 (wiki 写失败 raise, 该条计 failed 但 DB 保持 draft);
       - 连续失败 ``_KNOWLEDGE_TICK_FAIL_LIMIT`` 条 → 熔断本轮 (不空转烧 AI 调用);
       - 域无 kind 映射 (``intel_domain='other'``) 的候选跳过并计数, 不混进失败数;
+      - v0.9.0 A-6 发布闸: 来源热点非安全域 (category 非 security/ai_security) 的
+        知识**不自动 publish**, 仅留 draft 进人审队列并计 ``skipped_non_security``;
       - 全程 fail-open: 任何单条异常都不中断整批。
 
     Returns 统计字典 (供 job 日志 / drill 断言消费):
       candidates / generated / published / idempotent / skipped_no_kind /
-      skipped_invalid / failed / errors
+      skipped_invalid / skipped_non_security / failed / errors
     """
     stats: dict[str, Any] = {
         "candidates": 0, "generated": 0, "published": 0, "idempotent": 0,
-        "skipped_no_kind": 0, "skipped_invalid": 0, "failed": 0, "errors": [],
+        "skipped_no_kind": 0, "skipped_invalid": 0, "skipped_non_security": 0,
+        "failed": 0, "errors": [],
     }
     try:
         candidates = list_intake_candidates(limit=limit)
@@ -463,6 +486,10 @@ def run_publish_tick(
             continue
         stats["generated"] += 1
         if not publish:
+            continue
+        # v0.9.0 A-6 发布闸: 非安全来源只留 draft 进人审队列 (K-2)
+        if not _source_is_security(cand.get("anchor_hotspot_id")):
+            stats["skipped_non_security"] += 1
             continue
         knowledge = result["knowledge"]
         try:

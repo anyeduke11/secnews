@@ -49,6 +49,7 @@ async def list_hotspots(
     tags: str = Query("", description="v1.7: 逗号分隔 tag id, 触发标签筛选"),
     tag_mode: str = Query("or", pattern="^(and|or)$", description="v1.7: 标签筛选模式"),
     intel_domain: str = Query("", description="v0.8.10 P1: 资讯四域 (compliance_regulatory/security_tech/vulnerability/threat_intel/other)"),
+    security_only: bool = Query(False, description="C-4 (v0.9.0 R2): 只看安全 — 四域 IN (排除 other); 显式 intel_domain 优先"),
 ):
     """列表查询（cursor 分页）。
 
@@ -95,6 +96,7 @@ async def list_hotspots(
         practice_multiplier=boost_map,
         content_preferences=content_prefs or None,
         intel_domain=intel_domain or None,
+        security_only=security_only,
     )
 
 

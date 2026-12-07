@@ -81,10 +81,12 @@ class QualityGatesMixin:
             # (实测 24h 1595 条, FreeBuf/安全客占大头)。改用 url-only 轻量
             # 查询, 真覆盖 7d; title 集合仍走原 200 行查询 (供 DuplicateGate
             # 相似标题检测, 该场景本就只关心最近条目)。
-            existing_urls = hrepo.list_urls_fetched_since(
-                roll_start.isoformat()
+            # D-3: async 内同步 sqlite → to_thread
+            existing_urls = await asyncio.to_thread(
+                hrepo.list_urls_fetched_since, roll_start.isoformat()
             )
-            db_items, _ = hrepo.query_in_range(
+            db_items, _ = await asyncio.to_thread(
+                hrepo.query_in_range,
                 start=roll_start,
                 end=now_utc,
                 limit=2000,

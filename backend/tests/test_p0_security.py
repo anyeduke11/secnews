@@ -125,6 +125,9 @@ def test_token_middleware_on_real_app(monkeypatch: pytest.MonkeyPatch, temp_db):
     from backend.main import app
 
     monkeypatch.setenv("HOTSPOT_API_TOKEN", "real-token")
+    # v0.9.0 B-4 (DEV-0518): token 启用后 RequestGuard 同步生效 —
+    # TestClient 默认 Host=testserver, 经 HOTSPOT_TRUSTED_HOSTS 显式追加
+    monkeypatch.setenv("HOTSPOT_TRUSTED_HOSTS", "testserver")
     with TestClient(app) as client:
         # /api/* 受保护 (dsh 控制面已退役, 改用 agents 可用性面板)
         assert client.get("/api/agents/available").status_code == 401
@@ -201,8 +204,9 @@ class TestS1NonApiEntrypoints:
         assert client.get("/assets/app.js").status_code in (200, 404)
 
     def test_token_disabled_everything_passes(self, monkeypatch: pytest.MonkeyPatch):
-        """默认关闭语义不变: 未设 env 全直通 (单用户回环工作站常态)。"""
-        monkeypatch.delenv("HOTSPOT_API_TOKEN", raising=False)
+        """B-4 三态修正 (DEV-0518): 直通态 = env 显式空串 (§8 回滚口径);
+        未设 env 不再是关闭态 — 默认启用持久化 token (见 test_b4_auth_default)。"""
+        monkeypatch.setenv("HOTSPOT_API_TOKEN", "")
         client = TestClient(_auth_app_v086())
         assert client.get("/api/health").status_code == 200
         assert client.get("/mcp/sse").status_code == 200

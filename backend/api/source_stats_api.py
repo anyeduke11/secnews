@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/sources", tags=["sources"])
 # Phase 3: 源级调度 + 健康状态 API
 # ===========================================================================
 @router.get("/health/v2")
-async def get_source_health_v2():
+def get_source_health_v2():
     """Phase 3: 返回所有源的详细健康状态（crawler_sources 表）。
 
     返回字段: id, name, category, status, health_score, consecutive_failures,
@@ -68,7 +68,7 @@ async def get_source_health_v2():
 
 
 @router.get("/stats")
-async def get_source_stats():
+def get_source_stats():
     """Phase 3: 返回源健康状态聚合统计。
 
     返回: total, active, grace, stale, dead, disabled, active_rate.
@@ -83,7 +83,7 @@ async def get_source_stats():
 
 
 @router.get("/alerts")
-async def get_source_alerts(
+def get_source_alerts(
     source_id: str | None = None,
     level: str | None = None,
     since: str | None = None,

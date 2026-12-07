@@ -9,6 +9,8 @@ SSRF 防护: 添加入口 URL 必须先过 ``validate_url`` (v0.7.x P0)。
 """
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -31,7 +33,7 @@ class AddSourceRequest(BaseModel):
 
 
 @router.get("/custom")
-async def list_custom_sources():
+def list_custom_sources():
     """列出所有自定义信源"""
     repo = CustomSourceRepository()
     return {"sources": [s.to_dict() for s in repo.list()]}
@@ -84,16 +86,18 @@ async def add_custom_source(req: AddSourceRequest):
     if category not in [c.value for c in Category]:
         category = "ai"
 
-    # 3) 写入
+    # 3) 写入 (D-3: async handler 内 sqlite → to_thread)
     repo = CustomSourceRepository()
     try:
-        sid = repo.add(
-            url=url,
-            name=req.name.strip() or probe.get("title", url)[:80],
-            category=category,
-            last_check_status="ok",
-            last_check_latency_ms=probe["latency_ms"],
-            last_check_title=probe.get("title", ""),
+        sid = await asyncio.to_thread(
+            lambda: repo.add(
+                url=url,
+                name=req.name.strip() or probe.get("title", url)[:80],
+                category=category,
+                last_check_status="ok",
+                last_check_latency_ms=probe["latency_ms"],
+                last_check_title=probe.get("title", ""),
+            )
         )
     except Exception as e:
         if "UNIQUE constraint" in str(e):
@@ -111,7 +115,7 @@ async def add_custom_source(req: AddSourceRequest):
 
 
 @router.delete("/custom/{sid}")
-async def delete_custom_source(sid: int):
+def delete_custom_source(sid: int):
     repo = CustomSourceRepository()
     ok = repo.delete(sid)
     if not ok:
@@ -123,7 +127,7 @@ async def delete_custom_source(sid: int):
 
 
 @router.post("/custom/{sid}/toggle")
-async def toggle_source(sid: int, enabled: bool):
+def toggle_source(sid: int, enabled: bool):
     repo = CustomSourceRepository()
     ok = repo.set_enabled(sid, enabled)
     if not ok:

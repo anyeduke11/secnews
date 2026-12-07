@@ -25,6 +25,7 @@ from backend.observability_records import (
     start_job_run,
 )
 from backend.repository.db import get_connection
+from backend.services.ai_hub.gateway import _capture_stream_usage, _extract_usage
 from backend.services.ai_hub.usage import (
     recent_calls,
     record_llm_call,
@@ -64,6 +65,77 @@ def test_record_llm_call_estimated_tokens(temp_db):
     # (80+40)//4 = 30
     assert int(row["tokens"]) == 30
     assert int(row["tokens_estimated"]) == 1
+
+
+# ── v0.9.0 B-2: provider usage 提取 (审计 P1-3 账本 100% estimated) ──
+
+
+def test_extract_usage_openai_shape():
+    data = {"usage": {"prompt_tokens": 12, "completion_tokens": 34}}
+    assert _extract_usage(data) == {"prompt_tokens": 12, "completion_tokens": 34}
+
+
+def test_extract_usage_anthropic_shape():
+    data = {"usage": {"input_tokens": 7, "output_tokens": 9}}
+    assert _extract_usage(data) == {"prompt_tokens": 7, "completion_tokens": 9}
+
+
+def test_extract_usage_ollama_shape():
+    data = {"prompt_eval_count": 5, "eval_count": 8}
+    assert _extract_usage(data) == {"prompt_tokens": 5, "completion_tokens": 8}
+
+
+def test_extract_usage_missing_or_invalid_ignored():
+    # 无 usage 字段 → 空 dict (记录侧回退估算)
+    assert _extract_usage({}) == {}
+    # 负值 / 非 int 一律丢弃, 不污染账本
+    assert _extract_usage({"usage": {"prompt_tokens": -1, "completion_tokens": "x"}}) == {}
+
+
+def test_capture_stream_usage_ollama_final_frame():
+    usage: dict = {}
+    _capture_stream_usage(
+        "ollama", '{"message":{"content":""},"done":true,'
+        '"prompt_eval_count":6,"eval_count":10}', usage,
+    )
+    assert usage == {"prompt_tokens": 6, "completion_tokens": 10}
+
+
+def test_capture_stream_usage_openai_sse_frame():
+    usage: dict = {}
+    _capture_stream_usage(
+        "openai_compatible",
+        'data: {"choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3}}',
+        usage,
+    )
+    assert usage == {"prompt_tokens": 2, "completion_tokens": 3}
+
+
+def test_capture_stream_usage_ignores_done_and_bad_json():
+    usage: dict = {}
+    _capture_stream_usage("openai_compatible", "data: [DONE]", usage)
+    _capture_stream_usage("openai_compatible", "data: {bad", usage)
+    _capture_stream_usage("ollama", "", usage)
+    assert usage == {}
+
+
+def test_record_llm_call_with_extracted_usage_sets_real(temp_db):
+    """usage 提取结果直连账本 → tokens_estimated=0 (B-2 核心验收)。"""
+    usage = _extract_usage({"usage": {"prompt_tokens": 3, "completion_tokens": 4}})
+    record_llm_call(
+        provider="sensenova", model="SenseChat-32B", task="chat",
+        prompt="p", response="r", ok=True, scene="chat", trace_id="t-usage",
+        prompt_tokens=usage.get("prompt_tokens"),
+        completion_tokens=usage.get("completion_tokens"),
+    )
+    row = get_connection().execute(
+        "SELECT tokens, tokens_estimated, prompt_tokens, completion_tokens "
+        "FROM llm_usage_log WHERE trace_id = ?", ("t-usage",),
+    ).fetchone()
+    assert int(row["tokens"]) == 7
+    assert int(row["tokens_estimated"]) == 0
+    assert int(row["prompt_tokens"]) == 3
+    assert int(row["completion_tokens"]) == 4
 
 
 def test_record_llm_call_failure_path(temp_db):

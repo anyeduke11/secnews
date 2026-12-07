@@ -148,11 +148,5 @@ def test_cubox_sync_optional(client, temp_db):
     assert res.status_code in (200, 202, 404, 503)
 
 
-def test_create_alert_rule_optional(client, temp_db):
-    """POST /api/alerts/rules 创建告警规则."""
-    res = client.post("/api/alerts/rules", json={
-        "name": "test rule",
-        "pattern": "fastapi",
-        "category": "ai",
-    })
-    assert res.status_code in (200, 201, 404, 422)
+# C-5 (v0.9.0 R2): create_alert_rule 用例随 alerts v1 HTTP 面退役删除 —
+# POST /api/alerts/rules 现由 410 垫片承接 (见 test_retired_endpoints_410.py)。

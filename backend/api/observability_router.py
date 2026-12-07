@@ -90,13 +90,13 @@ def put_thresholds(body: dict):
 
 @router.get("/channels")
 def get_channels():
-    """列出已注册 channel 类型 + 当前配置 (不返回凭据 secret, 仅元数据)."""
-    from backend.services.alert_channels import registered_channel_types
+    """列出已注册 channel 类型 + 当前配置 (凭据经 mask_channels 脱敏后回传)."""
+    from backend.services.alert_channels import mask_channels, registered_channel_types
     from backend.services.alert_dispatcher import load_channels_config
 
     return {
         "supported_types": registered_channel_types(),
-        "channels": load_channels_config(),
+        "channels": mask_channels(load_channels_config()),
     }
 
 
@@ -106,6 +106,7 @@ def put_channels(body: dict):
     from fastapi import HTTPException
 
     from backend.observability_records import record_audit
+    from backend.services.alert_channels import mask_channels
     from backend.services.alert_dispatcher import save_channels_config
 
     if not isinstance(body, dict) or "channels" not in body:
@@ -124,7 +125,7 @@ def put_channels(body: dict):
         )
     except Exception:
         pass
-    return {"ok": True, "channels": chs}
+    return {"ok": True, "channels": mask_channels(chs)}
 
 
 @router.post("/channels/test")
@@ -136,6 +137,7 @@ async def post_channels_test(body: dict):
         AlertPayload,
         build_channel,
         registered_channel_types,
+        sanitize_text,
     )
 
     if not isinstance(body, dict) or "type" not in body:
@@ -150,7 +152,9 @@ async def post_channels_test(body: dict):
     try:
         ch = build_channel(t, **cfg)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"build_channel 失败: {e}") from e
+        raise HTTPException(
+            status_code=400, detail=f"build_channel 失败: {sanitize_text(str(e))}"
+        ) from e
     if not ch.is_configured():
         raise HTTPException(status_code=400, detail=f"channel {t} 未配置 (env / config 缺失)")
     payload = AlertPayload(
@@ -167,7 +171,7 @@ async def post_channels_test(body: dict):
         res = await ch.send(payload)
         return {"ok": True, "type": t, "result": res}
     except Exception as e:
-        return {"ok": False, "type": t, "error": str(e)}
+        return {"ok": False, "type": t, "error": sanitize_text(str(e))}
 
 
 # ── v0.7 Batch ⑧ D4: api_events 采样降级配置 ─────────────────────────────
@@ -261,35 +265,16 @@ def put_sampling(body: dict):
 
 @router.get("/llm/health")
 def get_llm_health():
-    """per-provider 健康度快照: 窗口 (1m/5m/60m 失败率) + breaker 三态。"""
-    try:
-        from backend.services.ai_hub.provider_health import get_provider_health
-        return {"ok": True, "providers": get_provider_health().snapshot_all()}
-    except Exception as e:
-        return {"ok": False, "error": str(e), "providers": {}}
+    """per-provider 健康度快照 (实现见 observability_llm_health service)."""
+    from backend.services.observability_llm_health import llm_health_snapshot
+    return llm_health_snapshot()
 
 
 @router.post("/llm/health/{provider}/reset")
 def reset_llm_breaker(provider: str):
-    """手动复位 provider breaker (运维兜底; 迁移写 audit_log)。"""
-    try:
-        from backend.services.ai_hub.provider_health import get_provider_health
-        breaker = get_provider_health().get_breaker(provider)
-        pre = breaker.state
-        breaker.reset()
-        try:
-            from backend.observability_records import record_audit
-            record_audit(
-                actor="web",
-                action="llm_breaker.reset",
-                target=provider,
-                detail={"from": pre, "to": "closed", "reason": "manual"},
-            )
-        except Exception:
-            pass
-        return {"ok": True, "provider": provider, "state": breaker.state}
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
+    """手动复位 provider breaker (实现见 observability_llm_health service)."""
+    from backend.services.observability_llm_health import reset_provider_breaker
+    return reset_provider_breaker(provider)
 
 
 __all__ = ["router"]

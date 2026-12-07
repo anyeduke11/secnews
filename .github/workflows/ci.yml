@@ -153,7 +153,11 @@ jobs:
       run:
         working-directory: ./
     env:
-      HOTSPOT_FEATURE_GATES: '{"extensions": {"codegarden": false, "mcp": false, "sync": false, "tech_stack": false, "security_graph": false}}'
+      # v0.9.0 收口 (2026-12-07): 只覆盖**现存** gate — codegarden / sync / tech_stack
+      # 键已随四域删除与 C-5 第二批 (DEV-0520) 整体退役, 写在这里属"口径失真"
+      # (未知键被 extensions 宽容忽略, 行为等价)。现存 9 gate 中本 job 关 2 个:
+      # mcp (调试路由) + security_graph (安全图谱域), 其余走默认。
+      HOTSPOT_FEATURE_GATES: '{"extensions": {"mcp": false, "security_graph": false}}'
     steps:
       - uses: actions/checkout@v4
 

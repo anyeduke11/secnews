@@ -38,10 +38,49 @@ cd frontend && npm run build
 # → tsc + vite build，输出到 dist/
 ```
 
+## API Token 鉴权（v0.9.0 B-4，DEV-0518）
+
+后端默认启用本机回环凭据（FULLSITE_AUDIT P0-4 方案 A 全量落地）。三态由
+env `HOTSPOT_API_TOKEN` 决定：
+
+| env 状态 | 行为 |
+|----------|------|
+| 未设置（默认） | token 启用：读 `backend/data/api_token`，缺失自动生成随机值并 0600 落盘 |
+| 显式非空 | token 启用：按设定值校验 |
+| 显式 `""` | token 与来源守卫全部直通（回滚口径，见计划 §8；pytest 基线态） |
+
+凭据双通道：`X-Hotspot-Token: <token>` 优先，回退 `Authorization: Bearer <token>`
+（pi 引擎 SDK 原生走 Bearer）。豁免路径仅 `/api/health` 与静态资源；其余
+`/api/*` `/mcp/*` 读写均需凭据。
+
+携带面已自动接通（无需手工带头）：`frontend/vite.config.ts` dev 代理、
+`desktop/main.js` 内嵌后端 env + 反代、`agent-engine` builtin_fetch / 出站网关、
+`scripts/` 运维脚本（`scripts/common/api_token.py::auth_headers()`）。
+
+手工 curl 示例：
+
+```bash
+# 取 token（默认态直接读落盘文件；env 显式设定时同值）
+TOK=$(python3 scripts/common/api_token.py)
+curl -H "X-Hotspot-Token: $TOK" http://127.0.0.1:8000/api/hotspots?limit=5 | jq '.items|length'
+curl -X POST -H "X-Hotspot-Token: $TOK" -H 'Content-Type: application/json' \
+     -d '{"name":"demo"}' http://127.0.0.1:8000/api/<写接口>
+```
+
+来源守卫（同随 token 启用）：Host 必须是回环，写请求的 Origin/Sec-Fetch-Site
+不得跨站，带体写请求 Content-Type 必须是 JSON（表单/text → 415，防简单请求
+CSRF）。局域网访问需求显式追加可信 Host：
+
+```bash
+HOTSPOT_TRUSTED_HOSTS=192.168.1.10,hotspot.lan python run.py
+```
+
+临时回滚（不建议常开）：`HOTSPOT_API_TOKEN="" python run.py` 即回 B-4 前行为。
+
 ## 状态查询
 
 ```bash
-# 后端健康检查
+# 后端健康检查（豁免路径，无需 token）
 curl http://127.0.0.1:8000/api/health | jq '.'
 
 # 调度器状态

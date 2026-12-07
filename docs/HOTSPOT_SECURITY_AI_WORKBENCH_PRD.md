@@ -105,7 +105,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 | 内核 | 不可再拆的要求 | 唯一验收指标（可测、可复跑） | 2026-12-02 实测断点 | v0.9.0 验收线 |
 |---|---|---|---|---|
 | **K1 知识转化率** | 资讯→知识必须**自动发生**，且每条知识可归因到源资讯/情报 | `knowledge_conversion_rate` = 近 7 日新增知识 ÷ 近 7 日新增资讯；溯源率 = `source_intel_id` 非空占比 | 主线 `intel→v1_knowledge→wiki` 在 `backend/scheduler/` **零 job 注册**（`grep -rn knowledge_intake backend/scheduler/` 无命中）；自动跑的 kl_pipeline（4916 md）是**旁路**、不建 `v1_knowledge`（6 行） | 转化率 ≥ 1%；溯源率 **100%**；知识周增量 > 0 且由 job 产生（非人工 HTTP 触发） |
-| **K2 有回执的行动** | 每条建议/Case 必须落到一次**可验证执行**（run + artifact + receipt 三件套齐） | `run_receipt_rate` = 有 artifact 的 run ÷ 全部 run；`auto_run_7d` = 7 日内非人工触发的 run 数 | `pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）；`runner.py:219-221` 未启用即抛 `ExecutorDisabledError`；`v1_runs` 4 行且 `max(created_at)=2026-11-15` | `auto_run_7d` ≥ 5；`run_receipt_rate` = 100%；无 queued 悬挂 > 24h |
+| **K2 有回执的行动** | 每条建议/Case 必须落到一次**可验证执行**（run + artifact + receipt 三件套齐） | `run_receipt_rate` = 有 artifact 的 run ÷ 全部 run；`auto_run_7d` = 7 日内非人工触发的 run 数 | `pi_executor_enabled: bool = False`（`backend/config/__init__.py:135`）；`runner.py:219-221` 未启用即抛 `ExecutorDisabledError`；`v1_runs` 4 行且 `max(created_at)=2026-11-15` | **滚动口径**（D2 裁决 2026-12-06）：每日 ≥1 次真实执行且覆盖 ≥3 个不同案件（观察窗 14 天）；`run_receipt_rate` = 100%；无 queued 悬挂 > 24h（旧 `auto_run_7d ≥ 5` 一次性窗口口径废止） |
 | **K3 可观测的学习回路** | 用户行为必须**改变下一轮排序**，且改变量可见、可回归对比 | 每轮 tick 落 `boost_applied`（命中 ≠1.0 权重的次数）；信号覆盖率 = 有行为信号的资讯 ÷ 全部资讯 | boost 查表**轴错配**：`maintenance.py:201` 用 `intel_domain` 去查以 `PRACTICE_DOMAINS` 为键的权重表，**两集合交集 = `set()`** → 恒 1.0 空转且无告警；`attention_events` / `feedback_events` **0 行**；`advice_suppressions` 生成路径不回读（详见 §3.6 #2） | `boost_applied` > 0；消融复跑证明「删除该回路 → 产出排序发生变化」；金标集 n≥30 入库并有 diff 报告 |
 
 派生目标（保留原编号，口径已可数化）：
@@ -166,7 +166,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
-| **NAV4 四菜单 + V9 侧栏壳** | 🟡 改造中 (V9-B2, 2026-12-02) | 资讯雷达 `/` · 工作台 `/work` · 知识库 `/knowledge` · 设置 `/settings`；`SentinelShell` 仍唯一壳，形态 = 232px 暗色左侧栏（brand + 一级 4 项 + 底部 `.sn-system-card` 心跳；侧栏内无二级项，demo 的 userrow 不实现）+ 60px sticky topbar（面包屑 / CommandBar 搜索 / 主题 / 时钟）+ 其下 `.sn-subtabs` 二级导航条 + 内容区 `max-width:1240px`（`var(--shell-w)` 单一来源，`sentinel.css` 的 `.layout`/`.endnote` 同consume 该令牌）。〔历史：2026-09-13 NAV4 → 2026-12-01 R4 收口 NAV3（bandnav 16→10 chip）→ 2026-12-02 V9-B2 反转回 NAV4 并整体替换壳形态；`/knowledge` 恢复一级，`action` 仍为 `work` 别名，`/action` 三子路由与「路由树不动」沿用 R4；**bandnav 条与折叠偏好（实际键名 `bandnav-collapsed`，见 `lib/bandnavPrefs.ts` 删除点）随本批退役**，Logo 首页仍指 `/work`（R12 未变）〕 |
+| **NAV4 四菜单 + V9 侧栏壳** | 🟡 改造中 (V9-B2, 2026-12-02) | 资讯雷达 `/` · 工作台 `/work` · 知识库 `/knowledge` · 设置 `/settings`；`SentinelShell` 仍唯一壳，形态 = 232px 暗色左侧栏（brand + 一级 4 项 + 底部 `.sn-system-card` 心跳；侧栏内无二级项，demo 的 userrow 不实现）+ 60px sticky topbar（面包屑 / 主题 / 时钟；**CommandBar 命令栏已于 v0.9.0 整体退役**，搜索唯一入口 = 页内资讯搜索框） + 其下 `.sn-subtabs` 二级导航条 + 内容区 `max-width:1240px`（`var(--shell-w)` 单一来源，`sentinel.css` 的 `.layout`/`.endnote` 同consume 该令牌）。〔历史：2026-09-13 NAV4 → 2026-12-01 R4 收口 NAV3（bandnav 16→10 chip）→ 2026-12-02 V9-B2 反转回 NAV4 并整体替换壳形态；`/knowledge` 恢复一级，`action` 仍为 `work` 别名，`/action` 三子路由与「路由树不动」沿用 R4；**bandnav 条与折叠偏好（实际键名 `bandnav-collapsed`，见 `lib/bandnavPrefs.ts` 删除点）随本批退役**，Logo 首页仍指 `/work`（R12 未变）〕 |
 | **SentinelLayout 三层路由** | ⚠️ 部分退役 | `/` 资料层、`/action` 行动层、`/cases/:id` 深链 存活；`/judge` 和 `/judge/graph` 已重定向，`SentinelJudgePage` 组件存在但不可达 |
 | **PageLayout 工具页** | ✅ 53 路由 | 全部 lazy 加载，通过 `menuOf()` 自动归属四菜单（V9-B2 起：`/knowledge` `/deep` `/reviews` `/reader` `/tags` `/extract` 归知识库，`/action` `/report` `/cases` 归工作台） |
 | **SecNewsShell** | 已拆挂且工作树已删除旧文件 | 6 视图直挂 PageLayout；该删除在本轮开始前已存在 |
@@ -449,6 +449,26 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 | **R3** | IA 与死代码收敛 | 否，单独审批 | 保留 NAV4 与旧 URL 重定向；SecNews 同义视图改为共享实现；零路由消费者 Mock 删除；后端大文件拆分不得改变 API/数据契约 |
 
 **统一成功标准**：每条修复必须同时提交“复现命令 + 实际输出 + 自动化测试 + 独立 reviewer 三态结论”；任何 P0/P1 未关闭、完整性探测失败、写操作 500 或路由/壳回归，均不得收口。实现侧不得自评 PASS。
+
+### 4.2 全站整改线（FULLSITE R0–R3）与 2026-12-06 裁决（D1~D9）
+
+> **2026-12-06 立项**：依据 [`FULLSITE_AUDIT_2026-12-05.md`](audit/FULLSITE_AUDIT_2026-12-05.md)，新增第二条横切修复线，执行契约 = [`v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`](v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md)（R0 已交付 DEV-0499；R1 已交付 DEV-0500）。不改变 V1–V5 产品分期与 K1/K2/K3 内核，壳仍为 NAV4 四菜单。
+
+**owner 裁决（2026-12-06，批量采纳审计推荐）**
+
+| # | 裁决项 | 结论 | 落地面 |
+|---|---|---|---|
+| D1 | 控制面鉴权默认态 | 默认 token + Origin 校验 + TrustedHost + 引擎降权 | R2 C-6/C-7（B-4 剩余子项随之闭合） |
+| D2 | K2 判定标准 | 重定义为滚动口径：每日 ≥1 次真实执行且覆盖 ≥3 个不同案件（观察窗 14 天）；旧 `auto_run_7d ≥ 5` 废止 | §1.2 K2 行已同步改写；复跑脚本随 R2 |
+| D3 | LLM 密钥配置 | env-only + 首启代写 env | 冷启动闭环（R2） |
+| D4 | 自动确认阈值 | 0.6→0.9 + 人审队列 | A-6 已按 0.9 实现（DEV-0499），人审入口随 R2 |
+| D5 | 无入口页面 | 删 5（保留重定向）、并 2、挂 1；CR-3 只降不升 | R2 C-1 |
+| D6 | 知识加工页 | 合并流水线页 | R2 C-2 |
+| D7 | KPI 面板 | 按三内核重做，旧 K1~K5 折叠为「决策漏斗」 | R2 |
+| D8 | 已发布 102 条知识 | 抽检 30 条批量 retract；7.3/7.4 移出本计划（随卡 6 暂缓） | R2 C-8 范围收敛 |
+| D9 | i18n | 默认恒中文 | R3 D-6 |
+
+> 留痕：[`audit/PRD_ALIGNMENT_AUDIT_2026-12-06.md`](audit/PRD_ALIGNMENT_AUDIT_2026-12-06.md) §5。本线收口门 = 计划 §7（含 F5 独立复核文件）。
 
 ### V1 详细任务（学习回路接线）
 

@@ -1,6 +1,7 @@
 # UNIMPLEMENTED — 未实现功能台账
 
 > **状态 (2026-09-16, C3/DEV-0191)**: ✅ **Phase 4 五视图的未实现项已全部闭环** — khub/library/events/reader/quality 五页均为真实数据, 无占位残留。本台账保留为历史记录与口径档案; 后续新增占位功能时在此登记。
+> **C-1 收编 (2026-12-06, v0.9.0 R2 / D5)**: khub 与 reader 两页已降级为重定向并删除页面组件 — khub → `/knowledge`（聚合前厅无入口, 能力由知识总览承载）; reader → `/knowledge/deep-read/:id`（CR-2 深读出口保留, 批注能力保留在后端 API 与条目详情弹窗）。下表对应行保留为历史记录。
 > 原则: 前端"有壳有占位", 未实现的后端端点在代码内以 `// TODO: [DEV-XXXX] backend not implemented: <endpoint>` 登记, 页面上以「印章 + 空态」显式告知, **不展示伪造数据**。
 > 关联: 单一权威 PRD `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`; 收尾批方案 `docs/UI_REFACTOR_FOLLOWUP_PLAN_2026-09-16.md`。
 
@@ -8,10 +9,10 @@
 
 | # | 视图 | 路由 | 缺失端点 | 状态 | 前端处理 |
 |---|------|------|----------|------|----------|
-| 1 | 资料库前厅 khub | `/knowledge/khub` | 无 — `GET /api/knowledge/hub-stats` 已落地 (C3) | **已实现 (真实数据, C3/DEV-0191)** | 六源聚合统计卡 (编目/chunks/复习/漏斗/队列/门禁) + 逐源容错 (失败源显示 …) |
+| 1 | 资料库前厅 khub | `/knowledge/khub` | 无 — `GET /api/knowledge/hub-stats` 已落地 (C3) | **已实现 (真实数据, C3/DEV-0191); C-1 退役 → `/knowledge`** | 六源聚合统计卡 (编目/chunks/复习/漏斗/队列/门禁) + 逐源容错 (失败源显示 …) |
 | 2 | 编目室 library | `/knowledge/library` | 无 — 复用既有 `GET /api/knowledge/items` | **已实现 (真实数据, C1/DEV-0189)** | 领域/主题/类型/难度筛选 + 翻页 + 掌握度列 (SM-2 库内代理); 不建平行表 (wiki-first) |
 | 3 | 通稿审核 events | `/action/events` | 无 — 端点全部存在 | **已实现 (真实数据)** | `GET/POST /api/event-technique/*` 七端点全接: 类型进度 / 候选队列 / 通过 / 驳回(理由必填) / 批量通过 |
-| 4 | 清样深读 reader | `/reader/:id` | 无 — API 已存在 (v1.7 Phase 2), 既有表加 quote 列 (migration 118) | **已实现 (真实数据, C2/DEV-0190)** | 正文 + 批注全真实: B+ 四步抗漂移解析 / mark 高亮 / 选区批注 / 侧栏三态; 不写 wiki md |
+| 4 | 清样深读 reader | `/reader/:id` | 无 — API 已存在 (v1.7 Phase 2), 既有表加 quote 列 (migration 118) | **已实现 (真实数据, C2/DEV-0190); C-1 退役 → `/knowledge/deep-read/:id`** | 正文 + 批注全真实: B+ 四步抗漂移解析 / mark 高亮 / 选区批注 / 侧栏三态; 不写 wiki md |
 | 5 | 校对室 quality | `/quality` | 无 — 原型设想的 rules 端点已存在 | **已实现 (真实数据)** | `GET /api/quality/summary` 门禁卡 + `GET /api/info-filter/rules` 规则表 + 拒绝样本子标签 (旧 `/quality/rejection` 重定向兼容) |
 
 ## 明细

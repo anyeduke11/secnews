@@ -1,5 +1,218 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 收口微缺口闭合（2026-12-07，DEV-0521，未发版）
+
+收口自查中对独立审计代理结论逐项复验，取真缺口两处闭合、证伪其数字类指控（不复述）。
+
+### Changed
+
+- **`.pre-commit-config.yaml` 新增 `ci-workflows-parse` 钩**（计划 §3 R0.3 后半句「workflow 解析入 pre-commit」
+  此前只有定性声称、无落地）：`files: '^\.github/workflows/.*\.ya?ml$'` → `yaml.safe_load` 逐文件解析，
+  把 P0-2「CI 损坏 97 天」的成因转成可执行守卫（AGENTS.md 规则 12）。
+- **`metric_registry.signals_today.consumers` 纠偏**：删已失真的 `"/"`（SignalPanel 已随 B-6 signals 域下线，
+  `grep -rn signals_today frontend/src` 零命中），保留泛型出口 `GET /api/metrics/signals_today`
+  （路由确实存在：`health_stats.py:62 @router.get("/metrics/{metric_id}")`）—— 一概念一口径。
+
+### Verification
+
+- `pre-commit run ci-workflows-parse --all-files` **Passed**；负例 `/tmp/bad_ci.yml` → `ParserError`（守卫可失败，非空钩）。
+- `pytest backend/tests/test_metric_registry.py -q` **17 passed**；`ruff check` 通过；
+  `generate_meta --check` 全绿（routers **81** / core_routers 71 / jobs 56 / collectors 19 / services 149）；
+  `harness_analyze --check` exit 0。CR-1 / CR-3 无涉（零端点、零路由变更）。
+
+## [Unreleased] — v0.9.0 R2 / C-5 第二批退役（2026-12-07，DEV-0520，未发版）
+
+owner 裁决「推进 C-5 第二批退役 + 统一 410 垫片，CR-1 净增 ≤0」后执行；`tech_stack` 域连同 extension gate 键整体退场。
+
+### Changed
+
+- **15 端点 / 6 路由文件删除**：`tech_stack` 5 · `image` 2 · `kl_metrics_api` 4（含 health）· `kl_rollback` 1 ·
+  `knowledge_classify` 2 · `ops/kpi` 1（`kpi_api.py`）。
+- **统一 410 垫片 5 → 12 条**（`main.py::_RETIRED_PREFIXES`，沿用第一批五键契约）：新增 `/api/tech-stack`、
+  `/api/image`、`/api/kl/metrics`、`/api/kl/health`、`/api/kl/rollback`、`/api/knowledge/classify`、`/api/ops/kpi`；
+  `register_routers()` 先注册 ⇒ 存活路由优先匹配（遮蔽审计：`knowledge.py` 聚合器无装饰器，无存活路由吞前缀）。
+- **feature gate 10 → 9**：删 `tech_stack` 键（`feature_gates.toml` / `_registry_flags` / `core/routers.py` /
+  `extensions/__init__.py` / `settings_flags_api.py` / `AGENTS.md` 同步）。
+- **前端 gate 消费面**：`useFeatureFlags.ts` / `FeatureGatesCard.tsx` / `App.test.tsx` / `FeatureGatesCard.test.tsx` 四处收敛为 9 键。
+- **守卫测试同步**：`test_retired_endpoints_410.py` 期望表 +7 键、写方法 +3 例、openapi 断言 +12 路径、模块不可 import +6；
+  删测 `test_image_api.py`、`test_tech_stack_api.py`。
+
+### Verification
+
+- backend 全量 pytest：**4943 passed / 5 skipped / 0 failed**；定向三门 62 passed + 35 passed + 17 passed；`ruff check` 全绿。
+- 前端三门：`tsc --noEmit` 0 / vitest **845 passed / 117 files** / `vite build` 0。
+- `generate_meta --fix` AST 同步 routers **87 → 81**、core_routers **76 → 71**，`--check` 7/7 全绿；`generate_agent_docs --check` OK；
+  `harness_analyze --check` exit 0。
+- **CR-1 净 −15**（`@router.*` 398 → **383** ≤ 0 ✓）；**CR-3 `<Route` 55 持平**；零消费审计端点 383、strict **80** / baseline **91**。
+- F5 复核 `reviews/B-R0.5-C5B2.md`（与本批 R0.5 合并复核）。
+- **遗留（不粉饰）**：出口「零消费端点 ≤60」两批后仍未达成 —— strict 80 扣外部 agent 面 12 = **68 > 60**；剩余大头为未点名域
+  `sources` 17 / `observability` 11 / `kl` 9 / `knowledge` 9，是否开第三批待 owner 裁决。
+
+## [Unreleased] — v0.9.0 R0.5 量化验收闭合（2026-12-07，DEV-0519，未发版）
+
+计划 §3 R0.5 出口「金标准确率 ≥85%」此前只有定性声称、无可复核金标；本批补齐量化证据并做存量重标。
+
+### Added
+
+- **金标集 200 条独立标注**（`backend/tests/fixtures/intel_domain_golden.json`）：覆盖安全四域 + `other`，标注与规则实现相互独立（避免自证循环）。
+- **re-tag 脚本**（`scripts/retag_intel_domain.py`）：默认 dry-run 输出转移矩阵 → `--apply` 才写库；生产库执行一次，落 **154 行转移矩阵**。
+- **回归守卫**：`test_intel_domain_golden.py`（准确率下限断言）+ `test_intel_domain_retag.py`（幂等 / 转移矩阵 / 占比口径）。
+
+### Changed
+
+- `backend/services/intel_domain_service.py`：短词/缩写（`ai` / `ml` / `iot`）子串误命中改词边界匹配；中英文混排 + 连字符分词命中修正。
+
+### Verification
+
+- 金标 200 条实测准确率 **88.5% ≥ 85% ✓**（出口达成）；生产库无词/`other` 兜底占比 **99.2% → 3.2%（<10% ✓）**；
+  定向 pytest **10 passed**；`ruff check` 通过；re-tag 二次 dry-run 转移行数 = 0（幂等）。
+
+## [Unreleased] — v0.9.0 R1 补记 · B-4 鉴权默认态全量落地（2026-12-07，DEV-0518，未发版）
+
+兑现计划 §5 裁决 **D1=A（默认 token + Origin 校验）**：R1 期 B-4 只交付了「不依赖鉴权默认态」子项（DEV-0500
+告警掩码 / CSP / Electron），本批补齐默认态本体，为 C-6 出站统一出口 / C-7 引擎 L3 沙箱 / 引擎能力放开创设控制面前置。
+
+### Added
+
+- **token 三态**（新 `backend/api/api_token.py::resolve_api_token`）：env `HOTSPOT_API_TOKEN` 显式 `""` →
+  **完全关闭**（TokenAuth + RequestGuard 双直通 = §8 回滚口径）；非空 → 用设定值；未设置 → **默认启用**，
+  读 `<data_dir>/api_token`，缺失则 `secrets.token_urlsafe(32)` 生成 + 0600 **原子**落盘（`threading.Lock` +
+  锁内 double-check + 临时文件 + `os.replace`，闭合 F5 唯一 Minor）+ 进程内缓存。
+- **凭据双通道**：`X-Hotspot-Token` 优先 → `Authorization: Bearer` 回退（大小写不敏感，pi SDK 零改动）；
+  401 判定走 `secrets.compare_digest`（bytes 比较）。
+- **新 `backend/api/request_guard_middleware.py::RequestGuardMiddleware`**：Host ∉ 回环 ∪ `HOTSPOT_TRUSTED_HOSTS`
+  → 400；写方法 Origin 越界 / `sec-fetch-site: cross-site` → 403；带体写请求 Content-Type ∈
+  {form-urlencoded, multipart, text/plain} → 415。装配于 `main.py` L438 TokenAuth → L441 Guard（后注册先执行 ⇒
+  Guard 前置），整体跟随 token 三态门控。
+- **凭据链六面接通**：`agent_engine/supervisor.py`（注入已解析值，引擎不自生成）· `agent_engine/agentdir.py`
+  （空值→占位符）· `agent-engine/src/config.ts` + `builtins.ts`（`Authorization: Bearer` 仅受控只读取数）·
+  `frontend/vite.config.ts::devApiToken()`（dev 代理注入，含 SSE，前端代码零改动）· `desktop/main.js::apiToken()`
+  （壳侧反代注入 `x-hotspot-token`）· 新 `scripts/common/api_token.py::auth_headers`（被 **16 个**运维/压测/演练脚本消费）。
+- **验收测试 `backend/tests/test_b4_auth_default.py`**：23 用例函数 / 27 项 —— 未带凭据写请求 6 目标 × 4 方法全拒、
+  越界矩阵 15 例（10×401 + 2×403 + 3×415）、untrusted Host 400、每例 token 不回显、默认态并发唯一 token 回归。
+- **`.gitignore`（自查缺口，复核未覆盖）**：默认 token 落盘文件此前未被忽略（`?? backend/data/api_token`）→
+  加 `backend/data/api_token`、`backend/data/api_token.*.tmp`、`data/api_token`，`git check-ignore -v` 实证命中。
+- **`docs/RUNBOOK.md`**：新增「API Token 鉴权（v0.9.0 B-4，DEV-0518）」章（查看/轮换口径：删 `backend/data/api_token`
+  后重启即重生成；无 UI）。
+
+### Changed
+
+- `backend/api/token_auth_middleware.py` 154 → **99 行**：三态原语按 api 层 ≤150 行守卫（DEV-0513）**物理拆分**
+  而非扩豁免；`backend/api/middleware.py` re-export 折叠单行 import 回到 156 行（≤ 其豁免上限 159）。
+- `backend/tests/conftest.py` 无条件置 `HOTSPOT_API_TOKEN=""` → 既有 4937 用例直通口径不变。
+
+### Verification
+
+- backend 全量 pytest：**4964 passed / 5 skipped / 0 failed**（= DEV-0517 基线 4937 + 本批 27 项）；
+  定向三门 49 passed；`ruff check` 7 文件全绿。
+- 前端三门（`vite.config.ts` 变更后复跑）：`tsc --noEmit` 0 / vitest **845 passed / 117 files** / `vite build` 0。
+- `generate_meta --check` OK（routers **87** 持平 / jobs 56 / collectors 19 / services 149 / core_routers 76 /
+  migrations 150 / mcp_tools 21）；`generate_agent_docs --check` OK。
+- **CR-1 端点净增 0**（`@router.*` 装饰器 398 = C-5 冻结清单现网基线持平）；**CR-3 `<Route` 55 持平**。
+- F5 复核 `reviews/B-4-AUTH-DEFAULT-2026-12-07.md`：C1~C8 **成立**（Blocker 0 / Major 0 / Minor 1 → 已闭合）。
+
+## [Unreleased] — v0.9.0 R3 体验与工程（2026-12-06~07，DEV-0510/0512–0517，未发版）
+
+按计划 §3 R3（审计批次 D）交付 D-1~D-6 + F5 复核修复批；细节见 DEV_LOG 对应条目。
+
+### Changed
+
+- **D-1 CI 门（DEV-0510）**：6 job `timeout-minutes`、顶层 concurrency（cancel-in-progress）、gitleaks
+  `detect --no-git` HEAD 树口径（`.gitleaks.toml` 路径+内容双约束豁免）、覆盖率门、agent-engine job、e2e 密闭化。
+- **D-3 async-sqlite 收口（DEV-0512）**：AST 量测口径 101 → **0**；API 层纯同步 handler 改 `def`，含 await 路径包
+  `asyncio.to_thread`；守卫 `test_async_sqlite_guard.py` 断言违例 = 0。
+- **D-4 守卫测试三条（DEV-0513）**：`test_api_layer_guard.py` 4 守卫（api 零 SQL 直连 / 路由 ≤150 行 /
+  `_REPO_IMPORT_FREEZE` 只降不升 / 豁免有效性）+ `generate_meta.py` 数字口径行双源。
+- **D-5 弹层原语（DEV-0514）**：新 `primitives/Dialog.tsx` + `primitives/Confirm.tsx`（role=dialog / Escape /
+  focus trap / `--z-modal` 统一）；Dialog 统一 6 处弹层、Confirm 接入 9 组件、裸奔破坏性按钮 8 处补确认闸、
+  tablist a11y 5 站点（名单与计数经 F5 复核按 DEV-0517 就地修正）。
+- **D-2 前端数据层（DEV-0515）**：useQuery 竞态强化（gen 序号 + AbortController）；新 `usePoll` 轮询可见性门控
+  9 位点（含 useSSE hidden 挂起重连）；ErrorBoundary 下沉路由级；默认 pageSize 100→50 + `.flash-item` 虚拟化；
+  乱序竞态守卫 4 位点。
+- **D-6 工程治理（DEV-0516)**：i18n 默认恒中文（卡 7 A，删 `navigator.language` 自动切英文分支）；config 单轨 ——
+  删 **11 个 `feature_*` 字段**（8 个 core 路由开关转无条件 + tech_stack 双闸合一 + 3 死字段；仅存 `feature_mcp`
+  双开关契约）+ 4 个死非 feature 字段；`CORE_ROUTERS` 68→76 / routers 87 持平；4 脚本补 `--execute` 干跑门 +
+  `test_scripts_dry_run_guard.py` 守卫 3 用例。
+- **F5 复核修复批（DEV-0517）**：按 `reviews/B-R3-ENGINEERING-2026-12-07.md` 发现 F-1~F-10 逐项处置 ——
+  `kl_pipeline_api.py` 11 处漏转 `def` **实际补齐**、DEV-0514/0512 声称文本就地修正并留痕、F-7 复测不可复现登记。
+
+### Verification
+
+- 前端三门：`tsc --noEmit` 0 / 全量 vitest **845 passed / 117 files** / `vite build` 0；CR-3 `<Route` 55 持平。
+- `generate_meta --check` 全绿（routers **87** 持平 / core_routers 76）；backend 全量 pytest（终态，DEV-0517 修复后复跑）：**4937 passed / 5 skipped / 0 failed**。
+- F5 复核：六项实质交付成立；文本不实项已按纪律显式修正（非静默改写）后闭合。
+
+## [Unreleased] — v0.9.0 R2 结构批（2026-12-06，DEV-0501–0509 + DEV-0511，未发版）
+
+按计划 §3 R2（审计批次 C）交付 C-1~C-8 与 KPI 三内核面板；**C-5 出口「零消费端点 ≤60」未达成**（本仓冻结脚本
+两档 95/106），第二批候选已冻结待 owner 裁决。
+
+### Changed
+
+- **C-1 IA 收口（DEV-0501）**：删 5 / 并 2 / 挂 1（卡 3 D5=A）；**C-2 知识流水线合并（DEV-0502）**：
+  4 加工页 → 步骤条单页（卡 4 D6=A）。
+- **C-3 全文率三级标识（DEV-0503）**：full/summary/stub + 首页占比 + 深读拒 stub；
+  **C-4 相关性（DEV-0508）**：默认只看安全（安全四域 IN + 首屏占比 + localStorage 偏好开关）。
+- **C-5 死接口退役第一批（DEV-0509）**：alerts v1（11 端点）+ catchup（5）+ legacy migrate（8）+
+  CommandBarService/`command_log` 表（migration 153），统一 410 垫片；冻结清单
+  `docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md`；routers 92→87（CR-1 净减）。
+- **C-6 出站统一出口（DEV-0505）**：逐跳 SSRF 校验 + TLS 校验全开；**C-7 引擎 L3 沙箱（DEV-0504）**：
+  bash 复用 seatbelt profile。
+- **C-8 行动域可用化（DEV-0506）**：上下文带入 ID + 批量审核核验（7.3/7.4 已随卡 6 移出计划）；
+  **KPI 三内核面板（DEV-0507，卡 5 D7=A）**：K1 转化+溯源 / K2 回执 / K3 boost_applied，旧 K1~K5 折叠为决策漏斗。
+- **R2 F5 复核修复批（DEV-0511）**：数字门同步（routers 87 / core_routers 68 / services 149）+ migration 153
+  权威库 + 登记修正；首跑暴露 4 失败（retention.json 表引用 / CORE_PATHS 硬编码 ×2 / migration_131 断言方向）全部修复。
+
+### Verification
+
+- backend 全量 pytest **4928 passed / 5 skipped / 0 failed**（DEV-0511 修复批口径）；全量 vitest **820 passed / 114 files**；
+  `generate_meta --fix/--check` OK；CR-1 净增 ≤0、CR-3 `<Route` 55 持平。
+- 独立复核 `reviews/B-R2-REMEDIATION-2026-12-06.md`（发现项经 DEV-0511 处置闭合）。
+
+## [Unreleased] — v0.9.0 R1 可信批（2026-12-06，DEV-0500，未发版）
+
+按计划 §3 R1（审计批次 B）交付 B-1~B-7（含 B-3 数据卫生实跑）与 §6 取证项 1。
+
+### Changed
+
+- **B-1 口径注册表扩展**：≥11 条目「一概念一口径」；**B-2 失败落账**：注入故障 100% 落账、`ok:true` 必有结果。
+- **B-3 保留策略与 URL 去重（先快照后实跑）**：migration 151（main 补建 `quality_check_logs_archive` 修 062 漂移）
+  + 152（同 URL 存量合并去重，写入层保证恒一行）；超窗口行 **155,313 → 0**、同 URL 重复组 **821 → 0**
+  （hotspots 11,386 → 10,511，删 875 落选行）；孤儿收藏重指归零；`ai_scores` 29,455 历史孤儿登记为后续清理债。
+- **§6 取证项 1**：11-23~28 六天零入库归因 = 宿主/应用进程停摆（非采集失败、非质量门丢弃、无隐藏积压）
+  → B-3 对存量执行安全。
+- **B-4（不依赖鉴权默认态子项）**：告警掩码回传、CSP、Electron 加固；**B-5 话术清理**；
+  **B-6 signals 下线 + 冷启动四项真检查**；**B-7 文档与指令收口**（审计 §6.2 产品/技术原则写入 scoped AGENTS.md）。
+
+### Verification
+
+- backend 全量 pytest **4958 passed / 5 skipped / 0 failed**；全量 vitest 805；`generate_meta --check` OK
+  （routers 92 / services 148）；CR-1 端点净增 = 0（route decorators 467 vs 467）。
+- 独立复核 `reviews/B-R1-REMEDIATION-2026-12-06.md` 逐条成立（含 B-3 数据卫生数字复算）。
+
+## [Unreleased] — v0.9.0 R0 止血（2026-12-06，DEV-0499，未发版）
+
+按 `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` §3 R0 交付七项止血（A-2 密钥轮换属 owner 侧）。
+
+### Changed
+
+- **A-1 provider 路由与 401 熔断**：`/api/llm/evaluate` 按所选 provider 取端点与密钥（Agnes 密钥不再发往商汤端点）；
+  不支持的 provider 返回 `provider_unsupported` 不出站；401/403 连续 3 次熔断 600s（`auth_circuit_open`）。
+- **A-5 分类器误配**：`intel_domain_service` 类目标签正则由 `\b` 改 ASCII lookaround，
+  `http request smuggling` / `resource exhaustion` / `social engineering` 不再误标 TI / RCE / SOC。
+- **A-6 自证循环加闸**：情报→知识发布前新增类目闸（仅 security / ai_security 来源可发布，其余留 draft 并计入
+  `skipped_non_security`）；情报自动确认默认阈值 **0.6 → 0.9**（env `HOTSPOT_INTEL_AUTO_CONFIRM_CONF` 可覆盖）。
+  **阈值调整待 owner 追认（计划卡 2 / D4）。**
+- **A-7 测试密闭**：conftest autouse fixture 封死 `pi_transport.run_pi_print`，pytest 不再真实 spawn pi 子进程出网。
+- **A-8 COLLECT 24h 口径**：`/api/stats` 采集均值改由 `finished_at - started_at` 计算（原 `duration_ms` 列不存在导致恒 0）。
+- **A-3 / A-4 CI**：`ci.yml` 修复 YAML 缩进（`yaml.safe_load` 通过）；`backend/requirements.txt` 补 `mcp>=1.12,<2`；
+  `harness_analyze.py --check` 从 CI 移入 pre-commit（`.agents/` 不入仓）；lock 未重生成（DEVIATION，见 DEV-0499）。
+
+### Verification
+
+- 后端全量 **4931 passed / 5 skipped / 0 failed**；ruff 0；独立只读复核 `reviews/B-R0-REMEDIATION-2026-12-06.md`
+  七项逐条成立、判定 R0 可收口。
+
 ## [Unreleased] — 后端废弃接口退役与采集核查（2026-12-05，DEV-0494/DEV-0495，未发版）
 
 owner 裁决退役挂账零消费接口，并核查资讯雷达 30 分钟自动抓取。

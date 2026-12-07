@@ -1,12 +1,36 @@
 # DEV_LOG 全量索引
 
-> 共 362 条（主文件 25 条 + 归档 337 条）；最后更新 2026-12-05 15:50。
+> 共 386 条（主文件 25 条 + 归档 361 条）；最后更新 2026-12-07 12:17。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 25 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 369 个 = 解析条目 362 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 393 个 = 解析条目 386 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0521] | - | 2026-12-07 · v0.9.0 收口微缺口闭合 · workflow 解析守卫入 pre-c | `.pre-commit-config.yaml`（新增 `ci-workflows-parse` 钩）、`backen | - |
+| [DEV-0520] | - | 2026-12-07 · v0.9.0 R2 / C-5 第二批退役 · 15 端点 / 6 路由文 | 删 `backend/api/tech_stack.py`、`backend/api/image.py`、`backen | - |
+| [DEV-0519] | - | 2026-12-07 · v0.9.0 R0.5 量化验收闭合 · 200 条金标独立标注 + 分类 | `backend/services/intel_domain_service.py`、`backend/tests/fi | - |
+| [DEV-0518] | - | 2026-12-07 · v0.9.0 R1 补记 · B-4 鉴权默认态全量落地（兑现 D1=A） | `backend/api/api_token.py`(新)、`backend/api/request_guard_mid | - |
+| [DEV-0517] | - | 2026-12-07 · v0.9.0 R3 · F5 复核修复批（reviews/B-R3-ENG | `backend/api/kl_pipeline_api.py`、`DEV_LOG.md`（DEV-0512/0514  | - |
+| [DEV-0516] | - | 2026-12-07 · v0.9.0 R3 · D-6 工程治理：i18n 默认恒中文（卡 7 A | `backend/config/__init__.py`、`backend/api/_registry_flags.py | - |
+| [DEV-0515] | 2026-12-07 - | v0.9.0 R3 · D-2 前端数据层统一（useQuery 竞态强化 + usePoll 可见 | `frontend/src/hooks/useQuery.ts(+test)` · `frontend/src/hook | - |
+| [DEV-0514] | 2026-12-06 - | v0.9.0 R3 · D-5 弹层原语 Dialog/Confirm + 破坏性操作确认闸收口 + | `frontend/src/primitives/Dialog.tsx`(新)、`frontend/src/primit | - |
+| [DEV-0513] | 2026-12-06 - | v0.9.0 R3 · D-4 守卫测试三条合入（api→仓储冻结 / 豁免有效性 / 数字门覆盖） | `backend/tests/test_api_layer_guard.py`(新) · `backend/tests/ | - |
+| [DEV-0512] | 2026-12-06 - | v0.9.0 R3 · D-3 async 内同步 sqlite 清零 + AST 守卫入仓 | `backend/main.py`、`backend/api/*.py`（约 20 个）、`backend/collec | - |
+| [DEV-0511] | 2026-12-06 - | v0.9.0 R2 F5 复核修复批（数字门同步 + 权威库 153 + 登记修正） | `docs/ARCHITECTURE.md`、`CLAUDE.md`、`DEV_LOG.md`、`frontend/sr | - |
+| [DEV-0510] | 2026-12-06 - | v0.9.0 R3 · D-1 CI 门补齐（timeout/concurrency/gitleak | `.github/workflows/ci.yml`、`.gitleaks.toml`、`frontend/playwr | - |
+| [DEV-0509] | 2026-12-06 - | v0.9.0 R2 · C-5 死接口退役第一批（alerts v1 / catchup / leg | `backend/main.py` · `backend/api/{alerts,catchup,legacy_migr | - |
+| [DEV-0508] | 2026-12-06 - | v0.9.0 R2 · C-4 相关性（默认只看安全：安全四域 IN + 首屏占比 + 偏好开关） | `backend/repository/hotspot_repo.py` · `backend/services/hot | - |
+| [DEV-0507] | 2026-12-06 - | v0.9.0 R2 · KPI 三内核面板（D7：K1 转化+溯源 / K2 回执 / K3 boo | `backend/services/kernel_kpi_service.py`(新) · `backend/api/w | - |
+| [DEV-0506] | 2026-12-06 - | v0.9.0 R2 · C-8 行动域可用化（上下文带入 ID + 批量审核核验） | `frontend/src/components/sentinel/advice/AdviceQueuePanel{,. | - |
+| [DEV-0505] | 2026-12-06 - | v0.9.0 R2 · C-6 出站统一出口（逐跳 SSRF 校验 + TLS 校验全开 + ssl | `backend/utils/url_safety.py` · `backend/quality/url_content | - |
+| [DEV-0504] | 2026-12-06 - | v0.9.0 R2 · C-7 引擎 L3 沙箱（bash 复用 seatbelt profile  | `backend/agent_engine/sandbox.py`(新) · `backend/agent_engine | - |
+| [DEV-0503] | 2026-12-06 - | v0.9.0 R2 · C-3 知识全文率三级标识（full/summary/stub + 首页占比 | `backend/services/content_tier_service.py`(新) · `services/hu | - |
+| [DEV-0502] | 2026-12-06 - | v0.9.0 R2 · C-2 知识流水线合并（4 加工页 → 步骤条单页，D6 裁决落地） | `frontend/src/components/knowledge/KnowledgePipeline.tsx`(新) | - |
+| [DEV-0501] | 2026-12-06 - | v0.9.0 R2 · C-1 IA 收口（删 5 / 并 2 / 挂 1，D5 裁决落地） | `frontend/src/routes/index.tsx` · `routes/lazy-imports.ts` · | - |
+| [DEV-0500] | 2026-12-06 - | v0.9.0 R1 可信批收口（B-1~B-7，含 B-3 数据卫生实跑） | `backend/repository/migrations/151_quality_logs_archive_main | - |
+| [DEV-0499] | 2026-12-06 - | v0.9.0 R0 止血批收口（A-1/A-3~A-8 + 独立复核） | `backend/services/ai_hub/service.py` · `backend/services/int | - |
+| [DEV-0498] | 2026-12-05 - | 全站审计第一性复核 + 正式改造方案与开发计划落盘 | `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`(新) · `docs | - |
 | [DEV-0497] | 2026-12-05 - | 全站功能走查与代码审计（走查 36 页 + 六视角独立审查 + 门禁实测） | `docs/audit/FULLSITE_AUDIT_2026-12-05.md` · `docs/audit/FULL | - |
 | [DEV-0496] | 2026-12-05 - | 外部批登记收口配套：指标测试改判 + gitleaks 证据豁免 | `backend/tests/test_metric_registry.py` · `frontend/src/shel | - |
 | [DEV-0495] | 2026-12-05 - | 资讯雷达采集核查与优化 + AI 介入抓取设计 | `backend/collectors/ai_security_collector.py` · `docs/v0.9.0 | - |

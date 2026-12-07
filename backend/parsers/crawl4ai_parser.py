@@ -77,9 +77,11 @@ class Crawl4aiParser:
         层管理; 每请求级代理轮换随单例架构移除（BrowserConfig 在启动时
         固定）。死代码 proxy_pool 已随 DEV-0165 清理移除。
         """
-        # 延迟导入 crawl4ai
-        from crawl4ai.async_configs import CrawlerRunConfig
-
+        # 原先 ``from crawl4ai.async_configs import CrawlerRunConfig`` 写在
+        # client 判空**之前**, 等于在 client 层已保护的可选项之外再开一条未保护的
+        # 依赖路径: 未装 crawl4ai 的干净环境(CI)上 ImportError 先泄漏,
+        # "client unavailable" 降级分支根本到不了, 与模块 docstring
+        # 「未安装时 crawl() 返回空结果」自相矛盾 → 移到取到 client 之后再延迟导入。
         from backend.utils.crawl4ai_client import get_client
 
         client = await get_client()
@@ -89,6 +91,8 @@ class Crawl4aiParser:
                 success=False,
                 error="crawl4ai client unavailable",
             )
+
+        from crawl4ai.async_configs import CrawlerRunConfig
 
         # crawl4ai 0.9 的 CrawlerRunConfig 用 page_timeout (ms), 与
         # utils/crawl4ai_client.fetch_html 同一语义; 旧 timeout kwarg 会

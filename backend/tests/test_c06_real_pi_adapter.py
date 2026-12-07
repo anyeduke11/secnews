@@ -38,6 +38,17 @@ LOCK_PATH = REPO_ROOT / "runtime" / "upstreams.lock.json"
 # ---------------------------------------------------------------------------
 # R06: 真 vendor 路径检查 (offline)
 # ---------------------------------------------------------------------------
+# ``runtime/upstreams/`` 在 .gitignore 内 —— 干净 checkout (CI) 上没有 pi vendor
+# 检出。下面两条是对**本地 vendor 检出**的验收 (R06 一次性断言), 检出缺失时显式
+# 跳过而非伪报通过; 其余用例走 mock/注入路径, 不依赖检出。
+_vendor_checked_out = (VENDOR_PI_ROOT / ".git").exists() and LOCK_PATH.is_file()
+requires_pi_vendor = pytest.mark.skipif(
+    not _vendor_checked_out,
+    reason="runtime/upstreams/pi 为 gitignored 本地 vendor 检出，干净 checkout 无此路径",
+)
+
+
+@requires_pi_vendor
 def test_pi_vendor_path_exists_with_correct_commit():
     """R06 修复断言: runtime/upstreams/pi 存在 + HEAD == lock.commit_sha."""
     assert VENDOR_PI_ROOT.exists(), f"pi vendor 路径不存在: {VENDOR_PI_ROOT}"
@@ -54,6 +65,7 @@ def test_pi_vendor_path_exists_with_correct_commit():
     )
 
 
+@requires_pi_vendor
 def test_pi_vendor_sdk_module_present():
     """R06 修复断言: vendor 源码含 AgentSession SDK 入口 (与 lock.client_path 对齐)."""
     lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))

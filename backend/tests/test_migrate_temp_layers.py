@@ -13,6 +13,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -289,6 +291,10 @@ def test_dry_run_leaves_everything_alone(tmp_path: Path):
 # ---------------------------------------------------------------------------
 # 4. CLI 冒烟: --dry-run 在真实 retention.json 上不炸
 # ---------------------------------------------------------------------------
+@pytest.mark.skipif(
+    not (REPO_ROOT / "backend" / "hotspot.db").exists(),
+    reason="脚本以 backend/hotspot.db (gitignored 本地库) 为计划来源，干净 checkout 缺该前提",
+)
 def test_cli_dry_run_smoke():
     import subprocess
     proc = subprocess.run(

@@ -390,7 +390,14 @@ async def test_crawl_reuses_client_singleton(tmp_path, monkeypatch):
     fake_class = MagicMock(return_value=fake_instance)
 
     parser = Crawl4aiParser(crawl_config_path=p)
-    with patch.object(crawl4ai_client, "HAS_CRAWL4AI", True), \
+    # parser 内部对 crawl4ai 是延迟导入: 未装该可选依赖的环境(CI)上会先
+    # ImportError, 测的就不是"单例复用"了。按同文件既有惯例用 sys.modules 假化。
+    fake_async_configs = MagicMock()
+    fake_async_configs.CrawlerRunConfig = MagicMock()
+    with patch.dict(
+        "sys.modules",
+        {"crawl4ai": MagicMock(), "crawl4ai.async_configs": fake_async_configs},
+    ), patch.object(crawl4ai_client, "HAS_CRAWL4AI", True), \
          patch.object(crawl4ai_client, "AsyncWebCrawler", fake_class):
         r1 = await parser.crawl("https://example.com/1")
         r2 = await parser.crawl("https://example.com/2")

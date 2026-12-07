@@ -47,6 +47,13 @@ from pathlib import Path
 # 物理兑现 — P4 的 env 剥离只挡了环境变量, 挡不住直接读 DB 文件)。
 _CREDENTIAL_SUFFIXES = (".db", ".env", ".key", ".pem")
 
+# 规范凭据路径 (相对仓库根), **不依赖文件是否存在** 一律 deny:
+# existence-driven 扫描在干净 checkout (CI) 上会扫到空集, 于是「凭据禁读」
+# 这一条不变量在 CI 上根本不出现在 profile 里 —— 而凭据保护是不能取决于
+# 文件系统当前状态的。`data/api_token` (B-4, DEV-0518) 也不在后缀集内, 属
+# 同批补漏。deny 不存在的路径对 Seatbelt 合法且无副作用。
+_CANONICAL_CREDENTIAL_RELATIVES = (".env", "data/api_token", "backend/hotspot.db")
+
 # 资源上限默认值 (可被 plan/CLI 覆盖)。
 _DEFAULT_MAX_FILE_BYTES = 64 * 1024 * 1024  # 单文件 64MB
 _DEFAULT_MAX_OPEN_FILES = 256
@@ -139,6 +146,12 @@ def _credential_paths(workspace: str) -> list[str]:
         for entry in base.iterdir():
             if entry.name.endswith(_CREDENTIAL_SUFFIXES):
                 denied.append(str(entry.resolve()))
+    try:
+        repo_root = Path(os.getcwd()).resolve()
+    except OSError:
+        repo_root = None
+    if repo_root is not None:
+        denied.extend(str(repo_root / rel) for rel in _CANONICAL_CREDENTIAL_RELATIVES)
     return sorted(set(denied))
 
 

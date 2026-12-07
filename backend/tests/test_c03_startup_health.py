@@ -9,6 +9,7 @@ Mimosa 约束: SQL 参数绑定 (本文件全用 ? 形参).
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -89,7 +90,7 @@ def test_ruff_baseline_record() -> None:
     """
     import subprocess
     result = subprocess.run(
-        [".venv/bin/python", "-m", "ruff", "check", "backend/", "--output-format=concise"],
+        [sys.executable, "-m", "ruff", "check", "backend/", "--output-format=concise"],
         capture_output=True, text=True,
     )
     output = result.stdout + result.stderr

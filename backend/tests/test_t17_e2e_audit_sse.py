@@ -5,12 +5,23 @@
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.repository import db
 from backend.services.legacy_migrate_service import LegacyMigrateService
+
+# LegacyMigrateService 走 dev_data/seed.json (gitignored 本地迁移夹具): 缺失时
+# migrate_legacy_knowledge 静默返回空账 → 审计 0 行。该前提在干净 checkout (CI)
+# 上不成立, 显式跳过而非伪报通过 (audit actor 断言等语义仍覆盖于本地全量跑)。
+_SEED_PATH = Path(__file__).resolve().parents[2] / "dev_data" / "seed.json"
+requires_legacy_seed = pytest.mark.skipif(
+    not _SEED_PATH.is_file(),
+    reason="dev_data/seed.json 为 gitignored 本地夹具，干净 checkout 无该数据",
+)
 
 
 @pytest.fixture()
@@ -26,6 +37,7 @@ def app_client(temp_db):
 # ---------------------------------------------------------------------------
 # T16 收口 — audit_log 端点
 # ---------------------------------------------------------------------------
+@requires_legacy_seed
 def test_audit_log_endpoint_lists_legacy_migrate_events(app_client) -> None:
     """T16 service 写完 audit_log 后, GET /api/observability/audit 返 ≥1 行."""
     # 直接走 service 写 audit_log
@@ -42,6 +54,7 @@ def test_audit_log_endpoint_lists_legacy_migrate_events(app_client) -> None:
         assert item["actor"] == "c13_legacy_migrate"
 
 
+@requires_legacy_seed
 def test_audit_log_endpoint_filters_by_action(app_client) -> None:
     """?action=knowledge.legacy_migrated 返知识迁移审计 (T16 apply 后 ≥ 15)."""
     svc = LegacyMigrateService()

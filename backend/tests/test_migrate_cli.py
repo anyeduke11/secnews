@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 from backend.wiki_fs.store import WikiFs
@@ -45,7 +46,7 @@ def test_fresh_migrate(tmp_path: Path) -> None:
 
     result = subprocess.run(
         [
-            ".venv/bin/python",
+            sys.executable,
             "scripts/migrate_wiki.py",
             "--src",
             str(src),
@@ -85,7 +86,7 @@ def test_idempotent_migrate(tmp_path: Path) -> None:
     _make_dest(dest)
 
     cwd = Path(__file__).resolve().parents[2]
-    cli = [".venv/bin/python", "scripts/migrate_wiki.py", "--src", str(src), "--dest", str(dest)]
+    cli = [sys.executable, "scripts/migrate_wiki.py", "--src", str(src), "--dest", str(dest)]
 
     # First run: migrate all.
     r1 = subprocess.run(cli + ["--report", str(tmp_path / "r1.json")], cwd=cwd, capture_output=True, text=True)
@@ -113,7 +114,7 @@ def test_dry_run_no_writes(tmp_path: Path) -> None:
     cwd = Path(__file__).resolve().parents[2]
     result = subprocess.run(
         [
-            ".venv/bin/python",
+            sys.executable,
             "scripts/migrate_wiki.py",
             "--src",
             str(src),

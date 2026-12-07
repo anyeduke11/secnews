@@ -80,6 +80,10 @@ class TestIsolationActive:
     not _ISOLATION_GUARDED, reason="HOTSPOT_TEST_UNGUARDED=1 时守卫关闭"
 )
 class TestSentinelRejectsProductionPaths:
+    @pytest.mark.skipif(
+        not (_REPO_ROOT / "backend" / "hotspot.db").exists(),
+        reason="backend/hotspot.db 为 gitignored 本地库，干净 checkout 缺该哨兵前提",
+    )
     def test_sqlite_connect_to_real_db_rejected(self):
         """哨兵失败路径: sqlite 连接真实 HOT 库必须被守卫拒绝。"""
         real_db = _REPO_ROOT / "backend" / "hotspot.db"

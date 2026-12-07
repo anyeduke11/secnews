@@ -79,7 +79,12 @@ def _probe_feed_rows(db: Any) -> int:
     """TTL 缓存的 hotspots 行数探针 (仅在带关键词的 get_feed 里调用)。"""
     now = time.monotonic()
     state = _feed_fts_state
-    if now - state["checked_at"] < _FEED_ROW_PROBE_TTL_S:
+    checked_at = float(state["checked_at"])
+    # ``checked_at <= 0`` 是「从未探测」哨兵, 必须先判哨兵再判 TTL:
+    # 新开机 runner 的 ``monotonic()`` 基数只有数十秒 (< TTL 600s), 直接
+    # ``now - 0 < TTL`` 会把「未探测」误判为「缓存有效」, 于是永远返回初值
+    # rows=0、FTS 激活分支永不进入 (CI 干净环境首跑暴露, 本地因 uptime 大而掩盖)。
+    if checked_at > 0.0 and now - checked_at < _FEED_ROW_PROBE_TTL_S:
         return int(state["rows"])
     row = db.execute("SELECT COUNT(*) FROM hotspots").fetchone()
     rows = int(row[0]) if row else 0

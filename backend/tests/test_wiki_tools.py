@@ -13,6 +13,16 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+_WIKI_SOURCE_ROOT = Path(__file__).resolve().parents[2] / "llm-wiki-2.0"
+_PARITY_DIRS = ("items", "concepts", "learning", "content", "summaries")
+_wiki_corpus_ready = all(
+    len(list((_WIKI_SOURCE_ROOT / d).rglob("*.md"))) >= 20 for d in _PARITY_DIRS
+)
+requires_wiki_corpus = pytest.mark.skipif(
+    not _wiki_corpus_ready,
+    reason="llm-wiki-2.0/ 为 gitignored 真源语料，干净 checkout 无 5×20 md 文件",
+)
+
 
 # ===========================================================================
 # WikiEventRepo (纯 DB, 用 conftest 隔离的临时库)
@@ -103,6 +113,7 @@ class TestWikiRead:
         assert resp.status_code == 200
         assert "title: configured" in resp.json()["content"]
 
+    @requires_wiki_corpus
     def test_read_parity_across_five_allowed_directories(
         self, e2e_api_client: TestClient, tmp_path, monkeypatch
     ):

@@ -53,9 +53,12 @@ repos:
 
       # R0.3 后半补齐 (2026-12-07 DEV-0521): A-3 修的是 YAML 缩进, 本钩防回归 —
       # workflow 文件必须可被 yaml.safe_load 解析 (CI 损坏 97 天 P0-2 的直接守卫)
+      # DEV-0524 升级: 仅 safe_load 查不出 DEV-0522 的真根因 (`working-directory`
+      # 写在 `uses:` step 上 → YAML 合法、Actions 语义非法、job 解析期 0 秒失败),
+      # 改调 scripts/check_ci_workflows.py 一并做 step 键集 + job timeout-minutes 断言。
       - id: ci-workflows-parse
-        name: ci workflows yaml.safe_load
-        entry: .venv/bin/python3 -c "import sys, yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in sys.argv[1:]]; print('ci-workflows-parse-ok')"
+        name: ci workflows parse + actions semantics
+        entry: .venv/bin/python3 scripts/check_ci_workflows.py
         language: system
         files: '^\.github/workflows/.*\.ya?ml$'
         stages: [pre-commit]

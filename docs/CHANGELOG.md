@@ -1,5 +1,33 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 收口批：F5 复核落盘 + CI 绿灯终态 + 失实登记回改（2026-12-07，DEV-0525，未发版）
+
+### Added
+- **`reviews/B-R0.5-C5B2.md`**（F5 门禁产物）：合并两派 reviewer（首派终版 F-01~F-14 + 重派 S1~S11），每项由实现侧代理
+  **独立复算**后给三态结论（成立 / 不成立 / 无法判定）并附复算命令与实际输出。总体判定：F5 程序门禁**成立**、
+  R0.5 **部分成立**、C-5「零消费端点 ≤60」**不成立**。
+- **`docs/RUNBOOK.md` 新节「intel_domain 分类规则热修与存量重标」**：兑现 DEV-0519 此前失实的「已补登 RUNBOOK」声称；
+  写明「改规则 → 重启后端 → re-tag 收敛 → 复算」顺序（根因：`run.py` 启动后模块内词表不热生效）与
+  `AFTER(simulated)` 模拟投影 ≠ 现库实测 4.5% 的口径区分。
+
+### Changed
+- **三处失实登记回改**（Rule 12：改写并保留原证据，不删除）：re-tag「154 行转移矩阵」→ 实测全文 **13 行**／聚合 **6 行**
+  （`changed=13`，apply 子项无仓内工件 → **无法判定**）；「首派 reviewer 输出整体作废」→「**中间输出**四处不采信、
+  **同 agent 终版报告**复算后采信」；DEV-0523/0524 类型行的「CR-3 `55` 持平」→ **无法判定**。
+- **CR-1 口径固定**（计划 §2）：`@router.*` git 逐 ref 序列 430 → 422 → 422 → 383 → 383（单调不升），
+  并标注台账「398」属 C-5 冻结清单端点口径、与 `@router.*` 不同源。
+- **§1 G-V 出口回填**：「CI 全绿且带超时」由无法判定 → **成立**（run `47765714514` @ `b18fd40f` `conclusion=success`，
+  6 job 全 success、weekly job skipped；「带超时」由 `scripts/check_ci_workflows.py` C3 断言机械化）。
+- **CR-3 判定精确化**：路由静态守卫**存在**（`frontend/src/routes/__tests__/nav4_shell.test.tsx`：一级恰 4 项 /
+  `path=` 唯一 / chip 3-3-5-3）但**不锁总数**，与计划「36 → ≤30」无桥接（实测 unique `path=` 50）→ **无法判定**。
+
+### Verification
+- 交付面 commit `c46714b6`（docs-only）：pre-commit `generate_meta --check` **Passed**、`gitleaks --staged` **Passed**；
+  已 push，`git ls-remote origin main` = `c46714b639…`。
+- CI 终态：run `47765714514`（HEAD `b18fd40f`）`conclusion=success`；本 docs 批触发 run `47782261754`（终态另行回填）。
+  诚实口径：**未取得 job 级起止耗时**（`gh run view --json jobs` 不含 `startedAt/completedAt`），故只声称终态。
+- 本批所有回填数字均为当次复算输出，非引用 reviewer 结论。
+
 ## [Unreleased] — v0.9.0 G-V 收口：Actions 语义守卫 + F5 复核重派（2026-12-07，DEV-0524，未发版）
 
 ### Added

@@ -1,12 +1,15 @@
 # DEV_LOG 全量索引
 
-> 共 386 条（主文件 25 条 + 归档 361 条）；最后更新 2026-12-07 12:17。
+> 共 389 条（主文件 25 条 + 归档 364 条）；最后更新 2026-12-07 16:40。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 25 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 393 个 = 解析条目 386 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 396 个 = 解析条目 389 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0525] | - | 2026-12-07 · v0.9.0 收口批 F5 复核落盘 + CI 绿灯终态回填 + 失实登记 | `reviews/B-R0.5-C5B2.md`、`DEV_LOG.md`（DEV-0519/0520/0523/052 | - |
+| [DEV-0523] | - | 2026-12-07 · v0.9.0 G-V 收口 · CI backend 21 条失败密闭性修 | `backend/secnews_dashboard.py`、`backend/services/execution_r | - |
+| [DEV-0522] | - | 2026-12-07 · v0.9.0 G-V 收口 · CI 0s-failure 根因闭合 +  | `.github/workflows/ci.yml`、`backend/requirements.lock`、`docs | - |
 | [DEV-0521] | - | 2026-12-07 · v0.9.0 收口微缺口闭合 · workflow 解析守卫入 pre-c | `.pre-commit-config.yaml`（新增 `ci-workflows-parse` 钩）、`backen | - |
 | [DEV-0520] | - | 2026-12-07 · v0.9.0 R2 / C-5 第二批退役 · 15 端点 / 6 路由文 | 删 `backend/api/tech_stack.py`、`backend/api/image.py`、`backen | - |
 | [DEV-0519] | - | 2026-12-07 · v0.9.0 R0.5 量化验收闭合 · 200 条金标独立标注 + 分类 | `backend/services/intel_domain_service.py`、`backend/tests/fi | - |

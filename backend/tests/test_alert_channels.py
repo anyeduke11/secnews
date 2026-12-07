@@ -18,6 +18,9 @@ from datetime import datetime, timezone
 
 import pytest
 
+# P0-1: webhook 通道构造走 URL 安全校验, 用离线假解析器替代真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 # ============ Fixtures ============
 
 

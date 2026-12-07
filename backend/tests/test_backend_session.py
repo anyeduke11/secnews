@@ -17,6 +17,9 @@ import pytest
 
 from backend.collectors.session import BackendSession
 
+# P0-1: 会话层走 URL 安全预解析, 用离线假解析器替代真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 # ===========================================================================
 # 辅助函数
 # ===========================================================================

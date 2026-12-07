@@ -23,6 +23,9 @@ import pytest
 from backend.collectors import base as _base
 from backend.utils.http_text import decode_html_bytes, read_text_lenient
 
+# P0-1: RSS 抓取路径走 URL 安全预解析, 用离线假解析器替代真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 # GB2312 声明常见, 但 "•" (U+2022) 只在 GBK/GB18030 有编码 (0xA1 0xF9), 严格 gb2312 解码会炸
 _GBK_ONLY_TEXT = "招标公告•安全设备采购"
 

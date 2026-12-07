@@ -19,6 +19,11 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
+# P0-1: 采集链路走 URL 安全预解析, 用离线假解析器替代真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 # ---------------------------------------------------------------------------
 # arXiv Atom fixture — 按真实 export.arxiv.org 返回结构 (feed/entry xmlns,
 # 标题内嵌换行缩进, id 为 abs 链接)。published 用近期时间, 避开

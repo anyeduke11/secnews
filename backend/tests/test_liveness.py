@@ -22,6 +22,9 @@ from backend.wiki_fs.liveness import (
     sweep_liveness,
 )
 
+# P0-1: DNS 失败用例依赖解析器返回 gaierror, 用离线假解析器保证确定性 (不出网)。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 _BOOKMARK_HTML = """<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <DL><p>
 <DT><A HREF="http://example.test/ok">Alive Link</A>
@@ -87,7 +90,8 @@ class TestCheckUrl:
         assert check_url("http://example.test/missing") == "dead"
 
     def test_dead_dns_failure(self):
-        assert check_url("https://nonexistent.invalid.example", timeout=3.0) == "dead"
+        # 保留 .invalid (RFC 2606 保证不可解析) — 离线假解析器对其抛 gaierror
+        assert check_url("https://nonexistent.invalid/", timeout=3.0) == "dead"
 
     def test_blocked_private_ip_is_dead(self):
         """Mimosa triage T1 新语义: 环回/私网目标被 SSRF 防护拒收 → dead。"""

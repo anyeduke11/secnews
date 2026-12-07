@@ -24,6 +24,9 @@ from fastapi.testclient import TestClient
 from backend import proxy_config as pc
 from backend.collectors import base as _base
 
+# P0-1: 代理/直连链路测试会触发域名预解析, 用离线假解析器替代真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 
 @pytest.fixture
 def cfg_file(tmp_path, monkeypatch):

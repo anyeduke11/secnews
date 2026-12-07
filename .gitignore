@@ -216,3 +216,9 @@ sentinel-v9.html
 workspace/tmp_*
 # v0.9.0 P1 intel 域运行产物 (JSON 快照, 非源码; F5 reviews/V9-B4-B.md git 卫生项)
 /workspace/intel*.json
+
+# P0-2 根目录卫生 (2026-12-07): 零引用遗留目录摘索引, 本地文件保留不入库
+# skill_eval/ — 技能域 2026-11-19 整体退役后的 5 个黄金 fixture, 仓内零代码引用
+/skill_eval/
+# secnews-dashboard/ — 设计工具导出的静态页面 (4 文件), 仓内零引用
+/secnews-dashboard/

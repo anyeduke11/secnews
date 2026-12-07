@@ -14,6 +14,9 @@ import pytest
 # 断言零改动, 仅同步 import 路径。
 from backend.api.source_probe_api import classify_by_url_and_title
 
+# P0-1: SSRF 探测用例需要解析公网域名, 用离线假解析器替代真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 
 def test_classify_by_url_and_title_ai():
     assert classify_by_url_and_title("https://openai.com/blog", "OpenAI Blog") == "ai"

@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased] — v0.9.0 治理批 P0-1/P0-2：测试离线化 + 根目录卫生守卫（2026-12-07，DEV-0527，未发版）
+
+### Added
+- **测试离线守卫（P0-1）**：`backend/tests/conftest.py` 的 T01 隔离守卫扩展至 `socket.getaddrinfo`—普通测试解析公网域名即 fail-closed；
+  新增 `offline_dns` fixture（确定性假解析器 → 公网字面 IP `93.184.216.34`，`*.invalid` 仍抛 `gaierror`），11 个受影响测试文件接入。
+  守卫自身新增 3 条用例（负例 / 正例 / fixture 语义）。
+- **根目录卫生守卫（P0-2）**：`backend/tests/test_repo_root_hygiene.py` 锁「受版本控制的根一级条目 ⊆ 白名单」+ 根一级禁产物类文件名；
+  负例实证（临时注入 `ROOT_POLLUTION_PROBE.md` 必红）。
+
+### Fixed
+- **SSRF 旁路（离线化暴露的真缺陷）**：`backend/utils/url_safety.py::_parse_url` 对未加方括号的 IPv6 字面地址
+  （如 `http://fc00::1/`）会被 `urlparse` 切成 `host="fc00"` 从而绕过私有 IP 判定，此前仅靠 DNS 解析失败兜底；
+  现按 RFC 3986 在解析层直接拒收。
+
+### Changed
+- **根目录真实污染摘索引**：`skill_eval/`（技能域退役后遗留 5 fixture，零引用）、`secnews-dashboard/`（设计导出 4 文件，零引用）
+  摘除 git 索引并写入 `.gitignore`，本地文件保留；已 gitignore 的 30 个隐藏工具目录不做搬动。
+
 ## [Unreleased] — v0.9.0 收口批：权威 PRD 数字纠偏 + 守卫逃逸修复（2026-12-07，DEV-0526，未发版）
 
 ### Changed

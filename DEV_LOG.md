@@ -1,9 +1,26 @@
 
 
 > **本文件只保留最近 25 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0501_DEV-0501.md`](docs/devlog/archive-DEV-0501_DEV-0501.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0502_DEV-0502.md`](docs/devlog/archive-DEV-0502_DEV-0502.md)。
 > 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0527] 2026-12-07 · v0.9.0 治理批 P0-1/P0-2 · 测试离线化（DNS fail-closed 守卫）+ 根目录卫生守卫
+
+- **类型**: 测试质量 / 仓库卫生；零产品功能变更、零端点/路由变更（CR-1 净增 0）。
+- **背景**: 外部优劣分析指出「测试脱离真实网络即红」。复算确认：沙箱无 DNS 时 66 条用例成片红，而既有 T01 隔离守卫只拦 `socket.connect`，**拦不到先于 connect 失败的 `socket.getaddrinfo`** —— 解析走的是系统 resolver，不是 socket 连接。
+- **内容**:
+  1. **conftest `getaddrinfo` 守卫**（`backend/tests/conftest.py`）: `T01 隔离守卫` 扩展至 `socket.getaddrinfo`；本机名 / 字面 IP 放行（`_is_local_host` 走 `ipaddress` 字面判定，不解析），公网域名 fail-closed 抛 `AssertionError`。配套新增 `offline_dns` fixture：确定性假解析器把任意域名映射到公网字面 IP `93.184.216.34`，`*.invalid` 仍抛 `socket.gaierror`（保留「不可解析 host」语义）。
+  2. **受影响用例离线化**（11 文件加 `pytestmark = pytest.mark.usefixtures("offline_dns")`）: `test_url_safety` / `test_ssl_tls_guard` / `test_rss_path` / `test_proxy_builtin_fallback` / `test_alert_channels` / `test_arxiv_paper_collector` / `test_backend_session` / `test_crawl4ai_client` / `test_custom_source` / `test_fetch_chain_root_causes` / `test_liveness`。
+  3. **守卫自身用例**（`backend/tests/test_isolation_guard.py`）: 新增 3 条——域名解析被拒（负例）/ 字面 IP 放行（正例）/ `offline_dns` 假解析与 `.invalid` 语义。
+  4. **P0-2 根目录卫生**（`backend/tests/test_repo_root_hygiene.py` 新建）: 锁「受版本控制的根一级条目 ⊆ 白名单」+ 根一级禁止备份/截图/临时副本类文件名。**只锁 tracked**——根目录 30 个隐藏工具目录本就被 `.gitignore` 的 `.*/` 通配忽略，不入库、不构成历史污染（避免误按「99 项」口径做无收益搬动）。
+  5. **P0-2 真实污染摘索引**: `skill_eval/`（技能域 2026-11-19 退役后遗留 5 个黄金 fixture，仓内零代码引用）、`secnews-dashboard/`（设计工具导出静态页 4 文件，仓内零引用）—— `git update-index --force-remove` 摘除索引 + `.gitignore` 落盘规则，**本地文件保留不删**。
+- **顺带修复的真缺陷（离线化暴露）**: `backend/utils/url_safety.py::_parse_url` —— 未加方括号的 IPv6 字面地址（`http://fc00::1/`）被 `urlparse` 切成 `host="fc00"`，字面 IP 私有判定被**绕过**，此前仅靠「DNS 解析失败」兜底（遇泛解析/wildcard DNS 即成 SSRF 旁路）。现按 RFC 3986 在解析层直接拒收，新增用例 `test_unbracketed_ipv6_rejected_by_rfc3986`。
+- **验证**:
+  - 全量 pytest **4949 passed / 5 skipped / 0 failed**（离线守卫下，未设 `HOTSPOT_TEST_UNGUARDED`）；修复前 13 failed。
+    较基线 4943 条净增 **6 条**新守卫用例（isolation_guard +3 / repo_root_hygiene +2 / IPv6 解析 +1）。
+  - 四道静态门全绿：`generate_meta.py --check`（81/71/149/150/21 OK）、`generate_agent_docs.py --check`、`check_ci_workflows.py`、`ruff check`（15 文件）。
+  - 负例实证：临时 `git update-index` 注入根目录 `ROOT_POLLUTION_PROBE.md` → `test_root_entries_are_whitelisted` 变红；清理后复绿。
+- **口径说明**: 不引入 `responses`/`vcr` 等第三方 mock 库（Rule 2/3），复用标准库 `monkeypatch`；不给已 gitignore 的隐藏目录做搬动（Rule 3「只清自己的烂摊子」）。
 ## [DEV-0526] 2026-12-07 · v0.9.0 收口批 · 权威 PRD 数字纠偏 + `core_routers` 守卫逃逸修复 + 规则 11 留痕
 
 - **类型**: 文档一致性（规则 1「禁止静默漂移」）+ 守卫口径修复；零生产代码变更、零端点/路由变更（CR-1 净增 0）。
@@ -427,17 +444,3 @@
 - **验证**: 后端 `pytest test_content_tier + test_hub_stats + test_deep_read_service + test_knowledge_api` **39 passed**；ruff 触碰文件 All checks passed；`generate_meta --check` OK（services 148→**149** 已 --fix 同步 7/7 文档）；前端 `tsc` 0 / 全量 vitest **812 passed / 113 files**；新增守卫：后端 `test_content_tier.py`（阈值/独立复算一致/hub-stats 暴露/深读拒 stub）6 例、前端 KnowledgeHomePage 三级占比、KnowledgeLibraryPage stub 无深读入口、DeepReadMode stub 阻断 2 例。
 - **风险/挂账**: ① 「知识沉淀」侧仅保留既有类目闸（A-6），stub 不参与 compile 的过滤未做（编译队列口径变更影响面大，列后续批次）；② `entity_type=knowledge` 深读旧兼容分支未加 stub 闸（既有测试依赖，登记 DEVIATION）；③ R2 其余项（C-4~C-8、KPI 面板）未完成；④ 本批未提交。
 - **关联文件**: `backend/services/content_tier_service.py`(新) · `services/hub_stats_service.py` · `services/deep_read_service.py` · `api/knowledge_items.py` · `tests/test_content_tier.py`(新) · `tests/test_deep_read_service.py` · `backend/services/AGENTS.md`+`scripts/AGENTS.md`+`README.md`+`PROJECT.md`(数字 --fix) · `frontend/src/components/knowledge/home/KnowledgeHomePage{,.test}.tsx` · `components/knowledge/KnowledgeLibraryPage{,.test}.tsx` · `components/knowledge/DeepReadMode{,.test}.tsx` · `components/knowledge/deepReadModeModel.ts` · `api/knowledge.ts` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-06.md` · `DEV_LOG.md`(本条)
-## [DEV-0502] v0.9.0 R2 · C-2 知识流水线合并（4 加工页 → 步骤条单页，D6 裁决落地）
-
-- **时间**: 2026-12-06
-- **类型**: 修复批（前端 IA 合并 + 路由收编 + 入口改指；无后端改动、无 migration）
-- **触发**: owner 批量采纳 §5 审计推荐（D6）；执行面 = 计划 §3 R2 C-2 / 审计卡 4 选项 A。
-- **内容**:
-  - **合并页**：新增 `components/knowledge/KnowledgePipeline.tsx` — 单一头部（PageHeader）+ 4 步步骤条（导入→处理→编译→复利，`?step=<key>` 驱动，非法值回退导入），正文原样复用既有 4 个加工组件（业务不重写）；顶部差距 = 原先每页重复的 KnowledgeLayout 四卡片导航 + 快捷模式条在该页不再渲染。
-  - **路由收编**：删除 `/knowledge/{import,process,compile,compound}` 4 条子路由；新增顶层 `/knowledge/pipeline`；旧 4 深链由 `/knowledge` 下**单段动态兜底** `:legacyStep` → `LegacyKnowledgeRedirect` 重定向到对应步骤（已知路径映射 4 步，未知单段回落 `/knowledge`；不用 `*` 以免撞「1 path 1 声明」守卫）。
-  - **入口改指**：`KnowledgeHomePage`（AI 体系化 / 新建知识库）、`WikiView`（去编译）、`KnowledgeActionBar`（概念卡 / KL 进度 / 研判流）全部改指 `/knowledge/pipeline?step=…`；`KnowledgeTabs` 4 卡片 path 保留旧深链（兜底重定向承接），注释同步。
-  - **惰性导出**：`lazy-imports.ts` 删 `KnowledgeImport/Process/Compile/Compound` 4 个 export，新增 `KnowledgePipeline`。
-  - **守卫/台账**：`nav4_shell.test.tsx` 新增 C-2 describe（pipeline 路由存在 / 兜底映射 4 键 / 旧惰性导出不得复活 / 步骤条 aria）；**CR-3 基线 57 → 55**（−4 子路由 +1 兜底 +1 流水线）；`ROUTE_REGISTRY.md` 回改 + 决策行；计划 R2 状态 + 审计留痕 §7。
-- **验证**: `tsc --noEmit` exit 0；全量 `vitest run` **808 passed / 112 files / 0 failed**（含新增 `KnowledgePipeline.test.tsx` 4 用例：step 解析 / 步骤条 4 项 + aria-current / 点击切换 / 默认导入）；`vite build --logLevel error` exit 0。
-- **风险/挂账**: ① R2 其余项（C-3 全文率三级标识 / C-4 相关性 / C-5 死接口批量退役 / C-6 出站统一 / C-7 引擎沙箱 / C-8 行动域小项 / KPI 三内核面板）未完成；② R2 整体 F5 独立复核待收口派发；③ `KnowledgePage.test.tsx` 仍以本地 Routes 挂 4 组件测试（组件级覆盖，不依赖真实路由），未改；④ 本批全部未提交。
-- **关联文件**: `frontend/src/components/knowledge/KnowledgePipeline.tsx`(新) · `KnowledgePipeline.test.tsx`(新) · `routes/index.tsx` · `routes/lazy-imports.ts` · `routes/ROUTE_REGISTRY.md` · `routes/__tests__/nav4_shell.test.tsx` · `components/KnowledgePage.tsx` · `components/knowledge/{KnowledgeTabs,KnowledgeActionBar,KnowledgeActionBar.test}.tsx` · `components/knowledge/home/{KnowledgeHomePage,WikiView}.tsx` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-06.md` · `DEV_LOG.md`(本条)

@@ -127,6 +127,67 @@ def _t01_prod_hit(path: object) -> str | None:
     return None
 
 
+_LOCAL_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "0.0.0.0", ""})
+_FAKE_PUBLIC_IP = "93.184.216.34"
+
+
+def _is_numeric_host(host: str) -> bool:
+    """字面 IP (无需 DNS, 纯本地数值换算) — 不解析也不出网。"""
+    try:
+        import ipaddress
+
+        ipaddress.ip_address(host.strip("[]"))
+        return True
+    except ValueError:
+        return False
+
+
+def _is_local_host(host: object) -> bool:
+    """host 是否无需出网即可解析 (本机名 / 绑定通配 / 字面 IP)。"""
+    if host is None:
+        return True
+    if isinstance(host, bytes):
+        try:
+            host = host.decode("idna")
+        except Exception:
+            return False
+    h = str(host).strip().strip("[]").lower()
+    if h in _LOCAL_HOSTS:
+        return True
+    return _is_numeric_host(h)
+
+
+@pytest.fixture
+def offline_dns(monkeypatch: pytest.MonkeyPatch):
+    """P0-1: 用确定性假解析器替换 DNS, 让单测脱离真实网络。
+
+    - 任意域名 → 公网字面 IP ``93.184.216.34`` (url_safety 的 is_global 判定通过);
+    - 字面 IP → 原样返回 (与真实 getaddrinfo 行为一致);
+    - ``*.invalid`` → 抛 ``socket.gaierror``, 保留"不可解析 host"用例的语义。
+
+    用法: 模块级 ``pytestmark = pytest.mark.usefixtures("offline_dns")``。
+    需要自定映射 (如 DNS rebinding 回 127.0.0.1) 的用例自行 monkeypatch 覆盖。
+    """
+    import socket as _socket
+
+    real = _socket.getaddrinfo
+
+    def _fake_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+        h = host.decode("idna") if isinstance(host, bytes) else str(host or "")
+        if h.strip("[]").lower() in _LOCAL_HOSTS or _is_numeric_host(h):
+            return real(host, port, family, type, proto, flags)
+        if not h or h.rstrip(".").lower().endswith(".invalid"):
+            raise _socket.gaierror(
+                _socket.EAI_NONAME, f"[Errno -2] Name or service not known: {h!r}"
+            )
+        fam = family or _socket.AF_INET
+        ai_type = type or _socket.SOCK_STREAM
+        return [(fam, ai_type, _socket.IPPROTO_TCP, "", (_FAKE_PUBLIC_IP, port or 0))]
+
+    monkeypatch.setattr(_socket, "getaddrinfo", _fake_getaddrinfo)
+    return _FAKE_PUBLIC_IP
+
+
 def _t01_isolation_hook(event, args):
     if not _ISOLATION_GUARDED:
         return
@@ -160,6 +221,18 @@ def _t01_isolation_hook(event, args):
             if host is not None and str(host) not in ("127.0.0.1", "::1", "localhost"):
                 raise AssertionError(
                     f"T01 隔离守卫: 普通测试默认禁止出网 ({addr!r}); "
+                    "live/soak 场景用 HOTSPOT_TEST_UNGUARDED=1 独立运行"
+                )
+        elif event == "socket.getaddrinfo":
+            # P0-1 (DEV-0527): 无 DNS 环境下 getaddrinfo 先于 connect 失败, 原有
+            # socket.connect 守卫拦不到 — 单测会在断网沙箱里成片红。这里把域名
+            # 解析也纳入 fail-closed, 强制用例 mock 解析器而非依赖真实 DNS。
+            host = args[0] if args else None
+            if not _is_local_host(host):
+                raise AssertionError(
+                    f"T01 隔离守卫: 普通测试默认禁止 DNS 解析 {host!r}; "
+                    "需要解析的用例请 monkeypatch socket.getaddrinfo (见 "
+                    "test_url_safety.py / test_ssl_tls_guard.py), "
                     "live/soak 场景用 HOTSPOT_TEST_UNGUARDED=1 独立运行"
                 )
     except AssertionError:

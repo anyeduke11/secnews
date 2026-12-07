@@ -130,6 +130,13 @@ def _parse_url(url: str) -> tuple[str, str, str]:
             f"URL 缺少 scheme 或 host: {url[:80]!r}"
         )
 
+    # 未加方括号的 IPv6 字面地址: urlparse 会把 "fc00::1" 误切成 hostname="fc00",
+    # 后续私有 IP 判定被绕过 (P0-1 离线化后暴露: 此前只靠真实 DNS 查询失败兜底)。
+    if "[" not in parsed.netloc and parsed.netloc.count(":") >= 2:
+        raise UrlSafetyError(
+            f"IPv6 字面地址必须加方括号 (RFC 3986): {parsed.netloc!r}"
+        )
+
     scheme = parsed.scheme.lower()
     if scheme not in ("http", "https"):
         raise UrlSafetyError(

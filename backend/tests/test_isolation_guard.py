@@ -142,3 +142,26 @@ class TestSentinelRejectsProductionPaths:
         finally:
             client.close()
             server.close()
+
+    def test_dns_resolution_rejected(self):
+        """P0-1 哨兵失败路径: 域名解析同样 fail-closed (断网沙箱不再成片红)。"""
+        import socket
+
+        with pytest.raises(AssertionError, match="禁止 DNS 解析"):
+            socket.getaddrinfo("example.com", 80)
+
+    def test_literal_ip_resolution_allowed(self):
+        """正常路径: 字面 IP 无需 DNS, 解析放行。"""
+        import socket
+
+        infos = socket.getaddrinfo("127.0.0.1", 80, type=socket.SOCK_STREAM)
+        assert infos, "字面回环地址应可解析"
+
+    def test_offline_dns_fixture_substitutes_resolver(self, offline_dns):
+        """P0-1 正向能力: offline_dns 提供确定性假解析, 且保留 .invalid 语义。"""
+        import socket
+
+        infos = socket.getaddrinfo("example.com", 443, type=socket.SOCK_STREAM)
+        assert infos[0][4][0] == offline_dns
+        with pytest.raises(socket.gaierror):
+            socket.getaddrinfo("no-such-host.invalid", 443)

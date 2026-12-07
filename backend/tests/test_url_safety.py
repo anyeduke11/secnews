@@ -30,6 +30,9 @@ from backend.utils.url_safety import (
     validate_url,
 )
 
+# P0-1: 本文件校验 SSRF 预解析/钉 IP 逻辑, 解析器一律用离线假实现, 不依赖真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 
 # ---------------------------------------------------------------------------
 # validate_url — scheme 白名单
@@ -160,6 +163,15 @@ class TestLiteralIPv6:
         """方括号包裹的 IPv6 也应识别为 IP 并判定。"""
         with pytest.raises(UrlSafetyError):
             validate_url("http://[::1]/")
+
+    def test_unbracketed_ipv6_rejected_by_rfc3986(self):
+        """未加方括号的 IPv6 会误导 urlparse (只切出 "fc00"), 必须在解析层拒。
+
+        否则私有地址判定被绕过, 只剩 DNS 解析失败兜底 — 遇到泛解析/wildcard
+        DNS 时即成为 SSRF 旁路 (P0-1 离线化后暴露)。
+        """
+        with pytest.raises(UrlSafetyError, match="方括号"):
+            validate_url("http://fc00::1/")
 
 
 # ---------------------------------------------------------------------------

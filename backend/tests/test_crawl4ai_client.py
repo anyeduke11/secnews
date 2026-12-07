@@ -31,6 +31,9 @@ from backend.utils.crawl4ai_client import (
     is_available,
 )
 
+# P0-1: 采集链路走 URL 安全预解析, 用离线假解析器替代真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 
 def _published_meta() -> str:
     """页面级 article:published_time meta (当前 UTC 时间)。

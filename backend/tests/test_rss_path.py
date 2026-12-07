@@ -11,8 +11,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from backend.collectors.security_collector import SecurityCollector
 from backend.utils.business_days import current_week_start
+
+# P0-1: RSS 抓取路径仍走 url_safety 预解析, 用离线假解析器替代真实 DNS。
+pytestmark = pytest.mark.usefixtures("offline_dns")
 
 
 def _make_feedparser_mock(entries: list[dict[str, Any]], status: int = 200, bozo: bool = False):

@@ -14,6 +14,9 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
 
+# P0-1: 重定向守卫用例会走 safe_aiohttp_connector 的预解析, 用离线假解析器。
+pytestmark = pytest.mark.usefixtures("offline_dns")
+
 
 def _production_files() -> list[Path]:
     return [

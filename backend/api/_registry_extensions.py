@@ -97,9 +97,11 @@ def register_extensions(app: FastAPI) -> None:
     from backend.api import v1_knowledge_intake_api
     app.include_router(v1_knowledge_intake_api.router, tags=["v1-knowledge"])
     # v0.8.10 P4: 画像与场景化建议 (人工 CRUD + 建议队列, 无条件 core)
-    from backend.api import advice_api, org_profile_api
+    from backend.api import advice_api, advice_qa_api, org_profile_api
     app.include_router(org_profile_api.router, tags=["org-profile"])
     app.include_router(advice_api.router, tags=["advice"])
+    # v0.11.0 B5 FR-12: advice 角色质检端点 (自 advice_api 拆出, 同前缀)
+    app.include_router(advice_qa_api.router, tags=["advice"])
     # v0.11.0 B2 FR-5: 审批一屏六步流 (资源挂 advice 前缀, 同批退役 escalate)
     from backend.api import approval_flow_api
     app.include_router(approval_flow_api.router, tags=["approval-flow"])

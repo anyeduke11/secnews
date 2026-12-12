@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B5 FR-13 后终量，2026-12-13）：后端 5,201 passed / 5 skipped · 前端 927 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）· drill 4/4+6/6。
-> 最后更新：2026-12-13 09:10
+> 基线不可退（B5 FR-12 后终量，2026-12-13）：后端 5,212 passed / 5 skipped · 前端 927 passed · tsc 0 错 · `generate_meta --check` OK（routers 86 / services 155 / jobs 58 / migrations 157）· drill 4/4+6/6。
+> 最后更新：2026-12-13 10:40
 
 ## 批次状态
 
@@ -13,7 +13,7 @@
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
 | B4 商业载体 | ✅ 收口成立（2026-12-13） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件；复核链 R1/R2→回改 d1dda426→复验 R3（F-I 首判不成立→重做 8b338791→复验成立，四缺陷终态全成立）；后端 5,183/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · CI @8b338791 success · `reviews/v0.11.0-b4/SUMMARY.md`；残留待 owner 见 SUMMARY（keygen 12-27 硬步骤等） |
-| B5 收敛与可见 | 🟡 进行中（FR-10/11/13 ✅） | FR-10 TLP 分级实化：网关服务端三级判定 + tlp_source 审计 + 拒发留痕（DEV-0556，probe 6/6 + 真实 GREEN 记录）；FR-11 旁路收敛 D13=b：llm_pi_service 等效检查（同判定源 prepare/rehydrate/审计）+ BYPASS_EXEMPTION 豁免登记 + AST 守卫（DEV-0557，5,193/5skip）；FR-13 学习回路与阅读回流：ReviewMode 埋点接线（knowledge_item only）+ `GET /api/attention/learning-loop` 单端点聚合 + LearningLoopPanel 三态挂 /knowledge + 四目录处置登记 100%（DEV-0558，5,201/927；CI @8565b662 success）；余 FR-12/FR-14/FR-18 |
+| B5 收敛与可见 | 🟡 进行中（FR-10/11/12/13 ✅） | FR-10 TLP 分级实化：网关服务端三级判定 + tlp_source 审计 + 拒发留痕（DEV-0556，probe 6/6 + 真实 GREEN 记录）；FR-11 旁路收敛 D13=b：llm_pi_service 等效检查（同判定源 prepare/rehydrate/审计）+ BYPASS_EXEMPTION 豁免登记 + AST 守卫（DEV-0557，5,193/5skip）；FR-13 学习回路与阅读回流：ReviewMode 埋点接线（knowledge_item only）+ `GET /api/attention/learning-loop` 单端点聚合 + LearningLoopPanel 三态挂 /knowledge + 四目录处置登记 100%（DEV-0558，5,201/927；**CI @6d7bb93a success**）；FR-12 advice 角色质检面：新 skill advisor-qa + `POST /api/v1/advice/{id}/qa`（拆 advice_qa_* 过行数守卫）+ 角色×技能矩阵文档，真实产出计 B6 窗（DEV-0559，5,212）；余 FR-14/FR-18 |
 | B6 发布收口 | ⬜ 未开始 | 观察窗复核、v0.11.0 tag、FR-16 keygen 硬步骤、发布门 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
@@ -49,7 +49,8 @@
 - R2 链复验遗留：① `test_run_auto_execute.py`→`test_feature_gates.py` 顺序组合 6 failed（注册表单例泄漏；596e8a92 前树同败=既有债，全量串行绿）→ B14 工程债；② `V1Prototype.tsx:42` 帮助文案残留「升级 (escalate)」（退役文案）→ 随手批；③ `_ensure_material` SELECT→INSERT 非 UPSERT，双线程并发同 advice 理论撞 PK（失败留痕可重试自愈，单机单用户概率极低）→ 观察
 - `ExecutionPlanService.approve` 无信封 CAS（B2 前既有债，R2 reviewer 注记）→ 并入 FR-9 写回审计批评估
 - **B3 复核轮（R1/R2 观察，@2026-12-13）**：① 文档 prose 数字漂移在 generate_meta 钉值槽位外（本轮修 PROJECT core 73→74、scripts/AGENTS 迁移 150→157；候选守卫：prose 纳入 --check 需先给 `scripts/AGENTS.md` 类文件建槽位）；② `v1.ts` decided_by 注释「≤64」与后端校验 200 不符（随手批）；③ SentinelActionPage.test 硬编码 localStorage 键字面量 ×3（应 import `ONBOARDING_STORAGE_KEY` 常量，防漂移）；④ tools_registry 无法表达必填参数（靠 description 软约束 + handler 422 兜底，写回白名单批 FR-9 若扩 POST 面需重估）；⑤ R2 OBS-1 老用户升级首见向导（可跳过/可重入，FR-15 设计内）→ owner 干净机走查一并确认
-- **B5 FR-13 轮（@2026-12-13）**：① 12-10 快照「summaries 停 W44 / feed 停 2026-11」被当轮实测推翻（W50 已生成、feed 属 30 天沉降节奏）——FR 问题描述类快照数字在实施当日必须复跑，设计文档快照只作线索不作验收依据；② 面板每次进入 /knowledge 全表 COUNT 聚合（adoptions/dead_letters），当前毫秒级，数据涨大后需 TTL 缓存（heatmap 无缓存同型先例）→ 观察；③ attention_events 真实增长属生产观察项（埋点已接线，活库仍 0 行）→ B6 窗满按 PRD 验收「>0 且 14 天增长」
+- **B5 FR-13 轮（@2026-12-13）**：① 12-10 快照「summaries 停 W44 / feed 停 2026-11」被当轮实测推翻（W50 已生成、feed 属 30 天沉降节奏）——FR 问题描述类快照数字在实施当日必须复跑，设计文档快照只作线索不作验收依据；② 面板每次进入 /knowledge 全表 COUNT 聚合（adoptions/dead_letters），当前毫秒级，数据涨大后需 TTL 缓存（heatmap 无缓存同型先例）→ 观察；③ attention_events 真实增长属生产观察项（埋点已接线，活库仍 0 行）→ B6 窗满按 PRD 验收「>0 且 14 天增长」；④ `docs/ARCHITECTURE.md` 模块地图顶部框「SentinelShell NAV3」为 prose 残留（真源 NAV4），generate_meta 槽位不覆盖该短语——prose 漂移守卫候选（B3-① 同类实证再+1）→ 随手批
+- **B5 FR-12 轮（@2026-12-13）**：① tick 自动 QA 未接（熔断期 job 刷 session-keys 风险）→ 真实回合成功率稳定后再扩面；② QA 历史仅保留最近一次（body_json 单键），多轮质检需独立表 → 观察池；③ advisor.md 生成侧直读路径与 skills.py 注入面双轨并存，统一属引擎扩面后续
 - **B4 轮（@2026-12-13）**：① PRD FR-9「263 条」与活库实测 281（90 critical + 191 warn）漂移——B6 复核口径统一，文档数字以实测为准；② MCP stdio 直启不经 lifespan，FR-16 锁定仅覆盖 SSE 挂载面（开发者路径，DEV-0551 风险⑤）；③ alert_ack_sla_job 无 channel 配置时 dispatch 空转（dispatched:0），提醒可见性依赖 B5 告警渠道联调；④ FR-9 body 参数必填性沿用 registry 同款软约束（description+422 兜底，同 B3-④ 未解）；⑤ 干净机 FR-17 走查 + FR-16 首启 trial 起算点口径（后端首读非装机）→ owner/定价页素材；⑥ 复验 N-2：`POST /api/wiki/write`（MCP 21 tools 家族唯一 HTTP 直连写面）不在 FR-16 锁表——与 proposals 域 copilot-draft/draft-judgment/failed 随前缀过度锁定同属切分表边界，并 FR-18 定价页素材 owner 复核一并裁决；⑦ 复验 N-4：`generate_meta --classify` 不校验路径存在性（不存在路径也输出 core），工具卫生候选；⑧ 复验测试学训：钉值样例必须取自产生器实际输出形态（F-I 首轮红测漏网根因，DEV-0555）
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
@@ -145,6 +146,14 @@
 - **目录处置登记 100%**：`docs/v0.11.0/FR13_OUTPUT_DIRS.md`——summaries **恢复**（weekly-2026-W50 实测存在，weekly_maintenance 链活跃）/ feed **恢复-正常**（30 天沉降节奏非断链）/ digest、sources **退役**（全仓零写入方；简报能力由 digests 表 + `/` 简报卡承接），退役目录保留磁盘不删（wiki 根属 owner 域）。
 - **验收状态**：面板三态组件测试 5 ≥3 ✅ · K3 KPI 非 null（活库 boost sum=11 / runs_with_meta=20 / last_run 2026-12-12）✅ · 目录登记 4/4 ✅ · attention_events>0 且 14 天增长 → **生产观察项**（埋点已接、活库 0 行，B6 窗满复核，同 FR-7 adoption 处置）。
 - **数字**：后端全量 5,201 passed / 5 skipped（474.99s，+8）· 前端全量 927 passed（+7）· tsc 0 错 · vite build ✓ · ruff ✓ · `generate_meta --check` OK。
+
+## B5 已完成（FR-12 advice 角色质检与角色×技能矩阵，DEV-0559）
+
+- 新 skill `backend/config/advice_skills/advisor-qa.md`（四维检查 + pass/needs_fix/reject 裁决），与生成模板 advisor.md（ai_hub 直读路径）明确分离。
+- `POST /api/v1/advice/{id}/qa` → `advice_qa_service.qa_draft`：命名会话 `advice:{id}`（role=advice, skill=advisor-qa 注入面）→ 回合解析 → 消毒（非法 verdict 钉 needs_fix）→ 合入 `body_json["qa"]` 留痕；失败全路径 fail-soft 不写脏痕。
+- 行数守卫处置：advice_api/advice_service 超限 → 按 R3 先例拆 `advice_qa_api.py`/`advice_qa_service.py`，routers 85→86 / services 154→155 / core_routers 75→76 同 commit `generate_meta --fix`。
+- 矩阵文档 `docs/v0.11.0/FR12_ROLE_SKILL_MATRIX.md`：intel 活跃 166 / advice-qa 本批激活 / knowledge-editor·reporter 零消费列后续；真实非 intel 产出受阻于运行环境（引擎 401 token 不一致 + R1 熔断），owner 复跑命令在册，计 B6 窗。
+- 数字：新测试 11 passed · `-k advice` 95 passed 无回归 · 后端全量 5,212/5skip（+11）· ruff ✓ · `generate_meta --check` OK。
 
 ## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）
 

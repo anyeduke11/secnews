@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 423 条（主文件 14 条 + 归档 409 条）；最后更新 2026-12-13 06:51。
+> 共 424 条（主文件 14 条 + 归档 410 条）；最后更新 2026-12-13 07:25。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 14 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 430 个 = 解析条目 423 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 431 个 = 解析条目 424 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0559] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 FR-12 Pi 多角色消费——advice 角色质 | 新 `backend/config/advice_skills/advisor-qa.md`、新 `backend/se | 质检面选 **draft 维度命名会话**而非 tick 隐式触发：① 新 skill `advisor-qa.md`（四维检查：相关性/证 |
 | [DEV-0558] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 FR-13 学习回路面板与阅读回流复活 | `frontend/src/components/knowledge/ReviewMode.tsx`（埋点）、`Revi | ① 埋点接 ReviewMode：`currentReview` 为 `entity_type==='knowledge_item'` 时  |
 | [DEV-0557] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 FR-11 llm_pi_service 旁路收敛（ | `backend/services/llm_pi_service.py`、`backend/tests/test_llm | D13=b = 旁路保留 + **等效检查** + **显式豁免登记**（c 退役编排层列 v1.0.0 后方向）：① `call()` 在 |
 | [DEV-0556] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 FR-10 TLP 分级实化（C6 空机制 → 服务 | `backend/agent_engine/outbound.py`、`backend/api/agent_engine | 判定放**网关服务端**（唯一全流量必经点）：① `resolve_level(explicit, kinds, rules)` 三级——显 |

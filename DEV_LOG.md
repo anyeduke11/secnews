@@ -1,9 +1,19 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0544_DEV-0544.md`](docs/devlog/archive-DEV-0544_DEV-0544.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0545_DEV-0545.md`](docs/devlog/archive-DEV-0545_DEV-0545.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0559] 2026-12-13 · v0.11.0 B5 FR-12 Pi 多角色消费——advice 角色质检面 + 角色×技能矩阵
+
+- **时间**: 2026-12-13 09:30–10:10
+- **类型**: 功能实现（v0.11.0 B5 第四 FR，PRODUCT_DESIGN §4 角色×技能矩阵落点）
+- **关联文件**: 新 `backend/config/advice_skills/advisor-qa.md`、新 `backend/services/advice_qa_service.py`（qa_draft + 消毒三函数, 自 advice_service 拆出）、新 `backend/api/advice_qa_api.py`（POST /{id}/qa, 自 advice_api 拆出, 同前缀注册于 _registry_extensions）、`backend/repository/advice_repo.py`（write_qa）、`backend/tests/test_fr12_advice_qa.py`、`docs/v0.11.0/FR12_ROLE_SKILL_MATRIX.md`；`generate_meta --fix` 数字同步（routers 85→86 / services 154→155, ARCHITECTURE/AGENTS×3/README/PROJECT/CLAUDE）
+- **问题描述**: 166 session 全 role=intel（advice/knowledge/workflow 三 skill 零消费）——引擎多角色能力面从未生产使用；PRD 建议激活 advice 角色做「画像补齐后建议质检/摘要」。
+- **实现思路**: 质检面选 **draft 维度命名会话**而非 tick 隐式触发：① 新 skill `advisor-qa.md`（四维检查：相关性/证据/可执行性/风险标注；裁决规则 编造→reject、有疑→needs_fix、全过→pass）——与生成模板 advisor.md 分离，**advisor.md 是生成侧直读模板（不经 skills.py 注入面），QA 走注入面**，矩阵文档把这条区分写明防误读；② `qa_draft` 按 `advice:{draft_id}` use_session（key 落 session-keys 索引=可取证「哪次会话质检的」），用户消息只放草稿数据块（注入去重取舍与 intel_service v26 同型）；③ 结果消毒：verdict 越枚举钉成 needs_fix 并追加 issue（有疑点交人工，不静默放行）、issues 单条 ≤100 字 ×20 条、summary ≤400 字，然后**合入 body_json["qa"] 留痕**（沿用 dismiss 留痕先例，不新增列/迁移——PRD §5.4 改动边界）；④ 失败全路径 fail-soft（引擎不可达/回合 error/无 JSON/超时 → ok=False+error，**不写脏痕**）；⑤ 端点 `POST /api/v1/advice/{id}/qa`（asyncio.to_thread，get_draft 404 先于引擎触达）。
+- **核心变更**: 首个非 intel 角色的引擎会话生产接线落地；角色×技能消费矩阵文档上线（intel 活跃 / advice-qa 本批激活 / advisor.md 直读路径与 knowledge-editor·reporter 零消费各自去向写明）。行数守卫处置：qa 直加使 advice_api 163>150、advice_service 938>800（api 豁免清单**单调收缩禁新增**）→ 按 R3 拆分先例落 `advice_qa_api.py`/`advice_qa_service.py`（URL 不变, 同前缀注册）, 主文件回 149/791 行, 不留新行数债（FR-14 工程债批正是要清这类账）。
+- **测试验证**（实测）: 新 `test_fr12_advice_qa.py` → **11 passed**（成功留痕+调用钉值 / prompt 数据块不含生成模板 / 引擎不可达 body 不动 / 无 JSON 不落痕 / 超时 / 轮询中断 / 非法 verdict 钉值 / 消毒截断 / advisor-qa 可发现+注入 / write_qa 缺行 0 / 端点注册+404）· `-k advice` 全族 **95 passed** 无回归 · 后端全量 **5,212 passed / 5 skipped**（459.84s；5,201+11） · ruff ✓。真实非 intel 产出实测受阻于运行环境（引擎进程 401：AGENT_ENGINE_TOKEN env 不一致 + ai_hub 全 provider 熔断 R1），执行序与复跑命令落 `FR12_ROLE_SKILL_MATRIX.md`（owner 同 env 触发），计 B6 观察窗（同 FR-6/FR-7 两层制）。
+- **潜在风险**: ① QA 依赖引擎回合，LLM 供应崩塌期端点恒 fail-soft ok=False——机制可用≠内容可用，B6 窗满前面板/统计勿把它读成「质检全部通过」；② qa 写在 body_json 内与生成内容同列共存，未来若加 QA 历史需换独立表（当前只保留最近一次）；③ tick 自动 QA（草稿生成后小批量自动质检）未接——列观察池，等真实回合成功率稳定再扩面，避免熔断期 job 空转刷 session-keys。
 ## [DEV-0558] 2026-12-13 · v0.11.0 B5 FR-13 学习回路面板与阅读回流复活
 
 - **时间**: 2026-12-13 06:00–07:10
@@ -158,24 +168,3 @@
   - 存量 confirmed 行 status_source=NULL 不可回退（诚实不可回溯），发布说明需披露；新 auto 确认自本 commit 起才有留痕。
   - batch 上限 50/次 + reject 联动 advice dismiss：大批量驳回会连带 dismiss 大量建议（设计内，与单条同语义），研判队列 UI 已提示失败条数。
   - FR-4「14 天 ≥10 天有人工研判」是观察窗指标（B6 复核），本轮只交机制面。
-## [DEV-0545] 2026-12-13 · v0.11.0 B2-FR-6 机制面：run tick meta 落账 + budget 列接线（C12）+ drill 演练脚本适配引擎新边界
-
-
-- **时间**: 2026-12-13 00:20–00:50
-- **类型**: 功能实现（v0.11.0 B2 首批，FR-6 机制侧三件）
-- **关联文件**: `backend/scheduler/jobs/maintenance.py`（run_auto_execute_tick_job 返回 dict）, `backend/repository/run_repo.py`（`_budget_from_envelope` + set_execution_plan COALESCE 接线）, `backend/tests/test_run_auto_execute.py`（+3 job 层用例）, `backend/tests/test_execution_plan.py`（+2 budget 用例）, `scripts/drill_v0810_t3.py`（T3-tools 工作根迁 workspace + allowedPaths 显式声明）, `docs/v0.11.0/PROGRESS.md`（B1 收口+B2 底账）
-- **问题描述**: ① `run_auto_execute_tick_job()` 返回 None → `ensure_instrumented` 只在 dict 返回时落 `job_runs.meta_json`（jobs/_runtime.py:127），run tick meta 316 条全 NULL，K2「行动有回执」不可观测（同形态教训=advice tick 108 条，DEV-0446 已修而 run tick 漏网）。② C12：`v1_runs.budget_tokens/budget_seconds` 建表（101 :54-55）后无任何写入入口（run_service 恒 None，repo/api 只透传）。③ FR-6 验收基线 `drill_v0810_t3.py` T3-tools 场景 FAIL（HTTP 400）——12-02 引擎边界收紧（64712369：`resolveSessionCwd` 要求会话 cwd 在 repoRoot 内且不在 protected 树；写路径走 `AGENT_ENGINE_ALLOWED_PATHS`）后演练脚本仍把 /var/folders 临时目录当会话工作根，越界即 400；属既有欠账（stash 到干净 HEAD 复现一致），首次被 FR-6 验收暴露。
-- **实现思路**（技术决策原因）:
-  - job 返回 `{attempted,done,failed,skipped,errors}`：业务性 failed（单条 run 执行未成功）不置 errors——否则 job_runs 被业务噪音刷红，与 advice_tick fail_count 先例一致；tick 本体未捕获异常返回 `errors=1` 的 dict 且不冒泡（instrument 记 ok=False，不吞成假成功也不炸调度循环）。
-  - budget 接线落点选 `RunRepository.set_execution_plan` 单点（service 三处 submit/approve 调用全覆盖），SQL 用 `COALESCE(?, col)` 防后续无 plan 信封重写冲掉已接线值；派生源只取审批信封（D15=b 最小写面，禁止另造预算配置）：seconds=`plan.total_timeout_sec`（执行体实际消费的总预算，schema 默认 600），tokens=`agent_engine.agentdir.MAX_TOKENS`（引擎会话 maxTokens 同源常量，函数内惰性 import 避免 repo→agent_engine 模块级耦合；取不到返回 None 不臆造）。
-  - drill 适配选「工作根迁 `workspace/drill-t3-<pid>/` + `AGENT_ENGINE_ALLOWED_PATHS` 显式声明」而非放宽引擎策略：红线语义（deny-all 负向 + 白名单阳性对照）不变，且 sandbox profile 的 `_write_paths` 本就同源 allowed_paths（sandbox.py:41），macOS 层与引擎层一次声明同时满足。
-- **核心变更**: run tick 每轮 meta 可观测（FR-6「run tick meta 100%」）；budget 两列自信封接线（FR-6「budget 两列非 NULL」机制面）；T3-tools 演练恢复（「drill 25/25 回归」基线）。
-- **测试验证**（均本轮实测）:
-  - 新增 5 用例：job 层 3（dict 结构断言/业务 failed 时 errors=0/异常路径 errors=1 不抛）+ budget 2（信封派生 900/4242 与 MAX_TOKENS、无 plan 信封 COALESCE 保旧值、submit+approve 端到端非 NULL）→ `test_run_auto_execute.py 14 passed`、`test_execution_plan.py 24 passed`。
-  - 关联集 `-k "run or execution or plan or receipt"` → **457 passed / 48.92s** 全绿。
-  - 演练实测：`drill_v0810_t3.py` → T3-①②③④ **4/4 PASS**（修复前 T3-① FAIL HTTP 400）；`drill_v0811_t3.py` → B1-①~⑥ **6/6 PASS**（含 B1-⑥ legacy 四项复跑）。
-  - 根因隔离证据：stash 本轮全部改动后 T3-tools 仍 400 → 既有欠账，非本轮引入。
-- **潜在风险**:
-  - budget 接线只影响新写入；历史 run 两列保持 NULL 不回溯（观测口径以本 commit 后新增轮次为准，与 FR-6 验收「新增轮次 100%」一致）。
-  - 信封 `total_timeout_sec` 异常（≤0/非数）时整对派生返回 None（不清旧值）——信封经 pydantic schema 校验（ge=1），生产路径不会出现。
-  - `workspace/drill-t3-*` 残留目录不自动清理（gitignored，与既有 drill 临时目录同策略）；FR-6「≥1 条生产 run 三件套」仍待活库执行（依赖 FR-4/5 链路与 owner 审批动作），本条只收机制面。

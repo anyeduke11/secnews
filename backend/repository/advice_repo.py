@@ -128,6 +128,29 @@ class AdviceRepository:
         self._c().commit()
         return cur.rowcount
 
+    def write_qa(self, advice_id: str, qa: dict) -> int:
+        """v0.11.0 FR-12: 质检结果合入 ``body_json["qa"]`` (沿用 dismiss 留痕先例,
+        不新增列; PRD §5.4 改动边界)。行不存在 → 0。"""
+        conn = self._c()
+        row = conn.execute(
+            "SELECT body_json FROM advice_drafts WHERE id = ?", (advice_id,)
+        ).fetchone()
+        if row is None:
+            return 0
+        try:
+            body = json.loads(row["body_json"] or "{}")
+        except ValueError:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        body["qa"] = qa
+        cur = conn.execute(
+            "UPDATE advice_drafts SET body_json = ?, updated_at = ? WHERE id = ?",
+            (_dumps(body), _utcnow_iso(), advice_id),
+        )
+        conn.commit()
+        return cur.rowcount
+
     def dismiss_open_by_intel(self, intel_ref: str, *, reason: str, note: str) -> list[str]:
         """v0.8.12 FR-P0-08 联动: 引用该情报的**非 dismissed** 建议全部转 dismissed。
 

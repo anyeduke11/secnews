@@ -83,6 +83,7 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "v1_knowledge_intake_api",  # v0.8.10 P3: 情报 → 知识沉淀 (无条件注册)
     "org_profile_api",  # v0.8.10 P4: 组织画像 CRUD (无条件注册)
     "advice_api",  # v0.8.10 P4: 场景化建议 (无条件注册)
+    "advice_qa_api",  # v0.11.0 B5 FR-12: advice 角色质检 (挂 advice 前缀, 无条件注册)
     "approval_flow_api",  # v0.11.0 B2 FR-5: 审批一屏六步流 (挂 advice 前缀, 无条件注册)
     "workflow_api",  # v0.8.10 P5: 跟踪与理解 (投影/漏斗/积压/SLA/日报, 无条件注册)
     "nav_api",  # v0.8.11 B3: 导航效率埋点 (接收 + 统计, 无条件注册)

@@ -788,3 +788,4 @@ def list_suppressions(
     except ValueError as exc:
         raise InvalidParamException(f"date 格式须为 YYYY-MM-DD: {date_str}") from exc
     return {"date": day, "items": [suppress_row_to_dict(r) for r in rows]}
+

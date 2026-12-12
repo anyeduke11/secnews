@@ -10,6 +10,13 @@ CLI。本模块把 pi 子进程封装成统一的 ``call(prompt) -> str`` 接口
 - **不改 ai_hub 内部** (``gateway._try_order`` / ``service._resolve_provider`` 红线)。
 - 本模块是编排层的旁路通道, 不替代 ai_hub; 调用方决定是否使用。
 - 串行执行 (全局锁) + 超时 + 调用计数; 失败 fail-loud 抛异常, 由调用方决策。
+
+v0.11.0 FR-11 (D13 已决=b, 2026-12-12): 旁路保留但**出站边界等效**——
+prompt 在 spawn 前经 ``outbound.prepare`` (GW-2 脱敏 + GW-3 凭据自动 RED
+拒发, 与网关同判定源), 响应回水合 (GW-2 对称), 审计落 gateway-audit.jsonl
+(event=agent_engine.pi_bypass, GW-4 同通道)。编排层退役 (c) 列 v1.0.0 后
+方向; 豁免登记见 :data:`BYPASS_EXEMPTION` (运行层出站 100% 过等效检查,
+本模块为在册豁免项, 逐条可查)。
 """
 from __future__ import annotations
 
@@ -29,6 +36,17 @@ _THINKING = os.environ.get("HOTSPOT_PI_THINKING", "off")
 
 _LOCK = threading.Lock()
 _state = {"calls": 0, "failures": 0, "last_error": ""}
+
+# FR-11 (D13=b) 显式豁免登记: 在册旁路逐条可查, 守卫测试钉结构。
+# 新增编排层直调通道必须在此加条, 否则 test_fr11 红。
+BYPASS_EXEMPTION: dict[str, str] = {
+    "module": "backend.services.llm_pi_service",
+    "kind": "pi_cli_subprocess",
+    "decided": "D13=b (2026-12-12, v0.11.0 PRD §10)",
+    "reason": "v0.8.12 ai_hub 上游不可用时唯一真实 LLM 通道; owner 裁决保留",
+    "equivalence": "outbound.prepare/rehydrate/append_audit 等效 GW-2/3/4",
+    "direction": "v1.0.0 起评估退役编排层并入 ai_hub (D13=c)",
+}
 
 
 def _record_usage(
@@ -82,8 +100,8 @@ def available() -> bool:
 
 
 def call_count() -> dict[str, Any]:
-    """累计调用/失败计数 (供实验报告统计真实 LLM 调用量)。"""
-    return dict(_state)
+    """累计调用/失败计数 (供实验报告统计真实 LLM 调用量) + FR-11 豁免在册项。"""
+    return dict(_state, exemptions=[BYPASS_EXEMPTION["module"]])
 
 
 def call(prompt: str, *, timeout: float | None = None) -> str:
@@ -91,15 +109,41 @@ def call(prompt: str, *, timeout: float | None = None) -> str:
 
     v0.10.0 FR-6: 每次调用（成功/失败）都写 ``llm_usage_log``（provider=pi），
     与 ai_hub 同口径记账 —— 旁路不再是无账黑洞；记账失败只 debug, 不阻塞主链。
+
+    v0.11.0 FR-11 (D13=b): spawn 前经 ``outbound.prepare`` 等效检查 ——
+    GW-2 令牌化后送 pi (原 prompt 不出本机), GW-3 凭据命中自动 RED 拒发,
+    GW-4 审计落 gateway-audit.jsonl (event=agent_engine.pi_bypass)。
     """
     if not prompt or not prompt.strip():
         raise PiUnavailable("空 prompt")
     if not available():
         raise PiUnavailable(f"pi 不可执行: {_BIN}")
 
+    # ---- FR-11 等效出站边界 (与 agent-engine 网关同一判定源) ----
+    from backend.agent_engine import outbound
+
+    started0 = time.monotonic()
+    try:
+        prepared = outbound.prepare([{"role": "user", "content": prompt}], None)
+    except outbound.OutboundBlocked as exc:
+        _state["failures"] += 1
+        _state["last_error"] = f"tlp_blocked: {exc}"
+        # 被拒 prompt 含凭据: 原文不落任何账本 (记账与审计均只落指纹)
+        _record_usage(ok=False, latency_ms=0.0, prompt="", error="tlp_blocked")
+        _bypass_audit(prepared=None, exc=exc, ok=False, started=started0)
+        raise PiUnavailable(f"pi 旁路拒发 (等效 GW-3): {exc}") from None
+    except ValueError as exc:  # GW-2 规则损坏 → fail-closed, 同网关 422 语义
+        _state["failures"] += 1
+        _state["last_error"] = f"redaction_rules: {exc}"
+        _record_usage(ok=False, latency_ms=0.0, prompt="", error="rules_invalid")
+        raise PiUnavailable(f"pi 旁路等效检查失败 (规则损坏): {exc}") from None
+    safe_prompt = prepared.messages[0]["content"]
+    if not isinstance(safe_prompt, str):  # 单串消息恒为 str; 防御性回退
+        safe_prompt = prompt
+
     argv = [
         _BIN, "-p", "--mode", "text", "--no-tools",
-        "--thinking", _THINKING, prompt,
+        "--thinking", _THINKING, safe_prompt,
     ]
     to = _DEFAULT_TIMEOUT if timeout is None else timeout
     started = time.monotonic()
@@ -107,43 +151,78 @@ def call(prompt: str, *, timeout: float | None = None) -> str:
     def _elapsed() -> float:
         return round((time.monotonic() - started) * 1000, 1)
 
+    def _fail(err_tag: str, exc_msg: str, *, latency_ms: float | None = None) -> PiUnavailable:
+        """err_tag=账本/审计错误码 (v0.10.0 既有英文语义, 钉值测试依赖);
+        exc_msg=面向调用方的中文异常文案。"""
+        _state["failures"] += 1
+        _state["last_error"] = err_tag
+        _record_usage(ok=False,
+                      latency_ms=latency_ms if latency_ms is not None else _elapsed(),
+                      prompt=safe_prompt, error=err_tag)
+        _bypass_audit(prepared=prepared, exc=None, ok=False, started=started0, error=err_tag)
+        return PiUnavailable(exc_msg)
+
     with _LOCK:
         _state["calls"] += 1
         try:
             proc = subprocess.run(
                 argv, capture_output=True, text=True, timeout=to, check=False,
             )
-        except subprocess.TimeoutExpired as e:
-            _state["failures"] += 1
-            _state["last_error"] = f"timeout {to}s"
-            _record_usage(ok=False, latency_ms=_elapsed(), prompt=prompt,
-                          error=_state["last_error"])
-            raise PiUnavailable(f"pi 超时 {to}s") from e
+        except subprocess.TimeoutExpired:
+            raise _fail(f"timeout {to}s", f"pi 超时 {to}s",
+                        latency_ms=round(to * 1000, 1)) from None
         except OSError as e:
-            _state["failures"] += 1
-            _state["last_error"] = str(e)
-            _record_usage(ok=False, latency_ms=_elapsed(), prompt=prompt,
-                          error=_state["last_error"])
-            raise PiUnavailable(f"pi 启动失败: {e}") from e
+            raise _fail(str(e), f"pi 启动失败: {e}") from None
 
         if proc.returncode != 0:
-            _state["failures"] += 1
             err = (proc.stderr or proc.stdout or "").strip()[:300]
-            _state["last_error"] = f"exit {proc.returncode}: {err}"
-            _record_usage(ok=False, latency_ms=_elapsed(), prompt=prompt,
-                          error=_state["last_error"])
-            raise PiUnavailable(f"pi 退出码 {proc.returncode}: {err}")
+            raise _fail(f"exit {proc.returncode}: {err}",
+                        f"pi 退出码 {proc.returncode}: {err}")
 
     out = (proc.stdout or "").strip()
     if not out:
-        _state["failures"] += 1
-        _state["last_error"] = "empty stdout"
-        _record_usage(ok=False, latency_ms=_elapsed(), prompt=prompt,
-                      error="empty stdout")
-        raise PiUnavailable("pi 返回空")
-    _record_usage(ok=True, latency_ms=_elapsed(), prompt=prompt, response=out)
+        raise _fail("empty stdout", "pi 返回空")
+    _record_usage(ok=True, latency_ms=_elapsed(), prompt=safe_prompt, response=out)
+    _bypass_audit(prepared=prepared, exc=None, ok=True, started=started0)
     logger.debug(f"llm_pi call ok: {len(out)} chars")
-    return out
+    # GW-2 对称: 回显占位符还原 (凭据类本就拒发, 无泄漏面)
+    return outbound.rehydrate(out, prepared.mapping)
+
+
+def _bypass_audit(
+    *,
+    prepared: Any,
+    exc: Exception | None,
+    ok: bool,
+    started: float,
+    error: str | None = None,
+) -> None:
+    """FR-11 GW-4 等效审计: 与网关同文件同 schema, event=pi_bypass 区分来源。
+
+    写失败仅 warning (append_audit 自身 fail-loud 语义), 不拖垮主链。
+    """
+    from backend.agent_engine import outbound
+
+    blocked = isinstance(exc, outbound.OutboundBlocked)
+    outbound.append_audit({
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "event": "agent_engine.pi_bypass",
+        "prompt_sha256": (exc.prompt_sha256 if blocked and exc.prompt_sha256  # type: ignore[attr-defined]
+                          else prepared.prompt_sha256 if prepared is not None else ""),
+        "redaction_kinds": list(prepared.kinds) if prepared is not None else [],
+        "redactions": prepared.redactions if prepared is not None else 0,
+        "tlp": "RED" if blocked else (prepared.tlp if prepared is not None else "AMBER"),
+        "tlp_source": (exc.source if blocked  # type: ignore[attr-defined]
+                       else prepared.tlp_source if prepared is not None else "default"),
+        "route": "pi_cli",
+        "task": "pi_bypass",
+        "model_requested": _BIN,
+        "stream": False, "max_tokens": None, "tools": 0,
+        "tokens": {"in": None, "out": None},
+        "ok": ok,
+        "error": "blocked" if blocked else error,
+        "duration_ms": round((time.monotonic() - started) * 1000, 1),
+    })
 
 
 def parse_json(text: str) -> dict[str, Any] | None:

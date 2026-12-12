@@ -17,6 +17,14 @@ class _Proc:
         self.stderr = err
 
 
+@pytest.fixture(autouse=True)
+def _isolate_audit(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """FR-11: pi.call 落等效 GW-4 审计 (T01 守卫禁写生产 data/), 逐测试隔离。"""
+    from backend.agent_engine import outbound
+
+    monkeypatch.setenv(outbound.AUDIT_ENV, str(tmp_path / "pi-audit.jsonl"))
+
+
 def test_call_records_success(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pi, "available", lambda: True)
     monkeypatch.setattr(pi.subprocess, "run", lambda *a, **k: _Proc())

@@ -1,9 +1,19 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0542_DEV-0542.md`](docs/devlog/archive-DEV-0542_DEV-0542.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0543_DEV-0543.md`](docs/devlog/archive-DEV-0543_DEV-0543.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0557] 2026-12-13 · v0.11.0 B5 FR-11 llm_pi_service 旁路收敛（D13=b 等效检查 + 豁免登记）
+
+- **时间**: 2026-12-13 08:50–09:25
+- **类型**: 功能实现（v0.11.0 B5 第二 FR，D13 已决=b 落地，依赖 FR-10 判定源）
+- **关联文件**: `backend/services/llm_pi_service.py`、`backend/tests/test_llm_pi_accounting.py`（autouse 审计隔离 fixture）、新 `backend/tests/test_fr11_bypass_guard.py`
+- **问题描述**: C8 架构悬案——`llm_pi_service.call` 以子进程直调裸 pi CLI（`pi -p --mode text`，provider 配置在 `~/.pi/agent/auth.json`，真实出机），完全绕开出站网关 GW-2 脱敏/GW-3 TLP；v0.10.0 FR-6 只补了记账（llm_usage_log + ProviderHealth）未收敛边界，「AI 单出口」导入层成立运行层不成立。全仓扫描确认运行层裸 pi spawn 面 = 2 处：llm_pi_service（编排层旁路）+ `ai_hub/pi_transport.py`（ai_hub 合法出口内部，非旁路）。
+- **实现思路**: D13=b = 旁路保留 + **等效检查** + **显式豁免登记**（c 退役编排层列 v1.0.0 后方向）：① `call()` 在 spawn 前过 `outbound.prepare([prompt], None)`——与网关同一判定源（FR-10 三级判定直接复用，零新逻辑）：GW-2 令牌化后的 `safe_prompt` 才进 argv（原 prompt 不出本机），GW-3 凭据命中 → `OutboundBlocked` → 抛 `PiUnavailable("拒发")` **零 spawn**；规则损坏 ValueError 同样 fail-closed；② 响应 `rehydrate(out, mapping)` 还原（GW-2 对称，凭据类无映射天然永不还原）；③ GW-4 等效审计 `_bypass_audit()` 落同一 `gateway-audit.jsonl`，`event=agent_engine.pi_bypass`、`route=pi_cli` 区分来源，被拒行带 `prompt_sha256` 不落原文；④ 记账 `_record_usage` 全链改传 `safe_prompt`（拒发场景传空串）——**原文不进 llm_usage_log**；⑤ 错误码双轨保留（账本英文 `timeout/exit/empty stdout`，异常中文文案，v0.10.0 钉值不破）；⑥ `BYPASS_EXEMPTION` 模块级登记（module/kind/decided/reason/equivalence/direction 六字段）+ `call_count().exemptions` 暴露可查。
+- **核心变更**: 旁路从「无边界直调」变「与网关同判定源的等效通道」；新增 AST 守卫 `test_no_unregistered_pi_bypass`——全仓 `backend/**/*.py` 扫 subprocess run/Popen/check_output 带 `"-p"` 字面量的文件，白名单外即红（先例 credential_egress_guard 思路；新旁路不登记白名单进不了 CI）。
+- **测试验证**（实测）: 新 `test_fr11_bypass_guard.py` → **5 passed**（拒发零 spawn+审计 RED 行 / 令牌化+回水合+账本无原文 / 豁免登记结构 / 规则损坏 fail-closed / AST 守卫全仓零违例）· 既有 `test_llm_pi_accounting.py` → **7 passed**（加 autouse 审计隔离 fixture 后；错误码双轨断言 `timeout`/`empty stdout` 原样成立）· `test_pusher_chain_e2e` 等 llm_pi 消费面 14 passed · ruff 全绿 · 全量 **5,193 passed / 5 skipped**（459.18s；5,188+5）
+- **潜在风险**: ① advice_tick/workbench_pilot 的 prompt 若含 email/内部域名，pi 看到的是占位符——判断类任务语义基本无损（占位符带类别名），但依赖原文精确字符串的场景（如代码生成含邮箱）质量可能降；先例网关 chat 同模式，未见投诉面；② `_bypass_audit` 在记账桩测试（monkeypatch _record_usage）下仍写真实审计路径——已由 fixture 统一隔离，新增旁路测试需带 `_audit` fixture（T01 守卫会抓）；③ 白名单更新=豁免扩张面，PRD「逐条可查」的审计点，diff review 须盯 `allowed` 集合变更。
 ## [DEV-0556] 2026-12-13 · v0.11.0 B5 FR-10 TLP 分级实化（C6 空机制 → 服务端三级判定 + 拒发留痕）
 
 - **时间**: 2026-12-13 07:50–08:35
@@ -181,23 +191,3 @@
   - 全 trial 的热点在 pilot 链中 action 恒 skipped——按设计留人工（B2 FR-4 研判队列是其出口）；若观察窗内 all_trial_pending_manual 占比高，说明 relevance judge 过严，属 FR-3 阻断率指标监控范围。
   - `res.case_id` 历史演练 run 记录里存的可能是草稿 id（修正后新数据才真）；不回改历史 v1_runs（演练产物，非生产数据）。
   - R2 轮 nit（compute_live_state 直断、fallback_note 混合成因）入观察池/B2 顺带项，见 `round2-recheck.md` 处置表。
-## [DEV-0543] 2026-12-12 · v0.11.0 B1 双 reviewer 独立复核与回改（trial×AI 语义修正 + pilot 不代确认低相关）
-
-- **时间**: 2026-12-12 23:25–23:50
-- **类型**: 独立复核闭环（实现与验证分离）+ 复核回改
-- **关联文件**: `reviews/v0.11.0-b1/round1-correctness.md`（新增）, `round2-compat-data.md`（新增）, `SUMMARY.md`（新增，逐条处置表）, `backend/services/advice_service.py`（judged 语义 + fallback_note）, `backend/services/workbench_pilot_service.py`（低相关不代确认）, `backend/services/llm_degraded_mode.py`（三态分列 indeterminate）, `frontend/src/shell/DegradedBanner.tsx`/`.test.tsx`、`frontend/src/api/llmHealth.ts`（无法确认文案）, `backend/tests/test_advice_trial_tier.py`（+3 组合用例）, `test_llm_degraded_mode.py`（+1）, `test_advice_provider.py`（失败不覆盖改真语义）, `frontend/.../AdviceQueuePanel.test.tsx`（provider 断言）, `scripts/register_llm_degraded.py`（新增 CLI）, `docs/v0.11.0/V0.11.0_PRODUCT_DESIGN.md`（§3.2 spec 漂移修正）, `159_advice_provider.sql`（注释修正）
-- **问题描述**: 按仓规派两名无上下文只读 reviewer 复核 cc9cc959+bca1287d。R1（正确性/防作弊）判两点**不成立**：① trial 与 AI 相关性判定组合语义双向偏离设计文档且零测试——AI 明确判无关时字面分 [0.3,0.5) 仍生成 trial（推翻语义否决），且生产主路径（tick/pilot 恒注入 relevance_caller）走的正是未测路径；② pilot 无条件 confirm 全部草稿，trial 草稿绕过人工研判，低相关徽标形同虚设。另有 P3-P8 小项（留痕文案 <0.5 失真/设计文档 trial_low_relevance 值域静默漂移/过时 contextvar 注释×3/register_degraded_mode 无入口/不可判得谎报全断/失败不覆盖测试名不副实）。R2（兼容/数据盘）基本成立，指出活库 159 未落（运维时序）与 381 条历史阻断整体过期的一次性数据效应需显式声明。
-- **实现思路**（技术决策原因）:
-  - trial 语义收敛为「**字面兜底档**」而非「独立否决推翻档」：relevance_caller 成功返回即构成 AI 语义判定（judged=True）——判无关 → blocked（设计文档「明确无关不生成」），判相关 → allowed 无标；仅无 caller 或判定异常走字面三态（≥0.3 trial / <0.3 blocked）。pilot 路径经此修正天然不再产 trial（其 relevance 恒成功），judge_error 场景才产——再叠加 pilot 跳过 confirm 低相关草稿的双保险。
-  - 不可判得（routing=None/degraded_unknown）单列 `indeterminate`：active 仍 True（降级一等状态须可见），但横幅文案分列「无可用通道」（确证）vs「健康状态无法确认」（存疑），兑现「不臆测」承诺。
-  - 注册入口走 `scripts/register_llm_degraded.py` CLI 而非 router（单用户机器 owner 自助；observability_router 行数豁免余量仅 1 行，禁扩）。
-- **核心变更**: 复核 8+5 项逐条处置（表见 `reviews/v0.11.0-b1/SUMMARY.md`）；观察池 2 条（预置画像删除复活→并入 FR-15 验收；digest provider 列→并入 B5-FR-14）；活库处置：init_db 应用 159（provider 列已落）。
-- **测试验证**（均本轮实测）:
-  - 全量后端：`pytest backend/tests/ -q` → **5,109 passed / 5 skipped / 483.51s**（5,105+4：trial 组合 3 + degraded indeterminate 1，零倒退）。
-  - 关联集：`-k "pilot or advice or tick or suppress or degraded"` → **164 passed / 16.54s**；trial+provider+degraded **18 passed**；suppression+service **32 passed**。（R2 轮复核独立复算为 165/19，方向为少记 1——记录早于最后 1 个 degraded 用例落盘，口径修正见 DEV-0544）
-  - 前端：`vitest run` → **123 files / 886 passed**（+1 用例：indeterminate 文案；+2 provider 渲染断言）；`tsc --noEmit` 0 错。
-  - reviewer 独立复算吻合项：5,105/5、69、5/6/23、123/885、meta 153/156、活库 org_profiles=3/158 已应用/种子幂等、迁移无 INSERT——**未发现伪造通过**。
-- **潜在风险**:
-  - **381 条历史阻断整体过期（R2-P2，设计内一次性效应）**：预置包使 active 画像集 1→3，按既有覆盖过期规则旧记录全部失效；后端重启后 tick 将对最近 24h 窗口情报重新生成（≤10 条×3 类/tick，其中低相关档带标注、不进 pilot 自动确认）。这正是 FR-3 要解锁的对象，但用户盘中「已挡」区历史可解释性变化须在发布说明披露。
-  - pilot judge_error 时仍产 trial 草稿（落人工队列），属设计内逃生门。
-  - FR-2 豁免注册待 owner 执行 `scripts/register_llm_degraded.py --reason --basis`（活库未注册，横幅现走实时判定）。

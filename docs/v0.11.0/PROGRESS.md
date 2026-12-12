@@ -2,7 +2,7 @@
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
 > 基线不可退（B3 R1 回改后刷新，2026-12-13）：后端 5,146 passed / 5 skipped · 前端 912 passed · tsc 0 错 · `generate_meta --check` OK（routers 84 / services 154 / migrations 157）。
-> 最后更新：2026-12-13 03:45
+> 最后更新：2026-12-13 04:20
 
 ## 批次状态
 
@@ -11,7 +11,7 @@
 | B0 交付链止血 | ✅ 收口 | CI run 48988483055 全 job success（含根卫生修复）；tag+push 达成 |
 | B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
-| B3 复用+首印象 | 🟨 复核回改落地（待 CI 终确认） | 四组 commit `2070faeb`/`01fa53cb`/`6d23b339`/`3c404f88` + CI 失败回改 `86fc9979`（卫生白名单/e2e 覆盖层）+ R1 回改轮（DEV-0550：窗口格式/my_decision/向导两处/文档口径）；双 reviewer 报告已落 `reviews/v0.11.0-b3/`，R2 成立无失败项、R1 主链成立 6 项不成立已全部处置 |
+| B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
 | B4-B6 | ⬜ 未开始 | B4（FR-16/9/17）依赖 B3 扩面已解锁 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
@@ -95,8 +95,16 @@
 - 五步全部复用既有 API 零新端点：①诚实声明原文卡 ②org-profiles 预置包选择+自建 create ③llmHealth 可用 provider+降级提示+重检 ④interests 词表勾选（步④→⑤ 时 patchInterests 落库，失败不推进）⑤/work 引导；每步 nav 埋点（card_click + meta.flow=onboarding，本地落账 nav_events）
 - 可跳过可重入：localStorage `hotspot:onboarding.v1`；`/settings → 个人画像` 尾挂 `OnboardingReplayCard`（重播事件重开，不静默抹历史完成态）
 - desktop 衔接：首启 setup→主窗加载 web→向导自动出现（localStorage 空），main.js 零改动
-- 测试：model 4 + wizard 5 用例（含五步全链、跳过持久化、重开、自建画像 createProfile 断言）
+- 测试：model 4 + wizard 6 用例（含五步全链、跳过持久化、重开、自建画像 createProfile、④空选显式清空 — R1 回改后计数）
 - 待 owner：干净机走查 checklist（自测记录，B6 前）；`SentinelActionPage.test.tsx` 3 处 beforeEach 预置向导完成态（该文件假定无 dialog）
+
+## B3 已完成（复核回改两轮：CI 失败处置 + R1/R2轮 九项闭环，DEV-0550）
+
+- `86fc9979`：根卫生门 HANDOFF.md 白名单（同 commit 注理由）+ smoke.spec 全局预置向导 done（e2e 390px 抽屉被覆盖层拦截，CI 超时实证；本地复跑 790ms 过）
+- `694db791`（DEV-0550）：FR-7 窗口 cutoff 改 Python isoformat 参数绑定（P3-1 根因：`'T'>' '` 字节比较虚增窗口）+ `my_decision` 读时回填跨刷新（P3-2）+ 向导④空选显式清空（P3-3）+ 文案「个人画像」（P2-1）+ prose 口径（P3-4/5）
+- `edcfe077`（R2轮复验 F-1/C1/C2）：cutoff 单源 `_adoption_cutoff()` 三处统一（reuse_stats/ledger 同根因补全）+ test_fr8 命名残尾 + DEV-0549 命令组合实测钉死（107 = fr8+test_agent_engine.py+b1）
+- 复核链：R1（9 发现）→ R2（成立 2 观察）→ R2轮复验（4/5+1）→ 全闭环，SUMMARY 判定**成立**；主链独立复算成立（11 端点零漂移/boost 门槛顺序/三接口字段全符）
+- 终局门禁：后端 5,146/5skip · 前端 912 · tsc 0 · drill 4/4+6/6 · CI @86fc9979/@694db791 success
 
 
 ## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）

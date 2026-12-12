@@ -1,0 +1,31 @@
+# DEV_LOG 归档：DEV-0509 ~ DEV-0508
+
+> 由 `~/.ai-usage/scripts/split_devlog.py` 于 2026-12-08 14:27 从 `DEV_LOG.md` 切出。
+> 内容完整保留；如需回滚，把本文件内容并回 `DEV_LOG.md` 即可。
+
+## [DEV-0509] v0.9.0 R2 · C-5 死接口退役第一批（alerts v1 / catchup / legacy migrate / CommandBar + 统一 410 垫片 + 冻结清单）
+
+- **时间**: 2026-12-06
+- **类型**: 退役批（删 5 路由模块 + 1 service + 1 repo + 1 表；**CR-1 端点净增 -24**；routers 92→87 / services 150→149）
+- **触发**: 计划 §3 R2 C-5（审计 P2-1 死接口 + P2-2 DEV-0494 残留）；验收「零消费端点 ≤60（先冻结清单再退役）+ 410 响应带迁移说明」。
+- **内容**:
+  - **四组退役（24 端点）**：`backend/api/alerts.py` v1 规则/实例 11 端点（`alerts`/`alert_rules` 表 0 行；评估引擎 `evaluate_hotspot` 由 scheduler 直调、`/api/alerts/v2/unread-count` 保留）；`backend/api/catchup.py` 5 端点（自动追抓不受影响：`scheduler/jobs/collect.py` 直调 `catchup_service.enqueue_catchup`）；legacy migrate 三路由 `/api/dsh/legacy*` 8 端点（dsh 已于 2026-11-24 退役）；`services/command_bar_service.py` + `repository/command_repo.py` + `command_log` 表（migration `153_drop_command_log.sql`，DEV-0494「暂留」结清）。
+  - **注册面同步**：`_registry_extensions.py` 删 3 include + import；`_registry_flags.py` 删 alerts/catchup 条件注册（v2 先于 v1 的遮蔽契约随之解除）；`core/routers.py` CORE_ROUTERS 删 catchup + legacy×3、CONDITIONAL_ROUTERS 删 alerts；`scripts/retention.json` 删 command_log 条目。
+  - **统一 410 垫片**：`backend/main.py::register_retired_endpoint_shims` —— `_RETIRED_PREFIXES` 表驱动五前缀（/api/todos · /api/commands · /api/alerts · /api/catchup · /api/dsh/legacy），响应恒五键 `detail/code=E_GONE/deprecated_since/replacement/sunset_date`，五方法覆盖 + `include_in_schema=False`；挂载于 `register_routers` 之后 → 真实路由优先匹配（unread-count 不被吞）；P2-2「裸 404 与 410 两种口径并存」结清。
+  - **守卫**：新增 `backend/tests/test_retired_endpoints_410.py`（生产同构 app：逐前缀 410 + 五键 + replacement 值 / 写方法 POST/PUT/DELETE 覆盖 / `test_unread_count_survives_shim` 200 / 生产 OpenAPI 不含 9 条退役路径 / 7 个已删模块 ModuleNotFoundError）；`test_phase3_acceptance` 验收 1·3 从 HTTP 改服务层（`AlertRuleRepository.add` + `evaluate_hotspot` fired + `AlertRepository.list`，语义等价保留）；`test_t17_e2e_audit_sse` legacy 用例改退役断言；`test_legacy_items_migrate_service`/`test_search_p4`/`test_mcp_write_tools`/`test_alert_engine`/`test_api_layer_guard`(豁免 -3 行)/`test_feature_gates`(CORE_PATHS -2)/`test_run_ledger`(command_log 存在→已删 ==0) 同步迁移。
+  - **冻结清单（先冻结再退役）**：新增只读审计脚本 `scripts/audit_zero_consumption_endpoints.py` 两档口径 —— strict（生产 OpenAPI 398 operation × 前端非测试+scripts+RUNBOOK/ADMIN/USER_GUIDE 字面量，注释剥离，静态精确/动态前缀）= **95**；baseline（复刻审计 P2-1 口径：仅前端非测试 + 静态前缀）= **106**，与审计原数 106 吻合证明复刻有效（总数口径差异：脚本 baseline 实测现网 398，审计期 433 为退役前另一口径 — F5 复核修正措辞）；交付 `docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md`（口径定义/退役四组/前后计数/复跑命令）。
+- **验证**: 聚焦回归 10 文件 **152 passed**（F5 复核修正：原记 139 为误计，复核实测 152/0 失败）；全量首跑暴露 4 失败（retention.json 表引用 / CORE_PATHS 硬编码×2 / migration_131 断言方向）→ 全部修复后复跑 **4928 passed / 5 skipped / 0 failed**（4930→4928 差值 = CORE_PATHS 删除退役路径 2 条参数化用例，口径自洽）；`ruff check backend/ scripts/` 全过；`generate_meta --fix/--check` OK（jobs 56 / collectors 19 / routers **87** / services **149** / core_routers 68 — CR-1 净增 -5 模块 ≤0 保持，CR-3 前端 `<Route` 基线 55 不变，本批无前端改动）。
+- **风险/挂账**: ① **验收「零消费 ≤60」未达成**：baseline 106 → 本批退役 24 后 82；审计点名候选 15（tech_stack/kl_metrics/image/knowledge_classify/kl_rollback/ops-kpi）退役后 67；若 MCP/外部 agent 面 15 个不计入（审计原文承认其属该面）= 52 ≤ 60。第二批属能力裁决，**留 owner 定夺，不删仍可用能力凑数** —— 计划状态行/冻结清单 §5 三处一致登记；② alerts v1 HTTP 面删除后如有外部脚本直调将收 410 带迁移说明（垫片即兜底）；③ R2 整体 F5 复核待派发；④ 本批未提交。
+- **关联文件**: `backend/main.py` · `backend/api/{alerts,catchup,legacy_migrate_api,legacy_items_migrate_api,legacy_migrate_v1_api}.py`(删) · `backend/services/command_bar_service.py`(删) · `backend/repository/command_repo.py`(删) · `backend/repository/migrations/153_drop_command_log.sql`(新) · `backend/api/_registry_{extensions,flags}.py` · `backend/core/routers.py` · `scripts/retention.json` · `scripts/audit_zero_consumption_endpoints.py`(新) · `docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md`(新) · `backend/tests/test_retired_endpoints_410.py`(新) · `backend/tests/{test_phase3_acceptance,test_alert_engine,test_t17_e2e_audit_sse,test_legacy_items_migrate_service,test_search_p4,test_mcp_write_tools,test_api_layer_guard,test_feature_gates,test_run_ledger,test_db_diet}.py` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `DEV_LOG.md`(本条)
+## [DEV-0508] v0.9.0 R2 · C-4 相关性（默认只看安全：安全四域 IN + 首屏占比 + 偏好开关）
+
+- **时间**: 2026-12-06
+- **类型**: 修复批（后端过滤参数 + 前端默认开关；无 migration；扩展既有 `GET /api/hotspots` 查询参数 — **CR-1 无新增端点**）
+- **触发**: 计划 §3 R2 C-4（审计 P1-11 / W-11「默认不算相关性，安全从业者首屏被非安全内容淹没」）；语义按已接受决策 = `IntelDomain` 四域 IN（排除 `other`），显式 `intel_domain` 优先。
+- **内容**:
+  - **后端**：`hotspot_repo.query` / `count_unique_urls_in_range` 增 `intel_domains: list[str] | None`（`intel_domain IN (?,…)`；原单域 `elif` 保留兼容）；`hotspot_service.list_hotspots(..., security_only=False)` 将开关映射为四域列表（vulnerability / threat_intel / compliance_regulatory / security_tech）；显式 `dom_value` 优先于开关；balanced 排序在 `dom_values` 非空时禁用（域过滤下重排会破坏游标时序）；cache_key 含 domains；`GET /api/hotspots` 新增 `security_only` Query 参数并透传。
+  - **前端**：`api/hotspots.ts` `ListHotspotsQuery.security_only?: boolean`；`useHotspotData` 第 6 参 `securityOnly` —— **修复依赖数组漏项**（`fetchPage` 与筛选重置 effect 均补 `securityOnly`，否则开关切换不重拉）；`SentinelHomePage` 默认开（localStorage `hotspot.security_only`，`'0'` = 关）+ `security-scope-bar`（`role="switch"` toggle + 「安全四域 N%」占比，口径 = (total−other)/total，与后端 `intel_domain_counts` 同源）。
+  - **守卫**：`backend/tests/test_hotspots_api.py::TestSecurityOnlyFilter`（security_only 排除 other 且 total 同口径=4 / 默认不过滤 total=5 / 显式 intel_domain=other 优先）；`SentinelHomePage.test.tsx` 新增用例（首个主列请求含 `security_only=true`、占比 83%、点击关闭后末次请求不再含该参数且 localStorage 落 `'0'`），`beforeEach` 清偏好键防跨用例串味。
+- **验证**: 后端 `pytest backend/tests/test_hotspots_api.py` **16 passed**；前端 `tsc --noEmit` exit 0；单文件 vitest **27 passed**；全量 vitest **820 passed / 114 files / 0 failed**；`vite build --logLevel error` exit 0。
+- **风险/挂账**: ① 「只看安全」依赖 `intel_domain` 打标覆盖率，未打标/判 other 条目默认隐藏 —— 开关可一键关闭，占比条如实展示口径；② 占比为页面自算指标，不是独立审计数字；③ R2 剩余 C-5（死接口冻结清单 + 410 垫片）；R2 整体 F5 复核待收口派发；④ 本批未提交。
+- **关联文件**: `backend/repository/hotspot_repo.py` · `backend/services/hotspot_service.py` · `backend/api/hotspots.py` · `backend/tests/test_hotspots_api.py` · `frontend/src/api/hotspots.ts` · `frontend/src/hooks/useHotspotData.ts` · `frontend/src/components/sentinel/SentinelHomePage{,.test}.tsx` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `DEV_LOG.md`(本条)

@@ -1,0 +1,279 @@
+{
+  "started_at": "2026-12-09T16:04:31.461Z",
+  "base": "http://127.0.0.1:8899",
+  "pages": {
+    "work-light": {
+      "url": "http://127.0.0.1:8899/work",
+      "theme_attr": "light",
+      "overflow": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "bodyScrollWidth": 1280
+      },
+      "api_daily": {
+        "as_of": "2026-12-09T16:04:33.335708+00:00",
+        "triage": {
+          "count": 28,
+          "source": "intel_items.status='draft'"
+        },
+        "execute": {
+          "count": 0,
+          "source": "v1_actions.status='approved' AND NOT EXISTS run"
+        },
+        "reuse": {
+          "count": 12,
+          "source": "v1_knowledge.status='published' AND review_at <= now"
+        }
+      },
+      "api_has_kernels": true,
+      "ui": {
+        "triage": {
+          "visible": true,
+          "count": "28",
+          "empty_text": "情报草案待人工确认",
+          "why": "口径：intel_items.status='draft'",
+          "button": "进入研判队列"
+        },
+        "execute": {
+          "visible": true,
+          "count": "0",
+          "empty_text": "无已审批行动",
+          "why": "口径：v1_actions.status='approved' AND NOT EXISTS run",
+          "button": "查看执行队列"
+        },
+        "reuse": {
+          "visible": true,
+          "count": "12",
+          "empty_text": "到期复查 / 可复用知识",
+          "why": "口径：v1_knowledge.status='published' AND review_at <= now",
+          "button": "进入复用面板"
+        }
+      },
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    },
+    "work-dark": {
+      "url": "http://127.0.0.1:8899/work",
+      "theme_attr": "dark",
+      "overflow": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "bodyScrollWidth": 1280
+      },
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    },
+    "tasks-light": {
+      "url": "http://127.0.0.1:8899/settings?cat=tasks",
+      "theme_attr": "light",
+      "overflow": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "bodyScrollWidth": 1280
+      },
+      "api_alert_count": 30,
+      "api_drill_count": 0,
+      "api_levels": {
+        "critical": 6,
+        "warn": 24
+      },
+      "ui_initial_rows": 30,
+      "ui_panel_text_sample": "告警闭环24h 内活跃告警 · 演练告警带「演练」标记，不与真实越界混排 · ack 后即闭环critical 6warn 24演练 0全部真实演练刷新criticalapi.error_rate_pct2026-12-09 15:32 · value 82.6086956521739 / threshold 15ackcriticalapi.p95_latency_ms2026-12-09 15:32 · value 6420 / t",
+      "ui_empty_state": false,
+      "filters": {
+        "全部": {
+          "rows": 30,
+          "panelHasEmpty": false
+        },
+        "真实": {
+          "rows": 30,
+          "panelHasEmpty": false
+        },
+        "演练": {
+          "rows": 0,
+          "panelHasEmpty": true
+        }
+      },
+      "rows_after_filter_reset": 30,
+      "ack": {
+        "attempted": true,
+        "target_id": 638,
+        "before": 30,
+        "after": 29,
+        "decreased": true,
+        "id_gone_from_api": true,
+        "api_count_after": 29,
+        "first_row_text_before": "criticalapi.error_rate_pct2026-12-09 15:32 · value 82.6086956521739 / threshold 15ack"
+      },
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    },
+    "tasks-dark": {
+      "url": "http://127.0.0.1:8899/settings?cat=tasks",
+      "theme_attr": "dark",
+      "overflow": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "bodyScrollWidth": 1280
+      },
+      "ui_rows": 29,
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    },
+    "ai-light": {
+      "url": "http://127.0.0.1:8899/settings?cat=ai",
+      "theme_attr": "light",
+      "overflow": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "bodyScrollWidth": 1280
+      },
+      "api_ok": true,
+      "api_providers": [],
+      "api_error": null,
+      "ui_rows": 0,
+      "ui_empty_state": true,
+      "ui_has_window_labels": true,
+      "ui_has_breaker": true,
+      "panel_text_sample": "AI Provider 健康1m / 5m / 60m 失败率与 breaker 状态 · 60m ≥20% 或 open → degraded，不参与默认路由degraded 0provider 0刷新暂无 provider 调用记录",
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    },
+    "ai-dark": {
+      "url": "http://127.0.0.1:8899/settings?cat=ai",
+      "theme_attr": "dark",
+      "overflow": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "bodyScrollWidth": 1280
+      },
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    },
+    "home": {
+      "url": "http://127.0.0.1:8899/",
+      "body_text_len": 3015,
+      "body_text_sample": "SecNews SECURITY INTEL STATION 工作空间 / WORKSPACE 资讯雷达 工作台 知识库 系统 / SYSTEM 设置 采集管道 / PIPELINE 管道状态 良好 源在线 40 / 42 2 离线 今日收录 0 篇 队列 0 待 · 1 运 管线漏斗 raw 0 refine 0 link 0 structure 0 publish 4959 deduped 1",
+      "sentinel_shell_count": 1,
+      "overflow": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "bodyScrollWidth": 1280
+      },
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    },
+    "knowledge": {
+      "url": "http://127.0.0.1:8899/knowledge",
+      "body_text_len": 1336,
+      "body_text_sample": "跳转到主内容 SecNews SECURITY INTEL STATION 工作空间 / WORKSPACE 资讯雷达 工作台 知识库 系统 / SYSTEM 设置 采集管道 / PIPELINE 管道状态 良好 源在线 40 / 42 2 离线 今日收录 0 篇 队列 0 待 · 1 运 管线漏斗 raw 0 refine 0 link 0 structure 0 publish 4959 de",
+      "sentinel_shell_count": 1,
+      "overflow": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "bodyScrollWidth": 1280
+      },
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    }
+  },
+  "checks": {
+    "B3_navigation": {
+      "triage": {
+        "before": "http://127.0.0.1:8899/work",
+        "after": "http://127.0.0.1:8899/",
+        "pathname": "/",
+        "expected": "/",
+        "matched": true
+      },
+      "execute": {
+        "before": "http://127.0.0.1:8899/work",
+        "after": "http://127.0.0.1:8899/action",
+        "pathname": "/action",
+        "expected": "/action",
+        "matched": true
+      },
+      "reuse": {
+        "before": "http://127.0.0.1:8899/work",
+        "after": "http://127.0.0.1:8899/knowledge",
+        "pathname": "/knowledge",
+        "expected": "/knowledge",
+        "matched": true
+      }
+    },
+    "E1_responsive": {
+      "viewport": {
+        "width": 880,
+        "height": 900
+      },
+      "grid_template_columns": "832px",
+      "boxes": [
+        {
+          "key": "triage",
+          "x": 24,
+          "y": 201.390625,
+          "width": 832,
+          "height": 169.046875
+        },
+        {
+          "key": "execute",
+          "x": 24,
+          "y": 385.4375,
+          "width": 832,
+          "height": 169.046875
+        },
+        {
+          "key": "reuse",
+          "x": 24,
+          "y": 569.484375,
+          "width": 832,
+          "height": 169.046875
+        }
+      ],
+      "stacked_single_column": true,
+      "overflow": {
+        "scrollWidth": 880,
+        "innerWidth": 880,
+        "bodyScrollWidth": 880
+      },
+      "console_errors": [],
+      "page_errors": [],
+      "bad_responses": [],
+      "failed_requests": []
+    }
+  },
+  "screenshots": [
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/01-work-light-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/02-work-dark-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/03-settings-tasks-light-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/10-settings-tasks-drill-filter-light-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/11-settings-tasks-after-ack-light-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/04-settings-tasks-dark-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/05-settings-ai-light-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/06-settings-ai-dark-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/07-work-light-880-single-column.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/08-home-light-1280.png",
+    "/Users/duke/Documents/hotspot/reviews/v0.10.0-e2e/09-knowledge-light-1280.png"
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "bad_responses": [],
+  "failed_requests": [],
+  "finished_at": "2026-12-09T16:04:58.007Z"
+}

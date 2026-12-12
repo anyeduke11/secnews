@@ -1,0 +1,39 @@
+# DEV_LOG 归档：DEV-0518 ~ DEV-0517
+
+> 由 `~/.ai-usage/scripts/split_devlog.py` 于 2026-12-09 22:08 从 `DEV_LOG.md` 切出。
+> 内容完整保留；如需回滚，把本文件内容并回 `DEV_LOG.md` 即可。
+
+## [DEV-0518] 2026-12-07 · v0.9.0 R1 补记 · B-4 鉴权默认态全量落地（兑现 D1=A）+ F5 Minor 闭合
+
+- **类型**: Backend API 安全（控制面默认鉴权态）+ 凭据链六面接通 + 验收测试 + api 层守卫驱动的物理拆分
+- **关联文件**: `backend/api/api_token.py`(新)、`backend/api/request_guard_middleware.py`(新)、`backend/tests/test_b4_auth_default.py`(新)、`scripts/common/api_token.py`(新)；改 `backend/api/token_auth_middleware.py`、`backend/api/middleware.py`、`backend/main.py`、`backend/agent_engine/supervisor.py`、`backend/agent_engine/agentdir.py`、`agent-engine/src/config.ts`、`agent-engine/src/builtins.ts`、`frontend/vite.config.ts`、`desktop/main.js`、`backend/tests/conftest.py`、`scripts/`（16 消费脚本）、`docs/RUNBOOK.md`、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`(§3 R1 补记 / §8 回滚行)、`.gitignore`
+- **背景**: 计划 §3 R1 期 B-4 只交付「不依赖鉴权默认态」子项（告警掩码 / CSP / Electron，见 DEV-0500），默认 token 本体挂账待 D1。owner 已拍板 **D1=A（默认 token + Origin 校验）**，且 C-6 出站统一出口 / C-7 引擎 L3 沙箱 / 引擎能力放开（V2 线）均以控制面鉴权默认态为前置 → 本批补齐 B-4 全量。
+- **内容**:
+  1. **token 三态**（`backend/api/api_token.py::resolve_api_token`）：env `HOTSPOT_API_TOKEN` 显式 `""` → **完全关闭**（TokenAuth + RequestGuard 双直通，即计划 §8 回滚口径）；非空 → 用设定值（每请求读 env，支持 monkeypatch 热切换）；未设置(`None`) → **默认启用**：读 `<data_dir>/api_token`，缺失则 `secrets.token_urlsafe(32)` 生成并以 0600 原子落盘 + 进程内缓存。豁免 `/api/health`；公共路径 `/assets/`、`/static/`、`/`、`/favicon.*`。关键事实：backend 不 serve `frontend/dist`（全仓无 `StaticFiles` 挂载），`main.py` 的 `@app.get("/")` 只返回 API 元信息 ⇒ SPA 入口仅 vite dev(8898) 与桌面壳反代两条，均在代理层注入 token，无裸浏览器 401 死角。
+  2. **凭据双通道**：`X-Hotspot-Token` 优先 → `Authorization: Bearer` 回退（大小写不敏感），pi SDK 侧零改动；401 判定用 `secrets.compare_digest`（双方 encode 成 bytes，防非 ASCII 配置触发 TypeError→500）。
+  3. **`RequestGuardMiddleware`**：Host ∉ 回环 ∪ `HOTSPOT_TRUSTED_HOSTS` → 400；写方法 Origin 越界 / `sec-fetch-site: cross-site` → 403；带体写请求 Content-Type ∈ {form-urlencoded, multipart, text/plain} → 415（封 CSRF 形请求面）。装配 `main.py` L438 `add_middleware(TokenAuthMiddleware)` → L441 `add_middleware(RequestGuardMiddleware)`，Starlette 后注册先执行 ⇒ Guard 在 Token 之前，「带合法 token 仍被 403/415」成立；整体跟随 token 三态门控（关闭态全直通）。
+  4. **凭据链六面接通**：① `agent_engine/supervisor.py::_env()` L58-60 注入已解析值（引擎不自生成）② `agent_engine/agentdir.py::_gateway_api_key()` L43-45 两态（空→占位符）③ `agent-engine/src/config.ts` `backendToken` + `builtins.ts` L181 `Authorization: Bearer`（仅受控只读取数）④ `frontend/vite.config.ts::devApiToken()` L11-56 dev 代理注入（含 SSE，前端代码零改动）⑤ `desktop/main.js::apiToken()` L117-296 壳侧反代注入 `x-hotspot-token` ⑥ `scripts/common/api_token.py::auth_headers` 被 **16 个运维/压测/演练脚本**消费（grep 命中 18 处 = 16 消费 + helper 自身 2）。
+  5. **测试密闭不破**：`backend/tests/conftest.py` 无条件置 `HOTSPOT_API_TOKEN=""` → 既有 4937 用例直通口径不变；启用态/默认态由本批测试用 monkeypatch 局部覆写。新增 `test_b4_auth_default.py` **23 用例函数 / 27 项通过**：未带凭据写请求 6 目标 × 4 方法全拒、越界矩阵 **15 例**（10×401 + 2×403 + 3×415，≥12 断言）、untrusted Host 400、每例断言 token 不回显。
+  6. **F5 复核**：派无上下文只读 reviewer → `reviews/B-4-AUTH-DEFAULT-2026-12-07.md`，C1~C8 **成立**（Blocker 0 / Major 0 / Minor 1）。Minor = 默认 token 冷启动首请求生成非原子（全新安装 + 首批并发各线程生成不同值并 `O_TRUNC` 互覆，内存与文件短暂不一致）。复核给「lifespan 预热 **或** 加锁 + 原子落盘」二选一 → 采**后者**（可完全闭合竞态，前者只降低概率）：`threading.Lock` + 锁内 double-check（重读缓存与文件）+ 0600 临时文件 + `os.replace` 原子改名 + finally 清理残留；新增并发回归用例（32 任务/8 worker → 断言唯一 token、文件值一致、无 `.tmp` 残留）。
+  7. **拆分缘由（非自愿重构）**：全量首跑被 `test_api_layer_guard.py::test_api_layer_line_limit` 拦下（`token_auth_middleware.py` 154 > 150）。按守卫首选路径做**物理拆分**而非扩豁免：三态原语移入 `backend/api/api_token.py`（api 目录非路由 helper 先例 = `mcp_config.py`）、中间件瘦至 99 行、5 处消费点导入改向；拆分又致 `middleware.py` 涨到 160 > 其豁免上限 159（「豁免清单只许收缩」）→ 将 re-export 折叠为单行 import 回到 156 行。
+  8. **自查补充（复核未覆盖）**：默认 token 落盘文件此前不在 `.gitignore` 命中范围（`git status` 显示 `?? backend/data/api_token`）→ 存在随 `git add .` 入仓的密钥泄漏风险。本批加 `backend/data/api_token`、`backend/data/api_token.*.tmp`、`data/api_token` 三条忽略，`git check-ignore -v` 实证命中 `.gitignore:122`。
+- **验证**: backend 全量 pytest 终态 **4964 passed / 5 skipped / 0 failed**（483.89s；= DEV-0517 基线 4937 + 本批 27 项 B-4 用例，账目自洽；5 skip 为既有环境性 skip，1 warning = Starlette `TestClient` 弃用提示，非本批引入）；定向三门 `test_b4_auth_default + test_p0_security + test_api_layer_guard` **49 passed**；前端三门（`vite.config.ts` 变更后复跑）`tsc --noEmit` **0** / vitest **845 passed / 117 files** / `vite build` **0**；`generate_meta.py --check` OK（jobs 56 / collectors 19 / **routers 87** / services 149 / core_routers 76 / migrations 150 / mcp_tools 21 — 新 helper 未被误计为 router/service）；`generate_agent_docs.py --check` OK；`ruff check` 7 文件 All checks passed。**CR-1 端点净增 0**（`@router.*` 装饰器 **398** = C-5 冻结清单「现网 398」基线持平）；**CR-3 `<Route` 55 持平**（`frontend/src/routes/index.tsx`）。
+- **遗留**: ① token 查看/轮换无 UI，走文件 + env（RUNBOOK 已写：删 `backend/data/api_token` 后重启即重生成）② `.github/workflows` 实跑仍挂账（DEV-0510 A-2 面）③ 引擎工具面仍受第三道闸 `AGENT_ENGINE_TOOLS` fail-closed，本批只放开控制面凭据 ④ commit 须用户明示：本批 4 个新文件 + DEV-0514 `frontend/src/primitives/` 4 文件等 untracked 必须含在提交清单内，否则交付面缺失。
+- **关联**: 计划 §3「R1 补记 · B-4 鉴权默认态全量落地」/ §5 D1=A / §8 回滚口径；`docs/RUNBOOK.md`「API Token 鉴权（v0.9.0 B-4，DEV-0518）」章；`reviews/B-4-AUTH-DEFAULT-2026-12-07.md`。
+## [DEV-0517] 2026-12-07 · v0.9.0 R3 · F5 复核修复批（reviews/B-R3-ENGINEERING-2026-12-07.md 发现逐项处置）
+
+- **类型**: 复核修复（1 代码补齐 + 3 处 DEV_LOG 文本修正 + 数字回填；无路由/端点增删；CR-1 净增 0 / CR-3 55 持平；generate_meta 数字不变）
+- **关联文件**: `backend/api/kl_pipeline_api.py`、`DEV_LOG.md`（DEV-0512/0514 修正 + DEV-0516 回填）、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`（§3 R3 状态行）
+- **背景**: 计划 §7 F5 纪律 — R3 批无上下文只读 reviewer 复核结论「六项实质交付成立，3 处声称文本不实 + 证据缺口，不满足直接收口」。发现项 F-1~F-10 逐项处置如下，处理完才允许 R3 收口。
+- **处置**:
+  1. **F-1（Blocker）DEV-0516 全量 pytest 空回填** → 以本批修复后复跑数字回填（见下「验证」）。
+  2. **F-2（Blocker）历史不实声称留痕** → DEV-0516 初稿曾写「settings_api 消费点收敛到 `get_feature_flags()` + `_FEATURE_FIELDS`」，reviewer 复扫三符号全仓 0 命中，确认初稿声称不实。现文已是真实执行口径（删 11 `feature_*` 字段 + `_registry_flags` 无条件注册 + `core/routers.py` 白名单 +68→76），未复现该收敛方案。本条即按 Rule 11 留痕：初稿不实 → 终稿回改真实口径；复核窗口内对 DEV-0516 的改写一并登记于此，不静默。
+  3. **F-3（Major）DEV-0514「6 处弹层迁移 Dialog」名单不实** → 实测 Dialog 消费方（非测试）= ReviewOverlay / IntelQueuePanel / CompileTrigger / ConceptDetailDialog / TaskSubmitDialog / ItemDetailDialog 六组件；原文名单中 5 个（TagsPage/InfoFilterCard/SourceSettings/CustomRulesPanel/ReviewManageView）实为 **Confirm 接入方**（共 9 组件）。DEV-0514 该 bullet 已就地修正并标「F5 复核修正」。
+  4. **F-4（Major）DEV-0514「window.confirm 3 处」口径不实** → 实为 window.confirm **2 处**（InfoFilterCard / TagsPage）+ 裸 `confirm(` **1 处**（SourceSettings）；ReviewManageView 不在该项。已修正（迁移结果与复扫零残留经复核成立）。
+  5. **F-6（Minor）DEV-0512 修法 A 名单不实** → AST 复测：`kl_pipeline_api.py` 残留 **11 处无 await async handler 未转 `def`** → **本批实际补齐转 `def`**（体内无 await；全仓无测试直接 `await handler()`；`import_url`/`import_bookmarks`/`scan_inbox`/`list_inbox`/`list_quarantine`/`drain_pipeline`/`advance_item`/`retry_errors`/`get_item`/`update_item`/`list_concepts`），剩余 3 async 均含 await 属修法 B 域。名单中 org_profiles/intelligence/metrics/pipeline 系文件名误写 — 实体 `org_profile_api.py`(5)/`intel_api.py`(5) 保留的 async **体内均含 await**（非漏改），`kl_metrics_api`/`observability_metrics_api` 本就全同步；DEV-0512 已修文注口径。
+  6. **F-7（Minor）DEV-0510 gitleaks 计数** → 复测 `git archive HEAD` 干净导出 + 本仓 `.gitleaks.toml` = **no leaks found (exit 0)**；reviewer 所称第三处 `dingtalk-webhook-secret.yml` 全仓 0 命中（find/grep 双验），声称不可复现 → DEV-0510「仅 2 处误报」维持不改。
+  7. **F-8（Minor）4929/4934 跨条目口径** → DEV-0512 验证行补注「差 5 = D-4 守卫合入后复跑轮；0 failed 事实一致」。
+  8. **F-5（Minor）primitives 未 git add** → `frontend/src/primitives/` 4 文件仍 untracked；commit 须用户明示，提交清单必须包含该目录否则 D-5 交付面缺失（收口陈述已列明）。
+  9. **F-9 / F-10** → 复核确认成立/挂账属实，无需动作。
+- **验证**: 定向 `test_kl_pipeline + test_async_sqlite_guard + test_api_layer_guard` **31 passed**；`ruff check backend/api/kl_pipeline_api.py` 通过；backend 全量 pytest（本批修复后复跑）：**4937 passed / 5 skipped / 0 failed**（435.48s；复跑启动 07:25:01 晚于 `kl_pipeline_api.py` 修改 mtime 07:17:30，终态确证含本批修复；首轮复跑同为 4937/5 但启动早于修复时刻未采信）；前端无代码改动（三门维持 DEV-0516 记录 845/117 + tsc 0 + build 0）。
+- **关联**: 计划 §3 R3 执行状态行 / §7 收尾纪律；`reviews/B-R3-ENGINEERING-2026-12-07.md`。

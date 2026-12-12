@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hotspot v0.10.0 · 每日工作台 Demo（可交互）</title>
+<style>
+  /* 令牌分层对齐 frontend/src/tokens/tokens.css：dark / light(默认) / paper 三态 */
+  :root[data-theme="dark"] {
+    --bg:#0b1512; --panel:#122019; --panel2:#101d17; --line:rgba(197,224,197,.13);
+    --text:#edf2e8; --dim:#8b978c; --accent:#c5f04b; --ok:#58d68b; --warn:#e0a65a; --bad:#ef7066;
+    --input:#101d17; --sidebar:#06100c;
+  }
+  :root[data-theme="light"] {
+    --bg:#f5f4ef; --panel:#fdfcf8; --panel2:#faf9f5; --line:#e0e2d7;
+    --text:#16201b; --dim:#666f67; --accent:#567019; --ok:#2f7a55; --warn:#8f6417; --bad:#c4392a;
+    --input:#ffffff; --sidebar:#17221d; --side-text:#f5f4ef; --side-dim:rgba(245,244,239,.62);
+  }
+  :root[data-theme="paper"] {
+    --bg:#F7F4EE; --panel:#fdf8ec; --panel2:#f5f0e6; --line:#E4DED2;
+    --text:#1C1917; --dim:#806c52; --accent:#BE3426; --ok:#2E6B4F; --warn:#A0691F; --bad:#BE3426;
+    --input:#fdf8ec; --sidebar:#241f1b; --side-text:#F7F4EE; --side-dim:rgba(247,244,238,.62);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; min-height: 100vh; transition: background .25s, color .25s;
+  }
+  /* ── 侧栏（inverse 面，V9 深墨不随主题翻转） ── */
+  aside {
+    width: 232px; flex: 0 0 232px; background: var(--sidebar); color: var(--side-text);
+    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+  }
+  .brand { padding: 20px 18px 14px; font-weight: 700; letter-spacing: .5px; }
+  .brand small { display: block; font-weight: 400; color: var(--side-dim); font-size: 12px; margin-top: 4px; }
+  nav a { display: block; padding: 11px 18px; color: var(--side-dim); text-decoration: none; border-left: 3px solid transparent; cursor: pointer; }
+  nav a.on { color: #fff; background: rgba(255,255,255,.06); border-left-color: var(--accent); }
+  nav a small { display: block; color: var(--side-dim); font-size: 11px; opacity:.8; }
+  .side-foot { margin-top: auto; padding: 16px 18px; border-top: 1px solid rgba(255,255,255,.1); color: var(--side-dim); font-size: 12px; }
+  .side-foot b { color: var(--side-text); }
+  .loop-dot { display:inline-block;width:8px;height:8px;border-radius:50%;background:#5c6b60;margin-right:6px;vertical-align:middle; }
+  .loop-dot.on { background: var(--accent); }
+  /* ── 主体 ── */
+  main { flex: 1; min-width: 0; }
+  header {
+    height: 60px; position: sticky; top: 0; z-index: 5; background: var(--panel);
+    border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; padding: 0 24px;
+  }
+  header .crumb { color: var(--dim); font-size: 12px; }
+  header .crumb b { color: var(--text); }
+  .sys { margin-left: auto; font-size: 12px; color: var(--ok); display:flex; align-items:center; gap:10px; }
+  #themeBtn { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 12px; }
+  #themeBtn:hover { border-color: var(--accent); color: var(--accent); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 24px 80px; }
+  h2 { font-size: 17px; margin: 28px 0 12px; display:flex; align-items:baseline; gap:10px; }
+  h2:first-child { margin-top: 0; }
+  h2 .hint { font-size: 12px; color: var(--dim); font-weight: 400; }
+  h3 { font-size: 13px; margin: 0 0 10px; color: var(--dim); font-weight: 600; letter-spacing: .4px; }
+  .muted { color: var(--dim); font-size: 12px; }
+  code { font-family: ui-monospace, Menlo, monospace; background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  /* ── KPI ── */
+  .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .label { font-size: 12px; color: var(--dim); display: flex; justify-content: space-between; }
+  .kpi .val { font-size: 24px; font-weight: 700; margin-top: 6px; font-family: ui-monospace, Menlo, monospace; }
+  .kpi .sub { font-size: 11px; color: var(--dim); margin-top: 4px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  /* ── 三件事 ── */
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .card .num { font-size: 28px; font-weight: 700; font-family: ui-monospace, Menlo, monospace; color: var(--text); }
+  .card .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--panel2); color: var(--dim); border:1px solid var(--line); }
+  .card ul { margin: 10px 0 0; padding-left: 16px; color: var(--dim); font-size: 12px; }
+  .card .why { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--dim); font-size: 11px; }
+  .card .next { margin-top: 8px; font-size: 12px; }
+  .btn { border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); padding: 5px 12px; cursor: pointer; font-size: 12px; transition: all .15s; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+  .btn.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); }
+  .btn.danger { background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
+  .btn.ghost { background: transparent; }
+  /* ── 队列 ── */
+  .queue { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .qrow { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); align-items: center; transition: opacity .2s; }
+  .qrow:last-child { border-bottom: none; }
+  .qrow.removing { opacity: .35; }
+  .qrow .conf { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--dim); }
+  .qrow .src { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .qrow .acts { display: flex; gap: 6px; justify-content: flex-end; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; margin-right: 6px; }
+  .badge.auto { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .badge.manual { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+  /* ── 回执 / ledger ── */
+  .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; align-items: start; }
+  .receipt { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .receipt .kv { display: grid; grid-template-columns: 120px 1fr; gap: 5px 12px; }
+  .receipt .k { color: var(--dim); }
+  .artifact { margin-top: 12px; border: 1px dashed color-mix(in srgb, var(--ok) 45%, transparent); border-radius: 8px; padding: 10px 12px; color: var(--ok); font-size: 12px; background: color-mix(in srgb, var(--ok) 7%, transparent); }
+  .ledger { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .state { padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 12px; border: 1px solid transparent; }
+  .state.none { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+  .state.no-boost { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+  .state.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+  .bar { height: 8px; border-radius: 999px; background: var(--panel2); overflow: hidden; margin: 8px 0 14px; border:1px solid var(--line); }
+  .bar i { display: block; height: 100%; background: var(--accent); transition: width .5s; }
+  .adopt-row { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .audit { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .audit li { font-size: 12px; color: var(--dim); list-style: none; padding: 4px 0; border-bottom: 1px solid var(--line); display:flex; gap:10px; }
+  .audit li:last-child { border-bottom: none; }
+  .audit .t { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--dim); flex: 0 0 74px; }
+  .audit .a { color: var(--text); }
+  /* ── 告警 ── */
+  .alert { display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); align-items: center; }
+  .alert:last-child { border-bottom: none; }
+  .alert .lvl { width: 70px; text-align: center; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 3px 0; flex: 0 0 70px; }
+  .alert .lvl.c { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+  .alert .lvl.w { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+  .alert.acked { opacity: .55; }
+  .alert .msg { flex: 1; font-size: 12px; }
+  .alert .msg small { display: block; color: var(--dim); }
+  .alert .meta { color: var(--dim); font-size: 11px; font-family: ui-monospace, Menlo, monospace; }
+  .progress { height: 6px; border-radius: 999px; background: var(--panel2); overflow: hidden; margin: 6px 0 10px; border:1px solid var(--line); }
+  .progress i { display: block; height: 100%; background: var(--ok); transition: width .5s; }
+  .footnote { margin-top: 24px; padding: 12px 16px; border: 1px dashed var(--line); border-radius: 12px; color: var(--dim); font-size: 12px; background: var(--panel); }
+  /* ── toast ── */
+  #toast { position: fixed; right: 20px; bottom: 20px; z-index: 99; display: flex; flex-direction: column; gap: 8px; }
+  .toast { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); animation: slidein .25s ease; max-width: 360px; }
+  .toast.ok { border-left-color: var(--ok); } .toast.bad { border-left-color: var(--bad); } .toast.warn { border-left-color: var(--warn); }
+  @keyframes slidein { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .sidebar-placeholder { display:none; background: var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin-bottom:20px; font-size:13px; color:var(--dim); }
+  .sidebar-placeholder b { color: var(--text); }
+  .sidebar-placeholder button { margin-top:10px; }
+  .wrap.nav-other > :not(#navPlaceholder) { display: none; }
+  .wrap.nav-other #navPlaceholder { display: block; }
+  @media (max-width: 900px) { .kpi-strip, .three, .grid-2 { grid-template-columns: 1fr; } aside { display:none; } }
+</style>
+</head>
+<body>
+<noscript><div style="position:fixed;inset:0;z-index:999;background:#f5f4ef;color:#16201b;display:flex;align-items:center;justify-content:center;text-align:center;padding:40px;font-size:15px">
+  本 demo 需要 JavaScript 才能交互。请用浏览器直接打开本文件（双击或拖入浏览器），<br />
+  不要在禁用脚本的预览器 / 邮件客户端预览中查看。
+</div></noscript>
+<aside>
+  <div class="brand">Hotspot<small>每日工作台 · v0.10.0 demo</small></div>
+  <nav id="sideNav">
+    <a data-view="feed" class="">资讯雷达<small>/ 资讯 feed · 简报卡</small></a>
+    <a data-view="work" class="on">工作台<small>/work · 本页</small></a>
+    <a data-view="knowledge">知识库<small>/knowledge · wiki-first 真源</small></a>
+    <a data-view="settings">设置<small>/settings · 告警 · 发布</small></a>
+  </nav>
+  <div class="side-foot">
+    <div>今日循环日 <b id="loopCount">0 / 10</b></div>
+    <div style="margin-top:6px"><span class="loop-dot" id="dot-triage"></span>人工研判 <b id="dotTxt-triage">0</b></div>
+    <div><span class="loop-dot" id="dot-run"></span>执行 run <b id="dotTxt-run">0</b></div>
+    <div><span class="loop-dot" id="dot-knowledge"></span>知识动作 <b id="dotTxt-knowledge">0</b></div>
+    <div style="margin-top:8px; opacity:.75">循环日只认人工确认/驳回；自动确认不计入。</div>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <div class="crumb">工作台 / <b id="crumbMain">今日三件事</b></div>
+    <div class="sys">pipeline 心跳 OK · 最近更新 <span id="clock">11:26</span>
+      <button id="themeBtn" title="轮换 light → dark → paper">◐ light</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+
+    <!-- 侧栏导航视图切换占位 -->
+    <div class="sidebar-placeholder" id="navPlaceholder"></div>
+
+    <!-- KPI 带 -->
+    <div class="kpi-strip">
+      <div class="kpi">
+        <div class="label">K1 知识转化率 <span>7 日</span></div>
+        <div class="val ok">7.53%</div>
+        <div class="sub">102 / 1,354 新增资讯 · 阈值 ≥1%</div>
+      </div>
+      <div class="kpi">
+        <div class="label">K2 自动 run <span>7 日</span></div>
+        <div class="val warn" id="kpiK2">5</div>
+        <div class="sub">全部 12-02 · 回执 5/5 · 窗口将清零</div>
+      </div>
+      <div class="kpi">
+        <div class="label">K3 boost 落账 <span>7 日</span></div>
+        <div class="val bad" id="kpiK3">null</div>
+        <div class="sub" id="kpiK3sub">108 条 advice tick，meta 全空 · 未落账</div>
+      </div>
+      <div class="kpi">
+        <div class="label">AI 默认通道 <span>7 日</span></div>
+        <div class="val" style="font-size:15px;color:var(--ok)">pi 主 + 降级</div>
+        <div class="sub">agnes 82.2% / sensenova 63.7% degraded</div>
+      </div>
+    </div>
+
+    <!-- 今日三件事 -->
+    <h2>今日三件事 <span class="hint">FR-1 · 空态诚实，非绿色 0</span></h2>
+    <div class="three">
+      <div class="card">
+        <div class="top"><div class="num" id="c-review">4</div><span class="tag">待研判</span></div>
+        <ul><li>intel_items draft 待确认</li><li>1 条自动确认（留痕可回退）</li></ul>
+        <div class="why">口径：intel_items.status='draft' 未过期 · 来源 intel_backlog_sweep</div>
+        <div class="next"><button class="btn" onclick="scrollToQueue()">进入研判队列 ↓</button></div>
+      </div>
+      <div class="card">
+        <div class="top"><div class="num" id="c-exec">0</div><span class="tag">待执行</span></div>
+        <ul><li>无已审批未 run 的 action</li><li>最近 run：12-02（只读 print）</li></ul>
+        <div class="why">诚实空态：显示「无已审批行动」，不显示绿色 0</div>
+        <div class="next"><button class="btn" onclick="toast('demo：暂无已审批行动——请先在研判队列确认情报','warn')">查看执行队列</button></div>
+      </div>
+      <div class="card">
+        <div class="top"><div class="num" id="c-reuse">7</div><span class="tag">待复用</span></div>
+        <ul><li>review_at 到期知识 5 条</li><li>本次 run 后可复用候选 2 条</li></ul>
+        <div class="why">口径：v1_knowledge.review_at ≤ 今天 · adoption 历史 1 条（demo）</div>
+        <div class="next"><button class="btn" onclick="document.getElementById('k3ledger').scrollIntoView({behavior:'smooth'})">进入复用面板</button></div>
+      </div>
+    </div>
+
+    <!-- 研判队列 -->
+    <h2 id="queueHead">研判队列 <span class="hint">自动确认 ≥0.9 留痕可回退 · 循环日只认人工动作</span></h2>
+    <div class="queue" id="queue"></div>
+    <div class="audit">
+      <h3>人工动作留痕（审计）</h3>
+      <ul id="auditList"><li class="muted" style="list-style:none">尚无人工动作 · 自动确认不计入循环日</li></ul>
+    </div>
+
+    <!-- 行动回执 / K3 -->
+    <div class="grid-2">
+      <div>
+        <h2>行动回执（K2）</h2>
+        <div class="receipt">
+          <div class="kv">
+            <div class="k">case</div><div>CASE-2026-1202-014 · 供应链投毒研判</div>
+            <div class="k">action</div><div>生成供应链组件指纹清单（写操作）</div>
+            <div class="k">run</div><div id="runLine">RUN-014 · status=success · 2.3s</div>
+            <div class="k">触发</div><div>system（自动执行）· started 12-02 10:04</div>
+          </div>
+          <div class="artifact">📄 artifact：组件清单 CSV（8,214 行）· before 快照 + after 摘要 + 审计 JSONL</div>
+        </div>
+        <div style="margin:12px 0">
+          <button class="btn primary" onclick="approveRun()">审批并发起 run（写操作）</button>
+          <button class="btn" onclick="resetRuns()">重置 run 队列</button>
+        </div>
+        <div class="footnote" style="margin-top:0">
+          写操作取证：首条 live 写 run 需有 before 快照 / after 摘要 / 审计；失败注入用例 ≥3 条（FR-3）。
+        </div>
+      </div>
+
+      <div>
+        <h2>知识沉淀与复用（K3 · 三态）</h2>
+        <div class="ledger" id="k3ledger">
+          <div class="state none" id="k3StateNone">未落账：advice_auto_tick 108 条，meta_json 全空（KPI null）—— 本批 FR-5 修复</div>
+          <div class="state no-boost" id="k3StateNo" style="display:none">无 boost：tick 已落账但 boost_applied=0（被抑制/键未命中）</div>
+          <div class="state ok" id="k3StateOk" style="display:none">正常：latest_boost_applied &gt; 0 · sum &gt; 0（7 日）</div>
+          <div class="bar"><i id="boostBar" style="width:0%"></i></div>
+          <div class="muted">adoption 历史：<b id="adoptCount">1 条</b>（demo_user，标注演示数据）· 真实采用 <b id="adoptReal">0</b></div>
+          <div class="adopt-row">
+            <button class="btn primary" onclick="adopt('adopted')">采用本次经验</button>
+            <button class="btn" onclick="adopt('skipped')">跳过</button>
+            <button class="btn warn" onclick="adopt('rejected')">拒绝</button>
+          </div>
+          <div style="margin-top:12px">
+            <button class="btn" onclick="fixLedger()">模拟 FR-5 落账修复</button>
+            <button class="btn ghost" onclick="resetLedger()">重置</button>
+          </div>
+          <div class="muted" style="margin-top:8px">采用 → boost → 次日排序变化，端到端用例 ≥1 条</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 告警闭环 -->
+    <h2>告警闭环（FR-7）</h2>
+    <div class="card" style="padding:0">
+      <div id="alerts"></div>
+      <div style="padding:12px 16px">
+        <div class="muted">存量 critical 待清零或逐条标注原因 · critical ack 率目标 100%</div>
+        <div class="progress"><i id="alertProgress" style="width:0%"></i></div>
+      </div>
+    </div>
+
+    <div class="footnote">
+      本页为 v0.10.0 PRD 的可交互演示稿（非前端代码），数据为 PRD 实测口径快照，交互所见即状态机。
+      设计依据：<code>docs/v0.10.0/V0.10.0_PRD.md</code>（draft.2）· 视觉令牌对齐 <code>frontend/src/tokens/tokens.css</code>（light 默认 / dark 夜巡 / paper 编辑部）。
+      循环日只认人工确认与驳回——自动确认留痕但不计入（2026-12-09 owner 裁决）。
+    </div>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ── 状态机（demo 的「数据库」） ── */
+  const state = {
+    queue: [
+      { id: 1, conf: 0.93, title: 'LLM 提供供应链投毒情报，APT 组织利用 0day 实施定向攻击', src: 'ai_security_collector · 09:12 · APT41 / CVE-2026-xxxx', auto: true },
+      { id: 2, conf: 0.71, title: '某云厂商对象存储桶配置错误，导致敏感数据泄露', src: 'tech_collector · 08:47 · 暴露面 / 数据泄露', auto: false },
+      { id: 3, conf: 0.62, title: '新型钓鱼邮件利用 OAuth 授权流程劫持企业账号', src: 'security_collector · 08:30 · 钓鱼 / OAuth', auto: false },
+      { id: 4, conf: 0.41, title: '标讯：某省等保测评项目招标（弱相关，预留）', src: 'bid_collector · 07:55 · 标讯 / 等保', auto: false },
+    ],
+    adopted: 0, realAdopted: 0, ledgerFixed: false,
+    runs: 1,              // 已有 live run 数（12-02 的 5 条中的 1 条演示）
+    loop: { triage: false, run: false, knowledge: false },
+    alerts: [
+      { id: 1, lvl: 'c', msg: 'executor.boundary_violation：写路径越出 allowlist', sub: '2026-12-09 10:12 · drill 标记：缺失（待修）', acked: false },
+      { id: 2, lvl: 'w', msg: 'agnes provider 失败率 82.2%（7 日）', sub: '2026-12-09 09:00 · 已 degraded，不参与默认路由', acked: false },
+      { id: 3, lvl: 'w', msg: 'run_auto_execute_tick 12-03~12-09 零新增（无已审批输入）', sub: '诚实空态，非故障', acked: false },
+    ],
+  };
+  const audit = [];
+
+  /* ── 工具 ── */
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const now = () => new Date().toTimeString().slice(0, 5);
+  function toast(msg, kind) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (kind || '');
+    el.textContent = msg;
+    $('#toast').appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+  function recalcLoop() {
+    const done = state.loop.triage && state.loop.run && state.loop.knowledge;
+    $('#loopCount').textContent = done ? '1 / 10 ✅' : '0 / 10';
+    $('#dot-triage').classList.toggle('on', state.loop.triage);
+    $('#dot-run').classList.toggle('on', state.loop.run);
+    $('#dot-knowledge').classList.toggle('on', state.loop.knowledge);
+    $('#dotTxt-triage').textContent = state.loop.triage ? '1' : '0';
+    $('#dotTxt-run').textContent = state.loop.run ? '1' : '0';
+    $('#dotTxt-knowledge').textContent = state.loop.knowledge ? '1' : '0';
+  }
+
+  /* ── 研判队列 ── */
+  function renderQueue() {
+    const q = $('#queue');
+    q.innerHTML = '';
+    state.queue.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'qrow';
+      row.innerHTML =
+        '<div class="conf">' + item.conf.toFixed(2) + '</div>' +
+        '<div><div><span class="badge ' + (item.auto ? 'auto' : 'manual') + '">' +
+          (item.auto ? '自动确认' : '人工队列') + '</span>' + item.title + '</div>' +
+          '<div class="src">源：' + item.src + ' · <a style="color:var(--accent)" href="#">原文</a></div></div>' +
+        '<div class="acts">' +
+          (item.auto ? '<button class="btn warn" data-act="revert">回退人工</button>' : '') +
+          '<button class="btn primary" data-act="confirm">确认</button>' +
+          '<button class="btn" data-act="reject">驳回</button>' +
+          '<button class="btn" data-act="archive">归档</button>' +
+        '</div>';
+      row.querySelectorAll('button[data-act]').forEach(btn => {
+        btn.addEventListener('click', () => disposition(item.id, btn.dataset.act, btn));
+      });
+      q.appendChild(row);
+    });
+    if (!state.queue.length) {
+      q.innerHTML = '<div class="qrow"><div class="muted" style="grid-column:1/-1">队列已清空——今日无待研判（诚实空态，非故障）</div></div>';
+    }
+    $('#c-review').textContent = state.queue.length;
+  }
+  function disposition(id, act, btn) {
+    const item = state.queue.find(i => i.id === id);
+    if (!item) return;
+    if (act === 'revert') {
+      item.auto = false;
+      renderQueue();
+      toast('已回退人工：' + item.title.slice(0, 14) + '…（自动确认留痕）', 'warn');
+      return;
+    }
+    const row = btn.closest('.qrow');
+    row.classList.add('removing');
+    setTimeout(() => {
+      state.queue = state.queue.filter(i => i.id !== id);
+      const verb = act === 'confirm' ? '确认' : act === 'reject' ? '驳回' : '归档';
+      audit.unshift({ t: now(), a: '人工' + verb + '情报 #' + id + (item.auto ? '（由自动确认回退后人工处理）' : '') });
+      if (act === 'confirm' || act === 'reject') state.loop.triage = true;   // 循环日只认人工确认/驳回
+      renderAudit(); renderQueue(); recalcLoop();
+      toast('人工' + verb + '已留痕' + (act === 'confirm' || act === 'reject' ? ' · 计入循环日' : ' · 不计入循环日'), act === 'confirm' ? 'ok' : '');
+    }, 180);
+  }
+  function renderAudit() {
+    const ul = $('#auditList');
+    if (!audit.length) { ul.innerHTML = '<li class="muted" style="list-style:none">尚无人工动作 · 自动确认不计入循环日</li>'; return; }
+    ul.innerHTML = audit.slice(0, 12).map(a =>
+      '<li><span class="t">' + a.t + '</span><span class="a">' + a.a + '</span></li>').join('');
+  }
+
+  /* ── K2 行动回执 ── */
+  function approveRun() {
+    state.runs += 1;
+    state.loop.run = true;
+    $('#runLine').textContent = 'RUN-0' + (14 + state.runs) + ' · status=success · 3.1s · 写操作（before 快照已存）';
+    $('#kpiK2').textContent = String(parseInt($('#kpiK2').textContent, 10) + 1);
+    recalcLoop();
+    toast('run 已发起：写操作 + before 快照 + 审计 · 计入循环日', 'ok');
+  }
+  function resetRuns() {
+    state.runs = 1; state.loop.run = false;
+    $('#runLine').textContent = 'RUN-014 · status=success · 2.3s';
+    $('#kpiK2').textContent = '5';
+    recalcLoop();
+    toast('run 队列已重置', 'warn');
+  }
+
+  /* ── K3 ledger ── */
+  function adopt(kind) {
+    if (kind === 'adopted') {
+      state.adopted += 1; state.realAdopted += 1; state.loop.knowledge = true;
+      $('#adoptCount').textContent = (1 + state.adopted) + ' 条';
+      $('#adoptReal').textContent = state.realAdopted;
+      $('#boostBar').style.width = Math.min(100, state.adopted * 34) + '%';
+      if (state.ledgerFixed) { $('#k3StateNo').style.display = 'none'; $('#k3StateOk').style.display = ''; }
+      toast('采用已写入 v1_knowledge_adoptions · boost_applied +1 · 次日排序将变化 · 计入循环日', 'ok');
+    } else {
+      toast(kind === 'skipped' ? '已跳过（不计入采用）' : '已拒绝（不计入采用）', 'warn');
+    }
+    recalcLoop();
+  }
+  function fixLedger() {
+    state.ledgerFixed = true;
+    $('#kpiK3').textContent = state.adopted > 0 ? String(state.adopted) : '0';
+    $('#kpiK3').className = 'val ' + (state.adopted > 0 ? 'ok' : 'warn');
+    $('#kpiK3sub').textContent = 'meta 已落账 · boost_applied=' + state.adopted + '（模拟 FR-5 修复后）';
+    $('#k3StateNone').style.display = 'none';
+    $('#k3StateNo').style.display = state.adopted > 0 ? 'none' : '';
+    $('#k3StateOk').style.display = state.adopted > 0 ? '' : 'none';
+    toast('FR-5 模拟：advice_auto_tick 已返回 result，meta_json 落账 · KPI 非 null', 'ok');
+  }
+  function resetLedger() {
+    state.adopted = 0; state.realAdopted = 0; state.ledgerFixed = false; state.loop.knowledge = false;
+    $('#adoptCount').textContent = '1 条'; $('#adoptReal').textContent = '0'; $('#boostBar').style.width = '0%';
+    $('#kpiK3').textContent = 'null'; $('#kpiK3').className = 'val bad';
+    $('#kpiK3sub').textContent = '108 条 advice tick，meta 全空 · 未落账';
+    $('#k3StateNone').style.display = ''; $('#k3StateNo').style.display = 'none'; $('#k3StateOk').style.display = 'none';
+    recalcLoop();
+    toast('K3 ledger 已重置（回到未落账态）', 'warn');
+  }
+
+  /* ── 告警 ── */
+  function renderAlerts() {
+    const box = $('#alerts');
+    box.innerHTML = '';
+    state.alerts.forEach(a => {
+      const row = document.createElement('div');
+      row.className = 'alert' + (a.acked ? ' acked' : '');
+      row.innerHTML =
+        '<div class="lvl ' + a.lvl + '">' + (a.lvl === 'c' ? 'critical' : 'warn') + '</div>' +
+        '<div class="msg">' + a.msg + '<small>' + a.sub + '</small></div>' +
+        '<div class="meta">' + (a.acked ? '已 ack' : '0 ack · ' + (a.lvl === 'c' ? '24h' : '7d')) + '</div>' +
+        (a.acked ? '' : '<button class="btn ' + (a.lvl === 'c' ? 'danger' : '') + '">ack</button>');
+      if (!a.acked) row.querySelector('button').addEventListener('click', () => {
+        a.acked = true;
+        const criticalTotal = state.alerts.filter(x => x.lvl === 'c').length;
+        const acked = state.alerts.filter(x => x.acked).length;
+        $('#alertProgress').style.width = Math.round(acked / state.alerts.length * 100) + '%';
+        renderAlerts();
+        toast('告警 #' + a.id + ' 已 ack' + (a.lvl === 'c' ? ' · critical 24h 内闭环' : ''), a.lvl === 'c' ? 'ok' : '');
+      });
+      box.appendChild(row);
+    });
+    const acked = state.alerts.filter(a => a.acked).length;
+    $('#alertProgress').style.width = Math.round(acked / state.alerts.length * 100) + '%';
+  }
+
+  /* ── 主题四态轮换（复刻 ThemeContext：light→dark→paper→system） ── */
+  const THEME_CYCLE = ['light', 'dark', 'paper', 'system'];
+  const THEME_LABEL = { light: '◐ light', dark: '◐ dark', paper: '◐ paper', system: '◐ system' };
+  function applyTheme(mode) {
+    const resolved = mode === 'system'
+      ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : mode;
+    document.documentElement.setAttribute('data-theme', resolved);
+    try { localStorage.setItem('hotspot-theme', mode); } catch (e) {}
+    $('#themeBtn').textContent = THEME_LABEL[mode];
+  }
+  $('#themeBtn').addEventListener('click', () => {
+    const cur = (function () { try { return localStorage.getItem('hotspot-theme') || 'light'; } catch (e) { return 'light'; } })();
+    const next = THEME_CYCLE[(THEME_CYCLE.indexOf(cur) + 1) % THEME_CYCLE.length];
+    applyTheme(next);
+    toast('主题切换 → ' + next + '（解析值 ' + document.documentElement.getAttribute('data-theme') + '）');
+  });
+
+  /* ── 侧栏导航切换（演示四菜单可达性，非真实路由） ── */
+  const NAV_VIEWS = {
+    feed: ['资讯雷达', '/ 资讯 feed · 简报卡 · 日报/周报/月报'],
+    knowledge: ['知识库', '/knowledge · wiki-first · Review/DeepRead · 案件队列'],
+    settings: ['设置', '/settings · 告警 ack · 发布门 · 版本映射'],
+  };
+  function switchNav(view) {
+    const wrap = document.querySelector('.wrap');
+    $$('#sideNav a').forEach(a => a.classList.toggle('on', a.dataset.view === view));
+    if (view === 'work') {
+      wrap.classList.remove('nav-other');
+      $('#crumbMain').textContent = '今日三件事';
+    } else {
+      wrap.classList.add('nav-other');
+      const [t, s] = NAV_VIEWS[view];
+      $('#crumbMain').textContent = t;
+      $('#navPlaceholder').innerHTML =
+        '<b>' + t + '</b>（' + s + '）<br>本 demo 只实现「工作台」视图；此区块为导航可达性演示，排期见 PRD FR 批次。' +
+        '<br><button class="btn" onclick="switchNav(\'work\')">返回工作台</button>';
+    }
+    window.scrollTo({ top: 0 });
+  }
+  $$('#sideNav a').forEach(a => a.addEventListener('click', () => switchNav(a.dataset.view)));
+
+  /* ── 初始化 ── */
+  (function initTheme() {
+    let saved = 'light';
+    try { saved = localStorage.getItem('hotspot-theme') || 'light'; } catch (e) {}
+    if (THEME_CYCLE.indexOf(saved) < 0) saved = 'light';
+    applyTheme(saved);
+  })();
+  renderQueue(); renderAudit(); renderAlerts(); recalcLoop();
+  window.scrollToQueue = () => $('#queueHead').scrollIntoView({ behavior: 'smooth' });
+  window.switchNav = switchNav;
+  window.toast = toast; window.approveRun = approveRun; window.resetRuns = resetRuns;
+  window.adopt = adopt; window.fixLedger = fixLedger; window.resetLedger = resetLedger;
+})();
+</script>
+</body>
+</html>

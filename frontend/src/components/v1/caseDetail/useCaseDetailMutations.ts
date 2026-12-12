@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import type { Case, Judgment } from '../../../domain/v1_0';
-import type { Action, Artifact, CaseEvidenceMaterial, KnowledgeRecallCandidate } from '../../../api/v1';
+import type { Action, Artifact, CaseEvidenceMaterial, KnowledgeRecallCandidate, RecallDecision } from '../../../api/v1';
 import {
   approveAction, startAction, cancelAction, verifyArtifact, acceptArtifact, rejectArtifact, closeCase,
   generateAction, publishJudgment, adoptKnowledge,
@@ -24,12 +24,12 @@ export interface CaseDetailMutationDeps {
   cveId: string;
   /** 容器单点 aggregate 重拉 (mutation 成功后调用) */
   refetchChain: (silent?: boolean) => Promise<void>;
-  /** SK-05 采用成功后标记本页已采用集合 (状态归容器, 避免重复采用) */
-  onRecallAdopted: (id: string) => void;
+  /** SK-05/FR-7 复用回执成功后回写本页三态 (状态归容器, 避免重复回执) */
+  onRecallDecision: (id: string, decision: RecallDecision) => void;
 }
 
 export function useCaseDetailMutations({
-  display, judgments, evidence, cveId, refetchChain, onRecallAdopted,
+  display, judgments, evidence, cveId, refetchChain, onRecallDecision,
 }: CaseDetailMutationDeps) {
   const toast = useToast();
   const [pendingMutation, setPendingMutation] = useState<string | null>(null);
@@ -170,20 +170,27 @@ export function useCaseDetailMutations({
     }
   };
 
-  // D3: SK-05 采用 — case 页发起, case_id 自动携带 (免手填 ULID), 产生真实采用回执
-  const handleAdoptRecall = async (k: KnowledgeRecallCandidate) => {
+  // D3: SK-05 起于 case 页 · v0.11.0 FR-7 三动作 (采用/跳过/拒绝) — 产生复用回执。
+  // case_id 自动携带 (免手填 ULID); decided_by='owner' — 单机即 owner 本人
+  // (FR-7 验收口径: 非 demo_user 占位值); 采用行触发召回 boost (knowledge_reuse)。
+  const RECALL_TOAST: Record<RecallDecision, string> = {
+    adopted: '已采用 — 复用回执已记录 (召回排序已加权)',
+    skipped: '已跳过 — 复用回执已记录',
+    rejected: '已拒绝 — 复用回执已记录',
+  };
+  const handleRecallDecision = async (k: KnowledgeRecallCandidate, decision: RecallDecision) => {
     try {
       await adoptKnowledge(k.id, {
         case_id: display.id,
-        decision: 'adopted',
+        decision,
         condition_diff: [],
-        decided_by: 'user',
+        decided_by: 'owner',
       });
-      toast.show({ type: 'success', message: '已采用 — 采用回执已记录' });
-      onRecallAdopted(k.id);
+      toast.show({ type: 'success', message: RECALL_TOAST[decision] });
+      onRecallDecision(k.id, decision);
       await refetchChain(true);
     } catch (e) {
-      toast.show({ type: 'error', message: `采用失败: ${e instanceof Error ? e.message : String(e)}` });
+      toast.show({ type: 'error', message: `回执失败: ${e instanceof Error ? e.message : String(e)}` });
     }
   };
 
@@ -200,6 +207,6 @@ export function useCaseDetailMutations({
     handleGenerateJudgment,
     handlePublishJudgment,
     handleGenerateAction,
-    handleAdoptRecall,
+    handleRecallDecision,
   };
 }

@@ -419,6 +419,24 @@ class KnowledgeReuseMixin:
 _CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
 _WORD_RE = re.compile(r"[\w\u4e00-\u9fff]{2,}")
 
+# v0.11.0 FR-7: adoption→boost 上限 (30 天窗口, 封顶 +3 — 防单条刷量统治排序)
+_ADOPTION_BOOST_CAP = 3
+
+
+def _recent_adoption_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    """{knowledge_id: 近 30 天 adopted 决策数}; 表缺失/异常 → 空表 (纯文本排序兜底)。"""
+    try:
+        rows = conn.execute(
+            "SELECT knowledge_id, COUNT(*) FROM v1_knowledge_adoptions "
+            "WHERE decision = 'adopted' "
+            "AND adopted_at >= datetime('now', '-30 days') "
+            "GROUP BY knowledge_id"
+        ).fetchall()
+    except sqlite3.OperationalError as e:
+        logger.warning(f"auto_recall: adoption boost unavailable: {e}")
+        return {}
+    return {r[0]: int(r[1]) for r in rows}
+
 
 def auto_recall_for_case(case: dict[str, Any], *, limit: int = 3) -> list[dict[str, Any]]:
     """已发布知识 × Case 文本 自动匹配 (读时召回, 无写入).
@@ -426,6 +444,8 @@ def auto_recall_for_case(case: dict[str, Any], *, limit: int = 3) -> list[dict[s
     匹配语义 (诚实可解释 — 每条候选带 reasons, 不做黑盒打分):
       - CVE 编号命中 (标题/正文) → +5, 单独即可入选
       - 关键词 (case 标题+问题切词, ≥2 字) 命中 → +1/词 (上限 5), 需 ≥2 分入选
+      - v0.11.0 FR-7: 达门槛候选叠加 adoption boost (+1/近30天人工采用, 封顶 +3),
+        只改排序不放宽门槛 — 采用越多越靠前, 零文本相关不入围
     仅 published 参与召回; deprecated/retracted/draft 不出现 (失效知识不作依据).
 
     Returns
@@ -446,6 +466,7 @@ def auto_recall_for_case(case: dict[str, Any], *, limit: int = 3) -> list[dict[s
         logger.warning(f"auto_recall: v1_knowledge unavailable: {e}")
         return []
     scored: list[dict[str, Any]] = []
+    adoption_counts = _recent_adoption_counts(conn)
     for kid, title, body, kind, revision in rows:
         blob = f"{title or ''} {body or ''}".lower()
         score = 0
@@ -460,6 +481,13 @@ def auto_recall_for_case(case: dict[str, Any], *, limit: int = 3) -> list[dict[s
             shown = "、".join(hits[:4]) + ("…" if len(hits) > 4 else "")
             reasons.append(f"关键词 {len(hits)} 命中 ({shown})")
         if score >= (5 if cves else 2):
+            # v0.11.0 FR-7 adoption→boost: 只作用于**已文本达标**的候选排序,
+            # 门槛不因采用史放宽 (无人气但零相关的知识不该被推出来)。
+            raw = adoption_counts.get(kid, 0)
+            if raw:
+                b = min(raw, _ADOPTION_BOOST_CAP)
+                score += b
+                reasons.append(f"近30天人工采用 ×{raw} (boost +{b})")
             scored.append({
                 "id": kid, "title": title, "kind": kind,
                 "revision": revision, "score": score, "reasons": reasons,

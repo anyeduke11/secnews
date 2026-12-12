@@ -496,12 +496,15 @@ export interface ConditionDiff {
   severity?: 'match' | 'mismatch' | 'partial';
 }
 
+// v0.11.0 FR-7: 复用回执三动作 (采用/跳过/拒绝) — 后端 Adoption.decision 同源
+export type RecallDecision = 'adopted' | 'skipped' | 'rejected';
+
 export interface Adoption {
   id: number;
   knowledge_id: string;
   knowledge_revision: number;
   case_id: string;
-  decision: 'adopted' | 'skipped' | 'rejected';
+  decision: RecallDecision;
   condition_diff_json: ConditionDiff[];
   outcome: 'success' | 'partial' | 'failure' | 'unknown' | null;
   outcome_note: string | null;
@@ -512,7 +515,7 @@ export interface Adoption {
 
 export interface AdoptKnowledgeBody {
   case_id: string;             // 26-char ULID
-  decision: 'adopted' | 'skipped' | 'rejected';
+  decision: RecallDecision;
   condition_diff: ConditionDiff[];
   decided_by: string;          // ≤64
   adopted_by?: string;         // ≤64, optional

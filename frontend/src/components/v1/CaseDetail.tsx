@@ -20,7 +20,7 @@ import type { Action, Run, Artifact, Knowledge } from '../../api/v1';
 import {
   listKnowledge, getKnowledgeReuse,
   getCaseAggregate,
-  type ReuseReceipt, type CaseEvidenceMaterial, type KnowledgeRecallCandidate,
+  type ReuseReceipt, type CaseEvidenceMaterial, type KnowledgeRecallCandidate, type RecallDecision,
 } from '../../api/v1';
 import { useSSEAggregateInvalidate } from './useSSEAggregateInvalidate';
 import { useToast } from '../../primitives/Toast';
@@ -55,9 +55,9 @@ export function CaseDetail({ case_, onBack }: { case_: Case; onBack: () => void 
   const [liveEvidence, setLiveEvidence] = useState<CaseEvidenceMaterial[]>([]);
   // D4: 复利卡 (诚实计数 — v1_knowledge_adoptions 真实回执, 不做无基线估算)
   const [reuseSummary, setReuseSummary] = useState<ReuseSummary | null>(null);
-  // D3: SK-05 自动召回候选 + 本页已采用集合 (采用回执产生后标记, 不重复采用)
+  // D3: SK-05 自动召回候选 + 本页复用回执三态 (FR-7: 采用/跳过/拒绝, 回执后标记)
   const [recallCandidates, setRecallCandidates] = useState<KnowledgeRecallCandidate[]>([]);
-  const [adoptedRecallIds, setAdoptedRecallIds] = useState<Set<string>>(new Set());
+  const [recallDecisions, setRecallDecisions] = useState<Record<string, RecallDecision>>({});
   const [liveKnowledge, setLiveKnowledge] = useState<Knowledge[]>([]);
   const [knowledgeReceipts, setKnowledgeReceipts] = useState<Record<string, ReuseReceipt>>({});
   const [knowledgeLoading, setKnowledgeLoading] = useState(false);
@@ -154,14 +154,14 @@ export function CaseDetail({ case_, onBack }: { case_: Case; onBack: () => void 
     pendingMutation, generating,
     handleCloseCase, handleApproveAction, handleStartAction, handleCancelAction,
     handleVerifyArtifact, handleAcceptArtifact, handleRejectArtifact,
-    handleGenerateJudgment, handlePublishJudgment, handleGenerateAction, handleAdoptRecall,
+    handleGenerateJudgment, handlePublishJudgment, handleGenerateAction, handleRecallDecision,
   } = useCaseDetailMutations({
     display,
     judgments,
     evidence: liveEvidence,
     cveId,
     refetchChain,
-    onRecallAdopted: (id) => setAdoptedRecallIds(prev => new Set(prev).add(id)),
+    onRecallDecision: (id, decision) => setRecallDecisions(prev => ({ ...prev, [id]: decision })),
   });
 
   // T13: 优先真实 knowledge, 不再 fallback MOCK_KNOWLEDGE.filter
@@ -191,8 +191,8 @@ export function CaseDetail({ case_, onBack }: { case_: Case; onBack: () => void 
 
       <RecallKnowledgeSection
         candidates={recallCandidates}
-        adoptedIds={adoptedRecallIds}
-        onAdopt={handleAdoptRecall}
+        decisions={recallDecisions}
+        onDecision={handleRecallDecision}
       />
 
       <JudgmentsSection

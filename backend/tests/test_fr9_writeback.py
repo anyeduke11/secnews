@@ -242,12 +242,24 @@ def _load_triage():
 
 
 def test_triage_classify_rules():
-    """R1 F-I 回改钉值: boundary_violation 必须 detail 命中演练特征才归类,
-    真实越界 (无 tmp/pytest/drill 特征) 归 None = 拒绝静默处置。"""
+    """R1 F-I→复验 N-1 钉值: boundary_violation 判定以 detail.drill 布尔真值
+    为权威 (产生器 runner.py 每行必带); drill:false 即使 message 含 tmp 路径
+    也归 None 拒跑——子串匹配恒命中键名的旧缺陷不得复现。"""
     tri = _load_triage()
     assert tri.classify("api.p95_latency_ms", "2026-12-01T00:00:00+00:00")[0] == "test_load"
     assert tri.classify("api.error_rate_pct", "2026-12-10T00:00:00+00:00")[0] == "llm_outage"
     assert tri.classify("api.error_rate_pct", "2026-11-20T00:00:00+00:00")[0] == "collector_errors"
+    # 产生器形态: 全键 detail (run_id/reason_code/layer/message/argv/drill)
+    gen_real = ('{"run_id": "prod-42", "reason_code": "boundary", "layer": "sandbox",'
+                ' "message": "sandbox-exec 拒绝 /private/tmp workspace", "argv": ["ls"],'
+                ' "drill": false}')
+    assert tri.classify(
+        "executor.boundary_violation", "2026-12-07T00:00:00+00:00", gen_real) is None
+    gen_drill = gen_real.replace('"drill": false', '"drill": true')
+    assert tri.classify(
+        "executor.boundary_violation", "2026-12-07T00:00:00+00:00", gen_drill
+    )[0] == "drill_test"
+    # 历史存量 (无 drill 键): 路径特征兜底
     hit = tri.classify(
         "executor.boundary_violation", "2026-12-07T00:00:00+00:00",
         '{"run_id": "run-x", "message": "/var/folders/m5/T/tmp9w17xa05"}')
@@ -255,8 +267,44 @@ def test_triage_classify_rules():
     real = tri.classify(
         "executor.boundary_violation", "2026-12-07T00:00:00+00:00",
         '{"run_id": "prod-run", "message": "真实生产越界"}')
-    assert real is None  # 不可归类 → 脚本拒绝执行, 人工介入
+    assert real is None  # 无键且无特征 = 疑似真实越界, 拒绝静默归类
+    assert tri.classify(
+        "executor.boundary_violation", "2026-12-07T00:00:00+00:00", "not-json") is None
     assert tri.classify("unknown.metric", "2026-12-07T00:00:00+00:00") is None
+
+
+def test_triage_apply_preserves_drill_flag(temp_db, monkeypatch, tmp_path):
+    """复验 N-1: apply_ 对 drill:true 存量不得覆写布尔值 (FR-7 演练/真实分离
+    标记保留); 仅无 drill 键的历史存量补标 drill=1。"""
+    import json as _json
+
+    tri = _load_triage()
+    monkeypatch.setattr(tri, "SNAP_DIR", tmp_path / "snap")  # T01: 不落生产 data/
+    from backend.repository import db
+
+    conn = db.get_connection()
+    fired = "2026-12-07T00:00:00+00:00"
+    d_true = ('{"run_id": "r1", "message": "workspace", "drill": true}')
+    d_legacy = '{"run_id": "r2", "message": "/var/folders/x/tmp1"}'
+    for d in (d_true, d_legacy):
+        conn.execute(
+            "INSERT INTO observability_alerts (level, metric, value, threshold,"
+            " window_minutes, detail, fired_at, cooldown_until, acked)"
+            " VALUES ('critical', 'executor.boundary_violation', 1.0, 1.0, 60, ?,"
+            " ?, ?, 0)", (d, fired, fired))
+    conn.commit()
+    rows = conn.execute(
+        "SELECT * FROM observability_alerts WHERE acked=0").fetchall()
+    tri.apply_(conn, rows)
+    by_run = {}
+    for r in conn.execute("SELECT detail, acked FROM observability_alerts"):
+        d = _json.loads(r["detail"])
+        by_run[d["run_id"]] = d
+        assert r["acked"] == 1
+    assert by_run["r1"]["drill"] is True  # 产生器布尔原值保留, 未被覆写为 1
+    assert by_run["r2"]["drill"] == 1  # 无键历史存量才补标
+    for d in by_run.values():
+        assert d["triage"]["class"] == "drill_test"
 
 
 def test_escalation_cooldown_no_spam(temp_db):

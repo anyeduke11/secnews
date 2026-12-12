@@ -1,7 +1,7 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B4 复核回改后终量，2026-12-13）：后端 5,182 passed / 5 skipped · 前端 920 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）。
+> 基线不可退（B4 复验轮后终量，2026-12-13）：后端 5,183 passed / 5 skipped · 前端 920 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）。
 > 最后更新：2026-12-13 04:45
 
 ## 批次状态
@@ -48,7 +48,7 @@
 - R2 链复验遗留：① `test_run_auto_execute.py`→`test_feature_gates.py` 顺序组合 6 failed（注册表单例泄漏；596e8a92 前树同败=既有债，全量串行绿）→ B14 工程债；② `V1Prototype.tsx:42` 帮助文案残留「升级 (escalate)」（退役文案）→ 随手批；③ `_ensure_material` SELECT→INSERT 非 UPSERT，双线程并发同 advice 理论撞 PK（失败留痕可重试自愈，单机单用户概率极低）→ 观察
 - `ExecutionPlanService.approve` 无信封 CAS（B2 前既有债，R2 reviewer 注记）→ 并入 FR-9 写回审计批评估
 - **B3 复核轮（R1/R2 观察，@2026-12-13）**：① 文档 prose 数字漂移在 generate_meta 钉值槽位外（本轮修 PROJECT core 73→74、scripts/AGENTS 迁移 150→157；候选守卫：prose 纳入 --check 需先给 `scripts/AGENTS.md` 类文件建槽位）；② `v1.ts` decided_by 注释「≤64」与后端校验 200 不符（随手批）；③ SentinelActionPage.test 硬编码 localStorage 键字面量 ×3（应 import `ONBOARDING_STORAGE_KEY` 常量，防漂移）；④ tools_registry 无法表达必填参数（靠 description 软约束 + handler 422 兜底，写回白名单批 FR-9 若扩 POST 面需重估）；⑤ R2 OBS-1 老用户升级首见向导（可跳过/可重入，FR-15 设计内）→ owner 干净机走查一并确认
-- **B4 轮（@2026-12-13）**：① PRD FR-9「263 条」与活库实测 281（90 critical + 191 warn）漂移——B6 复核口径统一，文档数字以实测为准；② MCP stdio 直启不经 lifespan，FR-16 锁定仅覆盖 SSE 挂载面（开发者路径，DEV-0551 风险⑤）；③ alert_ack_sla_job 无 channel 配置时 dispatch 空转（dispatched:0），提醒可见性依赖 B5 告警渠道联调；④ FR-9 body 参数必填性沿用 registry 同款软约束（description+422 兜底，同 B3-④ 未解）；⑤ 干净机 FR-17 走查 + FR-16 首启 trial 起算点口径（后端首读非装机）→ owner/定价页素材
+- **B4 轮（@2026-12-13）**：① PRD FR-9「263 条」与活库实测 281（90 critical + 191 warn）漂移——B6 复核口径统一，文档数字以实测为准；② MCP stdio 直启不经 lifespan，FR-16 锁定仅覆盖 SSE 挂载面（开发者路径，DEV-0551 风险⑤）；③ alert_ack_sla_job 无 channel 配置时 dispatch 空转（dispatched:0），提醒可见性依赖 B5 告警渠道联调；④ FR-9 body 参数必填性沿用 registry 同款软约束（description+422 兜底，同 B3-④ 未解）；⑤ 干净机 FR-17 走查 + FR-16 首启 trial 起算点口径（后端首读非装机）→ owner/定价页素材；⑥ 复验 N-2：`POST /api/wiki/write`（MCP 21 tools 家族唯一 HTTP 直连写面）不在 FR-16 锁表——与 proposals 域 copilot-draft/draft-judgment/failed 随前缀过度锁定同属切分表边界，并 FR-18 定价页素材 owner 复核一并裁决；⑦ 复验 N-4：`generate_meta --classify` 不校验路径存在性（不存在路径也输出 core），工具卫生候选；⑧ 复验测试学训：钉值样例必须取自产生器实际输出形态（F-I 首轮红测漏网根因，DEV-0555）
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
 
@@ -111,11 +111,11 @@
 ## B4 已完成（FR-16 许可与试用机制，DEV-0551）
 
 - `backend/license/` 新包：三态机（trial 懒起算 14 天全功能 / active Ed25519 验签+机器绑定 / expired 五 reason 枚举含 clock_rollback）；状态单键 settings `license.v1`（先例 llm_degraded_mode，零新表零迁移）
-- `LicenseGateMiddleware` 锁表=D12 切分表逐行（cases/actions/runs/agents/agent-engine/mcp 写方法 + alerts POST；研判域写面免费；GET 全免）；402 统一 envelope；中间件序位于 TokenAuth 内侧；`HOTSPOT_LICENSE_ENFORCE=0` 逃生阀
+- `LicenseGateMiddleware` 锁表=D12 切分表逐行（cases/actions/runs/proposals/artifacts/agents/agent-engine/mcp 写方法 + alerts POST；研判域写面免费；GET 全免）；402 统一 envelope；中间件序位于 TokenAuth 内侧；`HOTSPOT_LICENSE_ENFORCE=0` 逃生阀
 - MCP 装配层锁定：expired → /mcp/sse 不挂载（404 不崩溃）+ withheld 日志；stdio 直启盲区入观察池（DEV-0551 风险⑤）
 - 签发 CLI `scripts/license_issue.py keygen|issue`（私钥 `~/.hotspot-license/ed25519.pem` 永不入库；`PUBLIC_KEY_B64` 空占位期间 activate 恒拒显式报错）；requirements.txt 显式声明 cryptography
 - 前端 LicenseCard（设置→个人画像）：三态徽标/倒计时/机器指纹复制/激活输入 + 状态形状校验
-- 实测：fr16 20 passed（含 CLI 契约）· LicenseCard 6 · 结构守卫 17 · P95 200 次 <100ms · 签发→验签→激活 E2E 过；routers 84→85 / core 74→75
+- 实测：fr16 20 passed（含 CLI 契约）· LicenseCard 8（R1 F-D 回改后）· 结构守卫 17 · P95 200 次 <100ms · 签发→验签→激活 E2E 过；routers 84→85 / core 74→75
 - 待 owner（B6 硬步骤）：活库 trial **12-27 到期**前 keygen+自签发激活，否则行链被自家锁
 
 ## B4 已完成（FR-9 Pi 受控写回 + 告警闭环，DEV-0552）

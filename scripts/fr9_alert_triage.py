@@ -4,8 +4,9 @@
 背景: 活库 observability_alerts 有 critical 90 条全未 ack (PRD 写 263 为 12-10
 快照口径, 实测漂移已登记 DEV)。本脚本按确定性规则逐条处置:
 
-  executor.boundary_violation → class=drill_test  (detail 含 tmp workspace /
-      pytest run — 演练与测试触发的预期拦截, 补打 drill=1 标记)
+  executor.boundary_violation → class=drill_test  (仅 detail.drill=true 的演练
+      源告警, 或无 drill 键但命中 tmp/pytest 路径特征的历史存量; drill=false
+      的真实越界一律拒绝归类 → 人工介入)
   api.p95_latency_ms          → class=test_load   (单机回环 + 测试/CI 负载窗口)
   api.error_rate_pct          → 按 fired_at 分段: >= 2026-12-08 → llm_outage
       (R1 LLM 供应崩塌窗口), 之前 → collector_errors (历史采集失败窗口)
@@ -42,18 +43,35 @@ CLASSIFY = {
 }
 LLM_OUTAGE_REASON = "R1 LLM 供应崩塌窗口 (>=2026-12-08) 的 API 错误率越界"
 COLLECTOR_REASON = "历史采集源失败窗口的 API 错误率越界"
-# R1 复核回改 (F-I): boundary_violation 不再无条件归 drill_test——真实生产越界
-# (NFR-2 红线信号) 必须人工可见。仅当 detail 命中演练/测试特征才标注归类,
-# 否则落入「不可归类拒绝执行」路径。
-DRILL_TEST_MARKERS = ("/var/folders/", "tmp", "pytest", "drill")
+# R1 复核回改 (F-I→复验 N-1): boundary_violation 不再无条件归 drill_test。
+# 产生器 runner.py::_fire_boundary_alert 每条 detail 都带 "drill" 布尔键
+# (v0.10.0 FR-7), 子串匹配会恒命中键名 → 真实越界 (drill:false) 被静默归类。
+# 判定序: detail.drill 真值优先 (true=演练源 / false=真实越界拒跑);
+# 无 drill 键的历史存量才退回路径特征判定。
+DRILL_TEST_MARKERS = ("/var/folders/", "tmp", "pytest")
+
+
+def _detail_json(detail: str) -> dict | None:
+    try:
+        dj = json.loads(detail) if detail else {}
+    except ValueError:
+        return None
+    return dj if isinstance(dj, dict) else None
 
 
 def classify(metric: str, fired_at: str, detail: str = "") -> tuple[str, str] | None:
     if metric == "executor.boundary_violation":
-        low = (detail or "").lower()
+        dj = _detail_json(detail)
+        if dj is None:
+            return None  # detail 非 JSON dict, 无法判定 → 人工
+        if "drill" in dj:  # 现行产生器形态: 布尔真值即权威 (源头 HOTSPOT_DRILL)
+            if dj["drill"]:
+                return ("drill_test", "detail.drill=true (HOTSPOT_DRILL 演练源), 非生产越界")
+            return None  # drill=false = 产生器明示真实越界 → 拒绝静默归类
+        low = (detail or "").lower()  # 历史存量 (无 drill 键) → 路径特征兜底
         if any(m in low for m in DRILL_TEST_MARKERS):
-            return ("drill_test", "演练/测试触发的预期红线拦截 (tmp workspace), 非生产越界")
-        return None  # 无演练特征 = 疑似真实越界, 拒绝静默归类
+            return ("drill_test", "演练/测试路径特征命中 (无 drill 键的历史存量告警)")
+        return None
     if metric in CLASSIFY:
         return CLASSIFY[metric]
     if metric == "api.error_rate_pct":
@@ -103,8 +121,10 @@ def apply_(conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> None:
             detail = {}
         if not isinstance(detail, dict):
             detail = {"_raw_detail": detail}
-        if cls == "drill_test":
-            detail["drill"] = 1  # FR-9: drill 告警打标 (存量补标; 新量由 HOTSPOT_DRILL 源头保证)
+        if cls == "drill_test" and "drill" not in detail:
+            # 仅历史存量 (无键) 补标; 产生器已带 drill:true 的行保留原布尔值
+            # ——覆写会抹掉 v0.10.0 FR-7 演练/真实分离标记 (复验 N-1)
+            detail["drill"] = 1
         detail["triage"] = {"class": cls, "reason": reason, "at": now}
         conn.execute(
             "UPDATE observability_alerts SET acked=1, acked_at=?, acked_by=?, detail=? WHERE id=?",

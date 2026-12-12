@@ -608,6 +608,8 @@ export interface KnowledgeRecallCandidate {
   revision: number;
   score: number;
   reasons: string[];
+  /** 本案对此知识的既有决策 (后端召回回填, 未决为 null) */
+  my_decision?: RecallDecision | null;
 }
 
 export interface CaseAggregate {

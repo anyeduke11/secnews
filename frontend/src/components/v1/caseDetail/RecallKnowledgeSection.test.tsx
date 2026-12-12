@@ -47,4 +47,16 @@ describe('RecallKnowledgeSection (FR-7 三动作)', () => {
     expect(screen.queryByTestId('recall-skip-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('recall-reject-btn')).not.toBeInTheDocument();
   });
+
+  it('my_decision 回填: decisions 为空时既有决策仍展示徽标, 未决项按钮保留 (R1 P3-2 跨刷新)', () => {
+    const decided = { ...cand('K'.repeat(26), '既有采用'), my_decision: 'adopted' as const };
+    const fresh = cand('M'.repeat(26), '未决项');
+    const onDecision = vi.fn();
+    render(<RecallKnowledgeSection candidates={[decided, fresh]} decisions={{}} onDecision={onDecision} />);
+    expect(screen.getByText('已采用')).toBeInTheDocument();
+    // 仅未决项渲染按钮 — 点击携带该候选本体
+    fireEvent.click(screen.getByTestId('recall-adopt-btn'));
+    expect(onDecision).toHaveBeenCalledWith(fresh, 'adopted');
+    expect(screen.getAllByTestId('recall-adopt-btn')).toHaveLength(1);
+  });
 });

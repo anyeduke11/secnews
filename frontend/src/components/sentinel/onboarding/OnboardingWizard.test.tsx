@@ -91,6 +91,18 @@ describe('OnboardingWizard (FR-15)', () => {
     expect(rec.atStep).toBe('triage');
   });
 
+  it('④ 全不选 → 保存空数组显式清空 (R1 P3-3, 不静默跳过)', async () => {
+    mk();
+    fireEvent.click(screen.getByTestId('onboarding-next'));   // →②
+    await waitFor(() => expect(screen.getByTestId('onboarding-profile-PRESETCLOUDINTERNETPROF222')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('onboarding-next'));   // →③
+    fireEvent.click(screen.getByTestId('onboarding-next'));   // →④
+    await waitFor(() => expect(screen.getByTestId('onboarding-domain-incident')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('onboarding-domain-incident'));  // 取消默认勾选项
+    fireEvent.click(screen.getByTestId('onboarding-next'));   // →⑤ 此间落库 []
+    await waitFor(() => expect(patchInterests).toHaveBeenCalledWith([]));
+  });
+
   it('自建画像 → createProfile 被调 (非 demo 占位)', async () => {
     vi.mocked(createProfile).mockResolvedValue({
       version: 'v1', profile: { id: 'B'.repeat(26), name: '新机构', status: 'active' },

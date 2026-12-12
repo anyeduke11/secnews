@@ -1,9 +1,18 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0535_DEV-0535.md`](docs/devlog/archive-DEV-0535_DEV-0535.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0536_DEV-0536.md`](docs/devlog/archive-DEV-0536_DEV-0536.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0550] 2026-12-13 · v0.11.0 B3 复核 R1 回改（FR-7 窗口格式 + my_decision 回填 + 向导两处 + 文档口径）
+
+- **类型**: 复核回改（B3 双 reviewer R1 发现处置，先例 DEV-0548 单立条目；R2 无失败项仅 2 观察）
+- **关联文件**: `backend/services/knowledge_reuse.py`、`backend/tests/test_fr7_adoption_boost.py`、`frontend/src/api/v1.ts`、`frontend/src/components/v1/caseDetail/RecallKnowledgeSection.{tsx,test.tsx}`、`frontend/src/components/sentinel/onboarding/OnboardingWizard.{tsx,test.tsx}`、`PROJECT.md`、`scripts/AGENTS.md`、`backend/tests/test_fr8_read_surface.py`、`DEV_LOG.md`（DEV-0549 命令口径修正）
+- **问题描述**（R1 `reviews/v0.11.0-b3/R1-链正确性.md`）: P3-1 FR-7 窗口 SQL 阈值用 `datetime('now','-30 days')` 空格格式，与写侧 isoformat `…T…+00:00` 逐字节比较 `'T'>' '` → 阈值日历日窗口外行恒误判窗内（窗口虚增 ~24h）；P3-2 「已决以徽标替代」仅内存态，刷新后按钮重现（声明不成立）；P3-3 向导④全不选静默跳过保存；P2-1 末步文案「设置 → 系统」分区不存在（实为「个人画像」）；P3-4 PROJECT/scripts AGENTS prose 数字漂移（core 73、迁移 150）；P3-5 DEV-0549「107 passed」命令口径写宽（glob 字面实跑 134）。另 86fc9979 已修 P1-1 两项（卫生白名单 + e2e 覆盖层预置），CI e2e-smoke 转绿实证。
+- **实现思路**: ① 窗口比较两侧同格式——cutoff 在 Python 侧 `(now(tz utc)-30d).isoformat()` 参数绑定，禁 SQL 表达式跨格式比较（根因是格式而非逻辑，测试播种同步改生产 isoformat 并加边界钉值用例钉死）；② my_decision 由 `auto_recall_for_case` 读时回填（复用同连接单查 `WHERE case_id=?`，不新增端点、不加 api→repo 依赖），前端 `decisions[k.id] ?? k.my_decision` 显示层回填（新决策优先，后端幂等 UPDATE 兜底）；③ 步④去 `length>0` 条件——空选=显式清空（后端本就支持空数组）；④ 文案改「个人画像」；⑤ prose 数字对齐 AST 反推值（槽位外不受 --check 覆盖，登记观察池防再漂）。
+- **核心变更**: boost 窗口参数化 + `_case_decisions()` + 候选 `my_decision` 字段（docstring 更新）；RecallKnowledgeSection / v1.ts 类型 + 回填；向导两处；测试 fr7 5→8 用例（新增窗口边界/回填/无 id 兼容）、wizard 5→6、recall-section 3→4。
+- **测试验证**（实测）: `test_fr7_adoption_boost.py` → **8 passed**；fr8+fr7 → 13 passed；knowledge_reuse 域 `-k "knowledge_reuse or case_relation"` → 4 passed；前端 `vitest run src/components/v1/caseDetail/ src/components/sentinel/onboarding/` → **14 passed**；`tsc --noEmit` 0 错；转义污染 grep 全 0；后端全量 `pytest backend/tests/`（ignore e2e_live）→ **5146 passed / 5 skipped**（519.37s；5,143 基线 + fr7 新增 3 用例，exit 0 无 failed）；CI @86fc9979：全 job success（backend/e2e-smoke/frontend/backend-core-only/agent-engine）。
+- **潜在风险**: 窗口修复对存量数据零影响（只改读判定）；若历史 adopted_at 存在非 isoformat 脏值，将按字节序落窗（更保守，不会误放大窗口）；my_decision 增加一次同 case 查询（<1ms 级，v1_knowledge_adoptions 有索引列）。R2 观察项 OBS-1（老用户首见向导）并入 owner 干净机走查；OBS-2 与 P3-4 同类 prose 漂移本轮一并修。
 ## [DEV-0549] 2026-12-13 · v0.11.0 B3 复用+首印象：FR-8 读取面 3→11 + FR-7 adoption→boost + FR-15 首启向导
 
 - **时间**: 2026-12-13 02:15–03:10
@@ -12,7 +21,7 @@
 - **问题描述**: PRD B3 三条——FR-8 builtin_fetch 仅 3 端点，agent 读不到 intel/case/run/alert/advice 态势（断点 C4）；FR-7 knowledge_reuse 服务全实现零真实调用、run 完成后无「经验是否可复用」出口、采用与召回排序无连接（断点 5）；FR-15 装完直接满屏专业界面零引导（付费产品第一印象）。
 - **实现思路**: (1) **FR-8 只扩白名单不放松红线**——GET-only/静态路径/双保险过滤全部不动；run 详情/回执原路径是 `/{run_id}` 模板不可登记，故新建独立前缀 `/api/v1/run-receipts?run_id=`（避开与 `/{run_id}` 的注册顺序契约纠缠，先例 alert v2 顺序坑）；**自查发现 run.list 需 action_id 而引擎无 action 可见面（鸡生蛋）**→ 补登 `action.list`（GET /api/v1/actions?case_id=，链闭环 case→action_id→run）；新端点遵守 api→repo 冻结守卫（改经 RunService.get_receipt service 收口）。(2) **FR-7 boost 语义钉「只排序不放宽门槛」**——auto_recall 文本达标的候选才叠加近 30 天 adopted 计数（+1/条封顶 +3），reasons 带「近30天人工采用 ×n」保持诚实可解释；表缺失空表兜底（召回不因新依赖炸）。三动作（采用/跳过/拒绝）复用既有 POST /knowledge/{id}/adopt decision 枚举零新端点，decided_by='owner'（单机即 owner，验收口径=非 demo_user）。(3) **FR-15 向导=覆盖层非新路由**（壳纪律），五步全部复用既有 API 零新端点（org-profiles / llm-health / interests），③步直接消费 llm/health 的 providers[*].stats_7d.success_rate（PRD「实时显示各 provider 成功率」单一数据源，禁前端复刻判定）；可跳过可重入（localStorage + /settings 重播卡派发事件，不静默抹历史完成态）；desktop 零改动——首启 setup→主窗加载 web 向导自然衔接。
 - **核心变更**: routers 83→84（run_receipt_api，白名单+注册+parity 无关——新端点非前端消费）；白名单 registry 3→11 且生产 app openapi 存在性守卫（指向不存在路径即红）；活库 demo adoption 行 outcome_note 标注（保留不删）；后端新 10 用例、前端新 12 用例。
-- **测试验证**（实测）: `test_fr8_read_surface.py` + `test_agent_engine*` → **107 passed**（含 11 端点钉值+禁模板断言）；`test_fr7_adoption_boost.py` → **5 passed**（提升/封顶/不放宽门槛/窗口/非 adopted 五语义）；关联域抽查 `test_intel_api + test_v2_run_receipts + test_kl_pipeline + test_advice_api` → 48 passed；后端全量 `pytest backend/tests/` → **5143 passed / 5 skipped**（471.83s，-x 无中断）；前端 `vitest run` → **910 passed**（基线 898+12）· `tsc --noEmit` 0 错；drill v0810 **4/4** + v0811 **6/6** 全 PASS（引擎 spawn 物化链自动带新端点）；`generate_meta --check` OK（7/7 文档）；parity 存量 15 条 MISS 无新增；活库冒烟：intel/detail 200 真实行、run-receipts 404/200（真实 rcpt）、api_layer 守卫（run_receipt_api 45≤150、intel_api 125≤150）。
+- **测试验证**（实测）: `test_fr8_read_surface.py`+`test_agent_engine_b1.py`+`test_agent_engine_v2_boundary.py` → **107 passed**（`test_agent_engine*` 全 glob 为 134，登记时命令口径写宽了）（含 11 端点钉值+禁模板断言）；`test_fr7_adoption_boost.py` → **5 passed**（提升/封顶/不放宽门槛/窗口/非 adopted 五语义）；关联域抽查 `test_intel_api + test_v2_run_receipts + test_kl_pipeline + test_advice_api` → 48 passed；后端全量 `pytest backend/tests/` → **5143 passed / 5 skipped**（471.83s，-x 无中断）；前端 `vitest run` → **910 passed**（基线 898+12）· `tsc --noEmit` 0 错；drill v0810 **4/4** + v0811 **6/6** 全 PASS（引擎 spawn 物化链自动带新端点）；`generate_meta --check` OK（7/7 文档）；parity 存量 15 条 MISS 无新增；活库冒烟：intel/detail 200 真实行、run-receipts 404/200（真实 rcpt）、api_layer 守卫（run_receipt_api 45≤150、intel_api 125≤150）。
 - **潜在风险**: ① action.list 的 run 链依赖用户先建 action，引擎空库时 run.list 恒空——如实属「态势」语义非 bug；② boost 为读时实时计算（无日批），「次日排序变化」验收在实现上更强（采用后立即可见），B6 复核按「变化可见」口径认；③ 干净机 onboarding 5 步**走查 checklist 未做**（需真实新环境，留 B6 前 owner）；④ FR-7 真实 adoption ≥3 与 FR-6 生产 run 同为观察窗/恢复窗项，本轮只收机制面（两层制）。
 ## [DEV-0548] 2026-12-13 · v0.11.0 B2 复核 R1 双视角回改（sweep 保护人工回退 + 终态映射诚实 + 文档数字清扫）
 
@@ -321,39 +330,3 @@
   - 未跑后端全量 pytest（上一基线 5045 passed / 5 skipped）；本批仅定向 37 passed。
   - 14 天观察窗、真实写 run、FR-2 队列 UI、FR-3 日节律取证、FR-4 adoption 端到端、FR-8/9/10 未在本批完成；E2E/验收结果见 `reviews/v0.10.0-e2e/` 与 `reviews/V0.10.0-ACCEPTANCE.md`。
   - `daily` 三列中「待执行」以「approved 且无任何 run」为口径，失败/取消 run 也算已执行；若需重试语义，后续单列。
-## [DEV-0536] 2026-12-09 · HN 归属稳定性：写库层归属单调守卫
-
-- **时间**: 2026-12-09 22:10
-- **类型**: Bug修复（跨批归属降级 + 存量数据回填）
-- **关联模块**: `repository:hotspot-upsert` · `domain:enums` · `collectors:attribution`
-- **关联文件**: `backend/repository/hotspot_upsert.py`(新), `backend/repository/hotspot_repo.py`, `backend/domain/enums.py`, `backend/collectors/attribution.py`, `backend/tests/test_hotspot_repo.py`
-- **问题描述**: DEV-0534 的归属裁决只在**批次内**生效。但同一 `hn:item:{sid}` 会被三条链路（TECH 的 `HNCollector` / `TechCollector`，AI 的 `AICollector`）重复采集，而单源调度（`source_scheduler.tick` → `run_one_source`）与部分采集失败会把同一 id 拆成多次 upsert；SQL `ON CONFLICT ... DO UPDATE` 是 latest-wins，后写的低优先级归属就把高优先级降级覆盖（复现实测：批次选 TECH → 单源 AI 重采后变回 AI）。DEV-0534 定的规则（TECH > AI，有测试锁死）在跨批路径上没有执行点，属规则落地不完整。
-- **实现思路**: 把"归属优先级"变成**写库层不变量**而不是调用方约定。
-  - 优先级表单一定义在 `backend.domain.enums.CATEGORY_PRIORITY`（枚举键），`collectors.attribution` 改为再导出，杜绝两处各写一份的静默漂移；
-  - UPSERT 的 `category` 列改成 `CASE WHEN ? >= ? THEN excluded.category ELSE hotspots.category END`，只升不降；其余列仍是 latest-wins（标题/摘要/分数照常刷新）；
-  - 守卫的"当前行优先级"分母同时包含**库内既有**与**本批已写入**，因此同一批里"先 TECH 后 AI"也不会降级（正常路径已由 `resolve_attribution` 归并，这里是兜底）；
-- **核心变更**:
-  - `hotspot_upsert.py`(新, 132 行): `UPSERT_SQL` + `build_url_to_id()` + `load_existing_priority()` + `priority_params()`。写入 SQL 与守卫计划整体从 `hotspot_repo.py` 迁出 —— 后者已登记在行数基线（只减不增），新增带注释的 UPSERT 语句若不外移会让 1578 上限爆掉（实测 1618 行）。
-  - `hotspot_repo.upsert_many`: 改为调用上述四个函数；参数从 17 列扩到 17 + 2 个守卫占位。
-  - `domain/enums.py`: 新增 `CATEGORY_PRIORITY`（枚举键，8 个分类全覆盖）+ `category_priority(str)` 查表函数（未知值 → 0）。
-  - `collectors/attribution.py`: `CATEGORY_PRIORITY` 改为从 domain 层再导出，规则与写库守卫共用同一张表。
-  - **不做存量回填（设计决定）**: 曾起草迁移 158（把 `hn:item:% + category='ai' + HN 来源名` 的行统一改回 tech），复核时判定**不成立**：AI 分类的 HN 源（`hnrss.org/newest` + `ai` 关键词白名单）产出的 `ai` 行是**真实的 AI 资讯**，而 TECH 的两条链路覆盖的是 topstories / frontpage 榜单——同一篇只在 AI 流里出现的条目，库里没有任何「TECH 也采到它」的证据，回填等于凭空改归属。故只保留写库守卫：新采集按规则收敛，历史行保持原样（无证据不动）。
-- **测试验证**:
-  - `pytest backend/tests/test_hotspot_repo.py` → 新增 4 条：降级被拦 / 升级放行 / 同分类照常更新 / 同批"先高后低"不降级
-  - 区分力验证: 把 `hotspot_repo.py` 切回 HEAD 版跑新守卫 → `test_recollect_cannot_downgrade_category` **FAILED**（旧实现确实降级），恢复后 passed
-  - `pytest {test_hotspot_repo, test_hotspot_url_dedup, test_large_file_guard, test_dev0534, test_collection_service}` → **67 passed**
-  - `ruff check backend/` → All checks passed
-  - `python scripts/generate_meta.py --check` → 7/7 OK（迁移数保持 157，无新增迁移）
-  - 行数: `hotspot_repo.py` 1618 → **1548**（登记上限 1578，已回落）; `hotspot_upsert.py` 132
-  - 全量 `pytest backend/tests/ -q --ignore='*_smoke.py' -p no:randomly` → **5045 passed / 5 skipped / 0 failed @924.7s**（基线 5033 → +12：新增加固守卫；B-0538/0539 两轮回改期间出现过的 `test_generate_meta` 154 vs 155、`test_migration_158_*`、`test_favorites` 偶发 error 均为**中间态/并发干扰**，终态全绿）
-- **B-0538 复核回改（同日 22:30）**: reviewer 指出的唯一 P2 —— `catchup sources_attempted` 仍按声明池计，包含 `renderer=disabled`(16) / arXiv 轮转窗口外(11) / info_filter deny / 同端点去重 / cadence 未到期等**本轮未出网**的源；终态公式 `succeeded < attempted - skipped` 恒成立 → 生产历史 442 partial / 0 success。改为按 collector 实际产出的 `SourceResult` 去重计数（`dispatched_total`），终态前用 `attempted = dispatched + skipped` 覆盖预计值。新增守卫 `test_attempted_denominator_uses_dispatched_sources`（声明池 20 / 实抓 1 → attempted=1 且 status=success），旧实现实测 FAILED。复验：`test_catchup_phase9.py` 13 passed；受影响 5 文件 73 passed。
-- **B-0539 复核回改（同日 22:55）**: 两条 P2 + 两条 P3 收口。
-  - **P2-a 落败候选能隐藏赢家行**: `is_hidden` 原先无条件采纳 `excluded.is_hidden`，TECH 行 + AI 候选（带 `semantic_reject`）时分类被守住、行却仍被隐藏。改为落败候选（新值优先级低于当前行）不注入自己的 `is_hidden`；`gate_status='rejected'` 与既有 `semantic_reject` 的保护语义原样保留。守卫参数 2 → 4（`(新,当前)` ×2，依次给 `is_hidden`/`category`）。新增两条反向守卫，旧实现实测 FAILED。
-  - **P2-b / 迁移 158 撤除（设计决定）**: 复核指出白名单漏 2 行（Schneier / WSJ，source 被作者门禁改写）；更根本的是**回填前提不成立** —— AI 分类的 HN 源是 `hnrss.org/newest` + `ai` 关键词白名单，产出的 `ai` 行是真实 AI 资讯，TECH 两条链路覆盖 topstories/frontpage 榜单，库里没有「TECH 也采到它」的证据。故删除迁移 158（迁移数回落 154）+ 对应测试，存量不一致作为 N9 遗留写入风险段。
-  - **P3**: `category_priority` 支持枚举入参（旧实现 `str(Category.AI)` → 静默返回 0）；`upsert_many` docstring 改为说明两道守卫。
-  - 复验: `test_hotspot_repo.py` **27 passed**；`{generate_meta, large_file_guard, hotspot_url_dedup, dev0534}` **60 passed**；`ruff` All checks passed；`hotspot_repo.py` 1555 ≤ 1578。
-- **潜在风险**:
-  - 守卫只锁 `category`，不锁 `source`。`source` 仍 latest-wins，因此同一篇 HN 的来源名可能随最后写入方变化（`HackerNews` ↔ `HN Front Page`）；这是有意的——来源反映"最近一次采到它的通道"，而分类是归属结论。
-  - 若将来某个 collector 需要**刻意**把分类降级（例如人工重归类），`upsert_many` 这条路径会拦住；需要走单独的 `SET category` 治理动作（当前仓内无此路径）。
-  - 存量不一致仍存在：生产库当前同一 `source='HackerNews'` 有 `tech` 与 `ai` 两种分类并存。它们多数是「只在 AI 流出现、未进 TECH 榜单」的条目，按规则本可保留 ai；但用户若按分类筛选会看到同一来源跨两类。彻底统一需要「同 URL 跨批去重时保留最高优先级」的 dedup/upsert 语义改造（即 N9），属独立批。
-  - 已知未修: 跨批同 URL 但不同 id 的归属冻结（N9），属 dedup/upsert 语义，仍按独立批处理。

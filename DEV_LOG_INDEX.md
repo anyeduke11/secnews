@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 414 条（主文件 14 条 + 归档 400 条）；最后更新 2026-12-13 02:47。
+> 共 415 条（主文件 14 条 + 归档 401 条）；最后更新 2026-12-13 03:24。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 14 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 421 个 = 解析条目 414 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 422 个 = 解析条目 415 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0550] | - | 2026-12-13 · v0.11.0 B3 复核 R1 回改（FR-7 窗口格式 + my_de | `backend/services/knowledge_reuse.py`、`backend/tests/test_fr | ① 窗口比较两侧同格式——cutoff 在 Python 侧 `(now(tz utc)-30d).isoformat()` 参数绑定，禁  |
 | [DEV-0549] | 2026-12-13 | 2026-12-13 · v0.11.0 B3 复用+首印象：FR-8 读取面 3→11 + FR- | `backend/agent_engine/tools_registry.py`（白名单 3→11）、`backend/ | (1) **FR-8 只扩白名单不放松红线**——GET-only/静态路径/双保险过滤全部不动；run 详情/回执原路径是 `/{run_ |
 | [DEV-0548] | 2026-12-13 | 2026-12-13 · v0.11.0 B2 复核 R1 双视角回改（sweep 保护人工回退 + | commit `bd53892d`（兼容视角 P1-P6）+ `df6e906f`（链正确性 P1-P6）+ 本批 N1 | (1) sweep 循环开头对 `status_source=='human'` 直接 continue（不确认/不归档/不计溢出）——「人 |
 | [DEV-0547] | 2026-12-13 | 2026-12-13 · v0.11.0 B2-FR-5 审批一屏：六步流服务+API+steppe | `backend/services/approval_flow_service.py`（新 348 行）、`backen | (1) **状态从库中沿链派生而非新表**——`flow_state()` 沿 advice.case_id → judgment_repo |

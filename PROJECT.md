@@ -22,7 +22,7 @@ Frontend :8898 (React SPA, 路由全 lazy, 真源 routes/index.tsx, 速查 ROUTE
   SentinelShell 四菜单 / · /knowledge · /action · /settings (工具页经 PageLayout+menuOf 挂入) · /quality · /history · /maint
         │ HTTP/JSON/SSE
 FastAPI :8000
-  ├─ 84 routers (73 core 白名单, 扩展按 feature gate 条件注册, lazy include)
+  ├─ 84 routers (74 core 白名单, 扩展按 feature gate 条件注册, lazy include)
   ├─ 154 services / 6 包 (ai_hub · llm · pi · execution_plan · execution_runner · triggers) ·
   ├─ 19 collectors · 57 jobs (APScheduler) · MCP server (21 tools, config.feature_mcp 默认关)
   └─ ai_hub (LLM 单出口, 密钥来源 env-only) · SSRF url_safety 单一真相源

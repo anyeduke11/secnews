@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from backend.logging_config import logger
@@ -421,21 +422,47 @@ _WORD_RE = re.compile(r"[\w\u4e00-\u9fff]{2,}")
 
 # v0.11.0 FR-7: adoption→boost 上限 (30 天窗口, 封顶 +3 — 防单条刷量统治排序)
 _ADOPTION_BOOST_CAP = 3
+_ADOPTION_WINDOW_DAYS = 30
 
 
 def _recent_adoption_counts(conn: sqlite3.Connection) -> dict[str, int]:
-    """{knowledge_id: 近 30 天 adopted 决策数}; 表缺失/异常 → 空表 (纯文本排序兜底)。"""
+    """{knowledge_id: 近 30 天 adopted 决策数}; 表缺失/异常 → 空表 (纯文本排序兜底)。
+
+    窗口比较用 isoformat cutoff (与写侧 _utcnow_iso 同格式 `…T…+00:00`) ——
+    SQLite TEXT 逐字节比较, 若阈值用空格格式 `datetime('now')` 输出, 'T'(0x54) >
+    ' '(0x20) 会把阈值日历日当天窗口外的行误判窗内 (窗口虚增 ~1 天, R1 复核 P3-1)。
+    """
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=_ADOPTION_WINDOW_DAYS)).isoformat()
     try:
         rows = conn.execute(
             "SELECT knowledge_id, COUNT(*) FROM v1_knowledge_adoptions "
             "WHERE decision = 'adopted' "
-            "AND adopted_at >= datetime('now', '-30 days') "
-            "GROUP BY knowledge_id"
+            "AND adopted_at >= ? "
+            "GROUP BY knowledge_id",
+            (cutoff,),
         ).fetchall()
     except sqlite3.OperationalError as e:
         logger.warning(f"auto_recall: adoption boost unavailable: {e}")
         return {}
     return {r[0]: int(r[1]) for r in rows}
+
+
+def _case_decisions(conn: sqlite3.Connection, case_id: str | None) -> dict[str, str]:
+    """{knowledge_id: 该 case 既有 decision}; 无 case_id/表异常 → 空表。
+
+    供召回候选回填 my_decision — 前端「已决以徽标替代按钮」跨刷新成立 (R1 P3-2)。
+    """
+    if not case_id:
+        return {}
+    try:
+        rows = conn.execute(
+            "SELECT knowledge_id, decision FROM v1_knowledge_adoptions "
+            "WHERE case_id = ?",
+            (case_id,),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return {}
+    return {r[0]: r[1] for r in rows}
 
 
 def auto_recall_for_case(case: dict[str, Any], *, limit: int = 3) -> list[dict[str, Any]]:
@@ -450,7 +477,8 @@ def auto_recall_for_case(case: dict[str, Any], *, limit: int = 3) -> list[dict[s
 
     Returns
     -------
-    [{id, title, kind, revision, score, reasons}] — 按 score DESC, top limit.
+    [{id, title, kind, revision, score, reasons, my_decision}] — 按 score DESC, top limit.
+    my_decision = 该 case 对此知识既有 adopted/skipped/rejected, 未决为 None。
     """
     text = f"{case.get('title', '')} {case.get('question', '')}"
     cves = {c.upper() for c in _CVE_RE.findall(text)}
@@ -467,6 +495,7 @@ def auto_recall_for_case(case: dict[str, Any], *, limit: int = 3) -> list[dict[s
         return []
     scored: list[dict[str, Any]] = []
     adoption_counts = _recent_adoption_counts(conn)
+    case_decisions = _case_decisions(conn, case.get("id"))
     for kid, title, body, kind, revision in rows:
         blob = f"{title or ''} {body or ''}".lower()
         score = 0
@@ -491,6 +520,7 @@ def auto_recall_for_case(case: dict[str, Any], *, limit: int = 3) -> list[dict[s
             scored.append({
                 "id": kid, "title": title, "kind": kind,
                 "revision": revision, "score": score, "reasons": reasons,
+                "my_decision": case_decisions.get(kid),
             })
     scored.sort(key=lambda x: x["score"], reverse=True)
     return scored[:limit]

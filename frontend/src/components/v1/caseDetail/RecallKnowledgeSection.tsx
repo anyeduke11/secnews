@@ -35,7 +35,8 @@ export function RecallKnowledgeSection({ candidates, decisions, onDecision }: Pr
       </div>
       <ul className="space-y-2">
         {candidates.map(k => {
-          const decided = decisions[k.id];
+          // 本会话内存决策优先; 既有决策由候选 my_decision 回填 (跨刷新徽标成立)
+          const decided = decisions[k.id] ?? k.my_decision;
           return (
             <li key={k.id} className="flex items-start justify-between gap-3 p-3 rounded border" style={{ borderColor: 'var(--line)' }}>
               <div className="flex-1 min-w-0">

@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B3 代码面收口后刷新，2026-12-13）：后端 5,143 passed / 5 skipped · 前端 910 passed · tsc 0 错 · `generate_meta --check` OK（routers 84 / services 154 / migrations 157）。
-> 最后更新：2026-12-13 02:55
+> 基线不可退（B3 R1 回改后刷新，2026-12-13）：后端 5,146 passed / 5 skipped · 前端 912 passed · tsc 0 错 · `generate_meta --check` OK（routers 84 / services 154 / migrations 157）。
+> 最后更新：2026-12-13 03:45
 
 ## 批次状态
 
@@ -11,7 +11,7 @@
 | B0 交付链止血 | ✅ 收口 | CI run 48988483055 全 job success（含根卫生修复）；tag+push 达成 |
 | B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
-| B3 复用+首印象 | 🟨 代码面收口（待复核） | FR-8 白名单 3→11（DEV-0549）+ FR-7 boost 闭环 + FR-15 五步向导；后端 5,143 / 前端 910 / tsc 0 全绿，drill 4/4+6/6；无上下文双 reviewer 待派（`reviews/v0.11.0-b3/`） |
+| B3 复用+首印象 | 🟨 复核回改落地（待 CI 终确认） | 四组 commit `2070faeb`/`01fa53cb`/`6d23b339`/`3c404f88` + CI 失败回改 `86fc9979`（卫生白名单/e2e 覆盖层）+ R1 回改轮（DEV-0550：窗口格式/my_decision/向导两处/文档口径）；双 reviewer 报告已落 `reviews/v0.11.0-b3/`，R2 成立无失败项、R1 主链成立 6 项不成立已全部处置 |
 | B4-B6 | ⬜ 未开始 | B4（FR-16/9/17）依赖 B3 扩面已解锁 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
@@ -46,6 +46,7 @@
 - `check_v1_endpoint_parity.py` 存量 15 条 MISS（skill-registry 9 / codegarden 4 / dsh 1 / trends 1——退役域 EXPECTED 表未清；非 CI 门）→ B5/工程债批处置
 - R2 链复验遗留：① `test_run_auto_execute.py`→`test_feature_gates.py` 顺序组合 6 failed（注册表单例泄漏；596e8a92 前树同败=既有债，全量串行绿）→ B14 工程债；② `V1Prototype.tsx:42` 帮助文案残留「升级 (escalate)」（退役文案）→ 随手批；③ `_ensure_material` SELECT→INSERT 非 UPSERT，双线程并发同 advice 理论撞 PK（失败留痕可重试自愈，单机单用户概率极低）→ 观察
 - `ExecutionPlanService.approve` 无信封 CAS（B2 前既有债，R2 reviewer 注记）→ 并入 FR-9 写回审计批评估
+- **B3 复核轮（R1/R2 观察，@2026-12-13）**：① 文档 prose 数字漂移在 generate_meta 钉值槽位外（本轮修 PROJECT core 73→74、scripts/AGENTS 迁移 150→157；候选守卫：prose 纳入 --check 需先给 `scripts/AGENTS.md` 类文件建槽位）；② `v1.ts` decided_by 注释「≤64」与后端校验 200 不符（随手批）；③ SentinelActionPage.test 硬编码 localStorage 键字面量 ×3（应 import `ONBOARDING_STORAGE_KEY` 常量，防漂移）；④ tools_registry 无法表达必填参数（靠 description 软约束 + handler 422 兜底，写回白名单批 FR-9 若扩 POST 面需重估）；⑤ R2 OBS-1 老用户升级首见向导（可跳过/可重入，FR-15 设计内）→ owner 干净机走查一并确认
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
 

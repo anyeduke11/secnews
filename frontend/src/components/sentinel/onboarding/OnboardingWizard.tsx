@@ -91,7 +91,8 @@ export function OnboardingWizard() {
   const next = async () => {
     setError(null);
     // 步间副作用: ④→⑤ 前落兴趣域; 失败不推进 (诚实: 不让用户以为已保存)
-    if (step === 3 && pickedDomains.length > 0) {
+    // 空选也保存 = 显式清空 (后端支持空数组), 不静默跳过 (R1 P3-3)
+    if (step === 3) {
       setBusy(true);
       try { await patchInterests(pickedDomains); } catch (e) { setError(`兴趣域保存失败: ${errText(e)}`); setBusy(false); return; }
       setBusy(false);
@@ -236,7 +237,7 @@ export function OnboardingWizard() {
         {step === 4 && (
           <div style={{ fontSize: 13, lineHeight: 1.8 }}>
             向导完成。打开 <strong>工作台 (/work)</strong> 的「今日三件事」开始首次研判:
-            确认情报 → 生成建议 → 审批一屏走完全链。随时可在 设置 → 系统 重播本引导。
+            确认情报 → 生成建议 → 审批一屏走完全链。随时可在 设置 → 个人画像 重播本引导。
           </div>
         )}
 

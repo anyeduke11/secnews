@@ -242,7 +242,8 @@ def _allowed_actions(status: str) -> list[str]:
     if status == AdviceStatus.draft.value:
         return ["confirm", "dismiss"]
     if status == AdviceStatus.confirmed.value:
-        return ["escalate", "dismiss"]
+        # v0.11.0 FR-5: escalate 端点退役 410, 立项重试契约改指 adopt (组合幂等)
+        return ["adopt", "dismiss"]
     return []
 
 

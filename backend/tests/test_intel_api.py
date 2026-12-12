@@ -135,3 +135,27 @@ def test_revert_auto_flow_service_level(temp_db) -> None:
     intel_service.confirm(item["id"])
     with pytest.raises(Exception, match="仅 auto 可回退"):
         intel_service.revert_auto(item["id"])
+
+
+def test_reverted_rows_protected_from_backlog_sweep(temp_db) -> None:
+    """复核 R1-P1 回归: 人工回退件不得被 6h sweep 机器覆写回 confirmed。"""
+    from backend.repository.intel_repo import IntelRepository
+    from backend.scheduler.jobs.maintenance import _run_intel_backlog_sweep
+    from backend.services import intel_service
+
+    hi = intel_service.create_manual(
+        intel_domain="vulnerability", anchor_hotspot_id="hsweep",
+        payload={"summary": "高置信"}, confidence=0.95)
+    intel_service.confirm(hi["id"], source="auto")
+    intel_service.revert_auto(hi["id"])  # 人工回退 → draft + human
+
+    # 对照组: 另一条高置信 draft (source NULL 存量) 应被 sweep 自动确认
+    other = intel_service.create_manual(
+        intel_domain="vulnerability", anchor_hotspot_id="hsweep2",
+        payload={"summary": "对照"}, confidence=0.95)
+    out = _run_intel_backlog_sweep()
+    assert out["confirmed"] >= 1
+    row = dict(IntelRepository().get(hi["id"]))
+    assert (row["status"], row["status_source"]) == ("draft", "human"), \
+        "人工回退件被 sweep 覆写 — FR-4「人工动作不可被机器撤销」失效"
+    assert dict(IntelRepository().get(other["id"]))["status"] == "confirmed"

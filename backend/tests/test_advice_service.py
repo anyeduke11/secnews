@@ -238,7 +238,8 @@ def test_confirm_dismiss_conflicts_and_escalate(repos) -> None:
 
     confirmed = advice_service.confirm(draft["id"], repo=repos["advice"])
     assert confirmed["status"] == "confirmed"
-    assert "escalate" in confirmed["allowed_actions"]
+    # v0.11.0 FR-5: escalate 端点退役, confirmed 的重试契约 = adopt (复核 R1-P6)
+    assert "adopt" in confirmed["allowed_actions"]
     with pytest.raises(ConflictException):
         advice_service.confirm(draft["id"], repo=repos["advice"])
 

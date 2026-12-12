@@ -145,7 +145,10 @@ def flow_state(advice_id: str) -> dict[str, Any]:
         steps.append({"n": STEP_KEYS.index(key) + 1, "key": key,
                       "label": STEP_LABELS[key], "status": status, "detail": detail})
 
-    st("adopt", "done" if advice["status"] in ("confirmed", "escalated") and c["case_id"]
+    # 状态值与库内真实状态机对齐 (复核 R1-P2/P5): advice ∈ draft/confirmed/dismissed;
+    # judgment ∈ draft/published/superseded/retracted; action 7 态含 succeeded 非 completed;
+    # run 终态 failed/cancelled/timed_out 不得标 done; plan 信封仅 draft/approved/rejected
+    st("adopt", "done" if advice["status"] == "confirmed" and c["case_id"]
        else "ready" if advice["status"] != "dismissed" else "failed",
        f"advice={advice['status']}")
     st("case", "done" if c["case_id"] else ("pending" if advice["status"] == "draft" else "ready"))
@@ -153,26 +156,34 @@ def flow_state(advice_id: str) -> dict[str, Any]:
         st("judgment", "ready" if c["case_id"] else "pending")
     elif judgment["status"] == "draft":
         st("judgment", "ready", "draft 待发布")
-    else:
+    elif judgment["status"] in ("published", "superseded"):
         st("judgment", "done", judgment["status"])
+    else:  # retracted — 链已撤回, 需屏外重走研判
+        st("judgment", "failed", judgment["status"])
     if action is None:
         st("action", "ready" if judgment and judgment["status"] == "published" else "pending")
-    elif action["status"] in ("approved", "running", "completed"):
+    elif action["status"] in ("approved", "running", "succeeded"):
         st("action", "done", action["status"])
-    else:
+    elif action["status"] in ("rejected", "cancelled", "failed"):
+        st("action", "failed", action["status"])
+    else:  # planned
         st("action", "ready", action["status"])
     if run is None:
         st("run", "ready" if action and action["status"] in ("approved", "running") else "pending")
+    elif run["status"] in ("failed", "cancelled", "timed_out"):
+        st("run", "failed", run["status"])
     else:
         st("run", "done", f"{run['status']}")
     env_status = (plan or {}).get("status") if isinstance(plan, dict) else None
     if env_status == "approved":
         st("plan", "done", "approved")
-    elif env_status in ("draft", "submitted"):
+    elif env_status == "draft":
         st("plan", "ready", env_status)
+    elif env_status == "rejected":
+        st("plan", "failed", "plan 已驳回 (屏外重交表单后可回到本步)")
     else:
         st("plan", "ready" if run is not None else "pending",
-           "" if run is not None else "缺 run plan 信封")
+           "缺信封 → 人工兜底 POST /runs/{id}/plan" if run is not None else "")
     return {"advice_id": advice_id, "case_id": c["case_id"],
             "run_id": run["id"] if run else None, "steps": steps}
 
@@ -238,8 +249,12 @@ def _step_judgment(_advice_id: str, c: dict, op: str) -> dict[str, Any]:
             evidence_materials=_intel_materials(c["advice"], c["intel"], digest),
             submitted_by=op,
         )["judgment"]
-    if j["status"] != "published":
+    # 复核 R1-P5: publish 只收 draft —— superseded/retracted 原样返回会假 done+409 死区
+    if j["status"] == "draft":
         j = svc.publish(j["id"], expected_revision=j["revision"])
+    elif j["status"] != "published":
+        raise ApprovalFlowError(
+            "judgment", f"judgment 状态 {j['status']} 不可发布 (链已撤回/取代, 需屏外重建研判)")
     return {"artifact": {"type": "judgment", "id": j["id"]},
             "detail": f"judgment {j['status']}"}
 
@@ -265,6 +280,11 @@ def _step_action(_advice_id: str, c: dict, op: str) -> dict[str, Any]:
         )["action"]
     if a["status"] == "planned":
         a = svc.approve(a["id"], expected_revision=a["revision"], approved_by=op)
+    elif a["status"] not in ("approved", "running", "succeeded"):
+        # 复核 R1-P3: 拒绝/取消/失败态不得假 done — 显式失败 + 出路指引
+        raise ApprovalFlowError(
+            "action", f"action 状态 {a['status']} 已终局, 一屏不可复活 "
+                      "(需屏外重新 generate 行动后回步骤④)")
     return {"artifact": {"type": "action", "id": a["id"]}, "detail": a["status"]}
 
 
@@ -275,6 +295,11 @@ def _step_run(_advice_id: str, c: dict, op: str) -> dict[str, Any]:
     a = c["action"]
     if a is None or a["status"] not in ("approved", "running"):
         raise ApprovalFlowError("run", "行动未 approved (先完成④)")
+    if a["status"] == "running" and c["run"] is None:
+        # 复核 R1-P4: start 两步非原子的残缺中间态 (action 已 running 无 run)
+        raise ApprovalFlowError(
+            "run", "行动已 running 但无 run (start 中断残留) — 无公开补建端点, "
+                   "需运维直调 RunService.create_or_replay; 一屏不代偿")
     svc = ActionService()
     if c["run"] is None:
         out = svc.start(
@@ -305,6 +330,9 @@ def _step_plan(_advice_id: str, c: dict, op: str) -> dict[str, Any]:
         raise ApprovalFlowError("plan", "缺 plan 草稿 (先完成⑤)")
     if env.get("status") == "approved":
         return {"artifact": {"type": "run", "id": run["id"]}, "detail": "已审批 (幂等)"}
+    if env.get("status") not in (None, "draft"):
+        raise ApprovalFlowError(
+            "plan", f"plan 状态 {env.get('status')} 不可审批 (驳回后需屏外重交表单)")
     env = ExecutionPlanService().approve(run["id"], reviewed_by=op)
     return {"artifact": {"type": "run", "id": run["id"]},
             "detail": f"plan {env.get('status')}"}

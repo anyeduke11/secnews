@@ -167,6 +167,88 @@ def test_full_chain_six_steps(temp_db, monkeypatch) -> None:
         assert f"flow.step{n}.{key}.done" in actions, (n, key, actions)
 
 
+def _chain_to_step5(temp_db, monkeypatch) -> tuple[str, dict]:
+    """把六步链推进到 ⑤ 完成 (run+plan draft), 返回 (advice_id, 各步 artifact)。"""
+    advice_id = _seed_advice()
+    _patch_ai(monkeypatch, advice_id)
+    from backend.services.execution_plan import generator as gen
+    from backend.services.execution_plan.service import ExecutionPlanService
+
+    def _fake_draft(*, run_id: str, action: dict, submitted_by: str) -> dict:
+        return ExecutionPlanService().submit(
+            run_id,
+            {"commands": [["true"]], "writable_paths": ["output/"],
+             "readable_paths": ["materials/"], "network": [],
+             "command_timeout_sec": 60, "total_timeout_sec": 300,
+             "output_artifact": {"kind": "report", "title": "t",
+                                  "acceptance_notes": "n"}},
+            submitted_by=submitted_by, source="ai_draft",
+        )
+    monkeypatch.setattr(gen, "generate_plan_draft", _fake_draft)
+    arts: dict = {}
+    for s in ("adopt", "case", "judgment", "action", "run"):
+        arts[s] = flow.advance(advice_id, s)["artifact"]
+    return advice_id, arts
+
+
+def test_terminal_states_honest_mapping(temp_db, monkeypatch) -> None:
+    """复核 R1-P2/P5 回归: 真实终态 (succeeded/failed/rejected) 的三态映射诚实。"""
+    advice_id, arts = _chain_to_step5(temp_db, monkeypatch)
+    conn = get_connection()
+
+    # action succeeded (真实 7 态终值, 非 completed) → ④ done (P2 误标 ready 的反证)
+    conn.execute("UPDATE v1_actions SET status='succeeded' WHERE id=?",
+                 (arts["action"]["id"],))
+    steps = {s["key"]: s for s in flow.flow_state(advice_id)["steps"]}
+    assert steps["action"]["status"] == "done" and steps["action"]["detail"] == "succeeded"
+
+    # run failed → ⑤ 不得 done (P5)
+    conn.execute("UPDATE v1_runs SET status='failed' WHERE id=?", (arts["run"]["id"],))
+    steps = {s["key"]: s for s in flow.flow_state(advice_id)["steps"]}
+    assert steps["run"]["status"] == "failed"
+
+    # plan 信封 rejected → ⑥ failed 且 advance 抛错 (P5 误导按钮反证)
+    import json as _json
+    row = conn.execute("SELECT execution_plan_json FROM v1_runs WHERE id=?",
+                       (arts["run"]["id"],)).fetchone()
+    env = _json.loads(row["execution_plan_json"])
+    env["status"] = "rejected"
+    conn.execute("UPDATE v1_runs SET execution_plan_json=? WHERE id=?",
+                 (_json.dumps(env), arts["run"]["id"]))
+    steps = {s["key"]: s for s in flow.flow_state(advice_id)["steps"]}
+    assert steps["plan"]["status"] == "failed"
+    with pytest.raises(flow.ApprovalFlowError):
+        flow.advance(advice_id, "plan")
+
+    # judgment retracted → ③ failed + advance 抛错不假 done (P5)
+    conn.execute("UPDATE v1_judgments SET status='retracted' WHERE id=?",
+                 (arts["judgment"]["id"],))
+    steps = {s["key"]: s for s in flow.flow_state(advice_id)["steps"]}
+    assert steps["judgment"]["status"] == "failed"
+    with pytest.raises(flow.ApprovalFlowError, match="不可发布"):
+        flow.advance(advice_id, "judgment")
+
+
+def test_rejected_action_blocks_and_audits(temp_db, monkeypatch) -> None:
+    """复核 R1-P3 回归: 被拒 action 不得假 ok + 假 done 留痕。"""
+    advice_id, arts = _chain_to_step5(temp_db, monkeypatch)
+    get_connection().execute(
+        "UPDATE v1_actions SET status='rejected' WHERE id=?", (arts["action"]["id"],))
+    steps = {s["key"]: s for s in flow.flow_state(advice_id)["steps"]}
+    assert steps["action"]["status"] == "failed"
+    with pytest.raises(flow.ApprovalFlowError, match="已终局"):
+        flow.advance(advice_id, "action")
+    # ⑤ 同被前置挡住 (rejected ∉ approved/running)
+    with pytest.raises(flow.ApprovalFlowError, match="先完成④"):
+        flow.advance(advice_id, "run")
+    audits = [r["action"] for r in get_connection().execute(
+        "SELECT action FROM audit_log WHERE target = ? AND action LIKE 'flow.step4%'",
+        (f"advice:{advice_id}",),
+    ).fetchall()]
+    assert "flow.step4.action.failed" in audits
+    assert audits.count("flow.step4.action.done") == 1  # 仅 ④ 正常推进那一次
+
+
 def test_step_order_enforced(temp_db, monkeypatch) -> None:
     """前置未满足 → 409 业务拒绝, 不静默跳步。"""
     advice_id = _seed_advice()

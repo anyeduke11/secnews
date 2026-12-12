@@ -295,6 +295,10 @@ def _run_intel_backlog_sweep() -> dict:
         intel_id = it.get("id")
         if not intel_id:
             continue
+        # FR-4 口径 (复核 R1-P1 回归): 人工回退/人工待办件 (status_source='human')
+        # 机器不再自动处置 (不确认、不归档、不计溢出) —— 「人工动作不可被机器撤销」
+        if it.get("status_source") == "human":
+            continue
         try:
             conf = float(it.get("confidence") or 0.0)
         except (TypeError, ValueError):

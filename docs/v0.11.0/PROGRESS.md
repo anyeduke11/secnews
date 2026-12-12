@@ -12,7 +12,7 @@
 | B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
-| B4 商业载体 | 🟡 代码面完成（双 reviewer 已回改，待复验收口） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件已落地；R1/R2 报告 18 项处置（锁表 7→9 / triage 条件化 / reason 前缀 / core.include / 数字残留）；后端 5,182/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · 活库 critical 存量 90→0（triage 标注+快照可回滚）；待 R1 复验轮 → SUMMARY 判定收口 |
+| B4 商业载体 | ✅ 收口成立（2026-12-13） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件；复核链 R1/R2→回改 d1dda426→复验 R3（F-I 首判不成立→重做 8b338791→复验成立，四缺陷终态全成立）；后端 5,183/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · CI @8b338791 success · `reviews/v0.11.0-b4/SUMMARY.md`；残留待 owner 见 SUMMARY（keygen 12-27 硬步骤等） |
 | B5-B6 | ⬜ 未开始 | B5（FR-10/11/13/12/14/18）；B6 发布收口 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）

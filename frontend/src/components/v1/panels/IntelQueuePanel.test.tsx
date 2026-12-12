@@ -13,12 +13,14 @@ vi.mock('../../../api/intel', () => ({
   confirmItem: vi.fn(),
   rejectItem: vi.fn(),
   patchItem: vi.fn(),
+  batchDisposition: vi.fn(),
 }));
 
-import { listItems, confirmItem, rejectItem } from '../../../api/intel';
+import { listItems, confirmItem, rejectItem, batchDisposition } from '../../../api/intel';
 const mockList = vi.mocked(listItems);
 const mockConfirm = vi.mocked(confirmItem);
 const mockReject = vi.mocked(rejectItem);
+const mockBatch = vi.mocked(batchDisposition);
 
 function item(over: Partial<IntelItem> = {}): IntelItem {
   return {
@@ -94,5 +96,51 @@ describe('IntelQueuePanel', () => {
     mockList.mockRejectedValue(new Error('backend down'));
     render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
     expect(await screen.findByText(/情报接口未就绪 \(unavailable\)/)).toBeTruthy();
+  });
+
+  // ── v0.11.0 FR-4: 批量处置 + 自动确认回退 ──────────────────────────
+
+  it('勾选后出现批量条, 批量确认调用 batchDisposition (confirm 计入循环日)', async () => {
+    mockList.mockResolvedValue(listResponse([
+      item(), item({ id: 'i2', payload: { summary: '第二条待确认' } }),
+    ]));
+    mockBatch.mockResolvedValue({
+      version: 'v', action: 'confirm', ok_count: 2, fail_count: 0,
+      results: [{ id: 'i1', ok: true }, { id: 'i2', ok: true }],
+    });
+    render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
+    await screen.findByText('CVE-2026-12345 RCE');
+    expect(screen.queryByTestId('intel-batch-bar')).toBeNull();
+    fireEvent.click(screen.getByTestId('intel-select-i1'));
+    fireEvent.click(screen.getByTestId('intel-select-i2'));
+    fireEvent.click(await screen.findByTestId('intel-batch-confirm'));
+    await waitFor(() => expect(mockBatch).toHaveBeenCalledWith(['i1', 'i2'], 'confirm'));
+    expect(await screen.findByText(/确认 2 条/)).toBeTruthy();
+  });
+
+  it('auto 确认行进回退区, 人工确认行不出现; 回退调 batch revert', async () => {
+    mockList.mockImplementation(async (params) => {
+      if (params?.status === 'confirmed') {
+        return {
+          version: 'v',
+          items: [
+            item({ id: 'a1', status: 'confirmed', status_source: 'auto' }),
+            item({ id: 'a2', status: 'confirmed', status_source: 'human' }),
+          ],
+          counts: {},
+        };
+      }
+      return listResponse([]);
+    });
+    mockBatch.mockResolvedValue({
+      version: 'v', action: 'revert', ok_count: 1, fail_count: 0,
+      results: [{ id: 'a1', ok: true }],
+    });
+    render(<MemoryRouter><IntelQueuePanel /></MemoryRouter>);
+    const zone = await screen.findByTestId('intel-auto-zone');
+    expect(zone.textContent).toContain('自动确认 1 条'); // a2 (human) 不在内
+    fireEvent.click(screen.getByText(/查看\/回退/));
+    fireEvent.click(screen.getByTestId('intel-revert-a1'));
+    await waitFor(() => expect(mockBatch).toHaveBeenCalledWith(['a1'], 'revert'));
   });
 });

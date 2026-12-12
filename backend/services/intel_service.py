@@ -497,14 +497,49 @@ def _require_draft(repo: IntelRepository, item_id: str) -> Any:
     return row
 
 
-def confirm(item_id: str, *, repo: IntelRepository | None = None) -> dict[str, Any]:
+def confirm(
+    item_id: str, *, repo: IntelRepository | None = None,
+    source: str = "human",
+) -> dict[str, Any]:
+    """草案确认 (draft → confirmed)。
+
+    v0.11.0 FR-4: ``source`` 落 status_source 留痕 —— 提取 tick 传 "auto",
+    API 人工路径默认 "human"; 「循环日只认人工」(PRD §7 口径) 与
+    revert 守卫都以此列为准。
+    """
     repo = repo or IntelRepository()
     _require_draft(repo, item_id)
-    repo.update_status(item_id, IntelItemStatus.CONFIRMED.value)
+    repo.update_status(
+        item_id, IntelItemStatus.CONFIRMED.value, status_source=source)
     row = repo.get(item_id)
     if row is None:
         raise NotFoundException(f"情报 {item_id} 不存在")
     return _to_dict(row)
+
+
+def revert_auto(
+    item_id: str, *, repo: IntelRepository | None = None,
+) -> dict[str, Any]:
+    """v0.11.0 FR-4「回退人工」: auto 确认的 confirmed 行退回 draft。
+
+    仅 ``status='confirmed' AND status_source='auto'`` 可回退 (demo :347-352
+    状态机); 人工确认 / 存量 NULL 行 409 —— 人工动作不可被机器撤销。
+    回退后 status_source 落 'human': 该次回退本身就是人工研判动作。
+    """
+    repo = repo or IntelRepository()
+    row = repo.get(item_id)
+    if row is None:
+        raise NotFoundException(f"情报 {item_id} 不存在")
+    if row["status"] != IntelItemStatus.CONFIRMED.value or row["status_source"] != "auto":
+        raise ConflictException(
+            f"情报 {item_id} 非自动确认行 "
+            f"(status={row['status']}, source={row['status_source']}), 仅 auto 可回退"
+        )
+    repo.update_status(item_id, IntelItemStatus.DRAFT.value, status_source="human")
+    updated = repo.get(item_id)
+    if updated is None:
+        raise NotFoundException(f"情报 {item_id} 不存在")
+    return _to_dict(updated)
 
 
 def reject(
@@ -513,6 +548,7 @@ def reject(
     *,
     repo: IntelRepository | None = None,
     interest: Any | None = None,
+    source: str = "human",
 ) -> dict[str, Any]:
     """驳回草案; 对锚点资讯记 interest dislike (负反馈, 失败仅 warning)。
 
@@ -521,7 +557,9 @@ def reject(
     """
     repo = repo or IntelRepository()
     row = _require_draft(repo, item_id)
-    repo.update_status(item_id, IntelItemStatus.REJECTED.value, (reason or "").strip() or None)
+    repo.update_status(
+        item_id, IntelItemStatus.REJECTED.value,
+        (reason or "").strip() or None, status_source=source)
     try:
         from backend.services.interest_engine_service import InterestEngineService
 
@@ -549,6 +587,7 @@ def archive(
     reason: str | None = None,
     *,
     repo: IntelRepository | None = None,
+    source: str = "human",
 ) -> dict[str, Any]:
     """过期草案降级为 archived (v0.9.0 V1-4 draft 积压清理)。
 
@@ -562,7 +601,8 @@ def archive(
     repo = repo or IntelRepository()
     _require_draft(repo, item_id)
     repo.update_status(
-        item_id, IntelItemStatus.ARCHIVED.value, (reason or "").strip() or None
+        item_id, IntelItemStatus.ARCHIVED.value, (reason or "").strip() or None,
+        status_source=source,
     )
     updated = repo.get(item_id)
     if updated is None:

@@ -1,7 +1,7 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B1 R2 轮修订后刷新）：后端 5,112 passed / 5 skipped · 前端 886 passed · tsc 0 错 · `generate_meta --check` OK。
+> 基线不可退（B2-FR-4 后刷新）：后端 5,121 passed / 5 skipped · 前端 888 passed · tsc 0 错 · `generate_meta --check` OK（migrations 157）。
 > 最后更新：2026-12-13 00:30
 
 ## 批次状态
@@ -37,6 +37,14 @@
 1. 提交 N1/G1 修复 → push → 等 HEAD CI 绿 = B1 代码面收口
 2. B1 观察窗项：重启后端让 tick 用新画像跑起来，跟踪「连续 7 日 generated>0 + 阻断率 <50%」（B6 窗满复核）
 3. B2 行链贯通（FR-4/5/6）：优先 FR-4 研判队列（复用 demo :224 交互），每批派无上下文 reviewer
+
+## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
+
+- 迁移 160 `intel_items.status_source`（auto|human|NULL=存量不可回溯）；confirm/reject/archive 落源，tick/pilot 自动路径标 auto
+- `POST /api/intel/items/batch`（confirm|reject|archive|revert，≤50，逐条 fail-soft 保留 reject 联动语义）
+- `revert_auto`：仅 confirmed∧auto 可回退人工，回退后计循环日（PRD §7 口径落字段）
+- 前端：IntelQueuePanel 多选批量条 + 「自动确认 N 条·查看/回退」区；async-state allowlist 登记 1 条
+- 实测：后端 intel 集 118 passed（新增 4）；前端 123 files/888 passed（新增 2）+ tsc 0；meta migrations 157；活库 160 已落，draft 积压 42 = before 值
 
 ## B2 已完成（FR-6 机制面，DEV-0545）
 

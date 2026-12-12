@@ -213,7 +213,8 @@ def _persist_intel(hotspot: dict[str, Any], domain: str, payload: dict[str, Any]
         "status": IntelItemStatus.DRAFT.value,
         "created_by": IntelItemCreatedBy.AGENT.value,
     })
-    intel_service.confirm(item_id, repo=repo)
+    # v0.11.0 FR-4: 自动推进器的确认非人工 —— 留痕 auto (循环日口径/可回退)
+    intel_service.confirm(item_id, repo=repo, source="auto")
     return item_id
 
 

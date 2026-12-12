@@ -1,0 +1,11 @@
+-- 160: v0.11.0 FR-4 研判队列留痕 —— 确认来源列
+--
+-- 语义 (demo v0.10.0 :224-390 状态机 / PRD FR-4「自动确认留痕可回退」):
+--   intel_items.status_source: 'auto' = 提取 tick 高置信自动确认
+--   (HOTSPOT_INTEL_AUTO_CONFIRM_CONF, 默认 0.9);
+--   'human' = 人工 confirm / 人工回退后的再确认;
+--   NULL = 本列上线前的存量行 (无法回溯来源, UI 不显示徽标, 不可 revert)。
+-- revert (回退人工) 仅对 status='confirmed' AND status_source='auto' 开放,
+-- 「循环日只认人工动作」的 K4 口径由此列支撑 —— 计数查询
+-- status_source='human' 即人工研判循环日。
+ALTER TABLE intel_items ADD COLUMN status_source TEXT;

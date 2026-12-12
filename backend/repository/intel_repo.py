@@ -34,7 +34,7 @@ class IntelRepository:
     _COLUMNS = (
         "id, intel_domain, item_type, anchor_hotspot_id, hotspot_ids, signal_ref, "
         "payload, confidence, match_score, match_reasons, status, created_by, "
-        "reject_reason, created_at, updated_at"
+        "reject_reason, status_source, created_at, updated_at"
     )
 
     def __init__(self, conn: sqlite3.Connection | None = None) -> None:
@@ -130,14 +130,22 @@ class IntelRepository:
         conn.commit()
 
     def update_status(
-        self, item_id: str, status: str, reject_reason: str | None = None
+        self, item_id: str, status: str, reject_reason: str | None = None,
+        status_source: str | None = None,
     ) -> bool:
-        """状态迁移; 返回是否命中一行 (False = 不存在)。"""
+        """状态迁移; 返回是否命中一行 (False = 不存在)。
+
+        v0.11.0 FR-4: ``status_source`` 显式传入才覆写 (None = 保留原值,
+        存量回填不被无关迁移冲掉)。
+        """
         conn = self._c()
+        sets = "status = ?, reject_reason = ?, updated_at = ?"
+        params: list[Any] = [status, reject_reason, _utcnow_iso()]
+        if status_source is not None:
+            sets += ", status_source = ?"
+            params.append(status_source)
         cur = conn.execute(
-            "UPDATE intel_items SET status = ?, reject_reason = ?, updated_at = ? "
-            "WHERE id = ?",
-            (status, reject_reason, _utcnow_iso(), item_id),
+            f"UPDATE intel_items SET {sets} WHERE id = ?", (*params, item_id),
         )
         conn.commit()
         return cur.rowcount > 0

@@ -7,7 +7,9 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { confirmItem, listItems, rejectItem, type IntelItem } from '../../../api/intel';
+import {
+  batchDisposition, confirmItem, listItems, rejectItem, type IntelItem,
+} from '../../../api/intel';
 import { trackNav } from '../../../lib/navTrack';
 import { Dialog } from '../../../primitives/Dialog';
 import { Icon } from '../../../primitives/Icon';
@@ -28,6 +30,12 @@ export function IntelQueuePanel({ intelDomain }: { intelDomain?: string }) {
   const [version, setVersion] = useState(0);
   // C-8 (v0.9.0 R2): 确认后带上下文直达建议生成 (?intel_ref=), 不再手填 ID
   const [lastConfirmedId, setLastConfirmedId] = useState<string | null>(null);
+  // v0.11.0 FR-4: 批量处置选择 + 自动确认回退区
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchMsg, setBatchMsg] = useState<string | null>(null);
+  const [autoRows, setAutoRows] = useState<IntelItem[]>([]);
+  const [showAuto, setShowAuto] = useState(false);
 
   const reload = useCallback(() => setVersion(v => v + 1), []);
 
@@ -39,8 +47,35 @@ export function IntelQueuePanel({ intelDomain }: { intelDomain?: string }) {
       .then(r => { if (!cancelled) setItems(r.items || []); })
       .catch(e => { if (!cancelled) { setError(e instanceof Error ? e.message : String(e)); setItems([]); } })
       .finally(() => { if (!cancelled) setLoading(false); });
+    // 自动确认行 (可回退人工) — 同筛选域, 上限 50 与后端批量口径一致
+    listItems({ status: 'confirmed', intel_domain: intelDomain || undefined, limit: 50 })
+      .then(r => { if (!cancelled) setAutoRows((r.items || []).filter(i => i.status_source === 'auto')); })
+      .catch(() => { if (!cancelled) setAutoRows([]); });
     return () => { cancelled = true; };
   }, [intelDomain, version]);
+
+  const toggleSel = (id: string) => setSelected(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const runBatch = async (action: 'confirm' | 'reject' | 'revert', ids?: string[]) => {
+    const targets = ids ?? [...selected];
+    if (!targets.length || batchBusy) return;
+    setBatchBusy(true);
+    setBatchMsg(null);
+    try {
+      const r = await batchDisposition(targets, action);
+      setBatchMsg(`${action === 'revert' ? '回退' : action === 'reject' ? '驳回' : '确认'} ${r.ok_count} 条${r.fail_count ? ` · 失败 ${r.fail_count} 条` : ''}`);
+      setSelected(new Set());
+      reload();
+    } catch (e) {
+      setBatchMsg(`批量处置失败: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBatchBusy(false);
+    }
+  };
 
   return (
     <>
@@ -69,25 +104,86 @@ export function IntelQueuePanel({ intelDomain }: { intelDomain?: string }) {
           <p className="rail-note" style={{ margin: '8px 0 0' }}>暂无待确认情报</p>
         )}
         {!error && items.length > 0 && (
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {items.map(item => (
-              <li key={item.id} style={{ padding: '9px 0', borderBottom: '1px solid var(--sn-line)' }}>
-                <button
-                  type="button"
-                  onClick={() => setActive(item)}
-                  style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}
-                  aria-label={`查看情报 ${item.id}`}
-                >
-                  <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--sn-ink)' }}>
-                    {String(item.payload.summary || '(无摘要)')}
-                  </div>
-                  <div style={{ fontSize: 10.5, fontFamily: 'var(--sn-mono)', color: 'var(--sn-ink-3)', marginTop: 3 }}>
-                    {DOMAIN_LABEL[item.intel_domain] || item.intel_domain} · 置信 {item.confidence.toFixed(2)}
-                  </div>
+          <>
+            {/* FR-4 批量处置条: 勾选 > 0 才出现 (confirm/reject 计入循环日) */}
+            {selected.size > 0 && (
+              <div className="flex items-center gap-2" data-testid="intel-batch-bar"
+                style={{ padding: '6px 0', fontSize: 11.5 }}>
+                <span className="rail-note">已选 {selected.size} 条</span>
+                <button type="button" disabled={batchBusy} data-testid="intel-batch-confirm"
+                  onClick={() => runBatch('confirm')}
+                  style={{ all: 'unset', cursor: batchBusy ? 'wait' : 'pointer', color: 'var(--color-success)', fontSize: 11.5 }}>
+                  批量确认
                 </button>
-              </li>
-            ))}
-          </ul>
+                <button type="button" disabled={batchBusy} data-testid="intel-batch-reject"
+                  onClick={() => runBatch('reject')}
+                  style={{ all: 'unset', cursor: batchBusy ? 'wait' : 'pointer', color: 'var(--color-danger)', fontSize: 11.5 }}>
+                  批量驳回
+                </button>
+                {batchBusy && <span role="status" style={{ color: 'var(--sn-ink-3)' }}>处置中…</span>}
+              </div>
+            )}
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              {items.map(item => (
+                <li key={item.id} style={{ padding: '9px 0', borderBottom: '1px solid var(--sn-line)', display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(item.id)}
+                    disabled={batchBusy}
+                    onChange={() => toggleSel(item.id)}
+                    aria-label={`选择情报 ${item.id}`}
+                    data-testid={`intel-select-${item.id}`}
+                    style={{ marginTop: 3 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setActive(item)}
+                    style={{ all: 'unset', cursor: 'pointer', display: 'block', flex: 1, minWidth: 0 }}
+                    aria-label={`查看情报 ${item.id}`}
+                  >
+                    <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--sn-ink)' }}>
+                      {String(item.payload.summary || '(无摘要)')}
+                    </div>
+                    <div style={{ fontSize: 10.5, fontFamily: 'var(--sn-mono)', color: 'var(--sn-ink-3)', marginTop: 3 }}>
+                      {DOMAIN_LABEL[item.intel_domain] || item.intel_domain} · 置信 {item.confidence.toFixed(2)}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {batchMsg && (
+          <p className="rail-note" role="status" data-testid="intel-batch-msg" style={{ margin: '6px 0 0' }}>
+            {batchMsg}
+          </p>
+        )}
+        {/* FR-4 自动确认回退区: ≥0.9 自动确认留痕可回退 (demo :224 语义) */}
+        {!error && autoRows.length > 0 && (
+          <div data-testid="intel-auto-zone" style={{ marginTop: 8 }}>
+            <button type="button" onClick={() => setShowAuto(s => !s)}
+              style={{ all: 'unset', cursor: 'pointer', fontSize: 11, color: 'var(--sn-ink-3)' }}
+              aria-expanded={showAuto}>
+              自动确认 {autoRows.length} 条 · {showAuto ? '收起' : '查看/回退'}
+            </button>
+            {showAuto && (
+              <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 0' }}>
+                {autoRows.map(item => (
+                  <li key={item.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--sn-line)', display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, color: 'var(--sn-ink)' }}>
+                      {String(item.payload.summary || '(无摘要)')}
+                    </span>
+                    <button type="button" disabled={batchBusy}
+                      data-testid={`intel-revert-${item.id}`}
+                      onClick={() => runBatch('revert', [item.id])}
+                      style={{ all: 'unset', cursor: batchBusy ? 'wait' : 'pointer', fontSize: 11, color: 'var(--color-info)' }}>
+                      回退人工
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </section>
       {lastConfirmedId && (

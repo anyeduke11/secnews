@@ -162,7 +162,8 @@ async def intel_extraction_job() -> None:
                 conf = 0.0
             if conf >= auto_conf:
                 try:
-                    await asyncio.to_thread(intel_service.confirm, item["id"])
+                    await asyncio.to_thread(
+                        intel_service.confirm, item["id"], source="auto")
                     confirmed += 1
                 except Exception as e:  # 确认失败不阻断整批, 留 draft 待人工/下轮
                     _logger.warning("intel_extraction: 自动确认失败 {}: {}", item.get("id"), e)
@@ -300,13 +301,14 @@ def _run_intel_backlog_sweep() -> dict:
             conf = 0.0
         try:
             if conf >= auto_conf:
-                intel_service.confirm(intel_id)
+                intel_service.confirm(intel_id, source="auto")
                 confirmed += 1
                 continue
             created = str(it.get("created_at") or "")
             if created and created < cutoff:
                 intel_service.archive(
-                    intel_id, f"auto_expired: age>{age_days}d & conf<{auto_conf}"
+                    intel_id, f"auto_expired: age>{age_days}d & conf<{auto_conf}",
+                    source="auto",
                 )
                 archived += 1
                 continue
@@ -322,7 +324,8 @@ def _run_intel_backlog_sweep() -> dict:
         for _conf, _created, intel_id in sorted(survivors)[: len(survivors) - queue_cap]:
             try:
                 intel_service.archive(
-                    intel_id, f"queue_overflow: draft>{queue_cap} & conf<{auto_conf}"
+                    intel_id, f"queue_overflow: draft>{queue_cap} & conf<{auto_conf}",
+                    source="auto",
                 )
                 archived_overflow += 1
             except Exception as e:

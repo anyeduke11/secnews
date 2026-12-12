@@ -328,6 +328,14 @@
       "owner": "frontend-maintainers",
       "reason": "壳层心跳兜底；失败显示未知值而非假空，排期迁移到 AsyncState。",
       "expires_at": "2027-03-31"
+    },
+    {
+      "file": "components/v1/panels/IntelQueuePanel.tsx",
+      "line": 53,
+      "pattern": ".catch(() => { if (!cancelled) setAutoRows([]); }",
+      "owner": "frontend-maintainers",
+      "reason": "v0.11.0 FR-4 自动确认回退区取数为辅助面：失败隐藏该区即可，不阻断主 draft 队列（主队列失败仍走 error 态）。",
+      "expires_at": "2027-03-31"
     }
   ]
 }

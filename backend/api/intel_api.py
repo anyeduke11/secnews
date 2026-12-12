@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Query
 
+from backend.exceptions import HotspotException, InvalidParamException
 from backend.services import intel_service
 from backend.version import APP_VERSION as API_VERSION
 
@@ -61,6 +62,52 @@ async def reject_item(item_id: str, body: dict[str, Any] | None = Body(None)) ->
     reason = (body or {}).get("reason")
     item = await asyncio.to_thread(intel_service.reject, item_id, reason)
     return {"version": API_VERSION, "item": item}
+
+
+@router.post("/items/batch", response_model=None)
+async def batch_disposition(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """v0.11.0 FR-4 批量研判处置 (≤50 条/次)。
+
+    ``action`` ∈ confirm|reject|archive|revert; 逐条走单条服务函数
+    (保留 reject 的 dislike/advice 联动语义), 单条失败不中断整批 ——
+    返回逐条 results, ``source`` 恒 human (人工批量动作计入循环日)。
+    revert = 回退 auto 确认 (仅 status_source='auto' 行, 其余 409 记该条)。
+    """
+    ids = body.get("ids")
+    action = str(body.get("action") or "")
+    reason = body.get("reason")
+    if not isinstance(ids, list) or not ids or len(ids) > 50:
+        raise InvalidParamException("ids 需为 1~50 条列表")
+    if action not in ("confirm", "reject", "archive", "revert"):
+        raise InvalidParamException(f"未知处置动作: {action}")
+    fn = {
+        "confirm": lambda i: intel_service.confirm(i),
+        "reject": lambda i: intel_service.reject(i, reason),
+        "archive": lambda i: intel_service.archive(i, reason),
+        "revert": lambda i: intel_service.revert_auto(i),
+    }[action]
+
+    def _run() -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for raw in ids:
+            item_id = str(raw or "").strip()
+            if not item_id:
+                out.append({"id": raw, "ok": False, "error": "空 id"})
+                continue
+            try:
+                fn(item_id)
+                out.append({"id": item_id, "ok": True})
+            except HotspotException as e:
+                out.append({"id": item_id, "ok": False, "error": str(e)})
+            except Exception as e:  # 未分类异常也只记该条 (fail-soft 整批)
+                out.append({"id": item_id, "ok": False,
+                            "error": f"{type(e).__name__}: {e}"})
+        return out
+
+    results = await asyncio.to_thread(_run)
+    ok = sum(1 for r in results if r["ok"])
+    return {"version": API_VERSION, "action": action,
+            "ok_count": ok, "fail_count": len(results) - ok, "results": results}
 
 
 @router.patch("/items/{item_id}", response_model=None)

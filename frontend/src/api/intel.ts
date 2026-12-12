@@ -30,6 +30,8 @@ export interface IntelItem {
   status: IntelItemStatus;
   created_by: 'agent' | 'human';
   reject_reason: string | null;
+  /** v0.11.0 FR-4: 确认来源留痕 (auto=高置信自动确认 / human=人工 / null=存量行) */
+  status_source?: 'auto' | 'human' | null;
   created_at: string;
   updated_at: string;
 }
@@ -73,6 +75,31 @@ export function confirmItem(id: string): Promise<IntelItemResponse> {
 export function rejectItem(id: string, reason?: string): Promise<IntelItemResponse> {
   return postJSON<IntelItemResponse>(`/api/intel/items/${encodeURIComponent(id)}/reject`, {
     reason: reason ?? undefined,
+  });
+}
+
+export type BatchDispositionAction = 'confirm' | 'reject' | 'archive' | 'revert';
+
+export interface BatchDispositionResult {
+  id: string;
+  ok: boolean;
+  error?: string;
+}
+
+export interface BatchDispositionResponse {
+  version: string;
+  action: BatchDispositionAction;
+  ok_count: number;
+  fail_count: number;
+  results: BatchDispositionResult[];
+}
+
+/** v0.11.0 FR-4 批量研判处置 (≤50 条/次, 逐条留痕; source 恒 human)。 */
+export function batchDisposition(
+  ids: string[], action: BatchDispositionAction, reason?: string,
+): Promise<BatchDispositionResponse> {
+  return postJSON<BatchDispositionResponse>('/api/intel/items/batch', {
+    ids, action, reason: reason ?? undefined,
   });
 }
 

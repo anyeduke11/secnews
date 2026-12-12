@@ -1,7 +1,7 @@
 """v0.11.0 FR-8 — Pi 态势读取面扩展 (builtin_fetch 3→11) 守卫测试.
 
 钉三件事 (PRD §5 FR-8 验收「端点 ≥8 且各有守卫测试」):
-1. **白名单清单** — registry 恰 10 个静态 GET 端点, 全部进入生产 app 装配
+1. **白名单清单** — registry 恰 11 个静态 GET 端点, 全部进入生产 app 装配
    (防白名单指向不存在的路径 — 漂移即红);
 2. **intel.detail** — 新静态读端点: 命中 200 / 缺失 404 统一 envelope;
 3. **run.receipt** — 新静态读端点: run 缺失 404 / 未落账诚实 null / 已落账带行。
@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 
 # ------------------------------------------------------------- 白名单装配守卫
-def test_registry_ten_endpoints():
+def test_registry_eleven_endpoints():
     from backend.agent_engine import tools_registry as tr
 
     eps = tr.registry()

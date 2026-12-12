@@ -100,8 +100,8 @@ class KnowledgeReuseMixin:
         recent_30d_row = conn.execute(
             "SELECT COUNT(*) FROM v1_knowledge_adoptions "
             "WHERE knowledge_id = ? AND decision = 'adopted' "
-            "AND adopted_at >= datetime('now', '-30 days')",
-            (knowledge_id,),
+            "AND adopted_at >= ?",
+            (knowledge_id, _adoption_cutoff()),
         ).fetchone()
         recent_30d = int(recent_30d_row[0]) if recent_30d_row else 0
         return {
@@ -260,10 +260,10 @@ class KnowledgeReuseMixin:
             conn = get_connection()
             row = conn.execute(
                 "SELECT COUNT(*), "
-                "COALESCE(SUM(CASE WHEN adopted_at >= datetime('now', '-30 days') THEN 1 ELSE 0 END), 0), "
+                "COALESCE(SUM(CASE WHEN adopted_at >= ? THEN 1 ELSE 0 END), 0), "
                 "COUNT(DISTINCT knowledge_id) "
                 "FROM v1_knowledge_adoptions WHERE case_id = ? AND decision = 'adopted'",
-                (case_id,),
+                (_adoption_cutoff(), case_id),
             ).fetchone()
             return {
                 "adoptions_total": row[0] or 0,
@@ -425,6 +425,11 @@ _ADOPTION_BOOST_CAP = 3
 _ADOPTION_WINDOW_DAYS = 30
 
 
+def _adoption_cutoff() -> str:
+    """近 30 天阈值 (isoformat, 与写侧 _utcnow_iso 逐字节同型 — R1 P3-1 根因)。"""
+    return (datetime.now(timezone.utc) - timedelta(days=_ADOPTION_WINDOW_DAYS)).isoformat()
+
+
 def _recent_adoption_counts(conn: sqlite3.Connection) -> dict[str, int]:
     """{knowledge_id: 近 30 天 adopted 决策数}; 表缺失/异常 → 空表 (纯文本排序兜底)。
 
@@ -432,7 +437,7 @@ def _recent_adoption_counts(conn: sqlite3.Connection) -> dict[str, int]:
     SQLite TEXT 逐字节比较, 若阈值用空格格式 `datetime('now')` 输出, 'T'(0x54) >
     ' '(0x20) 会把阈值日历日当天窗口外的行误判窗内 (窗口虚增 ~1 天, R1 复核 P3-1)。
     """
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=_ADOPTION_WINDOW_DAYS)).isoformat()
+    cutoff = _adoption_cutoff()
     try:
         rows = conn.execute(
             "SELECT knowledge_id, COUNT(*) FROM v1_knowledge_adoptions "

@@ -111,11 +111,20 @@ def test_generate_three_types_and_idempotent(repos) -> None:
 
 
 def test_low_match_skips_ai(repos) -> None:
-    _make_profile(repos["profile"], tech=["kafka 3.6"])
+    # v0.11.0 FR-3 三态化后: 0.3~0.5 属 trial 区间会照常生成并标低相关;
+    # 本测试锁定「低于 TRIAL_THRESHOLD(0.3) 的真低分」仍不生成、不调 AI。
+    profile = org_profile_service.create_profile(
+        name="某电信运营商",
+        industry="电信",
+        tech_stack=["kafka 3.6"],
+        compliance_obligations=["GDPR"],
+        repo=repos["profile"],
+    )
     intel = _make_intel()
     ai = FakeAI()
     created = advice_service.generate_for_intel(
         intel["id"],
+        profile_ref=profile["id"],
         repo=repos["advice"],
         profile_repo=repos["profile"],
         intel_repo=repos["intel"],

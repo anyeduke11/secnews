@@ -152,6 +152,7 @@ def run_advice_tick(
     pool = recent(ADVICE_TICK_WINDOW_HOURS)
     ranked = rank(pool, stats=boost_stats)
     generated = attempted = suppressed = 0
+    trial_generated = 0  # v0.11.0 FR-3: 其中低相关标注条数
     for item in ranked:
         intel_ref = item.get("id")
         if not intel_ref:
@@ -195,9 +196,11 @@ def run_advice_tick(
         fail_count = 0
         settings.set(ADVICE_TICK_FAIL_KEY, 0)
         generated += len(drafts)
+        trial_generated += sum(1 for d in drafts if d.get("low_relevance"))
     return {
         "candidates": len(ranked), "attempted": attempted,
-        "generated": generated, "fail_count": fail_count,
+        "generated": generated, "trial_generated": trial_generated,
+        "fail_count": fail_count,
         "pool": len(pool), "suppressed": suppressed,
         **boost_stats,
     }

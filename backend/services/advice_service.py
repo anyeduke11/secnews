@@ -48,6 +48,10 @@ from backend.services.org_profile_service import row_to_model as profile_row_to_
 
 # 确定性匹配阈值 (owner 裁决 Q4=A; 命中词数 / 画像词数 ≥ 0.5 视为相关)
 MATCH_THRESHOLD = 0.5
+# v0.11.0 FR-3 门禁三态化 (D14=d): [TRIAL_THRESHOLD, MATCH_THRESHOLD) 区间
+# 不再静默丢弃, 改为照常生成并标 low_relevance=1 (带低相关标注); 低于
+# TRIAL_THRESHOLD 才落阻断记录。阈值本身不降——trial 不是「确信生成」。
+TRIAL_THRESHOLD = 0.3
 ADVICE_TYPES: tuple[str, ...] = (
     AdviceType.protection.value,
     AdviceType.detection.value,
@@ -224,6 +228,7 @@ def _row_to_draft(row: Any) -> dict[str, Any]:
         "advice_type": payload["advice_type"],
         "body": body,
         "match_score": payload["match_score"],
+        "low_relevance": payload.get("low_relevance", 0),
         "status": payload["status"],
         "case_id": payload.get("case_id"),
         "created_at": payload["created_at"],
@@ -406,6 +411,7 @@ def generate_for_intel(
     caller = ai_caller or _default_ai_caller
     created: list[dict[str, Any]] = []
     blocked: list[str] = []      # 相关性判定挡下的画像 id (FR-P0-03)
+    trial_ids: set[str] = set()  # v0.11.0 FR-3: trial 区间画像 (生成但标低相关)
     blocked_by_ai = True         # 挡下是否全部出自 AI 语义判定
     fallback_note = ""           # 非 AI 挡下的具体成因 (F5-B1 问题1: 判定异常不得含糊记成 AI)
     for profile in profiles:
@@ -422,11 +428,15 @@ def generate_for_intel(
                     blocked_by_ai = False
                     fallback_note = "AI 相关性判定异常, 按不相关处理"
             if not relevant:
-                blocked.append(profile.id)
-                if relevance_caller is None:
-                    blocked_by_ai = False
-                    fallback_note = f"字面 match_score (<{MATCH_THRESHOLD})"
-                continue
+                if score >= TRIAL_THRESHOLD:
+                    # FR-3 trial 态: 不阻断, 继续生成并标低相关 (K3 学习回路可见)
+                    trial_ids.add(profile.id)
+                else:
+                    blocked.append(profile.id)
+                    if relevance_caller is None:
+                        blocked_by_ai = False
+                        fallback_note = f"字面 match_score (<{MATCH_THRESHOLD})"
+                    continue
         missing = [
             advice_type
             for advice_type in ADVICE_TYPES
@@ -473,6 +483,7 @@ def generate_for_intel(
                 "advice_type": advice_type,
                 "body": body,
                 "match_score": score,
+                "low_relevance": 1 if profile.id in trial_ids else 0,
                 "status": AdviceStatus.draft.value,
             }
             try:

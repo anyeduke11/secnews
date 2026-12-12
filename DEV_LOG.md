@@ -1,9 +1,32 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0526_DEV-0526.md`](docs/devlog/archive-DEV-0526_DEV-0526.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0527_DEV-0527.md`](docs/devlog/archive-DEV-0527_DEV-0527.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0541] 2026-12-12 · v0.11.0 B1-FR-3 画像供给与门禁三态化落地（D14=d，含 B0 根卫生修复随批）
+
+- **时间**: 2026-12-12 22:40–23:00（收口回归 23:00）
+- **类型**: 功能实现（v0.11.0 B1 首批）+ 交付链止血收尾
+- **关联文件**: `backend/repository/migrations/158_advice_trial_tier.sql`（新增）, `backend/services/advice_service.py`（TRIAL_THRESHOLD + 三态分支）, `backend/repository/advice_repo.py`（_COLUMNS/INSERT 补列）, `backend/scheduler/jobs/advice_tick.py`（trial_generated 观测位）, `backend/services/org_profile_service.py`（PRESET_PROFILES + ensure_preset_pack）, `backend/main.py`（启动种子接线）, `backend/tests/test_advice_trial_tier.py`（新增 4 用例）, `backend/tests/test_advice_service.py` / `test_advice_auto_tick.py`（适配三态语义）, `frontend/src/api/advice.ts`（low_relevance 类型）, `frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx`/`.test.tsx`（低相关徽标）, `docs/ARCHITECTURE.md`（migrations 154→155）, `docs/v0.11.0/PROGRESS.md`（新增）, `secnews（原hotspot）功能完善沟通记录.md`→`docs/secnews-功能完善沟通记录.md`（git mv，修 B0 CI）, `reviews/v0.11.0-observation/baseline.md`
+- **问题描述**: FR-3（断点1）——行链供给卡在画像饥饿：org_profiles 仅 1 条 → 381 条 advice 100% no_relevant_profile 阻断 → advice_auto_tick 恒空转。D14=d 裁决：不降阈值（MATCH_THRESHOLD=0.5 保留），加预置画像包补供给 + 门禁三态化（blocked/trial/allowed）+ onboarding 引导（联动 FR-15，本批未做）。
+- **实现思路**（技术决策原因）:
+  - 三态化落点唯一在 `generate_for_intel` 相关性闸门：`score<MATCH_THRESHOLD` 且无 AI 语义判定时，`score≥TRIAL_THRESHOLD(0.3)` 走 trial（照常生成三行 + `low_relevance=1`，K3 学习回路可见），`score<0.3` 才落 `no_relevant_profile` 阻断记录。trial 不落阻断 → `active_suppression` 仍为 None，可正常研判。阈值本身不降——trial 是「带标注生成」不是「确信生成」（R6 相关性风险）。
+  - 预置画像包**不在迁移 INSERT**，改应用启动幂等 `ensure_preset_pack()`（先例 `mcp_tool_registry_seed`，main.py:117 段后，fail-soft 只告警不阻断）。根因：OrgProfile.id 受 pydantic `^[A-Z2-7]{26}$`（ULID，v1_0_models.py:482）约束——迁移版曾用非法小写 id 使所有 `row_to_model` 读 active 画像路径抛 ValidationError（24 failed + 38 分钟异常慢）。改启动种子 + 合法 ULID 哨兵 id（`PRESETCLOUDINTERNETPROF222`/`PRESETMANUFACTURINGPRF2222`）后域测试恢复 8.4s。迁移 158 最终仅保留 `ALTER TABLE advice_drafts ADD COLUMN low_relevance INTEGER NOT NULL DEFAULT 0`。
+  - 行业范围（owner 2026-12-12 拍板）：互联网/云服务 + 离散制造 2 个预置包（叠加既有支付画像 = 3 个）。
+  - 前端 API 层无字段裁剪，`_row_to_draft` 已透传 low_relevance；AdviceQueuePanel 在「匹配 x.xx」后条件渲染「低相关」徽标（trial 区间才显示）。
+- **核心变更**: 后端 6 文件改 + 迁移 158 新增 + 测试 3 文件（1 新增）；前端 3 文件；docs 3 文件（含 git mv 修 B0 根卫生）；无新依赖。
+- **测试验证**（均本轮实测）:
+  - 全量后端：`.venv/bin/python3 -m pytest backend/tests/ -q` → **5,093 passed / 5 skipped / 479.38s**（基线 5,089 + 本批新增 4 = 5,093，无倒退，skipped 未增）。
+  - B1 域五件套：`pytest test_advice_trial_tier.py test_advice_service.py test_advice_auto_tick.py test_advice_suppression.py test_advice_api.py` → **69 passed / 8.39s**（修复前 24 failed / 38 分钟）。
+  - 结构守卫四类：`pytest test_large_file_guard.py test_api_layer_guard.py test_repo_root_hygiene.py test_service_cycle_guard.py` → **17 passed**（advice_service 768 行 < 800 上限）。
+  - 前端：`npx tsc --noEmit` → 0 错；`npx vitest run` → **122 files / 880 passed**（基线 879 + 新增低相关用例 1）；AdviceQueuePanel.test.tsx 单文件 **12 passed**。
+  - 架构数字：`generate_meta.py --check` → OK（57 jobs / 19 collectors / 82 routers / 152 services / 72 core_routers / **155 migrations** / 21 mcp_tools；AGENTS.md 7/7 + 版本一致性）。
+  - 活库：`ensure_preset_pack()` 幂等（首跑 seeded=2，二跑 seeded=0）；`org_profiles`=3；迁移 158 已应用（`PRAGMA table_info(advice_drafts)` 含 low_relevance）。
+- **潜在风险**:
+  - FR-3「tick 连续 7 日 generated>0」属 B1 观察窗验收，需后端持续运行积累，本批不阻断（留 B6 窗满复核）。
+  - onboarding 引导补画像（FR-15 联动）本批未做，留 B3。
+  - 预置画像为通用模板，真实相关性提升需活库 tick 实测验证（阻断率 <50% 待观察）。
 ## [DEV-0540] 2026-12-11 · v0.11.0「知行合一」下一代设计交付：产品设计方案 + PRD + 可交互原型三件套（含四轮独立复核回改）
 
 - **时间**: 2026-12-11（草案 draft.1；复核 R1-R4 同日闭环）
@@ -497,23 +520,3 @@
   测试全量与常量比对均由主代理亲跑。
 - **F5 复核**（`reviews/B-P0-SPLIT.md`）: A1~A3 / B1·B3 / C1~C4 / D1 / E1 全部成立；B2 的**数字**不成立（47 → 39，已回改），
   D1 的类跨度按 AST 精确值由 1187 回改为 **1184**。复核员同时确认 gateway 0 行改动、`_EXEMPT_TABLES` 改动属真实宿主搬迁而非放宽守卫。
-## [DEV-0527] 2026-12-07 · v0.9.0 治理批 P0-1/P0-2 · 测试离线化（DNS fail-closed 守卫）+ 根目录卫生守卫
-
-- **类型**: 测试质量 / 仓库卫生；零产品功能变更、零端点/路由变更（CR-1 净增 0）。
-- **背景**: 外部优劣分析指出「测试脱离真实网络即红」。复算确认：沙箱无 DNS 时 66 条用例成片红，而既有 T01 隔离守卫只拦 `socket.connect`，**拦不到先于 connect 失败的 `socket.getaddrinfo`** —— 解析走的是系统 resolver，不是 socket 连接。
-- **内容**:
-  1. **conftest `getaddrinfo` 守卫**（`backend/tests/conftest.py`）: `T01 隔离守卫` 扩展至 `socket.getaddrinfo`；本机名 / 字面 IP 放行（`_is_local_host` 走 `ipaddress` 字面判定，不解析），公网域名 fail-closed 抛 `AssertionError`。配套新增 `offline_dns` fixture：确定性假解析器把任意域名映射到公网字面 IP `93.184.216.34`，`*.invalid` 仍抛 `socket.gaierror`（保留「不可解析 host」语义）。
-  2. **受影响用例离线化**（11 文件加 `pytestmark = pytest.mark.usefixtures("offline_dns")`）: `test_url_safety` / `test_ssl_tls_guard` / `test_rss_path` / `test_proxy_builtin_fallback` / `test_alert_channels` / `test_arxiv_paper_collector` / `test_backend_session` / `test_crawl4ai_client` / `test_custom_source` / `test_fetch_chain_root_causes` / `test_liveness`。
-  3. **守卫自身用例**（`backend/tests/test_isolation_guard.py`）: 新增 3 条——域名解析被拒（负例）/ 字面 IP 放行（正例）/ `offline_dns` 假解析与 `.invalid` 语义。
-  4. **P0-2 根目录卫生**（`backend/tests/test_repo_root_hygiene.py` 新建）: 锁「受版本控制的根一级条目 ⊆ 白名单」+ 根一级禁止备份/截图/临时副本类文件名。**只锁 tracked**——根目录一级 dot 条目实测 40 个（`ls -1A | grep -c '^\.'`），其中 33 个被 `.gitignore` 的 `.*/` 通配忽略（含 `.git`），受跟踪的仅 7 个（`.github` / `.trae` + 5 个配置文件），故不入库、不构成历史污染（避免误按「99 项」口径做无收益搬动）。
-  5. **P0-2 真实污染摘索引**: `skill_eval/`（技能域 2026-11-19 退役后遗留 5 个黄金 fixture，仓内零代码引用）、`secnews-dashboard/`（设计工具导出静态页 4 文件，仓内零引用）—— `git update-index --force-remove` 摘除索引 + `.gitignore` 落盘规则，**本地文件保留不删**。
-- **顺带修复的两个真缺陷（离线化暴露）**:
-  1. `backend/utils/url_safety.py::_parse_url` —— 未加方括号的 IPv6 字面地址（`http://fc00::1/`）被 `urlparse` 切成 `host="fc00"`，字面 IP 私有判定被**绕过**，此前仅靠「DNS 解析失败」兜底（F5 复核实测：模拟泛解析 DNS 时 `http://fd00::1/` 直接放行）。现按 RFC 3986 在解析层直接拒收，新增用例 `test_unbracketed_ipv6_rejected_by_rfc3986`。
-  2. `backend/utils/url_safety.py::validate_url` 第 2 步 —— 判定与 `ipaddress.ip_address` 解析写在同一个 `try` 里，而 `UrlSafetyError` 是 `ValueError` 子类，**自身 raise 被 `except ValueError: pass` 吞掉**，导致每个字面私网 IP 都退回第 3 步 DNS 兜底（无网时变成隔离守卫 `AssertionError`，有网时判据变成解析结果而非字面值）。已把「解析」与「判定」拆开，新增用例 `test_literal_private_ip_rejected_without_dns`（monkeypatch `getaddrinfo` 抛错，断言仍以「是 private 地址」拒绝）。父版本负例实证：`OLD: AssertionError(证明吞异常后退到 DNS)`。
-- **验证**:
-  - 全量 pytest **4949 passed / 5 skipped / 0 failed**（离线守卫下，未设 `HOTSPOT_TEST_UNGUARDED`）；修复前 13 failed。
-    较基线 4943 条净增 **6 条**新守卫用例（isolation_guard +3 / repo_root_hygiene +2 / IPv6 解析 +1），另加第 2 步回归用例 1 条 = **4950**。
-  - 四道静态门全绿：`generate_meta.py --check`（81/71/149/150/21 OK）、`generate_agent_docs.py --check`、`check_ci_workflows.py`、`ruff check`。
-  - 负例实证：临时 `git update-index` 注入根目录 `ROOT_POLLUTION_PROBE.md` → `test_root_entries_are_whitelisted` 变红；清理后复绿。
-- **F5 复核**: `reviews/B-P0-NET-HYGIENE.md` —— A1~A6 / B1~B4 全部**成立**（A5「旁路」表述经动态验证非夸大）；提出两项：① 隐藏目录计数措辞（已按上表可复算口径回改）；② 第 2 步吞异常（范围外既有缺陷，本批一并修复并登记）。
-- **口径说明**: 不引入 `responses`/`vcr` 等第三方 mock 库（Rule 2/3），复用标准库 `monkeypatch`；不给已 gitignore 的隐藏目录做搬动（Rule 3「只清自己的烂摊子」）。

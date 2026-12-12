@@ -331,6 +331,16 @@ export function AdviceQueuePanel() {
                 <span className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
                   匹配 {d.match_score.toFixed(2)} · 情报 {d.intel_ref}
                 </span>
+                {d.low_relevance === 1 && (
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
+                    style={{ background: 'color-mix(in srgb, var(--sn-amber, var(--color-warning)) 16%, transparent)', color: 'var(--sn-amber, var(--color-warning))' }}
+                    data-testid="advice-low-relevance"
+                    title="字面匹配落在试探区间 (0.3–0.5), 相关性存疑, 供人工研判"
+                  >
+                    低相关
+                  </span>
+                )}
                 <div className="flex items-center gap-1 ml-auto">
                   {d.status === 'draft' && (
                     <button type="button" className="text-xs px-2 py-0.5 rounded font-medium"

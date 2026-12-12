@@ -196,3 +196,48 @@ def delete_profile(
     if r.delete(profile_id) == 0:
         raise NotFoundException(f"org profile {profile_id} not found")
     return {"deleted": True, "id": profile_id}
+
+
+# ---------------------------------------------------------------------------
+# v0.11.0 FR-3 预置画像包（D14=d）— 应用启动幂等种子（先例: mcp_tool_registry_seed）
+# id 为固定 ULID 哨兵值（满足 OrgProfile ^[A-Z2-7]{26}$），便于测试与回转定位。
+# 行业范围 owner 2026-12-12 拍板: 互联网/云服务、离散制造（金融为既有活画像）。
+# ---------------------------------------------------------------------------
+PRESET_PROFILES: tuple[dict[str, Any], ...] = (
+    {
+        "id": "PRESETCLOUDINTERNETPROF222",
+        "name": "互联网 / 云服务企业（预置包）",
+        "industry": "互联网",
+        "tech_stack": ["Kubernetes", "AWS", "CDN", "Web 应用", "API 网关"],
+        "compliance_obligations": ["等保2.0", "数据安全法", "个人信息保护法"],
+        "environment": "公有云 + 自建机房混合",
+        "tlp_preference": "AMBER",
+        "status": "active",
+    },
+    {
+        "id": "PRESETMANUFACTURINGPRF2222",
+        "name": "离散制造企业（预置包）",
+        "industry": "制造业",
+        "tech_stack": ["工业控制系统", "SCADA", "PLC", "工控网络"],
+        "compliance_obligations": ["等保2.0", "关基保护条例"],
+        "environment": "生产网隔离 + 办公网",
+        "tlp_preference": "AMBER",
+        "status": "active",
+    },
+)
+
+
+def ensure_preset_pack(
+    *, repo: OrgProfileRepository | None = None
+) -> dict[str, int]:
+    """幂等植入预置画像包; 已存在（含用户归档后）不重复插入。返回 {seeded, total}。"""
+    r = repo or OrgProfileRepository()
+    seeded = 0
+    for profile in PRESET_PROFILES:
+        try:
+            if r.get(profile["id"]) is None:
+                r.insert(dict(profile))
+                seeded += 1
+        except Exception:  # 启动种子失败不得阻断应用 (fail-soft, 与 mcp seed 同策略)
+            continue
+    return {"seeded": seeded, "total": len(PRESET_PROFILES)}

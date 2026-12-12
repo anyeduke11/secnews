@@ -154,6 +154,8 @@ def test_run_advice_tick_empty_list_is_dedup_skip_not_failure(temp_db, monkeypat
     assert result == {
         "candidates": 4, "attempted": 4, "generated": 0, "fail_count": 0,
         "pool": 4, "suppressed": 0,
+        # v0.11.0 FR-3: tick 新增 trial_generated 观测位 (三态化低相关产出数)
+        "trial_generated": 0,
     }
     assert SettingsRepository().get(_FAIL_KEY) == 0
 

@@ -29,6 +29,8 @@ export interface AdviceDraft {
   advice_type: AdviceType;
   body: AdviceBody;
   match_score: number;
+  /** v0.11.0 FR-3 门禁三态化: trial 区间 (0.3≤score<0.5) 生成但标低相关, 1=低相关 */
+  low_relevance: number;
   status: AdviceStatus;
   case_id: string | null;
   created_at: string;

@@ -13,7 +13,13 @@ global.fetch = mockFetch as unknown as typeof fetch;
 type AdviceType = 'protection' | 'detection' | 'emergency';
 type AdviceStatus = 'draft' | 'confirmed' | 'dismissed';
 
-function draft(id: string, adviceType: AdviceType, status: AdviceStatus, caseId: string | null = null) {
+function draft(
+  id: string,
+  adviceType: AdviceType,
+  status: AdviceStatus,
+  caseId: string | null = null,
+  lowRelevance = 0,
+) {
   return {
     id,
     profile_ref: 'P1',
@@ -31,7 +37,8 @@ function draft(id: string, adviceType: AdviceType, status: AdviceStatus, caseId:
             ? '仅限授权环境'
             : null,
     },
-    match_score: 0.75,
+    match_score: lowRelevance ? 0.33 : 0.75,
+    low_relevance: lowRelevance,
     status,
     case_id: caseId,
     created_at: '2026-11-29T00:00:00+00:00',
@@ -116,6 +123,18 @@ describe('AdviceQueuePanel', () => {
     mockStore([]);
     render(<AdviceQueuePanel />);
     await waitFor(() => expect(screen.getByText(/暂无建议/)).toBeInTheDocument());
+  });
+
+  it('FR-3 三态化: low_relevance=1 行渲染「低相关」徽标, =0 行不渲染', async () => {
+    mockStore([
+      draft('LOW1', 'protection', 'draft', null, 1),
+      draft('NORM1', 'detection', 'draft'),
+    ]);
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+    const badges = screen.getAllByTestId('advice-low-relevance');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toHaveTextContent('低相关');
   });
 
   it('C-8: 未选择情报时生成按钮禁用, 不发 POST; 页面无自由文本 ID 输入框', async () => {

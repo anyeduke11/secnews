@@ -127,6 +127,15 @@ async def _run_startup(app: FastAPI) -> None:
             log.info("MCP server disabled (feature.mcp_server=False), SSE endpoint not mounted")
     except Exception as e:
         log.warning(f"MCP setup failed (ignored): {e}")
+
+    # v0.11.0 FR-3: 预置画像包幂等种子 (D14=d; 先例 mcp_tool_registry_seed, fail-soft)
+    try:
+        from backend.services.org_profile_service import ensure_preset_pack
+        seeded = ensure_preset_pack()
+        if seeded["seeded"]:
+            log.info(f"preset profile pack seeded: +{seeded['seeded']}")
+    except Exception as e:  # pragma: no cover
+        log.warning(f"preset profile seed failed (ignored): {e}")
     # v0.8.2 X-B3: mcp 双开关契约显式化 — stdlib log 全仓不可见, 两态诊断走 loguru
     try:
         from backend.extensions import is_extension_enabled

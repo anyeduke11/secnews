@@ -30,9 +30,18 @@ function attachConsoleErrorListener(page: Page, errors: string[]) {
 test.describe('@smoke 冒烟测试 - V9 壳与四菜单', () => {
   let consoleErrors: string[];
 
-  test.beforeEach(({ page }) => {
+  test.beforeEach(async ({ page }) => {
     consoleErrors = [];
     attachConsoleErrorListener(page, consoleErrors);
+    // FR-15 首启向导为壳内全屏覆盖层：本套件断言壳/数据流，预置 done
+    // 记录避免覆盖层拦截点击 (CI @3c404f88 e2e-smoke 390px 抽屉用例失败根因;
+    // 键与形状对齐 onboardingModel.ts, 同 SentinelActionPage.test 处置)
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'hotspot:onboarding.v1',
+        JSON.stringify({ outcome: 'done', atStep: 'triage', at: 'e2e-smoke' }),
+      );
+    });
   });
 
   test.afterEach(() => {

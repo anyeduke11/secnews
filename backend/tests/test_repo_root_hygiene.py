@@ -31,6 +31,9 @@ ALLOWED_ROOT_ENTRIES = frozenset({
     "PROJECT.md", "README.md", "SECURITY.md", "core.exclude", "core.include",
     "hotspot-architecture.candidate.json", "hotspot-architecture.html",
     "opencode.json", "ruff.toml", "run.py", "skills-lock.json",
+    # HANDOFF.md: 用户级 §2 会话协议固定交接约定 (跨会话/跨机器续跑入口),
+    # 长期资产非一次性产物 (v0.11.0 B3 @ DEV-0549 加白, CI 卫生门首触实证)
+    "HANDOFF.md",
 })
 
 # 根一级禁止出现的产物类文件名特征 (备份/截图/临时副本)

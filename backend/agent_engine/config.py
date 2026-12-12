@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .tools_registry import REGISTRY_FILENAME
+from .write_ops_registry import WRITE_OPS_ENV, WRITE_OPS_FILENAME
 
 DEFAULT_PORT = 3211
 HOST = "127.0.0.1"
@@ -73,6 +74,8 @@ class EngineConfig:
     tool_policy_env: str
     #: 下列三项是 env 原值 (空 = 跟随 agent_dir 派生), 见同名 property
     tool_registry_env: str
+    #: FR-9 写回白名单文件 env 原值 (空 = 跟随 agent_dir 派生), 见 write_ops_path
+    write_ops_env: str
     audit_log_env: str
     session_index_env: str
 
@@ -84,6 +87,12 @@ class EngineConfig:
         """builtin_fetch 端点白名单文件 (ensure_agent_dir 物化; 引擎经 env 读取)。"""
         return Path(self.tool_registry_env) if self.tool_registry_env \
             else self.agent_dir / REGISTRY_FILENAME
+
+    @property
+    def write_ops_path(self) -> Path:
+        """FR-9 builtin_act 写回白名单文件 (仅显式开启时物化; 引擎经 env 读取)。"""
+        return Path(self.write_ops_env) if self.write_ops_env \
+            else self.agent_dir / WRITE_OPS_FILENAME
 
     @property
     def tool_policy_path(self) -> Path:
@@ -205,6 +214,7 @@ def load_config(environ: dict[str, str] | None = None) -> EngineConfig:
         allowed_paths_env=(env.get(ALLOWED_PATHS_ENV) or "").strip(),
         tool_policy_env=(env.get(TOOL_POLICY_ENV) or "").strip(),
         tool_registry_env=(env.get(TOOL_REGISTRY_ENV) or "").strip(),
+        write_ops_env=(env.get(WRITE_OPS_ENV) or "").strip(),
         audit_log_env=(env.get(AUDIT_LOG_ENV) or "").strip(),
         session_index_env=(env.get(SESSION_INDEX_ENV) or "").strip(),
     )

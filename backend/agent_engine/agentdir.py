@@ -24,6 +24,7 @@ from typing import Any
 
 from .config import EngineConfig
 from .tools_registry import write_registry
+from .write_ops_registry import write_ops_enabled, write_ops_file
 
 PROVIDER_ID = "hotspot"
 MODEL_ID = "hotspot-chat"
@@ -83,12 +84,18 @@ def _write_if_changed(path: Path, payload: dict[str, Any]) -> Path:
 
 
 def ensure_agent_dir(cfg: EngineConfig) -> Path:
-    """物化 agentDir (models.json / settings.json / 端点白名单 / B1~B4 策略); 返回目录。"""
+    """物化 agentDir (models.json / settings.json / 端点白名单 / 写回白名单 / B1~B4 策略); 返回目录。"""
     cfg.agent_dir.mkdir(parents=True, exist_ok=True)
     _write_if_changed(cfg.agent_dir / "models.json", models_payload(cfg))
     _write_if_changed(cfg.agent_dir / "settings.json", settings_payload())
     # registry 默认落在 agentDir 内 (cfg.tool_registry_path), 引擎经同名 env 读取
     write_registry(cfg.tool_registry_path)
+    # FR-9 写回白名单: 默认关不物化; 关闭时清残留 —— 开关翻转后引擎不得读到旧名单
+    # (引擎侧 read 缺失即零写回工具, fail-closed 与 AGENT_ENGINE_TOOLS=none 同纪律)
+    if write_ops_enabled():
+        write_ops_file(cfg.write_ops_path)
+    else:
+        cfg.write_ops_path.unlink(missing_ok=True)
     write_tool_policy(cfg)
     return cfg.agent_dir
 

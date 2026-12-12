@@ -24,3 +24,7 @@ fastapi-mcp>=0.4.0,<0.5
 # Server 构造签名 (CHANGELOG v0.4.3 记录), 重解析会拉入不兼容的 mcp 2.x。
 # 显式上界 <2 保证 requirements.lock 重生成后仍停在 1.x。
 mcp>=1.12,<2
+
+# v0.11.0 B4: Ed25519 许可验签 (license_service) — 此前仅经传递依赖进 lock,
+# crypto.py 亦隐式 import 它 (干净机 pip install 缺声明即 ImportError, R2 调研风险④)
+cryptography>=41

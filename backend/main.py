@@ -34,6 +34,7 @@ from backend.cache import invalidate as cache_invalidate
 from backend.cache import warmup
 from backend.config import config
 from backend.exceptions import register_exception_handlers
+from backend.license.gate import LicenseGateMiddleware
 from backend.logging_config import logger
 from backend.logging_config import setup as setup_logging
 from backend.observability import log_event, set_start_time
@@ -118,11 +119,16 @@ async def _run_startup(app: FastAPI) -> None:
     # 幂等: mcp_tool_registry_seed 用 PRIMARY KEY name 保证重启不重复插入
     # 失败只告警不阻断启动 (MCP 是增强功能, 不因挂载失败拖垮整个服务)
     try:
-        if is_mcp_enabled():
+        from backend.license import license_service
+        # v0.11.0 FR-16: MCP 属付费面 (D12) — expired 时不挂载 SSE,
+        # 外部 agent 连接即 404 (不崩溃), /settings 许可卡提示续期
+        if is_mcp_enabled() and not license_service.paid_locked():
             mcp_tool_registry_seed()
             mcp = build_mcp_server(app)
             mount_sse_endpoint(app, mcp)
             log.info("MCP server enabled: SSE endpoint /mcp/sse + tool registry seeded")
+        elif is_mcp_enabled():
+            log.info("MCP server withheld: license expired (FR-16/D12)")
         else:
             log.info("MCP server disabled (feature.mcp_server=False), SSE endpoint not mounted")
     except Exception as e:
@@ -441,6 +447,11 @@ app.add_middleware(TraceIDMiddleware, exclude_paths=["/api/health"])
 # v0.8.2 X-C2 (CRITICAL_REVIEW §3.2): 全局 gzip 压缩 — >1000B 响应体才压,
 # 小 JSON 不压缩避免 CPU 浪费; SettingsHub 17 cat / quality rules 等大 payload 显著省带宽
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+# v0.11.0 B4 FR-16: 付费面锁定 — expired 态对「行」域写请求 402 (D12 切分表,
+# 判定源 license_service; 逃生阀 HOTSPOT_LICENSE_ENFORCE=0 显式关闭)。
+# 顺序: add 在 TokenAuth 之前 → 位于其内侧, 先过 Host/token 再判许可
+# (add_middleware 后加者在外; 未认证请求探不到许可状态)。
+app.add_middleware(LicenseGateMiddleware)
 # v0.9.0 B-4 (DEV-0518, 裁决 D1=A): token 鉴权默认启用 — env 三态
 # (显式 ""=关闭 / 非空=设定值 / 未设置=读或生成 data/api_token);
 # 校验 X-Hotspot-Token 或 Authorization Bearer (引擎出站网关方案 α)。

@@ -509,6 +509,15 @@ class JobRegistrationMixin:
             name="observability threshold check (every 3600s, +10min offset)",
             replace_existing=True,
         )
+        # v0.11.0 FR-9: critical 未 ack 超 24h 升级提醒 (每小时扫, 与 threshold_check
+        # 错峰 +25min; 升级时间戳落 detail JSON 防刷屏, 见 alert_ack_sla_job)
+        self.scheduler.add_job(
+            jobs.alert_ack_sla_job,
+            trigger=IntervalTrigger(seconds=3600, start_date=_now_utc + timedelta(minutes=25)),
+            id="alert_ack_sla",
+            name="critical alert ack SLA escalation (every 3600s, +25min offset)",
+            replace_existing=True,
+        )
         # v1.8: 原 job 23 (review_scheduler) / job 24 (profile_updater) 为 NoOp
         # 占位, 已删除 —— 复习由前端 /api/reviews/due 驱动, profile 由事件实时写入
         # job 28: Profile 衰减 (03:00 Shanghai)

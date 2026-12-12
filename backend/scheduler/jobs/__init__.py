@@ -85,6 +85,7 @@ from backend.scheduler.jobs.digest import (
 )
 from backend.scheduler.jobs.maintenance import (
     advice_auto_tick_job,
+    alert_ack_sla_job,  # v0.11.0 FR-9: critical 24h 未 ack 升级
     attention_aggregate_job,
     db_diet_job,
     export_rebuild_job,
@@ -182,6 +183,7 @@ __all__.extend([
     "source_scheduler_tick_job",
 ])
 __all__.extend([
+    "alert_ack_sla_job",  # v0.11.0 FR-9: critical 24h 未 ack 升级提醒
     "attention_aggregate_job",
     "catchup_watchdog_job",
     "content_draft_generation_job",

@@ -66,6 +66,7 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "run_ledger_api",  # v0.8.6 P1-1: proposal 审批 + Run 账本
     "run_plan_api",  # v0.8.9 C3-4: ExecutionPlan 审批 (默认拒绝, 无 gate 限制)
     "run_receipt_api",  # v0.11.0 FR-8: run 回执静态读面 (builtin_fetch 白名单)
+    "license_api",  # v0.11.0 FR-16: 许可三态 + 离线激活 (D11=a)
     # DEV-0494: "command_bar_api" 随 /api/commands 退役移出白名单
     "quality_api",  # v0.8.6 P1-5: 拒收回放
     "quality_rules_api",  # v0.8.6 P2: 两层质量规则管理面

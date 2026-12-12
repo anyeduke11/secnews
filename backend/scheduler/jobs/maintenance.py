@@ -1450,3 +1450,92 @@ async def observability_threshold_check_job() -> None:
 
 
 # 注: Batch ⑤ 可在此处加 metrics aggregate helpers.
+
+
+# v0.11.0 FR-9: critical 告警 24h 未 ack → 升级提醒 (断点 6「告警零闭环」的推动侧)
+ALERT_ACK_SLA_HOURS = 24
+
+
+async def alert_ack_sla_job() -> None:
+    """critical 且未 ack 超过 24h 的告警: 逐条走 dispatch 升级提醒 + 审计留痕。
+
+    - 防刷屏: 升级时间戳写进行 detail JSON (`escalated_at`), 同一条每 24h 最多
+      升级一次; ack 后自然出局 (acked=0 才扫)。
+    - 时间比较同格式纪律 (DEV-0550 R1 P3-1 教训): 两侧都用 Python isoformat,
+      不与 sqlite datetime('now') 空格格式混比。
+    - D-3 (async sqlite 守卫, 先例 observability_threshold_check_job): 同步扫表/
+      打标收进内嵌 def, 经 asyncio.to_thread 调用; async 体只做 dispatch。
+    - 不抛主路径: dispatch/审计失败仅 log, 单条异常不影响其余行。
+    """
+    try:
+        from backend.observability_records import record_audit
+
+        now = datetime.now(timezone.utc)
+        cutoff = (now - timedelta(hours=ALERT_ACK_SLA_HOURS)).isoformat()
+
+        def _escalate_marked() -> list[dict]:
+            """同步段: 扫描 + 逐条打标 (escalated_at 防刷屏), 返回待投递行。"""
+            from backend.repository.db import get_connection
+
+            conn = get_connection()
+            rows = conn.execute(
+                "SELECT id, metric, value, threshold, window_minutes, detail, fired_at "
+                "FROM observability_alerts "
+                "WHERE level = 'critical' AND acked = 0 AND fired_at <= ? "
+                "ORDER BY fired_at",
+                (cutoff,),
+            ).fetchall()
+            marked: list[dict] = []
+            for r in rows:
+                try:
+                    detail = json.loads(r["detail"] or "{}") if r["detail"] else {}
+                except ValueError:
+                    detail = {}
+                if not isinstance(detail, dict):
+                    detail = {}
+                last = str(detail.get("escalated_at") or "")
+                if last and last > cutoff:
+                    continue  # 24h 内已升级过, 不刷屏 (同 isoformat 格式比较)
+                detail["escalated_at"] = now.isoformat()
+                detail["escalation"] = (
+                    f"critical unacked > {ALERT_ACK_SLA_HOURS}h (v0.11.0 FR-9 ack SLA)"
+                )
+                conn.execute(
+                    "UPDATE observability_alerts SET detail = ? WHERE id = ?",
+                    (json.dumps(detail, ensure_ascii=False), r["id"]),
+                )
+                try:
+                    record_audit(
+                        actor="system", action="alert.escalation",
+                        target=r["metric"], status="critical",
+                        detail=f"alert #{r['id']} unacked > {ALERT_ACK_SLA_HOURS}h",
+                    )
+                except Exception as e:
+                    _logger.debug(f"alert_ack_sla_job record_audit failed: {e}")
+                marked.append({**dict(r), "detail_marked": detail})
+            return marked
+
+        marked = await asyncio.to_thread(_escalate_marked)
+        for r in marked:
+            try:
+                from backend.services.alert_channels import AlertPayload
+                from backend.services.alert_dispatcher import dispatch
+
+                await dispatch(
+                    AlertPayload(
+                        metric=r["metric"], level="critical",
+                        value=float(r["value"]), threshold=float(r["threshold"]),
+                        window_minutes=int(r["window_minutes"]),
+                        detail={**r["detail_marked"], "alert_id": r["id"], "fired_at": r["fired_at"]},
+                        fired_at=now.isoformat(),
+                        source="alert_ack_sla",
+                    ),
+                    alert_id=int(r["id"]),
+                )
+            except Exception as e:
+                _logger.debug(f"alert_ack_sla_job dispatch failed: {e}")
+        if marked:
+            _logger.info(f"alert_ack_sla_job: escalated={len(marked)}")
+    except Exception as e:
+        _logger.error(f"alert_ack_sla_job crashed: {e}")
+        raise

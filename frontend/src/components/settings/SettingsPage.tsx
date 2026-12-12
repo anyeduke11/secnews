@@ -20,6 +20,7 @@ import { PracticeDomainsCard } from './PracticeDomainsCard';
 import { ContentPreferencesCard } from './ContentPreferencesCard';
 import { OrgProfileCard } from './OrgProfileCard';
 import { OnboardingReplayCard } from './OnboardingReplayCard';
+import { LicenseCard } from './LicenseCard';
 import { RuntimeVisibilityCard } from './RuntimeVisibilityCard';
 import { FeatureGatesCard } from './FeatureGatesCard';
 import { ModelsSettings } from './ModelsSettings';
@@ -73,6 +74,8 @@ export function SettingsPage() {
             <OrgProfileCard />
             {/* v0.11.0 FR-15: 首启引导重播入口 (可重入) */}
             <OnboardingReplayCard />
+            {/* v0.11.0 FR-16: 许可状态卡 (三态/倒计时/机器指纹/离线激活) */}
+            <LicenseCard />
           </div>
         );
       case 'knowledge':

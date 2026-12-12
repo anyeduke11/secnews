@@ -5,6 +5,7 @@ import { SdkAgentRuntime } from "./runtime.js";
 import { createServer } from "./server.js";
 import { SessionStore } from "./sessionStore.js";
 import { loadToolPolicy } from "./toolguard.js";
+import { createBuiltinActTool, loadWriteOps, WRITEBACK_ENV, WRITE_TOOL_NAME } from "./writeback.js";
 
 /** 入口逻辑放在函数里：import 本模块不会自动起服务 */
 export async function main(): Promise<void> {
@@ -25,22 +26,41 @@ export async function main(): Promise<void> {
   }
   // B1~B4: 策略来自后端物化的 tool-policy.json; loaded=false = 路径/bash 工具全拒 (fail-closed)
   const toolPolicy = loadToolPolicy(config.toolPolicyPath, defaultRepoRoot());
+  // FR-9 builtin_act 三闸: tools 白名单点名 + WRITEBACK=1 + write-ops.json 有条目,
+  // 缺一不注册 (loadWriteOps 自带开关闸, 关闭态即使误留文件也返回空表)。
+  const wantsAct = config.tools.includes(WRITE_TOOL_NAME) && config.writebackEnabled;
+  const writeOps = wantsAct ? loadWriteOps() : [];
+  if (config.tools.includes(WRITE_TOOL_NAME) && !config.writebackEnabled) {
+    console.warn(`[agent-engine] ${WRITE_TOOL_NAME} 已点名但 ${WRITEBACK_ENV} != "1" — 该工具不注册 (fail-closed)`);
+  } else if (wantsAct && writeOps.length === 0) {
+    console.warn(`[agent-engine] ${WRITE_TOOL_NAME} 已点名但写回白名单为空 (${config.writeOpsPath}) — 该工具不注册`);
+  }
+  const customTools = [
+    ...(wantsFetch && registry.length
+      ? [
+          createBuiltinFetchTool(registry, {
+            baseUrl: config.backendBaseUrl,
+            token: config.backendToken,
+            timeoutMs: Number(process.env.AGENT_ENGINE_FETCH_TIMEOUT_MS ?? 10_000),
+          }, config.auditLogPath),
+        ]
+      : []),
+    ...(wantsAct && writeOps.length
+      ? [
+          createBuiltinActTool(writeOps, {
+            baseUrl: config.backendBaseUrl,
+            token: config.backendToken,
+            timeoutMs: Number(process.env.AGENT_ENGINE_WRITE_TIMEOUT_MS ?? 10_000),
+          }, config.auditLogPath),
+        ]
+      : []),
+  ];
   const runtime = new SdkAgentRuntime({
     sessionsDir: config.sessionsDir,
     agentDir: config.agentDir,
     tools: config.tools,
     toolPolicy,
-    ...(wantsFetch && registry.length
-      ? {
-          customTools: [
-            createBuiltinFetchTool(registry, {
-              baseUrl: config.backendBaseUrl,
-              token: config.backendToken,
-              timeoutMs: Number(process.env.AGENT_ENGINE_FETCH_TIMEOUT_MS ?? 10_000),
-            }, config.auditLogPath),
-          ],
-        }
-      : {}),
+    ...(customTools.length ? { customTools } : {}),
   });
   const store = new SessionStore();
   const server = createServer({
@@ -53,7 +73,7 @@ export async function main(): Promise<void> {
 
   server.listen(config.port, config.host, () => {
     console.log(
-      `[agent-engine] listening on http://${config.host}:${config.port} (version ${config.version}, sessions ${config.sessionsDir}, agentDir ${config.agentDir}, tools ${config.tools.join(",") || "none"}, fetch endpoints ${registry.length})`,
+      `[agent-engine] listening on http://${config.host}:${config.port} (version ${config.version}, sessions ${config.sessionsDir}, agentDir ${config.agentDir}, tools ${config.tools.join(",") || "none"}, fetch endpoints ${registry.length}, write ops ${writeOps.length})`,
     );
     // B1 边界可见化: 策略缺失或 allowlist 为空都要显式说, 不静当成「已放开」
     console.log(

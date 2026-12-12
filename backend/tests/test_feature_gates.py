@@ -200,7 +200,7 @@ class TestJobGating:
             assert _is_job_enabled(core_id), f"core job {core_id} must always run"
 
     def test_registered_job_count_matches_scheduler(self):
-        """调度注册中 add_job 数 = 57。
+        """调度注册中 add_job 数 = 58。
 
         演进: v0.8.8 C2.2 后为 56; 2026-11-19 四域清理退役 codegarden 4 job
         (cg_upstream_sync / cg_service_scan / cg_event_process / cg_drift_assess)
@@ -219,7 +219,8 @@ class TestJobGating:
         主线, K1 转化率) → 56;
         DEV-0532 新增 intel_gate (core 无条件, 准入闸门 + 分阶段加工), 同时
         ``_register_*`` 七个方法搬到 ``job_registration.py`` (方法体逐字未改,
-        add_job 总数只 +1) → 57。"""
+        add_job 总数只 +1) → 57; v0.11.0 FR-9 (DEV-0552) 新增 alert_ack_sla
+        (critical 24h 未 ack 升级提醒, core 无条件) → 58。"""
         import ast
         from pathlib import Path
         # 拆分后 add_job 分布在两个文件, 必须合计, 否则守卫会因拆分而假绿
@@ -236,7 +237,7 @@ class TestJobGating:
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr == "add_job"
             )
-        assert n == 57
+        assert n == 58
 
 
 class TestFeaturesEndpoint:

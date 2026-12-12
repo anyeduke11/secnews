@@ -317,8 +317,8 @@ jobs:
   agent-engine:
     # D-1 (v0.9.0 R3, FULLSITE_AUDIT §7 批次D): Pi 引擎控制面 typecheck + 测试
     # 纳入门禁。本地实测: pnpm install --frozen-lockfile / typecheck / test
-    # (6 文件 78 用例) 全绿; 私有包 @earendil-works/pi-* 经 npmjs 公开可装。
-    # package.json 无 packageManager 字段 → pnpm/action-setup 需显式 version。
+    # (v0.11.0 B4 起 7 文件 91 用例, 含 FR-9 writeback) 全绿; 私有包 @earendil-works/pi-*
+    # 经 npmjs 公开可装。package.json 无 packageManager 字段 → pnpm/action-setup 需显式 version。
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

@@ -19,6 +19,7 @@ from backend.services.process_supervisor import ProcessSupervisor
 from .agentdir import ensure_agent_dir
 from .config import EngineConfig, load_config
 from .sandbox import build_spawn_command, engine_sandbox_mode
+from .write_ops_registry import WRITE_OPS_ENV, WRITEBACK_ENV, write_ops_enabled
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +52,14 @@ def _env(cfg: EngineConfig) -> dict[str, str]:
     env["AGENT_ENGINE_AUDIT_LOG"] = str(cfg.audit_log)
     # B1~B4: 策略文件 (agentdir.write_tool_policy 物化) — 引擎只读, 缺失即 fail-closed
     env["AGENT_ENGINE_TOOL_POLICY"] = str(cfg.tool_policy_path)
+    # FR-9 写回白名单: 仅在显式开启 (=1) 时下发开关与文件路径; 未开启则从子进程
+    # env 移除两键 —— 引擎自行读 os.environ 也拿不到 (与 agentdir 物化同一判定源)
+    if write_ops_enabled():
+        env[WRITE_OPS_ENV] = str(cfg.write_ops_path)
+        env[WRITEBACK_ENV] = "1"
+    else:
+        env.pop(WRITE_OPS_ENV, None)
+        env.pop(WRITEBACK_ENV, None)
     # T3 ① fail-closed: 后端默认不向引擎放行任何工具; 需要时由 operator 显式设白名单覆盖
     env.setdefault("AGENT_ENGINE_TOOLS", "none")
     # v0.9.0 B-4 (DEV-0518): 注入已解析后端 token (三态在此统一解析一次),

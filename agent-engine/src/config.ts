@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_BACKEND_BASE_URL } from "./builtins.js";
+import { defaultWriteOpsPath } from "./writeback.js";
 
 export const DEFAULT_PORT = 3211;
 /** 只监听回环地址，不暴露到局域网 */
@@ -25,6 +26,10 @@ export interface EngineConfig {
   auditLogPath: string;
   /** B1~B4 工具边界策略文件 (后端 agentdir.write_tool_policy 物化) */
   toolPolicyPath: string;
+  /** FR-9 受控写回显式开关 (AGENT_ENGINE_WRITEBACK === "1"; 缺省关, fail-closed) */
+  writebackEnabled: boolean;
+  /** FR-9 写回白名单文件 (后端 agentdir.ensure_agent_dir 仅开启时物化) */
+  writeOpsPath: string;
   version: string;
   sdkVersion: string;
 }
@@ -124,6 +129,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
     auditLogPath: (env.AGENT_ENGINE_AUDIT_LOG ?? "").trim() || defaultAuditLog(),
     // B1~B4 策略文件 (缺失时 loadToolPolicy 回落 fail-closed, 见 toolguard.ts)
     toolPolicyPath: (env.AGENT_ENGINE_TOOL_POLICY ?? "").trim() || defaultToolPolicyPath(agentDir),
+    // FR-9: 写回默认关 —— 仅显式 "1" 开启 (与 supervisor 注入纪律一致)
+    writebackEnabled: (env.AGENT_ENGINE_WRITEBACK ?? "").trim() === "1",
+    writeOpsPath: (env.AGENT_ENGINE_WRITE_OPS ?? "").trim() || defaultWriteOpsPath(agentDir),
     version: engineVersion(),
     sdkVersion: sdkVersion(),
   };

@@ -1,0 +1,275 @@
+"""v0.11.0 FR-16 — 许可三态 + Ed25519 验签 + 防回拨 + 付费面锁定守卫.
+
+PRD 验收映射: 三态各有测试 (1-4) / 过期付费功能 100% 锁定不崩溃 (9-12) /
+时钟回拨防御 ≥1 (6-8) / 校验 P95<100ms (14) / 离线可激活 (4, 纯本地)。
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import io
+import json
+import time
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from backend.license import license_service as ls
+from backend.license.gate import LicenseGateMiddleware, locked_rule
+
+_T0 = datetime(2026, 12, 13, 12, 0, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """可控时钟 + 固定机器指纹 (模块级函数, 内部调用同解析)。"""
+    state = {"now": _T0}
+    monkeypatch.setattr(ls, "_now", lambda: state["now"])
+    monkeypatch.setattr(ls, "machine_id", lambda: "m-testmachine")
+    return state
+
+
+@pytest.fixture
+def pubkey(monkeypatch):
+    """临时 Ed25519 密钥对: 返回 (私钥, sign 助手) 并把公钥灌进常量。"""
+    priv = Ed25519PrivateKey.generate()
+    pub_b64 = base64.b64encode(
+        priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    ).decode()
+    monkeypatch.setattr(ls, "PUBLIC_KEY_B64", pub_b64)
+
+    def issue(machine: str = "m-testmachine", *, expires: str | None = None,
+              product: str = "hotspot") -> str:
+        payload = {
+            "product": product, "tier": "pro", "v": 1,
+            "machine_id": machine,
+            "issued_at": _T0.isoformat(), "expires_at": expires,
+        }
+        body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        sig = priv.sign(body)
+        return (
+            base64.urlsafe_b64encode(body).decode().rstrip("=")
+            + "." + base64.urlsafe_b64encode(sig).decode().rstrip("=")
+        )
+
+    return issue
+
+
+# ---------- 三态 (PRD「trial/active/expired 各有测试」) ----------
+
+def test_trial_starts_lazy(temp_db, clock):
+    st = ls.get_status()
+    assert st["state"] == "trial" and st["trial_days_left"] == 14
+    assert st["trial_started_at"] == _T0.isoformat()
+    assert ls._read()["trial_started_at"]  # 持久化
+
+
+def test_trial_counts_down(temp_db, clock):
+    ls.get_status()
+    clock["now"] = _T0 + timedelta(days=10)
+    st = ls.get_status()
+    assert st["state"] == "trial" and st["trial_days_left"] == 4
+
+
+def test_trial_expires_after_14_days(temp_db, clock):
+    ls.get_status()
+    clock["now"] = _T0 + timedelta(days=14, minutes=1)
+    st = ls.get_status()
+    assert st["state"] == "expired" and st["trial_days_left"] == 0
+
+
+def test_activate_success_and_survives_trial_end(temp_db, clock, pubkey):
+    ls.get_status()
+    st = ls.activate(pubkey())
+    assert st["state"] == "active" and st["activated"] is True
+    clock["now"] = _T0 + timedelta(days=365)  # license 永久 → 仍 active
+    assert ls.get_status()["state"] == "active"
+
+
+def test_activate_bad_signature_rejected(temp_db, clock, pubkey):
+    blob = pubkey() + "tampered"
+    with pytest.raises(ValueError, match="signature invalid"):
+        ls.activate(blob)
+    assert ls.get_status()["state"] == "trial"  # 失败不污染状态
+
+
+def test_activate_machine_mismatch(temp_db, clock, pubkey):
+    with pytest.raises(ValueError, match="machine_mismatch"):
+        ls.activate(pubkey(machine="m-other-box"))
+
+
+def test_activate_product_mismatch(temp_db, clock, pubkey):
+    with pytest.raises(ValueError, match="product mismatch"):
+        ls.activate(pubkey(product="other-app"))
+
+
+def test_activate_expired_license(temp_db, clock, pubkey):
+    past = (_T0 + timedelta(days=1)).isoformat()
+    ls.get_status()
+    clock["now"] = _T0 + timedelta(days=2)
+    with pytest.raises(ValueError, match="license_expired"):
+        ls.activate(pubkey(expires=past))
+
+
+def test_active_license_expiry_transitions_to_expired(temp_db, clock, pubkey):
+    fut = (_T0 + timedelta(days=30)).isoformat()
+    ls.activate(pubkey(expires=fut))
+    clock["now"] = _T0 + timedelta(days=31)
+    assert ls.get_status()["state"] == "expired"
+
+
+# ---------- 防时钟回拨 (PRD ≥1 用例) ----------
+
+def test_rollback_beyond_grace_locks_paid(temp_db, clock):
+    ls.get_status()
+    clock["now"] = _T0 - timedelta(hours=1)  # 回拨超宽限 300s
+    st = ls.get_status()
+    assert st["state"] == "expired" and st["reason"] == "clock_rollback"
+
+
+def test_rollback_within_grace_tolerated(temp_db, clock):
+    ls.get_status()
+    clock["now"] = _T0 - timedelta(seconds=60)
+    assert ls.get_status()["state"] == "trial"  # NTP 抖动不误伤
+
+
+def test_rollback_recovers_after_clock_fix(temp_db, clock):
+    ls.get_status()
+    clock["now"] = _T0 - timedelta(hours=2)
+    assert ls.get_status()["state"] == "expired"
+    clock["now"] = _T0 + timedelta(minutes=5)
+    st = ls.get_status()
+    assert st["state"] == "trial" and st["reason"] is None
+
+
+# ---------- 付费面锁定 (PRD「过期后 100% 锁定且不崩溃」) ----------
+
+def _mini_app() -> FastAPI:
+    app = FastAPI()
+    app.add_middleware(LicenseGateMiddleware)
+
+    @app.post("/api/v1/runs")
+    def create_run():
+        return {"ok": True}
+
+    @app.get("/api/v1/runs")
+    def list_runs():
+        return {"ok": True}
+
+    @app.post("/api/intel/items/x/confirm")
+    def confirm_intel():
+        return {"ok": True}
+
+    @app.post("/api/observability/alerts/1/ack")
+    def ack():
+        return {"ok": True}
+
+    @app.get("/api/observability/alerts/active")
+    def alerts():
+        return {"ok": True}
+
+    return app
+
+
+def _expired(monkeypatch):
+    monkeypatch.setattr(ls, "get_status", lambda: {
+        "state": "expired", "reason": None, "trial_days_left": 0,
+    })
+
+
+def test_gate_locks_run_create_when_expired(temp_db, monkeypatch):
+    _expired(monkeypatch)
+    r = TestClient(_mini_app()).post("/api/v1/runs")
+    assert r.status_code == 402
+    body = r.json()
+    assert body["code"] == "license_expired" and "激活码" in body["message"]
+    assert body["locked_domain"] == "/api/v1/runs" and body["retryable"] is False
+
+
+def test_gate_allows_read_and_free_domains(temp_db, monkeypatch):
+    _expired(monkeypatch)
+    c = TestClient(_mini_app())
+    assert c.get("/api/v1/runs").status_code == 200          # 只读浏览免费
+    assert c.post("/api/intel/items/x/confirm").status_code == 200  # 研判域免费
+    assert c.get("/api/observability/alerts/active").status_code == 200  # 告警浏览免费
+    assert c.post("/api/observability/alerts/1/ack").status_code == 402  # 告警闭环付费
+
+
+def test_gate_trial_passthrough(temp_db, clock):
+    ls.get_status()  # trial 起算
+    assert TestClient(_mini_app()).post("/api/v1/runs").status_code == 200
+
+
+def test_gate_escape_valve(temp_db, monkeypatch):
+    _expired(monkeypatch)
+    monkeypatch.setenv("HOTSPOT_LICENSE_ENFORCE", "0")
+    assert TestClient(_mini_app()).post("/api/v1/runs").status_code == 200
+
+
+def test_locked_rule_table_pinning():
+    """D12 切分表钉值: 行域写全锁 / 告警仅 POST / 其余直通。"""
+    W = ("POST", "PUT", "PATCH", "DELETE")
+    for p in ("/api/v1/cases", "/api/v1/actions", "/api/v1/runs",
+              "/api/agents", "/api/agent-engine", "/api/mcp"):
+        for m in W:
+            assert locked_rule(p, m) == p, (p, m)
+    assert locked_rule("/api/observability/alerts/9/ack", "POST") == "/api/observability/alerts"
+    assert locked_rule("/api/observability/alerts/active", "GET") is None
+    assert locked_rule("/api/intel/items/1/confirm", "POST") is None
+    assert locked_rule("/api/hotspots", "POST") is None
+    assert locked_rule("/api/v1/runs", "OPTIONS") is None
+
+
+def test_gate_mounted_in_production_app():
+    from backend.main import app
+
+    assert any(m.cls is LicenseGateMiddleware for m in app.user_middleware)
+
+
+def test_status_check_p95_local(temp_db, clock):
+    ls.get_status()
+    t0 = time.perf_counter()
+    for _ in range(200):
+        ls.get_status()
+    per_call_ms = (time.perf_counter() - t0) / 200 * 1000
+    assert per_call_ms < 100, f"P95 线 100ms, 实测均值 {per_call_ms:.2f}ms"
+
+
+def test_issue_cli_contract_matches_service(temp_db, clock, monkeypatch, tmp_path):
+    """签发脚本与验签服务契约同源 (payload canonical/编码形态漂移即红)。"""
+    import importlib.util
+    from pathlib import Path
+
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import (
+        Encoding,
+        NoEncryption,
+        PrivateFormat,
+        PublicFormat,
+    )
+
+    spec = importlib.util.spec_from_file_location(
+        "license_issue", Path(__file__).resolve().parents[2] / "scripts" / "license_issue.py")
+    li = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(li)
+
+    key = tmp_path / "ed25519.pem"
+    priv = Ed25519PrivateKey.generate()
+    key.write_bytes(priv.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()))
+    monkeypatch.setattr(ls, "PUBLIC_KEY_B64", base64.b64encode(
+        priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode())
+
+    ns = argparse.Namespace(key_file=str(key), machine="m-testmachine",
+                            days=30, expires=None, tier="pro")
+    out = io.StringIO()
+    with monkeypatch.context() as m:
+        m.setattr("sys.stdout", out)
+        assert li.cmd_issue(ns) == 0
+    blob = out.getvalue().strip()
+    payload = ls.verify_blob(blob)
+    assert payload["machine_id"] == "m-testmachine" and payload["product"] == "hotspot"
+    assert ls.activate(blob)["state"] == "active"

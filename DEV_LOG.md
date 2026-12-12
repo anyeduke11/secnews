@@ -1,9 +1,31 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0527_DEV-0527.md`](docs/devlog/archive-DEV-0527_DEV-0527.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0528_DEV-0528.md`](docs/devlog/archive-DEV-0528_DEV-0528.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0542] 2026-12-12 · v0.11.0 B1-FR-2 AI 降级一等状态 + provider 产出标注（D17=a）
+
+- **时间**: 2026-12-12 22:55–23:20（收口回归 23:17）
+- **类型**: 功能实现（v0.11.0 B1 第二批）
+- **关联文件**: `backend/services/llm_degraded_mode.py`（新增）, `backend/services/observability_llm_health.py`（degraded_mode 透传）, `backend/repository/migrations/159_advice_provider.sql`（新增）, `backend/services/ai_hub/usage.py`（record_llm_call 线程局部 provider 快照）, `backend/services/advice_service.py` + `backend/repository/advice_repo.py`（provider 列读写）, `backend/services/deep_read_service.py`（真实快照优先于 router 推导）, `backend/tests/test_llm_degraded_mode.py`（新增 5）, `backend/tests/test_advice_provider.py`（新增 6）, `backend/tests/test_deep_read_service.py`（+1）, `frontend/src/api/llmHealth.ts`（新增）, `frontend/src/shell/DegradedBanner.tsx`/`.test.tsx`（新增 5）, `frontend/src/shell/AppShell.tsx`（横幅挂载）, `frontend/src/api/advice.ts` + `AdviceQueuePanel.tsx`/`.test.tsx`（provider 展示）, 数字文档 ×6（generate_meta --fix）
+- **问题描述**: FR-2（全版本最高风险 R1）——12-08 后 LLM 供应崩塌（7 日 ok%：pi 36.8 / agnes 49.5 / sensenova 43.0，无通道达 80%），诊断根因=90s 子进程超时×上游 401/429；且无全站降级可见性（用户面对静默失败）、AI 产出无 provider 溯源（深度阅读 provider 还是 router 推导值非实际值）。D17=a：降级是一等产品状态。
+- **实现思路**（技术决策原因）:
+  - **降级模式注册**（新 `llm_degraded_mode.py`）：`active` = 实时全通道 routing 不可用 或 settings 键 `llm_degraded_mode` 有未撤销注册记录；判定唯一来源 = `llm_health_snapshot` 的 route_gate 结论（前端不复刻阈值，v0.10.0 R4 双口径教训）；`register_degraded_mode()` 落 owner 豁免机器可读留痕（reason/basis/registered_at/metrics 快照，可撤销）。health 响应顶层新增 `degraded_mode`（只增字段向后兼容）。
+  - **全站横幅**（新 `shell/DegradedBanner.tsx`，挂 SentinelShell 主列顶部，NAV4 四菜单恒可见，不新增一级入口）：低频轮询 5min；全通道不可用与部分受限文案分列（诚实区分）；「收起」仅本会话不持久化；读取失败 fail-quiet 不臆测降级。
+  - **provider 产出标注**：`record_llm_call` 成功（ok=True）时写**线程局部**快照 `(provider, model)`——不用 contextvar 的原因：`advice._default_ai_caller` 经 `asyncio.run` 起新 loop，协程内 contextvar.set 不回传外层同步上下文；loop 跑在调用线程上，线程局部可正确跨该边界。安全前提：读取方在生成返回后「立即」读、中间无 await/线程切换（advice/deep_read 均满足，同线程协程交错安全）。advice：生成前 clear、每画像轮后读，落 `advice_drafts.provider`（迁移 159，可空=如实缺标注，注入 caller 不伪造）；deep_read：真实快照优先，mock/旁路回落原 router 推导（原链路语义不破）。
+  - **「100% provider 标注」精确口径**（防过度承诺）：按产出物落库列覆盖**决策链两件套 advice_drafts + deep_reads**（用户据以行动的持久化 AI 产出）；所有 AI 调用（含 digest/评分/过滤）provider 本就 100% 落 `llm_usage_log` 可逐条溯源；digest 已有 `summary_mode` 覆盖降级原因侧，其 provider 列登记为观察池候选（见收尾第三段），不在本批冒险扩表。
+- **核心变更**: 后端 5 改 2 增 + 迁移 159 + 测试 12 新用例；前端 3 改 2 增 + 测试 5 用例；数字文档 services 152→153 / migrations 155→156 由 --fix 写回。无新依赖、无 gateway.py 改动（行数余量 17 行保留）。
+- **测试验证**（均本轮实测）:
+  - 全量后端：`pytest backend/tests/ -q` → **5,105 passed / 5 skipped / 517.51s**（FR-3 基线 5,093 + degraded 5 + provider 6 + deep_read 1，零倒退，skipped 未增）。
+  - 新增用例：`test_llm_degraded_mode.py` **5 passed**（含「全通道拒→snapshot 顶层 active=true」）；`test_advice_provider.py` **6 passed**（含 asyncio.run 边界锁定测试、注入 caller 不伪造、失败不覆盖）；`test_deep_read_service.py` **23 passed**（+1 真实快照优先）。
+  - 相关过滤集：`-k "deep_read or llm_health or usage or observability or provider or advice or degraded"` → **337 passed / 31.27s**。
+  - 前端：`tsc --noEmit` 0 错；`vitest run` → **123 files / 885 passed**（+DegradedBanner 5 用例）；横幅组件测试 5 ≥ spec 要求 2。
+  - 守卫：`test_large_file_guard/api_layer/repo_root_hygiene/service_cycle` → **22 passed**（含 degraded 测试文件）；`generate_meta --check` → OK（57/19/82/**153**/72/**156**/21 + AGENTS.md 7/7）。
+- **潜在风险**:
+  - 「≥1 通道 7 日成功率 ≥80%」未达成（外部供应未恢复）→ 按 D17=a 走「降级模式显式注册 + owner 豁免」路径；注册动作 `register_degraded_mode()` 机制可用已测，但**豁免记录尚未对活库执行**——待 owner 签字确认 reason/basis 后落库（本条即登记待办）。
+  - provider 快照依赖「生成后立即读」约定，未来若有产出物在生成与读取之间引入 await/线程切换，需改用显式返回值传递（已在 usage.py 注释声明约束）。
+  - 横幅轮询 5min：降级翻转可见延迟 ≤5min（可接受，健康页即时）。
 ## [DEV-0541] 2026-12-12 · v0.11.0 B1-FR-3 画像供给与门禁三态化落地（D14=d，含 B0 根卫生修复随批）
 
 - **时间**: 2026-12-12 22:40–23:00（收口回归 23:00）
@@ -489,34 +511,3 @@
 - **潜在风险**: ① `missing_tables` 是新增响应字段，前端实测只读 `deleted`/`total_rows`，向后兼容；② 四张表当前全不存在 → 该清理功能实质仍空转，
   真正的「历史清理」已迁到 `quality_check_logs`（`archive_quality_logs`，有覆盖）；本批只负责「不再撒谎」，不负责重建已退役历史表；
   ③ 若彻底删除死代码须 owner 裁决（涉及 `/maintenance/cleanup` 端点去留）。
-## [DEV-0528] 2026-12-07 · v0.9.0 治理批 P0-3 · 巨型文件拆分（prompts / maintenance_service）+ 行数守卫
-
-- **类型**: 重构（纯物理搬迁，零行为变更）；新增守卫。零端点/路由变更（CR-1 净增 0），services 计数保持 149。
-- **背景**: 外部分析指出巨型文件可维护性下降。本批先把「口头约定」变成可失败守卫，再拆两个可机械搬迁的文件。
-- **内容**:
-  1. **行数守卫**（`backend/tests/test_large_file_guard.py` 新建）: 阈值 800 行；三条断言 = 超阈值必须登记 / 登记项只减不增 / 失效登记必须删除。
-     负例实证：注入 801 行探针文件 → 变红（`{'backend/_large_probe.py': 801}`），删除后复绿。
-  2. **守卫首次扫描即发现 5 个此前无人登记的存量巨型文件**：`scheduler/jobs/maintenance.py` **1599** / `repository/hotspot_repo.py` **1578** /
-     `collectors/fetchers.py` **1043** / `repository/db.py` **837** / `repository/knowledge_repo.py` **817**。本批只登记锁「不增长」，不拆（改面过大会失控）。
-  3. **`services/ai_hub/prompts.py` 1019 行 → 包 `prompts/`**（8 文件，最大 251 行）：`_scoring` / `deep_read` / `cve_brief` / `inspection` /
-     `knowledge_publish` / `daily_intel` / `advisors` + `__init__.py` 显式 re-export **39** 个符号（含私有名；`__all__` 31 项与原版相等）。
-     原 `prompts.py` 已删。口径注：初稿写「47 名」系 `dir()` 计数（把 8 个子模块名也算进去了），F5 复核后按 `ImportFrom` 符号数回改为 39。
-  4. **`services/maintenance_service.py` 877 行 → 薄门面 55 行 + 包 `maintenance/`**（5 文件，最大 295 行）：`db_health` / `retention` / `telemetry` / `dedup`；
-     门面显式 re-export **27** 个名。**保留门面的原因**：`generate_meta.py:176` 的 `count_services()` 按 `services/*.py` 顶层文件计数（149），
-     若把文件直接变成同名包会掉到 148 并使 CI 数字门变红。
-     连带改动：`test_repo_write_guard.py` 的 `_EXEMPT_TABLES`（`export_cache` / `quality_check_logs_archive` → `services/maintenance/retention.py`）
-     与 `_DYNAMIC_SQL_FILES`（原单条拆为 `retention.py` / `dedup.py` / `db_health.py` 三条）；
-     `TELEMETRY_RETENTION_PATH` 的相对深度 `parents[2] → parents[3]`（文件下移一层，须仍指向仓库根）。
-  5. **`services/ai_hub/gateway.py` 明确不拆（登记基线锁不增长）**：1375 行中 **1184 行是单个类 `LLMService`**（AST 跨度 188–1371），内含红线方法
-     `_try_order` / `resolve_provider_for_task` 与 9 个 provider 适配方法；拆它等于重排类组合（mixin/委托），属架构变更而非机械搬迁，
-     须按 AGENTS.md「ai_hub 红线」由 owner 单独裁决。尾部 6 个 `_parse_score` 类方法是 v0.7 已外移至 prompts 的**向后兼容委托**，非重复代码。
-- **验证**:
-  - 全量 pytest **4953 passed / 5 skipped / 0 failed**（730.83s）；较上批 4950 净增 **3**（行数守卫 3 条），零回归。
-  - `generate_meta.py --check`：services 仍为 **149**（门面保住计数）、routers 81 / core_routers 71 / migrations 150 / mcp_tools 21 全 OK。
-  - `ruff check backend/`：All checks passed。
-  - **独立复算（不采纳子代理自评）**: 以 `git show HEAD:backend/services/ai_hub/prompts.py` 与拆分后 8 个文件的
-    AST 字符串常量做多重集比对 —— 差异仅「1 条旧模块 docstring → 8 条新模块 docstring」，**全部提示词文本逐字节相同**。
-- **口径声明**: 两个拆分由子代理并行执行，但实现侧结论一律经主代理独立复算后才采信（Rule 2「实现与验证分离」）；
-  测试全量与常量比对均由主代理亲跑。
-- **F5 复核**（`reviews/B-P0-SPLIT.md`）: A1~A3 / B1·B3 / C1~C4 / D1 / E1 全部成立；B2 的**数字**不成立（47 → 39，已回改），
-  D1 的类跨度按 AST 精确值由 1187 回改为 **1184**。复核员同时确认 gateway 0 行改动、`_EXEMPT_TABLES` 改动属真实宿主搬迁而非放宽守卫。

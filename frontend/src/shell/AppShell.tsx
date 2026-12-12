@@ -17,6 +17,7 @@ import { menuOf, normalizeLayer, SUBNAV_DEFS } from './menuOf';
 import { fetchIngested24h, PipeProvider } from './pipe';
 import { PipeBar } from './PipeBar';
 import { MenuNav } from './MenuNav';
+import { DegradedBanner } from './DegradedBanner';
 import { trackNav } from '../lib/navTrack';
 import type { SentinelLayer } from './types';
 import './shell.css';
@@ -71,6 +72,8 @@ export function SentinelShell({ layer, ingested, toolbar, children }: {
           heartbeat={<PipeBar ingested={shownIngested} />}
           toolbar={toolbar}
         >
+          {/* v0.11.0 FR-2: 全站降级横幅 (四菜单恒可见, 单一数据源 llm/health) */}
+          <DegradedBanner />
           {children}
         </MenuNav>
       </div>

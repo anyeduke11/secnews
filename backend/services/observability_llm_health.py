@@ -96,7 +96,12 @@ def llm_health_snapshot(route_gate: Any | None = None) -> dict[str, Any]:
                     "breaker_verdict",
                     (snap.get("breaker") or {}).get("state", "unknown"),
                 )
-        return {"ok": True, "providers": providers}
+        # v0.11.0 FR-2: 降级模式一等状态 (D17=a), 横幅与运维共用同一判定
+        from backend.services.llm_degraded_mode import get_degraded_status
+
+        result = {"ok": True, "providers": providers}
+        result["degraded_mode"] = get_degraded_status(result)
+        return result
     except Exception as e:
         return {"ok": False, "error": str(e), "providers": {}}
 

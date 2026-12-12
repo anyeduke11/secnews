@@ -330,6 +330,7 @@ export function AdviceQueuePanel() {
                 </span>
                 <span className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
                   匹配 {d.match_score.toFixed(2)} · 情报 {d.intel_ref}
+                  {d.provider ? ` · ${d.provider}` : ''}
                 </span>
                 {d.low_relevance === 1 && (
                   <span

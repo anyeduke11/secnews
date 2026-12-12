@@ -31,6 +31,8 @@ export interface AdviceDraft {
   match_score: number;
   /** v0.11.0 FR-3 门禁三态化: trial 区间 (0.3≤score<0.5) 生成但标低相关, 1=低相关 */
   low_relevance: number;
+  /** v0.11.0 FR-2: 生成该建议实际成功的 LLM provider (未标注/旁路=null, 不伪造) */
+  provider: string | null;
   status: AdviceStatus;
   case_id: string | null;
   created_at: string;

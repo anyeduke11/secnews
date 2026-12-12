@@ -153,6 +153,40 @@ def test_run_force_overrides_existing(temp_db):
     mock_llm.generate.assert_called_once()
 
 
+# ── 2a-fr2. FR-2 provider 标注: 真实快照优先于 router 推导 ─────────
+
+
+def test_run_provider_snapshot_overrides_router(temp_db):
+    """v0.11.0 FR-2: generate 内 record_llm_call 写入的真实 provider 必须优先于
+    resolve_provider_for_task 的推导值 (标注来自实际跑的链, 非猜测)。"""
+    from backend.services.ai_hub.prompts import deep_read_sections
+    from backend.services.deep_read_service import DeepReadService
+
+    defs = deep_read_sections(None)
+    new_json = json.dumps({d["key"]: f"x-{d['title']}" for d in defs}, ensure_ascii=False)
+
+    async def _gen_with_record(*a, **k):
+        from backend.services.ai_hub.usage import record_llm_call
+        record_llm_call(provider="sensenova", model="sn-real", task="deep_read", ok=True)
+        return new_json
+
+    with patch("backend.services.deep_read_service._ai_hub_mod.llm_service") as mock_llm:
+        mock_llm.generate = AsyncMock(side_effect=_gen_with_record)
+        # router 会推导成 openai —— 但真实快照 sensenova 必须胜出
+        mock_llm.resolve_provider_for_task.return_value = ("openai", "gpt-4o-mini")
+        mock_llm._est_tokens = lambda x: 42
+        with patch(
+            "backend.repository.hotspot_repo.HotspotRepository.get_by_id",
+            return_value=_stub_hotspot(),
+        ):
+            svc = DeepReadService()
+            import asyncio
+            item = asyncio.run(svc.run("hotspot", "h-snap", force=True))
+
+    assert item.provider == "sensenova", "真实快照 provider 应优先于 router 推导"
+    assert item.model == "sn-real"
+
+
 # ── 2b. knowledge 分支 (DEV-0298: P4-1 检索锚点桥接) ─────────
 
 

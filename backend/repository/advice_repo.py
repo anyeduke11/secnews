@@ -30,7 +30,7 @@ class AdviceRepository:
 
     _COLUMNS = (
         "id, profile_ref, intel_ref, knowledge_refs_json, advice_type, body_json, "
-        "match_score, low_relevance, status, case_id, created_at, updated_at"
+        "match_score, low_relevance, provider, status, case_id, created_at, updated_at"
     )
 
     def __init__(self, conn: sqlite3.Connection | None = None) -> None:
@@ -100,8 +100,8 @@ class AdviceRepository:
         now = _utcnow_iso()
         self._c().execute(
             "INSERT INTO advice_drafts (id, profile_ref, intel_ref, knowledge_refs_json, "
-            "advice_type, body_json, match_score, low_relevance, status, case_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "advice_type, body_json, match_score, low_relevance, provider, status, case_id, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 draft["id"],
                 draft["profile_ref"],
@@ -111,6 +111,7 @@ class AdviceRepository:
                 _dumps(draft.get("body") or {}),
                 float(draft.get("match_score") or 0.0),
                 int(draft.get("low_relevance") or 0),
+                draft.get("provider"),
                 draft.get("status") or "draft",
                 draft.get("case_id"),
                 draft.get("created_at") or now,

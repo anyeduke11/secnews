@@ -18,6 +18,7 @@ v0.7 Batch 1 变更 (docs/Observability_PRD_v1.0.md §5.2):
 from __future__ import annotations
 
 import logging
+import threading
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
@@ -133,6 +134,26 @@ def success_stats_24h() -> dict:
 
 # ── 统一记录入口 (v0.7 Batch 1) ────────────────────────────────
 
+# v0.11.0 FR-2: 最近一次成功 LLM 调用的 provider 标注 (线程局部)。
+# 目的: advice / 深度阅读等 AI 产出物落库时带真实 provider (100% provider 标注验收)。
+# 为何用 threading.local 而非 contextvar: _default_ai_caller 经 asyncio.run 起新
+# loop, 协程内对 contextvar 的 set 不会回传到外层同步上下文; 而 provider 调用与其
+# record_llm_call 都在 loop 线程 (= 调用线程) 执行, 线程局部可正确跨 asyncio.run 边界。
+# 安全前提: 读取方在生成调用返回后「立即」读, 中间无 await/线程切换 —— advice/deep_read
+# 均满足, 故同线程协程交错也不会张冠李戴。
+# 只在 ok=True 时写; 失败不覆盖 (不得把失败 provider 记成产出来源)。
+_provider_tls = threading.local()
+
+
+def clear_last_llm_provider() -> None:
+    """生成产出前调用, 清空上一轮 provider, 避免张冠李戴。"""
+    _provider_tls.last = None
+
+
+def get_last_llm_provider() -> tuple[str, str] | None:
+    """返回 (provider, model)；本轮生成未成功调用过 LLM 则为 None (如实缺标注)。"""
+    return getattr(_provider_tls, "last", None)
+
 
 def record_llm_call(
     *,
@@ -176,6 +197,11 @@ def record_llm_call(
     - 真值 vs 估算 tokens 通过 tokens_estimated 列区分, 看板可选择性显示。
     """
     try:
+        # v0.11.0 FR-2: 成功调用记录 provider/model 供产出物标注 (放在最前,
+        # 下方 DB 写失败也要让调用方读到 provider —— 标注与审计是两个面)。
+        if ok:
+            _provider_tls.last = (provider, model or "")
+
         # tokens 真值 vs 估算
         if total_tokens is None:
             if prompt_tokens is not None and completion_tokens is not None:

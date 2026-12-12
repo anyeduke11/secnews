@@ -39,6 +39,7 @@ function draft(
     },
     match_score: lowRelevance ? 0.33 : 0.75,
     low_relevance: lowRelevance,
+    provider: lowRelevance ? 'sensenova' : 'pi',
     status,
     case_id: caseId,
     created_at: '2026-11-29T00:00:00+00:00',

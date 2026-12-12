@@ -229,6 +229,7 @@ def _row_to_draft(row: Any) -> dict[str, Any]:
         "body": body,
         "match_score": payload["match_score"],
         "low_relevance": payload.get("low_relevance", 0),
+        "provider": payload.get("provider"),
         "status": payload["status"],
         "case_id": payload.get("case_id"),
         "created_at": payload["created_at"],
@@ -451,6 +452,15 @@ def generate_for_intel(
             continue
         prompt = _build_prompt(load_advisor_template(), intel, profile)
         parsed = None
+        # v0.11.0 FR-2: 本轮生成前清空 provider 快照, 生成后读取真实 provider
+        # (来自 ai_hub 统一记录入口的 contextvar); 注入 caller 无真实调用则留 None。
+        from backend.services.ai_hub.usage import (
+            clear_last_llm_provider,
+            get_last_llm_provider,
+        )
+
+        clear_last_llm_provider()
+        prov: str | None = None
         for attempt in range(2):  # 一次重试: LLM 偶发非严格 JSON, 重试可减少假失败
             try:
                 raw = caller(prompt)
@@ -460,6 +470,8 @@ def generate_for_intel(
                 return None
             parsed = _extract_json_object(raw or "")
             if parsed is not None:
+                last = get_last_llm_provider()
+                prov = last[0] if last else None
                 break
             logger.warning(
                 "scenario_advice 输出不可解析 (尝试 {}/2) intel={} profile={}",
@@ -484,6 +496,7 @@ def generate_for_intel(
                 "body": body,
                 "match_score": score,
                 "low_relevance": 1 if profile.id in trial_ids else 0,
+                "provider": prov,
                 "status": AdviceStatus.draft.value,
             }
             try:

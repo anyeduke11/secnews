@@ -362,6 +362,10 @@ class DeepReadService:
         # 与 90s provider 超时反推, 再高会被截断。
         llm_service = _ai_hub_mod.llm_service
         t0 = time.monotonic()
+        # v0.11.0 FR-2: 生成前清空 provider 快照, 使「本轮未真实调用」→ None → 回落
+        # routed 推导; 真实链 generate 内 record_llm_call 会写入本轮实际 provider。
+        from backend.services.ai_hub.usage import clear_last_llm_provider
+        clear_last_llm_provider()
         raw = await llm_service.generate(
             prompt,
             task=DEEP_READ_TASK,
@@ -378,17 +382,25 @@ class DeepReadService:
         sections, framework, headline = _parse_sections_v3(raw, category)
         sections_json, content_md = _build_payload(category, sections, framework, headline)
 
-        # provider/model 记账: generate() 内部不暴露, 用 router 推荐 + 当前 model 推导。
-        # 必须用**同一个** DEEP_READ_TASK 查询, 否则记下来的 provider/model 与实际
-        # 跑的那条链不是一条 (历史上这里写死 "summary", 记的是 FLASH 档)。
-        routed = llm_service.resolve_provider_for_task(DEEP_READ_TASK)
-        if routed:
-            provider, model = routed
+        # provider/model 记账: 优先取本轮真实成功调用的 provider (ai_hub 统一记录
+        # 入口的 contextvar 快照, v0.11.0 FR-2 —— 标注来自实际跑的链, 非推导)。
+        # 快照不可得 (mock 测试 / 旁路未记录) 时退回 router 推荐 + 当前 model 推导。
+        # 推导仍必须用**同一个** DEEP_READ_TASK 查询, 否则记下来的 provider/model
+        # 与实际跑的那条链不是一条 (历史上这里写死 "summary", 记的是 FLASH 档)。
+        from backend.services.ai_hub.usage import get_last_llm_provider
+
+        actual = get_last_llm_provider()
+        if actual and actual[0]:
+            provider, model = actual
         else:
-            # 兜底: fallback_order[0] + 对应 summary model
-            order = llm_service._config.fallback_order if llm_service._config else []
-            provider = order[0] if order else ""
-            model = llm_service._resolve_model(provider, "summary") if provider else ""
+            routed = llm_service.resolve_provider_for_task(DEEP_READ_TASK)
+            if routed:
+                provider, model = routed
+            else:
+                # 兜底: fallback_order[0] + 对应 summary model
+                order = llm_service._config.fallback_order if llm_service._config else []
+                provider = order[0] if order else ""
+                model = llm_service._resolve_model(provider, "summary") if provider else ""
 
         # 估算 tokens (启发式, 实际 LLM 内部统计在 v0.7+ 接入)
         from backend.services.ai_hub import _est_tokens

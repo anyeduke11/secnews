@@ -1,7 +1,7 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B4 代码面，2026-12-13）：后端 5,181 passed / 5 skipped · 前端 918 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）。
+> 基线不可退（B4 复核回改后终量，2026-12-13）：后端 5,182 passed / 5 skipped · 前端 920 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）。
 > 最后更新：2026-12-13 04:45
 
 ## 批次状态
@@ -12,7 +12,7 @@
 | B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
-| B4 商业载体 | 🟡 代码面完成（复核未派） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件已落地；后端 5,181/5skip · 前端 918 · 引擎 91 · drill 4/4+6/6 · 活库 critical 90→0（triage 标注+快照可回滚）；待双 reviewer 收口 |
+| B4 商业载体 | 🟡 代码面完成（双 reviewer 已回改，待复验收口） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件已落地；R1/R2 报告 18 项处置（锁表 7→9 / triage 条件化 / reason 前缀 / core.include / 数字残留）；后端 5,182/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · 活库 critical 存量 90→0（triage 标注+快照可回滚）；待 R1 复验轮 → SUMMARY 判定收口 |
 | B5-B6 | ⬜ 未开始 | B5（FR-10/11/13/12/14/18）；B6 发布收口 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
@@ -124,7 +124,7 @@
 - 默认关三闸：`AGENT_ENGINE_WRITEBACK=1` 才物化（关闭翻转清残留）+ supervisor 从子进程 env 移除两键 + 引擎 `loadWriteOps` 自闸；另需 `AGENT_ENGINE_TOOLS` 点名 builtin_act（六层 fail-closed 不放松）
 - 引擎 `writeback.ts`：performWrite 回环闸/redirect manual/3xx 拒/64KB 上限；审计 `kind:"writeback"` 同源 JSONL，请求体/响应原文不落审计（GW-4）
 - `alert_ack_sla_job`（jobs 57→58，+25min 错峰）：critical 未 ack ≥24h → detail.escalated_at（同 isoformat 比较，DEV-0550 纪律）+ record_audit + dispatch(source=alert_ack_sla)
-- 存量处置：`scripts/fr9_alert_triage.py` 规则归类（drill_test 1 / test_load 55 / llm_outage 20 / collector_errors 14；未知 metric 拒跑）；副本库 apply→rollback 往返验证后活库 --apply：**critical 90→0**，不删行，快照 `data/fr9-triage/`（gitignored）；drill 打标源头既有（HOTSPOT_DRILL=1）
+- 存量处置：`scripts/fr9_alert_triage.py` 规则归类（drill_test 1 / test_load 55 / llm_outage 20 / collector_errors 14；未知 metric 拒跑）；副本库 apply→rollback 往返验证后活库 --apply：**critical 存量 90→0**（快照后新触发 id=716 一条真实活跃告警，非处置遗漏），不删行，快照 `data/fr9-triage/`（gitignored）；drill 打标源头既有（HOTSPOT_DRILL=1）
 - UI 面：AlertsPanel/ActiveAlertsBanner 既有 ack 复用，零改动满足「UI 告警列表+ack」
 - 实测：fr9 15 passed · test_feature_gates 49 passed（58 钉值）· 引擎 vitest **91 passed**（+13）+ tsc 0 + build 过 · drill v0810 **4/4** + v0811 **6/6**（写回面后红线回归）· meta OK（jobs 58）
 

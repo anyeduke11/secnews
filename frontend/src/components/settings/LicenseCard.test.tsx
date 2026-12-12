@@ -38,6 +38,20 @@ describe('LicenseCard (FR-16)', () => {
     await waitFor(() => expect(screen.getByTestId('license-reason')).toHaveTextContent('时钟回拨'));
   });
 
+  it('expired: license_invalid 带详情后缀仍命中定制文案 (R1 F-D)', async () => {
+    vi.mocked(fetchLicenseStatus).mockResolvedValue({ ...base, state: 'expired', trial_days_left: 0,
+      reason: 'license_invalid: license signature invalid: bad signature' });
+    render(<LicenseCard />);
+    await waitFor(() => expect(screen.getByTestId('license-reason')).toHaveTextContent('激活码校验失败'));
+  });
+
+  it('expired: 未知 reason 透传原文不吞 (R1 F-D)', async () => {
+    vi.mocked(fetchLicenseStatus).mockResolvedValue({ ...base, state: 'expired', trial_days_left: 0,
+      reason: 'some_future_code' });
+    render(<LicenseCard />);
+    await waitFor(() => expect(screen.getByTestId('license-reason')).toHaveTextContent('some_future_code'));
+  });
+
   it('激活成功 → 状态翻转为已激活并清输入', async () => {
     vi.mocked(fetchLicenseStatus).mockResolvedValue({ ...base, state: 'trial' });
     vi.mocked(activateLicense).mockResolvedValue({ ...base, state: 'active', activated: true });

@@ -46,6 +46,10 @@
 /backend/api/
 /backend/core/
 /backend/extensions/
+# v0.11.0 B4 FR-16 (R2 P3 回改): 付费锁定是产品核心安全边界 (gate 中间件 +
+# 三态机 + Ed25519 契约), 改动须走完整架构门。backend/agent_engine/ 不在 core
+# 为既有口径 (v0.8.10 起, 自有 drill/守卫门), 差异登记观察池不随本批扩大。
+/backend/license/
 
 # --- 后端: 顶层模块 ---
 /backend/main.py

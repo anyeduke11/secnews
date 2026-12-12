@@ -7,6 +7,7 @@ P95 远低于 100ms), 无缓存失效问题。
 
 锁定面 (与 PRODUCT_DESIGN §6.3 切分表逐行对齐, 测试钉值):
 - 行动链 审批/run/回执: /api/v1/cases /api/v1/actions /api/v1/runs
+  /api/proposals (提案审批→双签 Run) /api/v1/artifacts (回执登记与校验)
 - Pi agent 执行体:      /api/agents /api/agent-engine
 - MCP debug 路由:       /api/mcp  (SSE 装配层在 main.py 判定, 过期不挂载)
 - 告警闭环 ack:         /api/observability/alerts 的 POST (浏览 GET 免费)
@@ -31,6 +32,10 @@ _LOCKED_PREFIXES: dict[str, frozenset[str]] = {
     "/api/v1/cases": _WRITE_METHODS,
     "/api/v1/actions": _WRITE_METHODS,
     "/api/v1/runs": _WRITE_METHODS,
+    # R1 回改 (F-A/F-B): 切分表「行动链 (审批/run/回执)」三项须齐 — proposals
+    # 域 = 提案审批→双签 Run (M1 账本), artifacts = 回执登记/verify/accept/reject
+    "/api/proposals": _WRITE_METHODS,
+    "/api/v1/artifacts": _WRITE_METHODS,
     "/api/agents": _WRITE_METHODS,
     "/api/agent-engine": _WRITE_METHODS,
     "/api/mcp": _WRITE_METHODS,

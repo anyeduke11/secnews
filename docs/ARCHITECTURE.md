@@ -30,7 +30,7 @@
 └───────────────┬──────────────────────────────────────────────┘
                 │ HTTP / JSON / SSE
 ┌───────────────▼──────────────────────────────────────────────┐
-│  FastAPI 单进程 (uvicorn, :8000) — 87 router / 149 services   │
+│  FastAPI 单进程 (uvicorn, :8000) — 85 router / 154 services   │
 │  ┌──────────────┐  ┌──────────────┐  ┌───────────────────┐   │
 │  │ collectors/  │→│ quality/     │→│ scheduler/ 58 jobs │   │
 │  │ 19 BaseColl.  │  │ 14 gates     │  │ APScheduler         │   │

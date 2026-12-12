@@ -13,7 +13,7 @@
 
 纪律:
   - 默认 dry-run 只打印; --apply 才写库。
-  - --apply 前自动导出全字段快照到 data/fr9-triage-snapshot-<UTC>.json,
+  - --apply 前自动导出全字段快照到 data/fr9-triage/fr9-triage-snapshot-<UTC>.json,
     --rollback <快照> 可完整还原 (acked/detail/acked_at/acked_by)。
   - 不删行 (追溯链保留), acked_by 固定 "fr9-triage" 便于事后区分人工 ack。
 
@@ -38,18 +38,28 @@ LLM_OUTAGE_FROM = "2026-12-08"  # R1 供应崩塌起点 (12-08 后 pi 成功率 
 ACKED_BY = "fr9-triage"
 
 CLASSIFY = {
-    "executor.boundary_violation": ("drill_test", "演练/测试触发的预期红线拦截 (tmp workspace), 非生产越界"),
     "api.p95_latency_ms": ("test_load", "单机回环 API 在测试/CI 负载窗口的 P95 越界, 非生产流量"),
 }
+LLM_OUTAGE_REASON = "R1 LLM 供应崩塌窗口 (>=2026-12-08) 的 API 错误率越界"
+COLLECTOR_REASON = "历史采集源失败窗口的 API 错误率越界"
+# R1 复核回改 (F-I): boundary_violation 不再无条件归 drill_test——真实生产越界
+# (NFR-2 红线信号) 必须人工可见。仅当 detail 命中演练/测试特征才标注归类,
+# 否则落入「不可归类拒绝执行」路径。
+DRILL_TEST_MARKERS = ("/var/folders/", "tmp", "pytest", "drill")
 
 
-def classify(metric: str, fired_at: str) -> tuple[str, str] | None:
+def classify(metric: str, fired_at: str, detail: str = "") -> tuple[str, str] | None:
+    if metric == "executor.boundary_violation":
+        low = (detail or "").lower()
+        if any(m in low for m in DRILL_TEST_MARKERS):
+            return ("drill_test", "演练/测试触发的预期红线拦截 (tmp workspace), 非生产越界")
+        return None  # 无演练特征 = 疑似真实越界, 拒绝静默归类
     if metric in CLASSIFY:
         return CLASSIFY[metric]
     if metric == "api.error_rate_pct":
         if fired_at[:10] >= LLM_OUTAGE_FROM:
-            return ("llm_outage", "R1 LLM 供应崩塌窗口 (>=2026-12-08) 的 API 错误率越界")
-        return ("collector_errors", "历史采集源失败窗口的 API 错误率越界")
+            return ("llm_outage", LLM_OUTAGE_REASON)
+        return ("collector_errors", COLLECTOR_REASON)
     return None
 
 
@@ -58,7 +68,7 @@ def preview(conn: sqlite3.Connection) -> list[sqlite3.Row]:
         "SELECT * FROM observability_alerts WHERE level='critical' AND acked=0 "
         "ORDER BY fired_at"
     ).fetchall()
-    unclassifiable = [r for r in rows if classify(r["metric"], r["fired_at"]) is None]
+    unclassifiable = [r for r in rows if classify(r["metric"], r["fired_at"], r["detail"] or "") is None]
     if unclassifiable:
         print(f"[拒绝] {len(unclassifiable)} 条 metric 无可归类规则, 需人工介入:", file=sys.stderr)
         for r in unclassifiable:
@@ -66,7 +76,7 @@ def preview(conn: sqlite3.Connection) -> list[sqlite3.Row]:
         sys.exit(2)
     counts: dict[str, int] = {}
     for r in rows:
-        cls, _ = classify(r["metric"], r["fired_at"])  # type: ignore[misc]
+        cls, _ = classify(r["metric"], r["fired_at"], r["detail"] or "")  # type: ignore[misc]
         counts[cls] = counts.get(cls, 0) + 1
     print(f"critical 未 ack: {len(rows)} 条")
     for cls, n in sorted(counts.items()):
@@ -86,7 +96,7 @@ def apply_(conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> None:
     snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"快照: {snap_path} ({len(rows)} 行)")
     for r in rows:
-        cls, reason = classify(r["metric"], r["fired_at"])  # type: ignore[misc]
+        cls, reason = classify(r["metric"], r["fired_at"], r["detail"] or "")  # type: ignore[misc]
         try:
             detail = json.loads(r["detail"] or "{}")
         except ValueError:

@@ -211,9 +211,14 @@ def test_gate_escape_valve(temp_db, monkeypatch):
 
 
 def test_locked_rule_table_pinning():
-    """D12 切分表钉值: 行域写全锁 / 告警仅 POST / 其余直通。"""
+    """D12 切分表钉值: 行域写全锁 / 告警仅 POST / 其余直通。
+
+    R1 回改补 artifacts (回执) + proposals (审批→双签 Run) — 切分表「行动链
+    (审批/run/回执)」三项须齐, 缺任一即 expired 用户可绕直接 API 完成行链。
+    """
     W = ("POST", "PUT", "PATCH", "DELETE")
     for p in ("/api/v1/cases", "/api/v1/actions", "/api/v1/runs",
+              "/api/proposals", "/api/v1/artifacts",
               "/api/agents", "/api/agent-engine", "/api/mcp"):
         for m in W:
             assert locked_rule(p, m) == p, (p, m)
@@ -222,6 +227,9 @@ def test_locked_rule_table_pinning():
     assert locked_rule("/api/intel/items/1/confirm", "POST") is None
     assert locked_rule("/api/hotspots", "POST") is None
     assert locked_rule("/api/v1/runs", "OPTIONS") is None
+    # 读面直通 (免费=只读浏览) + 建议起草域不锁 (研判免费口径, DEV-0551)
+    assert locked_rule("/api/v1/artifacts", "GET") is None
+    assert locked_rule("/api/proposals/1/approve", "POST") == "/api/proposals"
 
 
 def test_gate_mounted_in_production_app():

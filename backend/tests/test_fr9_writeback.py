@@ -229,6 +229,36 @@ def test_escalation_skips_fresh_and_acked(temp_db):
         assert "escalated_at" not in json.loads(d or "{}")
 
 
+def _load_triage():
+    import importlib.util
+    from pathlib import Path as _P
+
+    spec = importlib.util.spec_from_file_location(
+        "fr9_alert_triage",
+        _P(__file__).resolve().parents[2] / "scripts" / "fr9_alert_triage.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_triage_classify_rules():
+    """R1 F-I 回改钉值: boundary_violation 必须 detail 命中演练特征才归类,
+    真实越界 (无 tmp/pytest/drill 特征) 归 None = 拒绝静默处置。"""
+    tri = _load_triage()
+    assert tri.classify("api.p95_latency_ms", "2026-12-01T00:00:00+00:00")[0] == "test_load"
+    assert tri.classify("api.error_rate_pct", "2026-12-10T00:00:00+00:00")[0] == "llm_outage"
+    assert tri.classify("api.error_rate_pct", "2026-11-20T00:00:00+00:00")[0] == "collector_errors"
+    hit = tri.classify(
+        "executor.boundary_violation", "2026-12-07T00:00:00+00:00",
+        '{"run_id": "run-x", "message": "/var/folders/m5/T/tmp9w17xa05"}')
+    assert hit is not None and hit[0] == "drill_test"
+    real = tri.classify(
+        "executor.boundary_violation", "2026-12-07T00:00:00+00:00",
+        '{"run_id": "prod-run", "message": "真实生产越界"}')
+    assert real is None  # 不可归类 → 脚本拒绝执行, 人工介入
+    assert tri.classify("unknown.metric", "2026-12-07T00:00:00+00:00") is None
+
+
 def test_escalation_cooldown_no_spam(temp_db):
     """24h 内已升级过的不再刷第二条 escalated_at。"""
     from datetime import datetime, timezone

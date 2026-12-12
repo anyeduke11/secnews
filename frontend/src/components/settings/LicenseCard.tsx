@@ -21,9 +21,18 @@ const REASON_TEXT: Record<string, string> = {
   trial_over: '14 天全功能试用已结束 — 行动链 / Pi / MCP / 告警处置已锁定, 知识库浏览不受影响。',
   clock_rollback: '检测到系统时钟回拨超过宽限 — 时间不可信, 付费功能暂停; 请校准系统时间后刷新。',
   license_expired: '许可已到期 — 请在 设置 → 个人画像 输入新激活码续期。',
+  bad_expiry: '激活码有效期字段无法解析 — 请重新申请激活码。',
   machine_mismatch: '激活码与本机指纹不符 — 换机需重新申请。',
   license_invalid: '激活码校验失败 — 请确认完整粘贴。',
 };
+
+// R1 回改 (F-D): 后端 verify 失败分支 reason 形如 "license_invalid: <detail>"
+// (可解释细节), 查表取冒号前的 code, 定制文案不再永不命中。
+function reasonText(reason: string | null | undefined): string {
+  if (!reason) return REASON_TEXT.trial_over;
+  const code = reason.split(':', 1)[0].trim();
+  return REASON_TEXT[code] ?? `许可失效 (${reason})`;
+}
 
 export function LicenseCard() {
   const [status, setStatus] = useState<LicenseStatus | null>(null);
@@ -102,7 +111,7 @@ export function LicenseCard() {
 
       {status.state === 'expired' && (
         <div className="text-xs mt-2" style={{ color: 'var(--text-muted)' }} data-testid="license-reason">
-          {REASON_TEXT[status.reason ?? 'trial_over'] ?? `许可失效 (${status.reason ?? '未知'})`}
+          {reasonText(status.reason)}
         </div>
       )}
 

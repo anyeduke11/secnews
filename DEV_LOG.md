@@ -1,9 +1,20 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0539_DEV-0537.md`](docs/devlog/archive-DEV-0539_DEV-0537.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0540_DEV-0540.md`](docs/devlog/archive-DEV-0540_DEV-0540.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0554] 2026-12-13 · v0.11.0 B4 复核回改（R1 锁表补全 + triage 条件化 + reason 前缀 / R2 数字残留 + core.include）
+
+- **时间**: 2026-12-13 05:10–06:30
+- **类型**: 复核回改（B4 双 reviewer 发现处置，先例 DEV-0550 单立条目；报告 `reviews/v0.11.0-b4/R1-许可与写回安全边界.md` / `R2-兼容门禁数字.md`）
+- **关联文件**: `backend/license/gate.py`、`backend/tests/test_fr16_license.py`、`backend/tests/test_fr9_writeback.py`、`scripts/fr9_alert_triage.py`、`frontend/src/components/settings/LicenseCard.{tsx,test.tsx}`、`core.include`、`README.md`、`docs/ARCHITECTURE.md`、`DEV_LOG.md`（DEV-0551 时间字段 + DEV-0552/HANDOFF/PROGRESS 活库口径）、`reviews/v0.11.0-b4/*`
+- **问题描述**（双报告合并）: R1 F-A/F-B（中危成立）——切分表「行动链（审批/run/回执）」三项，gate 锁表缺 `/api/proposals`（提案审批→双签 Run）与 `/api/v1/artifacts`（回执登记/verify/accept/reject），expired 用户可绕直接 API 完成行链，与本 diff 自声明「逐行对齐」矛盾；R1 F-I（中危成立）——triage `classify()` 对 `executor.boundary_violation` 无条件归 drill_test，会把真实生产越界（NFR-2 红线信号）当噪声清掉，与头注释声称的特征判定不符；R1 F-D（低危）——后端 `license_invalid: <detail>` 前缀串使前端全等查表永不命中定制文案 + `bad_expiry` 无映射；R2 P1/P2（中）——README「83 个」与 ARCHITECTURE 图题「87 router / 149 services」落在 generate_meta 正则盲区（中文词序/图题头）未随本批刷新；R2 P3（中）——`core.include` 不含 `backend/license/`，付费锁改动可绕完整架构门；R2 P4（低）——「活库 critical 未 ack=0」写时已失真（快照后新触发 id=716 error_rate 一条真实活跃告警）；R2 P5/P6——triage docstring 快照路径口径、DEV-0551 缺时间字段。
+- **实现思路**: ① 锁表补两前缀（proposals/artifacts 全写方法），头注释按切分表三行重排，钉值测试扩 8 前缀 + `license_invalid` 不受影响的读面直通断言；② triage classify 增 detail 特征参数（`/var/folders/`/tmp/pytest/drill 命中才归 drill_test，否则 None → 脚本拒绝执行走人工，新增 16 用例钉「真实越界归 None」）；③ 前端 `reasonText()` 冒号前 code 查表（前缀匹配）+ 补 bad_expiry，新 2 用例（前缀命中/未知透传）；④ README 83→85、ARCHITECTURE 图题 87/149→85/154（手改，槽位外漂移同因登记观察池——候选守卫「中文词序数字纳入 --check」与 B3 prose 漂移并案）；⑤ core.include 补 `/backend/license/`（agent_engine 属既有口径不随本批扩大，入观察池）；⑥ 活库口径三处修正为「存量 90→0 + 快照后新增 1 条（716，归 escalation/owner 路径）」。
+- **核心变更**: 锁前缀 7→9；triage 规则可重跑安全性（未来真实越界不再被静默归类）；前端 expired 文案命中链修复；license 域纳入 core 架构门。
+- **测试验证**（实测）: `test_fr16_license.py`+`test_fr9_writeback.py`+`test_feature_gates.py` → **85 passed**（fr16 20 / fr9 16 / gates 49）；前端 `LicenseCard.test`+`SettingsPage.test` → **16 passed**（8+8）· `tsc --noEmit` **0 错**；triage dry-run 复跑（现库 1 条 = llm_outage:716）；`generate_meta --check` OK；ruff 全绿；后端全量 **5,182 passed / 5 skipped**（461.78s；5,181+triage 新 1 用例）；前端全量 **920 passed**（918+2）。
+- **R1 其余项处置**: 「Pi/MCP GET 读面仍开放 vs §6.3 ❌ 字面差」——切分表免费层语义列只约束「能力」非「方法」，GET 浏览属「只读浏览」免费口径（DEV-0551 已注记 FR-18 定价页须一致），判定成立不改，登记观察池；「trial 低时钟钉死无限续期」「tier 签发不校验」「agent-engine autostart 不受许可门控」——D11=a 君子锁口径已认 + 单用户本地场景，入观察池；R2 P7「七钩子」措辞为任务书口径非仓库文本（仓库无落点，不成立）；R2 P8 存量 prose（4,928/NAV3/338 tsx）非本批新增，并入既有 prose 漂移观察项。
+- **潜在风险**: proposals 全写方法锁定意味着 expired 用户连「记录 AI 起草失败」（POST /api/proposals/failed）也被 402——起草本属行链（消耗 LLM），与研判域免费的边界待 FR-18 定价页素材时 owner 复核措辞；triage 已处置的 90 条不回滚（分类结果与修正后规则一致：1 条 boundary_violation 的 detail 本就含 /var/folders 特征）。
 ## [DEV-0553] 2026-12-13 · v0.11.0 B4 FR-17：签名降级交付（D10=b）三文档 + 豁免登记
 
 - **时间**: 2026-12-13 03:50–04:05
@@ -22,10 +33,11 @@
 - **问题描述**: registry 强制 GET-only（C5），agent 无法 ack 告警/确认情报/登记 artifact；告警链「零闭环」（断点 6）——活库 observability_alerts critical 90 条全未 ack（PRD 写 263 为 12-10 快照，实测漂移 281 总量=90 critical+191 warn），且无超时推动机制。
 - **实现思路**: (1) **第二注册面与 GET 红线完全隔离**——`write_ops_registry.py` 平行模块，不改 `add_endpoint` 任何断言；op 形态二选一（恰一 `{id_param}` 模板 / 无占位静态），method 恒 POST，body 参数逐条允许列；防注入双保险=Python `render_path` 与 TS `renderPath` 同一 `^[A-Za-z0-9_-]{1,64}$` 各自校验（id 值域先例：registry 两侧 GET 过滤）。(2) **默认关三闸**：`AGENT_ENGINE_WRITEBACK` 未显式 =1 → agentdir 不物化且清残留（防开关翻转后引擎读旧名单）、supervisor 从子进程 env 移除两键（判定源唯一）、引擎 `loadWriteOps` 自闸（误留文件也返回空表）；注册另需 `AGENT_ENGINE_TOOLS` 点名 builtin_act（六层 fail-closed 不放松，PRD §4.2）。(3) **引擎侧 writeback.ts 仿 builtins.ts**：performWrite 回环闸+redirect manual+3xx 拒+64KB 上限；审计 kind:"writeback" 落同一 gateway-audit.jsonl，请求体/响应原文不进审计（GW-4）。(4) **升级 job**：alert_ack_sla_job（每小时，+25min 错峰）扫 critical 未 ack ≥24h → detail.escalated_at 防刷屏（同 isoformat 比较，DEV-0550 R1 P3-1 纪律；首版 async 体直调 sqlite 被 D-3 守卫 test_async_sqlite_guard 全量抓红，同步段重构为内嵌 def + `asyncio.to_thread`，先例 threshold_check_job）+ record_audit(alert.escalation) + dispatch(source=alert_ack_sla)；jobs 57→58。(5) **存量处置走「标注」路线**：`scripts/fr9_alert_triage.py` 确定性归类（boundary_violation→drill_test 补打 drill=1；p95→test_load；error_rate 按 12-08 R1 崩塌分界→llm_outage/collector_errors；未知 metric 拒跑不静默归类），默认 dry-run，--apply 前全字段快照到 data/fr9-triage/（gitignored），--rollback 完整还原；不删行。
 - **核心变更**: 白名单 3 op（alerts.ack / intel.confirm / artifact.register，全部映射既有已鉴权 POST 端点）；config/agentdir/supervisor 三处集成；引擎 config.ts/main.ts 三闸装配；告警 UI 侧既有 AlertsPanel+ActiveAlertsBanner 复用 ack API 零改动（FR-9「UI 告警列表+ack」由 v0.7 既有面满足）；drill 打标源头既有（HOTSPOT_DRILL=1 → fire_alert detail.drill）。
-- **测试验证**（实测）: 后端 `test_fr9_writeback.py` → **15 passed**（3 op 注册/openapi 真实路由存在性/声明校验/防注入 ≥2 组/物化 roundtrip 0600/fail-closed 读回/开关翻转清残留/supervisor 两态/GET 红线不污染/升级 job 3 用例）；`test_feature_gates.py` → 49 passed（add_job=58 钉值）；引擎 `vitest run` → **91 passed**（既有 78+writeback 13）· `tsc --noEmit` 0 错 · `npm run build` 过；drill v0810 **4/4** + v0811 **6/6** 全 PASS（写回面落地后红线回归）；`generate_meta --fix` jobs 57→58 + `--check` OK（7/7）；triage 副本库 apply→rollback 往返验证（90→0→90）后活库 --apply：**critical 未 ack 90→0**，acked_by=fr9-triage 90 行，detail.drill=1 1 行，快照 `data/fr9-triage/fr9-triage-snapshot-2026-12-12-202756.json`；后端终局全量 → **5,181 passed / 5 skipped**（461.94s；5,166 + fr9 15 用例）；PRD 263→实测 281/90 漂移登记于 PROGRESS。
+- **测试验证**（实测）: 后端 `test_fr9_writeback.py` → **15 passed**（3 op 注册/openapi 真实路由存在性/声明校验/防注入 ≥2 组/物化 roundtrip 0600/fail-closed 读回/开关翻转清残留/supervisor 两态/GET 红线不污染/升级 job 3 用例）；`test_feature_gates.py` → 49 passed（add_job=58 钉值）；引擎 `vitest run` → **91 passed**（既有 78+writeback 13）· `tsc --noEmit` 0 错 · `npm run build` 过；drill v0810 **4/4** + v0811 **6/6** 全 PASS（写回面落地后红线回归）；`generate_meta --fix` jobs 57→58 + `--check` OK（7/7）；triage 副本库 apply→rollback 往返验证（90→0→90）后活库 --apply：**critical 存量 90→0**（快照后新触发 id=716 一条真实活跃告警，非处置遗漏），acked_by=fr9-triage 90 行，detail.drill=1 1 行，快照 `data/fr9-triage/fr9-triage-snapshot-2026-12-12-202756.json`；后端终局全量 → **5,181 passed / 5 skipped**（461.94s；5,166 + fr9 15 用例）；PRD 263→实测 281/90 漂移登记于 PROGRESS。
 - **潜在风险**: ① builtin_act 真启用仍需 operator 同时设 WRITEBACK=1 + TOOLS 点名，默认部署零变化（有意 fail-closed，B6 试用数据后再评估放开）；② triage 归类是规则判定非逐条人工复核——快照+rollback 保证可逆，acked_by 区分人工 ack；③ escalation dispatch 无 channel 配置时空转（返回 dispatched:0，job 语义仍是打标+审计，提醒可见性等 B5 FR-10/告警渠道配置联调）；④ `alert_ack_sla_job` 与阈值 job 同走 dispatch 通道，channel 若配 webhook 会有 24h 周期重发（escalated_at cooldown 每 24h 放行一次，防刷屏语义）；⑤ PRD 数字 263 漂移需在 PROGRESS/B6 复核口径统一（登记观察池）。
 ## [DEV-0551] 2026-12-13 · v0.11.0 B4 FR-16 许可与试用机制（Ed25519 离线激活 + 付费面锁定）
 
+- **时间**: 2026-12-13 03:10–04:05
 - **类型**: 功能实现（v0.11.0 B4 第一 FR，D11=a / D12=a+b 落地）
 - **关联文件**: 新建 `backend/license/{__init__,license_service,gate}.py`、`backend/api/license_api.py`、`scripts/license_issue.py`、`backend/tests/test_fr16_license.py`、`frontend/src/api/license.ts`、`frontend/src/components/settings/LicenseCard.{tsx,test.tsx}`；改 `backend/main.py`（中间件+MCP 装配）、`backend/api/_registry_extensions.py`、`backend/core/routers.py`、`backend/requirements.txt`、`frontend/src/components/settings/SettingsPage.tsx`
 - **问题描述**: 付费产品收费载体缺失（PRD FR-16）——无许可状态、无试用口径、过期后「行」域无锁定。
@@ -213,31 +225,3 @@
   - FR-3「tick 连续 7 日 generated>0」属 B1 观察窗验收，需后端持续运行积累，本批不阻断（留 B6 窗满复核）。
   - onboarding 引导补画像（FR-15 联动）本批未做，留 B3。
   - 预置画像为通用模板，真实相关性提升需活库 tick 实测验证（阻断率 <50% 待观察）。
-## [DEV-0540] 2026-12-11 · v0.11.0「知行合一」下一代设计交付：产品设计方案 + PRD + 可交互原型三件套（含四轮独立复核回改）
-
-- **时间**: 2026-12-11（草案 draft.1；复核 R1-R4 同日闭环）
-- **类型**: 产品设计文档交付（本轮只写文档/原型，不改代码）
-- **关联文件**: `docs/v0.11.0/V0.11.0_PRODUCT_DESIGN.md`（新增，323 行）, `docs/v0.11.0/V0.11.0_PRD.md`（新增，452 行）, `docs/v0.11.0/v0.11.0-frontend-demo.html`（新增，1238 行）, `reviews/v0.11.0-design-round3.md`（新增）, `reviews/v0.11.0-design-round4.md`（新增）, `DEV_LOG.md`, `DEV_LOG_INDEX.md`
-- **问题描述**: v0.10.0 之后需下一代版本设计。owner 2026-12-10 四项裁决：①商业预期=独立开发者付费产品（显式推翻「单人内部工具」假设，登记 D9，单机单用户架构不变）；②主攻=四线并进大版本（行链供给 + Pi 扩面 + 学习回路 + 商业交付，拆小批次独立验收）；③命名=v0.11.0 开发版（v1.0.0 保留发布节点）；④v0.10.0 遗留（FR-2/3/4/8/9/10，B0/B2/B4/B5 未执行）并入新版重排。产品主张：证明「知能驱动行」+ 成为可售卖产品。
-- **实现思路**（技术决策原因）:
-  - 三件互相对齐：设计方案 11 章 → PRD 十二章 FR-1~FR-18（每条：问题/需求/可数验收/依赖）→ demo 6 视图；PRD §11.1 四线×FR 映射 + §11.2 来源→FR 映射保证双向追溯；设计 §3.0 FR-1/FR-2 为横切前置，其余 16 条全落四线内。
-  - 事实底座 = 三份只读探索 + 活库实测（`backend/hotspot.db` 176MB；`data/hotspot.db` 与根 `hotspot.db` 为 0 字节占位）：知链 K1 7.53%（102/1,354）达标、溯源 99%、kl 队列排空，但 LLM 供应 12-08 后塌陷；行链断点在供给（org_profiles 1 条 → 381 条 advice 100% no_relevant_profile 阻断）、advice→run 8 个人工 API 跳、v1_runs 9 条全演练、adoption 仅 1 条 demo；Pi 缺口 C4-C12（fetch 3 端点/registry 禁写回/TLP 799 全 AMBER/llm_pi_service 旁路 C8/budget 未接线 C12）；商业线 MCP 21 tools 已存在默认开但零可见性 = 现成付费卖点。
-  - 关键口径裁定：**生产 run（D15）= `trigger_source∈{system,user}` ∧ `idempotency_key` 非 `drill-*`/`v2-live-*`**（因 v1_runs 中无 `trigger_source='drill'` 行，演练标识只在 idempotency_key，v2-live 5 条 trigger_source 均为 system）；**AI 成功率三口径分列**（gateway chat 12-10 单日 7.6%=18/236；llm_usage_log 单日 pi 9.3%=17/183；7 日 pi 55.3%=757/1,369 / sensenova 42.7%=584/1,368）；回执率如实 5/9=55.6%（样本全演练）。以上口径在 PRD §7 唯一表、设计对应句、demo 展示三处一致。
-  - demo 沿用 v0.10.0 壳（单文件/三态主题 token 对齐 `tokens.css`/232px NAV4 侧栏/toast 状态机/noscript 兜底），新增行链漏斗（画像解锁三态翻转）、六步审批 stepper（8 跳→1 屏）、学习回路面板、onboarding 5 步（可跳过可重入）、许可三态卡（trial/active/expired→只读降级）、MCP 卡（21 tools 与 `backend/api/mcp_types.py` MCP_TOOLS 逐一对应）。
-- **核心变更**: 三件新文档 + 两份复核报告；无代码改动、无迁移、无新依赖。
-- **测试验证**:
-  - Playwright 交互回归（`/tmp/v011demo/check.mjs`，Chromium）：**16 项 PASS、JS errors NONE**（修复前后各跑一次、均全绿）。覆盖：onboarding 5 步 / 漏斗解锁 / stepper 6 步→生产 run / K2 KPI 更新 / adoption 写入 / fetch 3→10 / knowledge 视图 / attention 趋势 / dead letters 处置 / settings 视图 / 许可过期锁定+激活 / 告警 ack / 主题轮换。
-  - 独立复核四轮（无上下文只读 reviewer，实现与验证分离）：R1 不成立（4 阻塞+13 非阻塞）→ 修复 → R2 不成立（2 阻塞+13 非阻塞）→ 修复 → R3 不成立（2 阻塞+3 非阻塞；11 项已通过）→ 修复 → **R4 成立**（5 处修复逐项符合；附录 A 9 条命令全部 exit=0；`trigger≠drill` 口语简写 3 处已顺手清零）。报告落盘 `reviews/v0.11.0-design-round3.md` / `round4.md`。
-  - 活库复算（`sqlite3 -readonly backend/hotspot.db`）：org_profiles=1；advice_suppressions `no_relevant_profile|381`；v1_runs=9（5 v2-live/system + 4 drill；生产 run=0）；receipt 5/9、artifact 8/9；adoptions=1（demo_user 2026-09-07）；attention_events=0；alerts 263/acked 0；llm_usage_log 7 日 pi 757/1369、sensenova 584/1368、agnes 1747/3954。
-  - 三件行数：设计方案 323 行 / PRD 452 行 / demo 1,238 行。
-- **潜在风险**:
-  - 文档为草案（draft.1，待 owner 批准）；FR-1~FR-18 全部未实现，批次 B0-B6 未开工。
-  - 决策台账 D9-D17 九项待 owner 拍板（D9/D15 已给建议值：独立开发者付费产品 / D15=b）。
-  - PRD 附录 A 数字依赖活库时点，采集运行会造成漂移（K1 1,354→1,353 已实证），复跑须记录时点。
-  - 旧任务遗留：v0.10.0 工作树 206/207 文件未 commit（用户未要求）；本轮同样未 commit。
-- **追加（2026-12-12 · D9-D17 九项决策已决）**: owner 逐项拍板（决策卡含代价/风险），全部落 PRD §10.2 台账并标「已决」：
-  - D10 = **b**（推翻初稿建议 a）：签名/公证维持留 v1.0.0，v0.11.0 按「未签名 DMG + 安装说明 + 豁免登记 + 流程演练文档」降级交付；FR-17/O7/B4/R3/v1.0.0 门预备清单连带修订。
-  - D11 = **a**（本地 Ed25519+离线激活码，b 为售卖通道演进）；D12 = **a+b**（知免费/行付费 + 14 天试用→只读降级）；D13 = **b**（等效检查+豁免登记，c 列 v1.0.0 后）；D14 = **d**（预置画像包+引导+门禁三态化）；D15 = **b**（最小写面：情报回写/artifact 登记）；D16 = **本版只出素材**、价位观察窗后定；D17 = **a**（降级一等产品状态）。D9 已于 2026-12-10 裁决。
-  - 文档回改：PRD 26 处（台账「建议」列改「决议」、FR-17/FR-11 需求与验收按已决重写、B4/B5/R3/v1.0.0 门预备/§11.2 映射、版本升 draft.2 + 附录 B draft.2 行）；设计方案 8 处（§6.4 按 D10=b 重写，D11-D17 表述改「已决」）；demo 5 处（D13/D10 状态卡改已决口径）。
-  - 复验：三件 grep 无「待裁决」残留（仅 FR-12 业务含义的「建议」2 处，非决策项）；Playwright 16 项 PASS、JS errors NONE（决策回改后复跑）。
-  - 决策落账独立复核两轮闭环：R1 判「不成立」（7 项：PRD §0/§2 旧签名口径、O7「双击可装」、demo 引用 draft.1、设计方案头部 draft.1 与「可签名 DMG」、§3.2「建议方案」、未决措辞残留、R6→R3 编号）→ 修复 13 处 → R2 判「成立」（7 项逐项符合、零残留、未引入新矛盾）。报告落盘 `reviews/v0.11.0-decisions-round1.md` / `round2.md`。

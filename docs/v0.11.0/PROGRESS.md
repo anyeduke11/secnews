@@ -10,8 +10,8 @@
 |---|---|---|
 | B0 交付链止血 | ✅ 收口 | CI run 48988483055 全 job success（含根卫生修复）；tag+push 达成 |
 | B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
-| B2 行链贯通 | 🟡 进行中 | FR-6 机制面（DEV-0545）+ FR-4 批量处置（DEV-0546）+ FR-5 审批一屏（DEV-0547）代码面完成；剩 B2 无上下文 reviewer + FR-6 生产 run 活库执行（走一屏后产出） |
-| B3-B6 | ⬜ 未开始 | 依赖 B2 |
+| B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
+| B3-B6 | ⬜ 未开始 | B3（FR-7/15/8）依赖已解锁 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
 
@@ -34,10 +34,11 @@
 
 ## 下一步（顺序固定）
 
-1. 提交 FR-5（DEV-0547）→ push → 等 CI 绿（59b3a7d6 在跑，b08d84b7 被其取代取消）
-2. B2 收口：派无上下文只读 reviewer（`reviews/v0.11.0-b2/`）复核 FR-4/5/6 三件；复核不通过先修再复核
-3. FR-6 生产 run 活库执行：后端 PID 16513 已带新代码运行（观察窗 12-13 00:53 启动）；LLM 通道可用后走 /work 一屏产出 ≥1 条生产 run（trigger_source=user ∧ idempotency_key=flow-* 非 drill 三件套）
-4. B3-B6 批次（每批派 reviewer）；全部完成后独立 agent E2E（Spec §8）+ 独立 spec 验收（Spec §9）
+1. 等 d971c8c3 CI 回绿 = B2 代码面收口终确认（SUMMARY 已判定成立）
+2. 按 §2 会话协议产出 HANDOFF.md（本会话已两次 compaction，收口即交接）
+3. B3 行链复用+首印象（FR-7 adoption 回执 / FR-15 onboarding / FR-8 fetch 端点 3→≥8），完成后派无上下文 reviewer
+4. FR-6 生产 run 活库执行：LLM 探针恢复后由 owner 在 /work 一屏走六步（键=flow-{advice_id}，trigger_source=user，三件套口径已钉）
+5. B4-B6 批次；全部完成后独立 agent E2E（Spec §8 → `reviews/v0.11.0-e2e/E2E_REPORT.md`）+ 独立 spec 验收（Spec §9）
 
 ## 观察池（本轮新增）
 

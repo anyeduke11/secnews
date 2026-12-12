@@ -153,6 +153,8 @@ describe('SentinelActionPage 布局壳 (/action index → 行动队列)', () => 
     api = makeFetch();
     vi.stubGlobal('fetch', api.fn);
     try { localStorage.removeItem('hotspot-theme'); } catch {}
+    // v0.11.0 FR-15: 壳内首启向导默认完成态 — 本文件假定页面无 dialog 覆盖层
+    try { localStorage.setItem('hotspot:onboarding.v1', JSON.stringify({ outcome: 'done', atStep: 'triage', at: 'test' })); } catch {}
   });
 
   afterEach(() => {
@@ -277,6 +279,8 @@ describe('ActionConsoleView (/action/console 指挥台)', () => {
     api = makeFetch();
     vi.stubGlobal('fetch', api.fn);
     try { localStorage.removeItem('hotspot-theme'); } catch {}
+    // v0.11.0 FR-15: 壳内首启向导默认完成态 — 本文件假定页面无 dialog 覆盖层
+    try { localStorage.setItem('hotspot:onboarding.v1', JSON.stringify({ outcome: 'done', atStep: 'triage', at: 'test' })); } catch {}
   });
 
   afterEach(() => {
@@ -441,6 +445,8 @@ describe('ActionOverviewView (/action/overview 执行总览)', () => {
     api = makeFetch();
     vi.stubGlobal('fetch', api.fn);
     try { localStorage.removeItem('hotspot-theme'); } catch {}
+    // v0.11.0 FR-15: 壳内首启向导默认完成态 — 本文件假定页面无 dialog 覆盖层
+    try { localStorage.setItem('hotspot:onboarding.v1', JSON.stringify({ outcome: 'done', atStep: 'triage', at: 'test' })); } catch {}
   });
 
   afterEach(() => {

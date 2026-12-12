@@ -18,6 +18,7 @@ import { fetchIngested24h, PipeProvider } from './pipe';
 import { PipeBar } from './PipeBar';
 import { MenuNav } from './MenuNav';
 import { DegradedBanner } from './DegradedBanner';
+import { OnboardingWizard } from '../components/sentinel/onboarding/OnboardingWizard';
 import { trackNav } from '../lib/navTrack';
 import type { SentinelLayer } from './types';
 import './shell.css';
@@ -75,6 +76,8 @@ export function SentinelShell({ layer, ingested, toolbar, children }: {
           {/* v0.11.0 FR-2: 全站降级横幅 (四菜单恒可见, 单一数据源 llm/health) */}
           <DegradedBanner />
           {children}
+          {/* v0.11.0 FR-15: 首启 5 步向导 (覆盖层非新路由; 完成/跳过持久化, 可重入) */}
+          <OnboardingWizard />
         </MenuNav>
       </div>
     </PipeProvider>

@@ -19,6 +19,7 @@ import { GeneralSettings } from './GeneralSettings';
 import { PracticeDomainsCard } from './PracticeDomainsCard';
 import { ContentPreferencesCard } from './ContentPreferencesCard';
 import { OrgProfileCard } from './OrgProfileCard';
+import { OnboardingReplayCard } from './OnboardingReplayCard';
 import { RuntimeVisibilityCard } from './RuntimeVisibilityCard';
 import { FeatureGatesCard } from './FeatureGatesCard';
 import { ModelsSettings } from './ModelsSettings';
@@ -70,6 +71,8 @@ export function SettingsPage() {
             <PracticeDomainsCard />
             <ContentPreferencesCard />
             <OrgProfileCard />
+            {/* v0.11.0 FR-15: 首启引导重播入口 (可重入) */}
+            <OnboardingReplayCard />
           </div>
         );
       case 'knowledge':

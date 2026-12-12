@@ -2,8 +2,9 @@
 
 端点
 ----
-- ``POST /api/attention/events``  记录注意力事件 (view/dwell/scroll/...)
-- ``GET  /api/attention/events``  最近 N 天按 天×小时 聚合 (热力图数据源)
+- ``POST /api/attention/events``          记录注意力事件 (view/dwell/scroll/...)
+- ``GET  /api/attention/events``          最近 N 天按 天×小时 聚合 (热力图数据源)
+- ``GET  /api/attention/learning-loop``   FR-13 学习回路面板聚合快照
 
 Batch 2 SQL 下沉: 读写全部经 backend.services.attention_events_service,
 本路由仅保留 HTTP 语义 (校验/状态码映射).
@@ -19,6 +20,7 @@ from backend.services.attention_events_service import (
     VALID_EVENT_TYPES,
     cleanup_orphan_events,
     heatmap_by_day_hour,
+    learning_loop_snapshot,
     list_orphan_events,
     maybe_create_sm2_review,
     record_event,
@@ -106,6 +108,20 @@ def list_attention_events(
     (也兼容直接返回数组)。表为空时返回空列表 ``{"events": []}``。
     """
     return {"events": heatmap_by_day_hour(days)}
+
+
+@router.get("/attention/learning-loop")
+def attention_learning_loop(
+    days: int = Query(
+        30, ge=1, le=365, description="回流/boost 聚合窗口天数 (默认 30)"
+    ),
+) -> dict:
+    """FR-13 学习回路面板聚合: 回流趋势 + K3 三态台账 + 死信现状 + 产出目录.
+
+    响应结构见 services.attention_events_service.learning_loop_snapshot;
+    只读聚合, 表为空时各计数如实返回 0 (诚实空态, 不伪造)。
+    """
+    return learning_loop_snapshot(days)
 
 
 __all__ = ["router"]

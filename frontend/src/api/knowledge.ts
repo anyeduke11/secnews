@@ -289,6 +289,60 @@ export function listAttentionEvents<T = Record<string, unknown>>(days = 30): Pro
 }
 
 // ---------------------------------------------------------------------------
+// FR-13 学习回路面板 (v0.11.0 B5) — GET /api/attention/learning-loop
+// ---------------------------------------------------------------------------
+
+/** K3 adoption 单行 (recent 列表项; knowledge_title 可能为 null — 源知识已删) */
+export interface LearningLoopAdoption {
+  knowledge_id: string;
+  case_id: string;
+  decision: string;
+  outcome: string | null;
+  adopted_at: string;
+  decided_by: string | null;
+  knowledge_title: string | null;
+}
+
+/** 学习回路快照 (契约 = backend attention_events_service.learning_loop_snapshot) */
+export interface LearningLoopSnapshot {
+  window_days: number;
+  attention: {
+    window_days: number;
+    total_events: number;
+    active_days: number;
+    first_event_at: string | null;
+    last_event_at: string | null;
+    by_type: Record<string, number>;
+    daily: { date: string; count: number }[];
+  };
+  k3: {
+    state: 'not_recorded' | 'no_boost' | 'normal' | string;
+    state_label: string;
+    adoptions: {
+      total: number;
+      real: number;
+      demo: number;
+      by_decision: Record<string, number>;
+    };
+    recent: LearningLoopAdoption[];
+    boost: {
+      latest_boost_applied: number | null;
+      sum_boost_applied: number;
+      runs_with_meta: number;
+      last_run_at: string | null;
+      source: string;
+    };
+  };
+  dead_letters: { total: number; unresolved: number; last_created_at: string | null };
+  output_dirs: Record<string, { exists: boolean; files: number; newest: string | null }>;
+}
+
+/** GET /api/attention/learning-loop?days=N — 学习回路聚合 (只读) */
+export function getLearningLoop(days = 30): Promise<LearningLoopSnapshot> {
+  return getJSON<LearningLoopSnapshot>(`/api/attention/learning-loop?days=${days}`);
+}
+
+// ---------------------------------------------------------------------------
 // 笔记 (annotations) — useAnnotations / ItemDetailDialog 共用
 // ---------------------------------------------------------------------------
 

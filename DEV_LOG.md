@@ -1,9 +1,19 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0543_DEV-0543.md`](docs/devlog/archive-DEV-0543_DEV-0543.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0544_DEV-0544.md`](docs/devlog/archive-DEV-0544_DEV-0544.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0558] 2026-12-13 · v0.11.0 B5 FR-13 学习回路面板与阅读回流复活
+
+- **时间**: 2026-12-13 06:00–07:10
+- **类型**: 功能实现（v0.11.0 B5 第三 FR，PRODUCT_DESIGN §5.1/§5.2/§5.3 落地）
+- **关联文件**: `frontend/src/components/knowledge/ReviewMode.tsx`（埋点）、`ReviewMode.test.tsx`（+2）、新 `frontend/src/components/knowledge/LearningLoopPanel.tsx`/`.test.tsx`（+5）、`frontend/src/api/knowledge.ts`（getLearningLoop + 类型）、`frontend/src/components/knowledge/home/KnowledgeHomePage.tsx`（挂载）/`.test.tsx`（重试断言放宽）、`backend/services/attention_events_service.py`（learning_loop_snapshot）、`backend/api/attention_events_api.py`（GET /api/attention/learning-loop）、新 `backend/tests/test_fr13_learning_loop.py`（8）、新 `docs/v0.11.0/FR13_OUTPUT_DIRS.md`
+- **问题描述**: 阅读回流死账——attention_events 0 行；根因是埋点只接了 DeepReadMode，ReviewMode（/knowledge 复习主路径）零接线，前端浏览面根本不产生 view/dwell 事件。学习回路面（K3 台账/回流趋势/产出目录现状）无聚合端点也无面板；四空产出目录（digest/sources 从未产出、summaries 快照称停 W44、feed 停 2026-11）无「恢复或退役」判定。
+- **实现思路**: ① 埋点接 ReviewMode：`currentReview` 为 `entity_type==='knowledge_item'` 时 effect 报 view、切卡/卸载时报 dwell（dwell_seconds 全量上报，>30 转 SM-2 的判定留在后端 `maybe_create_sm2_review` 单一权威）；hotspot 类型不报——`record_event` 显式校验 knowledge_items 存在性，报 hotspot id 只会制造 404 噪音。effect 位置在 `if (loading)` 早退前属合法（reviews/currentIndex 先算）。② 面板数据面选**单端点聚合**而非前端拼 3 个端点：adoption 全局列表、boost 现状、死信计数、目录现状拼合放服务层，boost 直接复用 `kernel_kpi_service.k3_boost` 同源（PRD「不新增端点」倾向 CR-1 先例）；端点挂既有 attention router（routers 85 不变、零新模块）。K3 三态判定：`real adoption=0 → not_recorded`（demo_user 不计 real，NULL decided_by 亦不计——钉值防口径漂移）；`有 real 无窗口内 boost → no_boost`；否则 normal。③ 面板组件 LearningLoopPanel 挂 KnowledgeHomePage 区块（NAV4 纪律：/knowledge 内新增区块非新入口），三态骨架/错误重试/诚实空态 + demo 诚实披露条 + 底部现状条（boost 落账/死信 unresolved/四目录文件数）；normalize() 防御后端缺字段（home 测试 {} 桩不崩）。④ 目录处置文档以当轮实测推翻 12-10 快照：summaries W50 已生成（weekly_maintenance Sun 04:00 链，generated_at 2026-12-12T20:00Z=上海周日 04:00）→ 恢复；feed 2026-11 是 30 天沉降设计节奏非断链 → 恢复（正常）；digest/sources 全仓零写入方（简报由 digests 表+`/` 简报卡承接）→ 退役登记，目录保留不物理删（wiki 根属 owner 数据域）。
+- **核心变更**: 复习主路径产生真实回流事件（埋点面 DeepRead+Review 双路径齐）；学习回路从「无面板无数据」变「一屏三态可见」；四目录 100% 处置登记落文档。
+- **测试验证**（实测）: 新 `test_fr13_learning_loop.py` → **8 passed**（空库诚实零态 / 日聚合+窗口截断钉值 / demo-only=not_recorded / no_boost / normal+boost 钉值 / NULL decided_by 不计 real / .gitkeep 忽略 / 端点 openapi 注册+200）· 前端 `LearningLoopPanel.test.tsx` → **5 passed**（loading/error+重试/empty 诚实文案/ready 数字/缺字段归一化）· `ReviewMode.test.tsx` → 8 passed（+knowledge_item 报 view / hotspot 不报）· 前端全量 **927 passed**（920+2+5，130 files）· tsc --noEmit 0 错 · 后端全量 **5,201 passed / 5 skipped（474.99s；5,193+8）** · `generate_meta --check` OK（routers 85/services 154/jobs 58 无新模块零漂移）
+- **潜在风险**: ① attention_events>0 且 14 天增长属生产观察项——代码面只保证「埋点已接线」，活库当前仍 0 行（owner 真实复习后才产生，B6 窗满复核，与 FR-7 真实 adoption 同处置）；② dwell 在快速切卡时也会上报（>0 秒即报），量大但都是真实行为，attention_aggregate 1800s 聚合窗口已兜底；③ 面板每次进入 /knowledge 拉一次聚合（adoption/dead_letters 全表计数），当前量级（4234 items/319 dl/1 adoption）毫秒级，若未来 adoptions 涨大需要加索引或 TTL 缓存（heatmap 无缓存同型先例）。
 ## [DEV-0557] 2026-12-13 · v0.11.0 B5 FR-11 llm_pi_service 旁路收敛（D13=b 等效检查 + 豁免登记）
 
 - **时间**: 2026-12-13 08:50–09:25
@@ -169,25 +179,3 @@
   - budget 接线只影响新写入；历史 run 两列保持 NULL 不回溯（观测口径以本 commit 后新增轮次为准，与 FR-6 验收「新增轮次 100%」一致）。
   - 信封 `total_timeout_sec` 异常（≤0/非数）时整对派生返回 None（不清旧值）——信封经 pydantic schema 校验（ge=1），生产路径不会出现。
   - `workspace/drill-t3-*` 残留目录不自动清理（gitignored，与既有 drill 临时目录同策略）；FR-6「≥1 条生产 run 三件套」仍待活库执行（依赖 FR-4/5 链路与 owner 审批动作），本条只收机制面。
-## [DEV-0544] 2026-12-13 · v0.11.0 B1 R2 轮复核落盘与 N1/G1 连锁修复（pilot escalate 目标联动 + case_id 伴生修正）
-
-
-- **时间**: 2026-12-12 23:55–2026-12-13 00:30
-- **类型**: 复核闭环（R2 轮修订复验）+ 复核回改
-- **关联文件**: `reviews/v0.11.0-b1/round2-recheck.md`（新增，R2 轮原始结论存档+处置表）, `reviews/v0.11.0-b1/SUMMARY.md`（追加 R2 轮结论/N1/G1/口径处置、观察池 +2）, `backend/services/workbench_pilot_service.py`（confirmed_ids 联动 + case_id 伴生修正）, `backend/tests/test_workbench_pilot_trial.py`（新增 3 用例）, `DEV_LOG.md`（DEV-0543 口径注记）, `docs/v0.11.0/PROGRESS.md`（基线/状态刷新）
-- **问题描述**: R2 轮独立复验判「修订兑现成立」但留两条连锁——**N1（中等）**：DEV-0543 的 P2 修正让 pilot 对 trial 草稿跳过 confirm，但 action 阶段仍 `escalate(advice_ids[0])`；画像按 `created_at DESC` 迭代时首条若是 trial，escalate 抛 `is draft, only confirmed can be escalated`，本可立项的 confirmed 草稿被静默吞掉，全 trial 场景也报错而非显式留人工。**G1**：P2 修正零自动化测试，仅靠 reviewer 探针实证。另 R2 轮独立复算 DEV-0543 记录口径 +1（164→165、18→19，方向为少记非虚报）。
-- **实现思路**（技术决策原因）:
-  - N1 修法选「confirm 循环同步维护 `confirmed_ids`」而非「escalate 前重查状态」：循环里 confirm 成功即追加，零额外 DB 读，且 escalate 目标与 skip 决策同源单点，不会再漂移；无 confirmed 但有草稿 → `skipped detail=all_trial_pending_manual`（三态语义：skipped≠error，FR-3 低相关的定位就是留人工研判，pilot 不应制造假失败）。
-  - advice 阶段 `artifact_id` 改 `(confirmed_ids or advice_ids)[0]`：有可立项草稿时展示/锚定已确认者，全 trial 时仍回锚草稿（徽标语义不变）。
-  - **伴生修正**：新回归测试暴露 `res.case_id = escalate(...).get("id")` 恒取到**草稿主键**而非 Case 主键（escalate 返回回填后的草稿 dict，Case id 在 `case_id` 字段，advice_service.py:234/727 佐证）——属修复前既有语义错误，非本轮引入；改为 `.get("case_id")`。消费面核对：仅 `scripts/ablation_workbench.py` 统计 case_id 覆盖率，真实 Case id 只会更正确，无钉旧语义的测试。
-- **核心变更**: pilot 链 escalate 目标改为 `confirmed_ids[0]` + 全 trial 显式 skip；`res.case_id` 语义修正；R2 轮报告落盘（存档 reviewer 原文，实现侧只加处置列）；DEV-0543 口径以复算数为准注记。
-- **测试验证**（均本轮实测）:
-  - 新增 `test_workbench_pilot_trial.py` 3 用例：混合（trial 在前 + confirmed）→ action=escalated、case_id=真实 Case ULID、trial 保持 draft 无 case_id、confirmed 回填 case_id；全 trial → skipped=all_trial_pending_manual 不报错、case_id=None；无草稿 → no_advice 不变（回归对照：修复前混合场景 action 必为 error）。
-  - 单文件 3 passed；`test_workbench_pilot_trial + retry + test_advice_trial_tier` → **16 passed / 2.99s**。
-  - 关联集 `-k "pilot or advice"` → **104 passed / 15.21s**（全绿）。
-  - 全量后端 `pytest backend/tests/ -q` → **5,112 passed / 5 skipped / 496.22s**（5,109+3，零倒退）。
-  - 守卫：`generate_meta --check` OK（7/7 文档）；workbench_pilot_service 436 行（<800）；ruff 干净。前端零改动，基线 123 files/886 passed 不动。
-- **潜在风险**:
-  - 全 trial 的热点在 pilot 链中 action 恒 skipped——按设计留人工（B2 FR-4 研判队列是其出口）；若观察窗内 all_trial_pending_manual 占比高，说明 relevance judge 过严，属 FR-3 阻断率指标监控范围。
-  - `res.case_id` 历史演练 run 记录里存的可能是草稿 id（修正后新数据才真）；不回改历史 v1_runs（演练产物，非生产数据）。
-  - R2 轮 nit（compute_live_state 直断、fallback_note 混合成因）入观察池/B2 顺带项，见 `round2-recheck.md` 处置表。

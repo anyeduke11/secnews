@@ -10,6 +10,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ReviewMode } from './ReviewMode';
+import { postAttentionEvent } from '../../api/knowledge';
+
+// FR-13: 复习卡埋点 (view/dwell) 走 postAttentionEvent — 本测试聚焦复习主链,
+// 将其打桩为 no-op, 避免占用 mockFetch 的 mockImplementationOnce 序列位;
+// getKnowledgeItem 保持真实 (fetch 驱动, calledUrls 断言依赖)。
+vi.mock('../../api/knowledge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/knowledge')>();
+  return { ...actual, postAttentionEvent: vi.fn(() => Promise.resolve({})) };
+});
 
 // Mock fetch globally
 const mockFetch = vi.fn();
@@ -203,6 +212,45 @@ describe('ReviewMode', () => {
     expect(calledUrls().some(u => u.includes('/api/reviews/due') && u.includes('enrich=1'))).toBe(true);
     // 原文外链渲染
     expect(screen.getByText(/打开原文/)).toBeInTheDocument();
+  });
+
+  it('FR-13: knowledge_item 卡片显示 → view 埋点上报', async () => {
+    vi.mocked(postAttentionEvent).mockClear();
+    mockFetch
+      .mockImplementationOnce(() =>
+        mockResponse({ version: '1.0', count: 1, items: [createMockReview('k-attn-1', 0)] })
+      )
+      .mockImplementationOnce(() => mockResponse(createMockDetail('k-attn-1')));
+
+    render(<ReviewMode />);
+    await waitFor(() => {
+      expect(screen.getAllByText('Knowledge Item k-attn-1').length).toBeGreaterThanOrEqual(1);
+    });
+
+    expect(postAttentionEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ item_id: 'k-attn-1', event_type: 'view' }),
+    );
+  });
+
+  it('FR-13: hotspot 类型卡片不报 view 埋点 (后端 record_event 会拒 404)', async () => {
+    vi.mocked(postAttentionEvent).mockClear();
+    const review = {
+      ...createMockReview('reddit_x_1b8d52a1396d', 0, 'hotspot'),
+      title: '一条资讯标题',
+      url: 'https://example.com/n/1',
+      category: 'ai',
+      excerpt: '摘要。',
+    };
+    mockFetch
+      .mockImplementationOnce(() =>
+        mockResponse({ version: '1.0', count: 1, items: [review] })
+      );
+
+    render(<ReviewMode />);
+    await waitFor(() => {
+      expect(screen.getAllByText('一条资讯标题').length).toBeGreaterThanOrEqual(1);
+    });
+    expect(postAttentionEvent).not.toHaveBeenCalled();
   });
 
   it('源条目已删除 → 显示孤儿标记而非裸 ID 主标题', async () => {

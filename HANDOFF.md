@@ -1,9 +1,9 @@
 # HANDOFF
 
-## 交接：v0.11.0 B4 收口 → B5 开局 @ 2026-12-13 08:10
+## 交接：v0.11.0 B5 中段（FR-10/11/13 完成）→ 余 FR-12/14/18 @ 2026-12-13 09:20
 
-1. **本会话做了什么**：B4 复核链全闭环——R1/R2 双 reviewer 18 项处置（commit3 d1dda426）→ R3 复验抓出 **F-I 首修不成立**（triage 子串匹配恒命中产生器 detail 的 `"drill"` 键名，真实越界仍被静默归类）→ 重做为 `detail.drill` 布尔真值权威 + 不覆写原值（commit4 8b338791）→ 二轮复验**四缺陷终态全成立**，`SUMMARY.md` 判 **B4 收口成立**；四笔 commit 全 push、CI 全绿（@8b338791 success）；DEV-0554/0555 入册，PITFALLS 录「钉值样例须取产生器形态」。
-2. **未完成 / 剩余**：① B5 六 FR 未开工（FR-10/11/13/12/14/18）② FR-16 公钥空占位，owner 12-27 trial 到期前 keygen+自签发（B6 硬步骤）③ FR-15/FR-17 干净机走查、`register_llm_degraded` 签字、活库 id=716 真实活跃告警（error_rate/llm_outage）处置留 owner ④ 观察池在册（wiki_write 锁外面、classify 路径校验、stdio 盲区、trial 时钟钉死、agent_engine core 口径等，见 PROGRESS）。
-3. **下一步第一步（唯一、可直接执行）**：B5 起手 FR-10（TLP 分级实化）——预研已定位缺口：网关机制全（`outbound.py` normalize/RED 拒发/审计落盘齐，`agent_engine_gateway_api.py` 请求体带 tlp），但**引擎 TS 侧从不发 tlp**（`agent-engine/src` grep 0 命中）+ **业务表无分级来源字段**（v1_cases 18 列无 tlp/sens）；先定来源映射设计（PRD 先于实现），再做引擎侧接线。
-4. **当前门禁数字**：后端 **5,183 passed / 5 skipped** · 前端 **920** / tsc 0 · 引擎 vitest 91 / tsc 0 / build 过 · meta OK（jobs 58 / routers 85 / core 75 / services 154 / 迁移至 160）· drill 4/4+6/6 · CI @8b338791 success · 活库 critical 存量 90→0 + 快照后新触发 1 条（id=716 真实活跃，归 escalation/owner 路径）。
-5. **已知坑**：路由存在性断言用 `app.openapi()["paths"]`（app.routes 假阴性）；st_mode 掩码 `& 0o777`；时间窗同 isoformat 比较；Edit 写中文落 `\uXXXX`——改后 grep；`gh run watch` exit 0 也可能 failure（必查 `--json conclusion`）；全量 pytest 期间勿改测试；pre-commit 钩子对 stash 后树跑 `generate_meta --check`——数字文档与触发代码必须同一 commit 全部 staged，否则假红；**钉值/过滤类测试样例必须取自产生器实际输出形态**（先 `json.loads` 按键真值裁决，勿对 JSON 全文子串匹配——键名恒命中）。
+1. **本会话做了什么**：B5 三个 FR 收口到工作树——FR-10 TLP 分级实化（网关服务端三级判定 resolve_level + tlp_source 审计 + 拒发留痕，commit6 527b6d89）；FR-11 旁路收敛 D13=b（llm_pi_service 等效检查同判定源 + BYPASS_EXEMPTION 豁免登记 + AST 守卫，commit7 8565b662，**CI @8565b662 success**）；FR-13 学习回路（ReviewMode 埋点 + `GET /api/attention/learning-loop` 单端点聚合 + LearningLoopPanel 三态挂 /knowledge + 四目录处置登记 100%，待 commit8）。
+2. **未完成 / 剩余**：① B5 余 FR-12（多角色，建议 advice 角色）/FR-14（工程债：63 立即 pass/迁移 down/dead_letters 319/semantic_filter 20.6%）/FR-18（定价素材+MCP 卡，owner 参与面）② B5 收口后双/三 reviewer 复核链（同 B4 流程）③ FR-16 keygen+自签发（12-27 trial 到期硬步骤，B6）④ 生产观察项：FR-7 真实 adoption ≥3、FR-13 attention_events>0 且 14 天增长（活库现 0 行，埋点已接线）⑤ 待 owner：register_llm_degraded 签字、id=716 告警处置、干净机走查。
+3. **下一步第一步（唯一、可直接执行）**：commit8（FR-13 组 11 文件：埋点 2 + 面板 3 + api/首页 4 + 后端 2 + 文档）→ push → 盯 CI → 开 FR-12：先读 `agent_engine/skills.py` 与 session-keys 角色面，把 intel 之外 ≥1 角色（advice）+ 3 闲置 skill 消费 ≥1 的接线点列成改动清单再动手。
+4. **当前门禁数字**：后端 **5,201 passed / 5 skipped** · 前端 **927** / tsc 0 / build ✓ · 引擎 91 不变 · meta OK（jobs 58 / routers 85 / core 75 / services 154 / 迁移至 160）· drill 4/4+6/6 · DEV_LOG 14 条/60KB（DEV-0554~0558 在册）。
+5. **已知坑**：路由存在性用 `app.openapi()["paths"]`；`gh run watch` exit 0 也可能 failure（必查 `--json conclusion`）；全量 pytest 期间勿改测试文件；pre-commit 要求数字与代码同 commit 全 staged；**钉值/过滤样例必须取自产生器实际输出形态**；**FR 问题描述里的快照数字实施当日必须复跑**（FR-13 实测推翻「summaries 停 W44/feed 停 11 月」）；后台 bash 相对路径按 frontend/ 起始——用 `cd <abs> &&` 或绝对路径。

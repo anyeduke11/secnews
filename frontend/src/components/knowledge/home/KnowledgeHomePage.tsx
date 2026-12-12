@@ -16,6 +16,7 @@ import {
 import { getReviewStats, listDueReviews, type ReviewStats } from '../../../api/action';
 import KnowledgeSearchBar from '../../KnowledgeSearchBar';
 import { KnowledgeTabs } from '../KnowledgeTabs';
+import { LearningLoopPanel } from '../LearningLoopPanel';
 import { GraphView } from './GraphView';
 import { TaxonomyView } from './TaxonomyView';
 import { WikiView, type WikiStats } from './WikiView';
@@ -218,6 +219,11 @@ export function KnowledgeHomePage() {
         {view === 'cards' && (
           <CardsView cards={cards} loading={cardsLoading} loadError={cardsError} onRetry={loadCards} onGraded={afterGrade} />
         )}
+      </div>
+
+      {/* FR-13 (v0.11.0 B5): 学习回路面板 — K3 三态 + 回流趋势 + adoption 历史 (挂区块, 不新增入口) */}
+      <div style={{ marginTop: 24 }}>
+        <LearningLoopPanel days={30} />
       </div>
 
       {/* 既有工作区入口 (原 KnowledgeLayout 骨架, 功能不因主页重排丢失) */}

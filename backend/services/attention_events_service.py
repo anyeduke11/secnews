@@ -8,7 +8,9 @@
 attention_events 表暂无 repo (Batch 3 补 AttentionEventRepository),
 本服务为过渡宿主; 与 attention_scorer (只读评分) 职责分离.
 依赖方向: 仅 import backend.repository.db / backend.services.review_service,
-不触碰 backend.api.
+不触碰 backend.api. FR-13 学习回路快照为本服务追加的只读聚合
+(联查 v1_knowledge_adoptions / job_runs / kl_dead_letters + wiki 产出目录),
+boost 口径复用 kernel_kpi_service.k3_boost 同源.
 """
 from __future__ import annotations
 
@@ -139,3 +141,150 @@ def heatmap_by_day_hour(days: int) -> list[dict]:
         {"date": r["date"], "hour": r["hour"], "count": r["count"]}
         for r in rows
     ]
+
+
+# ---------------------------------------------------------------------------
+# FR-13 学习回路面板聚合 (v0.11.0 B5)
+# ---------------------------------------------------------------------------
+
+#: 空产出目录逐个登记「恢复或退役」的目录清单 (docs/v0.11.0/FR13_OUTPUT_DIRS.md)
+_LOOP_OUTPUT_DIRS = ("digest", "sources", "summaries", "feed")
+
+#: K3 三态 → 面板徽标文案 (PRODUCT_DESIGN §5.2: 未落账 / 无 boost / 正常)
+K3_STATE_LABELS = {
+    "not_recorded": "未落账",
+    "no_boost": "无 boost",
+    "normal": "正常",
+}
+
+
+def _output_dirs_stat() -> dict[str, dict]:
+    """产出目录现状 (文件数 / 最新文件), 诚实反映空目录; 目录缺失记 exists=False."""
+    from backend.services.knowledge_sync import KNOWLEDGE_DIR
+
+    out: dict[str, dict] = {}
+    for name in _LOOP_OUTPUT_DIRS:
+        d = KNOWLEDGE_DIR / name
+        try:
+            files = sorted(
+                (p for p in d.iterdir() if p.is_file() and p.name != ".gitkeep"),
+                key=lambda p: p.stat().st_mtime,
+            )
+            out[name] = {
+                "exists": d.is_dir(),
+                "files": len(files),
+                "newest": files[-1].name if files else None,
+            }
+        except OSError:
+            out[name] = {"exists": False, "files": 0, "newest": None}
+    return out
+
+
+def learning_loop_snapshot(days: int = 30) -> dict[str, Any]:
+    """学习回路面板聚合快照 — GET /api/attention/learning-loop 数据面.
+
+    口径 (V0.11.0_PRD FR-13 / PRODUCT_DESIGN §5.2):
+    - attention: 窗口内 日×类型 聚合 (阅读回流复活度量, 空表如实返回 0)
+    - k3 三态: real adoption 数=0 → not_recorded; 有 real adoption 但窗口内
+      advice_auto_tick meta 无 boost_applied>0 → no_boost; 否则 normal.
+      real = decided_by 非空且非 'demo_user' (demo 单列诚实披露, 不计入 real)
+    - boost 复用 kernel_kpi_service.k3_boost 同源口径, 不另写 SQL
+    - dead_letters: kl_dead_letters 总量/未处置/最后写入 (处置动作属 FR-14)
+    """
+    days = max(1, min(int(days), 365))
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    conn = get_connection()
+
+    # ── 注意力回流: 日聚合 + 类型分布 + 首末事件 ──
+    daily_rows = conn.execute(
+        "SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS count "
+        "FROM attention_events WHERE created_at >= ? "
+        "GROUP BY date ORDER BY date ASC",
+        (cutoff,),
+    ).fetchall()
+    by_type_rows = conn.execute(
+        "SELECT event_type, COUNT(*) AS count FROM attention_events "
+        "WHERE created_at >= ? GROUP BY event_type ORDER BY event_type",
+        (cutoff,),
+    ).fetchall()
+    span = conn.execute(
+        "SELECT MIN(created_at) AS first_at FROM attention_events"
+    ).fetchone()
+    last = conn.execute(
+        "SELECT MAX(created_at) AS last_at FROM attention_events WHERE created_at >= ?",
+        (cutoff,),
+    ).fetchone()
+    attention = {
+        "window_days": days,
+        "total_events": sum(int(d["count"]) for d in daily_rows),
+        "active_days": len(daily_rows),
+        # first_event_at = 全表首事件 (观察窗审计锚点, 不受窗口截断);
+        # last_event_at / total / daily / by_type = 窗口内口径
+        "first_event_at": span["first_at"],
+        "last_event_at": last["last_at"],
+        "by_type": {r["event_type"]: int(r["count"]) for r in by_type_rows},
+        "daily": [{"date": r["date"], "count": int(r["count"])} for r in daily_rows],
+    }
+
+    # ── K3 adoption 台账 (全局, 不受 days 窗口截断历史总量; recent 取 10 条) ──
+    adm = conn.execute(
+        "SELECT COUNT(*) AS total, "
+        "SUM(CASE WHEN decided_by IS NOT NULL AND decided_by != 'demo_user' "
+        "    THEN 1 ELSE 0 END) AS real "
+        "FROM v1_knowledge_adoptions"
+    ).fetchone()
+    dec_rows = conn.execute(
+        "SELECT decision, COUNT(*) AS count FROM v1_knowledge_adoptions "
+        "GROUP BY decision ORDER BY decision"
+    ).fetchall()
+    recent_rows = conn.execute(
+        "SELECT a.knowledge_id, a.case_id, a.decision, a.outcome, "
+        "a.adopted_at, a.decided_by, k.title AS knowledge_title "
+        "FROM v1_knowledge_adoptions a "
+        "LEFT JOIN v1_knowledge k ON k.id = a.knowledge_id "
+        "ORDER BY a.adopted_at DESC, a.id DESC LIMIT 10"
+    ).fetchall()
+
+    from backend.services.kernel_kpi_service import k3_boost
+
+    boost = k3_boost(days)
+    real_adoptions = int(adm["real"] or 0)
+    if real_adoptions == 0:
+        state = "not_recorded"
+    elif int(boost.get("sum_boost_applied") or 0) > 0:
+        state = "normal"
+    else:
+        state = "no_boost"
+
+    k3 = {
+        "state": state,
+        "state_label": K3_STATE_LABELS[state],
+        "adoptions": {
+            "total": int(adm["total"] or 0),
+            "real": real_adoptions,
+            "demo": int(adm["total"] or 0) - real_adoptions,
+            "by_decision": {r["decision"]: int(r["count"]) for r in dec_rows},
+        },
+        "recent": [dict(r) for r in recent_rows],
+        "boost": boost,
+    }
+
+    # ── 死信队列现状 (只读; 处置属 FR-14) ──
+    dl = conn.execute(
+        "SELECT COUNT(*) AS total, "
+        "SUM(CASE WHEN resolved = 0 THEN 1 ELSE 0 END) AS unresolved, "
+        "MAX(created_at) AS last_created_at FROM kl_dead_letters"
+    ).fetchone()
+    dead_letters = {
+        "total": int(dl["total"] or 0),
+        "unresolved": int(dl["unresolved"] or 0),
+        "last_created_at": dl["last_created_at"],
+    }
+
+    return {
+        "window_days": days,
+        "attention": attention,
+        "k3": k3,
+        "dead_letters": dead_letters,
+        "output_dirs": _output_dirs_stat(),
+    }

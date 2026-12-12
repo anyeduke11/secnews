@@ -11,7 +11,7 @@
  */
 import { useState, useEffect, useCallback } from 'react';
 import { listDueReviews, submitReviewGrade } from '../../api/action';
-import { getKnowledgeItem } from '../../api/knowledge';
+import { getKnowledgeItem, postAttentionEvent } from '../../api/knowledge';
 import { useAbortGuard } from '../../hooks/useAbortGuard';
 import { OnboardingHint } from '../layout/OnboardingHint';
 import { ReviewHeader } from './review/ReviewHeader';
@@ -137,6 +137,28 @@ export function ReviewMode() {
   const currentDetail = currentReview
     ? details.get(currentReview.entity_id) ?? null
     : null;
+
+  // ── FR-13 阅读回流埋点: 复习卡 view + 切卡/离开时 dwell ──
+  // 仅 knowledge_item 有效 (hotspot 类不在 knowledge_items, 后端 record_event 拒 404);
+  // dwell_seconds>30 由后端判定转 SM-2, 前端全量上报。失败静默 (不阻断复习)。
+  useEffect(() => {
+    const r = reviews[currentIndex];
+    if (!r || r.entity_type !== 'knowledge_item') return;
+    const start = Date.now();
+    postAttentionEvent({
+      item_id: r.entity_id, event_type: 'view',
+      detail_json: { source: 'review' },
+    }).catch(() => { /* 复习主链不因埋点失败中断 */ });
+    return () => {
+      const seconds = Math.round((Date.now() - start) / 1000);
+      if (seconds > 0) {
+        postAttentionEvent({
+          item_id: r.entity_id, event_type: 'dwell',
+          detail_json: { dwell_seconds: seconds, source: 'review' },
+        }).catch(() => { /* fire-and-forget */ });
+      }
+    };
+  }, [currentIndex, reviews]);
 
   // ── 渲染: 加载状态 ──
 

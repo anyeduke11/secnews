@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B5 FR-10 后终量，2026-12-13）：后端 5,188 passed / 5 skipped · 前端 920 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）· drill 4/4+6/6。
-> 最后更新：2026-12-13 08:40
+> 基线不可退（B5 FR-13 后终量，2026-12-13）：后端 5,201 passed / 5 skipped · 前端 927 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）· drill 4/4+6/6。
+> 最后更新：2026-12-13 09:10
 
 ## 批次状态
 
@@ -13,7 +13,7 @@
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
 | B4 商业载体 | ✅ 收口成立（2026-12-13） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件；复核链 R1/R2→回改 d1dda426→复验 R3（F-I 首判不成立→重做 8b338791→复验成立，四缺陷终态全成立）；后端 5,183/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · CI @8b338791 success · `reviews/v0.11.0-b4/SUMMARY.md`；残留待 owner 见 SUMMARY（keygen 12-27 硬步骤等） |
-| B5 收敛与可见 | 🟡 进行中（FR-10/11 ✅） | FR-10 TLP 分级实化：网关服务端三级判定 + tlp_source 审计 + 拒发留痕（DEV-0556，probe 6/6 + 真实 GREEN 记录）；FR-11 旁路收敛 D13=b：llm_pi_service 等效检查（同判定源 prepare/rehydrate/审计）+ BYPASS_EXEMPTION 豁免登记 + AST 守卫（DEV-0557，5,193/5skip）；余 FR-13（埋点仅 DeepReadMode=0 行根因，主浏览面接线+学习回路面板）/FR-12/FR-14/FR-18 |
+| B5 收敛与可见 | 🟡 进行中（FR-10/11/13 ✅） | FR-10 TLP 分级实化：网关服务端三级判定 + tlp_source 审计 + 拒发留痕（DEV-0556，probe 6/6 + 真实 GREEN 记录）；FR-11 旁路收敛 D13=b：llm_pi_service 等效检查（同判定源 prepare/rehydrate/审计）+ BYPASS_EXEMPTION 豁免登记 + AST 守卫（DEV-0557，5,193/5skip）；FR-13 学习回路与阅读回流：ReviewMode 埋点接线（knowledge_item only）+ `GET /api/attention/learning-loop` 单端点聚合 + LearningLoopPanel 三态挂 /knowledge + 四目录处置登记 100%（DEV-0558，5,201/927；CI @8565b662 success）；余 FR-12/FR-14/FR-18 |
 | B6 发布收口 | ⬜ 未开始 | 观察窗复核、v0.11.0 tag、FR-16 keygen 硬步骤、发布门 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
@@ -40,7 +40,7 @@
 1. B4 commit 分组（FR-16 / FR-9 / FR-17 docs / 数字文档）+ push → 盯 HEAD CI → 派 2 个无上下文只读 reviewer（建议视角：许可与写回的安全边界 / 兼容与门禁数字）→ `reviews/v0.11.0-b4/` → 回改闭环后 B4 代码面收口
 2. FR-6 生产 run 活库执行：LLM 探针恢复后由 owner 在 /work 一屏走六步（键=flow-{advice_id}，trigger_source=user，三件套口径已钉）
 3. FR-15+FR-17 干净机走查：owner 全新环境（exemption §3 checklist + 向导 5 步）
-4. B5 收敛与可见（FR-10/11/13/12/14/18）→ B6 发布收口（含 FR-16 keygen 硬步骤 + 观察窗复核）；全部完成后独立 agent E2E（Spec §8 → `reviews/v0.11.0-e2e/E2E_REPORT.md`）+ 独立 spec 验收（Spec §9）
+4. B5 余量（FR-12 多角色 / FR-14 工程债 / FR-18 定价素材）→ B5 双/三 reviewer 复核链 → B6 发布收口（含 FR-16 keygen 硬步骤 + 观察窗复核：FR-7 真实 adoption、FR-13 attention_events>0 14 天增长）；全部完成后独立 agent E2E（Spec §8 → `reviews/v0.11.0-e2e/E2E_REPORT.md`）+ 独立 spec 验收（Spec §9）
 5. 待 owner：`register_llm_degraded` reason/basis 签字落库（DEV-0542 风险段）；FR-16 私钥 keygen（12-27 trial 到期前）
 
 ## 观察池（本轮新增）
@@ -49,6 +49,7 @@
 - R2 链复验遗留：① `test_run_auto_execute.py`→`test_feature_gates.py` 顺序组合 6 failed（注册表单例泄漏；596e8a92 前树同败=既有债，全量串行绿）→ B14 工程债；② `V1Prototype.tsx:42` 帮助文案残留「升级 (escalate)」（退役文案）→ 随手批；③ `_ensure_material` SELECT→INSERT 非 UPSERT，双线程并发同 advice 理论撞 PK（失败留痕可重试自愈，单机单用户概率极低）→ 观察
 - `ExecutionPlanService.approve` 无信封 CAS（B2 前既有债，R2 reviewer 注记）→ 并入 FR-9 写回审计批评估
 - **B3 复核轮（R1/R2 观察，@2026-12-13）**：① 文档 prose 数字漂移在 generate_meta 钉值槽位外（本轮修 PROJECT core 73→74、scripts/AGENTS 迁移 150→157；候选守卫：prose 纳入 --check 需先给 `scripts/AGENTS.md` 类文件建槽位）；② `v1.ts` decided_by 注释「≤64」与后端校验 200 不符（随手批）；③ SentinelActionPage.test 硬编码 localStorage 键字面量 ×3（应 import `ONBOARDING_STORAGE_KEY` 常量，防漂移）；④ tools_registry 无法表达必填参数（靠 description 软约束 + handler 422 兜底，写回白名单批 FR-9 若扩 POST 面需重估）；⑤ R2 OBS-1 老用户升级首见向导（可跳过/可重入，FR-15 设计内）→ owner 干净机走查一并确认
+- **B5 FR-13 轮（@2026-12-13）**：① 12-10 快照「summaries 停 W44 / feed 停 2026-11」被当轮实测推翻（W50 已生成、feed 属 30 天沉降节奏）——FR 问题描述类快照数字在实施当日必须复跑，设计文档快照只作线索不作验收依据；② 面板每次进入 /knowledge 全表 COUNT 聚合（adoptions/dead_letters），当前毫秒级，数据涨大后需 TTL 缓存（heatmap 无缓存同型先例）→ 观察；③ attention_events 真实增长属生产观察项（埋点已接线，活库仍 0 行）→ B6 窗满按 PRD 验收「>0 且 14 天增长」
 - **B4 轮（@2026-12-13）**：① PRD FR-9「263 条」与活库实测 281（90 critical + 191 warn）漂移——B6 复核口径统一，文档数字以实测为准；② MCP stdio 直启不经 lifespan，FR-16 锁定仅覆盖 SSE 挂载面（开发者路径，DEV-0551 风险⑤）；③ alert_ack_sla_job 无 channel 配置时 dispatch 空转（dispatched:0），提醒可见性依赖 B5 告警渠道联调；④ FR-9 body 参数必填性沿用 registry 同款软约束（description+422 兜底，同 B3-④ 未解）；⑤ 干净机 FR-17 走查 + FR-16 首启 trial 起算点口径（后端首读非装机）→ owner/定价页素材；⑥ 复验 N-2：`POST /api/wiki/write`（MCP 21 tools 家族唯一 HTTP 直连写面）不在 FR-16 锁表——与 proposals 域 copilot-draft/draft-judgment/failed 随前缀过度锁定同属切分表边界，并 FR-18 定价页素材 owner 复核一并裁决；⑦ 复验 N-4：`generate_meta --classify` 不校验路径存在性（不存在路径也输出 core），工具卫生候选；⑧ 复验测试学训：钉值样例必须取自产生器实际输出形态（F-I 首轮红测漏网根因，DEV-0555）
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
@@ -135,6 +136,15 @@
 - 外部事实纪律：Apple 文档核实失败（域校验拒绝+搜索后端 401，2026-12-13）→ 三处显式标「未证实」，执行时官方复核；零代码改动（build_v5_dmg.sh 本批未动）
 - 待 owner：干净机走查 checklist（B6 前）；notarized DMG 留 v1.0.0
 
+
+## B5 已完成（FR-13 学习回路面板与阅读回流复活，DEV-0558）
+
+- **埋点接线**：`ReviewMode.tsx` 复习卡报 `view`、切卡/离开报 `dwell`（dwell_seconds 全量上报，>30 转 SM-2 判定留后端）；仅 `entity_type==='knowledge_item'` 上报（hotspot 不在 knowledge_items，record_event 必 404）。至此埋点面 = DeepRead（既有）+ Review（本批）双路径。
+- **聚合端点**：`GET /api/attention/learning-loop?days=N`（attention_events_service.learning_loop_snapshot）——回流日聚合/类型分布/首末事件 + K3 三态（not_recorded/no_boost/normal，demo_user 与 NULL decided_by 不计 real）+ recent adoption 联查标题 + boost（复用 kernel_kpi_service.k3_boost 同源）+ 死信现状 + 四产出目录计数。单端点、零新 router/service 模块（门禁数字零漂移）。
+- **面板**：`LearningLoopPanel.tsx` 挂 KnowledgeHomePage /knowledge 区块（NAV4 纪律，非新入口），三态骨架/错误重试/诚实空态 + demo 披露条 + 现状条；`normalize()` 防御缺字段。
+- **目录处置登记 100%**：`docs/v0.11.0/FR13_OUTPUT_DIRS.md`——summaries **恢复**（weekly-2026-W50 实测存在，weekly_maintenance 链活跃）/ feed **恢复-正常**（30 天沉降节奏非断链）/ digest、sources **退役**（全仓零写入方；简报能力由 digests 表 + `/` 简报卡承接），退役目录保留磁盘不删（wiki 根属 owner 域）。
+- **验收状态**：面板三态组件测试 5 ≥3 ✅ · K3 KPI 非 null（活库 boost sum=11 / runs_with_meta=20 / last_run 2026-12-12）✅ · 目录登记 4/4 ✅ · attention_events>0 且 14 天增长 → **生产观察项**（埋点已接、活库 0 行，B6 窗满复核，同 FR-7 adoption 处置）。
+- **数字**：后端全量 5,201 passed / 5 skipped（474.99s，+8）· 前端全量 927 passed（+7）· tsc 0 错 · vite build ✓ · ruff ✓ · `generate_meta --check` OK。
 
 ## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）
 

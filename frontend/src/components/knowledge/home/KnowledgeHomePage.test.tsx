@@ -176,7 +176,8 @@ describe('KnowledgeHomePage — /knowledge 主页 (V9-B5)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('知识库'));
     expect(screen.getByRole('tab', { name: '知识图谱' })).toBeInTheDocument();
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
+    // FR-13 后全量失败时学习回路面板也带一个重试按钮 → 断言存在而非唯一
+    expect(screen.getAllByRole('button', { name: '重试' }).length).toBeGreaterThan(0);
     expect(screen.queryByText(/图谱暂无数据/)).toBeNull();
   });
 });

@@ -206,6 +206,11 @@ def test_terminal_states_honest_mapping(temp_db, monkeypatch) -> None:
     conn.execute("UPDATE v1_runs SET status='failed' WHERE id=?", (arts["run"]["id"],))
     steps = {s["key"]: s for s in flow.flow_state(advice_id)["steps"]}
     assert steps["run"]["status"] == "failed"
+    # R2-①: ⑤步门同样拒绝 (action 回 running 态下 advance 不再放行终局 run)
+    conn.execute("UPDATE v1_actions SET status='running' WHERE id=?",
+                 (arts["action"]["id"],))
+    with pytest.raises(flow.ApprovalFlowError, match="已终局"):
+        flow.advance(advice_id, "run")
 
     # plan 信封 rejected → ⑥ failed 且 advance 抛错 (P5 误导按钮反证)
     import json as _json

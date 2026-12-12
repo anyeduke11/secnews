@@ -295,6 +295,11 @@ def _step_run(_advice_id: str, c: dict, op: str) -> dict[str, Any]:
     a = c["action"]
     if a is None or a["status"] not in ("approved", "running"):
         raise ApprovalFlowError("run", "行动未 approved (先完成④)")
+    if c["run"] is not None and c["run"]["status"] in ("failed", "cancelled", "timed_out"):
+        # 复核 R2-①: run 终态与 action/judgment/plan 同款守卫, 显示/可达一致
+        raise ApprovalFlowError(
+            "run", f"run 状态 {c['run']['status']} 已终局 (重试需屏外走 "
+                   "action retry 路径新建 run)")
     if a["status"] == "running" and c["run"] is None:
         # 复核 R1-P4: start 两步非原子的残缺中间态 (action 已 running 无 run)
         raise ApprovalFlowError(

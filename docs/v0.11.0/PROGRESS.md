@@ -42,6 +42,8 @@
 ## 观察池（本轮新增）
 
 - `check_v1_endpoint_parity.py` 存量 15 条 MISS（skill-registry 9 / codegarden 4 / dsh 1 / trends 1——退役域 EXPECTED 表未清；非 CI 门）→ B5/工程债批处置
+- R2 链复验遗留：① `test_run_auto_execute.py`→`test_feature_gates.py` 顺序组合 6 failed（注册表单例泄漏；596e8a92 前树同败=既有债，全量串行绿）→ B14 工程债；② `V1Prototype.tsx:42` 帮助文案残留「升级 (escalate)」（退役文案）→ 随手批；③ `_ensure_material` SELECT→INSERT 非 UPSERT，双线程并发同 advice 理论撞 PK（失败留痕可重试自愈，单机单用户概率极低）→ 观察
+- `ExecutionPlanService.approve` 无信封 CAS（B2 前既有债，R2 reviewer 注记）→ 并入 FR-9 写回审计批评估
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
 

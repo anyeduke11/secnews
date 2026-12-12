@@ -136,6 +136,11 @@ describe('AdviceQueuePanel', () => {
     const badges = screen.getAllByTestId('advice-low-relevance');
     expect(badges).toHaveLength(1);
     expect(badges[0]).toHaveTextContent('低相关');
+    // FR-2 provider 标注: trial 行 provider=sensenova, 普通行 provider=pi, 均须渲染
+    const rows = screen.getAllByTestId('advice-row');
+    const texts = rows.map((r) => r.textContent ?? '');
+    expect(texts.some((t) => t.includes('sensenova'))).toBe(true);
+    expect(texts.some((t) => t.includes('pi'))).toBe(true);
   });
 
   it('C-8: 未选择情报时生成按钮禁用, 不发 POST; 页面无自由文本 ID 输入框', async () => {

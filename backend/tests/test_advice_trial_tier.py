@@ -133,3 +133,69 @@ def test_preset_pack_seeded_idempotent(temp_db) -> None:
     for pid in ("PRESETCLOUDINTERNETPROF222", "PRESETMANUFACTURINGPRF2222"):
         model = org_profile_service.row_to_model(r.get(pid))
         assert model.status == OrgProfileStatus.active
+
+
+# --------------------------------------------------------------------------
+# R1-P1 补测 (2026-12-12 复核回改): relevance_caller 存在时的 trial×AI 语义
+# trial 只在「AI 未参与判定 / 判定异常」时按字面分数兜底触发; AI 明确判无关是
+# 语义否决 → 阻断, 不得让字面分 [0.3,0.5) 反向推翻 AI 判定生成 trial 草稿。
+# 生产主路径 (advice_tick / pilot) 恒注入 relevance_caller, 故这些组合是真实语义。
+# 画像: 金融 + kafka3.6 + 等保2.0, 情报命中「金融」 → 字面 score≈0.333 (trial 区间)
+# --------------------------------------------------------------------------
+def _profile_trial_band() -> dict:
+    return _profile(
+        OrgProfileRepository(), industry="金融", tech=["kafka 3.6"], compliance=["等保2.0"]
+    )
+
+
+def _gen_with_rel(profile, intel, relevance_caller):
+    ai = FakeAI()
+    created = advice_service.generate_for_intel(
+        intel["id"],
+        profile_ref=profile["id"],
+        repo=AdviceRepository(),
+        profile_repo=OrgProfileRepository(),
+        intel_repo=IntelRepository(),
+        suppress_repo=AdviceSuppressRepository(),
+        ai_caller=ai,
+        relevance_caller=relevance_caller,
+    )
+    return created, ai
+
+
+def test_ai_judges_relevant_overrides_trial_band(temp_db) -> None:
+    # 字面分在 trial 区间, 但 AI 判定相关 → 生成且 low_relevance=0 (AI 语义覆盖字面标注)
+    profile = _profile_trial_band()
+    intel = _intel("h-fr3-rel-yes")
+    created, _ = _gen_with_rel(profile, intel, lambda p, i: True)
+    assert created is not None and len(created) == 3
+    assert all(d["low_relevance"] == 0 for d in created), "AI 判相关不得被字面分标低相关"
+
+
+def test_ai_judges_irrelevant_blocks_despite_trial_band(temp_db) -> None:
+    # 关键修正: AI 明确判无关 = 语义否决 → 阻断, 不因字面分落在 [0.3,0.5) 仍生成 trial
+    profile = _profile_trial_band()
+    intel = _intel("h-fr3-rel-no")
+    created, ai = _gen_with_rel(profile, intel, lambda p, i: False)
+    assert created == [], "AI 判无关必须阻断, 不得生成 trial 草稿"
+    assert ai.calls == 0
+    rec = advice_service.active_suppression(
+        intel["id"],
+        repo=AdviceSuppressRepository(),
+        profile_repo=OrgProfileRepository(),
+    )
+    assert rec is not None and rec["decision"] == "no_relevant_profile"
+
+
+def test_ai_judge_exception_falls_back_to_trial_band(temp_db) -> None:
+    # AI 判定抛异常 → fail-open 按字面分数兜底 → 落 [0.3,0.5) → trial 生成带标
+    profile = _profile_trial_band()
+    intel = _intel("h-fr3-rel-exc")
+
+    def _boom(p, i):
+        raise RuntimeError("relevance LLM down")
+
+    created, _ = _gen_with_rel(profile, intel, _boom)
+    assert created is not None and len(created) == 3
+    assert all(d["low_relevance"] == 1 for d in created), "判定异常按字面 trial 兜底"
+

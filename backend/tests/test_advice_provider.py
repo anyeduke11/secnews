@@ -64,11 +64,13 @@ def test_record_llm_call_success_sets_snapshot(temp_db) -> None:
 
 
 def test_record_llm_call_failure_does_not_overwrite(temp_db) -> None:
-    record_llm_call(provider="pi", model="pi-m", task="scenario_advice", ok=True)
+    # 复核 R1-P8: 真正测「不覆盖」——先建立成功快照, 再用失败调用试图覆盖, 断言保留。
     clear_last_llm_provider()
-    # 失败调用不得写快照 (否则会把失败 provider 记成产出来源)
+    record_llm_call(provider="pi", model="pi-m", task="scenario_advice", ok=True)
+    assert get_last_llm_provider() == ("pi", "pi-m")
+    # 失败调用不得覆盖既有成功快照 (否则产出物会挂上失败的 provider 名, 来源失真)
     record_llm_call(provider="agnes", model="a", task="scenario_advice", ok=False, error="429")
-    assert get_last_llm_provider() is None
+    assert get_last_llm_provider() == ("pi", "pi-m"), "失败调用不得覆盖既有成功快照"
 
 
 def test_clear_resets_snapshot(temp_db) -> None:

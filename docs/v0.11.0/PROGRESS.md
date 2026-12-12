@@ -8,8 +8,8 @@
 
 | 批次 | 状态 | 备注 |
 |---|---|---|
-| B0 交付链止血 | 🟡 待 CI 验证 | 5 分组 commit 已推送（HEAD=4976b1dd+根卫生修复待提交）；tag v0.9.0/v0.10.0 已推；上次 CI backend job 失败（根卫生守卫），修复文件已 git mv，随 B1 提交验证 |
-| B1 供给解锁 | 🔄 进行中 | FR-3 完成（已提交 cc9cc959）；FR-2 完成（本批，待提交）；B1 收口剩观察窗项（tick 7 日 / 阻断率） |
+| B0 交付链止血 | ✅ 收口 | CI run 48988483055 全 job success（含根卫生修复）；tag+push 达成 |
+| B1 供给解锁 | 🟡 复核修订已回改 | FR-3 `cc9cc959` + FR-2 `bca1287d` 均 CI success；双 reviewer 复核 R1 判 P1/P2 不成立 → 已修（judged 语义/pilot 不代确认 trial/indeterminate 三态等 8 项，见 `reviews/v0.11.0-b1/SUMMARY.md`）；剩回归确认+R2 轮复核+观察窗项 |
 | B2-B6 | ⬜ 未开始 | 依赖 B1 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）

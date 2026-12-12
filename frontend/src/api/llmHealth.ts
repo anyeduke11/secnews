@@ -13,6 +13,8 @@ export interface DegradedModeStatus {
   /** 一等降级状态: 实时全通道不可用, 或存在未撤销的显式注册 */
   active: boolean;
   available: boolean;
+  /** 无确证可用且存在「不可判得」通道: 文案必须说「无法确认」而非断言全断 */
+  indeterminate?: boolean;
   usable_providers: string[];
   /** 显式注册记录 (owner 豁免留痕, 可审计) */
   registered: {

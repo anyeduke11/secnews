@@ -419,16 +419,24 @@ def generate_for_intel(
         score = match_score(profile, intel["payload"], intel.get("item_type"))
         if score < MATCH_THRESHOLD:
             relevant = False
+            judged = False  # AI 是否给出明确语义判定 (成功返回, 非异常兜底)
             if relevance_caller is not None:
                 try:
                     relevant = bool(relevance_caller(profile, intel))
-                except Exception as exc:  # fail-open: AI 判定异常按不相关处理
+                    judged = True
+                except Exception as exc:  # fail-open: AI 判定异常按字面分数兜底
                     logger.warning("AI 相关性判定失败 intel={} profile={}: {}", intel_ref, profile.id, exc)
                     relevant = False
                     # 判定异常按字面兜底口径留痕 (PRD §7 E-03)
                     blocked_by_ai = False
-                    fallback_note = "AI 相关性判定异常, 按不相关处理"
+                    fallback_note = "AI 相关性判定异常, 按字面分数兜底"
             if not relevant:
+                # 复核 R1-P1 (2026-12-12): trial 只在「AI 未参与判定」时由字面分数
+                # 触发 —— AI 明确判无关 = 语义否决, 直接阻断 (设计文档 §3.2
+                # 「与所有画像明确无关 → 不生成」); 不得让字面分反向推翻 AI 判定。
+                if judged:
+                    blocked.append(profile.id)
+                    continue
                 if score >= TRIAL_THRESHOLD:
                     # FR-3 trial 态: 不阻断, 继续生成并标低相关 (K3 学习回路可见)
                     trial_ids.add(profile.id)
@@ -436,7 +444,7 @@ def generate_for_intel(
                     blocked.append(profile.id)
                     if relevance_caller is None:
                         blocked_by_ai = False
-                        fallback_note = f"字面 match_score (<{MATCH_THRESHOLD})"
+                        fallback_note = f"字面 match_score (<{TRIAL_THRESHOLD})"
                     continue
         missing = [
             advice_type
@@ -453,7 +461,7 @@ def generate_for_intel(
         prompt = _build_prompt(load_advisor_template(), intel, profile)
         parsed = None
         # v0.11.0 FR-2: 本轮生成前清空 provider 快照, 生成后读取真实 provider
-        # (来自 ai_hub 统一记录入口的 contextvar); 注入 caller 无真实调用则留 None。
+        # (来自 ai_hub 统一记录入口的线程局部快照); 注入 caller 无真实调用则留 None。
         from backend.services.ai_hub.usage import (
             clear_last_llm_provider,
             get_last_llm_provider,

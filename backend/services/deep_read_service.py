@@ -383,7 +383,7 @@ class DeepReadService:
         sections_json, content_md = _build_payload(category, sections, framework, headline)
 
         # provider/model 记账: 优先取本轮真实成功调用的 provider (ai_hub 统一记录
-        # 入口的 contextvar 快照, v0.11.0 FR-2 —— 标注来自实际跑的链, 非推导)。
+        # 入口的线程局部快照, v0.11.0 FR-2 —— 标注来自实际跑的链, 非推导)。
         # 快照不可得 (mock 测试 / 旁路未记录) 时退回 router 推荐 + 当前 model 推导。
         # 推导仍必须用**同一个** DEEP_READ_TASK 查询, 否则记下来的 provider/model
         # 与实际跑的那条链不是一条 (历史上这里写死 "summary", 记的是 FLASH 档)。

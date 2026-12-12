@@ -20,17 +20,24 @@ DEGRADED_MODE_KEY = "llm_degraded_mode"
 def compute_live_state(snapshot: dict[str, Any]) -> dict[str, Any]:
     """从 llm_health_snapshot 结果确定性计算「是否全通道不可用」。
 
-    口径: 至少一个 provider ``routing.allowed=True`` 即未降级; 全部 False
-    (或 snapshot 不可得/无 provider) 即降级。``degraded_unknown`` 不视作可用。
+    口径: 至少一个 provider ``routing.allowed=True`` 即未降级。三态分列
+    (复核 R1-P7): 明确 allowed=False → unavailable; ``routing=None`` /
+    ``degraded_unknown`` (门禁异常, 不可判得) → **indeterminate**, 不计为
+    可用也不计为确证不可用 —— 无可用且有不可判得时, 展示层必须说
+    「无法确认」而不是断言「无可用通道」(不臆测承诺)。
     """
     if not snapshot.get("ok"):
-        return {"available": False, "usable_providers": [], "unavailable": ["snapshot_error"]}
+        return {"available": False, "usable_providers": [], "unavailable": [],
+                "indeterminate": ["snapshot_error"]}
     providers = snapshot.get("providers") or {}
     usable: list[str] = []
     unavailable: list[str] = []
+    indeterminate: list[str] = []
     for name, snap in providers.items():
-        routing = snap.get("routing") or {}
-        if routing.get("allowed") and not routing.get("degraded_unknown"):
+        routing = snap.get("routing")
+        if routing is None or routing.get("degraded_unknown"):
+            indeterminate.append(name)
+        elif routing.get("allowed"):
             usable.append(name)
         else:
             unavailable.append(name)
@@ -38,6 +45,7 @@ def compute_live_state(snapshot: dict[str, Any]) -> dict[str, Any]:
         "available": bool(usable),
         "usable_providers": usable,
         "unavailable": unavailable,
+        "indeterminate": indeterminate,
     }
 
 
@@ -59,9 +67,13 @@ def get_degraded_status(snapshot: dict[str, Any], *, settings_repo: Any | None =
     except Exception:  # 注册记录不可得不影响实时判定 (fail-soft)
         registered = None
     reg_active = bool(registered and not registered.get("revoked"))
+    # indeterminate: 无确证可用、且存在「不可判得」通道 → 横幅用「无法确认」文案
+    # (复核 R1-P7: 不可判得 ≠ 确证全断, 展示层不得臆测断言)。
+    indeterminate = (not live["available"]) and bool(live["indeterminate"])
     return {
         "active": (not live["available"]) or reg_active,
         "available": live["available"],
+        "indeterminate": indeterminate,
         "usable_providers": live["usable_providers"],
         "registered": registered if reg_active else None,
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

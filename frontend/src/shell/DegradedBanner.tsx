@@ -41,7 +41,7 @@ export function DegradedBanner() {
   }, [load]);
 
   if (!dm?.active || dismissed) return null;
-  const allDown = !dm.available;
+  const allDown = !dm.available && !dm.indeterminate;
   return (
     <div
       role="status"
@@ -65,7 +65,9 @@ export function DegradedBanner() {
         <strong>AI 降级模式</strong>
         {allDown
           ? '：当前无可用模型通道，建议生成、深度阅读等 AI 功能暂不可用；采集、知识库检索等非 AI 能力不受影响。'
-          : '：部分模型通道受限，AI 产出质量可能下降并已在结果上标注。'}
+          : dm.indeterminate
+            ? '：AI 通道健康状态无法确认，部分 AI 功能可能不可用或质量受限（判定异常时如实存疑，不断言通道全断）。'
+            : '：部分模型通道受限，AI 产出质量可能下降并已在结果上标注。'}
         {dm.registered?.reason ? `（${dm.registered.reason}）` : ''}
       </span>
       <button

@@ -1,9 +1,29 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0528_DEV-0528.md`](docs/devlog/archive-DEV-0528_DEV-0528.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0529_DEV-0529.md`](docs/devlog/archive-DEV-0529_DEV-0529.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0543] 2026-12-12 · v0.11.0 B1 双 reviewer 独立复核与回改（trial×AI 语义修正 + pilot 不代确认低相关）
+
+- **时间**: 2026-12-12 23:25–23:50
+- **类型**: 独立复核闭环（实现与验证分离）+ 复核回改
+- **关联文件**: `reviews/v0.11.0-b1/round1-correctness.md`（新增）, `round2-compat-data.md`（新增）, `SUMMARY.md`（新增，逐条处置表）, `backend/services/advice_service.py`（judged 语义 + fallback_note）, `backend/services/workbench_pilot_service.py`（低相关不代确认）, `backend/services/llm_degraded_mode.py`（三态分列 indeterminate）, `frontend/src/shell/DegradedBanner.tsx`/`.test.tsx`、`frontend/src/api/llmHealth.ts`（无法确认文案）, `backend/tests/test_advice_trial_tier.py`（+3 组合用例）, `test_llm_degraded_mode.py`（+1）, `test_advice_provider.py`（失败不覆盖改真语义）, `frontend/.../AdviceQueuePanel.test.tsx`（provider 断言）, `scripts/register_llm_degraded.py`（新增 CLI）, `docs/v0.11.0/V0.11.0_PRODUCT_DESIGN.md`（§3.2 spec 漂移修正）, `159_advice_provider.sql`（注释修正）
+- **问题描述**: 按仓规派两名无上下文只读 reviewer 复核 cc9cc959+bca1287d。R1（正确性/防作弊）判两点**不成立**：① trial 与 AI 相关性判定组合语义双向偏离设计文档且零测试——AI 明确判无关时字面分 [0.3,0.5) 仍生成 trial（推翻语义否决），且生产主路径（tick/pilot 恒注入 relevance_caller）走的正是未测路径；② pilot 无条件 confirm 全部草稿，trial 草稿绕过人工研判，低相关徽标形同虚设。另有 P3-P8 小项（留痕文案 <0.5 失真/设计文档 trial_low_relevance 值域静默漂移/过时 contextvar 注释×3/register_degraded_mode 无入口/不可判得谎报全断/失败不覆盖测试名不副实）。R2（兼容/数据盘）基本成立，指出活库 159 未落（运维时序）与 381 条历史阻断整体过期的一次性数据效应需显式声明。
+- **实现思路**（技术决策原因）:
+  - trial 语义收敛为「**字面兜底档**」而非「独立否决推翻档」：relevance_caller 成功返回即构成 AI 语义判定（judged=True）——判无关 → blocked（设计文档「明确无关不生成」），判相关 → allowed 无标；仅无 caller 或判定异常走字面三态（≥0.3 trial / <0.3 blocked）。pilot 路径经此修正天然不再产 trial（其 relevance 恒成功），judge_error 场景才产——再叠加 pilot 跳过 confirm 低相关草稿的双保险。
+  - 不可判得（routing=None/degraded_unknown）单列 `indeterminate`：active 仍 True（降级一等状态须可见），但横幅文案分列「无可用通道」（确证）vs「健康状态无法确认」（存疑），兑现「不臆测」承诺。
+  - 注册入口走 `scripts/register_llm_degraded.py` CLI 而非 router（单用户机器 owner 自助；observability_router 行数豁免余量仅 1 行，禁扩）。
+- **核心变更**: 复核 8+5 项逐条处置（表见 `reviews/v0.11.0-b1/SUMMARY.md`）；观察池 2 条（预置画像删除复活→并入 FR-15 验收；digest provider 列→并入 B5-FR-14）；活库处置：init_db 应用 159（provider 列已落）。
+- **测试验证**（均本轮实测）:
+  - 全量后端：`pytest backend/tests/ -q` → **5,109 passed / 5 skipped / 483.51s**（5,105+4：trial 组合 3 + degraded indeterminate 1，零倒退）。
+  - 关联集：`-k "pilot or advice or tick or suppress or degraded"` → **164 passed / 16.54s**；trial+provider+degraded **18 passed**；suppression+service **32 passed**。
+  - 前端：`vitest run` → **123 files / 886 passed**（+1 用例：indeterminate 文案；+2 provider 渲染断言）；`tsc --noEmit` 0 错。
+  - reviewer 独立复算吻合项：5,105/5、69、5/6/23、123/885、meta 153/156、活库 org_profiles=3/158 已应用/种子幂等、迁移无 INSERT——**未发现伪造通过**。
+- **潜在风险**:
+  - **381 条历史阻断整体过期（R2-P2，设计内一次性效应）**：预置包使 active 画像集 1→3，按既有覆盖过期规则旧记录全部失效；后端重启后 tick 将对最近 24h 窗口情报重新生成（≤10 条×3 类/tick，其中低相关档带标注、不进 pilot 自动确认）。这正是 FR-3 要解锁的对象，但用户盘中「已挡」区历史可解释性变化须在发布说明披露。
+  - pilot judge_error 时仍产 trial 草稿（落人工队列），属设计内逃生门。
+  - FR-2 豁免注册待 owner 执行 `scripts/register_llm_degraded.py --reason --basis`（活库未注册，横幅现走实时判定）。
 ## [DEV-0542] 2026-12-12 · v0.11.0 B1-FR-2 AI 降级一等状态 + provider 产出标注（D17=a）
 
 - **时间**: 2026-12-12 22:55–23:20（收口回归 23:17）
@@ -478,36 +498,3 @@
   ② 若未来某模块需特殊时间语义（如本地时区），不能再复用该 util（现在它们全用 UTC，语义统一）；
   ③ `desktop/package.json` 0.9.0 与后端 0.8.12 的差异仍在，属发布里程碑口径，**正式 v0.9.0 置位时**应由 owner 统一 bump
   version.py + frontend/package.json（守卫会拦住漏掉 frontend 的情况）。
-## [DEV-0529] 2026-12-07 · P1 治理批 · `cleanup_history` 表不存在静默吞没根因修复 + 回归守卫
-
-- **类型**: Bug修复（静默失败 / 误导性 ok）；零端点增删（CR-1 净增 0），services 计数保持 149。
-- **关联模块**: `maintenance:cleanup` · `services/maintenance/retention`。
-- **背景**: 承接 `docs/audit/REPO_QUALITY_ANALYSIS_2026-12-07.md` 的 D2「宽泛异常吞没 / 失败静默」。第一性原理复核后**收窄并重构了该项**——
-  822 处 `except Exception` 绝大多数是「有日志 + 有降级返回 + 有计数」的健康防御式降级（如 `run_auto_execute_tick` 的 `logger.error` +
-  `_settle_abandoned_run` + `stats["failed"]` 计数），**不是**可靠性根因；真违反「失败显式可归因」公理的是 `cleanup_history` 这类
-  「静默吞掉 + 返回误导性 ok」的死代码。
-- **问题描述（可复现）**: `backend/services/maintenance/retention.py::cleanup_history` 扫描 `sync_history / collection_history /
-  hotspot_history / export_cache` 四张表，全用 `except Exception: pass` 吞没。实测这四张表**在当前 schema 全部不存在**：
-  `sync_history` 已在 migration 137（四域删除）被 `DROP TABLE`；`collection_history` / `hotspot_history` 从未有过 `CREATE TABLE`；
-  `export_cache` 实为文件缓存（`data/export_cache.html`）而非 DB 表。即该函数**永远返回 `total_rows=0`**，而 API 文档仍写
-  "Delete historical data"，让调用方误以为清理成功——典型「空转 + 误导」双反模式。
-- **实现思路**: 按「表存在性」分流，而非一刀切吞异常：表存在 → 正常 count/delete；表不存在（`sqlite3.OperationalError` 且含
-  `no such table`）→ 记入响应字段 `missing_tables`（**显式报告**，不再静默）；其他 DB 错误（锁 / 约束 / SQL 损坏）→ **原样上抛**，
-  绝不吞没。抽内部 `_cleanup_one(table, ts_col)` 统一四条路径，消除重复。
-- **核心变更**:
-  - `backend/services/maintenance/retention.py`: 重写 `cleanup_history`；新增 `missing_tables` 返回字段；`except: pass` → 表缺失登记
-    / 真错误上抛；补完整 docstring 说明根因。
-  - `backend/api/maintenance_db_api.py`: `/maintenance/cleanup` docstring 如实标注「sync_history 已 DROP / export_cache 是文件缓存，
-    不存在会列入 missing_tables」。
-  - `backend/tests/test_cleanup_history_tables.py`（新建）: 3 条回归守卫——① 四表缺失时 `missing_tables` 全列、`deleted` 为空；
-    ② 真实存在的表正常 count/delete 且不计 missing；③ `database is locked` 等真错误必须上抛（负例）。
-- **测试验证**:
-  - 本模块定向: `pytest backend/tests/test_cleanup_history_tables.py test_maintenance_api.py test_history_api.py
-    test_wiki_archiver_retention.py test_repo_write_guard.py -q` → **55 passed**（含新守卫 3 条）。
-  - 实跑核实行为: `cleanup_history(days=90, dry_run=True)` → `deleted={}`、`missing_tables=['sync_history','collection_history','hotspot_history','export_cache']`、`total_rows=0`。
-  - 静态门: `ruff check` 三文件 All passed；`generate_meta.py --check` → 81/71/149/150/21 全 OK（架构数字未变）。
-  - 全量 pytest（排除本机容器不可用的 sandbox-exec / socket / port-probe 用例）: **4866 passed / 5 skipped**；21 条失败均为
-    `sandbox-exec: Operation not permitted` 类环境限制（macOS seatbelt 无法在受限容器 apply），与本改动无关，CI 正常 runner 下应绿。
-- **潜在风险**: ① `missing_tables` 是新增响应字段，前端实测只读 `deleted`/`total_rows`，向后兼容；② 四张表当前全不存在 → 该清理功能实质仍空转，
-  真正的「历史清理」已迁到 `quality_check_logs`（`archive_quality_logs`，有覆盖）；本批只负责「不再撒谎」，不负责重建已退役历史表；
-  ③ 若彻底删除死代码须 owner 裁决（涉及 `/maintenance/cleanup` 端点去留）。

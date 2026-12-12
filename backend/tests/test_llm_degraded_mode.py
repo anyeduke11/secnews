@@ -77,6 +77,31 @@ def test_snapshot_error_counts_as_unavailable() -> None:
     assert st["active"] is True
 
 
+def test_indeterminate_flagged_not_asserted_all_down() -> None:
+    # R1-P7: 某 provider route_gate 抛异常 → routing=None → 不可判得, 不计可用也不计
+    # 确证不可用。无可用时 active 仍 True (横幅须可见), 但 indeterminate=True 让展示层
+    # 说「无法确认」而非断言「无可用通道」。
+    snap = {
+        "ok": True,
+        "providers": {
+            "pi": {"routing": None},          # 判定异常
+            "sensenova": {"routing": None},   # 判定异常
+        },
+    }
+    st = get_degraded_status(snap, settings_repo=FakeSettings())
+    assert st["active"] is True and st["available"] is False
+    assert st["indeterminate"] is True, "不可判得必须单列, 不得被当作确证全断"
+    # 反之: 有一个确证可用 → indeterminate 不触发
+    snap2 = {
+        "ok": True,
+        "providers": {
+            "pi": {"routing": {"allowed": True, "degraded_unknown": False}},
+            "agnes": {"routing": None},
+        },
+    }
+    assert get_degraded_status(snap2, settings_repo=FakeSettings())["indeterminate"] is False
+
+
 def test_health_snapshot_exposes_degraded_mode(temp_db, monkeypatch) -> None:
     # 全部 provider 门禁拒 → snapshot 顶层 degraded_mode.active=True
     monkeypatch.setattr(

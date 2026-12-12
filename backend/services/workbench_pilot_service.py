@@ -343,6 +343,11 @@ def _run_chain(
                 for d in drafts:
                     did = str(d.get("id"))
                     advice_ids.append(did)
+                    # 复核 R1-P2 (2026-12-12): trial 草稿 (low_relevance=1) 不代确认 —
+                    # 「低相关」的定位是供人工研判 (FR-3/K3 可见), pilot 自动 confirm
+                    # 会让它绕过队列, 徽标形同虚设。
+                    if d.get("low_relevance"):
+                        continue
                     advice_service.confirm(did)
                 if drafts:
                     res.advice_text = _text_of(drafts[0])

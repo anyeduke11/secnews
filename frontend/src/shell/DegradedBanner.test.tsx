@@ -54,6 +54,18 @@ describe('DegradedBanner', () => {
     expect(screen.getByTestId('ai-degraded-banner')).toHaveAttribute('role', 'status');
   });
 
+  it('indeterminate (判定异常, 不可判得): 文案说「无法确认」不断言全断 (R1-P7)', async () => {
+    global.fetch = mockHealth({
+      active: true, available: false, indeterminate: true, usable_providers: [],
+      registered: null, checked_at: '2026-12-12T00:00:00+00:00',
+    });
+    render(<DegradedBanner />);
+    await waitFor(() => expect(screen.getByTestId('ai-degraded-banner')).toBeInTheDocument());
+    const text = screen.getByTestId('ai-degraded-banner').textContent ?? '';
+    expect(text).toContain('无法确认');
+    expect(text).not.toContain('无可用模型通道');
+  });
+
   it('显式注册 reason 透出 (豁免可审计)', async () => {
     global.fetch = mockHealth({
       ...ACTIVE_ALL_DOWN,

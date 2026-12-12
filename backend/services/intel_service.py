@@ -655,6 +655,15 @@ def list_items(
     return {"items": [_to_dict(r) for r in rows], "counts": counts}
 
 
+def get_item(item_id: str, *, repo: IntelRepository | None = None) -> dict[str, Any]:
+    """单条读取 (v0.11.0 FR-8 builtin_fetch 只读面); 不存在抛 NotFoundException。"""
+    repo = repo or IntelRepository()
+    row = repo.get(item_id)
+    if row is None:
+        raise NotFoundException(f"情报 {item_id} 不存在")
+    return _to_dict(row)
+
+
 def list_hotspot_candidates(
     *, since_iso: str, limit: int = 10, repo: IntelRepository | None = None
 ) -> list[dict[str, Any]]:

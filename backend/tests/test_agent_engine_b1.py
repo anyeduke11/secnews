@@ -57,9 +57,16 @@ def clean_registry():
 # --------------------------------------------------------------------- registry
 class TestToolsRegistry:
     def test_builtin_endpoints_are_get_only(self):
+        # v0.11.0 FR-8 端点清单守卫 (PRD 验收「实现 3→10」+ action.list 链闭环=11;
+        # 增删必须同步改此清单并给每个端点一个 handler 存在性用例, 防止白名单指向不存在的路径)
         eps = tr.registry()
-        assert {e.id for e in eps} == {"hotspots.list", "knowledge.items", "interest.weights"}
+        assert {e.id for e in eps} == {
+            "hotspots.list", "knowledge.items", "interest.weights",          # B1 原 3
+            "intel.items", "intel.detail", "case.list", "action.list",
+            "run.list", "run.receipt", "alert.list", "advice.drafts",        # FR-8 扩 8
+        }
         assert all(e.method == "GET" for e in eps), "白名单里出现非 GET 即违背只读取数红线"
+        assert all("{" not in e.path and "}" not in e.path for e in eps), "禁路径模板"
 
     def test_write_method_rejected_at_registration(self, clean_registry):
         with pytest.raises(tr.RegistryError):

@@ -35,6 +35,13 @@ async def list_items(
     return {"version": API_VERSION, **result}
 
 
+@router.get("/detail", response_model=None)
+async def get_detail(id: str = Query(..., min_length=1, max_length=40)) -> dict[str, Any]:
+    """单条情报详情 (v0.11.0 FR-8 builtin_fetch 只读面; 不存在 404)。"""
+    item = await asyncio.to_thread(intel_service.get_item, id)
+    return {"version": API_VERSION, "item": item}
+
+
 @router.post("/items", status_code=201, response_model=None)
 async def create_item(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """人工创建情报草案 (created_by=human); 锚点已存在时 409。"""

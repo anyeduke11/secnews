@@ -357,3 +357,9 @@ class RunService:
         if r is None:
             raise RunNotFoundError(f"run {run_id} not found")
         return r
+
+    def get_receipt(self, run_id: str) -> dict[str, Any] | None:
+        """v0.11.0 FR-8 只读面: v1_run_receipts 单行; None = 未落账 (诚实空态)。"""
+        from backend.repository.run_receipt_repo import RunReceiptRepository
+
+        return RunReceiptRepository().get(run_id)

@@ -8,7 +8,8 @@
 - **物化**: ``ensure_agent_dir`` 把 ``registry_payload()`` 写成 ``agent_dir/tools-registry.json``,
   supervisor 经 ``AGENT_ENGINE_TOOL_REGISTRY`` 告知引擎路径; 引擎装载时再次过滤非 GET (双保险)。
 
-端点对应消费场景 (spec B1: 读资讯 / 读知识 / 读兴趣标签)。
+端点对应消费场景 (spec B1: 读资讯 / 读知识 / 读兴趣标签;
+v0.11.0 FR-8 扩面: 读情报 / 案件 / run+回执 / 告警 / 建议 — 态势读取面)。
 """
 from __future__ import annotations
 
@@ -134,6 +135,55 @@ add_endpoint(
     id="interest.weights",
     path="/api/interest/weights",
     description="兴趣标签权重 (内容相关性画像)",
+)
+# --- v0.11.0 FR-8 态势读取面扩展 (C4: 3 → 11; PRD §5 FR-8 端点清单
+#     + action.list 链闭环补登 — run.list 需 action_id, 引擎须先能查行动) --
+add_endpoint(
+    id="intel.items",
+    path="/api/intel/items",
+    description="情报列表 (研判链输入面, 可按状态/域过滤)",
+    params=("status", "intel_domain", "limit", "offset"),
+)
+add_endpoint(
+    id="intel.detail",
+    path="/api/intel/detail",
+    description="单条情报详情 (query 参数 id, 静态路径免模板)",
+    params=("id",),
+)
+add_endpoint(
+    id="case.list",
+    path="/api/v1/cases",
+    description="案件列表 (行链态势)",
+    params=("status", "priority", "owner_role", "subject_id", "limit", "offset"),
+)
+add_endpoint(
+    id="action.list",
+    path="/api/v1/actions",
+    description="行动列表 (需 case_id; 链闭环: case→action_id→run.list)",
+    params=("case_id", "status", "judgment_id", "limit", "offset"),
+)
+add_endpoint(
+    id="run.list",
+    path="/api/v1/runs",
+    description="执行 run 列表 (需 action_id 过滤)",
+    params=("action_id", "status", "limit", "offset"),
+)
+add_endpoint(
+    id="run.receipt",
+    path="/api/v1/run-receipts",
+    description="单 run 人工回执 (三件套账本, query 参数 run_id)",
+    params=("run_id",),
+)
+add_endpoint(
+    id="alert.list",
+    path="/api/observability/alerts/active",
+    description="活跃告警 (24h 窗口, critical 优先)",
+)
+add_endpoint(
+    id="advice.drafts",
+    path="/api/v1/advice",
+    description="建议列表 (研判产出, 可按状态过滤)",
+    params=("status", "advice_type", "profile_ref", "intel_ref", "limit", "offset"),
 )
 
 

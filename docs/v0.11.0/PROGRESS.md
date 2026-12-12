@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B3 R1 回改后刷新，2026-12-13）：后端 5,146 passed / 5 skipped · 前端 912 passed · tsc 0 错 · `generate_meta --check` OK（routers 84 / services 154 / migrations 157）。
-> 最后更新：2026-12-13 04:20
+> 基线不可退（B4 代码面，2026-12-13）：后端 5,181 passed / 5 skipped · 前端 918 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）。
+> 最后更新：2026-12-13 04:45
 
 ## 批次状态
 
@@ -12,7 +12,8 @@
 | B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
-| B4-B6 | ⬜ 未开始 | B4（FR-16/9/17）依赖 B3 扩面已解锁 |
+| B4 商业载体 | 🟡 代码面完成（复核未派） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件已落地；后端 5,181/5skip · 前端 918 · 引擎 91 · drill 4/4+6/6 · 活库 critical 90→0（triage 标注+快照可回滚）；待双 reviewer 收口 |
+| B5-B6 | ⬜ 未开始 | B5（FR-10/11/13/12/14/18）；B6 发布收口 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
 
@@ -35,11 +36,11 @@
 
 ## 下一步（顺序固定）
 
-1. B3 commit+push 后派 2 个无上下文只读 reviewer（R1 链正确性 / R2 兼容门禁安全）→ `reviews/v0.11.0-b3/`，回改闭环后 B3 才算代码面收口终确认
+1. B4 commit 分组（FR-16 / FR-9 / FR-17 docs / 数字文档）+ push → 盯 HEAD CI → 派 2 个无上下文只读 reviewer（建议视角：许可与写回的安全边界 / 兼容与门禁数字）→ `reviews/v0.11.0-b4/` → 回改闭环后 B4 代码面收口
 2. FR-6 生产 run 活库执行：LLM 探针恢复后由 owner 在 /work 一屏走六步（键=flow-{advice_id}，trigger_source=user，三件套口径已钉）
-3. FR-15 干净机走查：owner 在全新 localStorage 走完 5 步向导（可跳过/可重入两项随手验）；本会话仅自动化测试佐证，真机体验留 owner（观察池在册）
-4. B4 商业载体（FR-16 许可 / FR-9 受控写回 / FR-17 签名）→ B5 → B6；全部完成后独立 agent E2E（Spec §8 → `reviews/v0.11.0-e2e/E2E_REPORT.md`）+ 独立 spec 验收（Spec §9）
-5. 待 owner：`register_llm_degraded` reason/basis 签字落库（DEV-0542 风险段）
+3. FR-15+FR-17 干净机走查：owner 全新环境（exemption §3 checklist + 向导 5 步）
+4. B5 收敛与可见（FR-10/11/13/12/14/18）→ B6 发布收口（含 FR-16 keygen 硬步骤 + 观察窗复核）；全部完成后独立 agent E2E（Spec §8 → `reviews/v0.11.0-e2e/E2E_REPORT.md`）+ 独立 spec 验收（Spec §9）
+5. 待 owner：`register_llm_degraded` reason/basis 签字落库（DEV-0542 风险段）；FR-16 私钥 keygen（12-27 trial 到期前）
 
 ## 观察池（本轮新增）
 
@@ -47,6 +48,7 @@
 - R2 链复验遗留：① `test_run_auto_execute.py`→`test_feature_gates.py` 顺序组合 6 failed（注册表单例泄漏；596e8a92 前树同败=既有债，全量串行绿）→ B14 工程债；② `V1Prototype.tsx:42` 帮助文案残留「升级 (escalate)」（退役文案）→ 随手批；③ `_ensure_material` SELECT→INSERT 非 UPSERT，双线程并发同 advice 理论撞 PK（失败留痕可重试自愈，单机单用户概率极低）→ 观察
 - `ExecutionPlanService.approve` 无信封 CAS（B2 前既有债，R2 reviewer 注记）→ 并入 FR-9 写回审计批评估
 - **B3 复核轮（R1/R2 观察，@2026-12-13）**：① 文档 prose 数字漂移在 generate_meta 钉值槽位外（本轮修 PROJECT core 73→74、scripts/AGENTS 迁移 150→157；候选守卫：prose 纳入 --check 需先给 `scripts/AGENTS.md` 类文件建槽位）；② `v1.ts` decided_by 注释「≤64」与后端校验 200 不符（随手批）；③ SentinelActionPage.test 硬编码 localStorage 键字面量 ×3（应 import `ONBOARDING_STORAGE_KEY` 常量，防漂移）；④ tools_registry 无法表达必填参数（靠 description 软约束 + handler 422 兜底，写回白名单批 FR-9 若扩 POST 面需重估）；⑤ R2 OBS-1 老用户升级首见向导（可跳过/可重入，FR-15 设计内）→ owner 干净机走查一并确认
+- **B4 轮（@2026-12-13）**：① PRD FR-9「263 条」与活库实测 281（90 critical + 191 warn）漂移——B6 复核口径统一，文档数字以实测为准；② MCP stdio 直启不经 lifespan，FR-16 锁定仅覆盖 SSE 挂载面（开发者路径，DEV-0551 风险⑤）；③ alert_ack_sla_job 无 channel 配置时 dispatch 空转（dispatched:0），提醒可见性依赖 B5 告警渠道联调；④ FR-9 body 参数必填性沿用 registry 同款软约束（description+422 兜底，同 B3-④ 未解）；⑤ 干净机 FR-17 走查 + FR-16 首启 trial 起算点口径（后端首读非装机）→ owner/定价页素材
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
 
@@ -105,6 +107,32 @@
 - `edcfe077`（R2轮复验 F-1/C1/C2）：cutoff 单源 `_adoption_cutoff()` 三处统一（reuse_stats/ledger 同根因补全）+ test_fr8 命名残尾 + DEV-0549 命令组合实测钉死（107 = fr8+test_agent_engine.py+b1）
 - 复核链：R1（9 发现）→ R2（成立 2 观察）→ R2轮复验（4/5+1）→ 全闭环，SUMMARY 判定**成立**；主链独立复算成立（11 端点零漂移/boost 门槛顺序/三接口字段全符）
 - 终局门禁：后端 5,146/5skip · 前端 912 · tsc 0 · drill 4/4+6/6 · CI @86fc9979/@694db791 success
+
+## B4 已完成（FR-16 许可与试用机制，DEV-0551）
+
+- `backend/license/` 新包：三态机（trial 懒起算 14 天全功能 / active Ed25519 验签+机器绑定 / expired 五 reason 枚举含 clock_rollback）；状态单键 settings `license.v1`（先例 llm_degraded_mode，零新表零迁移）
+- `LicenseGateMiddleware` 锁表=D12 切分表逐行（cases/actions/runs/agents/agent-engine/mcp 写方法 + alerts POST；研判域写面免费；GET 全免）；402 统一 envelope；中间件序位于 TokenAuth 内侧；`HOTSPOT_LICENSE_ENFORCE=0` 逃生阀
+- MCP 装配层锁定：expired → /mcp/sse 不挂载（404 不崩溃）+ withheld 日志；stdio 直启盲区入观察池（DEV-0551 风险⑤）
+- 签发 CLI `scripts/license_issue.py keygen|issue`（私钥 `~/.hotspot-license/ed25519.pem` 永不入库；`PUBLIC_KEY_B64` 空占位期间 activate 恒拒显式报错）；requirements.txt 显式声明 cryptography
+- 前端 LicenseCard（设置→个人画像）：三态徽标/倒计时/机器指纹复制/激活输入 + 状态形状校验
+- 实测：fr16 20 passed（含 CLI 契约）· LicenseCard 6 · 结构守卫 17 · P95 200 次 <100ms · 签发→验签→激活 E2E 过；routers 84→85 / core 74→75
+- 待 owner（B6 硬步骤）：活库 trial **12-27 到期**前 keygen+自签发激活，否则行链被自家锁
+
+## B4 已完成（FR-9 Pi 受控写回 + 告警闭环，DEV-0552）
+
+- 第二注册面 `write_ops_registry.py`（与 builtin_fetch GET 红线完全隔离）：3 op 全映射既有已鉴权 POST 端点；防注入双保险（Python `render_path` 与 TS `renderPath` 同 `^[A-Za-z0-9_-]{1,64}$`）；0600 原子物化 `write-ops.json`
+- 默认关三闸：`AGENT_ENGINE_WRITEBACK=1` 才物化（关闭翻转清残留）+ supervisor 从子进程 env 移除两键 + 引擎 `loadWriteOps` 自闸；另需 `AGENT_ENGINE_TOOLS` 点名 builtin_act（六层 fail-closed 不放松）
+- 引擎 `writeback.ts`：performWrite 回环闸/redirect manual/3xx 拒/64KB 上限；审计 `kind:"writeback"` 同源 JSONL，请求体/响应原文不落审计（GW-4）
+- `alert_ack_sla_job`（jobs 57→58，+25min 错峰）：critical 未 ack ≥24h → detail.escalated_at（同 isoformat 比较，DEV-0550 纪律）+ record_audit + dispatch(source=alert_ack_sla)
+- 存量处置：`scripts/fr9_alert_triage.py` 规则归类（drill_test 1 / test_load 55 / llm_outage 20 / collector_errors 14；未知 metric 拒跑）；副本库 apply→rollback 往返验证后活库 --apply：**critical 90→0**，不删行，快照 `data/fr9-triage/`（gitignored）；drill 打标源头既有（HOTSPOT_DRILL=1）
+- UI 面：AlertsPanel/ActiveAlertsBanner 既有 ack 复用，零改动满足「UI 告警列表+ack」
+- 实测：fr9 15 passed · test_feature_gates 49 passed（58 钉值）· 引擎 vitest **91 passed**（+13）+ tsc 0 + build 过 · drill v0810 **4/4** + v0811 **6/6**（写回面后红线回归）· meta OK（jobs 58）
+
+## B4 已完成（FR-17 签名降级交付 D10=b，DEV-0553）
+
+- 三文档：`SIGNING_RUNBOOK.md`（95 行，codesign→notarytool→staple→spctl 六步 + PyInstaller 自底向上 + entitlements 最小集）、`INSTALL_UNNOTARIZED.md`（34 行，3 步安装+FAQ 含诚实声明）、`reviews/V0.11.0-FR17-EXEMPTION.md`（45 行，豁免登记+干净机 checklist 3.1-3.8）
+- 外部事实纪律：Apple 文档核实失败（域校验拒绝+搜索后端 401，2026-12-13）→ 三处显式标「未证实」，执行时官方复核；零代码改动（build_v5_dmg.sh 本批未动）
+- 待 owner：干净机走查 checklist（B6 前）；notarized DMG 留 v1.0.0
 
 
 ## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）

@@ -1,12 +1,15 @@
 # DEV_LOG 全量索引
 
-> 共 415 条（主文件 14 条 + 归档 401 条）；最后更新 2026-12-13 03:24。
+> 共 418 条（主文件 14 条 + 归档 404 条）；最后更新 2026-12-13 04:54。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 14 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 422 个 = 解析条目 415 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 425 个 = 解析条目 418 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0553] | 2026-12-13 | 2026-12-13 · v0.11.0 B4 FR-17：签名降级交付（D10=b）三文档 + 豁 | `docs/v0.11.0/SIGNING_RUNBOOK.md`（新）、`docs/v0.11.0/INSTALL_U | 三件套——① 签名流程 runbook（codesign 自底向上签 PyInstaller 树 → notarytool submit → |
+| [DEV-0552] | 2026-12-13 | 2026-12-13 · v0.11.0 B4 FR-9：Pi 受控写回白名单 + 告警闭环（升级  | `backend/agent_engine/write_ops_registry.py`（新）、`backend/age | (1) **第二注册面与 GET 红线完全隔离**——`write_ops_registry.py` 平行模块，不改 `add_endpoi |
+| [DEV-0551] | - | 2026-12-13 · v0.11.0 B4 FR-16 许可与试用机制（Ed25519 离线激活 | 新建 `backend/license/{__init__,license_service,gate}.py`、`bac | - 状态存储用 settings KV 单键 `license.v1`（先例 llm_degraded_mode：运行时可变状态不建新表不占 |
 | [DEV-0550] | - | 2026-12-13 · v0.11.0 B3 复核 R1 回改（FR-7 窗口格式 + my_de | `backend/services/knowledge_reuse.py`、`backend/tests/test_fr | ① 窗口比较两侧同格式——cutoff 在 Python 侧 `(now(tz utc)-30d).isoformat()` 参数绑定，禁  |
 | [DEV-0549] | 2026-12-13 | 2026-12-13 · v0.11.0 B3 复用+首印象：FR-8 读取面 3→11 + FR- | `backend/agent_engine/tools_registry.py`（白名单 3→11）、`backend/ | (1) **FR-8 只扩白名单不放松红线**——GET-only/静态路径/双保险过滤全部不动；run 详情/回执原路径是 `/{run_ |
 | [DEV-0548] | 2026-12-13 | 2026-12-13 · v0.11.0 B2 复核 R1 双视角回改（sweep 保护人工回退 + | commit `bd53892d`（兼容视角 P1-P6）+ `df6e906f`（链正确性 P1-P6）+ 本批 N1 | (1) sweep 循环开头对 `status_source=='human'` 直接 continue（不确认/不归档/不计溢出）——「人 |

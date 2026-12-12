@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B2-FR-5 后刷新）：后端 5,128 passed / 5 skipped · 前端 898 passed · tsc 0 错 · `generate_meta --check` OK（routers 83 / services 154 / migrations 157）。
-> 最后更新：2026-12-13 01:30
+> 基线不可退（B2 R1 回改后刷新 @df6e906f）：后端 5,133 passed / 5 skipped · 前端 898 passed · tsc 0 错 · `generate_meta --check` OK（routers 83 / services 154 / migrations 157）。
+> 最后更新：2026-12-13 01:50
 
 ## 批次状态
 

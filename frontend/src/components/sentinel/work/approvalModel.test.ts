@@ -54,7 +54,7 @@ describe('approvalModel', () => {
     ])).toBe('C1');
     expect(pickFlowCandidate([{ id: 'D1', status: 'draft' }])).toBe('D1');
     expect(pickFlowCandidate([
-      { id: 'X1', status: 'escalated', case_id: 'CASE-1' }, { id: 'D2', status: 'dismissed' },
+      { id: 'X1', status: 'confirmed', case_id: 'CASE-1' }, { id: 'D2', status: 'dismissed' },
     ])).toBe('X1');
     expect(pickFlowCandidate([])).toBeNull();
     expect(pickFlowCandidate([{ id: 'Z', status: 'dismissed' }])).toBeNull();

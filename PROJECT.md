@@ -43,7 +43,7 @@ Data: SQLite HOT/WARM/COLD (ATTACH, Fernet) · llm-wiki-2.0/ md 真源 (FTS5 tri
 | — execution | `backend/services/{execution_plan,execution_runner,pi}/` | pi 执行 agent 桥 + 计划生成 + 执行器 (工作区根 `workspace/`) | 已完成 |
 | 采集器 | `backend/collectors/` | 19 collector, SSRF 防护走 url_safety | 已完成 |
 | 调度器 | `backend/scheduler/` | 57 job 集中注册 + `_is_job_enabled()` gate 门控 | 已完成 |
-| 存储层 | `backend/repository/` | 46 *_repo.py + migrations 135 个 .sql (编号至 138, 缺号 066-069) | 已完成 |
+| 存储层 | `backend/repository/` | 50 *_repo.py + migrations 157 个 .sql (编号至 160, 缺号 066-069) | 已完成 |
 | 前端 | `frontend/src/` | 338 ts/tsx (不含测试), 17 组件域, I18nContext; 无数据层库 (fetch+interval) | 已完成 |
 | wiki | `llm-wiki-2.0/` | md+YAML 真源, 路径只走 `backend/wiki_fs/paths.py` 单一源 | 已完成 |
 

@@ -43,7 +43,7 @@
 
 | 项 | 处置 | 落点 |
 |---|---|---|
-| P1 | 修：backfill `confirm(source="auto")` + 新守卫 `test_intel_confirm_source_guard.py`（AST/文本双检三个自动路径文件，引用数钉死） | commit bd53892d |
+| P1 | 修：backfill `confirm(source="auto")` + 新守卫 `test_intel_confirm_source_guard.py`（文本正则 + 引用计数钉死，白名单制——清单外新文件不会被捕获，docstring 已自述约定；R2 实测两组突变均被精确行号抓住） | commit bd53892d |
 | P2/P3/P4 | 修：README 87→83、PROJECT 66→73、CLAUDE/ARCHITECTURE 迁移叙述 153→160 | commit bd53892d |
 | P5 | 修：头注释更新、mock escalate 死分支删除、advice.ts 补行尾换行（testid advice-escalate 保留为有意——PROGRESS 已记） | commit bd53892d |
 | P6 | 修：DEV-0547/PROGRESS 叙述 3→15 条（SR9/CG4/dsh1/trends1）→ 观察池 B5 处置 | 同上 |

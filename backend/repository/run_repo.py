@@ -8,6 +8,33 @@ from typing import Any
 from backend.repository.db import get_connection
 
 
+def _budget_from_envelope(envelope: dict[str, Any]) -> tuple[int | None, int | None]:
+    """B2-FR-6 (C12): 从审批信封派生 (budget_tokens, budget_seconds)。
+
+    单一真源原则 (D15=b 最小写面): seconds=``plan.total_timeout_sec`` (执行体
+    实际消费的总预算, execution_plan schema 默认 600); tokens=pi 引擎会话
+    ``maxTokens`` (agentdir.MAX_TOKENS, 函数内惰性 import 避免 repo→agent_engine
+    模块级耦合; 取不到引擎常量时返回 None 而非臆造数字)。信封缺 plan/字段非法
+    → (None, None), 由调用方 COALESCE 保留旧值。
+    """
+    plan = envelope.get("plan") if isinstance(envelope, dict) else None
+    secs: int | None = None
+    if isinstance(plan, dict):
+        try:
+            v = int(plan.get("total_timeout_sec"))
+            secs = v if v > 0 else None
+        except (TypeError, ValueError):
+            secs = None
+    if secs is None:
+        return None, None
+    try:
+        from backend.agent_engine.agentdir import MAX_TOKENS
+        tokens: int | None = int(MAX_TOKENS)
+    except Exception:
+        tokens = None
+    return tokens, secs
+
+
 class RunRepository:
     """Run 仓储 — 对齐 contracts §7 字段 + 三层幂等 (§7.4)."""
 
@@ -174,12 +201,20 @@ class RunRepository:
 
         envelope 为完整信封 (plan/status/submitted_by/...); 调用方 (service) 负责
         状态机守卫 (draft/approved/rejected) 与 run 状态检查 (queued/claimed)。
+
+        B2-FR-6 (C12): 同点接线 budget 两列 —— 预算唯一真源=审批信封
+        (``plan.total_timeout_sec`` × pi 引擎 ``MAX_TOKENS``), 派生值为 None 时
+        COALESCE 保留旧值不清空; 禁止另造预算源。
         """
+        tokens, secs = _budget_from_envelope(envelope)
         cur = self._c().execute(
             "UPDATE v1_runs SET execution_plan_json = ?, boundary_hash = ?, "
+            "budget_tokens = COALESCE(?, budget_tokens), "
+            "budget_seconds = COALESCE(?, budget_seconds), "
             "revision = revision + 1, updated_at = datetime('now', 'localtime') "
             "WHERE id = ?",
-            (json.dumps(envelope, ensure_ascii=False), boundary_hash, run_id),
+            (json.dumps(envelope, ensure_ascii=False), boundary_hash,
+             tokens, secs, run_id),
         )
         self._c().commit()
         return cur.rowcount

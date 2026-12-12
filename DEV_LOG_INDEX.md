@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 409 条（主文件 14 条 + 归档 395 条）；最后更新 2026-12-13 00:09。
+> 共 410 条（主文件 14 条 + 归档 396 条）；最后更新 2026-12-13 00:36。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 14 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 416 个 = 解析条目 409 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 417 个 = 解析条目 410 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0545] | 2026-12-13 | 2026-12-13 · v0.11.0 B2-FR-6 机制面：run tick meta 落账  | `backend/scheduler/jobs/maintenance.py`（run_auto_execute_tic | run tick 每轮 meta 可观测（FR-6「run tick meta 100%」）；budget 两列自信封接线（FR-6「bud |
 | [DEV-0544] | 2026-12-12 | 2026-12-13 · v0.11.0 B1 R2 轮复核落盘与 N1/G1 连锁修复（pilot | `reviews/v0.11.0-b1/round2-recheck.md`（新增，R2 轮原始结论存档+处置表）, ` | pilot 链 escalate 目标改为 `confirmed_ids[0]` + 全 trial 显式 skip；`res.case_i |
 | [DEV-0543] | 2026-12-12 | 2026-12-12 · v0.11.0 B1 双 reviewer 独立复核与回改（trial×A | `reviews/v0.11.0-b1/round1-correctness.md`（新增）, `round2-comp | 复核 8+5 项逐条处置（表见 `reviews/v0.11.0-b1/SUMMARY.md`）；观察池 2 条（预置画像删除复活→并入 F |
 | [DEV-0542] | 2026-12-12 | 2026-12-12 · v0.11.0 B1-FR-2 AI 降级一等状态 + provider  | `backend/services/llm_degraded_mode.py`（新增）, `backend/servic | 后端 5 改 2 增 + 迁移 159 + 测试 12 新用例；前端 3 改 2 增 + 测试 5 用例；数字文档 services 152 |

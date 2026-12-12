@@ -471,3 +471,50 @@ def test_plan_generate_endpoint_happy(temp_db: Path, monkeypatch: pytest.MonkeyP
     assert r.status_code == 200
     item = r.json()["item"]
     assert item["status"] == "draft" and item["source"] == "ai_draft"
+
+
+# ── B2-FR-6 (C12): budget 两列接线 = 审批信封派生 ─────────────────────
+
+
+def test_set_execution_plan_wires_budget_columns(temp_db: Path) -> None:
+    """信封含 total_timeout_sec → budget_seconds 同值, budget_tokens 取引擎
+    MAX_TOKENS 同源常量; 缺 plan / 非法值 → COALESCE 保留旧值不清空。"""
+    from backend.agent_engine.agentdir import MAX_TOKENS
+
+    run_id = _seed_run(temp_db, "run-plan-budget")
+    env = {"status": "approved", "submitted_by": "t",
+           "plan": {"commands": [["true"]], "total_timeout_sec": 4242}}
+    assert RunRepository().set_execution_plan(run_id, env, "h" * 64) == 1
+    conn = sqlite3.connect(str(temp_db))
+    try:
+        row = conn.execute(
+            "SELECT budget_tokens, budget_seconds FROM v1_runs WHERE id = ?",
+            (run_id,)).fetchone()
+    finally:
+        conn.close()
+    assert row == (int(MAX_TOKENS), 4242)
+
+    # 二次写入无 plan 的信封 → 已接线的旧值不得被 None 冲掉 (COALESCE 语义)
+    RunRepository().set_execution_plan(run_id, {"status": "approved"}, None)
+    conn = sqlite3.connect(str(temp_db))
+    try:
+        row2 = conn.execute(
+            "SELECT budget_tokens, budget_seconds FROM v1_runs WHERE id = ?",
+            (run_id,)).fetchone()
+    finally:
+        conn.close()
+    assert row2 == (int(MAX_TOKENS), 4242)
+
+
+def test_approve_envelope_budget_flows_to_run(temp_db: Path) -> None:
+    """端到端: service.submit+approve 后 run 行 budget 非 NULL (验收「budget 两列
+    非 NULL」的机制面)。"""
+    from backend.services.execution_plan.service import ExecutionPlanService
+
+    run_id = _seed_run(temp_db, "run-plan-budget2")
+    svc = ExecutionPlanService()
+    svc.submit(run_id, _plan_payload(), submitted_by="tester")
+    svc.approve(run_id, reviewed_by="owner")
+    r = RunRepository().get(run_id)
+    assert r["budget_seconds"] == _plan_payload()["total_timeout_sec"]
+    assert r["budget_tokens"] is not None

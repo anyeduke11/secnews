@@ -486,21 +486,32 @@ def _run_auto_execute_tick() -> dict[str, int]:
     return stats
 
 
-async def run_auto_execute_tick_job() -> None:
+async def run_auto_execute_tick_job() -> dict[str, int]:
     """自动执行已审批 plan (间隔 600s, 与 security_entity_concept_sync 同量级)。
 
     为什么 600s: K2 要求「无 queued 超 24h」, 24h 内给 144 次派发机会, 排队饥饿
     风险可忽略; 而每条 run 都要起引擎子进程 + 跑命令, 比 advice tick 的纯 LLM
     调用更重, 不宜像 workflow_sla_tick 那样再拉长到 1h, 也不必像 heartbeat 那样
     分钟级。
+
+    v0.11.0 B2-FR-6: 必须返回 dict —— ``ensure_instrumented`` 只在 job 返回
+    dict 时落 ``job_runs.meta_json`` (jobs/_runtime.py:127), 此前返回 None 导致
+    run tick meta 316 条全 NULL (K2 可观测缺口); 同形态先例见 advice_tick
+    ``run_tick_job`` (DEV-0446 教训)。异常路径返回 ``errors=1`` 让 instrument
+    记 ok=False —— 不吞成假成功, 也不把异常抛给调度器。
     """
     try:
         result = await asyncio.to_thread(_run_auto_execute_tick)
-        _logger.info(
-            "run_auto_execute_tick done: attempted={} done={} failed={} skipped={}",
-            result["attempted"], result["done"], result["failed"], result["skipped"])
     except Exception as e:
         _logger.error("run_auto_execute_tick job failed: {}", e)
+        return {"attempted": 0, "done": 0, "failed": 0, "skipped": 0,
+                "errors": 1, "error": f"{type(e).__name__}: {e}"}
+    _logger.info(
+        "run_auto_execute_tick done: attempted={} done={} failed={} skipped={}",
+        result["attempted"], result["done"], result["failed"], result["skipped"])
+    # 业务性 failed (单条 run 执行未成功) 不置 errors —— 与 advice_tick 先例一致,
+    # job 本身正常完成; errors 仅留给未捕获异常路径。
+    return {**result, "errors": 0}
 
 
 async def source_reputation_rebuild_job() -> None:

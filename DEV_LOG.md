@@ -1,10 +1,31 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0530_DEV-0530.md`](docs/devlog/archive-DEV-0530_DEV-0530.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0531_DEV-0531.md`](docs/devlog/archive-DEV-0531_DEV-0531.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0545] 2026-12-13 · v0.11.0 B2-FR-6 机制面：run tick meta 落账 + budget 列接线（C12）+ drill 演练脚本适配引擎新边界
+
+- **时间**: 2026-12-13 00:20–00:50
+- **类型**: 功能实现（v0.11.0 B2 首批，FR-6 机制侧三件）
+- **关联文件**: `backend/scheduler/jobs/maintenance.py`（run_auto_execute_tick_job 返回 dict）, `backend/repository/run_repo.py`（`_budget_from_envelope` + set_execution_plan COALESCE 接线）, `backend/tests/test_run_auto_execute.py`（+3 job 层用例）, `backend/tests/test_execution_plan.py`（+2 budget 用例）, `scripts/drill_v0810_t3.py`（T3-tools 工作根迁 workspace + allowedPaths 显式声明）, `docs/v0.11.0/PROGRESS.md`（B1 收口+B2 底账）
+- **问题描述**: ① `run_auto_execute_tick_job()` 返回 None → `ensure_instrumented` 只在 dict 返回时落 `job_runs.meta_json`（jobs/_runtime.py:127），run tick meta 316 条全 NULL，K2「行动有回执」不可观测（同形态教训=advice tick 108 条，DEV-0446 已修而 run tick 漏网）。② C12：`v1_runs.budget_tokens/budget_seconds` 建表（101 :54-55）后无任何写入入口（run_service 恒 None，repo/api 只透传）。③ FR-6 验收基线 `drill_v0810_t3.py` T3-tools 场景 FAIL（HTTP 400）——12-02 引擎边界收紧（64712369：`resolveSessionCwd` 要求会话 cwd 在 repoRoot 内且不在 protected 树；写路径走 `AGENT_ENGINE_ALLOWED_PATHS`）后演练脚本仍把 /var/folders 临时目录当会话工作根，越界即 400；属既有欠账（stash 到干净 HEAD 复现一致），首次被 FR-6 验收暴露。
+- **实现思路**（技术决策原因）:
+  - job 返回 `{attempted,done,failed,skipped,errors}`：业务性 failed（单条 run 执行未成功）不置 errors——否则 job_runs 被业务噪音刷红，与 advice_tick fail_count 先例一致；tick 本体未捕获异常返回 `errors=1` 的 dict 且不冒泡（instrument 记 ok=False，不吞成假成功也不炸调度循环）。
+  - budget 接线落点选 `RunRepository.set_execution_plan` 单点（service 三处 submit/approve 调用全覆盖），SQL 用 `COALESCE(?, col)` 防后续无 plan 信封重写冲掉已接线值；派生源只取审批信封（D15=b 最小写面，禁止另造预算配置）：seconds=`plan.total_timeout_sec`（执行体实际消费的总预算，schema 默认 600），tokens=`agent_engine.agentdir.MAX_TOKENS`（引擎会话 maxTokens 同源常量，函数内惰性 import 避免 repo→agent_engine 模块级耦合；取不到返回 None 不臆造）。
+  - drill 适配选「工作根迁 `workspace/drill-t3-<pid>/` + `AGENT_ENGINE_ALLOWED_PATHS` 显式声明」而非放宽引擎策略：红线语义（deny-all 负向 + 白名单阳性对照）不变，且 sandbox profile 的 `_write_paths` 本就同源 allowed_paths（sandbox.py:41），macOS 层与引擎层一次声明同时满足。
+- **核心变更**: run tick 每轮 meta 可观测（FR-6「run tick meta 100%」）；budget 两列自信封接线（FR-6「budget 两列非 NULL」机制面）；T3-tools 演练恢复（「drill 25/25 回归」基线）。
+- **测试验证**（均本轮实测）:
+  - 新增 5 用例：job 层 3（dict 结构断言/业务 failed 时 errors=0/异常路径 errors=1 不抛）+ budget 2（信封派生 900/4242 与 MAX_TOKENS、无 plan 信封 COALESCE 保旧值、submit+approve 端到端非 NULL）→ `test_run_auto_execute.py 14 passed`、`test_execution_plan.py 24 passed`。
+  - 关联集 `-k "run or execution or plan or receipt"` → **457 passed / 48.92s** 全绿。
+  - 演练实测：`drill_v0810_t3.py` → T3-①②③④ **4/4 PASS**（修复前 T3-① FAIL HTTP 400）；`drill_v0811_t3.py` → B1-①~⑥ **6/6 PASS**（含 B1-⑥ legacy 四项复跑）。
+  - 根因隔离证据：stash 本轮全部改动后 T3-tools 仍 400 → 既有欠账，非本轮引入。
+- **潜在风险**:
+  - budget 接线只影响新写入；历史 run 两列保持 NULL 不回溯（观测口径以本 commit 后新增轮次为准，与 FR-6 验收「新增轮次 100%」一致）。
+  - 信封 `total_timeout_sec` 异常（≤0/非数）时整对派生返回 None（不清旧值）——信封经 pydantic schema 校验（ge=1），生产路径不会出现。
+  - `workspace/drill-t3-*` 残留目录不自动清理（gitignored，与既有 drill 临时目录同策略）；FR-6「≥1 条生产 run 三件套」仍待活库执行（依赖 FR-4/5 链路与 owner 审批动作），本条只收机制面。
 ## [DEV-0544] 2026-12-13 · v0.11.0 B1 R2 轮复核落盘与 N1/G1 连锁修复（pilot escalate 目标联动 + case_id 伴生修正）
+
 
 - **时间**: 2026-12-12 23:55–2026-12-13 00:30
 - **类型**: 复核闭环（R2 轮修订复验）+ 复核回改
@@ -460,30 +481,3 @@
   5. **`proxy_covers_ai_egress` 假声明**: 该字段原写死 `true`，但默认 provider 是 `pi` 子进程（`subprocess.run` 自行出网，不经代理）。修法: 改为按实际 default_provider 计算（`pi`/`ollama` → `false`）；前端对应显示限定文案。实测接口返回 **`ai_egress: false`**。
   6. **YAML `temperature`/`max_tokens` 是死配置**: ai_hub `generate` 只透传调用点参数，不读 `task_overrides`，故 `enrich_brief.temperature: 0.3` 实际恒为 0.0。修法: 闸门服务新增 `_task_knob()` 真实消费 override。回归: 全套 83 passed。
 - **复核期间并行发现并修复（主 agent 自查）**: `run_gate_batch` / `run_enrich_batch` 领取仅 `SELECT`、无原子性 —— 手动 `/run` 与每 10 分钟 job 并发会重复领同一条、重复计费。修法: 非阻塞 `_BATCH_LOCK`（后来者直接让行，不排队堆积）+ 返回值新增 `skipped` 区分「让行」与「队列真空」。**真实 HTTP 并发验证**: 第一请求 `claimed:6`，3 秒后第二请求返回 `skipped:1`（未重复消费）。
-## [DEV-0531] 2026-12-08 · 双本体 KPI 口径迁移（阶段 A）· 设计先行 + 删 signals_today/signals_ratio
-
-- **类型**: 架构债拆除（先设计后实现）；零端点增删（routers 81 / services 149 不变）；删 1 metric + 1 service 方法。
-- **关联模块**: `kpi:signals_ratio` · `metric:signals_today` · `v1_signals_api:freeze`。
-- **关联设计**: `docs/audit/DUAL_ONTOLOGY_KPI_MIGRATION_2026-12-08.md`（新增，先设计后实现）。
-- **背景**: `docs/audit/REPO_QUALITY_ANALYSIS_2026-12-07.md` D4「双本体拖累 KPI」判 P1；owner 指示"单独开一批、先做 KPI 口径迁移设计再做删表"。
-- **复核更正（审计 D4 事实纠偏）**: 审计把 `v1_materials` 9411 / `v1_signals` 9305 统称"零消费者应删"，**复核实测两表承重不同、不能一起删**：
-  - `v1_materials` **承重** —— `source_kind='intel_item'` **107 行**是 K1 溯源链锚点（`v1_knowledge.source_intel_id` **107** 一一对应；`kernel_kpi.trace_rate` / `judgment_service` / `case_service` / `knowledge_common` / `knowledge_ai` 校验读）。**不可删**，只待清 `source_kind='url'` 9306 行存量。
-  - `v1_signals` **近死表** —— 自动采集桥 V3-2 已删，最后写入 2026-12-02；前端 `/api/v1/signals` fetch 零调用；仅剩 3 处 KPI/metric 计数 + `commit_intent` 显式路径 + `case_service` 立项绑定。
-  → **真问题是"KPI 把停写只读投影当分母"，不是"删两张表"**。故本批先迁 KPI 口径，暂不删表。
-- **核心变更（阶段 A，只改读点不删数据）**:
-  - `backend/config/metric_registry.py`: 删 `signals_today` 注册项 + 从 `metric_window` 的当日窗口集合移除；未知 id 走 `metric_definition` KeyError。
-  - `backend/services/metric_service.py`: 删 `signals_today` 分支。
-  - `backend/services/kpi_service.py`: 删死方法 `signals_ratio`（零调用、分子为停写表恒失真）；更新模块 docstring。
-  - `backend/api/v1_signals_api.py`: 顶部标注「待退役」，入 C-5 冻结候选第三批。
-  - `docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md`: 新增 §5 第三批候选行（含审计脚本假阳性说明）。
-  - `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §3.1: 回写 KPI 迁移结论 + `v1_materials` 不可删的复核更正。
-  - 测试更新: `test_metric_registry.py`（11→10 metric，删 signals_today 断言）；`test_kpi_api.py`（删 `test_signals_ratio_reference_math`）。
-- **未做（设计 §5 阶段 B/C，需 owner 裁决/数据演练）**: B = 清 `v1_materials` url 9306 行；C = `v1_signals`/`v1_subjects` 整表 DROP（依赖 `commit_intent` 去留裁决）。`triage_latency` 保留读 `v1_signals`（无 case→intel 直连路径，历史只读投影仍有效，如实记录样本冻结）。
-- **测试验证**:
-  - 定向: `pytest test_kpi_api test_metric_registry test_workbench_kpi_api test_kernel_kpi test_v1_signals_api test_signal_service test_workflow* -q` → **50 passed**；metric 单测 16 passed。
-  - 全量 pytest（排除容器不可用 sandbox/socket 5 文件）: **4884 passed / 5 skipped / 0 failed**（746s；较上批 4886 净 −2 = 删 `test_signals_ratio_reference_math` + 1 signals 断言）。
-  - 静态门: `ruff check` 六文件 All passed；`generate_meta --check` 81/71/149/150/21 OK（routers/services 不变，未删 router）。
-  - 审计脚本: `audit_zero_consumption_endpoints.py --json` 仍 383 端点 / 80 零消费（本批未动路由）。
-- **潜在风险**: ① `triage_latency` 依赖的 `v1_signals` 只读投影样本会"冻结"在 2026-12-02（signal 停写后不新增），前端 `WorkflowOverviewPanel` 显示的分诊时延不再随新 case 更新——属产品口径事实（signal 停产），已在设计文档如实登记，非代码缺陷；
-  ② `GET /api/metrics/signals_today` 现由 `health_stats.metric` 捕获 `metric_definition` 的 KeyError → 返回 **404**（非 500，已实测代码路径），语义为「未知 metric」；若产品要求 410 Gone 语义，下批随 C-5 统一垫片；
-  ③ 阶段 B 删 9306 行真实数据前须备份 + 回滚演练，不可无备份直删。

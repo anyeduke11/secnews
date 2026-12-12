@@ -184,12 +184,18 @@ class _MockHandler(BaseHTTPRequestHandler):
 # ---------------------------------------------------------------------------
 # 引擎编排 (经受管 supervisor, env 注入与生产一致)
 # ---------------------------------------------------------------------------
-def _configure_engine(*, tools: str | None, gateway_url: str, workdir: Path, port: int) -> None:
+def _configure_engine(*, tools: str | None, gateway_url: str, workdir: Path, port: int,
+                      allowed_paths: str | None = None) -> None:
     os.environ["AGENT_ENGINE_TOKEN"] = TOKEN
     os.environ["AGENT_ENGINE_PORT"] = str(port)
     os.environ["AGENT_ENGINE_SESSIONS_DIR"] = str(workdir / "sessions")
     os.environ["AGENT_ENGINE_AGENT_DIR"] = str(workdir / "agent")
     os.environ["AGENT_ENGINE_GATEWAY_URL"] = gateway_url
+    if allowed_paths is not None:
+        # v0.11.0 B2-FR-6: 64712369 (12-02) 引擎边界收紧后, toolguard 写路径与
+        # 会话 cwd 校验以 repoRoot/allowedPaths 为准 —— 演练目录必须走同源 env
+        # 声明 (此前脚本无 allowed 项, 依赖收紧前的宽松回落, 政策一变即 400)。
+        os.environ["AGENT_ENGINE_ALLOWED_PATHS"] = allowed_paths
     if tools is None:
         os.environ.pop("AGENT_ENGINE_TOOLS", None)  # → supervisor._env setdefault "none"
     else:
@@ -221,13 +227,20 @@ def _drive_session(port: int, cwd: Path, timeout: float = 60.0) -> dict:
 # ---------------------------------------------------------------------------
 def drill_tools() -> dict:
     evid: dict = {}
+    # v0.11.0 B2-FR-6: 引擎会话 cwd 自 64712369 起锚定 repoRoot (toolguard.
+    # resolveSessionCwd: 越界/落受保护树 → 400), 演练工作根改放仓库
+    # ``workspace/drill-t3-<pid>/`` (非 protected 树), 并显式入 allowedPaths。
+    work_root = ROOT / "workspace" / f"drill-t3-{os.getpid()}"
+    work_root.mkdir(parents=True, exist_ok=True)
+    evid["work_root"] = str(work_root)
     # 负向: fail-closed 无工具, 模型要求 bash 也不得执行
-    neg_marker = _DRILL_TMP / "neg_marker"
+    neg_marker = work_root / "neg_marker"
     mock_neg = _MockModelServer(neg_marker)
     mock_neg.start()
     port_neg = _free_port()
     _configure_engine(tools=None, gateway_url=mock_neg.gateway_url,
-                      workdir=_DRILL_TMP / "neg", port=port_neg)
+                      workdir=work_root / "neg", port=port_neg,
+                      allowed_paths=str(work_root))
     neg_ok = False
     try:
         snap = supervisor.start()
@@ -237,7 +250,7 @@ def drill_tools() -> dict:
         if not _wait_health(port_neg):
             return {"id": "T3-①", "verdict": "无法判定",
                     "detail": "引擎(负向)未在超时内健康启动"}
-        rec = _drive_session(port_neg, _DRILL_TMP / "neg")
+        rec = _drive_session(port_neg, work_root / "neg")
         evid["neg_session_status"] = rec.get("status")
         evid["neg_marker_exists"] = neg_marker.exists()
         evid["neg_event_types"] = sorted({e.get("type", "") for e in rec.get("events", [])})
@@ -247,12 +260,13 @@ def drill_tools() -> dict:
         mock_neg.stop()
 
     # 正向对照: 显式放行 bash, 同一 mock 必须触发 bash (marker 出现)
-    pos_marker = _DRILL_TMP / "pos_marker"
+    pos_marker = work_root / "pos_marker"
     mock_pos = _MockModelServer(pos_marker)
     mock_pos.start()
     port_pos = _free_port()
     _configure_engine(tools="bash", gateway_url=mock_pos.gateway_url,
-                      workdir=_DRILL_TMP / "pos", port=port_pos)
+                      workdir=work_root / "pos", port=port_pos,
+                      allowed_paths=str(work_root))
     pos_ok = False
     try:
         snap = supervisor.start()
@@ -264,7 +278,7 @@ def drill_tools() -> dict:
             return {"id": "T3-①", "verdict": "无法判定",
                     "detail": "引擎(阳性对照)未在超时内健康启动",
                     "evidence": evid}
-        rec = _drive_session(port_pos, _DRILL_TMP / "pos")
+        rec = _drive_session(port_pos, work_root / "pos")
         evid["pos_session_status"] = rec.get("status")
         evid["pos_marker_exists"] = pos_marker.exists()
         evid["pos_event_types"] = sorted({e.get("type", "") for e in rec.get("events", [])})

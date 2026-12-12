@@ -9,8 +9,9 @@
 | 批次 | 状态 | 备注 |
 |---|---|---|
 | B0 交付链止血 | ✅ 收口 | CI run 48988483055 全 job success（含根卫生修复）；tag+push 达成 |
-| B1 供给解锁 | 🟡 待 CI+收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` 均 CI success；双 reviewer 复核 R1 判 P1/P2 不成立 → 已修（`77b33254`）；R2 轮复验判定**修订兑现成立**（`round2-recheck.md`），遗留 N1/G1 已修（DEV-0544：escalate 目标联动 confirmed_ids + case_id 伴生修正 + pilot 链 3 回归用例）；剩等 HEAD CI 绿即代码面收口；观察窗项留 B6 |
-| B2-B6 | ⬜ 未开始 | 依赖 B1 |
+| B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
+| B2 行链贯通 | 🟡 进行中 | FR-6 机制面已收（DEV-0545：tick meta/budget/drill 恢复）；剩 FR-4 批量处置端点+队列 UI、FR-5 一屏、FR-6 生产 run 活库执行 |
+| B3-B6 | ⬜ 未开始 | 依赖 B2 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
 
@@ -36,6 +37,20 @@
 1. 提交 N1/G1 修复 → push → 等 HEAD CI 绿 = B1 代码面收口
 2. B1 观察窗项：重启后端让 tick 用新画像跑起来，跟踪「连续 7 日 generated>0 + 阻断率 <50%」（B6 窗满复核）
 3. B2 行链贯通（FR-4/5/6）：优先 FR-4 研判队列（复用 demo :224 交互），每批派无上下文 reviewer
+
+## B2 已完成（FR-6 机制面，DEV-0545）
+
+- run tick job 返回结构化 dict（errors 语义分离：业务 failed≠job 错误）→ job_runs.meta_json 起新轮次可观测
+- budget 两列接线（C12）：`set_execution_plan` 单点派生（seconds=plan.total_timeout_sec，tokens=agentdir.MAX_TOKENS 同源），COALESCE 防冲
+- drill T3-tools 适配 12-02 引擎边界收紧（工作根迁 workspace/ + ALLOWED_PATHS 显式）：v0810 4/4 + v0811 6/6 实测恢复
+- 回归：关联集 457 passed；新增 5 用例全绿
+
+## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）
+
+- **FR-4 差距**：demo `v0.10.0-frontend-demo.html:224-390` 研判对象=intel draft（置信列/auto 0.9 留痕/revert/循环日只认人工，archive 不计）；现 `AdviceQueuePanel.tsx` 有筛选/单条采纳/驳回留痕，缺批量处置与自动确认可视化；后端 `advice_api.py`/`intel_api.py` 全部单条端点，**无批量 confirm/dismiss**；auto 段=`jobs/maintenance.py:99-112`（`HOTSPOT_INTEL_AUTO_CONFIRM_CONF` 默认 0.9）
+- **FR-5 挂点**：`ActionQueueView.tsx:80-96` 已同屏堆叠 Judging+Case+Advice+Approval 四队列（一屏雏形在 /action）；新屏挂 /work 或 /action 均归 work 菜单（`menuOf.ts:91-92`），挂 /work 需补 `SUBNAV_DEFS.work :50-54` 入口；8 跳链各落点见调研（intel→knowledge→advice→case→approve→run→proposals→artifacts）
+- **FR-6 缺口**：`run_auto_execute_tick_job() jobs/maintenance.py:489 返回 None 吞异常 → job_runs.meta 全空`，修法照抄 `advice_tick.py:209-236`（返回 dict，注释先例=108 条 meta 教训）；budget 列已存在（101 :54-55）未接线；生产 run 链=escalate→action approve（run_api.py:186）→`run_service.create_or_replay :98`→claim/start/finish→`execution_runner/runner.py:473 execute_and_settle`（receipt :453 / artifact :417 写入方齐）
+- **回归面**：test_run_auto_execute / test_run_ledger / test_run_receipt / test_execution_* / AdviceQueuePanel.test.tsx / nav4_shell.test.tsx
 
 ## 已知坑（本批命中）
 

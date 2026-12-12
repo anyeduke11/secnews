@@ -263,3 +263,62 @@ def test_scheduler_registers_job_under_gate(temp_db) -> None:
         assert "run_auto_execute_tick" not in _registered_workflow_jobs()
     finally:
         blocker.undo()
+
+
+# ---------------------------------------------------------------------------
+# B2-FR-6 (DEV-0545): job 层返回结构化 dict —— instrument_job 据此落
+# job_runs.meta_json。此前返回 None → run tick meta 316 条全 NULL (K2 缺口)。
+# ---------------------------------------------------------------------------
+def test_job_returns_structured_dict_for_meta(temp_db, monkeypatch) -> None:
+    import asyncio
+
+    from backend.scheduler.jobs import maintenance as mj
+
+    calls: list = []
+    monkeypatch.setattr(
+        "backend.services.execution_runner.execute_and_settle", _fake_settle(calls))
+    _new_queued_run("jm1")
+
+    out = asyncio.run(mj.run_auto_execute_tick_job())
+
+    assert isinstance(out, dict), "非 dict 返回 = instrument_job 不落 meta (回归)"
+    assert {"attempted", "done", "failed", "skipped", "errors"} <= set(out)
+    assert out["attempted"] == 1 and out["done"] == 1 and out["errors"] == 0
+
+
+def test_job_business_failed_keeps_errors_zero(temp_db, monkeypatch) -> None:
+    """单条 run 执行未成功 (业务 failed) ≠ job 错误: errors 保持 0,
+    否则 job_runs 会被业务噪音刷红 (与 advice_tick fail_count 先例一致)。"""
+    import asyncio
+
+    from backend.scheduler.jobs import maintenance as mj
+    from backend.services.execution_runner import ExecutionResult
+
+    monkeypatch.setattr(
+        "backend.services.execution_runner.execute_and_settle",
+        lambda *a, **k: ExecutionResult(ok=False, reason_code="E_TEST",
+                                        error="x", boundary_hash=""))
+    _new_queued_run("jf1")
+
+    out = asyncio.run(mj.run_auto_execute_tick_job())
+
+    assert out == {"attempted": 1, "done": 0, "failed": 1, "skipped": 0,
+                   "errors": 0}
+
+
+def test_job_exception_path_returns_errors_one_not_raise(temp_db, monkeypatch) -> None:
+    """tick 本体抛异常 → 返回 errors=1 的 dict 且不冒泡给调度器:
+    instrument_job 据 errors 记 ok=False —— 既不吞成假成功也不炸循环。"""
+    import asyncio
+
+    from backend.scheduler.jobs import maintenance as mj
+
+    def _boom() -> dict:
+        raise RuntimeError("repo down")
+
+    monkeypatch.setattr(mj, "_run_auto_execute_tick", _boom)
+
+    out = asyncio.run(mj.run_auto_execute_tick_job())
+
+    assert out["errors"] == 1
+    assert "RuntimeError: repo down" in out["error"]

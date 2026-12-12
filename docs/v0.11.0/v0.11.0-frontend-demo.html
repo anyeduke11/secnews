@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hotspot v0.11.0 · 知行合一 Demo（可交互）</title>
+<style>
+  /* 令牌分层对齐 frontend/src/tokens/tokens.css：dark / light(默认) / paper 三态 */
+  :root[data-theme="dark"] {
+    --bg:#0b1512; --panel:#122019; --panel2:#101d17; --line:rgba(197,224,197,.13);
+    --text:#edf2e8; --dim:#8b978c; --accent:#c5f04b; --ok:#58d68b; --warn:#e0a65a; --bad:#ef7066;
+    --input:#101d17; --sidebar:#06100c;
+  }
+  :root[data-theme="light"] {
+    --bg:#f5f4ef; --panel:#fdfcf8; --panel2:#faf9f5; --line:#e0e2d7;
+    --text:#16201b; --dim:#666f67; --accent:#567019; --ok:#2f7a55; --warn:#8f6417; --bad:#c4392a;
+    --input:#ffffff; --sidebar:#17221d; --side-text:#f5f4ef; --side-dim:rgba(245,244,239,.62);
+  }
+  :root[data-theme="paper"] {
+    --bg:#F7F4EE; --panel:#fdf8ec; --panel2:#f5f0e6; --line:#E4DED2;
+    --text:#1C1917; --dim:#806c52; --accent:#BE3426; --ok:#2E6B4F; --warn:#A0691F; --bad:#BE3426;
+    --input:#fdf8ec; --sidebar:#241f1b; --side-text:#F7F4EE; --side-dim:rgba(247,244,238,.62);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; min-height: 100vh; transition: background .25s, color .25s;
+  }
+  /* ── 侧栏（inverse 面，V9 深墨不随主题翻转） ── */
+  aside {
+    width: 232px; flex: 0 0 232px; background: var(--sidebar); color: var(--side-text);
+    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+  }
+  .brand { padding: 20px 18px 14px; font-weight: 700; letter-spacing: .5px; }
+  .brand small { display: block; font-weight: 400; color: var(--side-dim); font-size: 12px; margin-top: 4px; }
+  nav a { display: block; padding: 11px 18px; color: var(--side-dim); text-decoration: none; border-left: 3px solid transparent; cursor: pointer; }
+  nav a.on { color: #fff; background: rgba(255,255,255,.06); border-left-color: var(--accent); }
+  nav a small { display: block; color: var(--side-dim); font-size: 11px; opacity:.8; }
+  .side-foot { margin-top: auto; padding: 14px 18px; border-top: 1px solid rgba(255,255,255,.1); color: var(--side-dim); font-size: 12px; }
+  .side-foot b { color: var(--side-text); }
+  .loop-dot { display:inline-block;width:8px;height:8px;border-radius:50%;background:#5c6b60;margin-right:6px;vertical-align:middle; }
+  .loop-dot.on { background: var(--accent); }
+  .side-mini { height:5px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px; }
+  .side-mini i { display:block;height:100%;background:var(--accent);width:0%;transition:width .5s; }
+  /* ── 主体 ── */
+  main { flex: 1; min-width: 0; }
+  header {
+    height: 60px; position: sticky; top: 0; z-index: 5; background: var(--panel);
+    border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; padding: 0 24px;
+  }
+  header .crumb { color: var(--dim); font-size: 12px; }
+  header .crumb b { color: var(--text); }
+  .sys { margin-left: auto; font-size: 12px; color: var(--ok); display:flex; align-items:center; gap:10px; }
+  #themeBtn, #onbBtn { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 12px; }
+  #themeBtn:hover, #onbBtn:hover { border-color: var(--accent); color: var(--accent); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 24px 80px; }
+  h2 { font-size: 17px; margin: 28px 0 12px; display:flex; align-items:baseline; gap:10px; }
+  h2:first-child { margin-top: 0; }
+  h2 .hint { font-size: 12px; color: var(--dim); font-weight: 400; }
+  h3 { font-size: 13px; margin: 0 0 10px; color: var(--dim); font-weight: 600; letter-spacing: .4px; }
+  .muted { color: var(--dim); font-size: 12px; }
+  code { font-family: ui-monospace, Menlo, monospace; background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  /* ── AI 降级横幅 ── */
+  .banner { display:flex; gap:12px; align-items:center; padding:12px 16px; border-radius:12px; margin-bottom:18px;
+    background: color-mix(in srgb, var(--bad) 10%, transparent); border:1px solid color-mix(in srgb, var(--bad) 38%, transparent); }
+  .banner .ico { font-size:18px; }
+  .banner .t { flex:1; font-size:13px; }
+  .banner .t small { display:block; color:var(--dim); margin-top:2px; }
+  .banner.recovered { background: color-mix(in srgb, var(--ok) 10%, transparent); border-color: color-mix(in srgb, var(--ok) 38%, transparent); }
+  /* ── KPI ── */
+  .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .label { font-size: 12px; color: var(--dim); display: flex; justify-content: space-between; }
+  .kpi .val { font-size: 24px; font-weight: 700; margin-top: 6px; font-family: ui-monospace, Menlo, monospace; }
+  .kpi .sub { font-size: 11px; color: var(--dim); margin-top: 4px; }
+  /* ── 三件事 ── */
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .card .num { font-size: 28px; font-weight: 700; font-family: ui-monospace, Menlo, monospace; color: var(--text); }
+  .card .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--panel2); color: var(--dim); border:1px solid var(--line); }
+  .card ul { margin: 10px 0 0; padding-left: 16px; color: var(--dim); font-size: 12px; }
+  .card .why { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--dim); font-size: 11px; }
+  .card .next { margin-top: 8px; font-size: 12px; }
+  .btn { border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); padding: 5px 12px; cursor: pointer; font-size: 12px; transition: all .15s; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+  .btn.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); }
+  .btn.danger { background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
+  .btn.ghost { background: transparent; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  /* ── 漏斗 ── */
+  .funnel { background: var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .frow { display:grid; grid-template-columns: 150px 1fr 170px; gap:12px; align-items:center; padding:7px 0; }
+  .frow .fname { font-size:12px; color:var(--dim); }
+  .frow .fbar { height:22px; border-radius:6px; background:var(--panel2); border:1px solid var(--line); overflow:hidden; position:relative; }
+  .frow .fbar i { display:block; height:100%; background:color-mix(in srgb, var(--ok) 55%, transparent); transition:width .6s; }
+  .frow.blocked .fbar i { background:color-mix(in srgb, var(--bad) 55%, transparent); }
+  .frow .fnum { font-family:ui-monospace,Menlo,monospace; font-size:12px; text-align:right; }
+  .frow .fnum small { color:var(--dim); display:block; font-size:10px; }
+  .funnel-ctl { margin-top:12px; padding-top:12px; border-top:1px dashed var(--line); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  /* ── 队列 ── */
+  .queue { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .qrow { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); align-items: center; transition: opacity .2s; }
+  .qrow:last-child { border-bottom: none; }
+  .qrow.removing { opacity: .35; }
+  .qrow .conf { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--dim); }
+  .qrow .src { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .qrow .acts { display: flex; gap: 6px; justify-content: flex-end; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; margin-right: 6px; }
+  .badge.auto { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .badge.manual { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+  .badge.trial { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+  /* ── Stepper ── */
+  .stepper { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; position:relative; }
+  .steps { display:grid; grid-template-columns: repeat(6, 1fr); gap:8px; margin-bottom:14px; }
+  .step { border:1px solid var(--line); border-radius:10px; padding:10px 10px 8px; background:var(--panel2); position:relative; }
+  .step .no { font-family:ui-monospace,Menlo,monospace; font-size:10px; color:var(--dim); }
+  .step .nm { font-size:12px; margin:4px 0 6px; font-weight:600; }
+  .step .st { font-size:10px; color:var(--dim); }
+  .step.done { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+  .step.done .st { color:var(--ok); }
+  .step.active { border-color: var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent); }
+  .step.active .st { color:var(--accent); }
+  .step.fail { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+  .step.fail .st { color:var(--bad); }
+  .stepper-ctl { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .stepper-out { margin-top:12px; font-size:12px; color:var(--dim); }
+  .lock-overlay { position:absolute; inset:0; border-radius:12px; background:color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(2px); display:none; align-items:center; justify-content:center; flex-direction:column; gap:10px; text-align:center; z-index:3; }
+  .stepper.locked .lock-overlay { display:flex; }
+  /* ── 回执 / ledger ── */
+  .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; align-items: start; }
+  .receipt { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .receipt .kv { display: grid; grid-template-columns: 120px 1fr; gap: 5px 12px; }
+  .receipt .k { color: var(--dim); }
+  .artifact { margin-top: 12px; border: 1px dashed color-mix(in srgb, var(--ok) 45%, transparent); border-radius: 8px; padding: 10px 12px; color: var(--ok); font-size: 12px; background: color-mix(in srgb, var(--ok) 7%, transparent); }
+  .ledger { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .state { padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 12px; border: 1px solid transparent; }
+  .state.none { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+  .state.no-boost { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+  .state.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+  .bar { height: 8px; border-radius: 999px; background: var(--panel2); overflow: hidden; margin: 8px 0 14px; border:1px solid var(--line); }
+  .bar i { display: block; height: 100%; background: var(--accent); transition: width .5s; }
+  .adopt-row { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .audit { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .audit li { font-size: 12px; color: var(--dim); list-style: none; padding: 4px 0; border-bottom: 1px solid var(--line); display:flex; gap:10px; }
+  .audit li:last-child { border-bottom: none; }
+  .audit .t { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--dim); flex: 0 0 74px; }
+  .audit .a { color: var(--text); }
+  /* ── Pi 态势台 ── */
+  .pi-grid { display:grid; grid-template-columns: 1fr 1.2fr; gap:12px; align-items:start; }
+  .role-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .role { border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer; background:var(--panel2); }
+  .role.on { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, transparent); }
+  .role .rn { font-size:13px; font-weight:600; }
+  .role .rs { font-size:11px; color:var(--dim); margin-top:2px; }
+  .endpoint-list { margin:8px 0 0; padding:0; list-style:none; }
+  .endpoint-list li { font-family:ui-monospace,Menlo,monospace; font-size:12px; padding:5px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+  .endpoint-list li:last-child { border-bottom:none; }
+  .endpoint-list .new { color:var(--ok); }
+  .writeback { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .tlp-row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .tlp { font-family:ui-monospace,Menlo,monospace; font-size:11px; padding:3px 10px; border-radius:999px; border:1px solid var(--line); cursor:pointer; }
+  .tlp.green { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 45%, transparent); }
+  .tlp.amber { color:var(--warn); border-color:color-mix(in srgb, var(--warn) 45%, transparent); }
+  .tlp.red { color:var(--bad); border-color:color-mix(in srgb, var(--bad) 45%, transparent); }
+  /* ── 告警 / 许可 / MCP ── */
+  .alert { display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); align-items: center; }
+  .alert:last-child { border-bottom: none; }
+  .alert .lvl { width: 70px; text-align: center; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 3px 0; flex: 0 0 70px; }
+  .alert .lvl.c { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+  .alert .lvl.w { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+  .alert.acked { opacity: .55; }
+  .alert .msg { flex: 1; font-size: 12px; }
+  .alert .msg small { display: block; color: var(--dim); }
+  .alert .meta { color: var(--dim); font-size: 11px; font-family: ui-monospace, Menlo, monospace; }
+  .progress { height: 6px; border-radius: 999px; background: var(--panel2); overflow: hidden; margin: 6px 0 10px; border:1px solid var(--line); }
+  .progress i { display: block; height: 100%; background: var(--ok); transition: width .5s; }
+  .license { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .lic-state { display:inline-block; font-size:12px; padding:3px 10px; border-radius:999px; margin-bottom:10px; }
+  .lic-state.trial { background:color-mix(in srgb, var(--warn) 14%, transparent); color:var(--warn); }
+  .lic-state.active { background:color-mix(in srgb, var(--ok) 14%, transparent); color:var(--ok); }
+  .lic-state.expired { background:color-mix(in srgb, var(--bad) 14%, transparent); color:var(--bad); }
+  .lic-input { display:flex; gap:8px; margin-top:10px; }
+  .lic-input input { flex:1; background:var(--input); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:7px 10px; font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  .mcp-list { margin:8px 0 0; padding:0; list-style:none; columns:2; column-gap:24px; }
+  .mcp-list li { font-family:ui-monospace,Menlo,monospace; font-size:11px; padding:3px 0; color:var(--dim); }
+  .mcp-list li b { color:var(--text); font-weight:600; }
+  .switch { display:inline-flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; }
+  .switch .track { width:34px; height:18px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); position:relative; transition:.2s; }
+  .switch .track i { position:absolute; top:1px; left:1px; width:14px; height:14px; border-radius:50%; background:var(--dim); transition:.2s; }
+  .switch.on .track { background:color-mix(in srgb, var(--ok) 30%, transparent); border-color:color-mix(in srgb, var(--ok) 45%, transparent); }
+  .switch.on .track i { left:17px; background:var(--ok); }
+  .footnote { margin-top: 24px; padding: 12px 16px; border: 1px dashed var(--line); border-radius: 12px; color: var(--dim); font-size: 12px; background: var(--panel); }
+  table.map { width:100%; border-collapse:collapse; font-size:12px; }
+  table.map th, table.map td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); }
+  table.map th { color:var(--dim); font-weight:600; }
+  /* ── toast ── */
+  #toast { position: fixed; right: 20px; bottom: 20px; z-index: 99; display: flex; flex-direction: column; gap: 8px; }
+  .toast { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); animation: slidein .25s ease; max-width: 380px; }
+  .toast.ok { border-left-color: var(--ok); } .toast.bad { border-left-color: var(--bad); } .toast.warn { border-left-color: var(--warn); }
+  @keyframes slidein { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* ── Onboarding 覆盖层 ── */
+  .overlay { position:fixed; inset:0; z-index:50; background:color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(4px);
+    display:none; align-items:center; justify-content:center; padding:24px; }
+  .overlay.show { display:flex; }
+  .onb { width:min(680px, 100%); background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:26px 28px; box-shadow:0 24px 80px rgba(0,0,0,.25); }
+  .onb-dots { display:flex; gap:6px; margin-bottom:18px; }
+  .onb-dots i { width:22px; height:4px; border-radius:999px; background:var(--line); }
+  .onb-dots i.on { background:var(--accent); }
+  .onb h4 { margin:0 0 8px; font-size:19px; }
+  .onb p { margin:0 0 12px; color:var(--dim); font-size:13px; }
+  .onb .statement { border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); background:color-mix(in srgb, var(--warn) 8%, transparent);
+    border-radius:10px; padding:12px 14px; font-size:13px; margin:12px 0; }
+  .onb .packs { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; }
+  .pack { border:1px solid var(--line); border-radius:10px; padding:12px; cursor:pointer; background:var(--panel2); }
+  .pack.on { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, transparent); }
+  .pack b { font-size:13px; display:block; }
+  .pack small { color:var(--dim); font-size:11px; }
+  .prov-list { margin:10px 0; }
+  .prov { display:flex; justify-content:space-between; font-size:12px; padding:6px 0; border-bottom:1px solid var(--line); }
+  .prov:last-child { border-bottom:none; }
+  .domains { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; }
+  .domain { border:1px solid var(--line); border-radius:999px; padding:5px 14px; font-size:12px; cursor:pointer; background:var(--panel2); }
+  .domain.on { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, transparent); }
+  .onb-ctl { display:flex; justify-content:space-between; margin-top:20px; }
+  /* ── 学习回路 ── */
+  .trend { display:flex; align-items:flex-end; gap:6px; height:90px; margin:10px 0; }
+  .trend i { flex:1; background:color-mix(in srgb, var(--ok) 55%, transparent); border-radius:4px 4px 0 0; min-height:3px; transition:height .5s; }
+  .trend-empty { border:1px dashed var(--line); border-radius:10px; padding:22px; text-align:center; color:var(--dim); font-size:12px; }
+  .dead-row { display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:12px; }
+  .dead-row:last-child { border-bottom:none; }
+  .dead-row .n { flex:1; }
+  .dead-row .n small { display:block; color:var(--dim); font-size:11px; }
+  @media (max-width: 1000px) { .steps { grid-template-columns:repeat(3,1fr); } .pi-grid, .grid-2 { grid-template-columns:1fr; } }
+  @media (max-width: 900px) { .kpi-strip, .three { grid-template-columns: 1fr; } aside { display:none; } }
+</style>
+</head>
+<body>
+<noscript><div style="position:fixed;inset:0;z-index:999;background:#f5f4ef;color:#16201b;display:flex;align-items:center;justify-content:center;text-align:center;padding:40px;font-size:15px">
+  本 demo 需要 JavaScript 才能交互。请用浏览器直接打开本文件（双击或拖入浏览器），<br />
+  不要在禁用脚本的预览器 / 邮件客户端预览中查看。
+</div></noscript>
+
+<aside>
+  <div class="brand">Hotspot<small>知行合一 · v0.11.0 demo</small></div>
+  <nav id="sideNav">
+    <a data-view="feed">资讯雷达<small>/ · 情报 feed</small></a>
+    <a data-view="work" class="on">工作台<small>/work · 行链与审批</small></a>
+    <a data-view="knowledge">知识库<small>/knowledge · 学习回路</small></a>
+    <a data-view="settings">设置<small>/settings · 许可 · MCP</small></a>
+  </nav>
+  <div class="side-foot">
+    <div>今日循环日 <b id="loopCount">0 / 10</b></div>
+    <div style="margin-top:6px"><span class="loop-dot" id="dot-triage"></span>人工研判 <b id="dotTxt-triage">0</b></div>
+    <div><span class="loop-dot" id="dot-run"></span>生产 run <b id="dotTxt-run">0</b></div>
+    <div><span class="loop-dot" id="dot-knowledge"></span>知识动作 <b id="dotTxt-knowledge">0</b></div>
+    <div style="margin-top:10px">行链漏斗 <b id="funnelMiniTxt">0%</b>
+      <div class="side-mini"><i id="funnelMini"></i></div>
+    </div>
+    <div style="margin-top:8px; opacity:.75">循环日只认人工确认/驳回；自动确认不计入。</div>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <div class="crumb">工作台 / <b id="crumbMain">知行合一总览</b></div>
+    <div class="sys">pipeline 心跳 OK · 最近更新 <span id="clock">09:40</span>
+      <button id="onbBtn" title="重放首启引导">▷ 首启引导</button>
+      <button id="themeBtn" title="轮换 light → dark → paper → system">◐ light</button>
+    </div>
+  </header>
+
+  <!-- ═══════════════ 视图 1：/work 工作台 ═══════════════ -->
+  <div class="wrap" id="view-work">
+
+    <div class="banner" id="aiBanner">
+      <div class="ico">⚠</div>
+      <div class="t"><b>AI 通道降级（FR-2）</b>：12-10 单日 pi 9.3% · sensenova 47% · 其余 0%；pi 7 日口径 55.3%（未达 80% 门）。行链 AI 依赖项走静态兜底并已登记；不伪造成功率。
+        <small>降级矩阵：研判加工→部分降级 · 建议生成→走固定池 · 执行计划→人工手写兜底</small>
+      </div>
+      <button class="btn" id="recoverBtn">模拟通道恢复</button>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi">
+        <div class="label">K1 知识转化率 <span>7 日</span></div>
+        <div class="val ok">7.53%</div>
+        <div class="sub">102 / 1,354 新增资讯 · 阈值 ≥1%</div>
+      </div>
+      <div class="kpi">
+        <div class="label">K2 生产 run <span>本版目标</span></div>
+        <div class="val bad" id="kpiK2">0</div>
+        <div class="sub" id="kpiK2sub">v1_runs 9 条全为演练产物 · 生产口径 trigger∈{system,user} ∧ idem 非 drill-*/v2-live-*</div>
+      </div>
+      <div class="kpi">
+        <div class="label">K3 采用回执 <span>14 日</span></div>
+        <div class="val warn" id="kpiK3">0</div>
+        <div class="sub" id="kpiK3sub">adoption 仅 1 条 demo（demo_user）· 目标 ≥3 真实</div>
+      </div>
+      <div class="kpi">
+        <div class="label">AI 通道健康 <span>单日 / 7 日</span></div>
+        <div class="val bad" id="kpiAI" style="font-size:15px">pi 9.3%</div>
+        <div class="sub" id="kpiAIsub">单日 9.3% / 7 日 55.3% · 全 provider 低于 80% · 降级模式已激活</div>
+      </div>
+    </div>
+
+    <h2>今日三件事 <span class="hint">v0.10.0 FR-1 继承 · 空态诚实，非绿色 0</span></h2>
+    <div class="three">
+      <div class="card">
+        <div class="top"><div class="num" id="c-review">4</div><span class="tag">待研判</span></div>
+        <ul><li>intel_items draft 待确认</li><li>1 条自动确认（留痕可回退）</li></ul>
+        <div class="why">口径：intel_items.status='draft' 未过期 · 本卡为 demo 样例队列，生产实测 draft=42</div>
+        <div class="next"><button class="btn" onclick="scrollToId('queueHead')">进入研判队列 ↓</button></div>
+      </div>
+      <div class="card">
+        <div class="top"><div class="num" id="c-exec">0</div><span class="tag">待执行</span></div>
+        <ul><li>无已审批未 run 的 action</li><li>首条生产 run 待发起（下方 stepper）</li></ul>
+        <div class="why">诚实空态：显示「无已审批行动」，不显示绿色 0</div>
+        <div class="next"><button class="btn" onclick="scrollToId('stepperHead')">进入审批工作流 ↓</button></div>
+      </div>
+      <div class="card">
+        <div class="top"><div class="num" id="c-reuse">16</div><span class="tag">待复用</span></div>
+        <ul><li>review_at 到期知识 14 条</li><li>run 后可复用候选 2 条</li></ul>
+        <div class="why">口径：v1_knowledge.review_at ≤ 今天 · adoption 历史 1 条（demo）</div>
+        <div class="next"><button class="btn" onclick="scrollToId('k3ledger')">进入复用面板 ↓</button></div>
+      </div>
+    </div>
+
+    <h2>行链漏斗 <span class="hint">FR-3 · 断点 1：381 条建议被画像门禁 100% 阻断</span></h2>
+    <div class="funnel">
+      <div class="frow"><div class="fname">情报（总 541 · 确认 108）</div><div class="fbar"><i id="f1" style="width:100%"></i></div><div class="fnum">541<small>intel_items · confirmed 108</small></div></div>
+      <div class="frow blocked" id="frow-block"><div class="fname">画像门禁阻断</div><div class="fbar"><i id="f2" style="width:70%"></i></div><div class="fnum bad" id="f2n">381<small>no_relevant_profile · 100%</small></div></div>
+      <div class="frow"><div class="fname">建议草案</div><div class="fbar"><i id="f3" style="width:3%"></i></div><div class="fnum" id="f3n">12<small>advice_drafts · 停 12-03</small></div></div>
+      <div class="frow"><div class="fname">Case → Action</div><div class="fbar"><i id="f4" style="width:2%"></i></div><div class="fnum">10 → 10<small>全人工跳转</small></div></div>
+      <div class="frow blocked" id="frow-run"><div class="fname">生产 run</div><div class="fbar"><i id="f5" style="width:1%"></i></div><div class="fnum bad" id="f5n">0<small>生产口径 trigger∈{system,user} ∧ idem 非 drill-*/v2-live-* · 从未发生</small></div></div>
+      <div class="frow"><div class="fname">复用回执</div><div class="fbar"><i id="f6" style="width:1%"></i></div><div class="fnum" id="f6n">1<small>demo · 目标 ≥3 真实</small></div></div>
+      <div class="funnel-ctl">
+        <button class="btn primary" id="unlockBtn">模拟画像解锁（FR-3 三态化 + 预置画像包）</button>
+        <button class="btn ghost" id="unlockReset">重置</button>
+        <span class="muted" id="unlockNote">当前：org_profiles = 1 · 门禁二态（阻断/放行）</span>
+      </div>
+    </div>
+
+    <h2 id="queueHead">研判队列 <span class="hint">FR-4 · 自动确认 ≥0.9 留痕可回退 · 循环日只认人工动作</span></h2>
+    <div class="queue" id="queue"></div>
+    <div class="audit">
+      <h3>人工动作留痕（审计）</h3>
+      <ul id="auditList"><li class="muted" style="list-style:none">尚无人工动作 · 自动确认不计入循环日</li></ul>
+    </div>
+
+    <h2 id="stepperHead">审批一屏工作流 <span class="hint">FR-5 · 原 8 个人工 API 跳 → 单屏 ≤2 次人工跳转</span></h2>
+    <div class="stepper" id="stepper">
+      <div class="lock-overlay" id="lockOverlay">
+        <b>付费能力已锁定（许可过期）</b>
+        <span class="muted">行链执行属付费层 · 知识库仍可只读浏览</span>
+        <button class="btn primary" onclick="switchView('settings')">前往设置激活 →</button>
+      </div>
+      <div class="steps" id="steps"></div>
+      <div class="stepper-ctl">
+        <button class="btn primary" id="stepBtn">执行本步</button>
+        <button class="btn" id="stepFailBtn">注入失败（演示）</button>
+        <button class="btn ghost" id="stepReset">重置工作流</button>
+        <span class="muted" id="stepNote">人工闸：每一步需显式点击；失败显示原因可重试</span>
+      </div>
+      <div class="stepper-out" id="stepOut"></div>
+    </div>
+
+    <div class="grid-2" style="margin-top:22px">
+      <div>
+        <h2>行动回执（K2 · 生产 run） <span class="hint">FR-6 · 三件套：run + artifact + receipt</span></h2>
+        <div class="receipt" id="runReceipt">
+          <div class="kv">
+            <div class="k">run</div><div id="runLine" class="muted">尚无生产 run —— 完成上方六步后发起</div>
+            <div class="k">触发</div><div id="runTrigger" class="muted">—</div>
+            <div class="k">budget</div><div id="runBudget" class="muted">tokens=— · seconds=—（C12 接线演示）</div>
+          </div>
+          <div class="artifact" id="runArtifact" style="display:none"></div>
+        </div>
+        <div style="margin:12px 0">
+          <button class="btn primary" id="runBtn" disabled>发起生产 run（写操作）</button>
+          <button class="btn" id="runReset">重置回执</button>
+        </div>
+        <div class="footnote" style="margin-top:0">
+          生产 run 判定（D15）：trigger_source ∈ {system,user} 且 idempotency_key 非 drill-*/v2-live-*；写操作走 pi 工具面；before 快照 + after 摘要 + 审计 JSONL。
+        </div>
+      </div>
+
+      <div>
+        <h2>知识沉淀与复用（K3 · 三态） <span class="hint">FR-7 · 采用 → boost → 次日排序</span></h2>
+        <div class="ledger" id="k3ledger">
+          <div class="state none" id="k3StateNone">未落账：执行 tick 316 条 meta_json 全 NULL（与 advice_tick 同型缺陷）—— 本批 FR-6 修复</div>
+          <div class="state no-boost" id="k3StateNo" style="display:none">无 boost：tick 已落账但 boost_applied=0（被抑制/键未命中）</div>
+          <div class="state ok" id="k3StateOk" style="display:none">正常：latest_boost_applied &gt; 0 · sum &gt; 0（7 日）</div>
+          <div class="bar"><i id="boostBar" style="width:0%"></i></div>
+          <div class="muted">adoption 历史：<b id="adoptCount">1 条</b>（demo_user，标注演示数据）· 真实采用 <b id="adoptReal">0</b> / 目标 3</div>
+          <div class="adopt-row">
+            <button class="btn primary" onclick="adopt('adopted')">采用本次经验</button>
+            <button class="btn" onclick="adopt('skipped')">跳过</button>
+            <button class="btn warn" onclick="adopt('rejected')">拒绝</button>
+          </div>
+          <div style="margin-top:12px">
+            <button class="btn" id="fixLedgerBtn">模拟 FR-6 落账修复</button>
+            <button class="btn ghost" id="resetLedgerBtn">重置</button>
+          </div>
+          <div class="muted" style="margin-top:8px">采用 → boost → 次日排序变化，端到端用例 ≥1 条</div>
+        </div>
+      </div>
+    </div>
+
+    <h2>Pi 态势台 <span class="hint">FR-8/9/10/12 · 读写扩面 · fail-closed 不放松</span></h2>
+    <div class="pi-grid">
+      <div class="card">
+        <h3>角色会话（现状：166 个全 role=intel）</h3>
+        <div class="role-grid" id="roleGrid">
+          <div class="role on" data-role="intel"><div class="rn">intel 研判</div><div class="rs">166 会话 · intel_skills ×4</div></div>
+          <div class="role" data-role="advice"><div class="rn">advice 建议</div><div class="rs">零消费 · advisor.md 闲置</div></div>
+          <div class="role" data-role="knowledge"><div class="rn">knowledge 知识</div><div class="rs">零消费 · knowledge-editor.md 闲置</div></div>
+          <div class="role" data-role="workflow"><div class="rn">workflow 简报</div><div class="rs">零消费 · reporter.md 闲置</div></div>
+        </div>
+        <div class="muted" id="roleNote" style="margin-top:10px">当前角色：intel（资讯研判抽取）</div>
+        <div style="margin-top:10px"><button class="btn" id="roleActivate">激活所选角色（FR-12 演示）</button></div>
+      </div>
+      <div class="card">
+        <h3>builtin_fetch 态势读取（C4：3 → 10 端点，FR-8 要求 ≥8）</h3>
+        <ul class="endpoint-list" id="endpoints">
+          <li><span>hotspots.list</span><span class="ok">✓ 已开放</span></li>
+          <li><span>knowledge.items</span><span class="ok">✓ 已开放</span></li>
+          <li><span>interest.weights</span><span class="ok">✓ 已开放</span></li>
+        </ul>
+        <div style="margin-top:10px"><button class="btn primary" id="expandFetch">扩展态势端点（3→10，FR-8 ≥8）</button></div>
+        <h3 style="margin-top:16px">受控写回（C5 · 默认关 · 逐操作审计）</h3>
+        <label class="switch" id="wbSwitch"><span class="track"><i></i></span><span>写回白名单开关</span></label>
+        <div class="writeback">
+          <button class="btn" data-wb="alerts.ack">ack 告警</button>
+          <button class="btn" data-wb="intel.confirm">确认情报</button>
+          <button class="btn" data-wb="artifact.register">登记 artifact</button>
+        </div>
+        <h3 style="margin-top:16px">TLP 出站分级（C6 · 现状 799 条全 AMBER 默认）</h3>
+        <div class="tlp-row">
+          <span class="tlp green" data-tlp="GREEN">TLP:GREEN</span>
+          <span class="tlp amber" data-tlp="AMBER">TLP:AMBER</span>
+          <span class="tlp red" data-tlp="RED">TLP:RED</span>
+        </div>
+        <div class="muted" style="margin-top:8px" id="tlpNote">点击徽标演示出站判定；RED 一律拒发（GW-3）。</div>
+      </div>
+    </div>
+
+    <div class="footnote">
+      本页为 v0.11.0 PRD 的可交互演示稿（非前端代码），数据为 2026-12-10 实测口径快照，交互所见即状态机。
+      设计依据：<code>docs/v0.11.0/V0.11.0_PRD.md</code>（draft.2）· <code>docs/v0.11.0/V0.11.0_PRODUCT_DESIGN.md</code>。
+      视觉令牌对齐 <code>frontend/src/tokens/tokens.css</code>（light 默认 / dark 夜巡 / paper 编辑部）。壳纪律：NAV4 恒 4 入口、232px 侧栏、三态 token（frontend/src/AGENTS.md 硬规则 0）；demo 暂未实现 topbar 下的 <code>.sn-subtabs</code> 二级导航条（真实壳有）。
+    </div>
+  </div>
+
+  <!-- ═══════════════ 视图 2：/knowledge 学习回路 ═══════════════ -->
+  <div class="wrap" id="view-knowledge" style="display:none">
+    <h2>学习回路面板 <span class="hint">FR-13 · 挂 /knowledge 区块，不新增入口</span></h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>K3 三态</h3>
+        <div class="state none" id="k3kNone">未落账：执行 tick meta_json 全 NULL</div>
+        <div class="state no-boost" id="k3kNo" style="display:none">无 boost：tick 落账但 boost_applied=0</div>
+        <div class="state ok" id="k3kOk" style="display:none">正常：boost_applied &gt; 0（7 日）</div>
+        <div class="muted" style="margin-top:10px">KPI 口径：advice_auto_tick.meta_json.boost_applied（v0.10.0 FR-5 已修）；执行 tick 随 FR-6 修复。</div>
+      </div>
+      <div class="card">
+        <h3>阅读行为回流（attention_events）</h3>
+        <div class="trend-empty" id="attnEmpty">0 行 —— 阅读回流断开（诚实空态，非故障）<br>前端阅读动作 → POST /api/attention/events → attention_aggregate job → SM-2 复习信号</div>
+        <div class="trend" id="attnTrend" style="display:none"></div>
+        <div style="margin-top:10px"><button class="btn primary" id="attnSim">模拟阅读回流（FR-13 演示）</button></div>
+        <div class="muted" style="margin-top:6px" id="attnNote">接线后 14 天应持续增长；空态期间复习队列缺行为信号。</div>
+      </div>
+    </div>
+
+    <h2>死账处置队列 <span class="hint">FR-13/FR-14 · kl_dead_letters 319 条三月未动</span></h2>
+    <div class="card">
+      <div class="dead-row"><div class="n">kl_dead_letters 存量<b id="deadCount">319</b> 条<small>最后写入 2026-09-13 · 重试 job 跑 316 次未消费</small></div>
+        <button class="btn" data-dead="retry">修复重试</button>
+        <button class="btn warn" data-dead="annotate">标注原因</button>
+        <button class="btn ghost" data-dead="retire">退役</button>
+      </div>
+      <div class="progress" style="margin-top:12px"><i id="deadProgress" style="width:0%"></i></div>
+      <div class="muted">处置率目标 100%（修复 / 标注 / 退役三选一，逐条留痕）。</div>
+    </div>
+
+    <h2>产出目录状态 <span class="hint">空产出目录逐个「恢复或退役」登记</span></h2>
+    <div class="card">
+      <table class="map">
+        <tr><th>目录</th><th>现状</th><th>处置</th></tr>
+        <tr><td><code>llm-wiki-2.0/digest/</code></td><td class="bad">空目录（仅 .gitkeep）</td><td>产出首批日报 或 退役登记</td></tr>
+        <tr><td><code>llm-wiki-2.0/sources/</code></td><td class="bad">空目录</td><td>产出首批源清单 或 退役登记</td></tr>
+        <tr><td><code>llm-wiki-2.0/summaries/</code></td><td class="warn">停 W44（6 周）</td><td>恢复周报 job 或 退役登记</td></tr>
+        <tr><td><code>llm-wiki-2.0/items/</code></td><td class="ok">5,098 md 正常</td><td>—</td></tr>
+      </table>
+    </div>
+    <div class="footnote">学习回路是 K3 的观测面：回流（attention）→ 复习（SM-2）→ 采用（adoption）→ boost → 次日排序。任一环为零，K3 都无法宣称「可观测」。</div>
+  </div>
+
+  <!-- ═══════════════ 视图 3：/settings 设置 ═══════════════ -->
+  <div class="wrap" id="view-settings" style="display:none">
+    <h2>许可与试用 <span class="hint">FR-16 · D11-a 本地 Ed25519 离线许可 · 14 天全功能试用</span></h2>
+    <div class="grid-2">
+      <div class="license">
+        <span class="lic-state trial" id="licState">试用中 · 剩余 14 天</span>
+        <div class="muted" id="licDesc">全功能试用（知 + 行 + Pi agent + MCP）。到期后降级只读免费层：知识库可浏览、行链锁定。</div>
+        <div class="lic-input">
+          <input id="licInput" placeholder="粘贴激活码（离线 Ed25519 license）" />
+          <button class="btn primary" id="licActivate">激活</button>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap">
+          <button class="btn warn" id="licExpire">模拟试用到期（演示降级）</button>
+          <button class="btn ghost" id="licReset">重置许可状态</button>
+          <button class="btn ghost" id="onbReplay">重放首启引导（FR-15 · 可重入）</button>
+        </div>
+        <div class="muted" style="margin-top:10px">校验：签名验证 + 机器绑定 + 防时钟回拨 · P95 &lt; 100ms · 完全离线可激活。</div>
+      </div>
+      <div class="card">
+        <h3>免费 vs 付费切分（D12：知免费 / 行付费）</h3>
+        <table class="map">
+          <tr><th>能力</th><th>免费层（知）</th><th>付费层（行）</th></tr>
+          <tr><td>采集 / 门禁 / 研判队列</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+          <tr><td>知识库 / LLM-Wiki / 复习</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+          <tr><td>行动链（审批 / run / 回执）</td><td>只读浏览</td><td class="ok">✓ 完整</td></tr>
+          <tr><td>Pi agent 执行体</td><td class="bad">—</td><td class="ok">✓</td></tr>
+          <tr><td>MCP 21 tools</td><td class="bad">—</td><td class="ok">✓</td></tr>
+          <tr><td>告警闭环 ack</td><td>浏览</td><td class="ok">✓ 完整</td></tr>
+        </table>
+        <div class="muted" style="margin-top:10px">过期降级不得静默：锁定区显示购买入口（商业诚实原则第 9 条）。</div>
+      </div>
+    </div>
+
+    <h2>MCP 产品化 <span class="hint">FR-18 · 21 tools 已存在默认开 · 竞品差距实为「未 surfaced」</span></h2>
+    <div class="card">
+      <div style="display:flex; align-items:center; gap:14px; margin-bottom:10px">
+        <label class="switch on" id="mcpSwitch"><span class="track"><i></i></span><span>MCP server（/mcp/sse + stdio）</span></label>
+        <button class="btn" id="mcpExport">导出外部 agent 配置</button>
+      </div>
+      <ul class="mcp-list" id="mcpList">
+        <li><b>search_hotspots</b> 搜索资讯</li><li><b>get_hotspot</b> 资讯详情</li>
+        <li><b>list_favorites</b> 收藏列表</li><li><b>search_knowledge</b> 搜索知识</li>
+        <li><b>get_personal_profile</b> 个人画像</li><li><b>add_favorite</b> 添加收藏</li>
+        <li><b>remove_favorite</b> 移除收藏</li><li><b>add_annotation</b> 添加批注</li>
+        <li><b>update_knowledge_item</b> 更新知识</li><li><b>wiki_search</b> wiki 检索</li>
+        <li><b>wiki_read</b> wiki 读取</li><li><b>wiki_graph</b> wiki 图谱</li>
+        <li><b>db_trace</b> 库层追踪</li><li><b>wiki_write</b> wiki 写入</li>
+        <li><b>kl_enqueue</b> 管线入队</li><li><b>kl_status</b> 管线状态</li>
+        <li><b>kl_retry</b> 管线重试</li><li><b>list_proposals</b> 提议列表</li>
+        <li><b>list_runs</b> run 列表</li><li><b>list_artifacts</b> 产物列表</li>
+        <li><b>list_cases</b> 案件列表</li>
+      </ul>
+      <div class="muted" style="margin-top:10px">名单与 <code>backend/api/mcp_types.py</code> 的 <code>MCP_TOOLS</code>（21 个）逐一对应；配置导出与 <code>docs/mcp_integration.md</code> 一致。</div>
+    </div>
+
+    <h2>旁路收敛 <span class="hint">FR-11 · C8 架构悬案 · D13 已决 = b</span></h2>
+    <div class="card">
+      <table class="map">
+        <tr><th>项</th><th>状态</th></tr>
+        <tr><td><code>llm_pi_service</code> 编排层旁路（绕开 GW-2 脱敏 / GW-3 TLP）</td><td class="bad">悬置（v0.10.0 只补记账，未收敛）</td></tr>
+        <tr><td>D13 已决（2026-12-12）</td><td class="ok">b 等效检查 + 显式豁免清单（B5 交付，守卫测试 ≥2）；c 退役编排层列 v1.0.0 后</td></tr>
+      </table>
+      <div class="muted" style="margin-top:10px">D13 已决 = b 后，「AI 单出口在运行层」以等效检查 + 豁免清单收口——付费产品的安全叙事依赖此项；等效性漂移由守卫测试 ≥2 兜底。</div>
+    </div>
+
+    <h2>签名 / 公证状态 <span class="hint">FR-17 · D10 已决 = b（公证留 v1.0.0）</span></h2>
+    <div class="card">
+      <table class="map">
+        <tr><th>项</th><th>状态</th></tr>
+        <tr><td>DMG 代码态（Electron + PyInstaller onedir）</td><td class="ok">✓ 已达成（255MB）</td></tr>
+        <tr><td>Developer ID 签名 + notarization</td><td class="warn">v0.11.0 不实施（D10=b）· 流程演练文档随 B4 交付 · v1.0.0 执行</td></tr>
+        <tr><td>干净机安装验收</td><td class="ok">v0.11.0 口径 = 未签名 DMG + 安装说明 3 步内可装 + 豁免登记；流程演练文档随 B4 交付</td></tr>
+      </table>
+    </div>
+
+    <h2>告警闭环 <span class="hint">FR-9 · 存量 263 条 acked 全 0</span></h2>
+    <div class="card" style="padding:0">
+      <div id="alerts"></div>
+      <div style="padding:12px 16px">
+        <div class="muted">存量 critical 待清零或逐条标注原因 · critical ack 率目标 100%</div>
+        <div class="progress"><i id="alertProgress" style="width:0%"></i></div>
+      </div>
+    </div>
+
+    <h2>版本映射 <span class="hint">FR-1 · 唯一版本映射表</span></h2>
+    <div class="card">
+      <table class="map">
+        <tr><th>版本</th><th>状态</th><th>说明</th></tr>
+        <tr><td>v0.9.0</td><td class="warn">tag 待补（B0）</td><td>管道接通 + 学习回路接线</td></tr>
+        <tr><td>v0.10.0</td><td class="warn">tag 待补（B0）</td><td>FR-1/5/6/7 交付；B0/B2/B4/B5 并入 v0.11.0</td></tr>
+        <tr><td>v0.11.0</td><td>开发中</td><td>知行合一 + 商业可交付（本版）</td></tr>
+        <tr><td>v1.0.0</td><td>发布节点</td><td>14 天观察窗通过后发布（D1 延续）</td></tr>
+        <tr><td>旧 v1.0.0 tag（2026-09-08）</td><td class="warn">待语义裁决</td><td>同名 tag 不可复用 · 列入 v1.0.0 发布门前置</td></tr>
+      </table>
+    </div>
+    <div class="footnote">「本地运行 ≠ 数据不出域」：配置外部模型时相关内容可离开本机；AI 推理经出站网关脱敏 / TLP 分级。该声明须出现在 onboarding 第一步 / 定价页 / README / 本设置页。</div>
+  </div>
+</main>
+
+<!-- ═══════════════ 视图 4：Onboarding 覆盖层 ═══════════════ -->
+<div class="overlay" id="onbOverlay">
+  <div class="onb">
+    <div class="onb-dots" id="onbDots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+    <div id="onbBody"></div>
+    <div class="onb-ctl">
+      <button class="btn ghost" id="onbSkip">跳过引导</button>
+      <div style="display:flex; gap:8px">
+        <button class="btn" id="onbBack">上一步</button>
+        <button class="btn primary" id="onbNext">下一步</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ═══════════ 状态机（demo 的「数据库」） ═══════════ */
+  const state = {
+    queue: [
+      { id: 1, conf: 0.93, title: 'LLM 供应链投毒情报：APT 组织利用 0day 实施定向攻击', src: 'ai_security_collector · 09:12 · APT41 / CVE-2026-xxxx', auto: true },
+      { id: 2, conf: 0.71, title: '某云厂商对象存储桶配置错误，导致敏感数据泄露', src: 'tech_collector · 08:47 · 暴露面 / 数据泄露', auto: false },
+      { id: 3, conf: 0.62, title: '新型钓鱼邮件利用 OAuth 授权流程劫持企业账号', src: 'security_collector · 08:30 · 钓鱼 / OAuth', auto: false },
+      { id: 4, conf: 0.41, title: '标讯：某省等保测评项目招标（弱相关，trial 态标注）', src: 'bid_collector · 07:55 · 标讯 / 等保', auto: false, trial: true },
+    ],
+    unlocked: false,
+    stepper: 0,            // 0..6，6=完成
+    stepFailed: false,
+    runs: 0,               // 生产 run 数
+    adopted: 0, realAdopted: 0, ledgerFixed: false,
+    loop: { triage: false, run: false, knowledge: false },
+    alerts: [
+      { id: 1, lvl: 'c', msg: 'executor.boundary_violation：写路径越出 allowlist', sub: '2026-12-09 10:12 · drill 标记：待补（FR-9）', acked: false },
+      { id: 2, lvl: 'w', msg: 'pi 单日 9.3% / 7 日 55.3%（7 日未达 80% 门）', sub: '降级模式已激活 · 不参与默认路由', acked: false },
+      { id: 3, lvl: 'w', msg: 'run_auto_execute_tick 12-03~12-09 零新增（无已审批输入）', sub: '诚实空态，非故障', acked: false },
+      { id: 4, lvl: 'c', msg: 'advice_suppressions 381 条全量阻断（no_relevant_profile）', sub: '断点 1 · FR-3 处理', acked: false },
+    ],
+    dead: 319,
+    attn: [],
+    piRole: 'intel',
+    fetchExpanded: false,
+    writebackOn: false,
+    license: 'trial',      // trial | active | expired
+    trialDays: 14,
+    onboardingStep: 0,
+    onboardingPack: null,
+    onboardingDomains: [],
+  };
+  const audit = [];
+
+  const STEPS = [
+    { nm: '建议确认', st: 'advice → confirm' },
+    { nm: '立 Case', st: 'case.create' },
+    { nm: '研判发布', st: 'judgment.publish' },
+    { nm: '行动审批', st: 'action.approve' },
+    { nm: '发起 run', st: 'run.create' },
+    { nm: '计划审批', st: 'plan.approve' },
+  ];
+
+  /* ═══════════ 工具 ═══════════ */
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const now = () => new Date().toTimeString().slice(0, 5);
+  function toast(msg, kind) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (kind || '');
+    el.textContent = msg;
+    $('#toast').appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+  function recalcLoop() {
+    const done = state.loop.triage && state.loop.run && state.loop.knowledge;
+    $('#loopCount').textContent = done ? '1 / 10 ✅' : '0 / 10';
+    $('#dot-triage').classList.toggle('on', state.loop.triage);
+    $('#dot-run').classList.toggle('on', state.loop.run);
+    $('#dot-knowledge').classList.toggle('on', state.loop.knowledge);
+    $('#dotTxt-triage').textContent = state.loop.triage ? '1' : '0';
+    $('#dotTxt-run').textContent = state.loop.run ? '1' : '0';
+    $('#dotTxt-knowledge').textContent = state.loop.knowledge ? '1' : '0';
+  }
+  function funnelPct() {
+    // 漏斗健康度 = 生产 run 是否发生 + 阻断是否解除
+    let p = 0;
+    if (state.unlocked) p += 40;
+    if (state.runs > 0) p += 40;
+    if (state.realAdopted > 0) p += 20;
+    return p;
+  }
+  function recalcFunnelMini() {
+    const p = funnelPct();
+    $('#funnelMini').style.width = p + '%';
+    $('#funnelMiniTxt').textContent = p + '%';
+  }
+
+  /* ═══════════ 主题四态轮换 ═══════════ */
+  const THEME_CYCLE = ['light', 'dark', 'paper', 'system'];
+  const THEME_LABEL = { light: '◐ light', dark: '◐ dark', paper: '◐ paper', system: '◐ system' };
+  function applyTheme(mode) {
+    const resolved = mode === 'system'
+      ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : mode;
+    document.documentElement.setAttribute('data-theme', resolved);
+    try { localStorage.setItem('hotspot-theme', mode); } catch (e) {}
+    $('#themeBtn').textContent = THEME_LABEL[mode];
+  }
+  $('#themeBtn').addEventListener('click', () => {
+    const cur = (function () { try { return localStorage.getItem('hotspot-theme') || 'light'; } catch (e) { return 'light'; } })();
+    const next = THEME_CYCLE[(THEME_CYCLE.indexOf(cur) + 1) % THEME_CYCLE.length];
+    applyTheme(next);
+    toast('主题切换 → ' + next + '（解析值 ' + document.documentElement.getAttribute('data-theme') + '）');
+  });
+
+  /* ═══════════ 侧栏视图切换 ═══════════ */
+  const VIEW_META = {
+    feed: ['资讯雷达', '/ · 情报 feed · 简报卡（本 demo 未展开）'],
+    work: ['知行合一总览', ''],
+    knowledge: ['学习回路', '/knowledge · K3 回流 · 死账处置'],
+    settings: ['设置', '/settings · 许可 · MCP · 告警 · 版本映射'],
+  };
+  function switchView(view) {
+    $$('#sideNav a').forEach(a => a.classList.toggle('on', a.dataset.view === view));
+    ['work', 'knowledge', 'settings'].forEach(v => {
+      const el = document.getElementById('view-' + v);
+      if (el) el.style.display = v === view ? '' : 'none';
+    });
+    const [t] = VIEW_META[view] || ['', ''];
+    $('#crumbMain').textContent = t;
+    if (view === 'feed') {
+      toast('资讯雷达为既有视图（v0.10.0 已交付），本 demo 聚焦工作台/知识库/设置三视图');
+      $$('#sideNav a').forEach(a => a.classList.toggle('on', a.dataset.view === 'work'));
+      switchView('work');
+      return;
+    }
+    window.scrollTo({ top: 0 });
+  }
+  $$('#sideNav a').forEach(a => a.addEventListener('click', () => switchView(a.dataset.view)));
+
+  /* ═══════════ AI 降级横幅 ═══════════ */
+  $('#recoverBtn').addEventListener('click', () => {
+    const b = $('#aiBanner');
+    b.classList.add('recovered');
+    b.querySelector('.t').innerHTML = '<b>AI 通道已恢复（模拟）</b>：pi 7 日成功率 82.4% · sensenova 78.1% · 降级模式解除。' +
+      '<small>恢复为显式状态翻转，非静默；降级期间的验收兜底记录保留。</small>';
+    $('#recoverBtn').style.display = 'none';
+    $('#kpiAI').textContent = 'pi 82.4%';
+    $('#kpiAI').className = 'val ok';
+    $('#kpiAIsub').textContent = '≥1 通道 ≥80% · FR-2 达标（模拟）';
+    toast('通道恢复：降级横幅翻转为 recovered 态 · KPI 同步', 'ok');
+  });
+
+  /* ═══════════ 行链漏斗 ═══════════ */
+  const FUNNEL = {
+    blocked: { f2: 70, f2n: '381<small>no_relevant_profile · 100%</small>', f3: 3, f3n: '12<small>advice_drafts · 停 12-03</small>' },
+    unlocked: { f2: 22, f2n: '120<small>trial 低相关标注 · 33%</small>', f3: 18, f3n: '86<small>advice_drafts · 周新增 22</small>' },
+  };
+  function renderFunnel() {
+    const u = state.unlocked;
+    const cfg = u ? FUNNEL.unlocked : FUNNEL.blocked;
+    $('#f2').style.width = cfg.f2 + '%';
+    $('#f2n').innerHTML = cfg.f2n;
+    $('#f3').style.width = cfg.f3 + '%';
+    $('#f3n').innerHTML = cfg.f3n;
+    $('#frow-block').classList.toggle('blocked', !u);
+    $('#frow-run').classList.toggle('blocked', state.runs === 0);
+    if (u) {
+      $('#f5n').innerHTML = (state.runs > 0 ? state.runs + '<small>生产 run · trigger=system ∧ idem 非演练</small>' : '0<small>待 stepper 发起</small>');
+      $('#f6n').innerHTML = (state.realAdopted > 0 ? (1 + state.realAdopted) + '<small>真实 adoption</small>' : '1<small>demo · 目标 ≥3 真实</small>');
+    }
+    $('#unlockNote').textContent = u
+      ? '已解锁：org_profiles = 3（预置包 2 + 用户 1）· 门禁三态（blocked/trial/allowed）'
+      : '当前：org_profiles = 1 · 门禁二态（阻断/放行）';
+    recalcFunnelMini();
+  }
+  $('#unlockBtn').addEventListener('click', () => {
+    if (state.unlocked) { toast('已处于解锁态：trial 态建议带「低相关」标注，非静默放行', 'warn'); return; }
+    state.unlocked = true;
+    renderFunnel(); renderQueue();
+    toast('画像解锁（FR-3 模拟）：org_profiles 1→3 · 阻断率 100%→33% · trial 态建议进入队列并标注', 'ok');
+  });
+  $('#unlockReset').addEventListener('click', () => {
+    state.unlocked = false;
+    renderFunnel(); renderQueue();
+    toast('已重置：回到画像饥饿态（阻断 100%）', 'warn');
+  });
+
+  /* ═══════════ 研判队列 ═══════════ */
+  function renderQueue() {
+    const q = $('#queue');
+    q.innerHTML = '';
+    state.queue.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'qrow';
+      const trialBadge = (item.trial && state.unlocked) ? '<span class="badge trial">低相关 · trial</span>' : '';
+      row.innerHTML =
+        '<div class="conf">' + item.conf.toFixed(2) + '</div>' +
+        '<div><div><span class="badge ' + (item.auto ? 'auto' : 'manual') + '">' +
+          (item.auto ? '自动确认' : '人工队列') + '</span>' + trialBadge + item.title + '</div>' +
+          '<div class="src">源：' + item.src + ' · <a style="color:var(--accent)" href="#" onclick="return false">原文</a></div></div>' +
+        '<div class="acts">' +
+          (item.auto ? '<button class="btn warn" data-act="revert">回退人工</button>' : '') +
+          '<button class="btn primary" data-act="confirm">确认</button>' +
+          '<button class="btn" data-act="reject">驳回</button>' +
+          '<button class="btn" data-act="archive">归档</button>' +
+        '</div>';
+      row.querySelectorAll('button[data-act]').forEach(btn => {
+        btn.addEventListener('click', () => disposition(item.id, btn.dataset.act, btn));
+      });
+      q.appendChild(row);
+    });
+    if (!state.queue.length) {
+      q.innerHTML = '<div class="qrow"><div class="muted" style="grid-column:1/-1">队列已清空——今日无待研判（诚实空态，非故障）</div></div>';
+    }
+    $('#c-review').textContent = state.queue.length;
+  }
+  function disposition(id, act, btn) {
+    const item = state.queue.find(i => i.id === id);
+    if (!item) return;
+    if (act === 'revert') {
+      item.auto = false;
+      renderQueue();
+      toast('已回退人工：' + item.title.slice(0, 14) + '…（自动确认留痕）', 'warn');
+      return;
+    }
+    const row = btn.closest('.qrow');
+    row.classList.add('removing');
+    setTimeout(() => {
+      state.queue = state.queue.filter(i => i.id !== id);
+      const verb = act === 'confirm' ? '确认' : act === 'reject' ? '驳回' : '归档';
+      audit.unshift({ t: now(), a: '人工' + verb + '情报 #' + id + (item.auto ? '（由自动确认回退后人工处理）' : '') });
+      if (act === 'confirm' || act === 'reject') state.loop.triage = true;
+      renderAudit(); renderQueue(); recalcLoop();
+      toast('人工' + verb + '已留痕' + (act === 'confirm' || act === 'reject' ? ' · 计入循环日' : ' · 不计入循环日'), act === 'confirm' ? 'ok' : '');
+    }, 180);
+  }
+  function renderAudit() {
+    const ul = $('#auditList');
+    if (!audit.length) { ul.innerHTML = '<li class="muted" style="list-style:none">尚无人工动作 · 自动确认不计入循环日</li>'; return; }
+    ul.innerHTML = audit.slice(0, 12).map(a =>
+      '<li><span class="t">' + a.t + '</span><span class="a">' + a.a + '</span></li>').join('');
+  }
+
+  /* ═══════════ 审批 Stepper ═══════════ */
+  function renderSteps() {
+    const box = $('#steps');
+    box.innerHTML = '';
+    STEPS.forEach((s, i) => {
+      const d = document.createElement('div');
+      d.className = 'step';
+      if (i < state.stepper) d.classList.add('done');
+      else if (i === state.stepper && state.stepFailed) d.classList.add('fail');
+      else if (i === state.stepper) d.classList.add('active');
+      d.innerHTML = '<div class="no">STEP ' + (i + 1) + '</div><div class="nm">' + s.nm + '</div>' +
+        '<div class="st">' + (i < state.stepper ? '✓ 已回执' : i === state.stepper ? (state.stepFailed ? '✗ 失败：原因可见' : '待人工闸') : '待前序') + '</div>';
+      box.appendChild(d);
+    });
+    const btn = $('#stepBtn');
+    if (state.stepper >= 6) { btn.disabled = true; btn.textContent = '全链完成'; }
+    else { btn.disabled = false; btn.textContent = '执行第 ' + (state.stepper + 1) + ' 步：' + STEPS[state.stepper].nm; }
+    $('#stepNote').textContent = state.stepFailed
+      ? '失败态：该步红态 + 原因 + 重试（诚实状态，非静默）'
+      : '人工闸：每一步需显式点击；失败显示原因可重试';
+    $('#stepOut').textContent = state.stepper >= 6
+      ? '全链完成：8 个人工 API 跳 → 单屏 6 步（人工跳转 1 次）· 审计留痕 ' + STEPS.length + ' 条'
+      : '进度 ' + state.stepper + ' / 6 · 原 8 跳 → 目标单屏 ≤2 次人工跳转';
+    $('#c-exec').textContent = state.stepper >= 6 ? '1' : '0';
+    // run 按钮可用性
+    $('#runBtn').disabled = !(state.stepper >= 6 && state.runs === 0 && state.license !== 'expired');
+  }
+  $('#stepBtn').addEventListener('click', () => {
+    if (state.stepper >= 6) return;
+    if (state.license === 'expired') { toast('许可过期：行链已锁定 · 前往设置激活', 'bad'); return; }
+    if (state.stepFailed) {
+      state.stepFailed = false;
+      toast('重试成功：第 ' + (state.stepper + 1) + ' 步回执已补', 'ok');
+      state.stepper += 1;
+    } else {
+      state.stepper += 1;
+    }
+    audit.unshift({ t: now(), a: '审批工作流 STEP ' + state.stepper + '「' + STEPS[state.stepper - 1].nm + '」人工闸通过' });
+    renderAudit();
+    if (state.stepper >= 6) toast('六步完成：可发起生产 run（写操作，before 快照就绪）', 'ok');
+    renderSteps();
+  });
+  $('#stepFailBtn').addEventListener('click', () => {
+    if (state.stepper >= 6) { toast('全链已完成，无可注入步骤', 'warn'); return; }
+    state.stepFailed = true;
+    renderSteps();
+    toast('已注入失败：第 ' + (state.stepper + 1) + ' 步显示红态 + 原因 + 重试按钮（demo 演示诚实状态）', 'bad');
+  });
+  $('#stepReset').addEventListener('click', () => {
+    state.stepper = 0; state.stepFailed = false;
+    renderSteps();
+    toast('工作流已重置', 'warn');
+  });
+
+  /* ═══════════ 生产 run ═══════════ */
+  $('#runBtn').addEventListener('click', () => {
+    state.runs += 1;
+    state.loop.run = true;
+    $('#runLine').textContent = 'RUN-2026-1211-001 · status=success · 3.1s · executor=pi';
+    $('#runTrigger').textContent = 'system（自动执行）· trigger_source=system ∧ 非演练 ✓';
+    $('#runBudget').textContent = 'tokens=8,214 / 32,000 · seconds=42 / 600（C12 已接线）';
+    const art = $('#runArtifact');
+    art.style.display = '';
+    art.textContent = '📄 artifact：组件指纹清单 CSV（8,214 行）· receipt：sha256 回执已签 · before 快照 + after 摘要 + 审计 JSONL';
+    $('#kpiK2').textContent = '1';
+    $('#kpiK2').className = 'val ok';
+    $('#kpiK2sub').textContent = '1 条生产 run（trigger=system ∧ idem 非演练）· 三件套齐 · 回执 100%';
+    renderFunnel(); recalcLoop(); renderSteps();
+    toast('生产 run 已发起：run + artifact + receipt 三件套 · before 快照已存 · 计入循环日', 'ok');
+  });
+  $('#runReset').addEventListener('click', () => {
+    state.runs = 0; state.loop.run = false;
+    $('#runLine').textContent = '尚无生产 run —— 完成上方六步后发起';
+    $('#runTrigger').textContent = '—';
+    $('#runBudget').textContent = 'tokens=— · seconds=—（C12 接线演示）';
+    $('#runArtifact').style.display = 'none';
+    $('#kpiK2').textContent = '0';
+    $('#kpiK2').className = 'val bad';
+    $('#kpiK2sub').textContent = 'v1_runs 9 条全为演练产物 · 生产口径 trigger∈{system,user} ∧ idem 非 drill-*/v2-live-*';
+    renderFunnel(); recalcLoop(); renderSteps();
+    toast('回执已重置', 'warn');
+  });
+
+  /* ═══════════ K3 ledger ═══════════ */
+  function adopt(kind) {
+    if (state.license === 'expired') { toast('许可过期：复用写入属付费能力 · 前往设置激活', 'bad'); return; }
+    if (kind === 'adopted') {
+      state.adopted += 1; state.realAdopted += 1; state.loop.knowledge = true;
+      $('#adoptCount').textContent = (1 + state.adopted) + ' 条';
+      $('#adoptReal').textContent = state.realAdopted;
+      $('#boostBar').style.width = Math.min(100, state.realAdopted * 34) + '%';
+      $('#kpiK3').textContent = state.realAdopted;
+      $('#kpiK3').className = 'val ' + (state.realAdopted >= 3 ? 'ok' : 'warn');
+      $('#kpiK3sub').textContent = '真实采用 ' + state.realAdopted + ' / 目标 3 · case_id 必填 · decided_by=owner';
+      if (state.ledgerFixed) { $('#k3StateNo').style.display = 'none'; $('#k3StateOk').style.display = ''; }
+      renderFunnel(); recalcLoop();
+      toast('采用已写入 v1_knowledge_adoptions · boost_applied +1 · 次日排序将变化 · 计入循环日', 'ok');
+    } else {
+      toast(kind === 'skipped' ? '已跳过（不计入采用）' : '已拒绝（不计入采用）', 'warn');
+    }
+  }
+  function syncK3KnowledgeView() {
+    const none = $('#k3kNone'), no = $('#k3kNo'), ok = $('#k3kOk');
+    if (!none) return;
+    none.style.display = state.ledgerFixed ? 'none' : '';
+    no.style.display = state.ledgerFixed && state.realAdopted === 0 ? '' : 'none';
+    ok.style.display = state.ledgerFixed && state.realAdopted > 0 ? '' : 'none';
+  }
+  $('#fixLedgerBtn').addEventListener('click', () => {
+    state.ledgerFixed = true;
+    $('#kpiK3').textContent = state.realAdopted > 0 ? String(state.realAdopted) : '0';
+    $('#kpiK3').className = 'val ' + (state.realAdopted > 0 ? 'ok' : 'warn');
+    $('#kpiK3sub').textContent = 'meta 已落账 · boost_applied=' + state.realAdopted + '（模拟 FR-6 修复后）';
+    $('#k3StateNone').style.display = 'none';
+    $('#k3StateNo').style.display = state.realAdopted > 0 ? 'none' : '';
+    $('#k3StateOk').style.display = state.realAdopted > 0 ? '' : 'none';
+    syncK3KnowledgeView();
+    toast('FR-6 模拟：run_auto_execute_tick 已返回 result，meta_json 落账 · KPI 非 null', 'ok');
+  });
+  $('#resetLedgerBtn').addEventListener('click', () => {
+    state.adopted = 0; state.realAdopted = 0; state.ledgerFixed = false; state.loop.knowledge = false;
+    $('#adoptCount').textContent = '1 条'; $('#adoptReal').textContent = '0'; $('#boostBar').style.width = '0%';
+    $('#kpiK3').textContent = '0'; $('#kpiK3').className = 'val warn';
+    $('#kpiK3sub').textContent = 'adoption 仅 1 条 demo（demo_user）· 目标 ≥3 真实';
+    $('#k3StateNone').style.display = ''; $('#k3StateNo').style.display = 'none'; $('#k3StateOk').style.display = 'none';
+    syncK3KnowledgeView(); renderFunnel(); recalcLoop();
+    toast('K3 ledger 已重置（回到未落账态）', 'warn');
+  });
+
+  /* ═══════════ Pi 态势台 ═══════════ */
+  $$('#roleGrid .role').forEach(r => r.addEventListener('click', () => {
+    $$('#roleGrid .role').forEach(x => x.classList.remove('on'));
+    r.classList.add('on');
+    state.piRole = r.dataset.role;
+    $('#roleNote').textContent = '当前角色：' + state.piRole + '（' +
+      (state.piRole === 'intel' ? '166 会话 · 唯一在产角色' : '零消费 · 待 FR-12 激活') + '）';
+  }));
+  $('#roleActivate').addEventListener('click', () => {
+    if (state.piRole === 'intel') { toast('intel 角色已在产（166 会话），无需激活', 'warn'); return; }
+    const skill = { advice: 'advice_skills/advisor.md', knowledge: 'knowledge_skills/knowledge-editor.md', workflow: 'workflow_skills/reporter.md' }[state.piRole];
+    toast('角色已激活：' + state.piRole + ' · 注入 ' + skill + ' · session_key 命名会话创建（FR-12 演示）', 'ok');
+    audit.unshift({ t: now(), a: 'Pi 角色激活：' + state.piRole + '（skill=' + skill + '）' });
+    renderAudit();
+  });
+  const NEW_ENDPOINTS = ['intel.items', 'intel.detail', 'case.list', 'run.list', 'run.receipt', 'alert.list', 'advice.drafts'];
+  $('#expandFetch').addEventListener('click', () => {
+    if (state.fetchExpanded) { toast('端点已扩展（10 个 GET-only，越权路径拒 100%）', 'warn'); return; }
+    state.fetchExpanded = true;
+    const ul = $('#endpoints');
+    NEW_ENDPOINTS.forEach(ep => {
+      const li = document.createElement('li');
+      li.innerHTML = '<span>' + ep + '</span><span class="new">+ 新增（FR-8）</span>';
+      ul.appendChild(li);
+    });
+    toast('builtin_fetch 3 → 10 端点：agent 可读取 intel/case/run/alert/advice 态势（只读、禁路径模板）', 'ok');
+  });
+  $('#wbSwitch').addEventListener('click', () => {
+    state.writebackOn = !state.writebackOn;
+    $('#wbSwitch').classList.toggle('on', state.writebackOn);
+    toast(state.writebackOn ? '写回白名单已开启（默认关 → 显式开）：alerts.ack / intel.confirm / artifact.register' : '写回白名单已关闭（默认关）', state.writebackOn ? 'ok' : 'warn');
+  });
+  $$('.writeback .btn').forEach(b => b.addEventListener('click', () => {
+    if (!state.writebackOn) { toast('写回白名单未开启：默认关，需显式开关（fail-closed）', 'bad'); return; }
+    const op = b.dataset.wb;
+    toast('写回已执行：' + op + ' · 审计 JSONL 已落账 · 变更前快照已存', 'ok');
+    audit.unshift({ t: now(), a: 'Pi 写回：' + op + '（审计+快照）' });
+    renderAudit();
+  }));
+  $$('.tlp').forEach(t => t.addEventListener('click', () => {
+    const lvl = t.dataset.tlp;
+    if (lvl === 'RED') {
+      toast('GW-3 拒发：TLP:RED 一律不出站（403）· 审计已落账', 'bad');
+      $('#tlpNote').textContent = 'TLP:RED 拒发已演示：出站网关 GW-3 硬路由，不可绕过。';
+    } else if (lvl === 'AMBER') {
+      toast('TLP:AMBER：经 GW-2 脱敏令牌化后出站（rehydrate=false 类永不还原）', 'warn');
+      $('#tlpNote').textContent = 'TLP:AMBER 出站：脱敏往返 + 审计只落 prompt_sha256。';
+    } else {
+      toast('TLP:GREEN：可出站（仍经审计）', 'ok');
+      $('#tlpNote').textContent = 'TLP:GREEN 出站：审计留痕。';
+    }
+  }));
+
+  /* ═══════════ 告警 ═══════════ */
+  function renderAlerts() {
+    const box = $('#alerts');
+    box.innerHTML = '';
+    state.alerts.forEach(a => {
+      const row = document.createElement('div');
+      row.className = 'alert' + (a.acked ? ' acked' : '');
+      row.innerHTML =
+        '<div class="lvl ' + a.lvl + '">' + (a.lvl === 'c' ? 'critical' : 'warn') + '</div>' +
+        '<div class="msg">' + a.msg + '<small>' + a.sub + '</small></div>' +
+        '<div class="meta">' + (a.acked ? '已 ack' : '0 ack · ' + (a.lvl === 'c' ? '24h' : '7d')) + '</div>' +
+        (a.acked ? '' : '<button class="btn ' + (a.lvl === 'c' ? 'danger' : '') + '">ack</button>');
+      if (!a.acked) row.querySelector('button').addEventListener('click', () => {
+        a.acked = true;
+        renderAlerts();
+        toast('告警 #' + a.id + ' 已 ack' + (a.lvl === 'c' ? ' · critical 24h 内闭环' : ''), a.lvl === 'c' ? 'ok' : '');
+      });
+      box.appendChild(row);
+    });
+    const acked = state.alerts.filter(a => a.acked).length;
+    $('#alertProgress').style.width = Math.round(acked / state.alerts.length * 100) + '%';
+  }
+
+  /* ═══════════ 学习回路视图 ═══════════ */
+  $('#attnSim').addEventListener('click', () => {
+    if (state.attn.length) { toast('回流已模拟：14 天趋势已展示', 'warn'); return; }
+    state.attn = [4, 9, 7, 12, 16, 13, 21, 18, 25, 31, 28, 36, 42, 47];
+    $('#attnEmpty').style.display = 'none';
+    const t = $('#attnTrend');
+    t.style.display = '';
+    const max = Math.max.apply(null, state.attn);
+    t.innerHTML = state.attn.map(v => '<i style="height:' + Math.round(v / max * 100) + '%" title="' + v + ' 条/日"></i>').join('');
+    $('#attnNote').textContent = '模拟 14 天回流：4 → 47 条/日（接线后应持续增长；SM-2 复习信号恢复）。';
+    toast('attention_events 回流已接线（模拟）：前端阅读动作 → 事件 → 聚合 job → 复习信号', 'ok');
+  });
+  $$('[data-dead]').forEach(b => b.addEventListener('click', () => {
+    if (state.dead <= 0) { toast('dead_letters 已全部处置', 'warn'); return; }
+    state.dead = Math.max(0, state.dead - 7);
+    $('#deadCount').textContent = state.dead;
+    $('#deadProgress').style.width = Math.round((319 - state.dead) / 319 * 100) + '%';
+    const act = { retry: '修复重试', annotate: '标注原因', retire: '退役' }[b.dataset.dead];
+    toast('dead_letters 处置 7 条：' + act + '（逐条留痕）', 'ok');
+  }));
+
+  /* ═══════════ 许可 ═══════════ */
+  function renderLicense() {
+    const s = $('#licState');
+    if (state.license === 'trial') {
+      s.className = 'lic-state trial';
+      s.textContent = '试用中 · 剩余 ' + state.trialDays + ' 天';
+      $('#licDesc').textContent = '全功能试用（知 + 行 + Pi agent + MCP）。到期后降级只读免费层：知识库可浏览、行链锁定。';
+    } else if (state.license === 'active') {
+      s.className = 'lic-state active';
+      s.textContent = '已激活 · Ed25519 license';
+      $('#licDesc').textContent = '许可有效：全功能可用（离线校验通过 · 机器绑定 · 防时钟回拨）。';
+    } else {
+      s.className = 'lic-state expired';
+      s.textContent = '已过期 · 行链锁定';
+      $('#licDesc').textContent = '试用到期：已降级只读免费层（知识库可浏览）。付费能力（行动链 / Pi agent / MCP）已锁定，激活后恢复。';
+    }
+    $('#stepper').classList.toggle('locked', state.license === 'expired');
+    renderSteps();
+  }
+  $('#licActivate').addEventListener('click', () => {
+    const v = $('#licInput').value.trim();
+    if (!v) { toast('请输入激活码（离线 Ed25519 license）', 'warn'); return; }
+    if (v.length < 8) { toast('激活失败：格式不符（需 ≥8 字符签名串）· 明确原因，不崩溃', 'bad'); return; }
+    state.license = 'active';
+    renderLicense();
+    toast('激活成功：trial → active · 校验 P95 <100ms · 离线完成', 'ok');
+  });
+  $('#licExpire').addEventListener('click', () => {
+    state.license = 'expired';
+    renderLicense();
+    toast('试用到期（演示）：行链锁定 + 购买入口可见（能力锁定不得静默）', 'warn');
+  });
+  $('#licReset').addEventListener('click', () => {
+    state.license = 'trial'; state.trialDays = 14;
+    renderLicense();
+    toast('许可状态已重置（试用 14 天）', 'warn');
+  });
+
+  /* ═══════════ MCP ═══════════ */
+  $('#mcpSwitch').addEventListener('click', () => {
+    $('#mcpSwitch').classList.toggle('on');
+    const on = $('#mcpSwitch').classList.contains('on');
+    toast('MCP server 已' + (on ? '开启' : '关闭') + '（21 tools · /mcp/sse + stdio）', on ? 'ok' : 'warn');
+  });
+  $('#mcpExport').addEventListener('click', () => {
+    toast('已导出外部 agent 配置（与 docs/mcp_integration.md 口径一致）：claude mcp add hotspot …', 'ok');
+  });
+
+  /* ═══════════ Onboarding ═══════════ */
+  const ONB_STEPS = [
+    { t: '欢迎使用 Hotspot', body: function () {
+      return '<h4>欢迎使用 Hotspot · 知行合一的安全工作台 <span class="muted" style="font-size:12px">（FR-15 首启引导 · 5 步）</span></h4>' +
+        '<p>这是你的个人情报雷达 + 证据工作台：AI 只提案、你来做决定、每一步都有回执。</p>' +
+        '<div class="statement">⚠ <b>诚实声明</b>：本地运行 ≠ 数据不出域。配置外部模型时相关内容可离开本机；AI 推理经出站网关脱敏 / TLP 分级。完全离线时仅本地通道可用。</div>' +
+        '<p class="muted">本向导可跳过、可随时从右上角「首启引导」重放。</p>';
+    } },
+    { t: '设置你的画像', body: function () {
+      const packs = [
+        { id: 'soc', b: '甲方单人安全部', s: '等保 / 关基 / 事件响应' },
+        { id: 'mssp', b: '乙方服务多客户', s: '多客户交付 / 漏洞管理' },
+        { id: 'research', b: '独立安全研究员', s: '威胁情报 / 漏洞研究' },
+      ];
+      return '<h4>选择画像包（FR-3 预置）</h4><p>画像决定建议生成的相关性门禁。预置包解决冷启动，之后可在设置中自定义。</p>' +
+        '<div class="packs">' + packs.map(p =>
+          '<div class="pack' + (state.onboardingPack === p.id ? ' on' : '') + '" data-pack="' + p.id + '"><b>' + p.b + '</b><small>' + p.s + '</small></div>').join('') + '</div>' +
+        '<p class="muted">完成后 org_profiles ≥3（新增预置 2 + 既有 1 → 门禁三态化解锁建议生成）。</p>';
+    } },
+    { t: '检测 AI 通道', body: function () {
+      const provs = [['pi', '单日 9.3% / 7 日 55.3%', 'bad'], ['sensenova', '单日 47% / 7 日 42.7%', 'warn'], ['agnes', '0%', 'bad'], ['ollama', '0%', 'bad']];
+      return '<h4>AI 通道检测（FR-2）</h4><p>实时显示各 provider 7 日成功率；低于 80% 进入降级模式，不伪造数据。</p>' +
+        '<div class="prov-list">' + provs.map(p =>
+          '<div class="prov"><span>' + p[0] + '</span><span class="' + p[2] + '">' + p[1] + '</span></div>').join('') + '</div>' +
+        '<p class="muted">降级模式已激活：研判加工部分降级、建议生成走固定池、执行计划人工手写兜底。可稍后在设置中重检。</p>';
+    } },
+    { t: '选择兴趣域', body: function () {
+      const doms = ['漏洞与威胁情报', 'AI 安全', '合规监管', '安全技术', '数据泄露', '供应链安全'];
+      return '<h4>选择兴趣域</h4><p>兴趣域驱动排序与 boost 权重（K3）。</p>' +
+        '<div class="domains">' + doms.map(d =>
+          '<span class="domain' + (state.onboardingDomains.indexOf(d) >= 0 ? ' on' : '') + '" data-domain="' + d + '">' + d + '</span>').join('') + '</div>' +
+        '<p class="muted">已选 ' + state.onboardingDomains.length + ' 个 · 至少选 1 个。</p>';
+    } },
+    { t: '开始第一次研判', body: function () {
+      return '<h4>一切就绪</h4><p>今日三件事已在工作台等你：</p>' +
+        '<ul style="color:var(--dim);font-size:13px">' +
+        '<li>待研判 4 条（1 条自动确认留痕可回退）</li>' +
+        '<li>待执行 0 条（首条生产 run 走六步审批工作流）</li>' +
+        '<li>待复用 16 条（review_at 到期 14 + 复用候选 2）</li></ul>' +
+        '<p class="muted">完成后将创建你的用户画像并进入工作台。循环日只认人工确认/驳回。</p>';
+    } },
+  ];
+  function renderOnb() {
+    const i = state.onboardingStep;
+    $('#onbBody').innerHTML = ONB_STEPS[i].body();
+    $$('#onbDots i').forEach((d, k) => d.classList.toggle('on', k <= i));
+    $('#onbBack').style.visibility = i === 0 ? 'hidden' : 'visible';
+    $('#onbNext').textContent = i === ONB_STEPS.length - 1 ? '完成' : '下一步';
+    // step 2 packs
+    $$('#onbBody .pack').forEach(p => p.addEventListener('click', () => {
+      state.onboardingPack = p.dataset.pack;
+      renderOnb();
+    }));
+    // step 4 domains
+    $$('#onbBody .domain').forEach(d => d.addEventListener('click', () => {
+      const v = d.dataset.domain;
+      const idx = state.onboardingDomains.indexOf(v);
+      if (idx >= 0) state.onboardingDomains.splice(idx, 1); else state.onboardingDomains.push(v);
+      renderOnb();
+    }));
+  }
+  function openOnb() {
+    state.onboardingStep = 0;
+    $('#onbOverlay').classList.add('show');
+    renderOnb();
+  }
+  function closeOnb(done) {
+    $('#onbOverlay').classList.remove('show');
+    if (done) {
+      toast('onboarding 完成：画像已创建（org_profiles 1→3）· 兴趣域 ' + state.onboardingDomains.length + ' 个 · 已进入工作台', 'ok');
+      audit.unshift({ t: now(), a: 'onboarding 完成：画像=' + (state.onboardingPack || '未选') + ' · 兴趣域 ' + state.onboardingDomains.length + ' 个' });
+      renderAudit();
+    }
+  }
+  $('#onbBtn').addEventListener('click', openOnb);
+  $('#onbReplay').addEventListener('click', openOnb);
+  $('#onbSkip').addEventListener('click', () => closeOnb(false));
+  $('#onbBack').addEventListener('click', () => {
+    if (state.onboardingStep > 0) { state.onboardingStep -= 1; renderOnb(); }
+  });
+  $('#onbNext').addEventListener('click', () => {
+    if (state.onboardingStep === 1 && !state.onboardingPack) { toast('请选择一个画像包（或稍后在设置中自定义）', 'warn'); return; }
+    if (state.onboardingStep === 3 && state.onboardingDomains.length === 0) { toast('请至少选择 1 个兴趣域', 'warn'); return; }
+    if (state.onboardingStep === ONB_STEPS.length - 1) { closeOnb(true); return; }
+    state.onboardingStep += 1;
+    renderOnb();
+  });
+
+  /* ═══════════ 初始化 ═══════════ */
+  function scrollToId(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  }
+  (function initTheme() {
+    let saved = 'light';
+    try { saved = localStorage.getItem('hotspot-theme') || 'light'; } catch (e) {}
+    if (THEME_CYCLE.indexOf(saved) < 0) saved = 'light';
+    applyTheme(saved);
+  })();
+  renderQueue(); renderAudit(); renderAlerts(); renderFunnel(); renderSteps(); renderLicense(); recalcLoop();
+
+  // 首访自动展示 onboarding（演示付费产品第一印象）
+  try {
+    if (!localStorage.getItem('hotspot-v011-onb-seen')) {
+      localStorage.setItem('hotspot-v011-onb-seen', '1');
+      setTimeout(openOnb, 400);
+    }
+  } catch (e) { setTimeout(openOnb, 400); }
+
+  window.switchView = switchView;
+  window.scrollToId = scrollToId;
+  window.adopt = adopt;
+  window.toast = toast;
+})();
+</script>
+</body>
+</html>

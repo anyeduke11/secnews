@@ -510,8 +510,44 @@ html[data-theme="paper"] .sentinel .readmore{border-color:color-mix(in srgb,var(
   border:1px solid var(--sn-line-strong);border-radius:5px;padding:1px 6px;
 }
 .sentinel .sn-stage p{font-size:11px;color:var(--sn-ink-3);margin:0;line-height:1.6}
+/* 准入流水线卡 (DEV-0532): 四段计数 + 成型率 + 样例, 复用 sn-panel 容器 */
+.sentinel .sn-pipeline{margin-bottom:18px}
+.sentinel .sn-pipeline-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sentinel .sn-pipeline-stage{
+  border:1px solid var(--sn-line);border-radius:10px;padding:12px 14px;
+  background:color-mix(in srgb,var(--sn-lime) 6%,var(--sn-bg-card));
+}
+.sentinel .sn-pipeline-stage small{display:block;font-family:var(--sn-mono);font-size:10px;letter-spacing:.08em;color:var(--sn-ink-3)}
+.sentinel .sn-pipeline-stage strong{display:block;font-size:22px;line-height:1.3;font-weight:760;letter-spacing:-.02em}
+.sentinel .sn-pipeline-stage span{display:block;font-size:10.5px;color:var(--sn-ink-3)}
+.sentinel .sn-pipeline-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.sentinel .sn-pipeline-msg{font-size:11px;color:var(--sn-ink-2);margin:10px 0 0}
+.sentinel .sn-pipeline-samples{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sentinel .sn-pipeline-samples li{display:flex;align-items:center;gap:9px;font-size:11.5px;min-width:0}
+.sentinel .sn-pipeline-samples li strong{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+.sentinel .sn-pipeline-samples li span:last-child{color:var(--sn-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 简报双列 (demo .workbench-grid: 1.45fr / minmax(300px,1fr)) */
 .sentinel .sn-workbench-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:20px}
+/* v0.10.0 FR-1: 今日三件事 (Daily Cockpit) — 复用工作台卡片语言, 不新增视觉体系 */
+.sentinel .sn-daily-cockpit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:0 0 18px}
+.sentinel .sn-cockpit-card{
+  background:var(--sn-bg-card);border:1px solid var(--sn-line);border-radius:var(--radius-md);
+  padding:18px 20px;display:flex;flex-direction:column;gap:8px;min-width:0;
+}
+.sentinel .sn-cockpit-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sentinel .sn-cockpit-count{font-family:var(--sn-mono);font-size:30px;line-height:1;color:var(--sn-ink)}
+.sentinel .sn-cockpit-empty{margin:0;font-size:12px;color:var(--sn-ink-2)}
+.sentinel .sn-cockpit-why{font-size:10.5px;color:var(--sn-ink-3);font-family:var(--sn-mono);line-height:1.5;overflow-wrap:anywhere}
+.sentinel .sn-cockpit-asof{font-size:10.5px;color:var(--sn-ink-3)}
+.sentinel .sn-cockpit-links{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.sentinel .sn-cockpit-link{
+  all:unset;cursor:pointer;font-size:11.5px;color:var(--sn-ink-2);line-height:1.45;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;
+}
+.sentinel .sn-cockpit-link:hover{color:var(--sn-ink);text-decoration:underline}
+.sentinel .sn-cockpit-more{font-size:10.5px;color:var(--sn-ink-3)}
+.sentinel .sn-cockpit-card .sn-ghostbtn{align-self:flex-start;margin-top:auto}
+@media (max-width:900px){.sentinel .sn-daily-cockpit{grid-template-columns:1fr}}
 .sentinel .sn-brief-aside{min-width:0}
 .sentinel .sn-brief-header{
   padding:26px 28px 20px;border-bottom:1px solid var(--sn-line);

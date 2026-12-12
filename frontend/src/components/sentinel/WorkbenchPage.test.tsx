@@ -81,6 +81,26 @@ function makeFetch(opts: { advice?: unknown; briefs?: unknown; fail?: (url: stri
         next_cursor: null, category_counts: {}, fetched_at: '',
       }) } as Response);
     }
+    // DEV-0532: 准入流水线卡 (计数 + 成型样例)
+    if (url.startsWith('/api/intel-gate/status')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({
+        version: 'test',
+        gate: { pending: 4, allowed: 12, rejected: 30, error: 1 },
+        enrich: { pending: 2, processing: 1, ready: 8, partial: 1, failed: 0 },
+      }) } as Response);
+    }
+    if (url.startsWith('/api/intel-gate/items')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({
+        version: 'test', count: 1,
+        items: [{
+          id: 'h9', title: 'EDK II 固件高危漏洞', source: 'FreeBuf', url: '', published_at: '',
+          gate_status: 'allowed', gate_verdict: 'allow', gate_reason: '漏洞情报',
+          gate_role_fit: 5, gate_topic: '安全', enrich_status: 'ready',
+          enrich_payload: { title_zh: 'EDK II 固件漏洞', summary: '可在启动前接管服务器' },
+          enrich_brief: '该漏洞允许攻击者在系统启动前接管服务器。', enrich_errors: null,
+        }],
+      }) } as Response);
+    }
     if (url.startsWith('/api/sources/health')) {
       return Promise.resolve({
         ok: true,

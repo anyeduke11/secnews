@@ -34,6 +34,8 @@ import { DatabaseMaintenance } from './DatabaseMaintenance';
 import { ExportActionsCard } from './ExportActionsCard';
 import { RejectionLogCard } from './RejectionLogCard';
 import { OpsRunsPanel } from './OpsRunsPanel';
+import { AlertsPanel } from './AlertsPanel';
+import { ProviderHealthPanel } from './ProviderHealthPanel';
 import { SettingsDashboard } from './SettingsDashboard';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import './settings-shell.css';
@@ -94,6 +96,7 @@ export function SettingsPage() {
         return (
           <div className="space-y-2">
             <ModelsSettings />
+            <ProviderHealthPanel />
             <FeatureGatesCard />
           </div>
         );
@@ -107,7 +110,12 @@ export function SettingsPage() {
           </div>
         );
       case 'tasks':
-        return <OpsRunsPanel />;
+        return (
+          <div className="space-y-2">
+            <AlertsPanel />
+            <OpsRunsPanel />
+          </div>
+        );
       case 'data':
         return <DatabaseMaintenance />;
     }

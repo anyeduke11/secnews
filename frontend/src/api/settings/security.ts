@@ -47,6 +47,10 @@ export interface ProxySettingsResponse {
   status?: string;
   message?: string;
   settings?: { mode?: string; no_proxy?: string };
+  /** 后端内置默认模式 (DEV-0532: 代理默认开启, 前端不再硬编码兜底值) */
+  default_mode?: string;
+  /** 后端的 AI 出口 (LLM httpx 调用) 是否也纳入代理 (DEV-0532) */
+  proxy_covers_ai_egress?: boolean;
   effective_proxy?: string;
   builtin?: { proxy_url?: string };
   health?: ProxyHealth | null;

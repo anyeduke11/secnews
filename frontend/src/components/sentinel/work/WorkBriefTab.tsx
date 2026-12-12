@@ -12,6 +12,7 @@ import type { HotspotItem } from '../../../types';
 import type { AdviceDraft } from '../../../api/advice';
 import type { WorkflowBrief } from '../../../api/workflow';
 import { adviceDoneRatio, confidenceOf, parseBrief, readingMinutes, runlogLines, sumAdviceCounts, workStages } from './workModel';
+import { IntelPipelineCard } from './IntelPipelineCard';
 
 export interface BriefTabProps {
   brief: WorkflowBrief | null;
@@ -63,6 +64,8 @@ export function WorkBriefTab(props: BriefTabProps) {
 
   return (
     <div className="sn-work-view" data-view="brief">
+      {/* DEV-0532: 准入流水线 (收录→判别→入选→成型), 真实计数 */}
+      <IntelPipelineCard />
       {/* 当前分析上下文: 真实头条 (点击进深度解读) */}
       <div className="sn-context-bar">
         <div className="sn-context-icon" aria-hidden>◈</div>

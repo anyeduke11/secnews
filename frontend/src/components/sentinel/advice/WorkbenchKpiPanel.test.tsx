@@ -62,6 +62,43 @@ it('D7: 三内核卡片渲染 (K1 转化+溯源 / K2 回执 / K3 boost_applied),
   expect(funnel).toContainElement(screen.getByTestId('kpi-table'));
 });
 
+function kernelsPayload(k3: Record<string, unknown>) {
+  return {
+    window_days: 7,
+    k1: { value: 0, numerator: 0, denominator: 1, trace_rate: 0, traced: 0, intel_rows: 0, source: 'x' },
+    k2: { window_days: 7, auto_run_7d: 0, pi_executed_7d: 0, runs_7d: 0, with_artifact: 0, with_receipt: 0, receipt_rate: 0, queued_over_24h: 0, source: 'x' },
+    k3: { latest_boost_applied: null, sum_boost_applied: 0, runs_with_meta: 0, last_run_at: null, source: 'x', ...k3 },
+  };
+}
+
+it('K3 三态: runs_with_meta=0 显示「未落账」而不是 —', async () => {
+  mockFetch({
+    version: 'v0.10.0', days: 7, window: { start: '2026-11-25', end: '2026-12-01' },
+    items: [day()], notes: {}, kernels: kernelsPayload({ runs_with_meta: 0 }),
+  });
+  render(<WorkbenchKpiPanel />);
+
+  const state = await screen.findByTestId('kernel-k3-state');
+  expect(state).toHaveTextContent('未落账');
+  expect(state).not.toHaveTextContent('—');
+  expect(state).toHaveAttribute('data-state', 'missing');
+  expect(screen.getByTestId('kernel-k3')).toHaveTextContent('等待下一次 advice_auto_tick 落 meta');
+});
+
+it('K3 三态: tick 已落账但 boost=0 显示 0 与「无 boost」', async () => {
+  mockFetch({
+    version: 'v0.10.0', days: 7, window: { start: '2026-11-25', end: '2026-12-01' },
+    items: [day()], notes: {},
+    kernels: kernelsPayload({ runs_with_meta: 2, latest_boost_applied: 0, sum_boost_applied: 0 }),
+  });
+  render(<WorkbenchKpiPanel />);
+
+  const state = await screen.findByTestId('kernel-k3-state');
+  expect(state).toHaveTextContent('0');
+  expect(state).toHaveAttribute('data-state', 'zero');
+  expect(screen.getByTestId('kernel-k3')).toHaveTextContent('最近一次 tick 无 boost');
+});
+
 it('K1~K5 日粒度表格渲染, 分子/分母与 notes 口径透传 (AC-15)', async () => {
   mockFetch({
     version: 'v0.8.12', days: 7, window: { start: '2026-11-25', end: '2026-12-01' },

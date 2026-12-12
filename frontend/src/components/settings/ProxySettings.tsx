@@ -44,6 +44,9 @@ export function ProxySettings({ open }: ProxySettingsProps) {
   const [noProxy, setNoProxy] = useState('');
   const [effectiveProxy, setEffectiveProxy] = useState('');
   const [builtinProxy, setBuiltinProxy] = useState('');
+  // DEV-0532: 后端声明「AI 出口也走此代理」时, 在面板上明示, 避免用户
+  // 误以为代理只覆盖采集器 (这正是之前 agnes 超时却查不出原因的原因)。
+  const [coversAiEgress, setCoversAiEgress] = useState(false);
   const [health, setHealth] = useState<ProxyHealth | null>(null);
   const [detected, setDetected] = useState<Record<string, string> | null>(null);
   const [saving, setSaving] = useState(false);
@@ -52,14 +55,20 @@ export function ProxySettings({ open }: ProxySettingsProps) {
   const [testStatus, setTestStatus] = useState<string | null>(null);
   const [message, setMessage] = useState<ProxyMessage>(null);
 
+  // DEV-0532: 后端 default_mode 是「默认开启」的真源; 首屏 useState 的
+  // 'builtin' 只是加载前的占位, 拿到配置后一律以后端为准 (复核 B-0532 §5:
+  // 此前前端从不读 default_mode, 接口字段成了死配置)。
   const applySettings = useCallback((data: any) => {
     const s = data?.settings || {};
-    const m: ProxyMode = (['off', 'builtin', 'auto', 'manual'] as ProxyMode[]).includes(s.mode) ? s.mode : 'builtin';
+    const fallback: ProxyMode = (['off', 'builtin', 'auto', 'manual'] as ProxyMode[])
+      .includes(data?.default_mode) ? data.default_mode : 'builtin';
+    const m: ProxyMode = (['off', 'builtin', 'auto', 'manual'] as ProxyMode[]).includes(s.mode) ? s.mode : fallback;
     setMode(m);
     setSavedMode(m);
     setNoProxy(s.no_proxy || '');
     setEffectiveProxy(data?.effective_proxy || '');
     setBuiltinProxy(data?.builtin?.proxy_url || '');
+    setCoversAiEgress(Boolean(data?.proxy_covers_ai_egress));
     setHealth(data?.health || null);
     setDetected(data?.detected_system_proxy || null);
   }, []);
@@ -140,6 +149,9 @@ export function ProxySettings({ open }: ProxySettingsProps) {
           代理是兜底: 所有源先直连, 直连失败且不在绕行清单的国外源才走代理.
           内置代理指向本机 Clash 类混合端口 (默认开启); 代理连续失败会自动熔断切回直连, 窗口过后自动再试.
           国内站命中绕行清单永远直连, 不会被送到海外出口.
+          {coversAiEgress
+            ? ' AI 模型出口 (Agnes / OpenAI 等) 使用同一套代理规则。'
+            : ' 注意: 当前 AI 主力引擎 pi 以子进程方式自行出网, 不受此代理控制; 云端 API (Agnes 等) 走此代理。'}
         </p>
       </div>
 

@@ -47,6 +47,28 @@ export interface KpiDay {
   k5: KpiK5;
 }
 
+export interface DailyCockpitObject {
+  id: string;
+  title: string;
+  /** 对象可下钻 URL（如 /knowledge/v1?due=1#knowledge-<id>） */
+  url: string;
+}
+
+export interface DailyCockpitItem {
+  count: number;
+  source: string;
+  /** PRD FR-1: 计数之外必须给出对象链接（最多 10 条） */
+  items?: DailyCockpitObject[];
+}
+
+/** v0.10.0 FR-1: 今日三件事（待研判 / 待执行 / 待复用） */
+export interface DailyCockpitPayload {
+  as_of: string;
+  triage: DailyCockpitItem;
+  execute: DailyCockpitItem;
+  reuse: DailyCockpitItem;
+}
+
 export interface WorkbenchKpiResponse {
   version: string;
   days: number;
@@ -55,6 +77,8 @@ export interface WorkbenchKpiResponse {
   notes: Record<string, string>;
   /** D7/W-6 (v0.9.0 R2): 三内核 — 与 drill_v3.py / run_receipt_stats 同源可复跑 */
   kernels?: KernelKpis;
+  /** v0.10.0 FR-1: 今日三件事计数（一列一 SQL） */
+  daily?: DailyCockpitPayload;
 }
 
 export interface KernelK1 {

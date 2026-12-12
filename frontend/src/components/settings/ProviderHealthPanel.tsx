@@ -1,0 +1,247 @@
+/**
+ * ProviderHealthPanel — AI provider 健康与降级可见 (v0.10.0 FR-6), 设置 → AI 分析引擎。
+ *
+ * 数据: GET /api/observability/llm/health（复用既有 API，不新增端点）。
+ * 口径：degraded 不再由前端判定 —— 后端快照带 `routing = _route_gate(consume_probe=False)`，
+ * 面板只呈现「这一次调用会不会被放行」及其命中原因（熔断 / 7 日 / 5m）。判定集单一处，
+ * 杜绝面板与路由两套口径漂移。
+ * 1m / 60m 失败率仅作展示，路由从不看这两个窗口。
+ * pi 是 D3=b 显式主通道：7 日 degraded 仍可承接，故 `routing.allowed=true` 且
+ * `reasons=[]`；若 5m 或熔断命中则同样被排除，不留后门。
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { AsyncState } from '../../primitives/AsyncState';
+import { StatusBadge, type StatusTone } from '../../primitives/StatusBadge';
+import { useAbortGuard } from '../../hooks/useAbortGuard';
+
+interface ProviderWindow {
+  total: number;
+  failures: number;
+  failure_rate: number;
+}
+
+interface ProviderStats7d {
+  total: number;
+  failures: number;
+  success_rate: number | null;
+  p95_latency_ms: number | null;
+  last_error: string | null;
+  last_error_at: string | null;
+  source?: string;
+}
+
+interface ProviderRouting {
+  allowed: boolean;
+  reasons: string[];
+  /** 7 日失败率是否已达降级线 —— 后端判定并透传，前端不自己算（PRD FR-6）。 */
+  seven_day_degraded?: boolean;
+  /**
+   * 后端门禁走了异常分支（7 日聚合/快照取数失败）→ 上面两个值均为 fallback。
+   * 面板据此提示「降级判定暂不可用」，避免把「不知道」显示成「一切正常」。
+   */
+  degraded_unknown?: boolean;
+}
+
+interface ProviderHealth {
+  provider: string;
+  windows: Record<string, ProviderWindow>;
+  unhealthy: boolean;
+  breaker: { state: string };
+  thresholds?: { min_samples?: number };
+  stats_7d?: ProviderStats7d | null;
+  /** 后端 `gateway._route_gate(consume_probe=False)` 的现算结论（与路由同一函数）。 */
+  routing?: ProviderRouting | null;
+  /** 路由口径的 breaker 标签：`stale` = half_open 但探针滞留超时（会重新授予）。 */
+  breaker_verdict?: string;
+}
+
+interface HealthResponse {
+  ok: boolean;
+  providers: Record<string, ProviderHealth>;
+  error?: string;
+}
+
+const BREAKER_TONE: Record<string, StatusTone> = {
+  closed: 'ok', half_open: 'warn', open: 'risk',
+  // probing = open 但恢复期已过，下一次调用即探针并放行；
+  // stale   = half_open 但探针滞留超时，会重新授予并放行。
+  // 两者都不是「已恢复」而是「正在试探」，故用 warn 而非 ok。
+  probing: 'warn',
+  stale: 'warn',
+};
+
+function pct(rate: number | null | undefined): string {
+  return rate == null ? '—' : `${(rate * 100).toFixed(1)}%`;
+}
+
+
+/**
+ * 路由结论的展示标签。key 与后端 `_route_gate().reasons` 一一对应。
+ */
+const REASON_LABEL: Record<string, string> = {
+  breaker: '熔断打开',
+  '7d': '7 日失败 ≥20%',
+  '5m': '5m 失败 ≥20%',
+};
+
+/**
+ * degraded = **路由排除**，直接由后端 `routing.allowed` 决定。
+ *
+ * 前端不再复刻判定集：判定集只有一处（`gateway._route_gate`），面板只呈现。
+ * 早期前端自己算（60m、`unhealthy`、5m），与路由三处漂移，R4 已实测出
+ * 「面板标 degraded、路由仍放行」与反向的错位，此版起统一。
+ *
+ * `routing` 缺失（旧后端 / 取数失败）时退回保守展示：只认 breaker open，
+ * 不乱猜 5m / 7 日 —— 缺数据时宁可少标，不可错标。
+ */
+export function isDegraded(p: ProviderHealth): boolean {
+  if (p.routing) return !p.routing.allowed;
+  return p.breaker?.state === 'open';
+}
+
+/**
+ * breaker 的展示标签：优先用后端 `breaker_verdict`（路由口径），退回裸 `state`。
+ *
+ * 为什么不用裸 `state`: `half_open` + 探针滞留超时时，路由会重新授予探针并放行，
+ * 裸 state 仍显示「探针在途」，与同一响应里 `routing.allowed=true` 读起来矛盾。
+ * 后端把这种情况标为 `stale`（见 `_breaker_verdict`），面板直接呈现。
+ */
+export function breakerLabel(p: ProviderHealth): string {
+  return p.breaker_verdict ?? p.breaker?.state ?? 'unknown';
+}
+
+export function degradeReasons(p: ProviderHealth): string[] {
+  const reasons = p.routing?.reasons ?? [];
+  return reasons.map(r => REASON_LABEL[r] ?? r);
+}
+
+/**
+ * 7 日降级是否由后端判定为「已降级」。**只读后端结论，前端不算阈值。**
+ *
+ * 为什么需要它: pi 是 D3=b 显式主通道，7 日 degraded 时 `routing.allowed=true`
+ * 且 `reasons=[]`，于是 `isDegraded` 为假 → 行上不会出现 degraded 徽标。
+ * 但 PRD 明确要求「pi degraded 时必须 UI 标注」，否则用户看到的是「一切正常」
+ * 而实际主通道正在大面积失败。判定由 `route_gate` 产出（`seven_day_degraded`），
+ * 本函数只做透传 —— 前端不复刻阈值（PRD FR-6，R8 阻塞 3）。
+ * 旧后端缺该字段时按「未降级」处理（少标不可错标）。
+ */
+export function isPiSevenDayDegraded(p: ProviderHealth): boolean {
+  return p.routing?.seven_day_degraded === true;
+}
+
+export function ProviderHealthPanel() {
+  const [data, setData] = useState<HealthResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const dead = useAbortGuard();
+
+  const reload = useCallback(async () => {
+    try {
+      const res = await fetch('/api/observability/llm/health', {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error(`健康度读取失败 HTTP ${res.status}`);
+      const body = await res.json() as HealthResponse;
+      if (dead.current) return;
+      setData(body);
+      setError(null);
+    } catch (e) {
+      if (dead.current) return;
+      setError(e instanceof Error ? e.message : '健康度读取失败');
+    }
+  }, [dead]);
+
+  useEffect(() => { void reload(); }, [reload]);
+
+  const providers = data ? Object.values(data.providers ?? {}) : [];
+  const degraded = providers.filter(isDegraded);
+  const externalDegraded = degraded.filter(p => p.provider !== 'pi').length;
+
+  return (
+    <div className="st-card" data-testid="provider-health-panel">
+      <h3>AI Provider 健康</h3>
+      <p className="st-raildesc">
+        1m / 5m / 60m 失败率 + 7 日成功率/P95 · degraded 取自后端路由门禁结论
+        （熔断 / 5m ≥20% / 外部 7 日 ≥20%；1m 与 60m 仅展示）· pi 为主通道，
+        7 日 degraded 仍承接但显式标注
+      </p>
+      <p className="st-raildesc" data-testid="pct-precision-note">
+        百分比为四舍五入展示值；是否 degraded 由后端按整数计数判定，两者可能
+        在临界点看起来不一致（如 4001 次中 800 次失败显示 20.0%，实为 19.995%，未达阈值）。
+      </p>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <StatusBadge tone="risk" dot>degraded {degraded.length}</StatusBadge>
+        <StatusBadge tone="neutral" dot>provider {providers.length}</StatusBadge>
+        <span className="flex-1" />
+        <button type="button" className="st-btn ghost" onClick={() => void reload()}>刷新</button>
+      </div>
+      {externalDegraded > 0 && (
+        <div className="st-raildesc" data-testid="degraded-banner" style={{ color: 'var(--color-warning)' }}>
+          外部 provider degraded {externalDegraded} 个 → 默认路由收敛到本地 pi 通道
+        </div>
+      )}
+
+      {error ? (
+        <AsyncState status="error" errorMessage={error} onRetry={reload} />
+      ) : data === null ? (
+        <p className="st-raildesc">载入中…</p>
+      ) : providers.length === 0 ? (
+        <AsyncState status="empty" emptyTitle="暂无 provider 调用记录" />
+      ) : (
+        <ul className="flex flex-col gap-2" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {providers.map(p => {
+            const bad = isDegraded(p);
+            const reasons = degradeReasons(p);
+            // pi 被 7 日豁免时 routing.allowed=true，上面不会标 degraded；
+            // 这里单独补一条「主通道 7 日降级」提示，满足 D3=b 的显式标注要求。
+            const pi7dBad = p.provider === 'pi' && !bad && isPiSevenDayDegraded(p);
+            return (
+              <li
+                key={p.provider}
+                data-testid="provider-row"
+                className="flex items-center gap-3 rounded-lg border px-3 py-2"
+                style={{ borderColor: 'var(--border-color)', background: 'var(--bg-card)' }}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="font-mono text-xs">
+                  {p.provider}
+                  {p.provider === 'pi' && <span className="ml-2 font-normal">本地 pi 通道</span>}
+                </div>
+                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    1m {pct(p.windows?.['1m']?.failure_rate)} · 5m {pct(p.windows?.['5m']?.failure_rate)} ·
+                    60m {pct(p.windows?.['60m']?.failure_rate)}
+                  </div>
+                  <div className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="provider-7d">
+                    7 日成功率 {pct(p.stats_7d?.success_rate)} · P95 {p.stats_7d?.p95_latency_ms ?? '—'}ms
+                    {p.stats_7d?.last_error ? ` · 最近错误 ${p.stats_7d.last_error}` : ''}
+                  </div>
+                </div>
+                <StatusBadge tone={BREAKER_TONE[breakerLabel(p)] ?? 'neutral'}>
+                  {breakerLabel(p)}
+                </StatusBadge>
+                {bad && <StatusBadge tone="warn">degraded</StatusBadge>}
+                {bad && reasons.length > 0 && (
+                  <span className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="provider-reasons">
+                    {reasons.join(' · ')}
+                  </span>
+                )}
+                {pi7dBad && (
+                  <StatusBadge tone="warn">7 日降级 · 仍承接</StatusBadge>
+                )}
+                {p.routing?.degraded_unknown === true && (
+                  <StatusBadge
+                    tone="neutral"
+                    title="后端健康门禁取数异常，上述降级判定为 fallback，不作数"
+                  >
+                    降级判定不可用
+                  </StatusBadge>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default ProviderHealthPanel;

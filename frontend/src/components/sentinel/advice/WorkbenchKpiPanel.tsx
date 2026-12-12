@@ -129,12 +129,28 @@ export function WorkbenchKpiPanel() {
               <div className="p-3 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }} data-testid="kernel-k3"
                 title={`${data.kernels.k3.source} · 最近一次 advice_auto_tick 真生效条数`}>
                 <div className="text-xs" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>K3 boost_applied</div>
-                <div className="text-lg num font-semibold" style={{ color: 'var(--sn-ink, var(--text-primary))' }}>
-                  {data.kernels.k3.latest_boost_applied ?? '—'}
-                </div>
-                <div className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
-                  近 {data.kernels.window_days} 天累计 {data.kernels.k3.sum_boost_applied}
-                </div>
+                {(() => {
+                  const k3 = data.kernels!.k3;
+                  const missing = k3.runs_with_meta === 0;
+                  const applied = k3.latest_boost_applied;
+                  return (<>
+                    <div
+                      className="text-lg num font-semibold"
+                      style={{ color: 'var(--sn-ink, var(--text-primary))' }}
+                      data-testid="kernel-k3-state"
+                      data-state={missing ? 'missing' : applied && applied > 0 ? 'ok' : 'zero'}
+                    >
+                      {missing ? '未落账' : (applied ?? 0)}
+                    </div>
+                    <div className="text-xs num" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
+                      {missing
+                        ? '等待下一次 advice_auto_tick 落 meta'
+                        : applied && applied > 0
+                          ? `近 ${data.kernels!.window_days} 天累计 ${k3.sum_boost_applied}`
+                          : `最近一次 tick 无 boost · 近 ${data.kernels!.window_days} 天累计 ${k3.sum_boost_applied}`}
+                    </div>
+                  </>);
+                })()}
               </div>
             </div>
           )}

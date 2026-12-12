@@ -30,6 +30,7 @@ import { trackNav } from '../../lib/navTrack';
 import { sumAdviceCounts } from './work/workModel';
 import { WorkBriefTab } from './work/WorkBriefTab';
 import { WorkActionTab, type AbilityCell } from './work/WorkActionTab';
+import { DailyCockpit } from './work/DailyCockpit';
 import './sentinel.css';
 import { useTablistNav, tabIdOf, panelIdOf } from '../../hooks/useTablistNav';
 
@@ -149,6 +150,8 @@ export function WorkbenchPage() {
         </div>
         {runError && <p className="sn-run-error" role="alert">{runError}</p>}
 
+        {/* v0.10.0 FR-1: 今日三件事（待研判/待执行/待复用） */}
+        <DailyCockpit />
 
         <div className="sn-work-tabs" role="tablist" aria-label="工作台视图" onKeyDown={onTablistKeyDown}>
           <button

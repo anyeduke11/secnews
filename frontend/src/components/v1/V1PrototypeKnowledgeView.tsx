@@ -1,7 +1,8 @@
 // V1PrototypeKnowledgeView — 从 V1Prototype.tsx 拆出的知识目录视图 (纯搬迁, 行为不变).
 // 职责: 数据加载 / 采用表单状态 / 生命周期动作 / 列表渲染; 单条卡片见 V1PrototypeKnowledgeCard.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { Knowledge } from '../../api/v1';
 import {
   listKnowledge, getKnowledgeReuse, listCases,
@@ -18,7 +19,17 @@ import { KnowledgeIntakeBlock } from './KnowledgeIntakeBlock';
 // 知识 (Knowledge) — 目录 + 采用 + 生命周期 + 复查
 // ---------------------------------------------------------------------------
 
+/** v0.10.0 FR-1: 与后端 datetime(review_at) <= now 同义的到期判定。 */
+export function isReviewDue(k: Pick<Knowledge, 'review_at'>, nowMs = Date.now()): boolean {
+  if (!k.review_at) return false;
+  const ts = new Date(k.review_at).getTime();
+  return !Number.isNaN(ts) && ts <= nowMs;
+}
+
 export function KnowledgeView() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const dueOnly = searchParams.get('due') === '1';
   // v1.0 T15.5 + C12: 接 listAll 真实数据 + 采用 UI + 失效 blocker 提示 + 生命周期按钮
   const [items, setItems] = useState<Knowledge[]>([]);
   const [loading, setLoading] = useState(false);
@@ -36,6 +47,10 @@ export function KnowledgeView() {
   const [caseOptions, setCaseOptions] = useState<CaseOption[]>([]);
   const [caseError, setCaseError] = useState<string | null>(null);
   const toast = useToast();
+  const visibleItems = useMemo(
+    () => (dueOnly ? items.filter(k => k.status === 'published' && isReviewDue(k)) : items),
+    [items, dueOnly],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -60,11 +75,15 @@ export function KnowledgeView() {
     setLoading(true);
     setError(null);
     try {
-      const r = await listKnowledge({ limit: 50 });
+      const r = await listKnowledge({ limit: dueOnly ? 200 : 50 });
       if (cancelled) return;
       setItems(r.items);
       // 拉每条 reuse receipt (C12 R16.5: total=0 起算, 只数 adoptions)
-      const ids = r.items.map((k) => k.id);
+      // dueOnly 时只拉可见（到期）条目, 避免为 200 条全量发 receipt 请求。
+      const visible = dueOnly
+        ? r.items.filter(k => k.status === 'published' && isReviewDue(k))
+        : r.items;
+      const ids = visible.map((k) => k.id);
       const newReceipts: Record<string, ReuseReceipt> = {};
       await Promise.all(
         ids.map(async (id) => {
@@ -86,41 +105,11 @@ export function KnowledgeView() {
       if (!cancelled) setLoading(false);
     }
     return () => { cancelled = true; };
-  }, []);
+  }, [dueOnly]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const r = await listKnowledge({ limit: 50 });
-        if (cancelled) return;
-        setItems(r.items);
-        const ids = r.items.map((k) => k.id);
-        const newReceipts: Record<string, ReuseReceipt> = {};
-        await Promise.all(
-          ids.map(async (id) => {
-            try {
-              const rr = await getKnowledgeReuse(id);
-              newReceipts[id] = rr.receipt;
-            } catch {
-              // 单条拉取失败不阻塞其他
-            }
-          })
-        );
-        if (!cancelled) setReceipts(newReceipts);
-      } catch (e) {
-        if (!cancelled) {
-          setError(e instanceof Error ? e.message : String(e));
-          setItems([]);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+    void loadKnowledge();
+  }, [loadKnowledge]);
 
   const submitAdoption = async (kid: string) => {
     if (!adoptCaseId || adoptCaseId.length !== 26) {
@@ -184,15 +173,24 @@ export function KnowledgeView() {
   return (
     <div className="space-y-4">
       <SectionTitle path="knowledge">经验库 {loading && <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>加载中…</span>}</SectionTitle>
+      {dueOnly && (
+        <div className="flex items-center gap-2 text-xs" data-testid="review-due-filter"
+          style={{ color: 'var(--text-muted)' }}>
+          <span>仅显示到期复查 · {visibleItems.length} 条</span>
+          <button type="button" className="st-btn ghost" onClick={() => navigate('/knowledge/v1')}>
+            清除筛选
+          </button>
+        </div>
+      )}
       <KnowledgeIntakeBlock onChanged={loadKnowledge} />
       {error && (
         <div className="text-sm p-3 rounded" style={{ background: 'var(--bg-warning, var(--color-warning))', color: 'var(--text-primary)' }}>
           加载失败: {error}
         </div>
       )}
-      {items.length === 0 && !loading ? (
+      {visibleItems.length === 0 && !loading ? (
         <div className="text-sm p-4 rounded-lg border" style={{ color: 'var(--text-muted)', borderColor: 'var(--line)' }}>
-          暂无经验库条目 (行动层复盘产出知识后此处出现)
+          {dueOnly ? '暂无到期复查知识（review_at 未到期或知识未发布）' : '暂无经验库条目 (行动层复盘产出知识后此处出现)'}
         </div>
       ) : (
         <>
@@ -200,9 +198,9 @@ export function KnowledgeView() {
             {caseError ? `案件列表不可用 (${caseError}) — 采用前请在行动域确认案件存在` : ''}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {items.map(k => (
+          {visibleItems.map(k => (
+            <div key={k.id} id={`knowledge-${k.id}`}>
             <KnowledgeCard
-              key={k.id}
               k={k}
               receipt={receipts[k.id]}
               lifecycleLoading={lifecycleLoading}
@@ -219,6 +217,7 @@ export function KnowledgeView() {
               onRecordOutcome={recordOutcome}
               toast={toast}
             />
+            </div>
           ))}
           </div>
         </>

@@ -3,6 +3,7 @@
 patch("backend.scheduler.jobs.<fn>") 测试契约。
 """
 import asyncio
+import os
 from datetime import timezone
 
 import backend.scheduler.jobs as _jobs_pkg
@@ -503,6 +504,45 @@ async def post_ingest_semantic_filter_job() -> None:
         await asyncio.to_thread(post_ingest_semantic_filter)
     except Exception as e:
         _logger.error(f"post_ingest_semantic_filter crashed: {e}")
+
+
+async def intel_gate_job() -> None:
+    """DEV-0532: 资讯准入闸门 + 分阶段加工 (每 10 分钟错峰两段)。
+
+    为什么不合并成一个 job: 两段节奏不同 —— 闸门是每条都要过的轻调用
+    (实测 1.4s), 加工要跑两次长调用 (结构化 ~4s + 导读 ~3s)。分开后
+    闸门积压不会拖住加工, 加工慢也不会挡住新资讯判别。
+
+    批量上限由 env 控制 (``HOTSPOT_GATE_BATCH`` 默认 20 /
+    ``HOTSPOT_ENRICH_BATCH`` 默认 8), 单轮失败只 log 不抛 — 下一轮重试。
+    失败语义是 fail-visible: 模型全挂时条目留在 pending/error, 不会被
+    静默放行, 也不会被标成 ready。
+    """
+    try:
+        from backend.services.intel_gate_service import (
+            run_enrich_batch,
+            run_gate_batch,
+        )
+
+        gate_limit = _env_int("HOTSPOT_GATE_BATCH", 20, 1, 200)
+        enrich_limit = _env_int("HOTSPOT_ENRICH_BATCH", 8, 1, 100)
+        gate_stats = await run_gate_batch(gate_limit)
+        enrich_stats = await run_enrich_batch(enrich_limit)
+        if gate_stats["claimed"] or enrich_stats["claimed"]:
+            _logger.info(
+                f"intel_gate_job: gate={gate_stats} enrich={enrich_stats}"
+            )
+    except Exception as e:
+        _logger.error(f"intel_gate_job crashed: {e}")
+
+
+def _env_int(name: str, default: int, low: int, high: int) -> int:
+    """读整型 env 并夹到区间; 脏值回落默认 (与 _knowledge_intake_batch 同风格)。"""
+    raw = os.environ.get(name)
+    try:
+        return max(low, min(high, int(raw))) if raw is not None else default
+    except (TypeError, ValueError):
+        return default
 
 
 async def _news_alert_tick() -> None:

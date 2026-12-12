@@ -18,6 +18,7 @@ from backend.logging_config import logger
 from backend.repository.source_cleanup_log_repo import SourceCleanupLogRepository
 from backend.repository.source_scheduler_repo import SourceSchedulerRepository
 from backend.repository.source_stats_repo import SourceStatsRepository
+from backend.services.source_activation_service import set_source_enabled
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
 
@@ -94,22 +95,24 @@ def delete_system_source(sid: str, reason: str = Query(min_length=1)):
 
 @router.patch("/system/{sid}")
 def toggle_system_source(sid: str, req: SystemSourcePatchRequest):
-    """启停系统源 (toggle enabled), 先审计后动数据。"""
-    repo = SourceSchedulerRepository()
-    row = repo.get_by_id(sid)
-    if row is None:
+    """启停系统源 (开启时按需把 disabled/retired 复活的 grace)。
+
+    DEV-0535 (复核 P2-N6): 只改 enabled 会让 157 停用的源「开关开、永远不抓」;
+    状态迁移语义见 ``backend/services/source_activation_service.py``。
+    """
+    result = set_source_enabled(sid, req.enabled)
+    if result is None:
         raise HTTPException(
             status_code=404,
             detail={"message": f"system source id={sid} not found"},
         )
-    ident = str(row.get("name") or sid)
-    # 审计强制: 先写 log 再 UPDATE (与本文件头约定一致)
-    _audit(ident, f"toggle_enabled={str(req.enabled).lower()}", executed_by="owner")
-    ok = repo.update_health_state(sid, enabled=1 if req.enabled else 0)
-    if not ok:
-        raise HTTPException(
-            status_code=500,
-            detail={"message": f"toggle failed for id={sid}"},
-        )
-    logger.info(f"system_source toggled: id={sid} enabled={req.enabled}")
-    return {"status": "ok", "id": sid, "enabled": req.enabled}
+    logger.info(
+        f"system_source toggled: id={sid} enabled={req.enabled} "
+        f"revived={result['revived']}"
+    )
+    return {
+        "status": "ok",
+        "id": sid,
+        "enabled": req.enabled,
+        "revived": result["revived"],
+    }

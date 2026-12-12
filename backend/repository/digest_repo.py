@@ -23,13 +23,9 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 
 from backend.repository.db import get_connection
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+from backend.utils.time import now_iso as _now_iso
 
 
 class DigestRepository:

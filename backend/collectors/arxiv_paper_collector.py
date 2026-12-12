@@ -207,14 +207,25 @@ class ArxivPaperCollector(BaseCollector):
         - registry 未接管 (返回 None) → 过滤类常量池并以 list 返回,
           基类据此切换 self.sources (避免原地收缩常量池导致下轮空集)
         - ``only_source`` 强刷语义 (健康机单源调度) 不轮转, 原样透传
+
+        DEV-0535 (复核 P2-N5): 窗口只作用于**本 collector 的自身领域源**。
+        其余源 (手工写表的 paper 行 / 未来新增的非 arXiv 源) 原样透传,
+        否则会被窗口白名单静默丢弃。基类归属隔离已保证同分类的兄弟源
+        不会漏进这里。
         """
         loaded = super()._load_sources_from_registry(only_source)
         if only_source is not None:
             return loaded
         window = set(self._next_round_domains())
+        own = {
+            s.get("name") for s in PAPER_SOURCES if s.get("name")
+        }
         if loaded is None:
             return [s for s in PAPER_SOURCES if s.get("name") in window]
-        return [s for s in loaded if s.get("name") in window]
+        return [
+            s for s in loaded
+            if s.get("name") not in own or s.get("name") in window
+        ]
 
     # ------------------------------------------------------------------
     # 标题清理 + 稳定 item id

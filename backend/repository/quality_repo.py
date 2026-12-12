@@ -17,10 +17,7 @@ from backend.domain.collection import GateResult
 from backend.exceptions import InternalException
 from backend.logging_config import logger
 from backend.repository.db import get_connection, warm_table
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+from backend.utils.time import now_iso as _now_iso
 
 
 class QualityLogRepository:

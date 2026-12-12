@@ -1,4 +1,12 @@
-"""v1.0 T15 Signal API (Intel 入口真实化)."""
+"""v1.0 T15 Signal API (Intel 入口真实化).
+
+**待退役（2026-12-08, DEV-0531）**: `v1_signals` 自动采集桥已于 V3-2 停写,
+前端生产代码对该端点 `fetch` 零调用（仅注释/测试描述串出现，属审计脚本
+假阳性）。已登记入 C-5 冻结候选第三批
+（`docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md` §5），退役须先修
+审计脚本消费口径再执行 410 垫片。移除前保留只读投影语义供历史数据查询。
+设计来源 `docs/audit/DUAL_ONTOLOGY_KPI_MIGRATION_2026-12-08.md` §4.4。
+"""
 from __future__ import annotations
 
 import asyncio

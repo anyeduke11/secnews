@@ -152,7 +152,12 @@ class TestToggleSystemSource:
         )
 
         assert resp.status_code == 200
-        assert resp.json() == {"status": "ok", "id": "security:保留源", "enabled": False}
+        assert resp.json() == {
+            "status": "ok",
+            "id": "security:保留源",
+            "enabled": False,
+            "revived": False,  # DEV-0535: 新增字段, 关闭不触发状态复活
+        }
         conn = get_connection()
         assert conn.execute(
             "SELECT enabled FROM crawler_sources WHERE id='security:保留源'"
@@ -162,6 +167,64 @@ class TestToggleSystemSource:
             "SELECT reason FROM source_cleanup_log WHERE source_ident='保留源'"
         ).fetchone()[0]
         assert "enabled=false" in reason
+
+    def test_patch_enable_revives_disabled_and_retired(self, client):
+        """DEV-0535 (复核 P2-N6): 开开关必须同步 status, 否则采集器终态闸永久跳过。
+
+        迁移 157 把 wechat 行标成 ``disabled``/``retired`` + ``enabled=0``;
+        只改 enabled 会得到「开关是开的、但永远不抓」的假开状态。
+        """
+        _insert_crawler_source(
+            "security:已停源", name="已停源", status="disabled", enabled=0
+        )
+        _insert_crawler_source(
+            "security:归档源", name="归档源", status="retired", enabled=0
+        )
+
+        resp = client.patch(
+            "/api/sources/system/security:已停源", json={"enabled": True}
+        )
+        assert resp.status_code == 200
+        assert resp.json()["revived"] is True
+
+        conn = get_connection()
+        row = conn.execute(
+            "SELECT enabled, status, consecutive_failures, cooldown_until "
+            "FROM crawler_sources WHERE id='security:已停源'"
+        ).fetchone()
+        assert row["enabled"] == 1
+        assert row["status"] == "grace", "复活必须落到 grace, 不得直接标 active"
+        assert row["consecutive_failures"] == 0
+        assert row["cooldown_until"] is None
+        reason = conn.execute(
+            "SELECT reason FROM source_cleanup_log WHERE source_ident='已停源'"
+        ).fetchone()[0]
+        assert "disabled" in reason and "grace" in reason, reason
+
+        # 归档态同样可手工复活 (人工裁决可逆)
+        resp = client.patch(
+            "/api/sources/system/security:归档源", json={"enabled": True}
+        )
+        assert resp.json()["revived"] is True
+        assert conn.execute(
+            "SELECT status FROM crawler_sources WHERE id='security:归档源'"
+        ).fetchone()[0] == "grace"
+
+    def test_patch_enable_does_not_touch_dead_status(self, client):
+        """死源复活走每日探活漏斗, 手工开关不得直接改 dead → grace。"""
+        _insert_crawler_source(
+            "security:死源", name="死源", status="dead", enabled=0
+        )
+        resp = client.patch(
+            "/api/sources/system/security:死源", json={"enabled": True}
+        )
+        assert resp.json()["revived"] is False
+        conn = get_connection()
+        row = conn.execute(
+            "SELECT enabled, status FROM crawler_sources WHERE id='security:死源'"
+        ).fetchone()
+        assert row["enabled"] == 1
+        assert row["status"] == "dead", "dead 状态只能由探活漏斗改写"
 
     def test_patch_unknown_sid_404(self, client):
         resp = client.patch("/api/sources/system/nope", json={"enabled": True})

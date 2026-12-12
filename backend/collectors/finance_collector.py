@@ -113,38 +113,8 @@ FINANCE_SOURCES: list[dict] = [
         "score": 80,
         "renderer": "html",  # 自己处理 JS 响应
     },
-    # ===== 金融公众号 (2026-08-03 新增, 走 sogou weixin 搜索) =====
-    # 华尔街见闻/雪球 网站是 JS SPA 不可抓取, 改用公众号替代
-    {
-        "name": "华尔街见闻",
-        "account_name": "华尔街见闻",
-        "score": 78,
-        "renderer": "wechat",
-    },
-    {
-        "name": "券商中国",
-        "account_name": "券商中国",
-        "score": 76,
-        "renderer": "wechat",
-    },
-    {
-        "name": "中国基金报",
-        "account_name": "中国基金报",
-        "score": 74,
-        "renderer": "wechat",
-    },
-    {
-        "name": "第一财经",
-        "account_name": "第一财经",
-        "score": 74,
-        "renderer": "wechat",
-    },
-    {
-        "name": "雪球",
-        "account_name": "雪球",
-        "score": 72,
-        "renderer": "wechat",
-    },
+    # DEV-0534: 金融公众号 (renderer="wechat") 已随微信通道放弃整体摘出
+    # —— 搜狗微信镜像实测一律 0 字节, 通道不可用。复活候选见迁移 155/157 notes。
 ]
 
 

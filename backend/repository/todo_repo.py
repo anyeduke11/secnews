@@ -26,12 +26,13 @@ Phase 46: 紧急自动判断
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime
 
 from backend.exceptions import InternalException
 from backend.logging_config import logger
 from backend.repository.db import get_connection
 from backend.utils.business_days import compute_effective_urgent
+from backend.utils.time import now_iso as _now_iso
 
 # ---------------------------------------------------------------------------
 # 常量
@@ -139,8 +140,6 @@ class TodoItem:
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _row_to_todo(row: sqlite3.Row) -> TodoItem:

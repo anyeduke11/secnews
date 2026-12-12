@@ -217,6 +217,25 @@ def _get_dead_source_names(cutoff_hours: int = 24) -> dict[str, set[str]]:
         return {}
 
 
+def _declared_of(collector) -> list:
+    """取 collector 的声明池; 测试替身 (无该方法) 回退到 ``sources``。
+
+    B-0535: catchup 的过滤/备份/计数都应基于**声明池** (长期稳定的源清单),
+    不能基于 ``collector.sources`` (上一轮抓取集, cadence 未到期时为 ``[]``),
+    否则会把空的抓取集当成"全部源"写回, 造成该分类永久 0 源。
+    """
+    fn = getattr(collector, "_declared_sources", None)
+    if callable(fn):
+        try:
+            pool = fn()
+        except Exception:  # pragma: no cover - 防御: 取不到就用 sources
+            pool = None
+        # MagicMock 会为任意属性自动造可调用对象并返回 mock, 必须校验真实类型
+        if isinstance(pool, list):
+            return list(pool)
+    return list(getattr(collector, "sources", None) or [])
+
+
 def _premark_resumed_sources(
     run_id: int, svc, target_cats: list, cutoff_iso: str, force: bool
 ) -> int:
@@ -232,7 +251,7 @@ def _premark_resumed_sources(
         if cat not in svc.collectors:
             continue
         for c in svc.collectors[cat]:
-            for src in c.sources:
+            for src in _declared_of(c):
                 name = src.get("name", "")
                 if not name:
                     continue
@@ -386,6 +405,13 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
     sources_succeeded = 0
     sources_skipped = 0
     sources_failed = 0
+    # B-0538 复核 P2: 真实派发数 (按 collector 实际产出的 SourceResult 计)。
+    # 声明池里有相当一部分源**本轮不会出网**: renderer=disabled (16 个)、
+    # arXiv 轮转窗口外的 11 个领域、info_filter deny、同端点去重、cadence
+    # 未到期等。用声明池当分母会虚高 7 倍以上, 且终态公式
+    # ``succeeded < attempted - skipped`` 恒成立 → 每个 run 都被判 partial
+    # (生产 442 partial / 0 success)。
+    dispatched_total = 0
     original_sources: dict = {}
     original_max_items: dict = {}
     target_cats: list = []
@@ -432,8 +458,11 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
             if cat not in svc.collectors:
                 continue
             c_list = svc.collectors[cat]
+            # B-0535 复核 P1: 备份**声明池**而不是抓取集。``c.sources`` 此刻可能
+            # 是上一次 collect() 留下的抓取集 (全源 cadence 未到期时为 []),
+            # 保存它再恢复会把声明池写成空 → 该分类之后永久 0 源。
             original_sources[cat] = [
-                (c, list(c.sources)) for c in c_list
+                (c, _declared_of(c)) for c in c_list
             ]
             original_max_items[cat] = {
                 id(c): int(c.max_items) for c in c_list
@@ -441,19 +470,28 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
             # 过滤 dead 源 + cap max_items
             dead_names = dead_map.get(cat.value, set())
             for collector in c_list:
-                if dead_names:
-                    filtered = [
-                        s for s in collector.sources
-                        if s.get("name") not in dead_names
-                    ]
-                    collector.sources = filtered
+                # B-0536 复核 P2-1: 必须用**显式排除集**, 不能从声明池删名字。
+                # 出口规则「未被常量认领的源归主 collector」会把删掉的表行重新
+                # 纳入, dead 过滤等于没做 (实测 dead 源仍被采集)。
+                setter = getattr(collector, "_set_exclusions", None)
+                if callable(setter):
+                    setter(dead_names)
                 collector.max_items = min(
                     original_max_items[cat].get(id(collector), collector.max_items),
                     int(run.max_per_source),
                 )
 
+        # B-0537 复核: attempted 必须与实际抓取口径一致 —— 声明池里被排除的
+        # dead 源不算「尝试过」, 否则 run 报告会虚高 (实测 20 vs 真实 12)。
+        def _attempted(col) -> int:
+            excluded = getattr(col, "_excluded_names", None)
+            names = excluded() if callable(excluded) else set()
+            return sum(
+                1 for s in _declared_of(col) if s.get("name") not in names
+            )
+
         sources_attempted = sum(
-            len(col.sources)
+            _attempted(col)
             for cat in target_cats if cat in svc.collectors
             for col in svc.collectors[cat]
         )
@@ -513,7 +551,7 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
                 continue
             cat_start = _time.time()
             n_sources = sum(
-                len(c.sources) for c in svc.collectors[cat]
+                len(_declared_of(c)) for c in svc.collectors[cat]
             )
             _clog.log_collect_event(
                 "category_start",
@@ -537,6 +575,10 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
                         for c in svc.collectors[cat]
                         for sr in (getattr(c, "last_source_results", []) or [])
                     ]
+                    # 实际派发的 (cat, source) 去重计数 —— 这才是 attempted
+                    dispatched_total += len({
+                        sr.source_name for sr in source_results if sr.source_name
+                    })
                     # DEV-0304: 整段同步 SQL (每源 get+mark + progress 写) 挪
                     # worker 线程, 不再在 loop 上连发
                     cat_succeeded, cat_failed = await asyncio.to_thread(
@@ -567,11 +609,17 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
                 )
 
         # 6. 增量写 progress
+        # B-0538 复核 P2: 终态口径按实际派发计 (跳过续传的源另计, 状态公式
+        # 会把它从分母里减掉)。早前的 progress 写是"预计"值, 这里用真实值
+        # 覆盖, 保证 run 报告与 crawler_runs / checkpoints 一致。
+        if dispatched_total or sources_skipped:
+            sources_attempted = dispatched_total + sources_skipped
         await asyncio.to_thread(
             _repo.update_progress,
             run_id,
             items_ingested=items_ingested,
             sources_succeeded=sources_succeeded,
+            sources_attempted=sources_attempted,
         )
 
         # 7. 触发 trend_rebuild (后台, 不阻塞)
@@ -676,6 +724,11 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
                 if cat in svc.collectors:
                     for collector, srcs in originals:
                         collector.sources = srcs
+                        # 排除集只对本次 catchup 有效, 收尾必须清空, 否则后续
+                        # 常规采集会永久漏掉这批 dead 源 (B-0536 复核)
+                        setter = getattr(collector, "_set_exclusions", None)
+                        if callable(setter):
+                            setter(())
             for cat, orig_max_map in original_max_items.items():
                 if cat in svc.collectors:
                     for collector in svc.collectors[cat]:

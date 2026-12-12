@@ -22,15 +22,13 @@ tasks。公开函数名/签名/行为与外移前逐字一致。
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 
 from backend.repository.db import get_connection
+from backend.utils.time import now_iso as _now_iso
 
 log = logging.getLogger("hotspot.ai_hub")
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 # ═══════════════════════════════════════════════════════════════

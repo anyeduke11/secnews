@@ -28,6 +28,7 @@ Phase 27 (2026-07-28): 新增 AGI Hunt RSS 源 (https://agihunt.info/feed.xml)
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from backend.collectors.base import BaseCollector
@@ -64,43 +65,8 @@ AI_SOURCES: list[dict] = [
         "keywords": ["AI", "模型"],
         "renderer": "disabled",
     },
-    # ===== AI 公众号 (2026-08-02 新增, 走 sogou weixin 搜索) =====
-    {
-        "name": "新智元",
-        "account_name": "新智元",
-        "score": 82,
-        "renderer": "wechat",
-    },
-    {
-        "name": "硅星人",
-        "account_name": "硅星人",
-        "score": 78,
-        "renderer": "wechat",
-    },
-    {
-        "name": "极客公园",
-        "account_name": "极客公园",
-        "score": 76,
-        "renderer": "wechat",
-    },
-    {
-        "name": "爱范儿",
-        "account_name": "爱范儿",
-        "score": 74,
-        "renderer": "wechat",
-    },
-    {
-        "name": "品玩",
-        "account_name": "品玩",
-        "score": 72,
-        "renderer": "wechat",
-    },
-    {
-        "name": "AI科技评论",
-        "account_name": "AI科技评论",
-        "score": 72,
-        "renderer": "wechat",
-    },
+    # DEV-0534: AI 公众号 (renderer="wechat") 已随微信通道放弃整体摘出
+    # —— 搜狗微信镜像实测一律 0 字节, 通道不可用。复活候选见迁移 155/157 notes。
 # Phase 25 P1: AIhot 每日 AI 热点聚合 (https://aihot.virxact.com)
     # 必须带特定 User-Agent 否则返回 403 (空 UA / 旧 Chrome 都被拦)
     # V1.9: 新增 rss_url, 走 RSS 路径更稳定 (JSON API 保留作为 fallback)
@@ -154,6 +120,27 @@ class AICollector(BaseCollector):
     sources = AI_SOURCES
     timeout = 20
     max_items = 50  # Phase 25 P1: 40 → 50 接住 AIhot
+
+    def _rss_native_id(self, source: dict, guid: str) -> str | None:
+        """HackerNews (hnrss newest) 复用 ``hn:item:{sid}`` 原生 ID。
+
+        DEV-0533: TECH 分类的「Hacker News: Front Page」也用 hnrss, 同一篇
+        文章会以同一外链 URL 同时出现在两个分类。若两边 id 形态不同
+        (原生 story id vs URL 指纹), ``upsert_many`` 的批前 url 快照兜不住
+        → 同 URL 长期双行 (分类/收藏/统计分叉)。统一用上游原生 id 后,
+        后写入方按 id 合并到同一行 (latest-wins), 只剩一份。
+        """
+        if "hackernews" not in (source.get("name") or "").lower():
+            return None
+        m = re.search(r"[?&]id=(\d+)", guid or "")
+        if not m:
+            return None
+        from backend.collectors.id_factory import make_readable_id
+
+        try:
+            return make_readable_id("hn", "item", m.group(1))
+        except ValueError:
+            return None
 
     def _parse_json(
         self, data: Any, source: dict

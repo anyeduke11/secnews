@@ -27,7 +27,7 @@ from backend.config.llm_schema import LLMConfig, ProviderConfig, load_llm_config
 from .cache import get_llm_cache, set_llm_cache
 from .egress import check_credential_egress
 from .prompts import (
-    COST_PER_1M_TOKENS,  # noqa: F401  -- 由 __init__.py 从本模块再导出, 保 `from backend.services.ai_hub import COST_PER_1M_TOKENS`
+    COST_PER_1M_TOKENS,  # noqa: F401
     ScoreParseError,
     _build_extract_entities_prompt,
     _build_score_prompt,
@@ -37,6 +37,8 @@ from .prompts import (
     _parse_entity_list,
     _parse_score,
 )
+from .proxy_bridge import proxy_for as _proxy_for
+from .route_gate import DEGRADED_FAILURE_RATE, route_gate
 from .usage import record_llm_call, record_llm_error
 
 log = logging.getLogger("hotspot.ai_hub")
@@ -316,19 +318,22 @@ class LLMService:
         return "unknown"
 
     # ── v0.8.1 Day 3: 运行时弹性接线 (V0.8.1_PRD v1.0 §2.2) ──────────
+    DEGRADED_FAILURE_RATE = DEGRADED_FAILURE_RATE
+
+    @staticmethod
+    def _route_gate(provider_name: str, *, consume_probe: bool = True) -> dict:
+        """路由门禁 — 实现在 `ai_hub/route_gate.route_gate`（单一真相源）。
+
+        v0.10.0 FR-6 + §10.2 D3=b：breaker / 外部 7 日 ≥20% / 5m ≥20% 三类排除，
+        pi 豁免 7 日但受 breaker 与 5m 约束。``consume_probe=False`` 为只读预判，
+        供健康面板展示，不占用 half-open 探针。
+        """
+        return route_gate(provider_name, consume_probe=consume_probe)
+
     @staticmethod
     def _provider_allowed(provider_name: str) -> bool:
-        """breaker 前置检查 — OPEN 期跳过该 provider。
-
-        拒绝 ≠ 失败: 熔断拒绝**不计入**健康窗口 (否则拒绝会持续恶化窗口,
-        provider 永远无法经探针恢复)。检查失败按放行处理 (观测不可拖垮业务)。
-        """
-        try:
-            from backend.services.ai_hub.provider_health import get_provider_health
-            return get_provider_health().get_breaker(provider_name).allow()
-        except Exception as e:
-            log.warning("breaker check failed (ignored, allow-by-default): %s", e)
-            return True
+        """真实路由入口 — 语义 = ``route_gate(...)['allowed']``（会消费探针）。"""
+        return bool(route_gate(provider_name)["allowed"])
 
     @staticmethod
     def _record_result(provider_name: str, ok: bool) -> None:
@@ -361,7 +366,7 @@ class LLMService:
 
         for provider_name in self._try_order("score"):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open), trying next", provider_name)
+                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
                 continue
             t0 = time.monotonic()
             try:
@@ -437,7 +442,7 @@ class LLMService:
 
         for provider_name in self._try_order("summary"):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open), trying next", provider_name)
+                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
                 continue
             t0 = time.monotonic()
             try:
@@ -495,7 +500,7 @@ class LLMService:
 
         for provider_name in self._try_order("ner"):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open), trying next", provider_name)
+                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
                 continue
             t0 = time.monotonic()
             try:
@@ -560,7 +565,7 @@ class LLMService:
 
         for provider_name in self._try_order(task):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open), trying next", provider_name)
+                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
                 continue
             t0 = time.monotonic()
             try:
@@ -660,7 +665,7 @@ class LLMService:
         last_error: str | None = None
         for provider_name in self._try_order(task):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open), trying next", provider_name)
+                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
                 continue
             if cancel_event is not None and _is_cancelled(cancel_event):
                 return _format_status("cancelled", error="cancelled mid-fallback")
@@ -795,7 +800,7 @@ class LLMService:
         last_exc: Exception | None = None
         for provider_name in order:
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open), trying next", provider_name)
+                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
                 continue
             if cancel_event is not None and _is_cancelled(cancel_event):
                 raise RuntimeError("cancelled mid-fallback")
@@ -955,7 +960,7 @@ class LLMService:
         sem = get_semaphore(f"llm:{provider_name or cfg.type}", size=mc if mc >= 1 else None)
         try:
             async with sem:
-                async with httpx.AsyncClient(timeout=cfg.timeout_seconds) as client:
+                async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
                     async with client.stream("POST", url, json=payload, headers=headers) as resp:
                         resp.raise_for_status()
                         async for line in resp.aiter_lines():
@@ -1087,7 +1092,7 @@ class LLMService:
                     "num_predict": max_tokens if max_tokens else 500,
                 },
             }
-            async with httpx.AsyncClient(timeout=cfg.timeout_seconds) as client:
+            async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
                 resp = await client.post(url, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
@@ -1109,7 +1114,7 @@ class LLMService:
             headers = {
                 "Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
             }
-            async with httpx.AsyncClient(timeout=cfg.timeout_seconds) as client:
+            async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
                 resp = await client.post(url, json=payload, headers=headers)
                 resp.raise_for_status()
                 data = resp.json()
@@ -1130,7 +1135,7 @@ class LLMService:
                 "x-api-key": api_key, "anthropic-version": "2023-06-01",
                 "Content-Type": "application/json",
             }
-            async with httpx.AsyncClient(timeout=cfg.timeout_seconds) as client:
+            async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
                 resp = await client.post(url, json=payload, headers=headers)
                 resp.raise_for_status()
                 data = resp.json()
@@ -1179,7 +1184,7 @@ class LLMService:
                 "num_predict": max_tokens if max_tokens else 100,
             },
         }
-        async with httpx.AsyncClient(timeout=cfg.timeout_seconds) as client:
+        async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
             resp = await client.post(url, json=payload)
             resp.raise_for_status()
             data = resp.json()
@@ -1222,7 +1227,7 @@ class LLMService:
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
-        async with httpx.AsyncClient(timeout=cfg.timeout_seconds) as client:
+        async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
             resp = await client.post(url, json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
@@ -1277,7 +1282,7 @@ class LLMService:
             "anthropic-version": "2023-06-01",
             "Content-Type": "application/json",
         }
-        async with httpx.AsyncClient(timeout=cfg.timeout_seconds) as client:
+        async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
             resp = await client.post(url, json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
@@ -1340,35 +1345,13 @@ class LLMService:
 
     # ── 静态方法委托 (向后兼容: 旧测试 LLMService._parse_score 等) ───
     # v0.7 拆分后内部实现移至 prompts.py, 类方法仅作委托.
-    @staticmethod
-    def _parse_score(raw: str) -> float:
-        """[委托] 从 LLM 响应中解析评分."""
-        return _parse_score(raw)
-
-    @staticmethod
-    def _parse_entity_list(raw: str) -> list[str]:
-        """[委托] 从 LLM 响应中解析实体列表."""
-        return _parse_entity_list(raw)
-
-    @staticmethod
-    def _build_score_prompt(content: str) -> str:
-        """[委托] 构建评分 prompt."""
-        return _build_score_prompt(content)
-
-    @staticmethod
-    def _build_summary_prompt(text: str) -> str:
-        """[委托] 构建摘要 prompt."""
-        return _build_summary_prompt(text)
-
-    @staticmethod
-    def _make_cache_key(prefix: str, content: str) -> str:
-        """[委托] 生成缓存 key."""
-        return _make_cache_key(prefix, content)
-
-    @staticmethod
-    def _estimate_cost(model: str, tokens: int) -> float:
-        """[委托] 估算 LLM 调用 USD 成本."""
-        return _estimate_cost(model, tokens)
+    # 六个静态委托保留原行为, 仅按 ruff 允许的写法压缩为单行 (体积守卫需要)
+    _parse_score = staticmethod(_parse_score)  # [委托] 从 LLM 响应中解析评分
+    _parse_entity_list = staticmethod(_parse_entity_list)  # [委托] 解析实体列表
+    _build_score_prompt = staticmethod(_build_score_prompt)  # [委托] 构建评分 prompt
+    _build_summary_prompt = staticmethod(_build_summary_prompt)  # [委托] 构建摘要 prompt
+    _make_cache_key = staticmethod(_make_cache_key)  # [委托] 生成缓存 key
+    _estimate_cost = staticmethod(_estimate_cost)  # [委托] 估算 USD 成本
 
 
 # 全局单例

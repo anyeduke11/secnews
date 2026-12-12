@@ -38,6 +38,12 @@ from backend.exceptions import InternalException
 from backend.logging_config import logger
 from backend.observability_records import stage_span
 from backend.repository.db import get_connection
+from backend.repository.hotspot_upsert import (
+    UPSERT_SQL,
+    build_url_to_id,
+    load_existing_priority,
+    priority_params,
+)
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -53,14 +59,11 @@ _ALL_CATEGORIES: tuple[Category, ...] = tuple(Category)
 
 # v0.5 M1-Task1: 与迁移 064 对齐 — quality_flags 命中任一 → 列表隐藏(is_hidden=1)。
 # 与离线回填脚本 backend/scripts/backfill_ingested_at.py 口径一致。
-_HIDDEN_FLAGS: frozenset[str] = frozenset(
-    {
-        "historical_bid",
-        "historical_published",
-        "no_published_at",
-        "landing_page_unresolvable",
-    }
-)
+# DEV-0532: semantic_reject 是语义门隐藏标记, 见下方 upsert 注。
+_HIDDEN_FLAGS: frozenset[str] = frozenset({
+    "historical_bid", "historical_published", "no_published_at",
+    "landing_page_unresolvable", "semantic_reject",
+})
 
 
 def _derive_is_hidden(quality_flags: list[str]) -> int:
@@ -204,9 +207,15 @@ class HotspotRepository:
     def upsert_many(self, items: list[HotspotItem]) -> int:
         """Insert or update many hotspots in a single transaction.
 
-        On conflict (``id`` already exists) all mutable columns are
-        overwritten by the new values — this matches the upstream
-        collector's "latest-wins" semantics.
+        On conflict (``id`` already exists) mutable columns are overwritten
+        by the new values ("latest-wins"), **except** two guarded columns
+        (DEV-0536 / DEV-0539, see :mod:`backend.repository.hotspot_upsert`):
+
+        - ``category`` — 归属单调守卫, 只允许升到更高优先级, 不允许降级;
+          落败候选也不得注入自己的 ``is_hidden`` 判定 (否则低优先级候选的
+          semantic_reject 会把高优先级行隐藏);
+        - ``is_hidden`` — 闸门 rejected / semantic_reject 的保护语义保留,
+          其余情形只在候选不落败时跟随写入方。
 
         Returns the sum of affected row counts (inserts + updates).
         On any error the transaction is rolled back and an
@@ -216,37 +225,9 @@ class HotspotRepository:
             return 0
 
         conn = get_connection()
-        # DEV-0178: bid_status / region 列已停止写入 (DB 列保留为死列, 历史 NULL)
-        sql = """
-            INSERT INTO hotspots (
-                id, title, summary, source, url, category,
-                published_at, score, fetched_at, is_fallback,
-                quality_score, quality_flags, quality_checked_at, url_check_status,
-                ingested_at, is_hidden, intel_domain
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                title            = excluded.title,
-                summary          = excluded.summary,
-                source           = excluded.source,
-                url              = excluded.url,
-                category         = excluded.category,
-                published_at     = excluded.published_at,
-                score            = excluded.score,
-                fetched_at       = excluded.fetched_at,
-                is_fallback      = excluded.is_fallback,
-                quality_score    = excluded.quality_score,
-                quality_flags    = excluded.quality_flags,
-                quality_checked_at = excluded.quality_checked_at,
-                url_check_status = excluded.url_check_status,
-                -- P2-7: 不再刷新 ingested_at — 保留首次入库时间,
-                -- 重采同 ID 条目不再"浮顶"并虚增"新增 X 条"计数。
-                -- v0.5: 最新 quality_flags 决定最新隐藏状态
-                is_hidden        = excluded.is_hidden,
-                -- v0.8.10 P1: 重采命中新规则时刷新归域; 'other' 不覆盖已有定域
-                intel_domain     = CASE
-                    WHEN excluded.intel_domain = 'other' THEN hotspots.intel_domain
-                    ELSE excluded.intel_domain END
-        """
+        # 写 SQL + 归属单调守卫 (DEV-0536) 见 hotspot_upsert —— 抽出该模块
+        # 才能让本文件的行数回落到 test_large_file_guard 的登记基线内。
+        sql = UPSERT_SQL
 
         total_affected = 0
         # R-10: item 段 span 覆盖 BEGIN→COMMIT 写事务 (target 含批量大小;
@@ -254,29 +235,25 @@ class HotspotRepository:
         with stage_span("item", target=f"item:batch:{len(items)}"):
             try:
                 conn.execute("BEGIN")
-                # B-3 (v0.9.0): URL 规范化去重耐久化。item_builder 已改
-                # id = URL 规范化哈希 (item_id_from_url), 但历史行的旧 id
-                # ({collector}_{source}_{hash}) 与新哈希 id 不同。同 URL 重采
-                # 时若直接 INSERT, 会新建同 URL 重复行, 摧毁 152 存量去重结果
-                # (url 硬唯一索引有意未建, 见 152 头注 DEVIATION)。这里按 url 预查已有行的 id,
-                # 命中则复用旧 id → ON CONFLICT(id) 合并到原行 (保留其
-                # favorites / tags 等关联), 既杜绝同 URL 新重复组, 又不误删引用。
-                url_to_id: dict[str, str] = {}
-                batch_urls = [str(i.url) for i in items if i.url]
-                if batch_urls:
-                    ph = ",".join("?" * len(batch_urls))
-                    for r in conn.execute(
-                        "SELECT url, id FROM hotspots "
-                        f"WHERE url IN ({ph}) AND url IS NOT NULL AND url <> ''",
-                        batch_urls,
-                    ).fetchall():
-                        url_to_id[str(r[0])] = str(r[1])
+                url_to_id = build_url_to_id(conn, items)
+                # 归属单调守卫: 预取本批可能命中的既有行优先级 (一次性,
+                # 避免逐条 SELECT 的读放大)。
+                target_ids = {str(i.id) for i in items} | set(url_to_id.values())
+                existing_priority = load_existing_priority(conn, target_ids)
                 for item in items:
                     params = list(self._item_to_params(item))
                     eid = url_to_id.get(str(item.url)) if item.url else None
                     if eid is not None and eid != params[0]:
                         params[0] = eid
+                    row_id = str(params[0])
+                    guard = priority_params(
+                        item, row_id, existing_priority
+                    )
+                    params.extend(guard)
+                    new_prio, cur_prio = guard[0], guard[1]
                     cur = conn.execute(sql, params)
+                    if new_prio >= cur_prio:
+                        existing_priority[row_id] = new_prio
                     total_affected += cur.rowcount
                 conn.execute("COMMIT")
             except Exception as e:

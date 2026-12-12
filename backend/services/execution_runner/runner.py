@@ -192,6 +192,9 @@ def _fire_boundary_alert(
                 "layer": layer,
                 "message": message[:400],
                 "argv": list(argv or ()),
+                # v0.10.0 FR-7: 演练/压测告警打 drill 标记, 与真实越界分离
+                "drill": os.environ.get("HOTSPOT_DRILL", "").strip().lower()
+                         in {"1", "true", "yes"},
             },
             source="execution_runner",
             window_minutes=60,

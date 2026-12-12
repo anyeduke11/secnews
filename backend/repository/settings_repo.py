@@ -20,20 +20,16 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
 from typing import Any
 
 from backend.exceptions import InternalException
 from backend.logging_config import logger
 from backend.repository.db import get_connection
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def _now_iso() -> str:
-    """ISO-8601 UTC string used to stamp ``settings.updated_at``."""
-    return datetime.now(timezone.utc).isoformat()
+from backend.utils.time import now_iso as _now_iso
 
 
 def _serialize(value: Any) -> str:

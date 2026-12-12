@@ -81,6 +81,41 @@ class CircuitBreaker:
                 return True
             return False
 
+    def would_allow(self) -> bool:
+        """只读预判 — 与 ``allow()`` 同语义但**不消费探针**。
+
+        供健康快照 / 面板展示「这一次调用会不会被放行」用。差别仅一处：``open``
+        且恢复期已过时，``allow()`` 会把状态推进到 ``half_open`` 并占用探针，而本方法
+        只返回 True 不改状态 —— 于是展示侧不会偷走路由侧的探针。
+        """
+        now = self._clock()
+        with self._lock:
+            if self._state == "closed":
+                return True
+            if self._state == "open":
+                return now - self._opened_at >= self._recovery_timeout
+            # half_open: 探针在途；滞留超时同样允许重新授予
+            return now - self._probe_granted_at >= self._recovery_timeout
+
+    def would_allow_with_state(self) -> tuple[BreakerState, bool]:
+        """``would_allow()`` 的**原子版**：状态与预判出自同一把锁、同一时点。
+
+        为什么需要（R8 第六态）：分别读 ``state`` 与 ``would_allow()`` 是两次加锁，
+        两者之间 ``trip()`` / ``reset()`` 可推进状态 → 得到 ``reasons=['breaker']``
+        配 ``label='closed'`` 的自相矛盾组合。展示标签必须与排除原因同源，
+        派生字段自己再读一次就又是一处判定 —— 与 R7 的教训同源。
+
+        返回 ``(state, allowable)``，语义与 ``would_allow()`` 完全一致。
+        """
+        now = self._clock()
+        with self._lock:
+            if self._state == "closed":
+                return "closed", True
+            if self._state == "open":
+                return "open", now - self._opened_at >= self._recovery_timeout
+            # half_open: 探针在途；滞留超时同样允许重新授予
+            return "half_open", now - self._probe_granted_at >= self._recovery_timeout
+
     def trip(self) -> None:
         """判为不健康 → OPEN。half_open 探针失败也走此 (重新计时);
         已 OPEN 时 no-op (不延长原窗口 — 窗口起点 = 首次 trip 时刻)。"""

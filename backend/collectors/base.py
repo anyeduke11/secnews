@@ -45,6 +45,7 @@ from urllib.parse import urlparse
 
 import aiohttp
 
+from backend.collectors.declared_pool import DeclaredPoolMixin
 from backend.collectors.fetchers import FetchersMixin
 from backend.collectors.item_builder import ItemBuilderMixin
 from backend.collectors.keywords import (
@@ -102,7 +103,9 @@ def _session_factory() -> type:
     return aiohttp.ClientSession
 
 
-class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
+class BaseCollector(
+    DeclaredPoolMixin, FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC
+):
     """所有 collector 的抽象基类。
 
     Class-level defaults (subclass overrides):
@@ -140,6 +143,8 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
         # Phase 9 招标源质量门禁：上一次 collect 的每源产出结果，
         # CollectionService 跑完 collect() 后读此属性评估源覆盖度。
         self.last_source_results: list[SourceResult] = []
+        # DEV-0535: 声明池落成实例副本, 防止就地 append 污染类常量。
+        self._init_declared_pool()
 
     # ------------------------------------------------------------------
     # 必须实现（Phase 13: 硬约束 - 不允许合成假数据）
@@ -295,47 +300,59 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
         """Phase 25 P1: JSON 解析。子类重写, 默认返回空 (renderer=json 源必须实现)。"""
         return []
 
+    def _rss_native_id(self, source: dict, guid: str) -> str | None:
+        """RSS 条目原生 ID 钩子 (默认 None → URL 指纹)。
+
+        DEV-0533: 同批入库里, 两个源抓同一篇文章会各自生成 id (HN 讨论页
+        id vs 文章 URL 指纹); ``upsert_many`` 的 url 复用只查批次开始前的
+        快照, 批内两条都按自身 id 插入 → 同 URL 两行。子类复用上游同款
+        原生 ID 后, 批内 ON CONFLICT 自然合并。
+        """
+        return None
+
     # ------------------------------------------------------------------
     # 编排
     # ------------------------------------------------------------------
 
     # P0 SSRF 副作用根除 (Layer 3): 全局 name→renderer 查表缓存。
-    # 跨 collector 共享 (e.g. SecurityCollector + GDELTCollector 同 category),
-    # 避免次 collector 拿 wechat 源时 const 查表失败导致 renderer 静默
-    # 降级为 "aiohttp" → fetch_source 走 aiohttp fallback → session.get("")
-    # 抛 InvalidUrlClientError。
+    # DEV-0534: 同分类多 collector 的源归属表 — 名字 → 认领它的 collector 类集合。
+    # 用集合而非单值: 同名可能跨分类出现 (AI 与 TECH 都有 "HackerNews"),
+    # 只留一个 owner 会把另一分类的归属判错 (实测: TECH 的 TechCollector
+    # 因 "HackerNews" 记在 AI 名下而漏过隔离, 重复抓 HN)。
+    # 索引构建逻辑已拆至 ``source_index`` (base.py 行数治理); renderer 缓存
+    # 留在类上, 外部 patch 点 (tests 置 None 重置) 保持不变。
     _RENDERER_BY_NAME: dict[str, str] | None = None
+
+    def _claimed_by_sibling(self, name: str) -> bool:
+        """名字是否被**同 category 的另一个** collector 的常量认领。"""
+        from backend.collectors.source_index import claimed_by_sibling
+
+        return claimed_by_sibling(type(self), name)
+
+    def _is_primary_for_category(self) -> bool:
+        """本 collector 是否是该 category 的「主」collector (手工源唯一归属)。
+
+        未在任何常量里声明的源 (手写 crawler_sources 行 / custom_sources 注入 /
+        seed 尚未覆盖的新源) 由主 collector 独家抓取; 否则同分类的每个兄弟
+        collector 都会抓一遍 (DEV-0535 复核 P2-N4)。
+
+        判定边界: 主归属规则只对**登记在** :data:`source_index.COLLECTOR_CLASSES`
+        的 collector 生效。测试替身 / 第三方自定义子类不参与 (否则会被当成
+        "次 collector" 而丢掉表行)。索引不可用 (导入失败等) 时一律**退回
+        True**, 宁可多抓也不静默丢源。
+        """
+        from backend.collectors.source_index import is_primary_for_category
+
+        return is_primary_for_category(type(self))
 
     @classmethod
     def _get_renderer_by_name(cls) -> dict[str, str]:
-        """扫描所有 Collector 子类的 SOURCES 常量, 缓存 name→renderer.
+        """扫描所有 Collector 子类的 SOURCES 常量, 缓存 name→renderer."""
+        if cls._RENDERER_BY_NAME is None:
+            from backend.collectors.source_index import build_renderer_by_name
 
-        类加载时一次性建, 跨实例共享, 不在 hot path。
-        """
-        if cls._RENDERER_BY_NAME is not None:
-            return cls._RENDERER_BY_NAME
-        out: dict[str, str] = {}
-        try:
-            import backend.collectors as _c
-        except ImportError:
-            return out
-        for name in dir(_c):
-            obj = getattr(_c, name, None)
-            if not isinstance(obj, type):
-                continue
-            srcs = getattr(obj, "sources", None)
-            if not isinstance(srcs, list):
-                continue
-            for s in srcs:
-                if (
-                    isinstance(s, dict)
-                    and s.get("name")
-                    and s.get("renderer")
-                    and s.get("renderer") != "disabled"
-                ):
-                    out[s["name"]] = s["renderer"]
-        cls._RENDERER_BY_NAME = out
-        return out
+            cls._RENDERER_BY_NAME = build_renderer_by_name()
+        return cls._RENDERER_BY_NAME
 
     def _load_sources_from_registry(self, only_source: str | None = None) -> list[dict] | None:
         """P1 crawler-v2 Phase 1 切流: 从 crawler_sources 表读本分类源.
@@ -344,12 +361,12 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
         sources 已注册 132 条) 成为源数据源, 替代硬编码类常量。
 
         映射: feed_url→rss_url, priority→score; renderer 与 keywords 从
-        类常量同名源补充 (常量保留了 renderer=disabled/crawl4ai/sogou/
-        wechat 等语义与分类关键词; disabled 源已在注册时 enabled=0, 不会
-        被读出, 与常量语义等价)。
+        类常量同名源补充 (常量保留了 renderer=disabled/crawl4ai 等语义与
+        分类关键词; disabled 源已在注册时 enabled=0, 不会被读出, 与常量
+        语义等价)。DEV-0534: wechat/sogou 通道已放弃, 常量不再有此类源。
 
         P0 SSRF 副作用根除 (Layer 3):
-        - 顶层过滤 url/feed_url/api_url 全空行 (wechat 源不应入 registry
+        - 顶层过滤 url/feed_url/api_url 全空行 (历史脏行不应入 registry
           表, 但 Layer 1 migration 清理后仍可能有漏网)
         - renderer 字段优先用类常量同名片查 (const), fallback 到全局
           _get_renderer_by_name 查表 (跨 collector 共享); 都查不到再
@@ -365,6 +382,22 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
         - ``only_source`` 命中的源绕过上述两闸 (tick 引擎 / 手动 / 恢复
           走查的强刷语义, 其自身节奏由 get_schedulable 把关)。
 
+        DEV-0533 合并语义修正 (此前是「表整体覆盖常量」的静默丢失):
+        - 表内启用的行**优先** (用户可改 cadence/优先级/禁用);
+        - 但常量里 enabled、且**无法入表**的源必须保留 —— 典型是
+          无 url 的源 (seed 的 Layer 2 守卫按设计不写表)。此前
+          ``self.sources = registry`` 直接覆盖, 导致常量独有源静默消失。
+        - 被表显式标记 ``retired``/``disabled`` 的源不复活 (尊重治理结论)。
+
+        源归属隔离 (DEV-0534):
+        - 同 category 可能有多个 collector (security=2 / tech=5 / finance=2 /
+          paper=6)。基类按 category 装载会把整类行发给每个 collector, 于是
+          GDELTCollector 会拿到 SecurityCollector 的 RSS 行、HNCollector 会
+          拿到 TechCollector 的 HTML 行 —— 各自用自己的解析器硬解别人的响应,
+          既重复抓取又把源健康度记到错误的 collector 上。装载后按
+          ``self.sources`` 的 name 白名单收窄到「本 collector 自己的源」。
+          ``only_source`` (单源强刷) 不隔离, 否则表里新源无法被调度命中。
+
         返回语义:
         - 表无本 category 记录 (未 seed / 非主分类如 ai_security) → None,
           调用方回退类常量 (渐进切流, 未注册分类不受影响)。
@@ -376,24 +409,42 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
             from backend.repository.db import get_connection
             conn = get_connection()
             rows = conn.execute(
-                "SELECT name, url, feed_url, api_url, priority, status, cadence_seconds, last_fetch_at FROM crawler_sources WHERE category = ? AND enabled = 1 ORDER BY priority DESC",
+                "SELECT name, url, feed_url, api_url, priority, status, cadence_seconds, last_fetch_at, kind FROM crawler_sources WHERE category = ? AND enabled = 1 ORDER BY priority DESC",
                 (self.category.value,),
             ).fetchall()
-            has_cat = conn.execute(
-                "SELECT 1 FROM crawler_sources WHERE category = ? AND (status IS NULL OR status != 'disabled') LIMIT 1",
+            all_rows = conn.execute(
+                "SELECT name, status, enabled FROM crawler_sources WHERE category = ?",
                 (self.category.value,),
-            ).fetchone()
+            ).fetchall()
         except Exception as e:
             self.logger.warning(
                 f"crawler_sources load failed (fallback to class constants): {e}"
             )
             return None
-        if not has_cat:
-            return None  # 分类未注册 → 回退常量
+        # 「分类是否已注册」与「是否有可轮转行」必须解耦 (DEV-0534 复核 P1-N1)。
+        #
+        # 旧口径 ``status IS NULL OR status != 'disabled'`` 把两件事混在一个
+        # 判定里, 结果两头都错:
+        #   - 「disabled + enabled=1」矛盾行 → 判未注册 → 回退常量 → 复活已停源;
+        #   - 「全 retired/dead + enabled=0」(健康机判死 / 用户归档) → 旧口径判
+        #     已注册 → [] (HEAD 语义); 若改用「有 enabled=1 才注册」则判未注册
+        #     → 回退常量 → 把整类终态源全部复活 (复核 rv0534_d.py ④⑤ 实锤)。
+        #
+        # 正确语义 = 「分类已注册」只看有没有**行**; 唯一豁免是 migration 121
+        # 的「仅 disabled+enabled=0 待激活行」→ 视为未接管、回退常量, 否则
+        # 新装库 security/gdelt 会整类采集死。
+        if not all_rows:
+            return None  # 分类从未注册 → 回退常量 (渐进切流)
+        if all(
+            (r["status"] or "") == "disabled" and not r["enabled"]
+            for r in all_rows
+        ):
+            return None  # 121 语义: 只有待激活的 disabled 行, 不算接管
         if not rows:
-            return []  # 已注册但全禁用
+            return []  # 已注册但当前无可轮转行 (全禁用 / 全终态) → 不回退常量
 
-        by_name = {s["name"]: s for s in self.sources}
+        declared_pool = self._declared_sources()
+        by_name = {s["name"]: s for s in declared_pool}
         renderer_by_name = self._get_renderer_by_name()
         out: list[dict] = []
         for r in rows:
@@ -403,24 +454,31 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
             api_url = r["api_url"] or ""
 
             # P0 SSRF 副作用根除 (Layer 3 兜底): url/feed_url/api_url 全空
-            # 的行 (wechat/sogou 源误入) 直接跳过, 避免 fetch_source
-            # 走 aiohttp fallback 抛 InvalidUrlClientError。
+            # 的行 (历史脏数据) 直接跳过, 避免 fetch_source 走 aiohttp
+            # fallback 抛 InvalidUrlClientError。
             if not (url or feed_url or api_url):
                 self.logger.debug(
                     f"skip registry row {name!r}: url/feed_url/api_url all empty"
                 )
                 continue
 
-            # cadence 闸口: dead 源 / 节奏未到期的源不进本轮批量抓取。
+            # 治理终端闸 + cadence 闸口: dead/retired/disabled 与"节奏未到期"
+            # 的源都不进**批量**轮转。
+            # - dead/retired/disabled 是明确结论 (健康机判死 / 人工裁决),
+            #   即使 enabled 仍为 1 也不得被拖回轮转 —— 否则「只改 status
+            #   不改 enabled」的治理动作会被静默绕过 (复核实锤:
+            #   retired+enabled=1 的行曾被正常纳入)。
+            # - ``only_source`` 是恢复走查/tick 强刷语义, 必须能命中死源,
+            #   否则死源永远无法被探活救回, 故整体豁免。
             if name != only_source:
-                if (r["status"] or "") == "dead":
+                if (r["status"] or "") in ("dead", "retired", "disabled"):
                     continue
                 if not self._cadence_due(r["last_fetch_at"], r["cadence_seconds"]):
                     continue
 
             # renderer 解析: const (本 collector SOURCES) > 全局查表 > aiohttp
             const = next(
-                (s for s in self.sources
+                (s for s in declared_pool
                  if s["name"] == name and s.get("renderer") != "disabled"),
                 None,
             )
@@ -429,6 +487,11 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
                 or renderer_by_name.get(name)
                 or "aiohttp"
             )
+            # DEV-0533: 表里 kind=rss 但常量无显式 renderer 的源 (如新接入的
+            # Check Point), 之前会被标成 aiohttp —— 抓取虽仍走 _fetch_rss
+            # (rss_url 优先), 但源矩阵/日志显示与实际不符, 排障时会误导。
+            if (r["kind"] or "") == "rss" and feed_url and not (const or {}).get("renderer"):
+                renderer = "rss"
             out.append({
                 "name": name,
                 "url": url,
@@ -438,6 +501,90 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
                 "renderer": renderer,
                 "keywords": (const or by_name.get(name, {})).get("keywords", []),
             })
+
+        # DEV-0533: 补回「常量启用但无法入表」的源 (无 url 的源被
+        # seed 守卫按设计排除; 也覆盖表尚未 seed 到的新增源)。
+        #
+        # 治理闸: 表里任何非「健康在跑」状态都不复活 —— retired/disabled
+        # 是显式裁决, dead 是健康机判定的终态 (连续失败 + 冷却), 三类
+        # 都必须尊重; enabeld=0 同理。只放行 active/grace/stale/unknown
+        # 这些「仍在轮转」的状态, 与上表行的 `status == "dead" → continue`
+        # 闸保持同一语义 (此前回填漏了 dead, 会让死源每轮复活重试)。
+        governed_off = {
+            r["name"] for r in all_rows
+            if (r["status"] or "") in ("retired", "disabled", "dead")
+            or not r["enabled"]
+        }
+        # 已被表行分支**实际处理**过的名字 (进了 out) 不再回填。
+        #
+        # 回填闸 = 「表里没有可用的行」, 而不是「表里没有这个名字」:
+        # - 行全空 url (seed 缺口) → 该名字不在 out, 回填 ✓
+        # - 行有 url 但 cadence 未到期 / status=dead → 该名字**被表行分支
+        #   主动跳过**, 不能回填, 否则 cadence 闸与 dead 闸全部失效
+        #   (复核实测: 此前 55/55 enabled 行每轮都重抓)。
+        # 用 blocked_names 显式区分「跳过是因为治理/节奏」与「跳过是因为
+        # 无 URL 可用」。
+        blocked_names: set[str] = set()
+        for r in rows:
+            name = r["name"]
+            has_target = bool(
+                (r["url"] or "") or (r["feed_url"] or "") or (r["api_url"] or "")
+            )
+            if not has_target:
+                continue  # 无 URL → 交给常量回填补位
+            if (r["status"] or "") == "dead":
+                blocked_names.add(name)
+                continue
+            if not self._cadence_due(r["last_fetch_at"], r["cadence_seconds"]):
+                blocked_names.add(name)
+        seen = {s["name"] for s in out}
+        # DEV-0535: 回填必须遍历**声明池**, 不能用 ``self.sources``
+        # (后者每轮被表装载结果覆盖, 会在 cadence 未到期那轮变 [], 于是
+        # 「常量独有源」当轮静默消失)。与出口白名单同源, 避免自噬。
+        for const_src in declared_pool:
+            name = const_src.get("name")
+            if not name or name in seen or name in governed_off:
+                continue
+            if name in blocked_names:
+                continue
+            if const_src.get("renderer") == "disabled":
+                continue
+            if name != only_source and only_source is not None:
+                continue
+            entry = dict(const_src)
+            entry.setdefault("score", const_src.get("score", 50))
+            out.append(entry)
+            seen.add(name)
+
+        # DEV-0534 源归属隔离: 同 category 的多个 collector 各自只保留自己的源。
+        #
+        # 位置放在最后 —— 回填分支本就只遍历 self.sources, 无需再收窄; 这里
+        # 收窄的是「表行」部分 (基类按 category 装载, 会把同类的行全发过来)。
+        #
+        # 判定用「兄弟 collector 已认领」而非「不在我的常量里」: 用户手工加的
+        # 源 (不在任何常量里) 必须继续生效, 否则会静默丢采集。只有**确实属于
+        # 另一个同分类 collector** 的名字才剔除。
+        #
+        # DEV-0535 (复核 P2-N4): 未被任何常量认领的源 (手写表行 / custom_sources
+        # / seed 未覆盖的新源) 原先**所有**兄弟 collector 都会采纳 → 同一 URL 被
+        # 抓 N 遍, crawler_runs 与健康度记 N 份。现收窄到「本分类主 collector
+        # 独家认领」; 主 collector 由 :func:`source_index.build_primary_by_category`
+        # 按 COLLECTOR_CLASSES 声明顺序确定, 与 CollectionService 注册顺序一致。
+        if only_source is None:
+            # DEV-0535: 白名单必须锚定**声明池**, 不能用 ``self.sources``。
+            # 后者每轮 collect() 会被表装载结果覆盖 (paper 行全 cadence 未到期时
+            # 变 []), 用实例属性做白名单会让 collector 在下一轮自噬: 白名单空 →
+            # 装载结果全被剔除 → 永久 0 源 (复核实测 PAPER 5 provider tick2 起停摆)。
+            own_names = {s.get("name") for s in declared_pool if s.get("name")}
+            primary = self._is_primary_for_category()
+            out = [
+                s for s in out
+                if s.get("name") in own_names
+                or (
+                    not self._claimed_by_sibling(s.get("name"))
+                    and primary
+                )
+            ]
         return out
 
     @staticmethod
@@ -497,10 +644,12 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
         # cadence 修正批: only_source 下传, 命中源绕过 dead/节奏闸口 (强刷语义)
         registry = self._load_sources_from_registry(only_source=only_source)
         if registry is not None:
-            self.sources = registry
+            self._set_fetch_sources(registry)
         if only_source is not None:
             # P2-0: 过滤到目标源 (按 name 匹配)
-            self.sources = [s for s in self.sources if s.get("name") == only_source]
+            self._set_fetch_sources(
+                [s for s in self.sources if s.get("name") == only_source]
+            )
 
         # v0.8 P1 info_filter Layer 1: 源级 allow/deny 名单。
         # 命中 deny → 跳过整源, 写 crawler_runs.error_msg 标记。
@@ -517,7 +666,11 @@ class BaseCollector(FetchersMixin, ItemBuilderMixin, QualityGatesMixin, ABC):
                 self.logger.info(
                     f"info_filter Layer 1 deny: {s.get('name')!r} ({reason})"
                 )
-        self.sources = filtered_sources
+        self._set_fetch_sources(filtered_sources)
+
+        # DEV-0535 (B-0537 复核): 本轮抓取集的收尾 (排除集 + 同端点去重) 统一
+        # 委托 mixin, 两条装载路径都经过同一口径。
+        self._finalize_fetch_sources(only_source)
 
         run_id = _uuid4().hex[:8]
         start = _time.time()

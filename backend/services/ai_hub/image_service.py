@@ -20,6 +20,7 @@ from backend.logging_config import logger
 
 from .egress import check_credential_egress
 from .provider_health import get_provider_health
+from .proxy_bridge import proxy_for as _proxy_for
 from .scenarios import Scenario, resolve_scenario_model
 
 
@@ -103,7 +104,9 @@ class ImageGenerationService:
             mc = 0
         sem = get_semaphore(f"llm:{provider}", size=mc if mc >= 1 else None)
         try:
-            async with sem, httpx.AsyncClient(timeout=self.REQUEST_TIMEOUT_S) as client:
+            async with sem, httpx.AsyncClient(
+                timeout=self.REQUEST_TIMEOUT_S, proxy=_proxy_for(url)
+            ) as client:
                 resp = await client.post(url, json=payload, headers=headers)
         except httpx.TimeoutException as e:
             self._record(provider, route.model, "image_generation", ok=False,
@@ -200,7 +203,9 @@ class ImageGenerationService:
             mc = 0
         sem = get_semaphore(f"llm:{provider}", size=mc if mc >= 1 else None)
         try:
-            async with sem, httpx.AsyncClient(timeout=self.REQUEST_TIMEOUT_S) as client:
+            async with sem, httpx.AsyncClient(
+                timeout=self.REQUEST_TIMEOUT_S, proxy=_proxy_for(url)
+            ) as client:
                 resp = await client.post(url, json=payload, headers=headers)
         except httpx.TimeoutException as e:
             self._record(provider, route.model, "image_understand", ok=False,

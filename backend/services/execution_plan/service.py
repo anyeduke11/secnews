@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import ValidationError
@@ -21,12 +20,11 @@ from backend.exceptions import ConflictException, InvalidParamException, NotFoun
 from backend.observability_records import record_audit
 from backend.repository.run_repo import RunRepository
 from backend.services.execution_plan.schema import ExecutionPlan
+from backend.utils.time import now_iso as _now_iso
 
 _PLAN_ACTIVE_STATUSES = ("queued", "claimed")
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def boundary_hash(plan: ExecutionPlan | dict[str, Any]) -> str:

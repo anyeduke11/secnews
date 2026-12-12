@@ -52,7 +52,7 @@ async def test_evaluate_sensenova_path(monkeypatch):
             return None
 
     class _Client:
-        def __init__(self, timeout=None):
+        def __init__(self, timeout=None, proxy=None):
             pass
         def __enter__(self):
             return self
@@ -112,7 +112,7 @@ async def test_evaluate_ollama_path(monkeypatch):
             return None
 
     class _Client:
-        def __init__(self, timeout=None):
+        def __init__(self, timeout=None, proxy=None):
             pass
         def __enter__(self):
             return self

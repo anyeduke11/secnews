@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from backend.logging_config import logger as _root_logger
+from backend.utils.time import now_iso as _now_iso
 
 logger = _root_logger.bind(component="source_revival_service")
 
@@ -67,8 +68,6 @@ class RevivalResult:
         }
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _read_threshold() -> int:

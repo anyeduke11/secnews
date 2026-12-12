@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 from typing import Any
 
 from backend.logging_config import logger
@@ -28,6 +29,47 @@ _THINKING = os.environ.get("HOTSPOT_PI_THINKING", "off")
 
 _LOCK = threading.Lock()
 _state = {"calls": 0, "failures": 0, "last_error": ""}
+
+
+def _record_usage(
+    *,
+    ok: bool,
+    latency_ms: float,
+    prompt: str,
+    response: str | None = None,
+    error: str | None = None,
+) -> None:
+    """v0.10.0 FR-6: pi 旁路记账（provider=pi），失败只 log 不阻塞主链。
+
+    - ``cost_usd=0.0``: 本地 CLI 无计费, 不得按云端默认费率估算;
+    - 同时写 ProviderHealth: pi 必须出现在健康面板（此前旁路永远不可见）;
+    - 两段各自 try/except: 记账失败不能连带跳过健康记录。
+    """
+    try:
+        from backend.services.ai_hub.usage import record_llm_call
+
+        record_llm_call(
+            provider="pi",
+            model=_BIN,
+            task="pi_bypass",
+            prompt=prompt,
+            response=response,
+            cost_usd=0.0,
+            latency_ms=latency_ms,
+            ok=ok,
+            error=error,
+            scene="pi_bypass",
+            config_source="pi_cli",
+            key_source="none",
+        )
+    except Exception:
+        logger.debug("llm_pi usage record failed", exc_info=True)
+    try:
+        from backend.services.ai_hub.provider_health import get_provider_health
+
+        get_provider_health().record("pi", ok)
+    except Exception:
+        logger.debug("llm_pi provider health record failed", exc_info=True)
 
 
 class PiUnavailable(RuntimeError):
@@ -45,7 +87,11 @@ def call_count() -> dict[str, Any]:
 
 
 def call(prompt: str, *, timeout: float | None = None) -> str:
-    """调用 pi 生成文本。串行执行, 失败抛 :class:`PiUnavailable`。"""
+    """调用 pi 生成文本。串行执行, 失败抛 :class:`PiUnavailable`。
+
+    v0.10.0 FR-6: 每次调用（成功/失败）都写 ``llm_usage_log``（provider=pi），
+    与 ai_hub 同口径记账 —— 旁路不再是无账黑洞；记账失败只 debug, 不阻塞主链。
+    """
     if not prompt or not prompt.strip():
         raise PiUnavailable("空 prompt")
     if not available():
@@ -56,6 +102,11 @@ def call(prompt: str, *, timeout: float | None = None) -> str:
         "--thinking", _THINKING, prompt,
     ]
     to = _DEFAULT_TIMEOUT if timeout is None else timeout
+    started = time.monotonic()
+
+    def _elapsed() -> float:
+        return round((time.monotonic() - started) * 1000, 1)
+
     with _LOCK:
         _state["calls"] += 1
         try:
@@ -65,23 +116,32 @@ def call(prompt: str, *, timeout: float | None = None) -> str:
         except subprocess.TimeoutExpired as e:
             _state["failures"] += 1
             _state["last_error"] = f"timeout {to}s"
+            _record_usage(ok=False, latency_ms=_elapsed(), prompt=prompt,
+                          error=_state["last_error"])
             raise PiUnavailable(f"pi 超时 {to}s") from e
         except OSError as e:
             _state["failures"] += 1
             _state["last_error"] = str(e)
+            _record_usage(ok=False, latency_ms=_elapsed(), prompt=prompt,
+                          error=_state["last_error"])
             raise PiUnavailable(f"pi 启动失败: {e}") from e
 
         if proc.returncode != 0:
             _state["failures"] += 1
             err = (proc.stderr or proc.stdout or "").strip()[:300]
             _state["last_error"] = f"exit {proc.returncode}: {err}"
+            _record_usage(ok=False, latency_ms=_elapsed(), prompt=prompt,
+                          error=_state["last_error"])
             raise PiUnavailable(f"pi 退出码 {proc.returncode}: {err}")
 
     out = (proc.stdout or "").strip()
     if not out:
         _state["failures"] += 1
         _state["last_error"] = "empty stdout"
+        _record_usage(ok=False, latency_ms=_elapsed(), prompt=prompt,
+                      error="empty stdout")
         raise PiUnavailable("pi 返回空")
+    _record_usage(ok=True, latency_ms=_elapsed(), prompt=prompt, response=out)
     logger.debug(f"llm_pi call ok: {len(out)} chars")
     return out
 

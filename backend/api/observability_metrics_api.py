@@ -18,8 +18,6 @@ async→def 线程池派发 (P3-1 教训). 全部无鉴权 (与 /api/health 同�
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Query
 
 from backend.observability_records import query_stage_spans
@@ -32,13 +30,12 @@ from backend.services.observability_query_service import (
     query_recent_deliveries,
     query_recent_llm_usage,
 )
+from backend.utils.time import now_iso as _now_iso
 
 # 无 prefix — 聚合文件 observability_router.py 统一提供 /api/observability
 metrics_router = APIRouter(tags=["observability"])
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 @metrics_router.get("/summary")

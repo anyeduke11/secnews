@@ -38,6 +38,7 @@ from backend.scheduler.jobs.collect import (
     collect_all_job,
     collect_validations_cleanup_job,
     post_ingest_semantic_filter_job,  # v0.9.0 V3-2: 语义门补偿判别 (v1 旁路已停写)
+    intel_gate_job,  # DEV-0532: 准入闸门 + 分阶段加工
     source_alert_eval_job,
     source_health_check_job,
     source_probe_job,
@@ -145,6 +146,7 @@ __all__ = [
     "intel_backlog_sweep_job",  # v0.9.0 V1-4: draft 积压清理 (每 6h, K3 退出判据)
     "intel_domain_backfill_job",
     "intel_extraction_job",
+    "intel_gate_job",  # DEV-0532
     "job_done_event",
     "knowledge_intake_job",  # v0.9.0 V3-1
     "log_trim_job",

@@ -24,6 +24,8 @@ from typing import Any
 
 import httpx
 
+from .proxy_bridge import proxy_for as _proxy_for
+
 
 # 内置平台目录 — 全部 OpenAI 兼容网关。新增平台: 加条目 + egress.py 登记 host。
 @dataclass(frozen=True)
@@ -97,10 +99,12 @@ def probe_platform(preset: PlatformPreset) -> dict[str, Any]:
 
     t0 = time.monotonic()
     try:
+        models_url = f"{preset.base_url.rstrip('/')}/models"
         resp = httpx.get(
-            f"{preset.base_url.rstrip('/')}/models",
+            models_url,
             headers={"Authorization": f"Bearer {key}"},
             timeout=_PROBE_TIMEOUT,
+            proxy=_proxy_for(models_url),
         )
     except Exception as e:
         out["available"] = False

@@ -7,13 +7,9 @@ llm-wiki-2.0 (.md 文件) 与 SQLite 运营层之间的事件对应表 —
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 
 from backend.repository.db import get_connection
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+from backend.utils.time import now_iso as _now_iso
 
 
 class WikiEventRepo:

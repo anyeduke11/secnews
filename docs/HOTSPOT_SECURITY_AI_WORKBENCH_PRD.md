@@ -242,6 +242,8 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 > **2026-09-27 首页四阅读模式重定义（owner 裁决，DEV-0236 P1 + DEV-0237 P2）**：四按钮语义从纯前端渲染切换升级为各自后端语义 — **全量**（原简报：当轮收录全部资讯）/ **精选**（新功能：`pick_service` 多信号合成 pick_score = quality_score + 关注域 boost ×25 + 收藏源 +10 + 时效衰减，每轮采集后 Top-30 落 `hotspots.pick_score` 列（迁移 129），视图 `GET /api/hotspots/picked` 按 pick_score DESC）/ **深度**（精读：summary≥200 字或标题命中分析类词表的候选 + 用户收藏自选）/ **告警**（收窄为"需用户执行动作"的落地资讯：4 规则词表筛 → pi 复核「是否需读者执行动作」(action_hint: patch/investigate/monitor/respond) → `alert_events` 落库 → 首页真告警列表 4 分类 tab + 未读徽标 + 已读/解决；fail-open: LLM 失败时 ≥2 强信号候选放行）。假告警（前端取最高分单条）撤除；`/api/alerts/v2` 加 rule_type/scope 过滤零新增端点。实弹：pi 复核正确拒绝 4 条评论类误中候选 + 确认真告警并输出高质量理由；pick 评分 7d 回看 evaluated=1000/picked=30。Spec: `docs/superpowers/specs/2026-09-27-four-modes-redefine-design.md`。
 >
 > **2026-10-01 拒收日志人话化 + 迁设置运维区（DEV-0238）**：`quality_rejection_log.reason` 的机器 flag（如 `content_hash_duplicate`）对用户不可读 — 落地为**双层解释**：前端词典兜底（`rejectionReasons.ts` 10 flag 全映射中文短语，零 LLM 恒可用）+ 后端 LLM 批量人话（`rejection_explain_service` 单次 `generate(task="rejection_explain")` 回填 `explain` 列（迁移 130），IS NULL 幂等、失败保持 NULL 下轮重试、每轮 LIMIT 200，采集尾部第 3 个异常隔离 tick 挂点）。拒收日志页从 `/quality` 校对室收缩迁出，以 `RejectionLogCard` 落位 `/settings?cat=ops` 运维区第 4 卡（explain 优先显示 + 词典 flag 恒显）；`/quality/rejection` 重定向兼容。Spec: `docs/superpowers/specs/2026-10-01-rejection-explain-design.md`。
+>
+> **2026-12-08 多模型闸门 + 分阶段录入（owner 裁决，DEV-0532）**：内容准入从「一条宽 prompt 的相关性判断」改为**角色分离的四阶段**——S1 闸门（`agnes-3.0-pro`，判「对安全从业者 + vibe 开发者有没有价值」）→ S2 结构化（同模型，提炼 summary/key_points/entities/severity/tags）→ S3 导读（同模型，写 80–140 字「对你有什么用 + 可做什么」）。S2/S3 在闸门通过后并发执行，单路失败降级为 `partial` 而非整体丢弃。**不新建表**：阶段状态挂 `hotspots.gate_status` / `enrich_status`（migration 154），情报与知识沿用既有 `intel_items.status` / `v1_knowledge.status` 状态机。**判据写死**：安全（漏洞/攻击/威胁情报/合规/攻防技术）与 AI 开发（模型能力/工程实践/开源/开发者生态）才 allow；消费电子导购、外观配色、家电汽车房产、娱乐影视、招聘促销、财报股价一律 reject。**失败语义与采集热路径分离**：采集侧 `semantic_verdict` 保持 fail-open（不能阻塞采集），批处理闸门失败落 `gate_status=error` 并下轮重试，不放噪声入链。**代理范围修正**：AI 出口（`gateway.py` 7 处 + `service.py` 4 处 httpx）此前完全绕过 `proxy_config`，本批接入，与采集侧同一套 `should_use_proxy` 语义。实测依据（48 条人工标注）：精确率 0.89 / 召回率 0.94 / 单条 1.4s；`agnes-2.5-*` 因并发额度不足（10 并发仅 4/10 成功）不能承担全量闸门。Spec: `docs/audit/MULTI_MODEL_STAGING_GATE_2026-12-08.md`。
 
 ### 2.5 MITRE ATT&CK 标签体系
 
@@ -324,6 +326,8 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 | — | `v1_materials` / `v1_signals` / `v1_subjects` | 无独立职责的投影 | **✅ 已选「停写」并留痕（口径精确化，F5 B-V3 回改）**：V3-2 删除 `v1_ingest_bridge` / `v1_signal_bridge` / `v1_signal_intake_tick` 及其测试 → **自动采集桥零写入**；存量 18,734 行保留为只读投影。**残留**：`commit_intent`（`judgment_service` / `POST /api/v1/evidence/commit`）仍可显式写三表，属用户/判断驱动的低频路径，不计入「自动增长」（§2.2「唯一写入者」列已写明「显式 commit」，不再写「无」） |
 
 **硬指标（验收口径）**：第 2 章九对象表每个对象必须恰好有一行「唯一写入者 / 唯一消费者 / 自动化程度」，且三列均非空、非"未知"。做不到即视为本体未收敛，V3 不得收口。**V3-4 状态：✅ 12 行全部填实**（「无」与「显式 commit」都是界定结论，不是未知）。
+
+**2026-12-08 双本体 KPI 口径迁移（DEV-0531，设计见 `docs/audit/DUAL_ONTOLOGY_KPI_MIGRATION_2026-12-08.md`）**：V3-2 停写后，KPI/metric 仍有 3 处读 `v1_signals`（停写只读投影）。本批让 KPI 口径脱离该表：① 删 `signals_today` metric（`v1_signals` 计数恒陈旧、前端零消费位）；② 删 `KpiService.signals_ratio`（分子失真、零调用）；③ `triage_latency` 保留读 `v1_signals`（历史只读投影仍有效，无 case→intel 直连路径可替代，如实记录样本冻结于存量）；④ `GET /api/v1/signals` 登记 C-5 冻结候选第三批（审计脚本假阳性待修后再退役）。**复核更正**：`v1_materials` 非死表——`source_kind='intel_item'` 107 行是 K1 溯源链锚点（`v1_knowledge.source_intel_id` 107 一一对应），**不可删**；真正待清的是 `source_kind='url'` 9,306 行存量（阶段 B 后续批，需备份+回滚演练）。
 
 ### 3.2 能力方向问题：技能是分析还是自检？
 

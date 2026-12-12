@@ -31,10 +31,8 @@ STARTUP_SOURCES: list[dict] = [
     {"name": "虎嗅", "url": "https://www.huxiu.com/", "score": 76, "renderer": "disabled"},
     {"name": "投资界", "url": "https://www.pedaily.cn/", "score": 75},  # 有 64 links, 需 site-specific parser
     {"name": "IT桔子", "url": "https://www.itjuzi.com/", "score": 72, "renderer": "disabled"},
-    # ===== 创业公众号 (2026-08-02 新增, 走 sogou weixin 搜索) =====
-    {"name": "创业邦", "account_name": "创业邦", "score": 74, "renderer": "wechat"},
-    {"name": "亿欧网", "account_name": "亿欧网", "score": 72, "renderer": "wechat"},
-    {"name": "铅笔道", "account_name": "铅笔道", "score": 70, "renderer": "wechat"},
+    # DEV-0534: 创业公众号 (3 个 renderer="wechat" 源) 已随微信通道放弃整体摘出
+    # —— 搜狗微信镜像实测一律 0 字节, 通道不可用。复活候选见迁移 155/157 notes。
 ]
 
 

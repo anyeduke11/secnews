@@ -200,7 +200,7 @@ class TestJobGating:
             assert _is_job_enabled(core_id), f"core job {core_id} must always run"
 
     def test_registered_job_count_matches_scheduler(self):
-        """scheduler.py 中 add_job 数 = 56。
+        """调度注册中 add_job 数 = 57。
 
         演进: v0.8.8 C2.2 后为 56; 2026-11-19 四域清理退役 codegarden 4 job
         (cg_upstream_sync / cg_service_scan / cg_event_process / cg_drift_assess)
@@ -216,18 +216,27 @@ class TestJobGating:
         v0.9.0 V2 新增 run_auto_execute_tick (挂 agent_engine gate, K2 自动执行
         已审批 plan) → 55;
         v0.9.0 V3-1 新增 knowledge_intake (core 无条件, intel→knowledge→wiki
-        主线, K1 转化率) → 56。"""
+        主线, K1 转化率) → 56;
+        DEV-0532 新增 intel_gate (core 无条件, 准入闸门 + 分阶段加工), 同时
+        ``_register_*`` 七个方法搬到 ``job_registration.py`` (方法体逐字未改,
+        add_job 总数只 +1) → 57。"""
         import ast
         from pathlib import Path
-        src = Path("backend/scheduler/scheduler.py").read_text(encoding="utf-8")
-        tree = ast.parse(src)
-        n = sum(
-            1 for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "add_job"
-        )
-        assert n == 56
+        # 拆分后 add_job 分布在两个文件, 必须合计, 否则守卫会因拆分而假绿
+        files = [
+            "backend/scheduler/scheduler.py",
+            "backend/scheduler/job_registration.py",
+        ]
+        n = 0
+        for rel in files:
+            tree = ast.parse(Path(rel).read_text(encoding="utf-8"))
+            n += sum(
+                1 for node in ast.walk(tree)
+                if isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "add_job"
+            )
+        assert n == 57
 
 
 class TestFeaturesEndpoint:

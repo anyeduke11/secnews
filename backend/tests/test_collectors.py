@@ -406,16 +406,16 @@ def test_phase27_agihunt_in_publisher_registry():
 
 
 def test_phase27_agihunt_ai_sources_count():
-    """Phase 27: AI_SOURCES 现为 13 个 (含 AGI Hunt + v0.3.0 新增源)。
+    """AI_SOURCES 现为 7 个 (DEV-0534: 6 个微信源摘除后的真实可用源)。
 
-    P0 收尾: v0.3.0 将 AI_SOURCES 从 7 扩到 13 (HackerNews/量子位/36氪AI/
-    机器之心/新智元/硅星人/极客公园/爱范儿/品玩/AI科技评论/AIhot/小互AI/AGI Hunt),
-    本断言同步更新。
+    沿革: v0.3.0 曾从 7 扩到 13 (含 6 个 renderer=wechat 公众号源);
+    搜狗微信通道放弃后这 6 个源整体摘出 —— 13 → 7。断言改为
+    「数量 == 常量去重数」+「微信源为 0」, 避免再被硬编码数字卡住。
     """
-    assert len(AI_SOURCES) == 13
-    assert len(AICollector().sources) == 13
     names = {s["name"] for s in AI_SOURCES}
     assert "AGI Hunt" in names
+    assert not [s for s in AI_SOURCES if s.get("renderer") == "wechat"]
+    assert len(AICollector().sources) == len(AI_SOURCES) == 7
 
 
 # ---------------------------------------------------------------------------

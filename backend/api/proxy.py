@@ -30,7 +30,6 @@ from backend.version import APP_VERSION as API_VERSION
 
 router = APIRouter(prefix="/api/proxy", tags=["proxy"])
 
-
 class ProxySettingsBody(BaseModel):
     """PUT body: 全部可选, 未提交字段保留现值。``whitelist`` 为旧前端遗留, 忽略。"""
 
@@ -58,6 +57,12 @@ async def get_settings():
         "version": API_VERSION,
         "settings": _settings_payload(settings),
         "valid_modes": list(VALID_MODES),
+        # DEV-0532: 前端需要知道「不配置也是开的」, 而不是把内置默认当前端硬编码。
+        "default_mode": _pc.DEFAULT_MODE,
+        # DEV-0532 (复核 B-0532 §4): httpx 出站已全部接入 proxy_bridge, 但默认
+        # provider ``pi`` 走子进程自行出网, 不受本代理控制 —— 所以不能恒写 true。
+        # 这里按实际 provider 计算, 前端据此显示限定文案。
+        "proxy_covers_ai_egress": _pc.ai_egress_all_via_proxy(),
         "effective_proxy": _redact(effective or ""),
         "builtin": {"proxy_url": BUILTIN_PROXY_URL, "no_proxy": BUILTIN_NO_PROXY},
         "health": _pc.proxy_health_snapshot(),

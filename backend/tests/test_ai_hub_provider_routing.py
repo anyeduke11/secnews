@@ -59,7 +59,9 @@ def test_evaluate_routes_agnes_to_agnes_endpoint(monkeypatch, patched):
     seen = {}
 
     class _Client:
-        def __init__(self, timeout=None):
+        # DEV-0532: ai_hub 现在按 proxy_config 决定出站代理, 真实构造会传 proxy=
+        def __init__(self, timeout=None, proxy=None):
+            seen["proxy_arg"] = proxy
             pass
 
         def __enter__(self):
@@ -82,7 +84,11 @@ def test_evaluate_routes_agnes_to_agnes_endpoint(monkeypatch, patched):
     assert result["ok"] is True
     assert seen["url"].startswith("https://apihub.agnes-ai.com")
     assert "token.sensenova.cn" not in seen["url"]
-    assert seen["model"] == "agnes-3.0-flash"
+    # 模型名以 llm.yaml 为唯一真源 (2026-12-08 已按实测切到 agnes-3.0-pro,
+    # 见 docs/audit/MULTI_MODEL_STAGING_GATE_2026-12-08.md); 断言「走的是配置里的
+    # agnes score 档模型」而不是写死某个版本号。
+    from backend.services.ai_hub.gateway import llm_service
+    assert seen["model"] == llm_service.config.providers["agnes"].models.score
     assert seen["auth"] == "Bearer sk-agnes"
 
 
@@ -91,7 +97,8 @@ def test_gate_detect_routes_qwen_to_dashscope(monkeypatch, patched):
     seen = {}
 
     class _Client:
-        def __init__(self, timeout=None):
+        def __init__(self, timeout=None, proxy=None):
+            seen["proxy_arg"] = proxy
             pass
 
         def __enter__(self):

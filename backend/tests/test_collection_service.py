@@ -59,13 +59,18 @@ def _make_item(id_: str, cat: Category) -> HotspotItem:
     )
 
 
-def _make_fake_collect(cat: Category, count: int = 3):
+def _make_fake_collect(cat: Category, count: int = 3, tag: str | None = None):
     """构造一个 collect() 替身：返回指定数量的 items，全是指定 cat。
 
     P2-3: collect() 新增 since 参数 — fake 需兼容 (only_source/since 可选)。
+    DEV-0534: 同分类有多个 collector 时用 ``tag`` 区分 item id —— 否则各
+    collector 会产出**相同 id + 相同 url**, 被归属裁决合并, 与真实采集
+    (每个 collector 的源不同、id 不同) 不符。
     """
+    prefix = f"{cat.value}_{tag}" if tag else cat.value
+
     async def fake_collect(only_source: str | None = None, since: str | None = None) -> list[HotspotItem]:
-        return [_make_item(f"{cat.value}_{i}", cat) for i in range(count)]
+        return [_make_item(f"{prefix}_{i}", cat) for i in range(count)]
     return fake_collect
 
 
@@ -84,14 +89,15 @@ def _patch_all_collectors(
         counts = dict.fromkeys(Category, 3)
     fail = fail or set()
     for cat, c_list in svc.collectors.items():
-        for collector in c_list:
+        for idx, collector in enumerate(c_list):
             if cat in fail:
                 collector.collect = AsyncMock(
                     side_effect=RuntimeError(f"simulated crash {cat.value}")
                 )
             else:
+                tag = str(idx) if len(c_list) > 1 else None
                 collector.collect = AsyncMock(
-                    side_effect=_make_fake_collect(cat, counts.get(cat, 3))
+                    side_effect=_make_fake_collect(cat, counts.get(cat, 3), tag=tag)
                 )
 
 
@@ -164,6 +170,41 @@ async def test_run_once_calls_upsert(temp_db, monkeypatch):
     # 因此 service 走的是 dict 路径，repo 期望 HotspotItem。
     # 我们只验证 upsert 被调用 + 调用次数为 1。
     assert captured["count"] == report.total
+
+
+@pytest.mark.asyncio
+async def test_run_once_resolves_cross_collector_attribution(temp_db, monkeypatch):
+    """DEV-0534: 同一 id 被两个 collector 产出时, 整批 upsert 前必须归并。
+
+    模拟 HN 三链路: AI 与 TECH 都抓到 ``hn:item:1``, 但 category 不同。
+    裁决规则 (TECH > AI) 应让 upsert 只收到 1 条且 category=TECH,
+    而不是 latest-wins 下随机漂移的两条/一条但归属不定。
+    """
+    svc = CollectionService()
+    # 其余分类返回空, 只保留两个"抓同一篇 HN"的 collector
+    for cat, c_list in svc.collectors.items():
+        for c in c_list:
+            c.collect = AsyncMock(return_value=[])
+
+    ai_item = _make_item("hn:item:50800830", Category.AI)
+    tech_item = _make_item("hn:item:50800830", Category.TECH)
+    svc.collectors[Category.AI][0].collect = AsyncMock(return_value=[ai_item])
+    svc.collectors[Category.TECH][0].collect = AsyncMock(return_value=[tech_item])
+
+    captured: dict[str, object] = {}
+
+    def fake_upsert(items):
+        captured["items"] = list(items)
+        return len(items)
+
+    monkeypatch.setattr(svc.repo, "upsert_many", fake_upsert)
+    await svc.run_once()
+
+    items = captured["items"]
+    assert len(items) == 1, f"同 id 未归并: {[i.id for i in items]}"
+    assert items[0].category is Category.TECH, (
+        f"归属应为 TECH (优先级更高), 实得 {items[0].category}"
+    )
 
 
 @pytest.mark.asyncio

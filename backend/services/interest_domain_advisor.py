@@ -27,6 +27,7 @@ from backend.repository.hotspot_repo import interest_domain_distribution
 from backend.services import ai_hub as _ai_hub_mod
 from backend.services.interest_engine_service import InterestEngineService
 from backend.services.settings_service import SettingsService
+from backend.utils.time import now_iso as _now_iso
 
 ADVISOR_TASK = "interest_advisor"
 _CACHE_KEY = "interest.advisor_cache"
@@ -38,8 +39,6 @@ _TOP_N = 5
 _INTEREST_KEY = "interest.practice_domains"
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def build_recommendation_input(top_n: int = _TOP_N) -> dict[str, Any]:

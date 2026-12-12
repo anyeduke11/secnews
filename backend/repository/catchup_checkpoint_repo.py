@@ -17,10 +17,10 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from enum import Enum
 
 from backend.repository.db import get_connection
+from backend.utils.time import now_iso as _now_iso
 
 
 class CheckpointStatus(str, Enum):
@@ -56,8 +56,6 @@ class Checkpoint:
         }
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _row(row: sqlite3.Row) -> Checkpoint:

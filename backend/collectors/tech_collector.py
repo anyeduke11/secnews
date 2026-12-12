@@ -55,37 +55,19 @@ TECH_SOURCES: list[dict] = [
         "score": 80,
         "renderer": "html",
     },
-    # ===== 科技公众号 (2026-08-03 新增, 走 sogou weixin 搜索) =====
+    # DEV-0533 新增 — 附件《安全资讯日报 2026-12-08》第 7~13 条来源是
+    # 「Hacker News: Front Page」。既有 HN 接线有两条: HNCollector 抓
+    # Firebase topstories (TECH, 只取 story 详情), AI 分类的 HackerNews
+    # 抓 hnrss.org/newest (按新近度)。二者都不产出「首页榜」口径, 附件
+    # 那批来自 hnrss.org/frontpage。单列一个源, 避免改动既有两条线的语义。
     {
-        "name": "极客时间",
-        "account_name": "极客时间",
-        "score": 76,
-        "renderer": "wechat",
-    },
-    {
-        "name": "InfoQ",
-        "account_name": "InfoQ",
-        "score": 74,
-        "renderer": "wechat",
-    },
-    {
-        "name": "程序人生",
-        "account_name": "程序人生",
+        "name": "Hacker News: Front Page",
+        "url": "https://news.ycombinator.com/",
+        "rss_url": "https://hnrss.org/frontpage",
         "score": 72,
-        "renderer": "wechat",
     },
-    {
-        "name": "开源中国",
-        "account_name": "开源中国",
-        "score": 72,
-        "renderer": "wechat",
-    },
-    {
-        "name": "51CTO",
-        "account_name": "51CTO",
-        "score": 70,
-        "renderer": "wechat",
-    },
+    # DEV-0534: 科技公众号 (renderer="wechat") 已随微信通道放弃整体摘出
+    # —— 搜狗微信镜像实测一律 0 字节, 通道不可用。复活候选见迁移 155/157 notes。
 ]
 
 
@@ -93,6 +75,28 @@ class TechCollector(BaseCollector):
     """IT/科技 资讯采集器 (Phase 25 P1)。"""
 
     category = Category.TECH
+
+    def _rss_native_id(self, source: dict, guid: str) -> str | None:
+        """HN Front Page 复用 HNCollector 的 ``hn:item:{id}`` 原生 ID。
+
+        DEV-0533: 同一篇 HN 文章既可能被 HNCollector 的 topstories 抓到,
+        也会出现在 hnrss 首页榜; 两者 URL 相同但 id 形态不同 (原生 story
+        id vs URL 指纹)。``upsert_many`` 只在批次开始前按 url 查一次快照,
+        批内两条都会按各自 id 插入 → 同 URL 两行。这里从 <guid>
+        (``https://news.ycombinator.com/item?id=<sid>``) 取出 story id,
+        直接复用上游 id, 批内 ON CONFLICT 自然合并。
+        """
+        if "hacker news" not in (source.get("name") or "").lower():
+            return None
+        m = re.search(r"[?&]id=(\d+)", guid or "")
+        if not m:
+            return None
+        from backend.collectors.id_factory import make_readable_id
+
+        try:
+            return make_readable_id("hn", "item", m.group(1))
+        except ValueError:
+            return None
     sources = TECH_SOURCES
     max_items = 120
     min_items_threshold = 5

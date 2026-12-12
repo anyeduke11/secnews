@@ -6,11 +6,8 @@ force=False 时 read-then-decide (service 层做 cache 命中短路)。
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+from backend.utils.time import now_iso as _now_iso
 
 
 @dataclass

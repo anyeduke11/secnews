@@ -26,67 +26,75 @@ def cleanup_history(
     days: int = DEFAULT_HISTORY_DAYS,
     dry_run: bool = True,
 ) -> dict:
-    """Delete old records from sync_history and hotspot_history.
+    """Delete old records from legacy history tables.
+
+    **表存在性 (2026-12-07 根因修复)**: 原实现对 ``sync_history`` /
+    ``collection_history`` / ``hotspot_history`` / ``export_cache`` 一律
+    ``except Exception: pass`` 静默吞没, 但其中三张表已在 migration 137
+    (四域删除) 被 DROP、``export_cache`` 实为文件缓存 (``data/export_cache.html``)
+    而非 DB 表 — 即本函数对全部目标表都查不到, 永远返回 ``total_rows=0`` 并让
+    调用方误以为"清理成功"。这违反"失败显式可归因": 表不存在应**如实报告**,
+    而真正的 DB 错误 (锁 / 约束 / SQL 损坏) 必须**抛出**, 不得吞没。
+
+    现在按表存在性分流:
+    - 表存在 → 正常 count/delete, 计入 ``deleted``
+    - 表不存在 (``no such table``) → 记入 ``missing_tables`` (显式, 非静默)
+    - 其他 DB 错误 → 原样抛出 (不再 ``except: pass``)
 
     Args:
         days: 保留最近 N 天的记录
         dry_run: True 只预览, False 实际删除
 
     Returns:
-        {"dry_run": bool, "deleted": {表名: 行数}}
+        {"dry_run": bool, "deleted": {表名: 行数},
+         "missing_tables": [表名, ...], "retention_days": int, "cutoff": str}
     """
+    import sqlite3
     from datetime import datetime, timedelta, timezone
 
     conn = get_connection()
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     results: dict[str, int] = {}
+    missing: list[str] = []
 
-    # 方案 A: 裸表名 (跟随迁移后实际位置, SQLite 名称解析自动回退)
-    sh = "sync_history"
-    rows = conn.execute(
-        f"SELECT COUNT(*) FROM {sh} WHERE finished_at < ?", (cutoff,)
-    ).fetchone()[0]
-    if rows > 0:
-        if not dry_run:
-            conn.execute(
-                f"DELETE FROM {sh} WHERE finished_at < ?", (cutoff,)
-            )
-        results["sync_history"] = rows
-
-    # hotspot_history / collection_history
-    for table in ("collection_history", "hotspot_history"):
+    def _cleanup_one(table: str, ts_col: str) -> None:
+        """count + (可选) delete 单张表; 表不存在记 missing, 其他错误上抛。"""
         try:
             rows = conn.execute(
-                f"SELECT COUNT(*) FROM {table} WHERE ingested_at < ?", (cutoff,)
+                f"SELECT COUNT(*) FROM {table} WHERE {ts_col} < ?", (cutoff,)
             ).fetchone()[0]
-            if rows > 0:
-                if not dry_run:
-                    conn.execute(
-                        f"DELETE FROM {table} WHERE ingested_at < ?", (cutoff,)
-                    )
-                results[table] = rows
-        except Exception:
-            pass  # table may not exist
-
-    # export_cache (HTTP 缓存)
-    try:
-        rows = conn.execute(
-            "SELECT COUNT(*) FROM export_cache WHERE cached_at < ?", (cutoff,)
-        ).fetchone()[0]
-        if rows > 0:
-            if not dry_run:
+            if rows > 0 and not dry_run:
                 conn.execute(
-                    "DELETE FROM export_cache WHERE cached_at < ?", (cutoff,)
+                    f"DELETE FROM {table} WHERE {ts_col} < ?", (cutoff,)
                 )
-            results["export_cache"] = rows
-    except Exception:
-        pass
+            if rows > 0:
+                results[table] = rows
+        except sqlite3.OperationalError as e:
+            if "no such table" in str(e).lower():
+                missing.append(table)  # 显式记录, 不再静默 pass
+            else:
+                raise  # 锁 / 约束 / SQL 损坏 → 可归因, 必须上抛
+
+    # sync_history: finished_at 时间列 (migration 014 schema)
+    _cleanup_one("sync_history", "finished_at")
+    # collection_history / hotspot_history: ingested_at 时间列 (若存在)
+    for table in ("collection_history", "hotspot_history"):
+        _cleanup_one(table, "ingested_at")
+    # export_cache 历史上被误当 DB 表清理; 实为文件缓存, 此处如实暴露其不存在
+    _cleanup_one("export_cache", "cached_at")
+
+    if missing:
+        log.info(
+            "cleanup_history: %d 张目标表不存在 (跳过, 非清理失败): %s",
+            len(missing), ", ".join(missing),
+        )
 
     return {
         "dry_run": dry_run,
+        "deleted": results,
+        "missing_tables": missing,
         "retention_days": days,
         "cutoff": cutoff,
-        "deleted": results,
         "total_rows": sum(results.values()),
     }
 

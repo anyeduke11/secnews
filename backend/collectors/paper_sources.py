@@ -95,20 +95,16 @@ class PaperProviderMixin:
     # ------------------------------------------------------------------
     # 源归属隔离
     # ------------------------------------------------------------------
-    def _load_sources_from_registry(
-        self, only_source: str | None = None
-    ) -> list[dict] | None:
-        """仅保留本 collector 自身的源行。
-
-        基类按 ``category`` 装载 (paper 分类下 6 个 collector 共用 19 行),
-        不隔离会让每个 collector 抓到全部源。``loaded is None`` (分类未注册)
-        时原样返回 None, 交基类回退类常量。
-        """
-        loaded = super()._load_sources_from_registry(only_source)
-        if loaded is None:
-            return None
-        own = {s.get("name") for s in self.sources}
-        return [s for s in loaded if s.get("name") in own]
+    #
+    # DEV-0535: 旧实现用 ``own = {s.get("name") for s in self.sources}`` 做
+    # 白名单。``self.sources`` 每轮 ``collect()`` 都会被表装载结果覆盖, 于是
+    # 某一轮装载返回 ``[]`` (paper 行全部 cadence 未到期) 时白名单被清空,
+    # 下一轮起该 collector 永久装载 0 源 —— 5 个 paper provider 整类停摆。
+    #
+    # 归属隔离已由基类 ``_load_sources_from_registry`` 末尾统一完成 (判据是
+    # 「被同 category 的**兄弟** collector 常量认领」), 本 mixin **不再**
+    # 二次过滤: 重复过滤既会把表驱动的手工源误丢, 又制造上述自噬。保留空
+    # 委托只为文档可读性与潜在子类扩展点。
 
     # ------------------------------------------------------------------
     # 动态日期窗

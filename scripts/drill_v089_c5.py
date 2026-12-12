@@ -27,6 +27,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+# v0.10.0 FR-7: 本演练产出 executor.boundary_violation, 必须打 drill 标记,
+# 否则前端会把演练越界当真实告警（同 drill_v0810/0811_t3）。
+os.environ.setdefault("HOTSPOT_DRILL", "1")
+
 WS = "workspace/p5-drill"
 
 

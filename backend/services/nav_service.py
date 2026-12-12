@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from backend.repository.nav_repo import nav_repo
+from backend.utils.time import now_iso as _now_iso
 
 VALID_EVENTS = frozenset({"page_view", "chip_click", "tab_click", "card_click"})
 # 单批接收上限 (防前端/脚本灌爆; 超限 API 直接拒绝)
@@ -19,8 +20,6 @@ _PATH_MAX = 512
 _DAYS_MIN, _DAYS_MAX = 1, 365
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _clamp(value: str | None, limit: int) -> str | None:

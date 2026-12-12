@@ -22,9 +22,8 @@ Schema
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from backend.repository.db import get_connection
+from backend.utils.time import now_iso as _now_iso
 
 # 权重上下限 (与 profile_service.apply_signal 一致)
 _WEIGHT_MIN = -2.0
@@ -34,8 +33,6 @@ _WEIGHT_MAX = 2.0
 _DECAY_FACTOR = 0.95
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 class ProfileRepository:

@@ -37,6 +37,7 @@ from backend.repository.hotspot_repo import (
     interest_signals_since,
     interest_upsert_weights,
 )
+from backend.utils.time import now_iso as _now_iso
 
 # ── PRD §1 权重表 (数据校准 2026-09-12; DEV-0311 扩 reaction) ─
 SIGNAL_WEIGHTS: dict[str, float] = {
@@ -169,8 +170,6 @@ def evaluate_recalibration_rules(
     return suggestions
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _utc_iso_minus(minutes: int = 0, days: int = 0) -> str:

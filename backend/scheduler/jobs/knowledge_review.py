@@ -10,17 +10,15 @@ worker_pump 风格 job 55 (job 53/54 已随四域清理退役)
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
 
 from backend.logging_config import logger
 from backend.repository.db import get_connection
 from backend.services.knowledge_service import KnowledgeService
+from backend.utils.time import now_iso as _now_iso
 
 _logger = logger.bind(component="knowledge_review_job")
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def knowledge_review_due_job() -> dict:

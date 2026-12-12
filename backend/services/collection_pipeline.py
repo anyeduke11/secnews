@@ -58,21 +58,43 @@ def inject_custom_sources(collectors: dict, logger) -> None:
     """Phase 8 Addendum 8.4: 注入 custom_sources 到对应分类 collector。
 
     用户添加的源优先于兜底源（追加在最后），不覆盖原 sources。
+
+    DEV-0535 (复核 P2-N4):
+    1. **只注入到该分类的主 collector** —— 原先对同 category 的每个 collector
+       都 append, 于是 SECURITY(2)/FINANCE(2)/TECH(5) 会把同一条手工 URL 各抓
+       一遍 (crawler_runs 与源健康度记多份)。主 collector 由
+       ``source_index.build_primary_by_category`` 按 COLLECTOR_CLASSES 声明序
+       确定, 与 :class:`CollectionService` 注册顺序一致。
+    2. **注入到实例副本, 不污染类常量** —— 原先 ``c.sources.append(...)`` 直接
+       改类级 list, 兄弟 collector 共享同一常量池时会把手工源带进彼此的声明池,
+       归属隔离据此失效。
+    3. **以声明池为基准做幂等同步** (B-0535 复核 P1) —— 不能用 ``c.sources``
+       当基准: 那是上一轮抓取集, cadence 未到期时为 ``[]``, 会把声明池截断成空;
+       且 ``extra`` 为空时必须撤销上一轮注入, 否则用户删掉的源仍会一直被抓。
+       ``_sync_custom_sources`` 负责这两件事 (记录已注入 URL, 先剔除再追加)。
     """
     try:
+        from backend.collectors.source_index import build_primary_by_category
+
         custom_repo = CustomSourceRepository()
+        primary_by_cat = build_primary_by_category()
         for cat, c_list in collectors.items():
             extra = custom_repo.list_enabled_by_category(cat)
-            if not extra:
-                continue
-            for c in c_list:
-                existing_urls = {s.get("url") for s in c.sources}
-                for s in extra:
-                    if s["url"] not in existing_urls:
-                        c.sources.append(s)
-            logger.info(
-                f"injected {len(extra)} custom sources for {cat.value}"
-            )
+            primary_cls = primary_by_cat.get(cat)
+            targets = [
+                c for c in c_list
+                if primary_cls is None or type(c) is primary_cls
+            ]
+            if not targets:
+                # 主 collector 不在本次集合里 (单源调度等) → 退回首个, 绝不丢源
+                targets = c_list[:1]
+            for c in targets:
+                # 即使 extra 为空也要调用: 这一步同时负责**撤销**已停用的手工源
+                c._sync_custom_sources(extra)
+            if extra:
+                logger.info(
+                    f"injected {len(extra)} custom sources for {cat.value}"
+                )
     except Exception as e:
         # 表可能还未创建（首次启动 migration 没跑完）；不阻塞采集
         logger.warning(f"custom_source injection skipped: {e}")
@@ -294,7 +316,14 @@ async def run_single_source(
     source_name = source.get("name") or source_id
     collector = None
     for c in collectors[category]:
-        c_names = {s.get("name") for s in (c.sources or [])}
+        # 声明池优先: 表驱动模式下本轮抓取集可能为空 (cadence 未到期),
+        # 用 `c.sources` 会找不到归属, 退回首个 collector 造成解析器错配。
+        pool = (
+            c._declared_sources()
+            if hasattr(c, "_declared_sources")
+            else (c.sources or [])
+        )
+        c_names = {s.get("name") for s in (pool or [])}
         if source_name in c_names:
             collector = c
             break
@@ -401,6 +430,13 @@ async def run_category_locked(
     merged_items: list[HotspotItem] = []
     for r in results:
         merged_items.extend(r.items)
+    # DEV-0534 归属裁决: 同分类内多 collector (如 TECH 的 TechCollector +
+    # HNCollector 抓同一篇 HN 文章) 会产生同 id 多候选; 按分类优先级 +
+    # score + source 字典序选唯一赢家, 避免 latest-wins 的随机归属。
+    if merged_items:
+        from backend.collectors.attribution import resolve_attribution
+
+        merged_items = resolve_attribution(merged_items)
     merged_error = next((r.error for r in results if r.error), None)
     # merged_source_results 聚合各 collector 的 source_results — 现未消费,
     # 保留供 Phase 后续按 source 维度统计成功率
@@ -447,7 +483,9 @@ async def run_category_locked(
     finished_at = datetime.now(timezone.utc)
     duration_ms = int((time.time() - start_ms) * 1000)
     # 合并报告: 用合并后的 items/source_results/error (P2-6 多 collector)
-    merged_report_item_count = sum(r.item_count for r in results)
+    # DEV-0534: total = 归属合并后的真实条数 (与 upsert 写入一致); 各 collector
+    # 原始产出仍在 results[*].item_count 里可查。
+    merged_report_item_count = len(merged_items)
     report = CollectionReport(
         total=merged_report_item_count,
         success_count=0 if merged_error else 1,

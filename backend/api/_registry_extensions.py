@@ -83,6 +83,10 @@ def register_extensions(app: FastAPI) -> None:
     # v0.8.10 P2: 情报链 API (无条件 core — 引擎关闭时人工路径仍可用)
     from backend.api import intel_api
     app.include_router(intel_api.router, tags=["intel"])
+    # 2026-12-08 DEV-0532: 资讯准入闸门 / 分阶段加工 (无条件 core —
+    # 这是资讯链路的勤劳件, 不应随扩展 gate 关闭而消失)
+    from backend.api import intel_gate_api
+    app.include_router(intel_gate_api.router, tags=["intel-gate"])
     # v0.8.10 P3: 知识沉淀链 API (confirmed 情报 → knowledge draft, 无条件 core)
     from backend.api import v1_knowledge_intake_api
     app.include_router(v1_knowledge_intake_api.router, tags=["v1-knowledge"])

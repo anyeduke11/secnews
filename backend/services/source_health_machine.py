@@ -13,6 +13,7 @@ from typing import Any
 
 from backend.logging_config import logger
 from backend.repository.db import get_connection
+from backend.utils.time import now_iso as _now_iso
 
 # ---------------------------------------------------------------------------
 # 模块级常量
@@ -31,8 +32,6 @@ _VALID_STATUSES = frozenset({"active", "stale", "dead", "grace", "disabled"})
 _CLEANUP_DONE = False
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _now_utc() -> datetime:

@@ -30,6 +30,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+# v0.10.0 FR-7: 演练期告警统一打 drill 标记（含间接触发的边界告警）。
+os.environ.setdefault("HOTSPOT_DRILL", "1")
+
 WS = "workspace/p6-drill"
 RUN_TAG = "c6drill"
 

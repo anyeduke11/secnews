@@ -35,6 +35,8 @@ os.environ["HOTSPOT_DATA_DIR"] = str(TMP / "data")
 os.environ["AGENT_ENGINE_AGENT_DIR"] = str(TMP / "agent")
 os.environ["AGENT_ENGINE_ALLOWED_PATHS"] = "workspace/,docs/"
 os.environ.pop("AGENT_ENGINE_TOOLS", None)
+# v0.10.0 FR-7: 演练期告警打 drill 标记。
+os.environ.setdefault("HOTSPOT_DRILL", "1")
 sys.path.insert(0, str(ROOT))
 
 _RESULTS: list[tuple[str, bool, str]] = []

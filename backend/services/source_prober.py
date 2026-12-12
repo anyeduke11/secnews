@@ -25,6 +25,7 @@ from backend.logging_config import logger as _root_logger
 from backend.repository.db import get_connection
 from backend.repository.source_alert_repo import SourceAlertRepository
 from backend.repository.source_scheduler_repo import SourceSchedulerRepository
+from backend.utils.time import now_iso as _now_iso
 from backend.utils.url_safety import UrlSafetyError, safe_urllib_request, validate_url
 
 logger = _root_logger.bind(component="source_prober")
@@ -105,8 +106,6 @@ def _get_status(url: str, timeout: int) -> tuple[int, str | None]:
         return 0, f"{type(e).__name__}: {str(e)[:200]}"
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _parse_ts(ts: object) -> datetime | None:

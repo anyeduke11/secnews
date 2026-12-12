@@ -56,10 +56,6 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-import aiohttp
-
-from backend.utils.url_safety import UrlSafetyError, validate_url
-
 logger = logging.getLogger(__name__)
 
 # 真实 Chrome UA — sogou 对 UA 敏感,默认 Python UA 会返回简化版页面
@@ -474,135 +470,38 @@ def parse_sogou_html(
 
 
 # ---------------------------------------------------------------------------
-# HTTP 抓取
+# DEV-0534: 微信通道放弃 — 实时抓取 / 搜索入口整体下线
 # ---------------------------------------------------------------------------
-# v0.7.x P0: SSRF 防护 — sogou 内部使用的两个 host 是写死的常量
-# (weixin.sogou.com / www.sogou.com)。但代理路径仍会把 url 转给
-# ProxySession,代理解析/重定向时可能被劫持到私网。
-# 显式白名单 + validate_url 双重防御。
-_SOGOU_HOST_ALLOWLIST: frozenset[str] = frozenset(
-    {"weixin.sogou.com", "www.sogou.com"}
+# owner 裁决 2026-12-09: 搜狗微信镜像 (weixin.sogou.com) 对全部公众号源一律
+# 返回 0 字节, 通道不可用, 正式放弃。以下入口保留为**显式退役桩**:
+#   - 任何残留调用会得到 None / [] 与一条 WARNING, 不再发起网络请求,
+#     也不会把 0 字节当成"反爬"继续重试 (旧实现会在每次 tick 打 sogou)。
+#   - 解析函数 (parse_wechat_articles_html 等) 保留: 复活通道 (RSSHub / 自建
+#     代理) 时复用同一解析器, 且现有单测仍锚定这批解析逻辑。
+# 复活路径: 迁移 157 notes + 常量的 DEV-0534 注释。
+
+_WEIXIN_RETIRED_MSG = (
+    "sogou weixin channel retired (DEV-0534): fetch/搜索入口已下线, "
+    "复活见迁移 157 notes"
 )
-
-
-def _is_sogou_host_allowed(url: str) -> bool:
-    """sogou 内部白名单 — host 字面必须在 _SOGOU_HOST_ALLOWLIST 内。"""
-    try:
-        from urllib.parse import urlparse
-        host = (urlparse(url).hostname or "").lower()
-    except Exception:
-        return False
-    return host in _SOGOU_HOST_ALLOWLIST
-
-
-async def _fetch_html(
-    url: str,
-    params: dict[str, Any] | None = None,
-    timeout: int = DEFAULT_TIMEOUT,
-    headers: dict[str, str] | None = None,
-) -> str | None:
-    """统一 GET 入口: 优先用 ProxySession (走 127.0.0.1:7897), 降级用裸 aiohttp。
-
-    v0.7.x P0: SSRF 防护 — 仅允许 sogou 内部白名单 host
-    (weixin.sogou.com / www.sogou.com),并在出站前 ``validate_url``
-    防 DNS rebinding / 私网劫持。
-    """
-    # 白名单硬约束 — 即使 source dict 注入其他 url 也直接拒
-    if not _is_sogou_host_allowed(url):
-        logger.warning(
-            f"sogou_search ssrf_block: host not in allowlist url={url[:80]}"
-        )
-        return None
-    # SSRF 二次校验 — 防止 DNS 解析到私网 / 锁 IP 后连接错位
-    try:
-        validate_url(url)
-    except UrlSafetyError as e:
-        logger.warning(
-            f"sogou_search ssrf_block: {e} url={url[:80]}"
-        )
-        return None
-    _ProxySession = None
-    try:
-        from backend.proxy_session import ProxySession  # type: ignore
-        _ProxySession = ProxySession
-    except Exception:
-        try:
-            from proxy_session import ProxySession  # type: ignore
-            _ProxySession = ProxySession
-        except Exception:
-            _ProxySession = None
-
-    try:
-        timeout_obj = aiohttp.ClientTimeout(total=timeout)
-        merged_headers = {
-            "User-Agent": _UA,
-            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
-            "Cache-Control": "max-age=0",
-            "Sec-Fetch-Dest": "document",
-            "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-Site": "none",
-            "Sec-Fetch-User": "?1",
-            "Upgrade-Insecure-Requests": "1",
-        }
-        if headers:
-            merged_headers.update(headers)
-        if _ProxySession is not None:
-            async with _ProxySession(headers=merged_headers, timeout=timeout_obj) as session:
-                async with session.get(url, params=params) as resp:
-                    if resp.status != 200:
-                        logger.warning(
-                            f"sogou_search non-200: url={url[:60]} status={resp.status}"
-                        )
-                        return None
-                    text = await resp.text()
-        else:
-            async with aiohttp.ClientSession(timeout=timeout_obj) as session:
-                async with session.get(url, params=params, headers=merged_headers) as resp:
-                    if resp.status != 200:
-                        logger.warning(
-                            f"sogou_search non-200: url={url[:60]} status={resp.status}"
-                        )
-                        return None
-                    text = await resp.text()
-        # 简单 anti-bot 验证码检测
-        if "SourceVerifyCode" in text or "anti.min.css" in text:
-            logger.warning(
-                f"sogou_search anti-bot triggered: url={url[:60]} len={len(text)}"
-            )
-            return None
-        return text
-    except Exception as e:
-        logger.warning(
-            f"sogou_search failed: url={url[:60]} err={type(e).__name__}: {str(e)[:80]}"
-        )
-        return None
 
 
 async def fetch_weixin_html(
     query: str,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> str | None:
-    """抓 weixin.sogou.com 微信公众号搜索结果页。"""
-    return await _fetch_html(
-        WEIXIN_SEARCH_URL,
-        params={"type": "2", "query": query, "ie": "utf8"},
-        timeout=timeout,
-        headers={"Referer": "https://weixin.sogou.com/"},
-    )
+    """退役桩 — 返回 None, 不发起请求 (原: 抓 weixin.sogou.com 搜索页)。"""
+    logger.warning("%s (query=%r)", _WEIXIN_RETIRED_MSG, (query or "")[:40])
+    return None
 
 
 async def fetch_sogou_html(
     query: str,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> str | None:
-    """抓 www.sogou.com/web PC 搜索结果页 (Phase 51 备选, 经常被 anti-bot 限流)。"""
-    return await _fetch_html(
-        SOGOU_SEARCH_URL,
-        params={"query": query},
-        timeout=timeout,
-        headers={"Referer": "https://www.sogou.com/"},
-    )
+    """退役桩 — 返回 None, 不发起请求 (原: 抓 www.sogou.com/web 搜索页)。"""
+    logger.warning("%s (query=%r)", _WEIXIN_RETIRED_MSG, (query or "")[:40])
+    return None
 
 
 async def search_sogou(
@@ -611,53 +510,19 @@ async def search_sogou(
     max_items: int = 20,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> list[dict[str, Any]]:
-    """一站式 sogou 搜索: fetch + parse。
-
-    Phase 51: 主路径走 weixin.sogou.com (公众号搜索), 备选走 sogou.com
-    /web (PC 搜索, 经常被 anti-bot 限流)。
-
-    参数:
-        query: 搜索 query (如 "微步在线 威胁情报" 或 "site:qihoo.com 漏洞")
-        target_domain: 可选, 只保留 host 含此 domain 的 URL (仅对
-            sogou.com/web 路径有效, 公众号搜索结果天然不含 sogou 内部链接)
-        max_items: 最多返回多少条
-        timeout: HTTP 超时 (秒)
-    """
-    # 主路径: weixin.sogou.com
-    html = await fetch_weixin_html(query, timeout=timeout)
-    items: list[dict[str, Any]] = []
-    if html:
-        items = parse_sogou_weixin_html(html, max_items=max_items)
-        if items:
-            logger.info(
-                f"sogou_search (weixin) query={query[:50]!r} items={len(items)}"
-            )
-            return items
-
-    # 备选: sogou.com/web (PC 搜索)
-    if target_domain:
-        html2 = await fetch_sogou_html(query, timeout=timeout)
-        if html2:
-            # PC 搜索结果走 h3 解析
-            items2 = parse_sogou_html(html2, target_domain=target_domain, max_items=max_items)
-            if items2:
-                logger.info(
-                    f"sogou_search (pc) query={query[:50]!r} target={target_domain} items={len(items2)}"
-                )
-                return items2
-
-    logger.info(
-        f"sogou_search query={query[:50]!r} (no results, likely anti-bot)"
-    )
-    return items  # 返空 list (而非 None) 兼容 build_items
+    """退役桩 — 恒返回 [] (原: 一站式 fetch+parse 搜狗搜索)。"""
+    logger.warning("%s (query=%r)", _WEIXIN_RETIRED_MSG, (query or "")[:40])
+    return []
 
 
 __all__ = [
+    "DEFAULT_TIMEOUT",
     "SOGOU_SEARCH_URL",
     "WECHAT_MAX_AGE_DAYS_DEFAULT",
     "WECHAT_MAX_AGE_DAYS_HARD_CAP",
     "WEIXIN_SEARCH_URL",
     "_WEIXIN_ARTICLE_RE",
+    "_WEIXIN_RETIRED_MSG",
     "fetch_sogou_html",
     "fetch_weixin_html",
     "parse_sogou_html",

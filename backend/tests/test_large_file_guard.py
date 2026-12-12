@@ -26,7 +26,9 @@ LARGE_FILE_BASELINE: dict[str, int] = {
     "backend/services/ai_hub/gateway.py": 1375,
     "backend/scheduler/jobs/maintenance.py": 1599,
     "backend/repository/hotspot_repo.py": 1578,
-    "backend/collectors/fetchers.py": 1043,
+    # DEV-0534: 微信通道退役删掉 wechat/sogou 两条抓取路径 (1043 → 817)。
+    # 降基线到 818 留 1 行余量; 拆到 ≤800 时应删除本条登记。
+    "backend/collectors/fetchers.py": 818,
     "backend/repository/db.py": 837,
     "backend/repository/knowledge_repo.py": 817,
 }

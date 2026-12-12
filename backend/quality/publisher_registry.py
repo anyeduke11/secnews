@@ -107,6 +107,13 @@ PUBLISHER_REGISTRY: list[tuple[str, str]] = [
     ("ti.qianxin.com", "奇安信威胁情报"),
     ("sangfor.com.cn", "深信服科技"),
     ("nsfocus.com", "绿盟科技"),
+    # DEV-0533: blog.nsfocus.net 走 WordPress REST, 与官网企业站分开发布者
+    # (企业动态 vs 技术博客), 否则研究报告会被标成官网软文。
+    ("blog.nsfocus.net", "绿盟科技博客"),
+    # DEV-0533: 附件安全日报第 5/6 条来源, 两个通道分别是企业博客与研究博客
+    ("checkpoint.com", "Check Point"),
+    ("blog.checkpoint.com", "Check Point Blog"),
+    ("research.checkpoint.com", "Check Point Research"),
     # Bid sources — Phase 19/21 扩到 registry,保证 author=真实发布者
     ("bidcenter.com.cn", "采招网"),
     ("chengezhao.com", "晨歌招标网"),

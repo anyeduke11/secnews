@@ -311,6 +311,28 @@ def test_boundary_alert_dedupes_within_same_run(temp_db):
     assert len(_alerts("executor.boundary_violation")) == 1
 
 
+def test_boundary_alert_marks_drill_when_env_set(temp_db, monkeypatch):
+    """FR-7: 演练环境变量开启时, detail.drill 必须为 True（前端据此过滤）。"""
+    monkeypatch.setenv("HOTSPOT_DRILL", "1")
+    runner_mod._fire_boundary_alert(
+        run_id="drill-run", reason_code="L3_SANDBOX", message="t", layer="L3")
+
+    rows = _alerts("executor.boundary_violation")
+    detail = json.loads(rows[0]["detail"])
+    assert detail["drill"] is True
+
+
+def test_boundary_alert_not_drill_outside_drill_env(temp_db, monkeypatch):
+    """未设 HOTSPOT_DRILL 的真实越界不得被误标为演练。"""
+    monkeypatch.delenv("HOTSPOT_DRILL", raising=False)
+    runner_mod._fire_boundary_alert(
+        run_id="real-run", reason_code="L3_SANDBOX", message="t", layer="L3")
+
+    rows = _alerts("executor.boundary_violation")
+    detail = json.loads(rows[0]["detail"])
+    assert detail["drill"] is False
+
+
 def test_plain_command_failure_does_not_emit_boundary_alert(temp_db):
     """普通非零退出不是越界 — 不告警 (避免噪声淹没真越界)。"""
     result = execute_plan("run-1", _plan([_py("import sys; sys.exit(3)")]), workspace=_WS)

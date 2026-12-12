@@ -460,6 +460,25 @@ def prefer_proxy(target_url: str) -> bool:
     return host in _international_hosts()
 
 
+def ai_egress_all_via_proxy() -> bool:
+    """AI 出口是否**全部**经本代理 (DEV-0532, 复核 B-0532 §4)。
+
+    httpx 通道 (gateway / service / image_service / pool) 已全部接
+    ``proxy_bridge``; 但 ``pi`` 是子进程 (自行管理上游与网络), ``ollama``
+    是本地回环 —— 二者都不受本代理控制。只要有任一在用, 就不能向用户
+    承诺「模型调用也走此代理」(默认 provider 恰好是 pi)。
+    """
+    try:
+        from backend.services.ai_hub import llm_service
+
+        cfg = getattr(llm_service, "_config", None)
+        if cfg is None:
+            return False
+        return str(cfg.default_provider).lower() not in {"pi", "ollama"}
+    except Exception:
+        return False
+
+
 __all__ = [
     "BUILTIN_NO_PROXY",
     "BUILTIN_PROXY_URL",
@@ -469,6 +488,7 @@ __all__ = [
     "PROXY_OPEN_SECONDS",
     "VALID_MODES",
     "ProxySettings",
+    "ai_egress_all_via_proxy",
     "configured_proxy_url",
     "detect_system_proxy",
     "detect_system_proxy_windows",

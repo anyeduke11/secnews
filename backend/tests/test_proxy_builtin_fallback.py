@@ -631,3 +631,47 @@ async def test_github_collector_proxy_first_skips_direct_timeout(builtin_env, mo
     urls = [str(it.url) for it in items]
     assert any(u.endswith("/owner/repo") for u in urls), "新版 trending 结构必须解析出 repo"
     assert not any("login" in u or "stargazers" in u for u in urls), "卫星链接必须被 _is_repo_url 排除"
+
+
+# ── DEV-0532: AI 出口必须与 /api/proxy 的声明一致 ─────────────────────────
+# 背景: 接口对外声明 ``proxy_covers_ai_egress: true``。若 ai_hub 里还有出站
+# httpx 没接 proxy_bridge, 前端就会告诉用户「模型调用也走代理」而实际没走 ——
+# 声明与实际漂移。此测试按文件扫源码, 新增出站调用漏接即失败。
+
+_AI_HUB_EGRESS_FILES = (
+    "gateway.py",
+    "service.py",
+    "image_service.py",
+    "pool.py",
+)
+
+
+def test_ai_hub_egress_all_go_through_proxy_bridge():
+    """ai_hub 的每个出站 httpx 调用都必须带 proxy=_proxy_for(...)。"""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "services" / "ai_hub"
+    offenders: list[str] = []
+    for name in _AI_HUB_EGRESS_FILES:
+        src = (root / name).read_text(encoding="utf-8")
+        # Client 构造可能跨行: 从结构起点吞到首个右括号
+        for match in re.finditer(r"httpx\.(?:AsyncClient|Client|get)\(", src):
+            tail = src[match.start(): match.start() + 320]
+            if "proxy=_proxy_for(" not in tail:
+                line_no = src[: match.start()].count("\n") + 1
+                offenders.append(f"{name}:{line_no}")
+    assert not offenders, (
+        "AI 出口未接 proxy_bridge (与 /api/proxy 的 proxy_covers_ai_egress 声明不一致): "
+        + ", ".join(offenders)
+    )
+
+
+def test_proxy_api_declares_ai_egress_coverage():
+    """/api/proxy 对外必须声明 AI 出口覆盖, 供前端提示文案使用。"""
+    import inspect
+
+    from backend.api import proxy as proxy_api
+
+    src = inspect.getsource(proxy_api)
+    assert "proxy_covers_ai_egress" in src

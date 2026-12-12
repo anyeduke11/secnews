@@ -35,6 +35,12 @@ class ModelTier(str, Enum):
     # v0.7.4-image: 图片档 (image_generation / image_understand)
     # 走 sensenova-u1.5-lite, 公测期 watermark=false 免费
     IMAGE = "image"
+    # 2026-12-08 (DEV-0532): 准入闸门与加工档 — 内容准入 (gate_verdict) 与
+    # 结构化/导读 (enrich_struct / enrich_brief) 单列一档。
+    # 不复用 STANDARD 的理由: STANDARD 的 t1_score 指向 pi 子进程 (冷启动/超时
+    # 90s), 闸门若走 STANDARD 会先等 pi 超时再降级 (实测 91.6s/条)。单列一档后
+    # 由显式 task_overrides 指定瀑布, 与既有任务零耦合。
+    GATE = "gate"
 
 
 # 任务类型 → 档位映射 (与 dsh-SecNews cap registry 对齐)
@@ -64,6 +70,10 @@ TASK_TIER_MAP: dict[str, ModelTier] = {
     # v0.7.4-image: 图片档 — image_generation (文生图) + image_understand (多模态)
     "image_generation": ModelTier.IMAGE,
     "image_understand": ModelTier.IMAGE,
+    # 2026-12-08 DEV-0532: 闸门 / 加工三任务独立成档 (见 ModelTier.GATE 注释)
+    "gate_verdict": ModelTier.GATE,
+    "enrich_struct": ModelTier.GATE,
+    "enrich_brief": ModelTier.GATE,
 }
 
 
@@ -76,6 +86,9 @@ TIER_TO_OVERRIDE_KEY: dict[ModelTier, str] = {
     ModelTier.EMBED: "t3_chunk_summary",
     # v0.7.4-image: image 档对应 task_overrides.image_generation 节点
     ModelTier.IMAGE: "image_generation",
+    # GATE 档三个任务各自独立的 override 键 (缺省时回落到 gate_verdict,
+    # 保证只配一条也能跑; 显式配置三条可分别换模型/参数)
+    ModelTier.GATE: "gate_verdict",
 }
 
 
@@ -87,6 +100,9 @@ TIER_TO_MODEL_ATTR: dict[ModelTier, str] = {
     ModelTier.EMBED: "summary",
     # v0.7.4-image: image 档走 ProviderModels.image 字段
     ModelTier.IMAGE: "image",
+    # GATE 档无对应 ProviderModels 字段 (必须由 task_overrides 指定);
+    # 缺失时回落到 score 字段, 保证不抛 KeyError
+    ModelTier.GATE: "score",
 }
 
 
@@ -108,7 +124,7 @@ def route_model(
 
     if config is not None:
         try:
-            return _route_from_config(config, tier)
+            return _route_from_config(config, tier, task_type=task_type)
         except Exception as e:
             logger.warning(f"route_model(_route_from_config) failed: {e}")
             return _fallback(tier)
@@ -116,14 +132,25 @@ def route_model(
     return _route_from_yaml(tier)
 
 
-def _route_from_config(cfg: LLMConfig, tier: ModelTier) -> tuple[str, str]:
+def _route_from_config(
+    cfg: LLMConfig, tier: ModelTier, *, task_type: str | None = None
+) -> tuple[str, str]:
     """从注入的 LLMConfig 路由。
 
     优先级:
-    1. ``task_overrides[TIER_TO_OVERRIDE_KEY[tier]]`` (S4-1 激活)
-    2. ``fallback_order[0]`` 对应 provider 的 ``models.{TIER_TO_MODEL_ATTR[tier]}``
-    3. 全失败 → ``_fallback(tier)``
+    1. ``task_overrides[task_type]`` (精确任务键 — DEV-0532 GATE 档三任务各配各的)
+    2. ``task_overrides[TIER_TO_OVERRIDE_KEY[tier]]`` (S4-1 激活, 档位键)
+    3. ``fallback_order[0]`` 对应 provider 的 ``models.{TIER_TO_MODEL_ATTR[tier]}``
+    4. 全失败 → ``_fallback(tier)``
+
+    精确任务键先于档位键: GATE 档下 gate_verdict / enrich_struct / enrich_brief
+    需要各自不同的 max_tokens 与温度 (见 llm.yaml), 只用一个档位键无法表达。
+    其余档的任务键不存在时行为逐字节不变 (字典查询 miss 即落到下一级)。
     """
+    if task_type and cfg.task_overrides and task_type in cfg.task_overrides:
+        ov = cfg.task_overrides[task_type]
+        return ov.provider, ov.model
+
     override_key = TIER_TO_OVERRIDE_KEY[tier]
     if cfg.task_overrides and override_key in cfg.task_overrides:
         ov = cfg.task_overrides[override_key]
@@ -194,6 +221,9 @@ def _fallback(tier: ModelTier) -> tuple[str, str]:
         ModelTier.EMBED: ("ollama", "nomic-embed-text"),
         # v0.7.4-image: yaml 不可用时 image 档走 sensenova-u1.5-lite
         ModelTier.IMAGE: ("sensenova", "sensenova-u1.5-lite"),
+        # GATE 档 yaml 缺失时回落到主 provider 的 score 模型 (不指向本地 ollama,
+        # 闸门对延迟敏感, 且 ollama 常未运行)
+        ModelTier.GATE: ("agnes", "agnes-3.0-pro"),
     }
     return defaults.get(tier, ("openai", ""))
 

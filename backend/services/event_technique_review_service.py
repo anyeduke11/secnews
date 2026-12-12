@@ -16,8 +16,6 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from backend.exceptions import ConflictException, InvalidParamException, NotFoundException
 from backend.logging_config import logger
 from backend.repository.event_technique_repo import (
@@ -26,10 +24,7 @@ from backend.repository.event_technique_repo import (
     Mp2AuditRepo,
     new_ulid,
 )
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+from backend.utils.time import now_iso as _now_iso
 
 
 def _new_map_id() -> str:

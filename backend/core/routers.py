@@ -77,6 +77,7 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     # legacy_migrate_v1_api 随死接口退役移出白名单 (410 垫片统一语义)
     "v1_signals_api",
     "intel_api",  # v0.8.10 P2: 情报链 (无条件注册, 引擎关闭时人工路径可用)
+    "intel_gate_api",  # DEV-0532: 准入闸门 / 分阶段加工 (无条件注册)
     "v1_knowledge_intake_api",  # v0.8.10 P3: 情报 → 知识沉淀 (无条件注册)
     "org_profile_api",  # v0.8.10 P4: 组织画像 CRUD (无条件注册)
     "advice_api",  # v0.8.10 P4: 场景化建议 (无条件注册)

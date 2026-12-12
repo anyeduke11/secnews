@@ -42,6 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # --- 隔离: 演练不得写真实 hotspot.db / data 目录 -------------------------------
 _DRILL_TMP = Path(tempfile.mkdtemp(prefix="drill-t3-b1-"))
 os.environ.setdefault("HOTSPOT_DB_PATH", str(_DRILL_TMP / "drill.db"))
+os.environ.setdefault("HOTSPOT_DRILL", "1")  # v0.10.0 FR-7: 告警打 drill 标记
 os.environ.setdefault("HOTSPOT_DATA_DIR", str(_DRILL_TMP / "data"))
 
 sys.path.insert(0, str(ROOT))

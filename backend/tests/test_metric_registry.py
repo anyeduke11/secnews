@@ -18,12 +18,13 @@ def _insert_hotspot(conn, item_id: str, ingested_at: str, *, fallback: int = 0, 
     )
 
 
-def test_registry_has_eleven_complete_metrics() -> None:
+def test_registry_has_ten_complete_metrics() -> None:
     assert set(METRICS) == {
         "today_intake", "rolling_24h", "weekly_report", "monthly_report", "knowledge_items", "reviews_due",
-        "ai_extracted_today", "sources_total", "signals_today", "intel_pending", "hotspots_total",
+        "ai_extracted_today", "sources_total", "intel_pending", "hotspots_total",
     }
-    assert len(METRICS) >= 11
+    # signals_today 已于 2026-12-08 退役 (DEV-0531): v1_signals 停写后该 metric 恒为陈旧计数。
+    assert len(METRICS) >= 10
     required = {"label", "window", "timezone", "exclusions", "source_table", "cutoff_field", "sample_limit", "consumers"}
     for metric_id, definition in METRICS.items():
         assert required <= set(definition), metric_id
@@ -145,7 +146,6 @@ def test_intel_signal_and_source_metrics(temp_db) -> None:
         )
 
     assert metric_value("ai_extracted_today", now) == 2
-    assert metric_value("signals_today", now) == 2
     assert metric_value("intel_pending", now) == 2
     assert metric_value("sources_total", now) == base_sources + 2
     assert metric_value("hotspots_total", now) == 0

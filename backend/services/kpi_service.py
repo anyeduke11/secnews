@@ -6,7 +6,9 @@
      "30min→60s" 量纲)
   2. artifact_yield  — run 产物产出率 (done 且 artifact≥1 / done 总数,
      「禁止成功但无产物」的正面量纲)
-  3. signals_ratio   — signals/hotspots 比率 **降级为参考值** (不再设门)
+
+signals_ratio 已于 2026-12-08 删除 (DEV-0531): v1_signals 停写 (V3-2) 后该
+比率的分子是陈旧投影, 持续趋近 0 属失真分母, 已无消费点。
 
 纯只读聚合; SQL 在 service 层 (api 禁直连, R3)。窗口参数化 (默认 30d,
 时延需要样本量; 产出率默认 7d 贴 "任一失败 24h 可查" 的运营节奏)。
@@ -112,23 +114,6 @@ class KpiService:
             "runs_with_artifact": with_art,
             "yield_ratio": round(with_art / total, 4) if total else None,
         }
-
-    def signals_ratio(self, *, days: int = 7) -> dict[str, Any]:
-        """signals/hotspots 比率 — **降级参考值** (P3-C 口径裁决, 不再设带)。"""
-        s, h = get_connection().execute(
-            "SELECT (SELECT COUNT(*) FROM v1_signals WHERE created_at >= datetime('now', ?)), "
-            "(SELECT COUNT(*) FROM hotspots WHERE ingested_at >= datetime('now', ?))",
-            (f"-{int(days)} days", f"-{int(days)} days"),
-        ).fetchone()
-        s, h = int(s or 0), int(h or 0)
-        return {
-            "window_days": int(days),
-            "signals": s,
-            "hotspots": h,
-            "ratio": round(s / h, 4) if h else None,
-            "note": "降级参考值 (P3-C): 带与质量门槛结构性不可兼得, 不再作为门",
-        }
-
 
 def run_receipt_stats(days: int = 7) -> dict[str, Any]:
     """K2 三件套取证 (v27): 窗口内 run / artifact / receipt 齐备度 + queued 悬挂。

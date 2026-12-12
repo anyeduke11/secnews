@@ -25,17 +25,14 @@ import re
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from typing import Any
 
 from backend.observability import get_trace_id
 from backend.repository.db import get_connection
+from backend.utils.time import now_iso as _now_iso
 
 log = logging.getLogger("hotspot.observability.records")
 
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 # ── job_runs ─────────────────────────────────────────────────────

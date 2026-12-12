@@ -67,6 +67,42 @@ class TestLlmHealthEndpoints:
         assert snap["windows"]["1m"]["failures"] == 1
         assert snap["breaker"]["state"] == "closed"
 
+    def test_health_returns_routing_verdict_from_route_gate(self, client, health, temp_db):
+        """v0.10.0 FR-6 / R4 / R8: 端点每次返回 `routing`，且与路由门禁同源。
+
+        面板不再自己算 degraded —— 若这里退化成 None，前端会退回保守展示，
+        表面上「没坏」，实际丢掉了「外部 provider 被排除」的可见性。
+        `routing` 只保留 `allowed` / `reasons` / `seven_day_degraded` 三个字段；
+        breaker 展示标签是同一次门禁产出的 `breaker_verdict`（R8 修复：两者必须
+        出自同一次判定）。
+        """
+        from backend.services.ai_hub.route_gate import route_gate
+
+        health.record("sensenova", ok=True)
+        resp = client.get("/api/observability/llm/health")
+        snap = resp.json()["providers"]["sensenova"]
+        gate = route_gate("sensenova", consume_probe=False)
+        # 锁**字段集合**而非某个精确字面量：routing 是纯展示投影，加字段属正常演进
+        # （本轮加过 `seven_day_degraded` 与 `degraded_unknown`，两次都是精确比较变红）。
+        # 明确的字段集合仍能挡住「悄悄塞进判定字段」这类改动。
+        assert set(snap["routing"]) == {
+            "allowed", "reasons", "seven_day_degraded", "degraded_unknown",
+        }, f"routing 字段集变了: {sorted(snap['routing'])}"
+        assert snap["routing"]["allowed"] == gate["allowed"]
+        assert snap["routing"]["reasons"] == gate["reasons"]
+        assert snap["routing"]["seven_day_degraded"] == gate["seven_day_degraded"]
+        # 逐字段比较必须覆盖**每一个**字段，否则「值错了但集合仍对」捕获不到
+        # （R10 变异 5a/5f：把默认值改成 True / 正常分支多吐 True，41 条全绿）。
+        assert snap["routing"]["degraded_unknown"] == gate["degraded_unknown"]
+        assert snap["routing"]["degraded_unknown"] is False, (
+            "正常路径不得标记「降级判定不可用」"
+        )
+        assert snap["breaker_verdict"] == gate["breaker_verdict"]
+
+        # 不变量：breaker 被排除 ⟺ 标签属于「拒绝语气」{open, half_open}
+        excluded = "breaker" in snap["routing"]["reasons"]
+        assert excluded == (snap["breaker_verdict"] in ("open", "half_open"))
+
     def test_post_reset_reopens_breaker(self, client, health):
         _trip(health, "sensenova")
         assert health.get_breaker("sensenova").state == "open"

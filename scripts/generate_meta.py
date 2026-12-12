@@ -41,7 +41,13 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEDULER = ROOT / "backend" / "scheduler" / "scheduler.py"
+# DEV-0532: 按域注册方法搬进 job_registration.py (scheduler.py 体积守卫),
+# add_job 现在分布在两个文件 —— 只扫 scheduler.py 会把 jobs 反推成 0,
+# 让文档数字与 CI 门一起假绿。两个文件合计才是真实注册数。
+SCHEDULER_SOURCES: tuple[Path, ...] = (
+    ROOT / "backend" / "scheduler" / "scheduler.py",
+    ROOT / "backend" / "scheduler" / "job_registration.py",
+)
 API_INIT = ROOT / "backend" / "api" / "__init__.py"
 # P0-2 (v0.6.2): register_routers 已拆为薄壳, 实际注册在 _registry.register_all
 # 此处显式登记多文件以保持数字稳定, 禁止仅扫描单文件绕过 CI。
@@ -126,15 +132,16 @@ _FALLBACK_CORE_DIRS: tuple[str, ...] = (
 
 
 def count_jobs() -> int:
-    tree = ast.parse(SCHEDULER.read_text(encoding="utf-8"))
     n = 0
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "add_job"
-        ):
-            n += 1
+    for path in SCHEDULER_SOURCES:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "add_job"
+            ):
+                n += 1
     return n
 
 

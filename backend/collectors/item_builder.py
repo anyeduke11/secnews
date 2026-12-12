@@ -61,17 +61,9 @@ class ItemBuilderMixin:
         items: list[HotspotItem] = []
         skipped = 0
         # Phase 47: 资讯/标讯时效硬门禁 — 本周一 00:00 Asia/Shanghai
-        # 2026-08-03: 公众号源 (wechat renderer) 放宽到 30 天,
-        #   因为搜狗微信搜索索引的文章日期可能较旧。
-        # 2026-08-04: 公众号源收紧到 source.max_age_days(默认 7 天, 硬上限 14 天),
-        #   双重门禁(parser 已过滤,这里是 defense-in-depth)。
+        # DEV-0534: wechat 专用时效分支随微信通道放弃删除 (通道不再产出 item)。
         from backend.utils.business_days import current_week_start
-        renderer = source.get("renderer", "")
-        if renderer == "wechat":
-            raw_wechat_age = int(source.get("max_age_days", 7) or 7)
-            wechat_max_age = max(1, min(raw_wechat_age, 14))  # 硬上限 14
-            recency_threshold = now - __import__("datetime").timedelta(days=wechat_max_age)
-        elif self.category.value == "paper":
+        if self.category.value == "paper":
             # 2026-10-13: 论文分类不走周级门禁 (学术源索引滞后 + 论文无
             # "当周" 语义), 改用 14 天滚动窗口 — 修复 arXiv 整批 drop。
             recency_threshold = now - timedelta(days=PAPER_MAX_AGE_DAYS)

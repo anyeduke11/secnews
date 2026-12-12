@@ -357,6 +357,53 @@ def test_collector_state_restored_after_run(temp_db, catchup_repo):
     assert final.status == "failed"
 
 
+def test_catchup_restore_uses_declared_pool_not_empty_fetch_set(temp_db, catchup_repo):
+    """B-0535 复核 P1-2: catchup 的 save/restore 必须走**声明池**。
+
+    回归: save 存 ``list(c.sources)`` (上一轮抓取集)。若该分类上一轮全源
+    cadence 未到期, 存到的是 ``[]``; ``finally`` 恢复时把 ``[]`` 写回声明池,
+    于是即使随后源已到期, 该分类也永久 0 源 (与 PAPER tick2 停摆同类故障)。
+    """
+    from backend.collectors.ai_collector import AICollector
+
+    col = AICollector()
+    # 模拟「上一轮全源未到期」后的抓取集 (base.collect 会用 _set_fetch_sources 改写)
+    declared_before = [s.get("name") for s in col._declared_sources()]
+    assert declared_before, "前置条件: 声明池非空"
+    col._set_fetch_sources([])
+    assert col.sources == []
+
+    svc = MagicMock()
+    svc.collectors = {Category.AI: [col]}
+
+    async def fake_run_one(cat, since=None):
+        result = MagicMock()
+        result.total = 0
+        result.results = []
+        return result
+
+    svc.run_one = fake_run_one
+
+    with patch(
+        "backend.services.collection_service.CollectionService",
+        return_value=svc,
+    ), patch.object(catchup_service, "_get_dead_source_names", return_value={}):
+        run = catchup_repo.create(
+            mode="manual",
+            since_window=(datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(),
+            until_window=datetime.now(timezone.utc).isoformat(),
+            categories=["ai"],
+            max_per_source=20,
+        )
+        _run(catchup_service._execute_catchup_run(run.id, mode="manual"))
+
+    after = [s.get("name") for s in col._declared_sources()]
+    assert after == declared_before, (
+        f"catchup 恢复把声明池写坏了: 之前 {len(declared_before)} 条, "
+        f"之后 {len(after)} 条"
+    )
+
+
 # ---------------------------------------------------------------------------
 # P9.7 — mode=auto 不阻塞 (可与 manual 并发, 不抛 409)
 # ---------------------------------------------------------------------------
@@ -549,3 +596,48 @@ def test_force_false_resumes_normally(temp_db, checkpoint_repo, catchup_repo):
 def timedelta_hours(h):
     from datetime import timedelta
     return timedelta(hours=h)
+
+
+# ---------------------------------------------------------------------------
+# B-0538 复核 P2 — attempted 口径必须按实际派发, 不能被声明池虚高拖成 partial
+# ---------------------------------------------------------------------------
+def test_attempted_denominator_uses_dispatched_sources(
+    temp_db, checkpoint_repo, catchup_repo
+):
+    """声明池大、实抓少时不得因分母虚高把 run 判成 partial。
+
+    真实情形: renderer=disabled 16 个 / arXiv 轮转窗口外 11 个 / info_filter
+    拒绝 / 同端点去重 —— 这些源在声明池里但**本轮根本没出网**。用声明池
+    当分母会虚高 7 倍以上, 终态公式 ``succeeded < attempted - skipped``
+    恒成立 → 每个 run 都被判 partial (生产 442 partial / 0 success)。
+    """
+    target = [Category.AI]
+    srs = {Category.AI: [_make_source_result("only_real", 5)]}
+    svc = _make_mock_svc(target, srs)
+    # 给 collector 一个 20 条的声明池, 其中 19 个本轮不会派发
+    col = svc.collectors[Category.AI][0]
+    col._declared_sources = lambda: [
+        {"name": "only_real", "url": "https://real.example/"}
+    ] + [{"name": f"idle_{i}", "url": f"https://idle{i}.example/"} for i in range(19)]
+
+    with patch.object(catchup_service, "_get_dead_source_names", return_value={}), \
+         patch("backend.services.collection_service.CollectionService", return_value=svc), \
+         patch("backend.scheduler.jobs.trend_rebuild_job", new=AsyncMock()), \
+         patch("backend.services.catchup_service.validate_and_persist",
+               return_value=MagicMock(issues=[])):
+        run = catchup_repo.create(
+            mode="manual",
+            since_window=(datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(),
+            until_window=datetime.now(timezone.utc).isoformat(),
+            categories=["ai"],
+            max_per_source=50,
+        )
+        _run(catchup_service._execute_catchup_run(run.id, mode="manual"))
+
+    final = catchup_repo.get(run.id)
+    assert final.sources_attempted == 1, (
+        f"attempted 应按实际派发计 (1), 实得 {final.sources_attempted} (声明池口径)"
+    )
+    assert final.status == "success", (
+        f"实抓源全成功, run 不应判 {final.status}"
+    )

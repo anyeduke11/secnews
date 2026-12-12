@@ -162,3 +162,76 @@ class TestRealAppRegistration:
         paths = app.openapi()["paths"]
         assert "/api/v1/workbench/kpi" in paths, "工作台 KPI 未进入生产 app 装配"
         assert "get" in paths["/api/v1/workbench/kpi"], "KPI 必须以 GET 暴露 (面板只读)"
+
+
+# ── v0.10.0 FR-1: 今日三件事（daily cockpit）────────────────────────────────
+
+def test_daily_cockpit_counts_match_sql(client, temp_db):
+    """三列计数必须与直接 SQL 同口径：draft 情报 / approved 未 run action / 到期 review。"""
+    conn = get_connection()
+    for iid, status in (("D1", "draft"), ("D2", "draft"), ("C1", "confirmed")):
+        conn.execute(
+            "INSERT INTO intel_items (id, intel_domain, item_type, "
+            "anchor_hotspot_id, status) VALUES (?, 'vuln', 'brief', ?, ?)",
+            (iid, f"H-{iid}", status))
+    # 过期 draft（30 天前更新）不计入待研判 — 与 intel_backlog_sweep 同口径
+    conn.execute(
+        "INSERT INTO intel_items (id, intel_domain, item_type, anchor_hotspot_id, "
+        "status, updated_at) VALUES ('S1', 'vuln', 'brief', 'H-S1', 'draft', "
+        "'2020-01-01T00:00:00+00:00')")
+    # A1 已审批无 run → 待执行; A2 已审批已有 run → 不计
+    for aid in ("A1", "A2"):
+        conn.execute(
+            "INSERT INTO v1_actions (id, case_id, judgment_id, title, plan, "
+            "plan_hash, status) VALUES (?, 'CASE1', 'J1', 't', 'p', 'h', 'approved')",
+            (aid,))
+    conn.execute(
+        "INSERT INTO v1_runs (id, action_id, protocol, trigger_source, "
+        "idempotency_key) VALUES ('R1', 'A2', 'pi', 'system', 'k1')")
+    # K1 到期 published → 待复用; K2 未到期 / K3 draft 到期 → 均不计
+    for kid, status, review_at in (
+        ("K1", "published", "2020-01-01T00:00:00+00:00"),
+        ("K2", "published", "2099-01-01T00:00:00+00:00"),
+        ("K3", "draft", "2020-01-01T00:00:00+00:00"),
+    ):
+        conn.execute(
+            "INSERT INTO v1_knowledge (id, kind, title, body, status, review_at) "
+            "VALUES (?, 'principle', ?, 'b', ?, ?)", (kid, kid, status, review_at))
+    conn.commit()
+
+    payload = client.get("/api/v1/workbench/kpi").json()
+    daily = payload["daily"]
+
+    assert daily["triage"]["count"] == 2
+    assert daily["execute"]["count"] == 1
+    assert daily["reuse"]["count"] == 1
+    assert daily["as_of"]
+    # 对象链接：计数之外必须可下钻（PRD FR-1 验收）
+    assert {o["id"] for o in daily["triage"]["items"]} == {"D1", "D2"}
+    assert [o["id"] for o in daily["execute"]["items"]] == ["A1"]
+    assert daily["reuse"]["items"][0]["id"] == "K1"
+    assert daily["reuse"]["items"][0]["url"].startswith("/knowledge/v1?due=1#knowledge-")
+
+
+def test_daily_reuse_timezone_mixed_offsets(client, temp_db):
+    """review_at 混合偏移（Z / +00:00 / +08:00）必须按语义时间比较。
+
+    回归背景: 字符串字典序会让 +08:00 的到期行最多晚 8 小时被计数。
+    """
+    conn = get_connection()
+    rows = [
+        # 语义均已到期: 2020-01-01T00:00Z / 2020-01-01T08:00+08:00 (=00:00Z)
+        ("Z1", "2020-01-01T00:00:00Z"),
+        ("P8", "2020-01-01T08:00:00+08:00"),
+        # 未到期: 2099 年
+        ("FUT", "2099-01-01T00:00:00+08:00"),
+    ]
+    for kid, review_at in rows:
+        conn.execute(
+            "INSERT INTO v1_knowledge (id, kind, title, body, status, review_at) "
+            "VALUES (?, 'pattern', ?, 'b', 'published', ?)", (kid, kid, review_at))
+    conn.commit()
+
+    daily = client.get("/api/v1/workbench/kpi").json()["daily"]
+    assert daily["reuse"]["count"] == 2, "Z/+08:00 应按语义时间到期，不得按字符串前缀漏计"
+    assert {o["id"] for o in daily["reuse"]["items"]} == {"Z1", "P8"}

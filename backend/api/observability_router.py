@@ -19,20 +19,16 @@ observability_sampling 等 service); 查询类 SQL 已下沉 observability_query
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from fastapi import APIRouter
 
 from backend.api.observability_metrics_api import metrics_router
+from backend.utils.time import now_iso as _now_iso
 
 router = APIRouter(prefix="/api/observability", tags=["observability"])
 
 # 聚合 include: metrics/breach 查询端点 (本文件 ≤150 行规格的拆分产物)
 router.include_router(metrics_router)
 
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 # ── v0.7 Batch ④: thresholds CRUD ────────────────────────────────────────
@@ -265,7 +261,10 @@ def put_sampling(body: dict):
 
 @router.get("/llm/health")
 def get_llm_health():
-    """per-provider 健康度快照 (实现见 observability_llm_health service)."""
+    """per-provider 健康度快照 (实现见 observability_llm_health service).
+
+    v0.10.0 FR-6: 快照自带 ``routing``（与路由门禁同一函数的只读预判）。
+    """
     from backend.services.observability_llm_health import llm_health_snapshot
     return llm_health_snapshot()
 

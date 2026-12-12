@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -501,3 +502,107 @@ def test_intel_auto_confirm_conf_default_and_clamp_range(
     assert maintenance._intel_auto_confirm_conf() == 0.0
     monkeypatch.setenv("HOTSPOT_INTEL_AUTO_CONFIRM_CONF", "oops")
     assert maintenance._intel_auto_confirm_conf() == 0.9
+
+
+# ── v0.10.0 FR-5: job 必须返回 dict, 否则 instrument_job 不落 meta_json ──────
+
+def test_advice_tick_job_returns_result_dict_for_meta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-5 守卫: 正常 tick 的返回必须原样含 boost_applied, 供 job_runs.meta_json 落账。
+
+    回归背景: v0.9.0 该函数返回 None, 108 条 advice tick 的 meta 全空, K3 KPI 恒 null。
+    """
+    payload = {
+        "pool": 3, "candidates": 2, "attempted": 2, "generated": 1,
+        "boost_applied": 1, "key_miss": 0, "suppressed": 0, "fail_count": 0,
+    }
+    monkeypatch.setattr(maintenance, "_run_advice_tick", lambda: dict(payload))
+
+    result = asyncio.run(maintenance.advice_auto_tick_job())
+
+    assert result["boost_applied"] == 1
+    assert result["generated"] == 1
+
+
+def test_advice_tick_job_circuit_open_still_returns_meta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """熔断也是「tick 已执行」——必须落 meta 且 boost_applied=0, 不能与未执行混淆。"""
+    monkeypatch.setattr(
+        maintenance, "_run_advice_tick",
+        lambda: {"skipped": "circuit_open", "generated": 0, "fail_count": 3},
+    )
+
+    result = asyncio.run(maintenance.advice_auto_tick_job())
+
+    assert result["skipped"] == "circuit_open"
+    assert result["boost_applied"] == 0
+
+
+def test_advice_tick_job_exception_returns_errors_for_failed_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """异常必须返回 errors>0: instrument_job 据此落 ok=False, 不再伪装成功。"""
+    def _boom() -> dict:
+        raise RuntimeError("tick exploded")
+
+    monkeypatch.setattr(maintenance, "_run_advice_tick", _boom)
+
+    result = asyncio.run(maintenance.advice_auto_tick_job())
+
+    assert result["errors"] == 1
+    assert "tick exploded" in result["error"]
+    assert result["boost_applied"] == 0
+
+
+def test_instrumented_tick_lands_meta_and_k3_non_null(
+    temp_db, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-5 端到端守卫: 经真实 instrument_job 后 meta_json 落库, K3 不得为 null。
+
+    单测此前只验证 job 返回值; 本用例把「返回值 → instrument_job → job_runs →
+    kernel_kpi_service.k3_boost」整条链钉死, 防再次出现「返回 dict 但装饰器没落账」。
+    """
+    from backend.scheduler.jobs._runtime import instrument_job
+    from backend.services import kernel_kpi_service
+
+    monkeypatch.setattr(
+        maintenance, "_run_advice_tick",
+        lambda: {"boost_applied": 3, "generated": 1},
+    )
+    job = instrument_job("advice_auto_tick")(maintenance.advice_auto_tick_job)
+    asyncio.run(job())
+
+    k3 = kernel_kpi_service.k3_boost(1)
+    assert k3["runs_with_meta"] == 1
+    assert k3["latest_boost_applied"] == 3
+    assert k3["latest_boost_applied"] is not None
+
+
+def test_boost_ordering_flip_pair_ablation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FR-5 消融: 固定池删除 boost 后 ordering_changed=True（翻转对）。"""
+    pool = [
+        {"id": "c", "intel_domain": "compliance", "confidence": 0.9, "match_score": 0.0},
+        {"id": "v", "intel_domain": "vulnerability", "confidence": 0.6, "match_score": 0.0},
+    ]
+
+    class _Boosted:
+        def get_intel_domain_boost_map(self, **_kw) -> dict[str, float]:
+            return {"vulnerability": 2.0, "compliance": 0.5}
+
+    class _NoBoost:
+        def get_intel_domain_boost_map(self, **_kw) -> dict[str, float]:
+            return {}
+
+    import backend.services.interest_engine_service as ies
+    monkeypatch.setattr(ies, "InterestEngineService", _Boosted)
+    boosted = [it["id"] for it in maintenance._rank_by_interest(pool)]
+
+    monkeypatch.setattr(ies, "InterestEngineService", _NoBoost)
+    plain = [it["id"] for it in maintenance._rank_by_interest(pool)]
+
+    ordering_changed = boosted != plain
+    assert boosted == ["v", "c"]
+    assert plain == ["c", "v"]
+    assert ordering_changed is True

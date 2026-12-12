@@ -20,6 +20,7 @@ from backend.logging_config import logger as _logger
 from backend.services.ai_hub.cache import get_ai_cache, set_ai_cache
 from backend.services.ai_hub.egress import check_credential_egress
 from backend.services.ai_hub.gateway import llm_service
+from backend.services.ai_hub.proxy_bridge import proxy_for as _proxy_for
 
 log = logging.getLogger("hotspot.ai_hub")
 
@@ -470,7 +471,7 @@ class AIService:
             "stream": False, "temperature": 0.2, "max_tokens": 600,
         }
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-        with httpx.Client(timeout=timeout) as client:
+        with httpx.Client(timeout=timeout, proxy=_proxy_for(url)) as client:
             resp = client.post(url, json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
@@ -486,7 +487,7 @@ class AIService:
             "messages": [{"role": "user", "content": prompt}],
             "stream": False, "temperature": 0.2, "options": {"num_predict": 600},
         }
-        with httpx.Client(timeout=timeout) as client:
+        with httpx.Client(timeout=timeout, proxy=_proxy_for(url)) as client:
             resp = client.post(url, json=payload)
             resp.raise_for_status()
             data = resp.json()
@@ -513,7 +514,7 @@ class AIService:
             "stream": False, "temperature": 0.0, "max_tokens": 8,
         }
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-        with httpx.Client(timeout=timeout) as client:
+        with httpx.Client(timeout=timeout, proxy=_proxy_for(url)) as client:
             resp = client.post(url, json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
@@ -532,7 +533,7 @@ class AIService:
             ],
             "stream": False, "temperature": 0.0, "options": {"num_predict": 8},
         }
-        with httpx.Client(timeout=timeout) as client:
+        with httpx.Client(timeout=timeout, proxy=_proxy_for(url)) as client:
             resp = client.post(url, json=payload)
             resp.raise_for_status()
             data = resp.json()

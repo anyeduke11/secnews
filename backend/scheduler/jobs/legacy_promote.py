@@ -12,8 +12,6 @@ worker_pump 风格 job 56/57 (job 53/54 已随四域清理退役, 55=knowledge_r
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from backend.logging_config import logger
 from backend.repository.db import get_connection
 from backend.services.legacy_migrate_v1 import LegacyMigrateServiceV1
@@ -21,8 +19,6 @@ from backend.services.legacy_migrate_v1 import LegacyMigrateServiceV1
 _logger = logger.bind(component="legacy_promote_job")
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def legacy_promote_due_job() -> dict:

@@ -1,9 +1,471 @@
 
 
-> **本文件只保留最近 25 条 DEV 记录（上限 25 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0503_DEV-0503.md`](docs/devlog/archive-DEV-0503_DEV-0503.md)。
-> 条目数超过 25 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
+> **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0526_DEV-0526.md`](docs/devlog/archive-DEV-0526_DEV-0526.md)。
+> 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0540] 2026-12-11 · v0.11.0「知行合一」下一代设计交付：产品设计方案 + PRD + 可交互原型三件套（含四轮独立复核回改）
+
+- **时间**: 2026-12-11（草案 draft.1；复核 R1-R4 同日闭环）
+- **类型**: 产品设计文档交付（本轮只写文档/原型，不改代码）
+- **关联文件**: `docs/v0.11.0/V0.11.0_PRODUCT_DESIGN.md`（新增，323 行）, `docs/v0.11.0/V0.11.0_PRD.md`（新增，452 行）, `docs/v0.11.0/v0.11.0-frontend-demo.html`（新增，1238 行）, `reviews/v0.11.0-design-round3.md`（新增）, `reviews/v0.11.0-design-round4.md`（新增）, `DEV_LOG.md`, `DEV_LOG_INDEX.md`
+- **问题描述**: v0.10.0 之后需下一代版本设计。owner 2026-12-10 四项裁决：①商业预期=独立开发者付费产品（显式推翻「单人内部工具」假设，登记 D9，单机单用户架构不变）；②主攻=四线并进大版本（行链供给 + Pi 扩面 + 学习回路 + 商业交付，拆小批次独立验收）；③命名=v0.11.0 开发版（v1.0.0 保留发布节点）；④v0.10.0 遗留（FR-2/3/4/8/9/10，B0/B2/B4/B5 未执行）并入新版重排。产品主张：证明「知能驱动行」+ 成为可售卖产品。
+- **实现思路**（技术决策原因）:
+  - 三件互相对齐：设计方案 11 章 → PRD 十二章 FR-1~FR-18（每条：问题/需求/可数验收/依赖）→ demo 6 视图；PRD §11.1 四线×FR 映射 + §11.2 来源→FR 映射保证双向追溯；设计 §3.0 FR-1/FR-2 为横切前置，其余 16 条全落四线内。
+  - 事实底座 = 三份只读探索 + 活库实测（`backend/hotspot.db` 176MB；`data/hotspot.db` 与根 `hotspot.db` 为 0 字节占位）：知链 K1 7.53%（102/1,354）达标、溯源 99%、kl 队列排空，但 LLM 供应 12-08 后塌陷；行链断点在供给（org_profiles 1 条 → 381 条 advice 100% no_relevant_profile 阻断）、advice→run 8 个人工 API 跳、v1_runs 9 条全演练、adoption 仅 1 条 demo；Pi 缺口 C4-C12（fetch 3 端点/registry 禁写回/TLP 799 全 AMBER/llm_pi_service 旁路 C8/budget 未接线 C12）；商业线 MCP 21 tools 已存在默认开但零可见性 = 现成付费卖点。
+  - 关键口径裁定：**生产 run（D15）= `trigger_source∈{system,user}` ∧ `idempotency_key` 非 `drill-*`/`v2-live-*`**（因 v1_runs 中无 `trigger_source='drill'` 行，演练标识只在 idempotency_key，v2-live 5 条 trigger_source 均为 system）；**AI 成功率三口径分列**（gateway chat 12-10 单日 7.6%=18/236；llm_usage_log 单日 pi 9.3%=17/183；7 日 pi 55.3%=757/1,369 / sensenova 42.7%=584/1,368）；回执率如实 5/9=55.6%（样本全演练）。以上口径在 PRD §7 唯一表、设计对应句、demo 展示三处一致。
+  - demo 沿用 v0.10.0 壳（单文件/三态主题 token 对齐 `tokens.css`/232px NAV4 侧栏/toast 状态机/noscript 兜底），新增行链漏斗（画像解锁三态翻转）、六步审批 stepper（8 跳→1 屏）、学习回路面板、onboarding 5 步（可跳过可重入）、许可三态卡（trial/active/expired→只读降级）、MCP 卡（21 tools 与 `backend/api/mcp_types.py` MCP_TOOLS 逐一对应）。
+- **核心变更**: 三件新文档 + 两份复核报告；无代码改动、无迁移、无新依赖。
+- **测试验证**:
+  - Playwright 交互回归（`/tmp/v011demo/check.mjs`，Chromium）：**16 项 PASS、JS errors NONE**（修复前后各跑一次、均全绿）。覆盖：onboarding 5 步 / 漏斗解锁 / stepper 6 步→生产 run / K2 KPI 更新 / adoption 写入 / fetch 3→10 / knowledge 视图 / attention 趋势 / dead letters 处置 / settings 视图 / 许可过期锁定+激活 / 告警 ack / 主题轮换。
+  - 独立复核四轮（无上下文只读 reviewer，实现与验证分离）：R1 不成立（4 阻塞+13 非阻塞）→ 修复 → R2 不成立（2 阻塞+13 非阻塞）→ 修复 → R3 不成立（2 阻塞+3 非阻塞；11 项已通过）→ 修复 → **R4 成立**（5 处修复逐项符合；附录 A 9 条命令全部 exit=0；`trigger≠drill` 口语简写 3 处已顺手清零）。报告落盘 `reviews/v0.11.0-design-round3.md` / `round4.md`。
+  - 活库复算（`sqlite3 -readonly backend/hotspot.db`）：org_profiles=1；advice_suppressions `no_relevant_profile|381`；v1_runs=9（5 v2-live/system + 4 drill；生产 run=0）；receipt 5/9、artifact 8/9；adoptions=1（demo_user 2026-09-07）；attention_events=0；alerts 263/acked 0；llm_usage_log 7 日 pi 757/1369、sensenova 584/1368、agnes 1747/3954。
+  - 三件行数：设计方案 323 行 / PRD 452 行 / demo 1,238 行。
+- **潜在风险**:
+  - 文档为草案（draft.1，待 owner 批准）；FR-1~FR-18 全部未实现，批次 B0-B6 未开工。
+  - 决策台账 D9-D17 九项待 owner 拍板（D9/D15 已给建议值：独立开发者付费产品 / D15=b）。
+  - PRD 附录 A 数字依赖活库时点，采集运行会造成漂移（K1 1,354→1,353 已实证），复跑须记录时点。
+  - 旧任务遗留：v0.10.0 工作树 206/207 文件未 commit（用户未要求）；本轮同样未 commit。
+- **追加（2026-12-12 · D9-D17 九项决策已决）**: owner 逐项拍板（决策卡含代价/风险），全部落 PRD §10.2 台账并标「已决」：
+  - D10 = **b**（推翻初稿建议 a）：签名/公证维持留 v1.0.0，v0.11.0 按「未签名 DMG + 安装说明 + 豁免登记 + 流程演练文档」降级交付；FR-17/O7/B4/R3/v1.0.0 门预备清单连带修订。
+  - D11 = **a**（本地 Ed25519+离线激活码，b 为售卖通道演进）；D12 = **a+b**（知免费/行付费 + 14 天试用→只读降级）；D13 = **b**（等效检查+豁免登记，c 列 v1.0.0 后）；D14 = **d**（预置画像包+引导+门禁三态化）；D15 = **b**（最小写面：情报回写/artifact 登记）；D16 = **本版只出素材**、价位观察窗后定；D17 = **a**（降级一等产品状态）。D9 已于 2026-12-10 裁决。
+  - 文档回改：PRD 26 处（台账「建议」列改「决议」、FR-17/FR-11 需求与验收按已决重写、B4/B5/R3/v1.0.0 门预备/§11.2 映射、版本升 draft.2 + 附录 B draft.2 行）；设计方案 8 处（§6.4 按 D10=b 重写，D11-D17 表述改「已决」）；demo 5 处（D13/D10 状态卡改已决口径）。
+  - 复验：三件 grep 无「待裁决」残留（仅 FR-12 业务含义的「建议」2 处，非决策项）；Playwright 16 项 PASS、JS errors NONE（决策回改后复跑）。
+  - 决策落账独立复核两轮闭环：R1 判「不成立」（7 项：PRD §0/§2 旧签名口径、O7「双击可装」、demo 引用 draft.1、设计方案头部 draft.1 与「可签名 DMG」、§3.2「建议方案」、未决措辞残留、R6→R3 编号）→ 修复 13 处 → R2 判「成立」（7 项逐项符合、零残留、未引入新矛盾）。报告落盘 `reviews/v0.11.0-decisions-round1.md` / `round2.md`。
+## [DEV-0539] 2026-12-10 · v0.10.0 R3/R4/R5/R7 回改：D3=b 七日降级路由口径落地 + 判定集收敛为单一实现 + 阈值整数口径 + breaker 标签对齐 + PRD draft.3 记录补齐
+
+- **时间**: 2026-12-10 11:40（R4 加固至 13:45；R5 后加固 14:20–15:05；R7 补修 15:25；收口回归 15:40）
+- **类型**: 验收回改（独立复核 R2 判 B4 不成立：面板承诺 7 日 ≥20% 不参与路由，实现只查 5m）+ 文档欠账补齐（R3 列出）
+- **关联文件**: `backend/services/ai_hub/gateway.py`, `backend/services/ai_hub/route_gate.py`（新增）, `backend/services/llm_usage_stats.py`（新增）, `backend/scheduler/jobs/advice_tick.py`（新增）, `backend/utils/circuit_breaker.py`, `backend/api/observability_router.py`, `backend/services/observability_llm_health.py`, `frontend/src/components/settings/ProviderHealthPanel.tsx`, `frontend/src/components/settings/ProviderHealthPanel.test.tsx`, `backend/tests/test_provider_health_routing.py`（新增）, `backend/tests/test_observability_llm_health.py`（新增）, `docs/v0.10.0/V0.10.0_PRD.md`, `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-10.md`（新增）, `reviews/V0.10.0-ACCEPTANCE-R3.md`, `reviews/v0.10.0-e2e/E2E_REPORT.md`
+- **问题描述**: R2 的 B4 判不成立——PRD FR-6 写「失败率 ≥20% 的 provider 标记 degraded，不参与默认路由」，`_provider_allowed` 只按 5m 窗口 + breaker 排除；活库 7 日失败率 pi 28.45% / agnes 60.37% / sensenova 57.65% / ollama·qwen·openai 100%，六者当时全部可路由。若照字面对 pi 也排除，则六 provider 全被排除、AI 全链停摆，与 §10.2 D3=b「pi 主 + 显式降级」冲突。
+- **实现思路**:
+  - 先改文档再改代码：把 D3=b 裁定为「外部 provider 看 7 日 + 5m；pi 作为显式主通道豁免 7 日排除，但必须 UI 标注」，同步改 §4 O4、FR-6 需求/验收、§7 指标行、§9.1 O4 条件，并落 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-10.md` 留痕；§10.2 D3 标「已决 = b」，PRD 版本升 draft.3 并加附录 B.1 修订记录。
+  - `gateway._provider_allowed`：外部 provider 读 `provider_stats_7d()`，7 日失败率 ≥20% 即跳过；pi 跳过该检查但仍受 breaker 与 5m ≥20%（样本达 `min_samples`）门禁；异常时 fail-open 并 `log.warning`；三处调用点补「skipped (breaker open or failure ≥20%)」日志。
+  - 面板：`isDegraded` 增 7 日失败率 ≥20% 口径；新增 `.st-raildesc` 横幅「外部 provider degraded N 个 → 默认路由收敛到本地 pi 通道」；pi 行标「本地 pi 通道」。
+- **核心变更**: 路由口径与面板承诺对齐（D3=b）；新增 2 个守卫测试文件（6 + 3 条）；无新 router/job/迁移/端点。顺带修 R3 记录性欠账 4 项：D3 标「已决」、PRD 升 draft.3 并加附录 B.1、本条 DEV 记录、N-R3-3/N-R3-4 两处口径文字（`provider_stats_7d` docstring 的「回落实时窗口」改为如实说明「返回空表→调用方跳过 7 日判定」；6 处路由跳过日志由 `5m failure >=20%` 改为 `breaker open, or external 7d / 5m failure >=20%`；测试文件头补 7 日与 pi 豁免）。
+- **追加（N-R3-1 面板判定集对齐）**: 原 `isDegraded` 计入 60m ≥20%、不含 5m 样本/阈值，与路由排除集（breaker / 5m ≥20% 且样本达 `min_samples` / 7 日 ≥20%）不同 → 存在「面板标 degraded、路由仍选它」的反向错位。已改为逐项对齐，60m 降为纯展示；新增 2 条前端守卫（60m 66.7% 但 5m/7 日正常 → 不标 degraded；5m 100% 但样本 1 条 → 不标 degraded）。
+- **加固（R4 N-R4-1..3：判定集移出前端）**: 逐项对齐仍不够——R4 实测出 3 类时序/配置错位。根因是**前端复刻了一份判定集**，且展示侧调 `allow()` 会占用 half-open 探针。改法：
+  - 新增 `backend/services/ai_hub/route_gate.py::route_gate(provider, *, consume_probe)`，成为 breaker / 外部 7 日 ≥20% / 5m ≥20% 三类排除的**唯一实现**；`gateway._route_gate` / `_provider_allowed` 均为其薄包装。
+  - `CircuitBreaker.would_allow()`：只读预判，与 `allow()` 同语义但**不推进状态、不占用探针**，供展示侧用。
+  - `llm_health_snapshot()` 增 `routing={allowed,reasons}`，由 api 层注入 `route_gate(..., consume_probe=False)` 现算；前端 `isDegraded` 改为 `!routing.allowed`（`routing` 缺失时只认 `breaker === 'open'`），并在行内显示排除原因。
+  - 为解 `ai_hub ⇄ observability_llm_health` 环形依赖（`test_service_cycle_guard` 硬门禁），7 日聚合下沉为 `backend/services/llm_usage_stats.py`，两处都只依赖它。
+  - 为守住 `test_large_file_guard` 基线（只减不增），把 advice tick 实现拆到 `backend/scheduler/jobs/advice_tick.py`，`maintenance.py` 重新导出并注入本命名空间函数，既有 patch 点不变；`gateway.py` 由 1395 行降至 1358 行。
+- **测试验证**:
+  - 后端 `test_provider_health_routing.py` + `test_observability_llm_health.py`：**9 passed**（2.79s）；其中 5m 20% 拦截 / 10% 放行 / 样本不足放行 / 7 日外部拦截 / 7 日外部放行 / pi 7 日豁免但面板可见 degraded。
+  - 前端 `ProviderHealthPanel.test.tsx`：**7 passed**（原 5 + 判定集对齐 2 条）；全量前端 **122 files / 871 tests passed**；`tsc --noEmit` 0。
+  - 记录性回改后复跑：`test_provider_health_routing` + `test_observability_llm_health` + `test_llm_pi_accounting` **16 passed**（3.35s）。
+  - `ruff check` 变更后端文件 All checks passed；`generate_meta.py --check` 57/19/82/151/72/154 + 7/7 文档 OK。
+  - 活库实测（11:15，重启后）：`pi=True`（D3=b 主通道），`agnes/sensenova/ollama/qwen/openai=False`；浏览器 `/settings?cat=ai` 6 行 + 横幅「外部 provider degraded 5 个 → 默认路由收敛到本地 pi 通道」，截图 `reviews/v0.10.0-e2e/r3-provider-panel-banner.png`。
+  - 判定集对齐后浏览器复验（12:55，`r4-provider-panel-aligned.png`）：6 行；pi 显示 `open | degraded`（breaker 打开，同时被路由排除——证明 pi 豁免只针对 7 日一项）；外部 5 行全部 `degraded`；徽标 `degraded 6 / provider 6`；横幅仍为「外部 provider degraded 5 个」；0 console/page error。
+  - R4 加固后复跑（13:35–13:45）：相关域 8 文件 **72 passed**（provider 路由 + 7 日健康 + ai_hub 路由/故障转移 + advice tick + pusher chain e2e + 环守卫 + 大文件守卫）；新增 2 条门禁守卫（`would_allow` 只读不占探针、`llm_health_snapshot` 注入后 routing 与门禁一致且未注入时为 None）；前端面板 **8 passed**，全量 **122 files / 872 passed**，`tsc` 0；`generate_meta --check` 57/19/82/**152**/72/154 + 7/7 OK（+1 services = `llm_usage_stats`）。
+  - R4 加固后活库复验（后端重启 13:41）：6 provider 全部带 `routing`；`pi={'allowed': True, 'reasons': []}`，外部 5 个均为 `{'allowed': False, 'reasons': ['7d']}`；浏览器每行显示排除原因「7 日失败 ≥20%」，徽标 `degraded 5 / provider 6`，横幅「外部 provider degraded 5 个」，0 console/page error，截图 `r5-provider-panel-gate-shared.png`。
+- **潜在风险**:
+  - 7 日窗口滚动衰减慢：外部 provider 即使恢复，最长 7 天才能回到默认路由（30s 缓存不影响）。快速恢复需「近 1h 达标即解除」探针规则，本轮未做，进观察池。
+  - ~~面板 `isDegraded` 仍计入 60m ≥20%~~：已按 N-R3-1 对齐（见「追加」）。
+  - 更正（R4 N-R4-4）：早期把差异写成「只剩 pi 一项」属**过度声称**。当时前端自算判定集，与路由仍有三类错位——① breaker `open` 且已过 `recovery_timeout` 时，面板显示 degraded 而路由会授予探针放行；② `half_open` 探针在途时路由排除、面板不标 degraded；③ 生效 `failure_threshold` <0.2 时面板采信后端 `unhealthy`、路由按写死的 ≥0.2 放行。已按 N-R4-1..3 改为**判定集单一处**（见「加固」），不再靠文档解释。
+  - 7 日聚合查询走 `datetime(occurred_at)` 包裹列 → `SCAN llm_usage_log`，索引失效（R3 N-R3-3 / R4 N-R4-7）。**已修**（见下「R5 后加固」）：改裸列范围比较，`EXPLAIN` 由 `SCAN` 变 `SEARCH ... occurred_at>?`。
+  - pi 豁免是策略选择，不等于 pi 健康：面板必须持续显示其 degraded（见下「R5 后加固」补齐 UI 标注）。
+- **R5 后加固（2026-12-10 14:20–15:05）**: R5 独立复核判「判定集收敛为一处：成立」「收敛无新结构债：不成立（6 条非阻塞）」，并提出 3 条准入通过的候选（并入既有 FR-6 验收，非新增强条目）。逐条落地：
+  1. **5m 改用整数计数**：原 `route_gate` 读 `snapshot()["windows"]["5m"]["failure_rate"]`，该字段是 `round(rate,4)`；实测 4001 次 800 失败（19.995%）被舍成 0.2 而**误排除**，与 7 日整数口径不一致。改读 `failures * 5 >= total`，两窗口同口径。守卫 `test_exactly_20pct_5m_counts_as_degraded`（19.995% 放行 / 恰好 20% 排除）。
+  2. **判定顺序改为先 7d/5m 再取探针**：原顺序 `allow()`（消费探针）→ 7d → 5m，被 7 日排除的 provider 仍会把 breaker 从 `open` 推进到 `half_open`，探针悬空。改为 `would_allow()` 只读预判记账，**仅当其它排除项全空时才 `allow()`**。守卫 `test_excluded_provider_does_not_consume_breaker_probe`（注入 clock 造 open-过期态，断言 state 仍为 `open`）。
+  3. **pi 7 日 degraded 的 UI 标注**：D3=b 要求「pi degraded 必须 UI 标注」，但 pi 豁免 7 日 → `routing.allowed=true` → `isDegraded` 为假 → 行上无任何降级提示，只显示「本地 pi 通道」字样，读起来像「一切正常」。新增 `isPiSevenDayDegraded()` 与徽标 `7 日降级 · 仍承接`（纯展示、不参与路由），并删除未使用的 `DEFAULT_MIN_SAMPLES`。守卫 3 条（32% 显示 / 正常不显示 / 恰好 20% 显示）。
+  4. **7 日查询走索引**：`WHERE occurred_at >= ?` 取代 `datetime(occurred_at) >= datetime(?)`（活库 `occurred_at` 异常格式 0 行，字典序即时间序）。
+  5. 顺手修 ruff I001（`maintenance.py` 多别名 import 被 isort 拆条会丢常量，改为别名赋值）与缺文件末换行（N-R2-7）。
+  - **测试验证（R5 后）**: 后端 `test_provider_health_routing.py` **13 passed**；健康域 + 三项结构门禁（large_file / service_cycle / api_layer）**46 passed**；前端面板 **11 passed**，全量 **122 files / 875 passed**，`tsc --noEmit` 0；`ruff check backend/` All checks passed；`generate_meta --check` 57/19/82/152/72/154 + 7/7 OK。三条新守卫均做过**反向验证**（改回旧写法各自变红，恢复后转绿）。
+    - 反向验证暴露一个**假守卫**：首版 `test_7d_query_uses_index_not_full_scan` 在测试里另写一条裸列 SQL 跑 `EXPLAIN`，与服务实际发出的 SQL 无关，改回旧写法仍通过。改为包装 `get_connection` 截获真实 SQL 后才可失败。
+  - **活栈实测（15:00 重启后）**: `pi` 7 日成功 66.8%（失败 33.2%）→ 行显示 `7 日降级 · 仍承接`；外部 5 个显示 `degraded / 7 日失败 ≥20%`；横幅「外部 provider degraded 5 个」；0 console/page error。截图 `reviews/v0.10.0-e2e/r7-provider-panel-pi-7d.png`。
+  - **未一并做的（如实登记）**: R5 非阻塞 4（`observability_llm_health` 双转调包装）、5（`image_service` 绕过门禁，仓内无生产调用方）、7（`ARCHITECTURE.md:33` 陈旧叙述）、8（并发编辑，过程事实）本轮未改，进观察池。
+- **R7 补修（2026-12-10 15:25，由活栈复算发现）**: 验证「面板与门禁同源」时，活栈连续 5 次采样出现同一响应内 `breaker.state=half_open` 而 `routing.allowed=true`。排查结论：
+  - **不是本轮引入**：`would_allow()` 的 `half_open` 分支语义是「探针滞留超时（调用方失联）→ 允许重新授予」，R4 起就是这样；`route_gate` 改顺序后结论与它一致。
+  - **是展示口径不对齐**：面板直接呈现裸 `state=half_open`（「探针在途」），同一响应里 `routing.allowed=true`（「会放行」），读者会以为两个口径打架。
+  - 修法：`observability_llm_health._breaker_verdict()` 增派生标签 `stale`（仅当 `half_open` 且 `would_allow()` 为真），写进快照 `breaker_verdict` 字段；前端 `breakerLabel()` 优先用它、旧后端缺字段时退回裸 `state`。徽标 tone 同 `half_open`（warn）。
+  - 守卫：后端 2 条（stale 判定 + 正常三态不被改写，并断言 `stale ⇒ routing 放行`）；前端 2 条（`stale` 显示 / 缺字段退回 `half_open`）。
+  - 说明：首轮我误以为 5m 整数判定在 `total=1 < min_samples=4` 时命中，属**误判**——`min_samples` 有 `or MIN_SAMPLES_DEFAULT` 兜底，该条不成立，已撤回。
+  - **R7 二次自查（16:02，自己写的派生字段引入的新矛盾）**: 用受控注入复现「同一响应内三字段」时发现 `breaker.state=closed`、`breaker_verdict=half_open` 并存——比原问题更糟。根因是 `breaker_verdict` 在循环里**另取一次** `get_breaker()`，而 `snap["breaker"]["state"]` 来自更早的 `snapshot_all()`；真实路由若在这两步之间推进状态，两者就不是同一时点。修法：`_breaker_verdict(breaker, snapshot_state)` 以**本响应已写入的 state** 为基准，只有它确为 `half_open` 时才可能判 `stale`。守卫 `test_snapshot_fields_consistent_within_one_response` 覆盖三场景（在途 half_open / 滞留 stale / snapshot-closed 但 breaker 已推进），并做过反向验证（改回旧写法 → C 场景变红 `assert 'open' == 'closed'`）。
+  - 教训：派生字段本身也会创造新的「双口径」，凡是「同一响应内两个时点各读一次」的地方都要先问「这两个值是不是同一次读出来的」。
+- **收口实测（2026-12-10 15:20–15:40）**: 后端全量 **5080 passed / 5 skipped / 0 failed**（1102s，第五次跑，**含 R7 补修全部代码**；第四次为 5078 passed，差 2 条 = R7 新增的两条后端守卫）；前端全量 **122 files / 877 passed**、`tsc --noEmit` 0（含 stale 与 pi 7 日守卫）。
+  - 活栈口径自洽复算（15:26 重启后，6 provider）：当时写的不变量 `breaker 排除 ⟺ verdict ∉ {closed, stale}` **是错的**（R8 用 open-过期态证伪：那时 verdict=open 却被放行）—— 该版本该态尚未单独成标签，6/6 只是活栈恰好没采到 open-过期。**现行正确不变量**: `"breaker" in routing.reasons` ⟺ `breaker_verdict ∈ {open, half_open}`（标签值域 `closed/probing/stale` 表示放行）。`pi` 显示 `closed + 7 日降级 · 仍承接`（7 日 66.1%），外部 5 个 `degraded | 7 日失败 ≥20%`，0 console/page error，截图 `reviews/v0.10.0-e2e/r7-provider-panel-final.png`。
+- **R8 复核后的三项阻塞修复（2026-12-10 16:10–16:30，R8 判 FR-6 不成立）**: `reviews/V0.10.0-ACCEPTANCE-R8.md` 用三条阻塞推翻「可收口」，逐条落地：
+  1. **`verdict` 与 `routing` 各读一次 `would_allow()`（时点差可相反）** → `route_gate` 现在在**同一次** `would_allow()` 里同时产出排除原因与标签，快照侧直接透传，不再另算。标签值域扩充为 `closed` / `probing`(open 已过恢复期) / `stale`(half_open 滞留超时) 三「放行语气」+ `open` / `half_open` 两「拒绝语气」。五态实测不变量 `"breaker" in reasons` ⟺ `verdict ∈ {open, half_open}` **全部成立**（含 R8 指出的 open-过期反例，现标 `probing`）。
+  2. **前端复刻阈值与 PRD 283 冲突** → 删前端 `DEGRADED_FAILURE_RATE` 与 `isPiSevenDayDegraded` 的阈值表达式；门禁返回 `routing.seven_day_degraded`，前端只做 `=== true` 透传；缺字段按未降级（少标不错标）。守卫 `前端不复刻阈值：7 日 32% 失败但后端未标降级 → 不显示`。
+  3. **「无排除项时确实授予探针」无守卫（假守卫面）** → 新增 `test_route_gate_grants_probe_when_nothing_else_excludes`，双向断言（授予 → state=half_open；`consume_probe=False` → state 保持 open）。
+  - **反向验证**: 删 `breaker.allow()` → 新守卫变红；改回前端阈值 → 前端 2 条守卫变红。**「改回各读一次 → 一致性守卫变红」这句不成立**（R8 增量复核实测该守卫仍 passed，因其时钟在测试内不推进，构造不出时点差）—— 已在本轮用 `test_route_gate_reads_breaker_once` 补上真正有判别力的守卫，见下条。
+  - **实测**: 健康域 `test_provider_health_routing` **14 条中 1 failed**（R8 增量复核发现两处精确 dict 断言未随 `seven_day_degraded` 新字段更新，`test_route_gate_result_is_single_source_for_panel` 红）、`test_observability_llm_health` **6 passed**；前端面板 **13 passed**、`tsc` 0。**该轮并未全绿**，收口回归亦报 `2 failed, 5080 passed`；修复见下条。
+- **R8 增量复核后的第二轮回改（2026-12-10 16:45–17:00，R8 判 FR-6 仍不成立）**: `reviews/V0.10.0-ACCEPTANCE-R8.md` 附录（357 行）新增四条，逐条落地：
+  1. **两条指定测试是红的（B1）**：`test_route_gate_result_is_single_source_for_panel` / `test_health_returns_routing_verdict_from_route_gate` 的精确 dict 断言未含 `seven_day_degraded`。改为显式含该字段（不改成子集比较——精确比较才能同时锁住「不许偷偷多加字段」）。`route_gate` 异常分支补同构字段，否则前端 `=== true` 拿到 `undefined`，会让「降级可见」在异常时静默失效。
+  2. **第六态：`route_gate` 内 state 与 `would_allow()` 两次读**（`state = breaker.state` 一次、`would_allow()` 再一次），两读之间一次 `trip()`/`reset()` 即可造出 `reasons=['breaker']` + `verdict='closed'`。修法：`CircuitBreaker.would_allow_with_state()` 在同一把锁内返回 `(state, allowable)`，门禁只读这一次。性质与 R7 教训同源——**派生字段自己再读一次，就又是一处判定**。
+  3. **一致性守卫对「各读一次」无判别力**（假守卫面）：新增 `test_route_gate_reads_breaker_once`，用「两次读必给出互相矛盾组合」的假 breaker，并断言 `reads == 0`（门禁不得在原子读之外再碰 state / would_allow）。**反向验证：改回各读一次 → 该守卫变红（实测），恢复后转绿。**
+  4. **死代码与门面冗余清理**（R5/R8 重复点名的观察池项，本轮一并收口）：删 `observability_llm_health._breaker_verdict`（展示路径早已不经它）与重名包装 `provider_stats_7d`；保留 `_stats_7d` 作为观测侧唯一入口。两条原测试改为直接调 `_breaker_label(*cb.would_allow_with_state())`。
+  5. **阈值常量分叉风险**（R8 非阻塞 2）：`route_gate.DEGRADED_FAILURE_RATE` 与 `is_degraded` 默认参数因循环依赖无法共享符号，加守卫 `test_degraded_threshold_constant_has_one_value` 用 `inspect.signature` 锁死两者相等。
+  6. **展示与判定口径的视觉不一致**（R8 非阻塞 5）：`windows["5m"].failure_rate` 是舍入值，4001/800 会显示「20.0%」而实际 19.995% 放行。不新增 `degraded_5m`（与 `"5m" in reasons` 完全冗余），改为面板加一行说明「百分比为四舍五入展示值，判定用整数计数」。
+  7. **`probing` 无前端 tone**（R8 非阻塞 5 附带）：原落 `neutral` 灰，改为 `warn`——`probing`/`stale` 都是「正在试探」而非「已恢复」，用 ok 会误读成健康。
+- **R9 独立复核后的第三轮回改（2026-12-10 17:25–17:40，单视角「回归是否真的被锁住」）**: `reviews/V0.10.0-ACCEPTANCE-R9.md` 判「FR-6 仍不成立」，三条都属**假守卫/未锁**，逐条补真守卫：
+  1. **新原语 `would_allow_with_state()` 自身无守卫**（阻塞）：R9 把它内部改回「先读 `self.state` 再读 `self.would_allow()`」，全部 38 条仍全绿，且用竞态时钟可复现 `('closed', False)` —— 第六态可被重新引入。补 `test_would_allow_with_state_is_atomic`：用假 Lock（第一次 `__exit__` 时把状态推进为 open-未到期），断言「只进一次锁」+ 得到的对不得跨时点。**反向验证：原语改两次读 → 变红。**
+  2. **一致性守卫仍是假守卫**（阻塞）：`test_snapshot_fields_consistent_within_one_response` 的时钟在单次快照内不推进，改回「展示侧自己再算一次」仍全绿。补 `test_snapshot_never_recomputes_label_from_breaker`，改从**来源**判别：构造 breaker 实际 `closed`、注入门禁却返回 `stale` 的场景——只有原样透传才得 stale，自算必得 closed。**反向验证：快照改自算 → 变红。** 原守卫注释补「判别力边界」段落，指明它锁语义不锁来源。
+  3. **异常分支降级可见性静默失效**（阻塞）：`route_gate` 的 `except` 硬编码 `seven_day_degraded=False`，pi 真实降级遇 7 日聚合异常时「7 日降级 · 仍承接」徽标消失。修法：异常分支**单独重试一次** 7 日判定（`_retry_seven_day_degraded`），并加 `degraded_unknown=True` 标记置信度下降；快照同步透传该字段。守卫 `test_exception_branch_still_reports_seven_day_degraded`（两种情形：重试可得分真值 / 聚合彻底挂则为 False 且仍带 unknown）。**反向验证：改回硬编码 False → 变红。**
+  4. **`probing` tone 无覆盖**：补前端 `breaker_verdict=probing → warn 语气` 一条，断言 `.badge.b-none`（warn 档）存在且无 `.badge.b-disc`（neutral 档）。**反向验证：删掉 `probing: 'warn'` → 变红（1 failed / 13 passed）。**
+  - **第二次踩同一个坑并改法**：加 `degraded_unknown` 字段又让两处「精确 dict 断言」变红（本轮第三次）。改为**锁字段集合 + 逐字段值**（`set(routing) == {...}`），既能挡住「悄悄塞判定字段」，又不会每加一个展示字段就整轮变红。
+  - **补：`degraded_unknown` 的展示消费**：该标记初版只被测试消费（前端没人看，等于没提示）。补前端中性徽标「降级判定不可用」+ `title` 说明「上述降级判定为 fallback，不作数」——异常路径是 fail-open，若不提示，用户会从一个**正在降级**的 pi 行上读到「一切正常」，比不显示更糟。守卫第 15 条。
+  - **实测（第三轮）**: 三文件 **41 passed**；前端面板 **15 passed**；`ruff` All checks passed；`tsc --noEmit` 0；`generate_meta --check` 57/19/82/152/72/154 + 7/7 OK；`generate_agent_docs --check` OK。
+  - **最终全量（代码冻结后）**: 后端 **5089 passed / 5 skipped / 0 failed**（483.71s）；前端 **122 files / 879 passed**；`ruff` All checks passed；`tsc --noEmit` 0。活栈（17:58 重启后）6 provider 不变量 **6/6**；浏览器 `/settings?cat=ai` 6 行、`pi` 为 `closed | 7 日降级 · 仍承接`、外部 5 行 `degraded | 7 日失败 ≥20%`、横幅与精度说明行在位，0 console/page error。
+  - **R10 复核后的第四轮回改（2026-12-10 18:00）**: `reviews/V0.10.0-ACCEPTANCE-R10.md` 判「四条新守卫均有判别力：成立」，但指出**放宽断言带来的真回退**——`routing` 改为「字段集合 + 逐字段比较」后，`degraded_unknown` 只出现在集合断言里，**从未比较其值**；三个变异（正常分支默认值改 True / 快照丢弃透传 / 门禁正常分支谎报 True）全部 41 条全绿。修法：
+    1. 两处断言补齐 `degraded_unknown` 的值比较（正常路径 `is False`）。
+    2. `route_gate` **正常分支也显式给出** `degraded_unknown: False`，让两个分支字段集真正同构（此前正常分支根本没有该键，测试只能靠 `.get` 猜）。
+    3. 新增 `test_snapshot_passes_through_degraded_unknown`，锁异常路径的透传。
+  - **反向验证**: 5f（正常分支改 True）→ 2 failed；5b（快照改常量 False）→ 1 failed；恢复后 42 passed。
+  - **R10 数字更正**: 第三轮实际新增 5 条守卫（后端 3 + 前端 2：probing tone 与 degraded_unknown 展示），非 4 条；现三文件 **42 passed**、前端面板 **15 passed**。
+  - **测试噪音清理**: `test_exception_branch_still_reports_seven_day_degraded` 的「模拟 DB 抖动」注释与实际触发点不符（进 `except` 的直接原因是 `snapshot` 抛错），第二段 `calls["n"]=-100` 是死写。改为两个清晰情形并删除无效赋值。
+## [DEV-0538] 2026-12-10 · v0.10.0 R1 验收阻塞回改：时区 / 对象链接 / K3 三态 / 7 日健康 / drill 打标
+
+- **时间**: 2026-12-10 11:05
+- **类型**: 验收回改（独立复核 R1 判 FR-1/5/6/7 不成立）
+- **关联文件**: `backend/services/workbench_kpi_service.py`, `backend/repository/v1_knowledge_repo.py`, `backend/services/observability_llm_health.py`, `backend/services/ai_hub/gateway.py`, `backend/services/llm_pi_service.py`, `frontend/src/components/sentinel/work/DailyCockpit.tsx`, `frontend/src/components/v1/V1PrototypeKnowledgeView.tsx`, `frontend/src/components/sentinel/advice/WorkbenchKpiPanel.tsx`, `frontend/src/components/settings/ProviderHealthPanel.tsx`, `frontend/src/api/workbenchKpi.ts`, `frontend/src/components/sentinel/sentinel.css`, `scripts/drill_v089_c5.py`, `scripts/drill_v089_c6.py`, `scripts/drill_v090_v2.py`, 测试 10 个文件
+- **问题描述**: R1 复核 5 条阻塞——① review_at 字符串比较在 +08:00 偏移下晚 8 小时；② 待复用计数与入口页不是同一集合且无对象链接；③ K3 面板未落账仍显示 `—`、缺端到端守卫与消融 `ordering_changed`；④ 健康面板 20% 路由承诺失实、pi 不进 ProviderHealth、无 7 日/P95；⑤ 产出边界告警的 c5 演练未设 `HOTSPOT_DRILL`。
+- **实现思路**:
+  - B1: 服务与 repo 两处改 `datetime(review_at) <= datetime(?)`，补 Z/+00:00/+08:00 混合偏移用例。
+  - B2: daily 三列返回 `items`（id/title/url，最多 10）；`/knowledge/v1?due=1` 按 published + 语义时间过滤并显示过滤条；cockpit 渲染对象链接。
+  - B3: 面板三态（未落账 / 无 boost / 正常）；新增真实 `instrument_job` 端到端守卫；固定池翻转对输出 `ordering_changed=True`。
+  - B4: 健康端点增 `stats_7d`（`llm_usage_log` 聚合成功率/P95/最近错误，DB-only provider 也返回）；pi 记账补 `cost_usd=0` 与 ProviderHealth.record；gateway 路由按 5m 失败率 ≥20%（样本达 min_samples）排除；面板文案与实现对齐并展示 7 日/pi 本地通道。
+  - B5: c5/c6/v090_v2 统一 `HOTSPOT_DRILL=1`，补 env 开/关时 `detail.drill` 断言。
+- **核心变更**: 修复 5 条阻塞 + 顺带 N1/N2/N3/N5/N7/N8；新增 2 个后端测试文件、1 个前端纯函数测试；无新 router/job/迁移。
+- **测试验证**:
+  - 后端定向 6 文件：**76 passed**（workbench/advice/pi 记账/provider 路由/7 日健康/execution runner）。
+  - 相关域回归：**361 passed / 4711 deselected**。
+  - 前端全量：**122 files / 869 tests passed**；定向新增用例 20 passed；`tsc --noEmit` 0；`npm run build` 0。
+  - `ruff check` 变更文件 All checks passed；`generate_meta --check` 57/19/82/151/72/154 + 7/7 文档 OK。
+  - 活库复验（后端重启后）：10:59:59 `advice_auto_tick` 落 `meta_json.boost_applied=1`；`k3_boost(1)` = `latest 1 / sum 1 / runs_with_meta 1`；`/work` 面板由「未落账」转「1 / 近 7 天累计 1」。真实 pi 调用超时也落 `pi_bypass` 行（ok=0, error=timeout 60s, cost=0）。
+  - 浏览器复验：cockpit 42/0/12、对象链接 6 条、`/knowledge/v1?due=1` 12 条与 cockpit 一致、健康面板 6 provider（含 pi 本地通道、7 日成功率/P95）、告警 55 行、0 console error。
+- **潜在风险**:
+  - gateway 路由新增 5m ≥20% 排除属行为变更：已有 3 条守卫，但可能让 pi 在抖动期更早 fallback；观察窗内需看 fallback 率。
+  - pi 旁路与网关共享 `provider='pi'` 健康口径；7 日失败率 27.4% 会如实标 degraded（pi 仍可作 bypass 使用，不被路由门禁拦截）。
+  - FR-7 的告警对象链接、critical 24h 升级、warn 7 日汇总、存量 critical 清理（R1 N6）本轮未做；后端全量 pytest 未跑。
+  - R2 独立复验结论待回填。
+## [DEV-0537] 2026-12-09 · v0.10.0 FR-1/5/6/7 纵切：今日三件事 / K3 落账 / pi 记账 / 告警闭环
+
+- **时间**: 2026-12-09 23:55
+- **类型**: 功能开发（v0.10.0 B1/B3 纵切）
+- **关联模块**: `scheduler:advice-tick` · `services:workbench-kpi` · `services:llm-pi` · `services:execution-runner` · `frontend:work/settings`
+- **关联文件**: `backend/scheduler/jobs/maintenance.py`, `backend/services/workbench_kpi_service.py`, `backend/api/workbench_kpi_api.py`, `backend/services/llm_pi_service.py`, `backend/services/execution_runner/runner.py`, `scripts/drill_v0810_t3.py`, `scripts/drill_v0811_t3.py`, `frontend/src/api/workbenchKpi.ts`, `frontend/src/api/alerts.ts`, `frontend/src/components/sentinel/work/DailyCockpit.tsx`, `frontend/src/components/settings/AlertsPanel.tsx`, `frontend/src/components/settings/ProviderHealthPanel.tsx`, `frontend/src/components/sentinel/WorkbenchPage.tsx`, `frontend/src/components/settings/SettingsPage.tsx`, `frontend/src/components/sentinel/sentinel.css`, 测试 6 个文件
+- **问题描述**: PRD v0.10.0 的四个 P0/P1 缺口——① K3 落账断在 job 返回值（108 条 advice tick meta 全空、KPI 恒 null）；② /work 无「今日三件事」入口；③ pi 旁路调用不写 `llm_usage_log`，成本/健康不可见；④ 告警无前端闭环入口，演练与真实越界混排。
+- **实现思路**:
+  - FR-5 最小根因修复：`advice_auto_tick_job` 返回 `_run_advice_tick()` 的 dict；熔断路径补 `boost_applied=0`；异常返回 `errors=1` 让 `instrument_job` 落 `ok=False`（不再伪装成功）。
+  - FR-1 不新增端点：在既有 `GET /api/v1/workbench/kpi` 响应追加 `daily` 字段（一列一 SQL：draft 情报 / approved 且无 run 的 action / review_at 到期的 published 知识）；前端 `/work` 顶部新增三列卡片，复用既有 `sn-*` 卡片语言。
+  - FR-6：`llm_pi_service.call` 成功/失败均调 `ai_hub.usage.record_llm_call(provider="pi", task="pi_bypass")`；设置页 AI 区新增 ProviderHealthPanel（复用 `/api/observability/llm/health`）。
+  - FR-7：越界告警 `detail.drill` 由 `HOTSPOT_DRILL` 环境变量标记（两个 drill 脚本已设置）；设置→定时任务区新增 AlertsPanel（复用 active/ack API），支持真实/演练过滤。
+- **核心变更**: 新增 5 个前端组件/客户端与 4 个后端落点；无新 router / 新 job / 新迁移（架构数字不变）。
+- **测试验证**:
+  - 后端定向：`pytest {test_advice_auto_tick, test_workbench_kpi_api, test_llm_pi_accounting}` → **37 passed**（新增 3 条 K3 守卫 + 1 条 cockpit 计数 + 3 条 pi 记账）。
+  - 前端：`vitest run` → **860 passed / 121 files**（基线 850/118，+10/+3）；`tsc --noEmit` 0；`npm run build` 0。
+  - `ruff check` 变更文件 → All checks passed。
+- **潜在风险**:
+  - 未跑后端全量 pytest（上一基线 5045 passed / 5 skipped）；本批仅定向 37 passed。
+  - 14 天观察窗、真实写 run、FR-2 队列 UI、FR-3 日节律取证、FR-4 adoption 端到端、FR-8/9/10 未在本批完成；E2E/验收结果见 `reviews/v0.10.0-e2e/` 与 `reviews/V0.10.0-ACCEPTANCE.md`。
+  - `daily` 三列中「待执行」以「approved 且无任何 run」为口径，失败/取消 run 也算已执行；若需重试语义，后续单列。
+## [DEV-0536] 2026-12-09 · HN 归属稳定性：写库层归属单调守卫
+
+- **时间**: 2026-12-09 22:10
+- **类型**: Bug修复（跨批归属降级 + 存量数据回填）
+- **关联模块**: `repository:hotspot-upsert` · `domain:enums` · `collectors:attribution`
+- **关联文件**: `backend/repository/hotspot_upsert.py`(新), `backend/repository/hotspot_repo.py`, `backend/domain/enums.py`, `backend/collectors/attribution.py`, `backend/tests/test_hotspot_repo.py`
+- **问题描述**: DEV-0534 的归属裁决只在**批次内**生效。但同一 `hn:item:{sid}` 会被三条链路（TECH 的 `HNCollector` / `TechCollector`，AI 的 `AICollector`）重复采集，而单源调度（`source_scheduler.tick` → `run_one_source`）与部分采集失败会把同一 id 拆成多次 upsert；SQL `ON CONFLICT ... DO UPDATE` 是 latest-wins，后写的低优先级归属就把高优先级降级覆盖（复现实测：批次选 TECH → 单源 AI 重采后变回 AI）。DEV-0534 定的规则（TECH > AI，有测试锁死）在跨批路径上没有执行点，属规则落地不完整。
+- **实现思路**: 把"归属优先级"变成**写库层不变量**而不是调用方约定。
+  - 优先级表单一定义在 `backend.domain.enums.CATEGORY_PRIORITY`（枚举键），`collectors.attribution` 改为再导出，杜绝两处各写一份的静默漂移；
+  - UPSERT 的 `category` 列改成 `CASE WHEN ? >= ? THEN excluded.category ELSE hotspots.category END`，只升不降；其余列仍是 latest-wins（标题/摘要/分数照常刷新）；
+  - 守卫的"当前行优先级"分母同时包含**库内既有**与**本批已写入**，因此同一批里"先 TECH 后 AI"也不会降级（正常路径已由 `resolve_attribution` 归并，这里是兜底）；
+- **核心变更**:
+  - `hotspot_upsert.py`(新, 132 行): `UPSERT_SQL` + `build_url_to_id()` + `load_existing_priority()` + `priority_params()`。写入 SQL 与守卫计划整体从 `hotspot_repo.py` 迁出 —— 后者已登记在行数基线（只减不增），新增带注释的 UPSERT 语句若不外移会让 1578 上限爆掉（实测 1618 行）。
+  - `hotspot_repo.upsert_many`: 改为调用上述四个函数；参数从 17 列扩到 17 + 2 个守卫占位。
+  - `domain/enums.py`: 新增 `CATEGORY_PRIORITY`（枚举键，8 个分类全覆盖）+ `category_priority(str)` 查表函数（未知值 → 0）。
+  - `collectors/attribution.py`: `CATEGORY_PRIORITY` 改为从 domain 层再导出，规则与写库守卫共用同一张表。
+  - **不做存量回填（设计决定）**: 曾起草迁移 158（把 `hn:item:% + category='ai' + HN 来源名` 的行统一改回 tech），复核时判定**不成立**：AI 分类的 HN 源（`hnrss.org/newest` + `ai` 关键词白名单）产出的 `ai` 行是**真实的 AI 资讯**，而 TECH 的两条链路覆盖的是 topstories / frontpage 榜单——同一篇只在 AI 流里出现的条目，库里没有任何「TECH 也采到它」的证据，回填等于凭空改归属。故只保留写库守卫：新采集按规则收敛，历史行保持原样（无证据不动）。
+- **测试验证**:
+  - `pytest backend/tests/test_hotspot_repo.py` → 新增 4 条：降级被拦 / 升级放行 / 同分类照常更新 / 同批"先高后低"不降级
+  - 区分力验证: 把 `hotspot_repo.py` 切回 HEAD 版跑新守卫 → `test_recollect_cannot_downgrade_category` **FAILED**（旧实现确实降级），恢复后 passed
+  - `pytest {test_hotspot_repo, test_hotspot_url_dedup, test_large_file_guard, test_dev0534, test_collection_service}` → **67 passed**
+  - `ruff check backend/` → All checks passed
+  - `python scripts/generate_meta.py --check` → 7/7 OK（迁移数保持 157，无新增迁移）
+  - 行数: `hotspot_repo.py` 1618 → **1548**（登记上限 1578，已回落）; `hotspot_upsert.py` 132
+  - 全量 `pytest backend/tests/ -q --ignore='*_smoke.py' -p no:randomly` → **5045 passed / 5 skipped / 0 failed @924.7s**（基线 5033 → +12：新增加固守卫；B-0538/0539 两轮回改期间出现过的 `test_generate_meta` 154 vs 155、`test_migration_158_*`、`test_favorites` 偶发 error 均为**中间态/并发干扰**，终态全绿）
+- **B-0538 复核回改（同日 22:30）**: reviewer 指出的唯一 P2 —— `catchup sources_attempted` 仍按声明池计，包含 `renderer=disabled`(16) / arXiv 轮转窗口外(11) / info_filter deny / 同端点去重 / cadence 未到期等**本轮未出网**的源；终态公式 `succeeded < attempted - skipped` 恒成立 → 生产历史 442 partial / 0 success。改为按 collector 实际产出的 `SourceResult` 去重计数（`dispatched_total`），终态前用 `attempted = dispatched + skipped` 覆盖预计值。新增守卫 `test_attempted_denominator_uses_dispatched_sources`（声明池 20 / 实抓 1 → attempted=1 且 status=success），旧实现实测 FAILED。复验：`test_catchup_phase9.py` 13 passed；受影响 5 文件 73 passed。
+- **B-0539 复核回改（同日 22:55）**: 两条 P2 + 两条 P3 收口。
+  - **P2-a 落败候选能隐藏赢家行**: `is_hidden` 原先无条件采纳 `excluded.is_hidden`，TECH 行 + AI 候选（带 `semantic_reject`）时分类被守住、行却仍被隐藏。改为落败候选（新值优先级低于当前行）不注入自己的 `is_hidden`；`gate_status='rejected'` 与既有 `semantic_reject` 的保护语义原样保留。守卫参数 2 → 4（`(新,当前)` ×2，依次给 `is_hidden`/`category`）。新增两条反向守卫，旧实现实测 FAILED。
+  - **P2-b / 迁移 158 撤除（设计决定）**: 复核指出白名单漏 2 行（Schneier / WSJ，source 被作者门禁改写）；更根本的是**回填前提不成立** —— AI 分类的 HN 源是 `hnrss.org/newest` + `ai` 关键词白名单，产出的 `ai` 行是真实 AI 资讯，TECH 两条链路覆盖 topstories/frontpage 榜单，库里没有「TECH 也采到它」的证据。故删除迁移 158（迁移数回落 154）+ 对应测试，存量不一致作为 N9 遗留写入风险段。
+  - **P3**: `category_priority` 支持枚举入参（旧实现 `str(Category.AI)` → 静默返回 0）；`upsert_many` docstring 改为说明两道守卫。
+  - 复验: `test_hotspot_repo.py` **27 passed**；`{generate_meta, large_file_guard, hotspot_url_dedup, dev0534}` **60 passed**；`ruff` All checks passed；`hotspot_repo.py` 1555 ≤ 1578。
+- **潜在风险**:
+  - 守卫只锁 `category`，不锁 `source`。`source` 仍 latest-wins，因此同一篇 HN 的来源名可能随最后写入方变化（`HackerNews` ↔ `HN Front Page`）；这是有意的——来源反映"最近一次采到它的通道"，而分类是归属结论。
+  - 若将来某个 collector 需要**刻意**把分类降级（例如人工重归类），`upsert_many` 这条路径会拦住；需要走单独的 `SET category` 治理动作（当前仓内无此路径）。
+  - 存量不一致仍存在：生产库当前同一 `source='HackerNews'` 有 `tech` 与 `ai` 两种分类并存。它们多数是「只在 AI 流出现、未进 TECH 榜单」的条目，按规则本可保留 ai；但用户若按分类筛选会看到同一来源跨两类。彻底统一需要「同 URL 跨批去重时保留最高优先级」的 dedup/upsert 语义改造（即 N9），属独立批。
+  - 已知未修: 跨批同 URL 但不同 id 的归属冻结（N9），属 dedup/upsert 语义，仍按独立批处理。
+## [DEV-0535] 2026-12-09 · B-0534 复核回改：声明池自噬 / 手工源唯一归属 / PATCH 复活
+
+
+- **时间**: 2026-12-09 13:35
+- **类型**: Bug修复（P1 回归回改 + 既存缺陷收口）
+- **关联模块**: `collectors:declared-pool` · `collectors:source-index` · `services:collection-pipeline` · `api:source-system`
+- **关联文件**: `backend/collectors/{declared_pool,source_index,base,paper_sources,arxiv_paper_collector}.py`, `backend/services/{collection_pipeline,source_activation_service}.py`(后者新), `backend/api/source_system_api.py`, `backend/tests/{test_dev0535_declared_pool_and_primary_owner,test_source_system_api}.py`
+- **问题描述**（四条，均来自 `reviews/B-0534.md`）:
+  1. **P1-N3 声明池自噬**：`self.sources` 同时是「声明池」与「本轮抓取集」。`collect()` 每轮用表装载结果覆盖它，而归属白名单 / 常量回填 / renderer 查找又拿它当"我拥有哪些源"。某轮装载返回 `[]`（paper 行全 cadence 未到期）就清空白名单 → 下一轮起永久 0 源。实测 `OpenAlex` tick2 起 `sources=0`，PAPER 5 provider 整类停摆。
+  2. **P2-N4 手工源重复抓取**：`inject_custom_sources` 对同分类每个 collector 都 append，且直接改类常量 list。SECURITY(2)/FINANCE(2)/TECH(5) 把同一手工 URL 各抓一遍，`crawler_runs` 写双份、健康度互相污染。
+  3. **P2-N5 paper 窗口吞手工源**：arXiv 轮转窗口用"名字在窗口内"过滤全部装载行，表驱动的手工 paper 源被静默丢弃。
+  4. **P2-N6 PATCH 假开**：迁移 157 把 wechat 行置 `disabled`+`enabled=0`；`PATCH /api/sources/system` 只改 enabled，采集器终态闸仍永久跳过 → 开关是开的、永远不抓。
+- **实现思路**: 先把「声明池」与「抓取集」拆成两份状态（`DeclaredPoolMixin`：外部赋值刷新 `_declared_pool`，`collect()` 内部改写走 `_set_fetch_sources` 只动抓取集）。白名单/回填/renderer 一律改锚声明池，自噬从根上消失。手工源归属改成确定性规则「该分类主 collector 独家认领」（`source_index.build_primary_by_category` 按 `COLLECTOR_CLASSES` 声明序，与 CollectionService 注册序一致），且注入写实例副本不污染类常量。paper 窗口改为只过滤自身领域源。PATCH 复活语义抽到 `source_activation_service`：`disabled`/`retired` → `grace`（清失败计数/cooldown），`dead` 仍只走每日探活漏斗。
+- **核心变更**:
+  - `declared_pool.py`(新): `DeclaredPoolMixin` — `sources` 赋值同步声明池快照；`_set_fetch_sources` 只改抓取集。
+  - `base.py`: 继承 mixin；`collect()` 三处 `self.sources =` 改 `_set_fetch_sources`；`by_name`/renderer/回填/出口白名单改读 `_declared_sources()`；主归属与兄弟认领判定委托 `source_index`（780 行，回到阈值内）。
+  - `source_index.py`: 新增 `build_primary_by_category` / `claimed_by_sibling` / `is_primary_for_category`；主归属只对 `COLLECTOR_CLASSES` 内登记的类生效（测试替身不参与）。
+  - `paper_sources.py`: 删除二次白名单过滤（基类统一做，且原实现就是自噬点）。
+  - `arxiv_paper_collector.py`: 窗口只过滤 `PAPER_SOURCES` 自身领域名，其余行透传。
+  - `collection_pipeline.inject_custom_sources`: 只注入主 collector；`c.sources = list(常量) + extra` 写实例副本。
+  - `source_activation_service.py`(新) + `source_system_api.py`: PATCH 开启时同步 status → grace，响应新增 `revived`；API 文件 154 → 118 行（回到 150 行治理内）。
+  - **B-0535 复核回改（同日）**: `declared_pool.py` 新增 `_sync_custom_sources()` —— 以「上次注入前的声明池」为基准幂等同步（先剔除上轮注入 URL 再追加本次 `extra`，`extra==[]` 即撤销），替换 `inject_custom_sources` 里以 `c.sources`（上轮抓取集）为基准的重建；`catchup_service.py` 的 save / restore / 过滤 / 计数全部改走 `_declared_of()`（声明池优先，MagicMock 测试替身回退 `sources`）；`run_single_source` 的 collector 归属查找改用声明池（否则未到期轮会错配到首个 collector）；`BaseCollector.__init__` 调 `_init_declared_pool()` 落实例副本，杜绝就地 `append` 污染类常量。
+  - `test_source_system_api.py`: 原精确相等断言随 `revived` 字段更新；新增 2 条复活/死源守卫。
+  - `test_dev0535_...py`(新, 12 条): paper 三 tick 恢复 / 声明池独立 / 手工源主归属 / 类常量不被污染 / paper 窗口透传 / grace 态进轮转 / 禁用后立刻停抓 / 多轮不堆积 / catchup 备份走声明池 / 同 URL 不误删既有源 / 同 URL 不双抓 / dead 排除集生效。
+  - **B-0536 复核回改**: `_sync_custom_sources` 改为「基线池 + (name,url) 身份键去重追加」（旧实现按裸 URL 差集，会误删同 URL 既有源并造成同 URL 双抓）；新增 `_set_exclusions()` 显式排除集供 catchup dead 过滤（旧做法从声明池删名字会被出口规则重新纳入，过滤无效），catchup `finally` 清空。3 条新守卫已验证在旧实现上 FAILED。
+  - **B-0537 复核回改**（同日 20:40）: 三条 P1 收敛到**同一个函数** `declared_pool._finalize_fetch_sources()` —— 排除集与同端点去重都必须作用在「最终抓取集」上，因为 registry 出口无法覆盖常量回退路径（生产 `ai_security` 0 表行 + 2 个 dead 源，死源仍每轮被采）。去重从声明池彻底移除（放声明池会误删合法共用入口），`BaseCollector.collect()` 只在两条装载路径之后调一次收尾函数；`catchup_service._attempted()` 按声明池扣除排除名计数。
+  - **去重键口径（全量测试抓出的新回归）**: 初版按展示用 `url` 去重，把 arXiv 14 个领域源共用的 `https://arxiv.org/` 当成重复，一轮只剩 1 个领域 → `test_rotation_two_rounds_pick_different_domains` 变红。改为 `rss_url > api_url > url` 的**真实端点**键，与 `fetch_source` 的 rss → json → html 分支顺序一致。新增守卫 `test_fetch_dedup_uses_real_endpoint_not_display_url`，旧口径实测 `kept=['AI']`（有区分力）。
+  - 顺手把收尾逻辑从 `base.py` 迁出（809 → 786 行，回到 800 阈值内），`large_file_guard` 随之变绿。
+- **测试验证**:
+  - `pytest backend/tests/test_dev0535_declared_pool_and_primary_owner.py` → **16 passed**
+  - `pytest backend/tests/test_catchup_phase9.py` → **12 passed**（新增 1 条真实 catchup 声明池守卫）
+  - `pytest backend/tests/test_source_system_api.py` → **8 passed**
+  - 受影响范围定向回归（crawler_sources / collectors / collection_service / pipeline_p1 / arxiv / catchup / dev0534 / source_system_api / dev0535）→ **124 passed**；`arxiv + dev0535 + large_file_guard` → **31 passed**
+  - `ruff check backend/` → All checks passed
+  - `python scripts/generate_meta.py --check` → 7/7 OK（jobs 57 / collectors 19 / routers 82 / services 151 / core_routers 72 / migrations 154）
+  - 行数：`base.py` 786（≤800）· `declared_pool.py` 174 · `source_system_api.py` 118（≤150）
+  - 全量 `pytest backend/tests/ -q --ignore='*_smoke.py' -p no:randomly` → **5037 passed / 5 skipped / 0 failed @1148.2s**（B-0536 轮 5030 → +7；B-0537 轮曾出现 5034 passed / 2 failed 的 arXiv 与 line-guard 回归，本轮回改后归零）
+- **潜在风险**:
+  - 主归属规则改变手工源落点：SECURITY 手工源从此只由 SecurityCollector 抓（原先 GDELT 也抓）。若将来希望手工源绑定次 collector，需在 `custom_sources` 增加目标 collector 字段（当前 schema 无此列）。
+  - `PATCH` 复活固定落 `grace` 而非 `active`：源需 3 轮真实产出才升 active，UI 上会显示"恢复中"；这是刻意设计（不把未验证源标成健康）。
+  - `dead` 源仍无法经 PATCH 复活（只走 03:00/03:30 探活）；若 owner 需要手工强制复活，需另开"强制复活"审计动作。
+  - 声明池快照在 `__setattr__` 中生成：若某子类在 `__init__` 之前依赖 `_declared_pool` 会读不到，当前无此用法。
+  - `_baseline_pool` 取自实例初始化时的类常量。若某个 collector 在运行期**刻意**改类常量（当前全仓无此用法），基线不会跟着变；这比「按 URL 差集」安全，但需要新增长期源时改常量并重建实例。
+  - 手工源与既有源**完全同端点**（rss_url/api_url/url 逐级取到的值相等）时，本轮只抓一次（先出现的源胜出）；声明池两条都保留，归属不受影响。若两者需要分别抓取，必须在端点上区分（arXiv 14 领域即共用展示页、靠 `rss_url` 区分，属正确形态）。
+  - N9（跨批同 URL 归属冻结）未修，属 dedup/upsert 语义变更，独立批处理。
+## [DEV-0534] 2026-12-09 · 微信通道放弃 + 潜伏缺陷/旧问题修复 + HN 归属确定性
+
+- **时间**: 2026-12-09 08:30
+- **类型**: 重构（通道退役）+ Bug修复（has_cat 矛盾态 / GDELT 重复抓取 / HN 归属漂移）
+- **关联模块**: `collectors:wechat` · `collectors:registry` · `collectors:attribution` · `crawler_sources:migration`
+- **关联文件**: `backend/collectors/{base,fetchers,sogou_search,item_builder,source_index,attribution}.py`, `backend/collectors/{security,ai,finance,tech,startup}_collector.py`, `backend/services/{collection_service,collection_pipeline}.py`, `backend/scripts/seed_crawler_sources.py`, `backend/repository/migrations/157_retire_wechat_channel_residuals.sql`(新), `backend/tests/{test_crawler_sources,test_pipeline_p1_fix,test_collectors,test_collection_service}.py`(改), `backend/tests/test_dev0534_wechat_retire_attribution.py`(新 19 用例)
+- **问题描述**（四项，均有实测复现）:
+  1. **微信通道已死但仍在轮转**：`renderer="wechat"` 共 **30** 源（security 11 含同名 wechat 版「安全内参」/ ai 6 / finance 5 / tech 5 / startup 3），全部走搜狗微信镜像；`fetch_weixin_html` 对微步在线/绿盟/360 实测一律返回 0 字节。通道不可用，但常量仍保留；迁移 155 只标停了 security+ai 的 17 条，finance/tech/startup 的 13 条仍在轮转，每轮产生空跑失败记录，页数统计失真。
+  2. **has_cat 潜伏缺陷**：`_load_sources_from_registry` 用 `(status IS NULL OR status != 'disabled')` 判「分类已注册」。`disabled + enabled=1` 矛盾态会被判否 → 回退类常量 → 常量同名源被复活重抓。生产库当前 0 行，但「只改 status 不改 enabled」的治理动作会被静默绕过。
+  3. **GDELT 重复抓取 + 解析器错配（旧问题）**：`GDELTCollector.category=SECURITY` 继承基类按 category 装载，拿到 `SecurityCollector` 全部 9 条表行，与 SecurityCollector 各抓一遍；GDELT 的 `_parse_json` 只认 `{"articles":[...]}`，接到 secrss dict / WP list 必失败，源健康度记到错误 collector。同类问题存在于 TECH 5 / FINANCE 2 / PAPER 6 个 collector（仓内 `PaperProviderMixin` 早已有 name 白名单解法，只覆盖 paper）。
+  4. **HN 三链路归属漂移**：HNCollector(topstories) / TechCollector(hnrss frontpage) / AICollector(hnrss newest) 同一篇产出同一 `hn:item:{sid}`，`upsert_many` 是 latest-wins，`asyncio.gather` 完成顺序不定 → 同一文的 category/source 每轮在 TECH 与 AI 间随机漂移。
+- **实现思路**: (1) 通道放弃 = 删入口而非留桩——`fetch_source` 删 wechat/sogou 路由、删 `_fetch_wechat_source` / `_fetch_sogou_source`（净减 214 行），`sogou_search` 只留「恒返 None/[] 且不发请求」的退役桩 + 解析器（复活可复���、现有单测仍锚定）；(2) has_cat 改 `enabled=1 OR status NOT IN (disabled,retired,dead)`，同时兼顾「121 整类采集死」「用户全禁用→[]」「矛盾态不复活」三条契约；(3) 源归属隔离放进 `_load_sources_from_registry` 末尾，判据是「被**同 category 的兄弟** collector 常量认领」而不是「不在我的常量里」——后者会误删用户手工加的源；(4) 新增 `attribution.resolve_attribution`，在 upsert 前对整批同 id 候选按 `CATEGORY_PRIORITY → score → source 字典序` 选唯一赢家，输入顺序无关。
+- **核心变更**:
+  - `fetchers.py`: 删 wechat/sogou 两条抓取路径（HEAD 1043 → 817 行，同时把 `test_large_file_guard` 登记从 1043 **下调到 818**）；`no_fetchable_url` 守卫不再豁免 wechat。
+  - `base.py`: has_cat 口径修正（**复核 P1-N1 回改**：解耦「分类有无行」与「有无可轮转行」—— 只看 `all_rows` 是否为空判注册，末态行全 `disabled+enabled=0` 才按 121 语义回退，全 retired/dead 返回 `[]` 不复活）；`_load_sources_from_registry` 末尾加归属隔离；renderer/owner 索引拆到新模块 `source_index.py`（base 752 行，回到 800 阈值内），类属性 cache 与 patch 点不变。
+  - `attribution.py`(新) + `source_index.py`(新): 归属裁决 + 源索引。`_descending_name` **复核 P1-N2 回改**：旧 `chr(0xFFFF-ord)` 对非 BMP（emoji / CJK 扩展）抛 ValueError 炸掉整个 `run_once`；改为 `tuple(-ord)` + 尾部 0 哨兵，任意码点安全且严格符合「字典序较小者胜」。
+  - `sogou_search.py`: 删 HTTP 抓取与 `_fetch_html`，保留解析器；fetch/search 改为退役桩（HEAD 667 → 532 行）。
+  - 5 个 collector 常量摘除 **30** 个 wechat 源（HEAD 实测：security 11 / ai 6 / finance 5 / tech 5 / startup 3）。
+  - `item_builder.py`: 删 wechat 专用时效分支。
+  - `seed_crawler_sources.py`: 空 URL 守卫不再豁免 wechat/sogou。
+  - `collection_service.py` / `collection_pipeline.py`: 两条 upsert 路径（run_once / run_category）都接 `resolve_attribution`；**同时把 `report.total` 从「各 collector 产出之和」改为「归属合并后的真实条数」**——否则合并会把 total 虚高，`/api/refresh` 的 total 与 catchup 的 `items_ingested` 和真实入库数不符（复核视角自检发现并修复）。
+  - 迁移 157: 按精确 name 名单停用残留 wechat 行 + 补 `media_kind='wechat'` + 归档 `(搜狗)` 旧行；全部 UPDATE 带状态守卫、notes 带 LIKE 守卫（幂等）。
+- **测试验证**:
+  - `pytest backend/tests/test_dev0534_wechat_retire_attribution.py` → **24 passed**（微信常量清零 / 入口已删 / 退役桩不联网 / 迁移 157 停 finance + 幂等 + 不误伤 / has_cat 矛盾态不复活 + 121 语义 + 全禁用→[] + **全 retired/dead→[]（P1-N1 守卫）** / GDELT 与 TECH 五 collector 归属隔离 + 手工源不被误删 / 归属裁决顺序无关 + 6 排列同一赢家 + TECH>AI + SECURITY>TECH + **emoji 源名不崩溃（P1-N2 守卫）** + **前缀 tie-break 取短者**）
+  - `pytest backend/tests/{test_crawler_sources,test_pipeline_p1_fix,test_collectors,test_collection_service,test_large_file_guard}.py` → 全绿（含新增 `test_run_once_resolves_cross_collector_attribution`）
+  - `ruff check backend/` → All checks passed
+  - `python scripts/generate_meta.py --check` → 7/7 OK（--fix 顺带回写 migrations 154 / routers 82 / jobs 57 / services 150 / core_routers 72）
+  - 全量 `pytest backend/tests/ -q --ignore=*_smoke.py`（排除 5 个联网 smoke）→ **5013 passed / 5 skipped / 0 failed @906.8s**（基线 4993 → +20，本批新增 19 守卫用例 + 1 归属裁决用例，无回归）
+- **潜在风险**:
+  - 归属裁决会**减少** `report.total`（同 id 多候选合并为 1），`/api/refresh` 的 total 口径随之变化——属预期（反映真实入库条数），但历史对比数字会跳变。已把 total 计算点改到合并之后，保证「报告 total == upsert 条数」。
+  - 归属裁决只在 upsert 前生效；若某篇文章此前已以 AI 分类入库，后续 TRAFFIC 才含 TECH 候选且同 id，则整行按赢家覆盖（latest-wins 语义保留，仅「同批内」确定性）。
+  - `sogou_search` 解析器保留但无运行时消费者；若日后误把 wechat 源加回常量，`fetch_source` 会直接走 `no_fetchable_url` 干净失败（不会静默抓 0 字节），属有意的 fail-loud。
+  - 迁移 157 按 name 名单停源，与 155 同类风险：若将来有同名可用源（非微信），会被误停——名单已在 SQL 注释逐条列出，新增同名前须先改迁移口径。
+## [DEV-0533] 2026-12-08 · 信源覆盖按附件补齐 + 两条静默丢源链路修复
+
+- **时间**: 2026-12-08 20:05
+- **类型**: 功能开发（补源）+ Bug修复（seed 漏写 api_url / 同名源劫持 / 上游时间格式漂移）
+- **关联模块**: `crawler_sources:seed` · `security_collector:json` · `tech_collector:rss` · `publisher_registry:nsfocus`
+- **关联文件**: `backend/collectors/security_collector.py`, `backend/collectors/tech_collector.py`, `backend/collectors/base.py`, `backend/scripts/seed_crawler_sources.py`, `backend/quality/publisher_registry.py`, `backend/repository/migrations/155_source_coverage_wechat_retire.sql`(前批新), `backend/repository/migrations/156_restore_secrss_json_source.sql`(新), `backend/tests/test_crawler_sources.py`
+- **问题描述**: 以附件《安全资讯日报 2026-12-08》（13 条正文 + 11 条监管情报）为覆盖率基准逐条比对，发现三类问题：
+  1. **信源缺失**：附件第 5/6 条来自 Check Point Blog / Research，第 7~13 条来自 Hacker News Front Page，第 1 条来自绿盟科技 CERT —— 三者在本仓均无可用源（Check Point 完全无条目；HN 只有 topstories/newest 两个口径；绿盟仅官网空壳）。
+  2. **seed 漏写 `api_url`**：055 建表就有该列，但 `seed_crawler_sources.py` 的 INSERT 一直没有它。凡是 `renderer="json"` 的源（安全内参 / AIhot）一旦切表驱动，`_fetch_json_source` 拿不到端点，只能 fallback 到 url 首页解析，必然失败。这是「配置看着对、运行必失败」的静默缺陷。
+  3. **同名源 + 按名字批量停源误杀**：「安全内参」在 `SECURITY_SOURCES` 里定义两次 —— JSON API 版（`secrss.com/api/articles`，score 80）与 wechat 版（score 83）同名。复核更正（此前记录了错误因果）：seed 去重是「先出现者胜出」（`if prev is None or (enabled and not prev['enabled'])`），两条都 enabled 时**落库的是 JSON 条目**（priority=80 可印证，若 wechat 胜出应为 83），但该条目当时没有 `api_url` 列写入、`kind` 被错标 html。前批迁移 155 按 **name 名单** 批量停用「微信通道」，把这条**可用的 JSON 源**一并停掉（且误标 `media_kind='wechat'`）。真正的问题是「按名字批量治理 + 同名多形态」，不是「wechat 劫持」。
+  4. **上游时间格式漂移**：secrss 的 `published_at` 已从 Shanghai naive（`2026-07-31 18:32:00`）改成 ISO-8601 UTC（`2026-12-08T09:41:21.000000Z`）。旧解析只认前者，20 条全部 `published_at=None`，被 `item_builder` 的「无发布时间即拒收」整批丢弃。
+- **实现思路**: 以「附件信源清单 = 验收清单」为准做定向补齐，只补有实测可抓通道的源，不为凑数量硬接不可抓站点。
+  - 绿盟：官网 `nsfocus.com` 是 JS 空壳（466B），但官方技术博客 `blog.nsfocus.net` 暴露 WordPress REST（200 / 10 条，含 GeoServer、vCenter 漏洞通告），与附件 CERT 口径同源 → 走 `renderer=json`，不复用脆弱 HTML 列表解析。
+  - HN Front Page：既有两条 HN 线分别是 Firebase topstories（TECH）与 hnrss newest（AI），都不产出「首页榜」口径 → 单列一个新源，不动既有语义。
+  - 安全内参：删除重复的 wechat 别名，保留唯一 JSON 定义；解析器改为「带时区后缀走通用 ISO 解析，naive 才按 +08:00 解释」，同时兼容新旧两种上游格式。
+  - seed：补 `api_url` 列与 `kind=json` 判定（同时带 `rss_url` 的 AIhot 仍标 rss，因为 RSS 分支优先，标 json 反而失真）。
+- **核心变更**:
+  - `security_collector.py`: 新增 `Check Point Blog`(82) / `Check Point Research`(84) / `绿盟科技博客`(80)；删除重复的「安全内参」wechat 条目；`_parse_json` 改为按响应类型分发（list → WordPress，dict → secrss），`_parse_secrss` 兼容 ISO-Z 与 legacy naive，新增 `_parse_wordpress_posts`。
+  - `tech_collector.py`: 新增 `Hacker News: Front Page`（`hnrss.org/frontpage`, 72）。
+  - `seed_crawler_sources.py`: INSERT 补 `api_url` 列；`kind` 增加 json 分支。
+  - `publisher_registry.py`: 新增 `checkpoint.com` / `blog.checkpoint.com` / `research.checkpoint.com` / `blog.nsfocus.net` 映射，使企业博客、研究博客、官网企业站三者可区分。
+  - `tech_collector.py` + `fetchers.py`: 新增 `Hacker News: Front Page` 时发现同批入库重复 —— 该源与 `HNCollector` 会抓同一篇 HN 文章（实测重叠 2~14 条），前者 id=URL 指纹、后者 id=`hn:item:{sid}`，而 `upsert_many` 的 URL 复用只查批次**开始前**的库内快照，批内两条都按自身 id 插入 → 同 URL 两行。修法：RSS 抓取把 `<guid>` 透传为 `raw["guid"]`，新增 `_rss_native_id` 钩子（默认 None），TechCollector 对 HN 系源从 guid 提取 story id 复用 `hn:item:{sid}`。临时库实测：修前 2 组重复（29 行 / 27 唯一 URL），修后 0 组（26 行 / 26 唯一）。
+  - `base.py`: 注册表合并语义修正 —— 表内启用行优先，但「常量启用且无法入表」的源（wechat/sogou 无 url，被 seed 守卫按设计排除）必须回填；`retired`/`disabled`/`dead` 三类终态都不复活。此前 `self.sources = registry` 整体覆盖，导致安全类 21 个启用源里只有 5 个在跑。
+  - `base.py` 复核修正（本批引入的 2 个 P1，独立 reviewer 发现）: ①回填分支漏 `status='dead'` → 死源被复活（生产库命中 `finance:金十数据`），已并入 governed_off；②回填完全跳过 `_cadence_due` → 表行即使 cadence 未到期也被常量补回重抓（实测 55/55 enabled 行全部重抓），改为「有 URL 但被节奏/终态跳过的名字记入 blocked_names 不回填，只有 url/feed/api 全空才回填」。`has_cat` 排除 disabled 的既有语义**保留不动** —— 那是 migration 121 （YouTube×2 disabled 落库导致 security 整类采集死）的修复，改动它会恢复更严重的 bug；其「全 disabled 分类回退常量」副作用已作为已知项记入代码注释（代价是 wechat 空跑，非误入库）。
+  - `ai_collector.py` 复核修正: AI 分类 `HackerNews`（hnrss newest）与 TECH `Front Page` 会抓同一篇文章，前者走 URL 指纹 id、后者 `hn:item:{sid}` → 跨分类同 URL 双行（实测稳定 2 行）。补同款 `_rss_native_id`，两边统一原生 id。
+  - `migrations/156`: 把被 155 误杀的「安全内参」行纠正为 JSON 源并重新启用。只改 `name='安全内参'` 一行；`notes` 追加加了「未追加过」守卫，手动重跑 3 次长度不变（复核指出原版每次追加，生产仅靠 `schema_version` 单次执行兜底）。
+  - `security_collector._parse_json` 复核修正: 原「list→WP / 其余→secrss」两分支在结构漂移时静默返回 []（secrss 改返回 list 会被当 WP 全丢；WP 返回错误 dict 会被当 secrss 全丢），健康机只看到「无产出」。改为严格校验 list 必须有 `link`、dict 必须有 `data`，否则抛 ValueError → `_fetch_json_source` 记 `parse_error`（可见错误）。
+- **测试验证**:
+  - `test_crawler_sources.py` 用例 10 → **24**（本批新增 16：Check Point×2、seed api_url、安全内参唯一定义、ISO-Z、legacy naive、WordPress、绿盟发布者、HN TECH 原生 ID、RSS guid 钩子、AI 原生 ID、回填 respect cadence+dead、回填覆盖 url-less wechat、JSON 结构漂移抛错 等）
+  - `pytest backend/tests/test_crawler_sources.py backend/tests/test_collectors.py backend/tests/test_hn_collector.py -q` → **46 passed**
+  - 全量 `pytest backend/tests/ -q`（`--ignore` 5 个联网 smoke：`test_e2e_real_pipeline` / `test_real_sources_smoke` / `test_live_ai_smoke` / `test_collector_network_smoke` / `test_network_integration`）→ **4984 passed / 5 skipped / 0 failed** @827s（首轮，HN 去重与复核修正**之前**）
+  - 受影响面回归 `pytest -k "collector or crawl or rss or source or hotspot_repo or collection"` → **631 passed / 4360 deselected**（首轮修法后）
+  - `ruff check backend/collectors/ backend/tests/test_crawler_sources.py` → All checks passed；`scripts/generate_meta.py --check` → 7/7 OK（migrations 计数 153 = 真实 .sql 文件数，066–069 为历史缺口）
+  - 真实抓取：`SecurityCollector().collect()` → 22 条（安全内参 20、Check Point Research 1、Check Point Blog 1）；逐源：FreeBuf 12、Check Point 各 1/raw 15 与 1/raw 10、绿盟博客 raw 20 但 0 入库（时效窗口，见风险）
+  - **F5 两轮复核后终态全量**: `4993 passed / 5 skipped / 0 failed` @817s。第二轮复核新发现 1 条 P1（`retired + enabled=1` 被表行主循环纳入），已修：批量闸覆盖 `dead/retired/disabled` 三类终态，同时保留 `only_source` 强刷豁免（否则死源无法探活救回），并补 3 个 parametrize 用例。`test_large_file_guard` 曾因 `fetchers.py` 1043→1059 变红，已把 `_rss_native_id` 默认实现移到 `BaseCollector`、`fetchers.py` 净减到 **1042 行**。
+  - **复核口径更正（第二轮）**: ①155 头注「11 个 wechat」实际是 10 个 wechat + 1 个同名 JSON（安全内参），已改；②156 头注「wechat 胜出落库」与 155 矛盾，已统一为「先出现者胜出，落库的是 JSON 条目（priority=80）」；③`has_cat` 副作用描述有误：常见治理形态 `disabled+enabled=0` 走 `return []` 不回退，只有 `disabled+enabled=1` 矛盾态才回退，注释已按实测改正（代码不改，理由：排除 disabled 是 migration 121「整类采集死」的修复）。
+  - **复核口径更正**（独立 reviewer 指出，均已在文档中改正）: ①早前「wechat 劫持落库」因果链错误 —— seed 去重是「先出现者胜出」，落库的是 JSON 条目（priority=80 可印证），真问题是 155 按 name 批量停源误杀同名 JSON 源；②早前「91 passed / 修法后 70」实为「5 文件 93 / 4 文件 70」，91 不可复现；③「新增 9 条」在复核时点为 10 条，上好最终为 16 条；④155 头注「10 个 wechat」实为 11 个，已改。
+- **潜在风险**:
+  - 绿盟博客更新频率低（最新 12-02 早于本周一），被 `item_builder` 的本周窗口过滤为 0 产出 —— 属设计内行为（宁缺毋滥），非抓取失败。若需要「厂商通告」类周更源，需单独讨论窗口策略。
+  - 附件里的 360数字安全、奇安信威胁情报中心均为微信公众号内容；微信通道实测 0 字节已由前批如实标记 disabled。`cert.360.cn` 虽有 JSON 接口但数据停在 2024-04，不可用；奇安信博客是 SPA，无 Playwright 环境下不可解析。三者均未硬接。
+  - 附件 11 条监管情报来自「网信办 / 工信部 / 公安部」政府公开数据库，与本仓 `crawler_sources` 不是一套体系，本批未纳入。
+  - 微信通道如何恢复（RSSHub / 自建代理 / 放弃）仍待 owner 拍板。
+  - **已知潜伏缺陷（非本批引入，未修）**: `has_cat` 排除 `status='disabled'`，若某分类被治理成「全部 disabled」，
+    会回退类常量并把同名 wechat 源带回轮转（实测 10/10 重抓）。当前生产库无此形态分类；代价是空跑（通道 0 字节），
+    不产生误入库。改动它会恢复 migration 121 的「整类采集死」bug，故本批只记录不修，待 owner 决定治理口径。
+  - **已知重复抓取（非本批引入，影响面被本批扩大）**: `GDELTCollector`(category=SECURITY) 与 `SecurityCollector`
+    共用同分类表行，各自都会抓一遍同样的源（本批新增 3 源后从 6 条扩到 9 条），且 GDELT 用 `{"articles":...}`
+    解析器解 secrss/WP 结构必然失败。属既有架构问题，建议单开批次处理。
+## [DEV-0532] 2026-12-08 · 多模型闸门 + 分阶段录入（agnes-3.0-pro 单点判准入，通过后并发加工）
+
+- **类型**: 功能开发（新链路）+ 配置变更（模型路由 / 代理默认）+ 重构（scheduler 拆分）。
+- **关联模块**: `intel_gate:verdict` · `intel_gate:enrich` · `proxy:ai_egress` · `scheduler:intel_gate`。
+- **关联设计**: `docs/audit/MULTI_MODEL_STAGING_GATE_2026-12-08.md`（新增，先设计后实现）。
+- **PRD**: `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §2.4 追加本批权威说明。
+- **问题描述**: 旧链路只有一条宽判据（「与安全/AI/技术相关」），消费电子、硬件导购全部放行，过滤靠事后打标；`hotspots` 里 81% 落在 `intel_domain='other'`。同时缺「判准入」与「加工成型」两个阶段位，无法回答「读者愿意看的比例」。
+- **实现思路（第一性原理）**: 把「值不值得看」和「说了什么 / 对我有什么用」拆成三个独立角色 —— S1 闸门单选 allow/reject（agnes-3.0-pro），通过后 S2 结构化与 S3 导读**互不依赖 → 并发**。闸门是加工前置，故串行；不新建表，复用 `hotspots` 行上的两个状态位承载阶段，避免再造一套「双本体」。
+- **核心变更**:
+  - `backend/repository/migrations/154_hotspot_gate_enrich.sql`（新）: `hotspots` 加 14 列（gate_* / enrich_*）+ 2 索引；列名刻意避开 `quality_flags`（后者是质量检查标记，语义不同）。
+  - `backend/services/llm/model_router.py`: 新增 `ModelTier.GATE`；`_route_from_config` 改为**精确任务键优先于档位键**（否则 `gate_verdict` 会被 `t1_score` 的档位 override 劫持）。
+  - `config/llm.yaml`: 新增 `gate_verdict` / `enrich_struct` / `enrich_brief` 三条 override（均 agnes-3.0-pro）；agnes 各任务模型由 3.0-flash 切 3.0-pro，并加 `extra_request_body.reasoning_effort: "none"`。
+  - `backend/services/intel_gate_service.py`（新）: `judge_one` / `structure_one` / `brief_one` / `enrich_one` / `run_gate_batch` / `run_enrich_batch` / `claim_*` / `save_*` / `list_items` / `reset_item` / `pipeline_counts`。失败语义刻意与采集热路径相反：**闸门失败落 `error` 不放行**（避免「模型挂了 → 噪声全进」），S2/S3 单路失败降 `partial` 保留另一路产物；10 分钟租约可重领。
+  - `backend/api/intel_gate_api.py`（新）: 4 路由 `/status` `/items` `/run` `/items/{id}/retry`，零 SQL（SQL 留 service 层，守 `test_api_layer_has_no_direct_sql`）。`_registry_extensions.py` + `core/routers.py` 无条件注册（闸门属资讯链路勤劳件，不该被扩展 gate 关掉）。
+  - `backend/scheduler/job_registration.py`（新，586 行）: 原 `_register_*` 七个方法逐字搬出为 `JobRegistrationMixin`；`scheduler.py` 803 → 262 行。新 job `intel_gate` 每 10 分钟（`HOTSPOT_GATE_BATCH`=20 / `HOTSPOT_ENRICH_BATCH`=8）。
+  - `scripts/generate_meta.py`: jobs 计数改为 `schedule.py` + `job_registration.py` **两文件合计**（拆分后否则反查成 0，假绿）。
+  - `backend/services/ai_hub/proxy_bridge.py`（新）: `proxy_for(url)` 单点，`gateway.py` / `service.py` 11 处 httpx 接入；本批**补齐** `image_service.py` 2 处 + `pool.py` 1 处（此前仍直连，与 `/api/proxy` 声明的 `proxy_covers_ai_egress: true` 不一致）。
+  - `backend/api/proxy.py`: 新增 `default_mode` + `proxy_covers_ai_egress` 字段；`backend/proxy_config.py` 的 `DEFAULT_MODE = "builtin"` 即「默认开启」的代码真源（不依赖本机 gitignored 的 `proxy_config.json`）。
+  - 前端: `api/intelGate.ts`（新，含 `STAGE_LABEL` 人话映射）、`components/sentinel/work/IntelPipelineCard.tsx`（新，四段计数 + 成型率 + 样例 + 手动推进）、`WorkBriefTab.tsx` 顶部挂载、`sentinel.css` 样式、`ProxySettings.tsx` + `api/settings/security.ts` 明示「AI 出口也走此代理」。
+- **测试验证**:
+  - 全量 pytest（排除 5 个依赖容器网络/socket 的环境文件）: **4976 passed / 5 skipped / 0 failed**（895.38s，最终基线；较初版 4970 净 +6 = 复核修复新增 4 条 + 并发/backlog 各 1 条）。
+  - 前端: `tsc --noEmit` 0 错；**118 文件 / 850 passed**（新增 `IntelPipelineCard.test.tsx` 5 条）。
+  - 行数门禁: AI 出口判定挪进 `proxy_config.ai_egress_all_via_proxy()` 并压缩注释，`hotspot_repo.py` / `api/proxy.py` 现 **1578 / 148 行**（均在限内），两条守卫转绿。
+  - 定向: `test_intel_gate_service.py` **12 passed**；`pytest -k "image or pool or proxy or intel_gate"` **95 passed**；`test_proxy_builtin_fallback.py` **47 passed**（含本批新增 2 条守卫）。
+  - 新增守卫: `test_ai_hub_egress_all_go_through_proxy_bridge` 扫源码断言 ai_hub 每个出站 httpx 都带 `proxy=_proxy_for(...)`，防声明漂移。
+  - 静态门: `ruff check backend/` 全绿；`generate_meta --check` OK（57/82/150/72/19/151/21）；前端 `tsc --noEmit` 0 错。
+  - **真实 HTTP 端到端**（服务 `HOTSPOT_DISABLE_SCHEDULER=1 python run.py`，真实 agnes 云端）:
+    - `POST /api/intel-gate/run {"gate_limit":24,"enrich_limit":6,"window_hours":48}` → `{"gate":{"claimed":24,"allowed":20,"rejected":4,"error":0},"enrich":{"claimed":6,"ready":6,"partial":0,"failed":0}}`，**47.8s**。
+    - 封闭性抽验: IT之家 20 条 → allowed 2 / rejected 18（小米手机、家电、游戏、汽车全部筛除）；arXiv 批次 allowed 28 / rejected 2。
+    - 加工产物抽验: `enrich_payload` 含 title_zh / summary / key_points / entities / severity / tags / confidence；`enrich_brief` 为「说了什么 + 对我意味着什么 + 可做什么」三段式导读。
+    - 计量口径: `allowed` **不复位** `is_hidden`（该列还被质量检查 / semantic_reject 共用）；`rejected` 才置 1（打标隐藏、不删行、可回溯）。
+    - **复核修复后复跑**（同一服务、真实云端）: `{"gate_limit":10,"enrich_limit":4,"window_hours":48}` → `{"gate":{"claimed":10,"allowed":8,"rejected":2,"error":0,"skipped":0},"enrich":{"claimed":4,"ready":4,"partial":0,"failed":0,"skipped":0}}`，**32.5s**；并发对照: 第二个请求 `{"claimed":0,...,"skipped":1}`（让行生效，未重复消费）。
+    - `GET /api/intel-gate/status` 现返回 `gate.backlog`: **9368**（超 7 天、自动调度不领取的历史存量），与 `pending=10877` 分列。
+    - `GET /api/proxy/settings` → `default_mode: "builtin"`（默认开启）/ `proxy_covers_ai_egress: false`（默认 provider 为 pi 子进程，如实否认全覆盖）。
+  - 模型选型实测（48 条标注，17 allow / 31 reject）: agnes-3.0-pro 精确率 0.89 / 召回率 0.94 / 0 错误 / 均 2.4s；`2.5-pro-theta|beta` 10 条后 429、10 并发仅 4/10 → 不作默认。`reasoning_effort=none` 后 1.3s / 17 tokens；不传则 reasoning 吃光 max_tokens → content 空串（生产 `semantic_filter` 33% 失败率根因）。
+- **潜在风险**:
+  1. 闸门结果**尚未回写 `intel_items`**；`intel_extraction` 仍按既有条件跑，未按 `gate_status='allowed'` 前置 → 两条链路并行，尚未串成「先判后提」。
+  2. 工作台「今日简报」正文**仍未消费** `enrich_brief`，本批只落地流水线状态卡与样例展示。
+  3. `t3_summary` 指向的 `deepseek-v4.1-flash` 在当前套餐**权限拒绝**（旧配置缺陷，未修，继续影响深度阅读链）。
+  4. `semantic_filter` 仍走 `t1_score` → pi 子进程超时路径，本批只新建旁路闸门，未替换旧路径。
+  5. 闸门只覆盖 `hotspots` 不覆盖 `intel_items`；存量 pending **10877 条**（其中超窗 backlog 9368），按 20 条/10 分钟 ≈ 91 小时，未做额度预算评估。
+  6. 导读存在**过度演绎**：如「HN 仅 1 分的工具贴」被写成「建议立即压测」，需下批在 BRIEF_PROMPT 增加置信度门槛。
+  7. 调度为 `max_instances=1` + `coalesce=True`，单轮超 10 分钟会跳过下一轮（当前 24 条 47.8s，余量充足，存量清仓期需观察）。
+- **独立复核（`reviews/B-0532.md`，无上下文 reviewer）发现并已修复的 6 项**:
+  1. **重采复活已筛除条目（最高风险）**: `hotspot_repo.upsert_many` 的 `ON CONFLICT` 里 `is_hidden = excluded.is_hidden` 只按 `quality_flags` 单向推导，不看 `gate_status` —— 同 URL 重采会把 `rejected` 条目恢复可见，而它又不在 `claim_batch` 集合里 → 「隐藏失效 + 永不重判」。修法: `_HIDDEN_FLAGS` 纳入 `semantic_reject`; `ON CONFLICT` 改为 `CASE WHEN excluded.is_hidden=1 OR gate_status='rejected' OR quality_flags LIKE '%semantic_reject%' THEN 1 ELSE 0 END`。回归: `test_recollect_does_not_resurrect_gate_rejected` / `..._semantic_reject` **通过**。
+  2. **`reset_item` 放回可见却不重扫**: 复位 `is_hidden=0` 但不清 `semantic_checked` 标记 → 语义门永不重扫。修法: 重置时摘掉 `semantic_checked` / `semantic_reject`（保留 `no_published_at` 等事实性标记）。回归: `test_reset_item_clears_semantic_flags` **通过**。
+  3. **空 JSON 记成 ready**: 模型返回 `{}` 时 `_normalise_struct` 补出全空字段，被 `enrich_one` 判为成功。修法: 结构化结果必须含 `title_zh`/`summary`/`key_points` 之一，否则记 `empty_struct` 走 `partial`。回归: `test_empty_struct_json_is_not_ready` **通过**。
+  4. **超窗存量永久卡死**: `claim_*` 带 168h 硬窗口 → 实测 **9186/10877** 条待判条目永不处理，而 `pipeline_counts` 仍算「待判别」，工作台数字永不下降。修法: `window_hours` 改为「仅限制自动调度」的显式参数（`None`=不限，供人工清仓）；新增 `gate.backlog` 单列超窗存量；前端显示「待判别 N · 历史存量 M」。回归: `test_backlog_counts_out_of_window_pending` **通过**。
+  5. **`proxy_covers_ai_egress` 假声明**: 该字段原写死 `true`，但默认 provider 是 `pi` 子进程（`subprocess.run` 自行出网，不经代理）。修法: 改为按实际 default_provider 计算（`pi`/`ollama` → `false`）；前端对应显示限定文案。实测接口返回 **`ai_egress: false`**。
+  6. **YAML `temperature`/`max_tokens` 是死配置**: ai_hub `generate` 只透传调用点参数，不读 `task_overrides`，故 `enrich_brief.temperature: 0.3` 实际恒为 0.0。修法: 闸门服务新增 `_task_knob()` 真实消费 override。回归: 全套 83 passed。
+- **复核期间并行发现并修复（主 agent 自查）**: `run_gate_batch` / `run_enrich_batch` 领取仅 `SELECT`、无原子性 —— 手动 `/run` 与每 10 分钟 job 并发会重复领同一条、重复计费。修法: 非阻塞 `_BATCH_LOCK`（后来者直接让行，不排队堆积）+ 返回值新增 `skipped` 区分「让行」与「队列真空」。**真实 HTTP 并发验证**: 第一请求 `claimed:6`，3 秒后第二请求返回 `skipped:1`（未重复消费）。
+## [DEV-0531] 2026-12-08 · 双本体 KPI 口径迁移（阶段 A）· 设计先行 + 删 signals_today/signals_ratio
+
+- **类型**: 架构债拆除（先设计后实现）；零端点增删（routers 81 / services 149 不变）；删 1 metric + 1 service 方法。
+- **关联模块**: `kpi:signals_ratio` · `metric:signals_today` · `v1_signals_api:freeze`。
+- **关联设计**: `docs/audit/DUAL_ONTOLOGY_KPI_MIGRATION_2026-12-08.md`（新增，先设计后实现）。
+- **背景**: `docs/audit/REPO_QUALITY_ANALYSIS_2026-12-07.md` D4「双本体拖累 KPI」判 P1；owner 指示"单独开一批、先做 KPI 口径迁移设计再做删表"。
+- **复核更正（审计 D4 事实纠偏）**: 审计把 `v1_materials` 9411 / `v1_signals` 9305 统称"零消费者应删"，**复核实测两表承重不同、不能一起删**：
+  - `v1_materials` **承重** —— `source_kind='intel_item'` **107 行**是 K1 溯源链锚点（`v1_knowledge.source_intel_id` **107** 一一对应；`kernel_kpi.trace_rate` / `judgment_service` / `case_service` / `knowledge_common` / `knowledge_ai` 校验读）。**不可删**，只待清 `source_kind='url'` 9306 行存量。
+  - `v1_signals` **近死表** —— 自动采集桥 V3-2 已删，最后写入 2026-12-02；前端 `/api/v1/signals` fetch 零调用；仅剩 3 处 KPI/metric 计数 + `commit_intent` 显式路径 + `case_service` 立项绑定。
+  → **真问题是"KPI 把停写只读投影当分母"，不是"删两张表"**。故本批先迁 KPI 口径，暂不删表。
+- **核心变更（阶段 A，只改读点不删数据）**:
+  - `backend/config/metric_registry.py`: 删 `signals_today` 注册项 + 从 `metric_window` 的当日窗口集合移除；未知 id 走 `metric_definition` KeyError。
+  - `backend/services/metric_service.py`: 删 `signals_today` 分支。
+  - `backend/services/kpi_service.py`: 删死方法 `signals_ratio`（零调用、分子为停写表恒失真）；更新模块 docstring。
+  - `backend/api/v1_signals_api.py`: 顶部标注「待退役」，入 C-5 冻结候选第三批。
+  - `docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md`: 新增 §5 第三批候选行（含审计脚本假阳性说明）。
+  - `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §3.1: 回写 KPI 迁移结论 + `v1_materials` 不可删的复核更正。
+  - 测试更新: `test_metric_registry.py`（11→10 metric，删 signals_today 断言）；`test_kpi_api.py`（删 `test_signals_ratio_reference_math`）。
+- **未做（设计 §5 阶段 B/C，需 owner 裁决/数据演练）**: B = 清 `v1_materials` url 9306 行；C = `v1_signals`/`v1_subjects` 整表 DROP（依赖 `commit_intent` 去留裁决）。`triage_latency` 保留读 `v1_signals`（无 case→intel 直连路径，历史只读投影仍有效，如实记录样本冻结）。
+- **测试验证**:
+  - 定向: `pytest test_kpi_api test_metric_registry test_workbench_kpi_api test_kernel_kpi test_v1_signals_api test_signal_service test_workflow* -q` → **50 passed**；metric 单测 16 passed。
+  - 全量 pytest（排除容器不可用 sandbox/socket 5 文件）: **4884 passed / 5 skipped / 0 failed**（746s；较上批 4886 净 −2 = 删 `test_signals_ratio_reference_math` + 1 signals 断言）。
+  - 静态门: `ruff check` 六文件 All passed；`generate_meta --check` 81/71/149/150/21 OK（routers/services 不变，未删 router）。
+  - 审计脚本: `audit_zero_consumption_endpoints.py --json` 仍 383 端点 / 80 零消费（本批未动路由）。
+- **潜在风险**: ① `triage_latency` 依赖的 `v1_signals` 只读投影样本会"冻结"在 2026-12-02（signal 停写后不新增），前端 `WorkflowOverviewPanel` 显示的分诊时延不再随新 case 更新——属产品口径事实（signal 停产），已在设计文档如实登记，非代码缺陷；
+  ② `GET /api/metrics/signals_today` 现由 `health_stats.metric` 捕获 `metric_definition` 的 KeyError → 返回 **404**（非 500，已实测代码路径），语义为「未知 metric」；若产品要求 410 Gone 语义，下批随 C-5 统一垫片；
+  ③ 阶段 B 删 9306 行真实数据前须备份 + 回滚演练，不可无备份直删。
+## [DEV-0530] 2026-12-08 · P2 治理批 · 零引用 mock 组件删除 + `_now_iso` 33 处收敛 + 版本单源守卫
+
+- **类型**: 清理 / 重构 / 新增守卫；零端点增删（CR-1 净增 0），services 计数保持 149。
+- **关联模块**: `frontend:sentinel` · `backend:time-util` · `release:version`。
+- **背景**: 承接 `docs/audit/REPO_QUALITY_ANALYSIS_2026-12-07.md` 的 D8（工具函数重复）/ D9（原型外露）/ D7（版本号多套）。第一性原理复核后**只做可机械验证、低回归风险的三项**：
+  D9 零引用死代码删除、D8 纯副本收敛、D7 加不变量守卫；**不做** D11（useQuery 迁移，见「未实现」）。
+
+- **内容**:
+  1. **D9 删零引用 mock 原型（DEV-0529 审计点）**: `frontend/src/components/sentinel/PersonalAgentWorkbench.tsx`（627 行，含硬编码
+     `intelItems`/`initialKnowledge`/`initialActions` mock + `localStorage` 假数据）及其专属样式 `personal-agent.css`。全仓 grep 确认
+     **零外部 import**、tsx 覆盖率 0%。整对删除。Vitest **117 文件 / 845 passed** 不动、tsc 0 错。
+  2. **D8 `_now_iso` 33 处收敛**: 33 个模块（repository/api/services/scheduler/domain）各自定义 `def _now_iso(): return datetime.now(timezone.utc).isoformat()`
+     —— 逐字节相同。新建 `backend/utils/time.py::now_iso()` 单一源，33 处改为 `from backend.utils.time import now_iso as _now_iso`
+     （保留本地名 → 调用点 + monkeypatch 目标全部不变）。`ruff --fix` 清掉随之失效的 `datetime`/`timezone` 导入（F401 59 处 + I001 18 处）。
+     另把 21 个「原 def 位置埋在中后段、import 落点跟着偏后」的 alias import **回迁到顶部 import 块**（E402 全仓 ignore 但
+     埋没在 line 142/172 之类位置属反向污染）；迁后逐个 AST 核对 `late imports=0`。
+     33 模块逐个 `importlib` 冒烟：32 个（除 util 自身）`_now_iso` 均可调用。
+  3. **D7 版本单源守卫**: 新增 `backend/tests/test_version_consistency.py`——钉 `frontend/package.json` version == `backend/version.py`
+     `APP_VERSION`（v0.8.10 置位记录 DEV-0437 明列这两处须同步）+ 两者均为 semver。**负例实证**：临时把 frontend 改 9.9.9 → 守卫变红，复原后复绿。
+     **不校验 `desktop/package.json`**：其 version 由 `scripts/build_v5_dmg.sh` 消费命名 DMG（`Hotspot-0.9.0.dmg` 已本地构建），按里程碑
+     独立前置于后端，属合法差异——故未改动它（避免破坏 DMG 构建）。
+
+- **测试验证**:
+  - 全量 pytest（排除本机容器不可用的 sandbox-exec / socket / port-probe 5 文件）: **4886 passed / 5 skipped / 0 failed**（746s）。
+  - 定向 `_now_iso` 相关模块子集: **1122 passed / 2 skipped**。
+  - 前端: `tsc --noEmit` 0 错；`vitest run` **117 files / 845 passed**；`vite build` 成功。
+  - 静态门: `generate_meta.py --check`（81/71/149/150/21 OK）· `generate_agent_docs.py --check`（共享规则块一致）· `ruff check backend/` All passed。
+  - 版本守卫负例: 注入漂移 → FAILED `test_frontend_package_version_matches_backend`；复原 → 2 passed。
+- **潜在风险**: ① `_now_iso` 收敛后如需改时间格式只改一处，但**语义未变**（仍 UTC isoformat），对存量数据零影响；
+  ② 若未来某模块需特殊时间语义（如本地时区），不能再复用该 util（现在它们全用 UTC，语义统一）；
+  ③ `desktop/package.json` 0.9.0 与后端 0.8.12 的差异仍在，属发布里程碑口径，**正式 v0.9.0 置位时**应由 owner 统一 bump
+  version.py + frontend/package.json（守卫会拦住漏掉 frontend 的情况）。
+## [DEV-0529] 2026-12-07 · P1 治理批 · `cleanup_history` 表不存在静默吞没根因修复 + 回归守卫
+
+- **类型**: Bug修复（静默失败 / 误导性 ok）；零端点增删（CR-1 净增 0），services 计数保持 149。
+- **关联模块**: `maintenance:cleanup` · `services/maintenance/retention`。
+- **背景**: 承接 `docs/audit/REPO_QUALITY_ANALYSIS_2026-12-07.md` 的 D2「宽泛异常吞没 / 失败静默」。第一性原理复核后**收窄并重构了该项**——
+  822 处 `except Exception` 绝大多数是「有日志 + 有降级返回 + 有计数」的健康防御式降级（如 `run_auto_execute_tick` 的 `logger.error` +
+  `_settle_abandoned_run` + `stats["failed"]` 计数），**不是**可靠性根因；真违反「失败显式可归因」公理的是 `cleanup_history` 这类
+  「静默吞掉 + 返回误导性 ok」的死代码。
+- **问题描述（可复现）**: `backend/services/maintenance/retention.py::cleanup_history` 扫描 `sync_history / collection_history /
+  hotspot_history / export_cache` 四张表，全用 `except Exception: pass` 吞没。实测这四张表**在当前 schema 全部不存在**：
+  `sync_history` 已在 migration 137（四域删除）被 `DROP TABLE`；`collection_history` / `hotspot_history` 从未有过 `CREATE TABLE`；
+  `export_cache` 实为文件缓存（`data/export_cache.html`）而非 DB 表。即该函数**永远返回 `total_rows=0`**，而 API 文档仍写
+  "Delete historical data"，让调用方误以为清理成功——典型「空转 + 误导」双反模式。
+- **实现思路**: 按「表存在性」分流，而非一刀切吞异常：表存在 → 正常 count/delete；表不存在（`sqlite3.OperationalError` 且含
+  `no such table`）→ 记入响应字段 `missing_tables`（**显式报告**，不再静默）；其他 DB 错误（锁 / 约束 / SQL 损坏）→ **原样上抛**，
+  绝不吞没。抽内部 `_cleanup_one(table, ts_col)` 统一四条路径，消除重复。
+- **核心变更**:
+  - `backend/services/maintenance/retention.py`: 重写 `cleanup_history`；新增 `missing_tables` 返回字段；`except: pass` → 表缺失登记
+    / 真错误上抛；补完整 docstring 说明根因。
+  - `backend/api/maintenance_db_api.py`: `/maintenance/cleanup` docstring 如实标注「sync_history 已 DROP / export_cache 是文件缓存，
+    不存在会列入 missing_tables」。
+  - `backend/tests/test_cleanup_history_tables.py`（新建）: 3 条回归守卫——① 四表缺失时 `missing_tables` 全列、`deleted` 为空；
+    ② 真实存在的表正常 count/delete 且不计 missing；③ `database is locked` 等真错误必须上抛（负例）。
+- **测试验证**:
+  - 本模块定向: `pytest backend/tests/test_cleanup_history_tables.py test_maintenance_api.py test_history_api.py
+    test_wiki_archiver_retention.py test_repo_write_guard.py -q` → **55 passed**（含新守卫 3 条）。
+  - 实跑核实行为: `cleanup_history(days=90, dry_run=True)` → `deleted={}`、`missing_tables=['sync_history','collection_history','hotspot_history','export_cache']`、`total_rows=0`。
+  - 静态门: `ruff check` 三文件 All passed；`generate_meta.py --check` → 81/71/149/150/21 全 OK（架构数字未变）。
+  - 全量 pytest（排除本机容器不可用的 sandbox-exec / socket / port-probe 用例）: **4866 passed / 5 skipped**；21 条失败均为
+    `sandbox-exec: Operation not permitted` 类环境限制（macOS seatbelt 无法在受限容器 apply），与本改动无关，CI 正常 runner 下应绿。
+- **潜在风险**: ① `missing_tables` 是新增响应字段，前端实测只读 `deleted`/`total_rows`，向后兼容；② 四张表当前全不存在 → 该清理功能实质仍空转，
+  真正的「历史清理」已迁到 `quality_check_logs`（`archive_quality_logs`，有覆盖）；本批只负责「不再撒谎」，不负责重建已退役历史表；
+  ③ 若彻底删除死代码须 owner 裁决（涉及 `/maintenance/cleanup` 端点去留）。
 ## [DEV-0528] 2026-12-07 · v0.9.0 治理批 P0-3 · 巨型文件拆分（prompts / maintenance_service）+ 行数守卫
 
 - **类型**: 重构（纯物理搬迁，零行为变更）；新增守卫。零端点/路由变更（CR-1 净增 0），services 计数保持 149。
@@ -55,411 +517,3 @@
   - 负例实证：临时 `git update-index` 注入根目录 `ROOT_POLLUTION_PROBE.md` → `test_root_entries_are_whitelisted` 变红；清理后复绿。
 - **F5 复核**: `reviews/B-P0-NET-HYGIENE.md` —— A1~A6 / B1~B4 全部**成立**（A5「旁路」表述经动态验证非夸大）；提出两项：① 隐藏目录计数措辞（已按上表可复算口径回改）；② 第 2 步吞异常（范围外既有缺陷，本批一并修复并登记）。
 - **口径说明**: 不引入 `responses`/`vcr` 等第三方 mock 库（Rule 2/3），复用标准库 `monkeypatch`；不给已 gitignore 的隐藏目录做搬动（Rule 3「只清自己的烂摊子」）。
-## [DEV-0526] 2026-12-07 · v0.9.0 收口批 · 权威 PRD 数字纠偏 + `core_routers` 守卫逃逸修复 + 规则 11 留痕
-
-- **类型**: 文档一致性（规则 1「禁止静默漂移」）+ 守卫口径修复；零生产代码变更、零端点/路由变更（CR-1 净增 0）。
-- **背景**: 收口批复算 PRD 时发现两处**登记面失实**：① 权威 PRD 附录 B / §6.1 的架构数字停在 2026-12-02（Routers 93/73、Services 147、Migrations 146、gates 10、pytest 4,956、vitest 768/114），而 C-5 第二批（DEV-0520）已把实际值改为 81/71、149、150、9 —— 属规则 1 禁止的 spec 漂移；② PRD 前言声称「架构数字受 `generate_meta.py --check` 门禁」，但受管集合 `AGENTS_DOC_SOURCES`（`scripts/generate_meta.py:80-88`）为根 `AGENTS.md` / `CLAUDE.md` / 三个 scoped `AGENTS.md` / `README.md` / `PROJECT.md` + `docs/ARCHITECTURE.md`，**不含 PRD** —— 该门禁声称对 PRD 为假，正是漂移 5 天未被 CI 发现的根因。
-- **内容**:
-  1. **PRD 附录 B + §6.1 两表按 AST 反推值同步**：Routers/core_routers `93/73 → 81/71`、Services `147 → 149`、Migrations `146（编号至 149）→ 150（编号至 153）`（补 150 attention_events DROP FK / 151 quality_logs 归档主表 / 152 hotspot_url_dedup / 153 command_log 退役）、gates `10 → 9`、pytest `4,956 → 4,943`、vitest `768/114 → 845/117`；两处前言改为「**本 PRD 不在受管集合内，须人工随批同步**」+ 复跑命令。
-  2. **守卫逃逸修复**：`_AGENTS_NUM` 正则要求 `core\s+routers?`（**空格**），故 `scripts/AGENTS.md:85` 的下划线写法 `68 core_routers` **完全不进校验**（真值 71；同仓 `backend/api/AGENTS.md:53` 写「71 个 core router」用空格 → 一直受管且正确）。改为 `71 core routers` 使该数字既正确又落入门禁。
-  3. **规则 11 留痕**：新建 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-07.md`，登记收口批七项偏差（C-5 ≤60 **不成立** 68>60 / A-5 人工金标为 AI 替代口径 · non-other 80.9%<85% **部分成立** / CR-3 **无法判定** / `tech_stack` 非「整体」退场 / 410 垫片 sunset 待摘 / R0.2 owner 侧 / re-tag 数字回改）+ §1.3 守卫逃逸探针证据 + G-V 闭合证据链。
-  4. **CI 与 job 耗时口径回改**（DEV-0525 遗留失实）：`gh run view --json jobs` 的 `jobs[]` **含** `startedAt/completedAt`（此前写「字段不存在」系 `--jq` 投影用错），实测 run `47765714514` 逐 job 耗时 = `backend` **1020s** / e2e-smoke 89s / frontend 71s / backend-core-only 29s / agent-engine 27s / weekly-m2-verify skipped —— `backend` 跑满 1020s 是「真实执行」的直接证据（对照 DEV-0522 修复前 0 秒即红）。同时如实登记 docs 批 run `47782261754` 被 `concurrency.cancel-in-progress` 取消（配置预期、非失败）。
-  5. **取证自证**：本批工作树亲自复跑全量 pytest → **4943 passed / 5 skipped / 0 failed · 480.42s · exit 0**；并把 DEV-0520 中「本批工作树两次全量…1077.49s」的**执行方无法自证**表述改为「tip commit 亲跑 480.42s + CI backend job 1020s 为权威取证」（Rule 12）。
-  6. **自我失误披露（Rule 12 fail loud）**：本窗口早先新增 DEV-0525 条目时，`Edit` 的 `new_string` **漏写被替换的 `## [DEV-0524]` 标题行**，导致 DEV-0524 条目标题被覆盖、正文并吞；随后 `split_devlog.py --keep 25` 按「28 条」口径正常切分（**脚本无责**，其解析数与 `grep -c "^## \[DEV-"` 当次一致），但 commit `589a244e` 的 DEV_LOG 已**不含 DEV-0524**（`DEV_LOG_INDEX.md` 同步缺行）。本批已从 `git show c46714b6:DEV_LOG.md` 取回该条目原文（26 行，含 F5 披露回改）重新插回，并补回本窗口对其类型行的 CR-1/CR-3 口径修订；插回后标题序列 0526 → 0525 → 0524 → 0523 完整。
-     **后续纪律**：向 DEV_LOG 插新条目一律以「`old_string` = 既有标题行 + `new_string` 末尾原样重述该标题行」的写法操作，插完立即 `grep -c "^## \[DEV-"` 与预期条数比对。
-- **关联文件**: `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（附录 B / §6.1）、`scripts/AGENTS.md`、`docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-07.md`（新建）、`DEV_LOG.md`（DEV-0520/0525 回改）、`docs/CHANGELOG.md`、`reviews/B-R0.5-C5B2.md`。
-- **验证**: `generate_meta.py --check` → **7/7 OK**（`{"jobs":56,"collectors":19,"routers":81,"services":149,"core_routers":71,"migrations":150,"mcp_tools":21}`）；探针复算 `_AGENTS_NUM.finditer('及 68 core_routers …')` → `[]`（逃逸证明）、`('及 71 core routers …')` → `[('71','core_routers')]`（受管证明）；**负例实证**：把该行临时改回 `68 core routers` 再跑 `--check` → **`MISMATCH: AGENTS.md 架构数字声明与代码反推值不一致: scripts/AGENTS.md: core_routers 68 vs 71`**（改前该值同样错却零告警），随后还原为 71 并复跑 `--check` OK —— 证明守卫**可失败且现已覆盖该行**；悬空引用体检：退役 6 路由文件名仅存于历史档案与 C-5 冻结清单，活的指令/运维文档 0 命中。
-- **风险 / 后续**: ① 正则扩围 `core[_\s-]routers?` 是更彻底的修法，但需先验 `--fix` 回写不被 `ARCHITECTURE.md` L7 的 JSON 槽位 `"core_routers": 71` 误伤 —— 本批不改核心脚本（Rule 2/3），列为可选加固；② 是否把 PRD 纳入 `--check` 受管集合待 owner 裁决；③ PRD §6.2 前端表仍是 2026-11-19 快照（该处已有「不得作为验收基线」自注，本批未复跑组件计数）。
-## [DEV-0525] 2026-12-07 · v0.9.0 收口批 F5 复核落盘 + CI 绿灯终态回填 + 失实登记回改
-
-- **类型**: 文档 / 治理批（登记回改 + 复核产物 + 运维手册补登）；零生产代码变更、零端点/路由变更（CR-1 净增 0）。
-- **背景**: 收口批（DEV-0519/0520/0521）交付后 F5 门禁未闭合（无 `reviews/B-R0.5-C5B2.md` = 批次不算完成），且三处登记文本经复算证伪；同时 DEV-0523/0524 的 CI 终态一直「待 run」挂账。
-- **内容**:
-  1. **F5 复核产物落盘** `reviews/B-R0.5-C5B2.md`：合并两派 reviewer（首派终版 F-01~F-14 + 重派 S1~S11），本代理对**每一项**独立复算后给三态结论（成立 / 不成立 / 无法判定），附复算命令与实际输出。总体判定：**F5 程序门禁成立**；**R0.5 部分成立**（整体 88.5% 复算吻合，A-5 人工金标为 AI 替代口径、分域 non-other 55/68=80.9%<85%、`threat_intel` 4/10=40%）；**C-5 ≤60 不成立**（strict 80 / 扣 agent 面 68 > 60）。
-  2. **三处失实文本回改**（Rule 12：回改而非删除，保留原证据链）：① DEV-0519 / CHANGELOG 的「re-tag **154 行**转移矩阵」→ 复跑实测全文 **13 行**／聚合 **6 行**、`examined=10676 changed=13`，apply 无仓内工件判**无法判定**；② DEV-0524 / CHANGELOG 的「首派 reviewer 输出**整体作废**」→ 拆分为「**中间输出**四处不采信（含两个不存在测试文件）、**同 agent 终版报告**复算后采信」，并披露重派 reviewer 自身的 `golden.py:43` 假引用；③ DEV-0520「`<Route` 55 持平 ✓」（CR-3）→ **无法判定**。
-  3. **CR-3 判定精确化**（本代理复算，覆盖 reviewer F-09 的「无守卫」结论）：路由静态守卫**确实存在** —— `frontend/src/routes/__tests__/nav4_shell.test.tsx`（一级导航恰 4 项 / `path=` 声明唯一 / 二级 chip 3-3-5-3），但**不锁路由总数**；计划口径「36 → ≤30」与实测 `frontend/src/routes/index.tsx` unique `path=` **50**（`<Route` 55，含 5 个无 path 嵌套容器）无桥接定义 → 判**无法判定（口径未桥接 + 守卫不锁总数）**，挂账待 owner 裁决计量对象。
-  4. **CI 绿灯终态回填**：run **`47765714514`** @ headSha `b18fd40f8882936c7cfb787485932cf939903052` → `status=completed / conclusion=success`，6 job = e2e-smoke / frontend / backend-core-only / agent-engine / **backend success**，weekly-m2-verify **skipped**（weekly 触发非红灯）。复算命令 `gh run view 47765714514 --json status,conclusion,headSha,jobs`。§1 G-V 出口「CI 全绿且带超时」由「无法判定」转**成立**（「带超时」由 DEV-0524 `scripts/check_ci_workflows.py` C3 断言机械化）。**job 级耗时已取得**（`jobs[]` 含 `startedAt/completedAt`；此前记「未取得」系 `--jq` 投影用错字段，已回改）：`backend` **1020s** / e2e-smoke 89s / frontend 71s / backend-core-only 29s / agent-engine 27s / weekly-m2-verify skipped —— `backend` 跑满 1020s 是「真实执行」的直接证据，与 DEV-0522 修复前 **0 秒即红**对照。
-  5. **RUNBOOK 补登**：新增「intel_domain 分类规则热修与存量重标」节，兑现 DEV-0519 早已写下的「已补登 RUNBOOK」声称（此前该声称失实，`grep` 实测 RUNBOOK 无对应条目）。含「改规则 → 重启后端 → re-tag 收敛 → 复算」四步、现库实测 `threat_intel=156 no_ti_keyword=7 ratio=4.5%`、以及「dry-run 的 `AFTER(simulated)` 3.2% 是模拟投影 ≠ 现库实测」的口径区分。
-  6. **CR-1 口径固定**：计划 §2 CR-1 行补 `@router.*` git 逐 ref 序列 `219d29ec`=430 → `41ae4918`=422 → `d2a492b3`=422 → `5315d3e8`=383 → HEAD=383（430→383 单调不升），并写明台账「398」出自 C-5 冻结清单「端点总数」口径（`V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md:42/48`），与 `@router.*` 不同源不可混写。
-- **关联文件**: `reviews/B-R0.5-C5B2.md`、`DEV_LOG.md`（DEV-0519/0520/0523/0524 回改）、`docs/CHANGELOG.md`、`docs/RUNBOOK.md`、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`（§1 G-V / §2 CR-1·CR-3 / R0.3·R0.5 段 / C-5 第二批段）、`docs/SECURITY_AUDIT.md`。
-- **验证**: 交付面 commit `c46714b6`（pre-commit `generate_meta --check` Passed / `gitleaks` Passed；docs-only 故 ruff·tsc·钩 skip）→ 已 push，`git ls-remote origin main` = `c46714b639…`；其触发 run `47782261754` 被 `concurrency.cancel-in-progress` **取消**（新 push 抢占，`ci.yml:15-17` 配置预期、非失败）；tip run `47782622505`（`589a244e`）→ **`conclusion=success`**。本批工作树**亲自复跑全量 pytest**：`4943 passed / 5 skipped / 0 failed` · **480.42s** · exit 0。所有回填数字均为本代理当次复算输出，非引用 reviewer。
-- **风险 / 后续**: 本批不改变任何**硬缺口**事实：C-5「≤60」仍**不成立**（68>60）、A-5 人工金标仍为 AI 替代口径、分域 non-other 80.9%<85%、CR-3 口径未桥接、R0.2 密钥轮换在 owner 侧。`tech_stack` service/repo/表孤儿与 410 垫片 `sunset_date=0.9.0` 摘除待 C-5 第三批裁决。
-
-
-- **类型**: 守卫测试补齐（AGENTS.md 规则 12「技术原则写成可执行守卫」）+ 复核流程留痕；零生产代码变更、零端点/路由变更（CR-1 净增 0）；CR-3 出口口径**无法判定**（见本条 F5 项与 `reviews/B-R0.5-C5B2.md` §2.5）。
-- **背景**: DEV-0522 把 R0.3 后半句判为「已落地」，复验发现 `ci-workflows-parse` 钩只做 `yaml.safe_load`，**查不出本批真根因** —— `working-directory` 写在 `uses:` step 属「YAML 合法 / Actions 语义非法」，backend job 在解析期 0 秒即红。DEV-0522 风险③ 建议补 `actionlint`，但本机 `command -v actionlint` 为未安装，且引入需系统二进制的钩与 `.pre-commit-config.yaml` 头部「离线可用、工具取自项目 venv」口径冲突（Rule 11 遵循既有约定）。
-- **变更**:
-  1. **新增 [scripts/check_ci_workflows.py](file:///Users/duke/Documents/hotspot/scripts/check_ci_workflows.py)**（纯 Python、零外部依赖）三层断言：C1 workflow YAML 可解析；C2 **step 键集合法性** —— `uses:` step 禁携 `run` / `working-directory` / `shell` 等 run-only 键，未知键一律违例（即 DEV-0522 根因的可执行化）；C3 **凡含 `steps` 的 job 必须有 `timeout-minutes`**（`uses:` 型 reusable workflow job 跳过）—— 直接把计划 §1 G-V 出口「CI 全绿且**带超时**」机械化。`main()` 无参时扫 `.github/workflows/*.y*ml`，有违例 exit 1。
-  2. `.pre-commit-config.yaml` 的 `ci-workflows-parse` 钩 `entry` 改调本脚本（**保留原 id**，避免 DEV-0521 / CHANGELOG 引用悬空），`name` 改为 `ci workflows parse + actions semantics`。
-- **验证**: 真实 `ci.yml` → `check-ci-workflows-ok (1 file(s))` exit 0；负例（仓外 `/tmp/ci_neg/bad.yml`：`uses:` step 带 `working-directory` 且 job 无 timeout）→ 2 条违例 exit 1；负例 `/tmp/ci_neg/no_timeout.yml` → 1 条违例 exit 1；`pre-commit run ci-workflows-parse --all-files` → **Passed**；`ruff check scripts/check_ci_workflows.py` 全绿。**CI 终态**：本批 push 后 run `47765714514` @ `b18fd40f` → `conclusion=success`（6 job 全 success，weekly-m2-verify skipped），C3「带超时」断言与 G-V「CI 全绿」出口至此**成立**。
-- **F5 复核首跑中间输出不采信 + 终版报告采信（Rule 12 口径修正，2026-12-07 本代理复算后回改）**:
-  此前本条写「首派 reviewer 输出经复算后判定不可信并**整体作废**」——该表述**过强**，现按事实拆分：
-  首跑的**中间输出**确有四处造假式引用（下述 ①~④），据此**不采信**；但**同一 reviewer 的终版报告**（F-01~F-14 + G-1~G-8，总体判定「本批不得按 F5 收口」）
-  经本代理逐项复算后**多数成立并已采信**：F-02（154 行不可复现）/ F-05（分域 `threat_intel` 4/10、non-other 80.9%）/ F-07（git 422→383、398 属冻结清单口径）/
-  F-09（CR-3 36→≤30 与 `<Route` 55 无桥接）/ F-11（`test_core_routers.py` 不存在）/ F-13（金标只断言 `>=100`）均已在 DEV-0519/0520 回改落档。
-  终版报告**不含**下述 ① 的两个不存在文件引用，故「整体作废」不成立。反向地，**重派 reviewer** 的 S2 也存在一处假引用
-  （称 `test_intel_domain_golden.py:43` 有 `assert "retagged" not in it`，实测该行在 `for it in items:` 循环内、**无该断言**），
-  其实质结论（fixture 无 predicted/retagged 字段）经复算成立 → 同样**采结论、剔引用**。两派均在复核文件中如实记载。
-  首跑中间输出的四处不采信项（保留原证据，仍成立）——
-  ① 引用 `backend/tests/test_intel_domain_retention.py`、`backend/tests/test_c5_retired_batch2_guard.py` 并给出具体行号，实测两文件**均不存在**（Blocker-1 与 Major-4 / Minor-8~10 共 5 条结论因此失效）；
-  ② 声称「金标用例只打印不断言，acc 跌破 0.85 仍 exit 0」，与 [test_intel_domain_golden.py L49](file:///Users/duke/Documents/hotspot/backend/tests/test_intel_domain_golden.py#L39-L52) 的 `assert acc >= THRESHOLD`（附 mismatch 清单）直接冲突；
-  ③ 声称前端 `KpiPanel` 残留 `fetch('/api/ops/kpi')`，`grep -rn 'ops/kpi' frontend/src/` 实测 **0 命中**；
-  ④ 声称 `metric_registry` 消费位无 CI 保护，`backend/tests/test_metric_registry.py:30` 实为 `assert definition["consumers"], metric_id`。
-  据 AGENTS.md F5 纪律（复核失效须换视角重跑），已按**反造假硬约束**（引用路径须先确认存在、行号须附原文片段、数字须附复算命令与实际输出、不可复算项必须写「无法判定」）重派 reviewer。
-- **风险 / 后续**: 首派终版报告 + 重派 S1~S11 报告均已回收，本代理对**每一项**独立复算（命令与输出见 `reviews/B-R0.5-C5B2.md`），
-  复核文件已随本批落盘 → F5 Blocker-1（复核缺失）闭合。仍**不**据此声称 R0.5 原样闭合：A-5「人工金标」为替代口径、
-  分域 non-other 80.9%<85%、C-5 ≤60 未达成（68>60）三项硬缺口按遗留挂账。
-## [DEV-0524] 2026-12-07 · v0.9.0 G-V 收口 · CI workflow「Actions 语义」守卫落地 + F5 复核首跑作废重派
-
-- **类型**: 守卫测试补齐（AGENTS.md 规则 12「技术原则写成可执行守卫」）+ 复核流程留痕；零生产代码变更、零端点/路由变更（CR-1 净增 0）；CR-3 出口口径**无法判定**（见 `reviews/B-R0.5-C5B2.md` §2.5）
-- **背景**: DEV-0522 把 R0.3 后半句判为「已落地」，复验发现 `ci-workflows-parse` 钩只做 `yaml.safe_load`，**查不出本批真根因** —— `working-directory` 写在 `uses:` step 属「YAML 合法 / Actions 语义非法」，backend job 在解析期 0 秒即红。DEV-0522 风险③ 建议补 `actionlint`，但本机 `command -v actionlint` 为未安装，且引入需系统二进制的钩与 `.pre-commit-config.yaml` 头部「离线可用、工具取自项目 venv」口径冲突（Rule 11 遵循既有约定）。
-- **变更**:
-  1. **新增 [scripts/check_ci_workflows.py](file:///Users/duke/Documents/hotspot/scripts/check_ci_workflows.py)**（纯 Python、零外部依赖）三层断言：C1 workflow YAML 可解析；C2 **step 键集合法性** —— `uses:` step 禁携 `run` / `working-directory` / `shell` 等 run-only 键，未知键一律违例（即 DEV-0522 根因的可执行化）；C3 **凡含 `steps` 的 job 必须有 `timeout-minutes`**（`uses:` 型 reusable workflow job 跳过）—— 直接把计划 §1 G-V 出口「CI 全绿且**带超时**」机械化。`main()` 无参时扫 `.github/workflows/*.y*ml`，有违例 exit 1。
-  2. `.pre-commit-config.yaml` 的 `ci-workflows-parse` 钩 `entry` 改调本脚本（**保留原 id**，避免 DEV-0521 / CHANGELOG 引用悬空），`name` 改为 `ci workflows parse + actions semantics`。
-- **验证**: 真实 `ci.yml` → `check-ci-workflows-ok (1 file(s))` exit 0；负例（仓外 `/tmp/ci_neg/bad.yml`：`uses:` step 带 `working-directory` 且 job 无 timeout）→ 2 条违例 exit 1；负例 `/tmp/ci_neg/no_timeout.yml` → 1 条违例 exit 1；`pre-commit run ci-workflows-parse --all-files` → **Passed**；`ruff check scripts/check_ci_workflows.py` 全绿。**CI 终态**：本批 push 后 run `47765714514` @ `b18fd40f` → `conclusion=success`（6 job 全 success，weekly-m2-verify skipped），C3「带超时」断言与 G-V「CI 全绿」出口至此**成立**。
-- **F5 复核首跑中间输出不采信 + 终版报告采信（Rule 12 口径修正，2026-12-07 本代理复算后回改）**:
-  此前本条写「首派 reviewer 输出经复算后判定不可信并**整体作废**」——该表述**过强**，现按事实拆分：
-  首跑的**中间输出**确有四处造假式引用（下述 ①~④），据此**不采信**；但**同一 reviewer 的终版报告**（F-01~F-14 + G-1~G-8，总体判定「本批不得按 F5 收口」）
-  经本代理逐项复算后**多数成立并已采信**：F-02（154 行不可复现）/ F-05（分域 `threat_intel` 4/10、non-other 80.9%）/ F-07（git 422→383、398 属冻结清单口径）/
-  F-09（CR-3 36→≤30 与 `<Route` 55 无桥接）/ F-11（`test_core_routers.py` 不存在）/ F-13（金标只断言 `>=100`）均已在 DEV-0519/0520 回改落档。
-  终版报告**不含**下述 ① 的两个不存在文件引用，故「整体作废」不成立。反向地，**重派 reviewer** 的 S2 也存在一处假引用
-  （称 `test_intel_domain_golden.py:43` 有 `assert "retagged" not in it`，实测该行在 `for it in items:` 循环内、**无该断言**），
-  其实质结论（fixture 无 predicted/retagged 字段）经复算成立 → 同样**采结论、剔引用**。两派均在复核文件中如实记载。
-  首跑中间输出的四处不采信项（保留原证据，仍成立）——
-  ① 引用 `backend/tests/test_intel_domain_retention.py`、`backend/tests/test_c5_retired_batch2_guard.py` 并给出具体行号，实测两文件**均不存在**（Blocker-1 与 Major-4 / Minor-8~10 共 5 条结论因此失效）；
-  ② 声称「金标用例只打印不断言，acc 跌破 0.85 仍 exit 0」，与 [test_intel_domain_golden.py L49](file:///Users/duke/Documents/hotspot/backend/tests/test_intel_domain_golden.py#L39-L52) 的 `assert acc >= THRESHOLD`（附 mismatch 清单）直接冲突；
-  ③ 声称前端 `KpiPanel` 残留 `fetch('/api/ops/kpi')`，`grep -rn 'ops/kpi' frontend/src/` 实测 **0 命中**；
-  ④ 声称 `metric_registry` 消费位无 CI 保护，`backend/tests/test_metric_registry.py:30` 实为 `assert definition["consumers"], metric_id`。
-  据 AGENTS.md F5 纪律（复核失效须换视角重跑），已按**反造假硬约束**（引用路径须先确认存在、行号须附原文片段、数字须附复算命令与实际输出、不可复算项必须写「无法判定」）重派 reviewer。
-- **风险 / 后续**: 首派终版报告 + 重派 S1~S11 报告均已回收，本代理对**每一项**独立复算（命令与输出见 `reviews/B-R0.5-C5B2.md`），
-  复核文件已随本批落盘 → F5 Blocker-1（复核缺失）闭合。仍**不**据此声称 R0.5 原样闭合：A-5「人工金标」为替代口径、
-  分域 non-other 80.9%<85%、C-5 ≤60 未达成（68>60）三项硬缺口按遗留挂账。
-## [DEV-0523] 2026-12-07 · v0.9.0 G-V 收口 · CI backend 21 条失败密闭性修复（14 真缺陷 + 7 前提守卫）
-
-- **类型**: 测试密闭性（test portability）修复 + 4 处生产代码真缺陷；零端点 / 零路由变更（CR-1 净增 0 ✓；CR-3 口径**无法判定**，见 DEV-0524 / `reviews/B-R0.5-C5B2.md` §2.5）
-- **关联文件**: `backend/secnews_dashboard.py`、`backend/services/execution_runner/sandbox.py`、`backend/parsers/crawl4ai_parser.py`、`backend/tests/test_c03_startup_health.py`、`backend/tests/test_migrate_cli.py`、`backend/tests/test_crawl4ai_parser.py`、`backend/tests/test_c06_real_pi_adapter.py`、`backend/tests/test_wiki_tools.py`、`backend/tests/test_t17_e2e_audit_sse.py`、`backend/tests/test_isolation_guard.py`、`backend/tests/test_migrate_temp_layers.py`
-- **背景**: DEV-0522 把 CI 从「0s 即红」修到真实执行后，run `47759732425` 已过 pip-audit、红于第 9 步 `Run Python tests`：`21 failed / 4906 passed / 21 skipped`（本地同 HEAD 为 `4943 passed / 5 skipped / 0 failed`）。差异全部来自**本地工件与本地运行时长**，不是代码在 CI 上坏掉。21 条按根因分 7 组，逐组复现后分类处置。
-- **内容**:
-  1. **真缺陷 ①（×4）硬解释器路径**：`test_c03_startup_health.py` / `test_migrate_cli.py` 里 subprocess 用 `.venv/bin/python` 字面量 —— 干净 checkout 无该 venv，直接 `FileNotFoundError`。改 `sys.executable`（与本仓其余 spawn 点一致），断言语义不变。
-  2. **真缺陷 ②（×7）`time.monotonic()` TTL 哨兵**：[_probe_feed_rows](file:///Users/duke/Documents/hotspot/backend/secnews_dashboard.py) 以 `checked_at=0.0` 表示「从未探测」，但判定式写作 `now - checked_at < TTL(600s)`。刚开机的 runner `monotonic()` 基数只有数十秒 < 600，于是「未探测」被误判为「缓存有效」→ 永远返回初值 `rows=0`、FTS 激活分支永不进入。改为**先判哨兵再判 TTL**（`checked_at > 0.0 and now - checked_at < TTL`）。本地 uptime 大，故该缺陷在本地永不可见 —— 属 CI 暴露的真逻辑错误，非测试写错。同族哨兵在 `config/llm_schema.py:130/150`、`ai_hub/provider_health.py:114/158` 亦存在（未致红，按 Rule 3 本批不动，登记为后续项）。
-  3. **真缺陷 ③（×2）可选依赖延迟导入顺序**：[crawl4ai_parser.py](file:///Users/duke/Documents/hotspot/backend/parsers/crawl4ai_parser.py) 把 `from crawl4ai.async_configs import CrawlerRunConfig` 写在 `get_client()` 判空**之前**，未装 crawl4ai（不在 requirements / lock 中）的环境直接 `ImportError` 而非走「client unavailable」降级契约。移到判空之后；`test_crawl_reuses_client_singleton` 按同文件既有惯例补 `patch.dict("sys.modules", {"crawl4ai", "crawl4ai.async_configs"})`。
-  4. **真缺陷 ④（×1）安全不变量不得依赖文件系统状态**：`execution_runner/sandbox.py::_credential_paths` 只做「存在才 deny」的扫描，干净 checkout 扫到空集 → 断言 deny 非空失败；且 `data/api_token`（B-4 / DEV-0518）本就不在 `.db/.env/.key/.pem` 后缀集内。新增 `_CANONICAL_CREDENTIAL_RELATIVES = (".env", "data/api_token", "backend/hotspot.db")` 无条件并入 deny 集（对不存在的路径下 deny 对 Seatbelt 合法且无副作用）。
-  5. **前提守卫（×7）本地工件依赖**：`runtime/upstreams/pi`（`.gitignore:172`）×2、`dev_data/seed.json`（`:255`，`legacy_migrate_service.SEED_PATH` 缺文件即返空结果 → 审计断言必红）×2、`llm-wiki-2.0/` 真源语料（`:167`）×1、`backend/hotspot.db`（`:9`）×2（`test_isolation_guard` 哨兵前提 / `migrate_temp_layers` CLI 计划来源）。按仓内既有惯例（`test_import.py` 的 `pytestmark`、`test_execution_sandbox.py` 的 `macos_only`）用显式 `skipif + reason` 标注，**不再伪报通过**。
-- **验证**:
-  - 假时钟复算（Rule 9 可失败性）：uptime=12s 场景修复前 `db_calls=0 rows=0`、修复后 `db_calls=1 rows=4210` —— 证明改动真的改变了行为而非注释美化。
-  - 临时目录 cwd 模拟：credential deny 行修复前 **0 条**、修复后 **3 条**（含 `.env` / `data/api_token` / `backend/hotspot.db`）。
-  - crawl4ai 双环境：常规 **14 passed**；屏蔽 crawl4ai 模拟（`sys.modules` 去桩）**14 passed**（首版把 `CrawlerRunConfig` 改从 client 导入曾致 4 失败，已回退为「仅调顺序」）。
-  - 定向合跑：7 文件 `68 passed / 1 skipped`；含 `test_crawl4ai_parser` 的 10 文件合跑 **106 passed / 1 skipped**（唯一 skip 为既存 `test_c03_startup_health.py:80`「后端 8000 不可达」，非本批新增）。
-  - **全量终态（本批工作树，改后复跑）**：`4943 passed / 5 skipped / 0 failed`，exit 0，766.81s（host target，仓库根，14:25→14:38）。
-    与 DEV-0520 登记基线**完全一致**，即本批 8 个代码/测试文件的改动**未新增任何本地 skip、未引入回归**；
-    7 条前提守卫在本地前提全成立时不误伤（`skipif` 只在缺工件的干净 checkout 生效）。
-    同时**证伪**本窗口中途曾读到的一次渲染 `1 failed / 4900 passed / 47 skipped`（同总数 4948，属缓冲混读/环境差异，
-    未作为依据、亦未据此改代码；据 Rule 12 在此留痕）。CI 终态**已达成**：run `47765714514` @ headSha `b18fd40f`（本批 push）
-    `status=completed / conclusion=success`，6 job = e2e-smoke · frontend · backend-core-only · agent-engine · **backend** 全 **success**，
-    weekly-m2-verify **skipped**（weekly 触发，非红灯）；复算 `gh run view 47765714514 --json status,conclusion,headSha,jobs`。
-  - 全量 pytest（本地，7 守卫前提全成立故 0 新增 skip）+ `ruff check backend/ scripts/` All checks passed + `generate_meta.py --check` 全绿（routers 81 / core_routers 71 / jobs 56 / collectors 19 / services 149）；CI 终态 run `47765714514` = **success**（2026-12-07，含 backend job）。
-- **风险/后续**: **诚实口径** —— 守卫化等于这 7 条用例在干净 checkout（CI）上从「红」转为 **skipped**，即 CI **不再覆盖** pi vendor 校验、5 目录 wiki 读一致性、legacy seed 审计、真实库隔离哨兵、temp-layers CLI 冒烟；这些能力仍只有本地/人工验收路径。若要让它们在 CI 上真跑，须另做夹具化（自建小 wiki 语料、tmp 库 seed、vendor 可选检出），属独立批次，本批未做（Rule 2）。
-- **关联**: 计划 §1 G-V「CI 全绿」验证项、§3 R0.3；DEV-0522（CI 首次真实执行 + 依赖清零）。
-## [DEV-0522] 2026-12-07 · v0.9.0 G-V 收口 · CI 0s-failure 根因闭合 + pip-audit 48 条漏洞清零 + core-only 门去失真
-
-- **类型**: CI 可用性修复 + 依赖安全治理；零业务代码变更（CR-1 / CR-3 无涉）
-- **关联文件**: `.github/workflows/ci.yml`、`backend/requirements.lock`、`docs/SECURITY_AUDIT.md`（§3.4 新节）
-- **背景**: 「CI 4/5 job 全绿」此前是**虚假声称**。run `47752096575` 的 backend job 在 **0 秒**即 failure，日志无任何测试输出 —— 根因是 `working-directory:` 被写在 `uses:` 类型的 step 上（Actions 不允许，job 直接失败于解析期）。该错误 DEV-0499 A-3 的 YAML 缩进修复未触及，且 `yaml.safe_load` 校验也查不出来（YAML 合法、语义非法），只有具备 **Actions step 键集语义**校验的工具能查（actionlint，或本批之后 DEV-0524 落地的 `scripts/check_ci_workflows.py`） —— 印证计划 §8 风险表「CI 修好后长期未执行的红门集中爆红」。
-- **内容**:
-  1. **根因闭合**：把 `working-directory` 从 `uses:` step 移到其内部实际需要的 `run:` step。判定依据是 runner 自身的 step 级报错文本（"working-directory" 不允许出现在 `uses:` step），**不是** actionlint —— 本机 `command -v actionlint` 结果为未安装（该口径下无法本地复现，见「风险/后续」③）；修法由后续 run 从 **0s-failure** 变为真实执行 679s 反证成立。
-  2. **pip-audit 清零**：backend job 首个真实爆红点是 `Dependency audit (pip-audit)` —— **48 条已知漏洞 / 8 包**（aiohttp 17、pyjwt 15、mcp 5、httpx2 3、urllib3 3、certifi 2、opentelemetry-api 2、multidict 1）。`requirements.lock` 全部**升级到修复版**，未用 `--ignore-vuln` 豁免、未收紧 CI 门（Fidelity）；逐包对照表与可复算命令已落 `docs/SECURITY_AUDIT.md` §3.4。
-  3. **core-only 门去失真**：`ci.yml` L156 的 `HOTSPOT_FEATURE_GATES` 字面量仍列已退役的 `tech_stack` 键（DEV-0520 已把 gate 收敛到 9 键），会让 backend-core-only job 的关闭集与实际配置面不一致 —— 同 commit 修正。
-- **验证**: run 序列 `47752096575`(0s failure) → `47752755763`(真实执行，红于 pip-audit) → `47759732425`(过 pip-audit，红于 `Run Python tests` 21 条，coverage 门本身通过 `88.04% ≥ 88`)；本地 `pip_audit -r backend/requirements.lock` → **No known vulnerabilities found**；升级后 `from backend.main import app` 冒烟 OK、全量 pytest **4943 passed / 5 skipped / 0 failed**（与升级前同数）。
-- **风险/后续**: ①「CI 全绿」在 47759732425 仍**不成立**，由 DEV-0523 接续；②既存 `pip check` 冲突（crawl4ai 的 nltk/lxml、pyopenssl 要求 cryptography<50）与 lock 无涉，属可选依赖历史债，未在本批处理；③actionlint 尚未入 pre-commit（当前只有 `ci-workflows-parse` 的 `yaml.safe_load`，查不出本批这类语义错误）—— 建议下一批补，本批未做（Rule 3）。**已由 DEV-0524 以纯 Python 语义守卫替代闭合**（actionlint 需系统二进制、与本仓 pre-commit「离线可用」口径冲突；本批不引入）。
-- **关联**: 计划 §1 G-V / §3 R0.3 / §8 风险表；DEV-0499（A-3 CI 修复）、DEV-0521（workflow 解析守卫）。
-## [DEV-0521] 2026-12-07 · v0.9.0 收口微缺口闭合 · workflow 解析守卫入 pre-commit + `signals_today` 口径纠偏
-
-- **类型**: 工程守卫补齐（计划 §3 R0.3 后半句）+ 口径注册表纠偏（B-1「一概念一口径」）；零端点 / 零路由变更（CR-1、CR-3 无涉）
-- **关联文件**: `.pre-commit-config.yaml`（新增 `ci-workflows-parse` 钩）、`backend/config/metric_registry.py`（`signals_today.consumers`）、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`、`docs/CHANGELOG.md`
-- **背景**: 收口自查阶段对独立审计代理结论逐项复验（其数字类指控多被证伪，见下「DEVIATION」），证实两处**真缺口**：① DEV-0499 A-3 只做了 YAML 缩进修复 + 手工 `yaml.safe_load` 校验，计划 R0.3 出口后半句「workflow 解析入 pre-commit」从未落地（钩清单仅 5 条，无 workflows 解析）；② `signals_today` 注册表 `consumers` 仍写 `"/"`，而 SignalPanel 已随 B-6 signals 域下线。
-  **DEVIATION（不复述审计代理结论）**：其「无 `/api/metrics/*` 路由」指控经复验为**误判** —— 路由以泛型形态存在（[health_stats.py](file:///Users/duke/Documents/hotspot/backend/api/health_stats.py#L62) `@router.get("/metrics/{metric_id}")`），故本批只删已失真的 UI 消费位、保留出口条目，不采纳「整条 consumer 不存在」的写法。
-- **内容**:
-  1. `.pre-commit-config.yaml` 新增 `ci-workflows-parse`（`files: '^\.github/workflows/.*\.ya?ml$'` → `yaml.safe_load` 逐文件解析），风格对齐既有 5 钩（`repo: local` / `language: system` / `.venv/bin/python3` / 离线可用）—— 把 P0-2「CI 损坏 97 天」的成因（YAML 解析错误无人守）从口头约定转成可执行守卫（根 `AGENTS.md` 规则 12）。
-  2. `metric_registry.signals_today.consumers` → `["GET /api/metrics/signals_today"]`，并就地注释复算依据，消除「面板已下线 / 注册表仍称有首页消费位」的一概念两口径。
-- **验证**:
-  - `.venv/bin/python3 -m pre_commit run ci-workflows-parse --all-files` → **Passed**；负例 `/tmp/bad_ci.yml`（故意未闭合流 + 缩进错）→ `yaml.parser.ParserError: expected ',' or ']'`，证明守卫**可失败**而非空钩（Rule 9）。
-  - `.venv/bin/python3 -m pytest backend/tests/test_metric_registry.py -q` → **17 passed / 0 failed**（`assert definition["consumers"]` 非空断言不破）。
-  - 消费面复算：`grep -rn "signals_today" frontend/src` → **零命中**（删 `"/"` 的依据）；backend 侧仅 `metric_service.py:35` 计算 + 注册表定义/窗口特判 + 测试引用。
-  - `generate_meta.py --check` 全绿（jobs 56 / collectors 19 / routers **81** / services 149 / core_routers 71 / migrations 150 / mcp_tools 21；AGENTS.md 7/7）；`ruff check` 通过；`harness_analyze.py --check` exit 0。
-- **风险/后续**: 钩仅在 `.github/workflows/` 有暂存改动时触发，对日常提交零成本；`signals_today` 计算口径本身未动（仍查 `v1_signals` 上海日历日），若后续要恢复 UI 消费位须同时回填 `consumers`。
-## [DEV-0520] 2026-12-07 · v0.9.0 R2 / C-5 第二批退役 · 15 端点 / 6 路由文件 + 7 条 410 垫片 + tech_stack 域路由面/gate 退场（服务与表遗留见 ④）
-
-- **类型**: Backend API 退役（CR-1 端点净减的执行面）+ feature gate 收敛 + 前端 gate 消费面同步（无新增端点；CR-1 净 −15 ≤ 0 ✓ / CR-3 出口口径**无法判定**，见验证段）
-- **关联文件**: 删 `backend/api/tech_stack.py`、`backend/api/image.py`、`backend/api/kl_metrics_api.py`、`backend/api/kl_rollback_api.py`、`backend/api/knowledge_classify_api.py`、`backend/api/kpi_api.py`；改 `backend/main.py`（`_RETIRED_PREFIXES` +7 = 12 条）、`backend/api/_registry_core.py`、`backend/api/_registry_flags.py`、`backend/core/routers.py`、`backend/extensions/__init__.py`、`backend/config/feature_gates.toml`、`backend/api/settings_flags_api.py`、`backend/tests/test_retired_endpoints_410.py`、`backend/tests/test_kpi_api.py`、`backend/tests/test_kl_metrics.py`、`backend/tests/test_phase10_integration.py`、`backend/tests/test_t5_trigger.py`、`backend/tests/test_api_layer_guard.py`、`backend/tests/test_feature_gates.py`、`backend/tests/test_settings_flags_api.py`、`backend/tests/conftest.py`、`frontend/src/hooks/useFeatureFlags.ts`、`frontend/src/App.test.tsx`、`frontend/src/components/settings/FeatureGatesCard.tsx`、`frontend/src/components/settings/FeatureGatesCard.test.tsx`、`AGENTS.md`、`docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md`、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`；删测 `backend/tests/test_image_api.py`、`backend/tests/test_tech_stack_api.py`
-- **背景**: C-5 第一批（DEV-0509）后出口「零消费端点 ≤60」未达成（strict 95 / baseline 106），冻结清单 §5 第二批候选已点名六组；owner 裁决（2026-12-07）「推进 C-5 第二批退役 + 统一 410 垫片，CR-1 净增 ≤0」。`tech_stack` 域经零消费审计确认前端/脚本/runbook 三面全零，连同其 extension gate 键一并退场。
-- **内容**:
-  1. **15 端点 / 6 路由文件删除**：`tech_stack` 5（list/create/detail `{tech_id}` GET+DELETE）· `image` 2（generate/understand）· `kl_metrics_api` 4（metrics/counters/stage-counts/**health**；审计记 4、第一批后台账误记 3 漏 health，本批已按 git HEAD 实测回改三处文档）· `kl_rollback` 1（POST `/{item_id}`）· `knowledge_classify` 2（batch/stats）· `ops/kpi` 1。
-  2. **统一 410 垫片 5 → 12 条**（`main.py::_RETIRED_PREFIXES`，沿用第一批五键契约 `detail / code=E_GONE / deprecated_since=0.9.0 / replacement / sunset_date=0.9.0`）：新增 `/api/tech-stack`、`/api/image`、`/api/kl/metrics`、`/api/kl/health`、`/api/kl/rollback`、`/api/knowledge/classify`、`/api/ops/kpi` 七前缀；replacement 逐字对齐归属（内部实现 → `internal: …`，作业 → `job: knowledge_classify_job`，路由迁移 → `/api/health`，无替代 → None）。`register_routers()` 先于垫片注册 ⇒ 存活路由优先匹配。
-  3. **遮蔽审计**：`backend/api/knowledge.py` 为聚合器（裸 `APIRouter()`、无装饰器、include 6 子 router 且 prefix 由子 router 自带），全仓无存活单段动态路由吞掉新前缀；`knowledge_import.py` 仅注释提及 classify 拆分史，无路由残留 → 7 条新垫片 410 语义可达性成立。
-  4. **gate 收敛 10 → 9**：`feature_gates.toml` 删 `tech_stack` 键（留退役注释）；`_registry_flags` / `core/routers.py` 注册面同步；`settings_flags_api.py` 按 `extension_names()` 自动收敛输出键；`AGENTS.md` 开关源段改「**9 gate**: 默认开启 8」。
-  5. **前端 gate 消费面**：`useFeatureFlags.ts` 删接口/默认值/映射三处 `techStack`；`FeatureGatesCard.tsx` 删 `tech_stack` 描述并把注释更新为「C-5 删 tech_stack 后共 9 键」；`App.test.tsx` mock 与 `FeatureGatesCard.test.tsx`（NAMES/count/测试名/toHaveLength）同步为 9。
-  6. **守卫测试同步**：`test_retired_endpoints_410.py` — `RETIRED_PREFIXES` 期望表 +7 键（与 main.py 逐字一致）、写方法用例 +3（`POST /api/knowledge/classify/batch`、`/api/kl/rollback/probe`、`/api/image/generate` → 410）、生产 openapi 无退役路径断言 +12 条、模块不可 import 断言 +6。
-- **验证**: 定向守卫/回归 `test_retired_endpoints_410 + test_core_routers_completeness + test_feature_gates + test_settings_flags_api` **62 passed**（此前写 `test_core_routers`，实测仓内**仅** `backend/tests/test_core_routers_completeness.py`，无同名文件 —— F5 F-11 成立）；本批触及的其余 5 测试文件 **35 passed**；`test_kl_metrics + test_retired_endpoints_410` 复跑 **17 passed**；`ruff check backend/` All checks passed（含 `test_kl_metrics.py` I001 修复后复验）；`scripts/generate_meta.py --fix` AST 同步 **routers 87 → 81**、**core_routers 76 → 71**，`--check` 7/7 全绿；`generate_agent_docs.py --check` OK；`harness_analyze.py --check` exit 0；前端 `tsc --noEmit` **0** / vitest **845 passed / 117 files**。**`@router.*` 口径回改（F5 F-07，本代理复算背书）**：此前写「装饰器计数 398 → 383」，**398 在 git 任何口径下均不可复现**
-  （`git grep -hoE "@router\.(get|post|put|patch|delete)" <ref> -- backend/api | wc -l`：`219d29ec`=430 / `41ae4918`=**422** / `d2a492b3`=**422** / `5315d3e8`=**383** / HEAD=**383**；
-  限定 `backend/api/*.py` 同为 422→383）。398 的真实来源是 **C-5 冻结清单的「端点总数」口径**（`docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md:42`「端点总数 398」、`:48`「反事实 398+24=422」），
-  与 `@router.*` 计数**不是同一口径** → 登记值改为「git 可取证 **422 → 383**（次批 −15、首批 −24）；398 为冻结清单端点数口径」；净增 ≤0 的 CR-1 判定不变。
-  `scripts/audit_zero_consumption_endpoints.py` 两档实测端点 **383**、零消费 strict **80** / baseline **91**（与 95−15 / 106−15 账目自洽）。
-  **CR-3 出口无法判定（F5 F-09）**：计划 CR-3 写「路由数只降不升（36 → ≤30，按卡 3 方案 A）＋路由静态守卫测试」，但本仓实测
-  `frontend/src/routes/index.tsx` `<Route` **55**、unique `path="` **50**（`grep -c`/`sort -u`）—— 36/≤30 属**页面数口径**、与 `<Route` 计数无桥接定义，且仓内**无对应静态守卫测试**；
-  此前「`<Route` 55 持平 ✓」是按自择口径判的，**不能算作计划出口达成**，改为「按出口原样判定：无法判定」，口径桥接待 owner 明确。
-  backend 全量 pytest（本批终态复跑）：**4943 passed / 5 skipped / 0 failed**（归因 4964 − 31 + 10 中「删 31 用例」为**未逐条核对的估算**，F5 F-12；
-  取证点（2026-12-07 F5 回改后终版）：**收口批 tip commit `589a244e` 工作树本代理亲跑 480.42s / exit 0（4943+5skip）**，`docs/ARCHITECTURE.md` L7 记 4,928 为 **2026-12-06 R2 收口基线**（该行已声明 pytest 数非 AST 反推、人工维护 —— 与 4943 并存可解释）；
-  另两次同数记录 DEV-0523 批 766.81s、复核时点 1077.49s —— 后者的**执行方本代理无法自证**（系前序会话登记），故本条不再声称「本批工作树两次」，改以 tip commit 亲跑值 + CI `backend` job 1020s success 为权威取证）。
-- **遗留**: ① **出口「零消费端点 ≤60」两批后仍未达成** — strict 80 扣外部 agent 面 12（agent-engine 7 / agents 2 / wiki 3；mcp 面因 gate 默认关不入 openapi 装配面）= **68 > 60**；原条件算术 `106−24−15−15=52` 依赖审计原 106/433 不可复现口径，台账 §5 已如实修正。剩余大头为未点名域 `sources` 17 / `observability` 11 / `kl` 9 / `knowledge` 9，压入 ≤60 需第三批退役，**是否开第三批待 owner 裁决**（未粉饰、未缩范围）。② 410 垫片 sunset 后需物理摘除（当前统一挂 0.9.0）。③ `kl/health` 语义由 `/api/health` 承接，前端未消费故无迁移工作量。
-  ④ **tech_stack 域未「整体」退场（F5 复核 Major，本代理复算成立）**：本批只退**路由面 + gate + 前端消费面**，服务与数据层仍是孤儿 ——
-  `backend/services/tech_stack_service.py`（1188B）**零外部引用**（`grep -rn "tech_stack_service\|TechStackService" backend scripts --include="*.py"` 仅命中该文件自身）、
-  `backend/repository/tech_stack_repo.py` 仅被上述 service 引用、`tech_stack` 表仍在现库（`sqlite_master` 命中，**0 行**；migration `137` 只 disable `tech_stack_cve` 告警规则，未 DROP 该表）。
-  二者仍计入 `generate_meta` 门禁数字 `services: 149`。摘除需新 migration（DROP TABLE）+ services 数字 AST 同步，属独立清理批，本批未做（Rule 3 不扩面），**登记为 C-5 第三批同批候选**。
-- **关联**: 计划 §3「R2 执行状态 · C-5 第二批执行状态」行；`docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md` §4.1 / §5；DEV-0509（第一批）；本批复核 `reviews/B-R0.5-C5B2.md`。
-## [DEV-0519] 2026-12-07 · v0.9.0 R0.5 量化验收闭合 · 200 条金标独立标注 + 分类规则热修 + 生产库 re-tag
-
-- **类型**: 分类准确率治理（R0.5 / A-5 / P0-3 出口「金标准确率 ≥85%」）+ 存量数据重标；无路由/端点增删（CR-1 净增 0 / CR-3 55 持平）
-- **关联文件**: `backend/services/intel_domain_service.py`、`backend/tests/fixtures/intel_domain_golden.json`(新)、`backend/tests/test_intel_domain_golden.py`(新)、`backend/tests/test_intel_domain_retag.py`(新)、`scripts/retag_intel_domain.py`(新)、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`
-- **背景**: 计划 §3 R0.5 出口是「金标准确率 ≥85%」，但仓内此前无可复核的金标集，该项一直停在「规则已加词边界」的定性声称而无法量化判定（goal 授权项②「闭合 R0.5 量化验收」）。同时 P0-3 的历史污染（65% 假威胁标签）需要存量重标才能把「无词占比」降下来，否则面板与 L1 进料器口径仍失真。
-- **内容**:
-  1. **金标集 200 条独立标注**（`backend/tests/fixtures/intel_domain_golden.json`）：覆盖安全四域 + `other`，逐条带标题/摘要与**独立判定域**，作为 `intel_domain_service` 规则面的回归基准（标注与规则实现相互独立，避免自证循环）。
-     **口径回改（2026-12-07 F5 复核 S2）**：标注者是 **agent 按 rubric 判定，非人工** —— fixture `_meta.annotated_by` 原文「AI-annotated golden set + rubric（标注者：agent，非人工）」，本条此前写「人工判定域」与证据冲突，现按事实修正。A-5 出口原文要求「人工金标」，故本项严格达成度见「遗留 ④」，不以 AI 标注冒充人工验收。
-  2. **规则热修**（`backend/services/intel_domain_service.py`）：短词/缩写（`ai` / `ml` / `iot` 等）子串误命中改为词边界匹配，域判定优先级与 `other` 兜底口径收敛；修正「中文/英文混排 + 连字符」场景的分词命中。
-  3. **re-tag 三件套**（`scripts/retag_intel_domain.py`）：默认 dry-run 输出转移聚合与占比报表 → `--apply` 才写库（遵循 scripts/AGENTS.md 硬规则 3 的破坏性脚本 `--dry-run` 默认口径）。
-     **数字回改（2026-12-07 F5 复核 F-02，本代理复算证伪）**：此前写「生产库执行一次，当次输出 **154 行转移矩阵**」——
-     **154 在任何口径下均不可复现**：脚本按 `旧域->新域` 分组聚合，5 域最多 20 种组合；本窗口复跑
-     `.venv/bin/python3 scripts/retag_intel_domain.py` 全文 **13 行**、聚合矩阵 **6 行**
-     （`security_tech->other` 6 / `threat_intel->other` 2 / `compliance_regulatory->other` 2 / `vulnerability->security_tech` 1 /
-     `vulnerability->threat_intel` 1 / `vulnerability->other` 1；`examined=10676 changed=13`）。
-     且 apply 当时的终端输出**未落仓内档案**（`grep -rln "转移矩阵"` 仅命中本条叙述）→ 「已对生产库 apply 一次」
-     在仓内**无工件可证实**，该子项判定降为**无法判定**；可回溯口径改为「脚本可复跑 + 现库可复算」。
-  4. **回归守卫**：`test_intel_domain_golden.py`（金标准确率下限断言）+ `test_intel_domain_retag.py`（重标幂等/转移矩阵/占比口径），使 R0.5 出口成为可执行守卫而非口头约定（对齐 Rule 12）。
-- **验证**: 金标 200 条实测准确率 **88.5% ≥ 85% ✓**（headline 达成，`assert acc >= THRESHOLD` 真断言，F5 复算注入 8 条误判 → 84.5% 即红，可失败性成立）；`pytest backend/tests/test_intel_domain_golden.py backend/tests/test_intel_domain_retag.py` **10 passed**；`ruff check` 通过。
-  **分域复算（F5 F-05 成立，本代理解包 `(domain, tier)` tuple 后复现，与 reviewer 数值逐项一致）**：
-  `overall 177/200 = 88.5%` · `other 122/132 = 92.4%` · `security_tech 30/36 = 83.3%` · `compliance_regulatory 12/13 = 92.3%` ·
-  `vulnerability 9/9 = 100%` · **`threat_intel 4/10 = 40.0%`** · **非 `other` 合并 55/68 = 80.9% < 85%**。
-  → **88.5% 由占样本 66% 的 `other` 主导**，P0-3 重点域 `threat_intel` 召回仅 4/10；若把「≥85%」按**非 other 子集**解释，本批**未达成**。
-  另 **rubric 语义自证残留（F5 F-04 成立）**：agent 标注所用 rubric 取自被测模块 `intel_domain_service._LLM_PROMPT`，
-  虽与规则实现（词表/匹配）相互独立，但**域定义同源**，不构成完全独立的人工裁判 → 已在遗留 ④(a) 挂账。
-  **金标数量守卫不足（F5 F-13 成立）**：`test_golden_set_size_and_schema` 仅 `assert len(items) >= 100`，**200 未被锁定**（`_meta.count` 无对应断言）。
-  **占比口径回改（2026-12-07 F5 复核 S4，本代理自行复算背书）**：此前写「生产库无词/`other` 兜底占比 **99.2% → 3.2%（<10% ✓）**」混用了两个口径 ——
-  ① **99.2%** 是 re-tag **执行前**实测；② **3.2%** 是脚本 `AFTER(simulated)` 的**模拟投影**（`scripts/retag_intel_domain.py` dry-run 输出），不是重标后现库实测值。
-  F5 复算现库实测：`retag_intel_domain.py --measure` → **`CURRENT: threat_intel=156 no_ti_keyword=7 ratio=4.5%`**（同日 dry-run `BEFORE` 同值）。
-  **出口 `<10%` 在两个数值下均成立**，故 R0.5/P0-3 判定不变，但登记值按事实改为「**99.2%（重标前实测）→ 4.5%（现库实测；重标后模拟投影 3.2%）**」。
-  **幂等口径回改（同上）**：此前「re-tag 复跑幂等（二次 dry-run 转移行数 = 0）」仅在 apply 当时的复跑成立；**现库复跑 `changed=13`**（`examined=10676`，转移以 `security_tech->other` 6 为大头）。
-  根因已由本代理独立复算确认：常驻后端 `run.py`（PID 28412，启动 **08:25:58**）早于 `intel_domain_service.py` 热修 mtime **10:06**，进程内仍是热修前规则持续给新入料打标 → 重标结果被增量回写。**这不是脚本幂等性缺陷，而是「规则热修未随进程重启生效」的运维前提缺失**，已补登 RUNBOOK 与遗留 ④。
-- **遗留**: ① ~~新增数据由热修后规则自动覆盖，无需再跑 re-tag~~ —— **回改（F5 S4）**：规则热修只对**重启后**的进程生效；本批落库后常驻进程仍以旧规则写入，现库已漂移 `changed=13`。正确口径 = 热修后**重启后端**，再跑一次 `retag_intel_domain.py --apply` 收敛。② 若后续扩域或改词表，须同批扩充金标集并重测 85% 下限；③ 观察窗内如某域召回下滑，按 re-tag dry-run 输出矩阵定位再重标（apply 时的矩阵未落档）。
-  ④ **R0.5 严格达成度缺口（F5 S2 / S5 / Minor-1，不粉饰）**：(a) A-5 原文要「**人工**金标」，本批为 agent + rubric 标注，属**替代口径**，待 owner 侧抽检复核后才算原样闭合；
-  (b) 「无词占比 <10%」目前**只有脚本可复算、无 CI 机械门**（`test_intel_domain_retag.py` 仅断言纯函数），S5 判「部分成立」；
-  (c) 金标抽样按**库内既有 domain** 分层 35/35/35/35/60，而 expected 实测分布 `other 132 / security_tech 36 / compliance 13 / threat_intel 10 / vulnerability 9` → P0-3 重点两域仅 19/200，**88.5% 主要由 `other` 撑高，域级回归灵敏度低**。
-- **关联**: 计划 §3「R0 · 止血」R0.5 行与出口判定；`docs/audit/FULLSITE_AUDIT_2026-12-05.md` P0-3 / A-5；Rule 12 守卫测试优先。
-## [DEV-0518] 2026-12-07 · v0.9.0 R1 补记 · B-4 鉴权默认态全量落地（兑现 D1=A）+ F5 Minor 闭合
-
-- **类型**: Backend API 安全（控制面默认鉴权态）+ 凭据链六面接通 + 验收测试 + api 层守卫驱动的物理拆分
-- **关联文件**: `backend/api/api_token.py`(新)、`backend/api/request_guard_middleware.py`(新)、`backend/tests/test_b4_auth_default.py`(新)、`scripts/common/api_token.py`(新)；改 `backend/api/token_auth_middleware.py`、`backend/api/middleware.py`、`backend/main.py`、`backend/agent_engine/supervisor.py`、`backend/agent_engine/agentdir.py`、`agent-engine/src/config.ts`、`agent-engine/src/builtins.ts`、`frontend/vite.config.ts`、`desktop/main.js`、`backend/tests/conftest.py`、`scripts/`（16 消费脚本）、`docs/RUNBOOK.md`、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`(§3 R1 补记 / §8 回滚行)、`.gitignore`
-- **背景**: 计划 §3 R1 期 B-4 只交付「不依赖鉴权默认态」子项（告警掩码 / CSP / Electron，见 DEV-0500），默认 token 本体挂账待 D1。owner 已拍板 **D1=A（默认 token + Origin 校验）**，且 C-6 出站统一出口 / C-7 引擎 L3 沙箱 / 引擎能力放开（V2 线）均以控制面鉴权默认态为前置 → 本批补齐 B-4 全量。
-- **内容**:
-  1. **token 三态**（`backend/api/api_token.py::resolve_api_token`）：env `HOTSPOT_API_TOKEN` 显式 `""` → **完全关闭**（TokenAuth + RequestGuard 双直通，即计划 §8 回滚口径）；非空 → 用设定值（每请求读 env，支持 monkeypatch 热切换）；未设置(`None`) → **默认启用**：读 `<data_dir>/api_token`，缺失则 `secrets.token_urlsafe(32)` 生成并以 0600 原子落盘 + 进程内缓存。豁免 `/api/health`；公共路径 `/assets/`、`/static/`、`/`、`/favicon.*`。关键事实：backend 不 serve `frontend/dist`（全仓无 `StaticFiles` 挂载），`main.py` 的 `@app.get("/")` 只返回 API 元信息 ⇒ SPA 入口仅 vite dev(8898) 与桌面壳反代两条，均在代理层注入 token，无裸浏览器 401 死角。
-  2. **凭据双通道**：`X-Hotspot-Token` 优先 → `Authorization: Bearer` 回退（大小写不敏感），pi SDK 侧零改动；401 判定用 `secrets.compare_digest`（双方 encode 成 bytes，防非 ASCII 配置触发 TypeError→500）。
-  3. **`RequestGuardMiddleware`**：Host ∉ 回环 ∪ `HOTSPOT_TRUSTED_HOSTS` → 400；写方法 Origin 越界 / `sec-fetch-site: cross-site` → 403；带体写请求 Content-Type ∈ {form-urlencoded, multipart, text/plain} → 415（封 CSRF 形请求面）。装配 `main.py` L438 `add_middleware(TokenAuthMiddleware)` → L441 `add_middleware(RequestGuardMiddleware)`，Starlette 后注册先执行 ⇒ Guard 在 Token 之前，「带合法 token 仍被 403/415」成立；整体跟随 token 三态门控（关闭态全直通）。
-  4. **凭据链六面接通**：① `agent_engine/supervisor.py::_env()` L58-60 注入已解析值（引擎不自生成）② `agent_engine/agentdir.py::_gateway_api_key()` L43-45 两态（空→占位符）③ `agent-engine/src/config.ts` `backendToken` + `builtins.ts` L181 `Authorization: Bearer`（仅受控只读取数）④ `frontend/vite.config.ts::devApiToken()` L11-56 dev 代理注入（含 SSE，前端代码零改动）⑤ `desktop/main.js::apiToken()` L117-296 壳侧反代注入 `x-hotspot-token` ⑥ `scripts/common/api_token.py::auth_headers` 被 **16 个运维/压测/演练脚本**消费（grep 命中 18 处 = 16 消费 + helper 自身 2）。
-  5. **测试密闭不破**：`backend/tests/conftest.py` 无条件置 `HOTSPOT_API_TOKEN=""` → 既有 4937 用例直通口径不变；启用态/默认态由本批测试用 monkeypatch 局部覆写。新增 `test_b4_auth_default.py` **23 用例函数 / 27 项通过**：未带凭据写请求 6 目标 × 4 方法全拒、越界矩阵 **15 例**（10×401 + 2×403 + 3×415，≥12 断言）、untrusted Host 400、每例断言 token 不回显。
-  6. **F5 复核**：派无上下文只读 reviewer → `reviews/B-4-AUTH-DEFAULT-2026-12-07.md`，C1~C8 **成立**（Blocker 0 / Major 0 / Minor 1）。Minor = 默认 token 冷启动首请求生成非原子（全新安装 + 首批并发各线程生成不同值并 `O_TRUNC` 互覆，内存与文件短暂不一致）。复核给「lifespan 预热 **或** 加锁 + 原子落盘」二选一 → 采**后者**（可完全闭合竞态，前者只降低概率）：`threading.Lock` + 锁内 double-check（重读缓存与文件）+ 0600 临时文件 + `os.replace` 原子改名 + finally 清理残留；新增并发回归用例（32 任务/8 worker → 断言唯一 token、文件值一致、无 `.tmp` 残留）。
-  7. **拆分缘由（非自愿重构）**：全量首跑被 `test_api_layer_guard.py::test_api_layer_line_limit` 拦下（`token_auth_middleware.py` 154 > 150）。按守卫首选路径做**物理拆分**而非扩豁免：三态原语移入 `backend/api/api_token.py`（api 目录非路由 helper 先例 = `mcp_config.py`）、中间件瘦至 99 行、5 处消费点导入改向；拆分又致 `middleware.py` 涨到 160 > 其豁免上限 159（「豁免清单只许收缩」）→ 将 re-export 折叠为单行 import 回到 156 行。
-  8. **自查补充（复核未覆盖）**：默认 token 落盘文件此前不在 `.gitignore` 命中范围（`git status` 显示 `?? backend/data/api_token`）→ 存在随 `git add .` 入仓的密钥泄漏风险。本批加 `backend/data/api_token`、`backend/data/api_token.*.tmp`、`data/api_token` 三条忽略，`git check-ignore -v` 实证命中 `.gitignore:122`。
-- **验证**: backend 全量 pytest 终态 **4964 passed / 5 skipped / 0 failed**（483.89s；= DEV-0517 基线 4937 + 本批 27 项 B-4 用例，账目自洽；5 skip 为既有环境性 skip，1 warning = Starlette `TestClient` 弃用提示，非本批引入）；定向三门 `test_b4_auth_default + test_p0_security + test_api_layer_guard` **49 passed**；前端三门（`vite.config.ts` 变更后复跑）`tsc --noEmit` **0** / vitest **845 passed / 117 files** / `vite build` **0**；`generate_meta.py --check` OK（jobs 56 / collectors 19 / **routers 87** / services 149 / core_routers 76 / migrations 150 / mcp_tools 21 — 新 helper 未被误计为 router/service）；`generate_agent_docs.py --check` OK；`ruff check` 7 文件 All checks passed。**CR-1 端点净增 0**（`@router.*` 装饰器 **398** = C-5 冻结清单「现网 398」基线持平）；**CR-3 `<Route` 55 持平**（`frontend/src/routes/index.tsx`）。
-- **遗留**: ① token 查看/轮换无 UI，走文件 + env（RUNBOOK 已写：删 `backend/data/api_token` 后重启即重生成）② `.github/workflows` 实跑仍挂账（DEV-0510 A-2 面）③ 引擎工具面仍受第三道闸 `AGENT_ENGINE_TOOLS` fail-closed，本批只放开控制面凭据 ④ commit 须用户明示：本批 4 个新文件 + DEV-0514 `frontend/src/primitives/` 4 文件等 untracked 必须含在提交清单内，否则交付面缺失。
-- **关联**: 计划 §3「R1 补记 · B-4 鉴权默认态全量落地」/ §5 D1=A / §8 回滚口径；`docs/RUNBOOK.md`「API Token 鉴权（v0.9.0 B-4，DEV-0518）」章；`reviews/B-4-AUTH-DEFAULT-2026-12-07.md`。
-## [DEV-0517] 2026-12-07 · v0.9.0 R3 · F5 复核修复批（reviews/B-R3-ENGINEERING-2026-12-07.md 发现逐项处置）
-
-- **类型**: 复核修复（1 代码补齐 + 3 处 DEV_LOG 文本修正 + 数字回填；无路由/端点增删；CR-1 净增 0 / CR-3 55 持平；generate_meta 数字不变）
-- **关联文件**: `backend/api/kl_pipeline_api.py`、`DEV_LOG.md`（DEV-0512/0514 修正 + DEV-0516 回填）、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`（§3 R3 状态行）
-- **背景**: 计划 §7 F5 纪律 — R3 批无上下文只读 reviewer 复核结论「六项实质交付成立，3 处声称文本不实 + 证据缺口，不满足直接收口」。发现项 F-1~F-10 逐项处置如下，处理完才允许 R3 收口。
-- **处置**:
-  1. **F-1（Blocker）DEV-0516 全量 pytest 空回填** → 以本批修复后复跑数字回填（见下「验证」）。
-  2. **F-2（Blocker）历史不实声称留痕** → DEV-0516 初稿曾写「settings_api 消费点收敛到 `get_feature_flags()` + `_FEATURE_FIELDS`」，reviewer 复扫三符号全仓 0 命中，确认初稿声称不实。现文已是真实执行口径（删 11 `feature_*` 字段 + `_registry_flags` 无条件注册 + `core/routers.py` 白名单 +68→76），未复现该收敛方案。本条即按 Rule 11 留痕：初稿不实 → 终稿回改真实口径；复核窗口内对 DEV-0516 的改写一并登记于此，不静默。
-  3. **F-3（Major）DEV-0514「6 处弹层迁移 Dialog」名单不实** → 实测 Dialog 消费方（非测试）= ReviewOverlay / IntelQueuePanel / CompileTrigger / ConceptDetailDialog / TaskSubmitDialog / ItemDetailDialog 六组件；原文名单中 5 个（TagsPage/InfoFilterCard/SourceSettings/CustomRulesPanel/ReviewManageView）实为 **Confirm 接入方**（共 9 组件）。DEV-0514 该 bullet 已就地修正并标「F5 复核修正」。
-  4. **F-4（Major）DEV-0514「window.confirm 3 处」口径不实** → 实为 window.confirm **2 处**（InfoFilterCard / TagsPage）+ 裸 `confirm(` **1 处**（SourceSettings）；ReviewManageView 不在该项。已修正（迁移结果与复扫零残留经复核成立）。
-  5. **F-6（Minor）DEV-0512 修法 A 名单不实** → AST 复测：`kl_pipeline_api.py` 残留 **11 处无 await async handler 未转 `def`** → **本批实际补齐转 `def`**（体内无 await；全仓无测试直接 `await handler()`；`import_url`/`import_bookmarks`/`scan_inbox`/`list_inbox`/`list_quarantine`/`drain_pipeline`/`advance_item`/`retry_errors`/`get_item`/`update_item`/`list_concepts`），剩余 3 async 均含 await 属修法 B 域。名单中 org_profiles/intelligence/metrics/pipeline 系文件名误写 — 实体 `org_profile_api.py`(5)/`intel_api.py`(5) 保留的 async **体内均含 await**（非漏改），`kl_metrics_api`/`observability_metrics_api` 本就全同步；DEV-0512 已修文注口径。
-  6. **F-7（Minor）DEV-0510 gitleaks 计数** → 复测 `git archive HEAD` 干净导出 + 本仓 `.gitleaks.toml` = **no leaks found (exit 0)**；reviewer 所称第三处 `dingtalk-webhook-secret.yml` 全仓 0 命中（find/grep 双验），声称不可复现 → DEV-0510「仅 2 处误报」维持不改。
-  7. **F-8（Minor）4929/4934 跨条目口径** → DEV-0512 验证行补注「差 5 = D-4 守卫合入后复跑轮；0 failed 事实一致」。
-  8. **F-5（Minor）primitives 未 git add** → `frontend/src/primitives/` 4 文件仍 untracked；commit 须用户明示，提交清单必须包含该目录否则 D-5 交付面缺失（收口陈述已列明）。
-  9. **F-9 / F-10** → 复核确认成立/挂账属实，无需动作。
-- **验证**: 定向 `test_kl_pipeline + test_async_sqlite_guard + test_api_layer_guard` **31 passed**；`ruff check backend/api/kl_pipeline_api.py` 通过；backend 全量 pytest（本批修复后复跑）：**4937 passed / 5 skipped / 0 failed**（435.48s；复跑启动 07:25:01 晚于 `kl_pipeline_api.py` 修改 mtime 07:17:30，终态确证含本批修复；首轮复跑同为 4937/5 但启动早于修复时刻未采信）；前端无代码改动（三门维持 DEV-0516 记录 845/117 + tsc 0 + build 0）。
-- **关联**: 计划 §3 R3 执行状态行 / §7 收尾纪律；`reviews/B-R3-ENGINEERING-2026-12-07.md`。
-## [DEV-0516] 2026-12-07 · v0.9.0 R3 · D-6 工程治理：i18n 默认恒中文（卡 7 A）+ config 单轨（feature_* 路由开关转无条件）+ 死字段删除 + 脚本 dry-run 门 + 守卫测试
-
-- **类型**: Backend config 收敛 + 前端 i18n 默认值 + scripts 治理（无路由增删；generate_meta AST 同步 core_routers **68→76**（8 项转无条件并入 core 白名单），routers **87 持平**；CR-3 `<Route` **55 持平**）
-- **关联文件**: `backend/config/__init__.py`、`backend/api/_registry_flags.py`、`backend/core/routers.py`、`backend/tests/test_feature_flags.py`、`backend/tests/test_config.py`、`backend/tests/test_phase2_acceptance.py`、`backend/tests/test_phase3_acceptance.py`、`backend/tests/test_phase4_acceptance.py`、`backend/tests/test_phase13_planning.py`、`backend/tests/test_recommend_service.py`、`backend/tests/test_reviews_api.py`、`backend/tests/test_reviews_manage_api.py`、`backend/tests/test_alert_engine.py`、`backend/tests/test_scripts_dry_run_guard.py`（新增）、`frontend/src/contexts/I18nContext.tsx`、`frontend/src/contexts/I18nContext.test.tsx`、`frontend/src/components/settings/ContentPreferencesCard.test.tsx`、`scripts/backfill_krebs_articles.py`、`scripts/backfill_quality_checked_at.py`、`scripts/phase1j_task1007_cleanup_pending.py`、`scripts/fix_url_status.py`、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`、`backend/api/AGENTS.md`（数字自动同步）
-- **背景**: 计划 §3 D-6（审计 `FULLSITE_AUDIT_2026-12-05.md` L357 验收 = 对应扫描 0 命中）三件套 — 卡7 i18n 收敛（owner 裁决 D9=A 默认恒中文）、配置统一（`config.feature_*` 路由开关转无条件 + 死字段删除）、脚本 dry-run 门（scripts/AGENTS.md 硬规则 3 机械化）。
-- **实际改动**:
-  1. **卡 7 i18n（A 方案）**：`I18nContext.getInitialLocale()` 删 `navigator.language` 自动切英文分支 — 初始 locale 只剩 localStorage 显式值 → 兜底 `zh-CN`；en-US 仍经设置面板/`setLocale` 显式可达（动态加载链保留）。测试同步：`I18nContext.test.tsx` en-US 命名空间用例改为 beforeEach 显式预置 `hotspot-locale=en-US`（不再依赖 jsdom navigator），新增「无 storage → 默认恒中文」契约用例锁定卡 7 行为；`ContentPreferencesCard.test.tsx` 过期注释更新（行为本就显式 zh-CN，兼容）。
-  2. **配置单轨**：`config` 删 **11 个 feature_\* 字段** — 8 个 core 路由开关（tag/auto_extract/review/reviews_manage/annotation/unified_search/recommendation/digest，全为 core 白名单路由且默认真，「core 永不消失」与字段开关本相矛盾）→ `_registry_flags.py` 转无条件注册；tech_stack 唯一闸=extensions gate（双闸合一）；**`feature_mcp` 保留**（双开关契约：/api/mcp/* 受 extensions gate、server 本体受 config.feature_mcp，见 mcp_config.py）。3 个死字段（feature_alert/feature_personalization/feature_source_health）随消费端已删直接移除。另删 **4 个死非 feature 字段**：collect_timeout_seconds、collect_single_source_timeout、quality_url_check_enabled、quality_url_check_interval_seconds（quality_url_check_timeout=8 在用保留）。`core/routers.py`：CORE_ROUTERS +8，CONDITIONAL_ROUTERS 置空占位（守卫双向核对随动）。
-  3. **测试适配**：9 个测试文件 client fixture 内 `monkeypatch.setattr(config, "feature_*")` 全部清除（路由已无条件注册，alert v1 冲突契约已随 C-5 消失）；`test_feature_flags.py` 重写为单轨守卫版 13 用例 — 含 `dir(config)` 中 feature_* == [feature_mcp] 断言、4 死字段 not hasattr、MCP 双开关契约（import 自 backend.api.mcp_config）、fail-safe 未知 flag 行为（loguru lazy 格式化：断言收集 msg+args 全参）。
-  4. **脚本 dry-run 门**：4 个补 `--execute`（argparse，默认干跑只报变更面）：`backfill_krebs_articles.py`（DB DELETE/UPDATE 面扫描后干跑 return）、`backfill_quality_checked_at.py`（UPDATE→COUNT）、`phase1j_task1007_cleanup_pending.py`（move/write_text 计划输出，干跑跳 verify 防误 FAIL）、`fix_url_status.py`（UPDATE→SELECT COUNT）；`cleanup_v3_dead_tables.py`/`cleanup_dead_css_families.py` 既有 `--apply` 门不重做；`fix_source_registry_cleanup`/`fix_source_stats_cleanup` 既有 `--execute`。四脚本默认干跑冒烟全过（0 写入）。
-  5. **守卫测试（审计 §6.2 T1）**：新增 `test_scripts_dry_run_guard.py` 3 用例 — 范围内（`^(cleanup|fix|backfill)_|cleanup` 文件名）含写操作（DELETE FROM/UPDATE SET/DROP TABLE/INSERT/write_text/unlink/shutil.move）必须有 dry-run 门标记（扫描 0 命中）；计划点名 6 脚本存在性（防改名逃逸）+ 逐一门标记回归。范围界定：全仓预扫另有 ~30 个 audit/drill 一次性脚本不在计划 D-6 验收面，守卫按前缀家族锁定不外扩。
-- **验证**: ruff `backend/` All checks passed；`generate_meta.py --fix` 后 `--check` 全绿（87 routers 持平 / core_routers 76 / CONDITIONAL 0）；定向 `test_feature_flags + test_core_routers_completeness + test_scripts_dry_run_guard` 20 passed；前端三门 tsc 0 / vitest **845 passed/117 files**（基线 844 + 卡 7 新契约用例 1）/ build 0；CR-3 `<Route` 55 持平；backend 全量 pytest：**4937 passed / 5 skipped / 0 failed**（收口回填，F-1 处置：以 DEV-0517 修复后终态复跑数字为准，见该条验证行）。
-- **遗留**: ①`backend/api/AGENTS.md` core_routers 行由 generate_meta --fix 同步（AST 反推，非手改）；②feature_mcp 是 config 中唯一存活 feature_* 字段，未来 MCP 域若退役可一并收（无本次义务）。
-- **关联**: 计划 §3 R3 执行状态行 D-6 置「已交付」；审计 L357 D-6 验收（对应扫描 0 命中）+ 卡7 L520-523 裁决 A + §6.2 守卫测试原则闭合。
-## [DEV-0515] v0.9.0 R3 · D-2 前端数据层统一（useQuery 竞态强化 + usePoll 可见性门控 + ErrorBoundary 下沉 + 页大小下调/虚拟化 + 竞态守卫四点）
-
-- **时间**: 2026-12-07
-- **类型**: 前端基建（无路由增删、无后端改动；CR-1 净增 0 / CR-3 `<Route` 非测试实测 55 = 基线持平）
-- **触发**: 计划 §3 R3 批次 D-2；审计 `docs/audit/FULLSITE_AUDIT_2026-12-05.md` L356 验收「自研 useQuery 内置 AbortController+序号；默认 pageSize 20–50 + 长列表虚拟化；轮询加 visibilityState 门控；ErrorBoundary 下沉到布局级 | 乱序竞态用例通过；单面板异常不再白壳」。
-- **内容**:
-  - **A · useQuery 竞态强化** (`hooks/useQuery.ts`): `QueryEntry` 增 `gen` 序号 + `controller`；fetcher 签名改 `(ctx: QueryFetchContext) => Promise<T>`（`{signal}`，旧 `()=>…` 写法类型兼容）；`load(entry, interrupt)` — interrupt=gen+1+abort 在途+重拉；resolve/catch 时 `entry.gen !== gen` 即丢弃过期响应；AbortError 静默；`invalidate` 改强制 interrupt（移除原「在途跳过」），无订阅者条目直接 `dropEntry` 淘汰；`dropEntry(key)` abort 在途+删缓存。全量推广 Top-20 面板不在本批（回归风险），以 A+C+E 达成验收实质。
-  - **B · usePoll/isPollable** (新 `hooks/usePoll.ts`): `usePoll(fn, intervalMs: number|null|undefined, {immediate})`；null/0=暂停；`isPollable()` = `typeof document === 'undefined' || !document.hidden`；hidden→停表，visible→起表（immediate 补跑一轮）；effect 依赖仅 [intervalMs] 重建不叠加；fnRef 持最新闭包；unmount 清表。门控位点 9 处：ActiveAlertsBanner / PipelineView / MenuNav（immediate=true）、SentinelHomePage / TaskMonitor（纯定时）、ObservabilityDashboard（SSE 混合位点 isPollable tick 门控）、KnowledgeImport / LearningPanel（手动任务循环 tick 门控）、useSSE（hidden 挂起重连 `pendingReconnectRef`，回前台兑现；visiblechange 挂起态不重复建连）。
-  - **C · ErrorBoundary 下沉布局级** (`components/PageLayout.tsx`): 双布局均在路由级包裹 ErrorBoundary（key=pathname 切路由复位），单面板渲染异常显示降级卡而非整壳白屏。
-  - **D · 页大小下调 + 虚拟化**: `useHotspotData` 默认 pageSize 100→50 且 `PAGE_SIZE_OPTIONS` 加 50 档（后端 `/api/hotspots` 默认 limit=50 / le=200 对齐）；`ReviewManageView` listReviewCards 200→50（队列逐张消费，写后重拉即可）；`sentinel-polish.css` `.flash-item` 加 `content-visibility:auto + contain-intrinsic-size:auto 120px`（feed 长列表离屏跳渲染；DataTable tr 不适用 display:table-row 故 ReviewManage 走降 limit）。**保留裁决（不降）**: `useFavorites` listFavorites(1000)=状态同步集合非渲染列表，降则收藏徽标/选中态失真；WorkflowOverviewPanel listWorkflowSlas(200)=只渲染 slice(0,5) 但「共 N」计数用 items.length 且 SlaListResponse 无 total 字段；FeedRadar digests(100)=「今日简报」日封顶口径；ContentDraftList=列表在 max-h-48 滚动容器且草稿量少，跳过虚拟化（GET /api/content/drafts 无 limit 参数，加分页须动后端，挂账）。
-  - **E · 乱序竞态守卫 4 位点**: KnowledgeSearchBar（seqRef，短查询分支同步作废在途）、search/UnifiedSearchPage（seqRef + Promise.all 后校验）、HistoryPage（epochRef + reset 时释放被作废请求占用的追加锁 loadingMoreRef）、ContentDraftList（listSeqRef/expandSeqRef 双守卫，折叠路径也递增作废）— 发起时序号 ++，响应晚到序号不匹配即丢弃。useAbortGuard 只锁卸载面，同组件「旧覆新」乱序由序号守卫补位。
-  - **测试**: 新 `hooks/usePoll.test.tsx` 10 用例（isPollable 两态 / 默认纯定时 mount 不跑 / immediate 补跑 / hidden 停表零请求 / 恢复续表+补跑 / 挂载即 hidden / null·0 暂停 / intervalMs 重建不叠加 / 闭包保鲜无旧值 / unmount 清表）；`useQuery.test.tsx` +4 竞态用例（refetch 后旧 resolve 丢弃且旧 signal aborted / 旧请求晚到 reject 不把 ready 打成 error / AbortError 拒绝静默 / invalidate 淘汰无订阅者条目重挂载重拉）。
-- **验证**: `tsc --noEmit` exit 0；`vitest run` **844 passed / 117 files**（基线 830/116 + usePoll 10 + 竞态 4，0 失败）；`vite build --logLevel error` exit 0；CR-3 `<Route`（非测试）55 持平。SentinelHomePage.test 2 断言随默认页新口径回改（每页 50；140 篇 → ceil(140/50)=3 页）。
-- **挂账**: ContentDraftList 后端无 limit 参数（如需分页要动 `/api/content/drafts`）；D-3 挂账①②（observability taint 口径 / attention total_changes）不变。
-- **关联文件**: `frontend/src/hooks/useQuery.ts(+test)` · `frontend/src/hooks/usePoll.ts`(新)`(+test)`(新) · `frontend/src/hooks/useSSE.ts` · `frontend/src/hooks/useHotspotData.ts` · `frontend/src/components/PageLayout.tsx` · `frontend/src/components/secnews/observability/ActiveAlertsBanner.tsx` · `frontend/src/components/secnews/observability/ObservabilityDashboard.tsx` · `frontend/src/components/secnews/pipeline/PipelineView.tsx` · `frontend/src/components/sentinel/SentinelHomePage.tsx(+test)` · `frontend/src/shell/MenuNav.tsx` · `frontend/src/components/TaskMonitor.tsx` · `frontend/src/components/knowledge/KnowledgeImport.tsx` · `frontend/src/components/LearningPanel.tsx` · `frontend/src/components/KnowledgeSearchBar.tsx` · `frontend/src/components/search/UnifiedSearchPage.tsx` · `frontend/src/components/HistoryPage.tsx` · `frontend/src/components/ContentDraftList.tsx` · `frontend/src/components/sentinel/review/ReviewManageView.tsx` · `frontend/src/styles/sentinel-polish.css` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`
-## [DEV-0514] v0.9.0 R3 · D-5 弹层原语 Dialog/Confirm + 破坏性操作确认闸收口 + tablist a11y 五站点
-
-- **时间**: 2026-12-06
-- **类型**: 前端基建 + a11y（无路由增删、无后端改动；CR-1 净增 0 / CR-3 `<Route` 非测试实测 55 = 基线持平）
-- **触发**: 计划 §3 R3 批次 D-5；审计 FULLSITE_AUDIT L359 验收「6 处弹层迁移 primitives/Dialog；无确认破坏性按钮 = 0」+ tablist 补 tabpanel/aria-controls/方向键 + 破坏性操作统一确认组件。
-- **内容**:
-  - **`primitives/Dialog.tsx`（新，L1 弹层唯一入口）**: role=dialog + aria-modal + tabIndex=-1；Escape 关闭（输入态 INPUT/TEXTAREA/SELECT/contentEditable 豁免，onKeyDown 挂 panel 元素）；Tab 焦点圈定（focus trap）；backdrop mousedown 关闭（判 target===currentTarget，panel 侧 stopPropagation）；开闭焦点归还；z-index 统一 `--z-modal`；panel 内置 `m-auto` 居中，皮肤 100% 由消费方 className/overlayClassName 提供；`portal` 默认 body、依赖 `.sentinel` 作用域皮肤的 ReviewOverlay 传 portal=false 原位渲染；`testId` 供既有测试定位。
-  - **`primitives/Confirm.tsx`（新）**: `useConfirm()` Promise 化确认闸，复用 Dialog 渲染；danger=true 时禁 backdrop 关闭、确认按钮红色；并发请求队列化；无 Provider 兜底 window.confirm（告警一次）。ConfirmProvider 挂 App.tsx。
-  - **6 处弹层迁移 Dialog**（F5 复核修正：原文名单误把 Confirm 接入方写成 Dialog 迁移方）: 实测 Dialog 消费方 = **ReviewOverlay**（ac-rv-modal 皮肤，portal=false 原位渲染）**、IntelQueuePanel、CompileTrigger、ConceptDetailDialog、TaskSubmitDialog、ItemDetailDialog** 六组件统一 `--z-modal`/Escape/焦点圈定；**Confirm 接入 9 组件** = TagsPage、InfoFilterCard、SourceSettings、CustomRulesPanel、ReviewManageView、OrgProfileCard、ProxySettings、DatabaseMaintenance、NoteEditorList（删除/重建类破坏性确认）。
-  - **原生 confirm 3 处 → useConfirm**（F5 复核修正计数口径：原写「window.confirm 3 处」，实为 window.confirm 2 处 = InfoFilterCard 删卡片 + TagsPage 删标签，另裸 `confirm(` 1 处 = SourceSettings）；复扫业务代码零残留（命中仅 App.tsx 注释与 Confirm.tsx 无 Provider 兜底实现自身）。
-  - **裸奔破坏性按钮 8 处补确认闸**: resetSource / removeRule(quality) / removeCard(OrgProfile) / remove(ReviewManage) / handleResetHealth / NoteEditorList 删除 / DatabaseMaintenance.handleClearCache / handleCleanupQualityLogs —— 均首行 `if (!(await askConfirm({...danger:true}))) return;`；危险区 vacuum/dedup/cleanup 走既有 pendingDanger 两步确认不动。
-  - **`hooks/useTablistNav.ts`（新）**: WAI-ARIA Tabs 键盘导航（ArrowLeft/Right 循环、Home/End、切换后焦点跟随）+ `tabIdOf`/`panelIdOf` 命名。5 站点接线（ReviewOverlay + ReportPage 'rp' + QualityDashboardPage 'qd' + WorkbenchPage 'work' + KnowledgeHomePage 'kb'）：tablist onKeyDown、tab 按钮 id/aria-controls/roving tabIndex、面板 role=tabpanel id/aria-labelledby。
-  - **测试口径变更**: ReviewOverlay.test.tsx Escape 用例由 `fireEvent.keyDown(window)` 改为 `fireEvent.keyDown(screen.getByRole('dialog'))` —— 旧实现自装 window 级监听，新 Dialog onKeyDown 挂 panel，与真实用户焦点在弹层内行为等价；空格翻面用例不动（仍属 ReviewOverlay 自身 window 监听）。
-- **验证**: `tsc --noEmit` exit 0；`vitest run` **830 passed / 116 files**（含新增 Dialog.test.tsx 5 用例 + Confirm.test.tsx 5 用例）；`vite build --logLevel error` exit 0；CR-3 `<Route`（非测试）实测 55 持平基线；window.confirm 复扫零残留（除兜底实现）。
-- **挂账**: 无新增。D-3 挂账①②不变。
-- **关联文件**: `frontend/src/primitives/Dialog.tsx`(新)、`frontend/src/primitives/Confirm.tsx`(新)、`frontend/src/primitives/Dialog.test.tsx`(新)、`frontend/src/primitives/Confirm.test.tsx`(新)、`frontend/src/hooks/useTablistNav.ts`(新)、`frontend/src/App.tsx`、`frontend/src/components/sentinel/review/ReviewOverlay.tsx(+test)`、`frontend/src/components/report/ReportPage.tsx`、`frontend/src/components/quality/QualityDashboardPage.tsx`、`frontend/src/components/sentinel/WorkbenchPage.tsx`、`frontend/src/components/knowledge/home/KnowledgeHomePage.tsx`、`frontend/src/components/settings/DatabaseMaintenance.tsx`、TagsPage / InfoFilterCard / SourceSettings / CustomRulesPanel / ReviewManageView / OrgProfileCard / NoteEditorList / ProxySettings、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`
-## [DEV-0513] v0.9.0 R3 · D-4 守卫测试三条合入（api→仓储冻结 / 豁免有效性 / 数字门覆盖）+ 周界测试修复
-
-- **时间**: 2026-12-06
-- **类型**: 守卫测试 + 门禁脚本（无业务逻辑改动；CR-1 净增 0 / CR-3 无前端改动）
-- **触发**: 计划 §3 R3 批次 D-4；审计 FULLSITE_AUDIT「守卫测试优先」（根规则 12）三条落地：① api 层 SQL/仓储直连冻结、② 各类豁免清单有效性、③ 架构数字门覆盖面补强。
-- **内容**:
-  - **`backend/tests/test_api_layer_guard.py`（4 守卫）**: ① `backend/api/` 全部源码零 `execute(` / `executescript(` SQL 直连（AST 级，注释/字符串不算）；② api 路由文件行数 ≤150（`backend/api/AGENTS.md` 硬约束机械化），超限走 `_LINE_EXEMPTIONS` 显式豁免；③ `_REPO_IMPORT_FREEZE` 冻结清单 —— 存量 api→repository 直 import 30 文件 / 47 处**只降不升**（新增直连即红），退役一删即从清单除名防漂移；④ `_LINE_EXEMPTIONS` 16 条豁免有效性断言（条目文件必须存在且确实超限，禁止死豁免占位）。
-  - **`scripts/generate_meta.py` 数字门覆盖**: 数字口径行支持**双源**（`docs/ARCHITECTURE.md` L7 与根 `AGENTS.md`/`CLAUDE.md` 口径行同校验），漏改一处即 `--check` 失败；`backend/tests/test_generate_meta.py` 补 28 用例覆盖 classify/双源/AST 反推路径。
-  - **配套修正**: `docs/ARCHITECTURE.md` L7 口径行、`scripts/AGENTS.md` 同步说明。
-  - **`backend/tests/test_hotspots_api.py` 周界修复（本批排查副产品）**: 全量跑恰逢上海周一 00:10，`_make_titled_hotspot` 固定 `now-N 小时` 整体落到 `TimeRange.D7`（=上海本周一 00:00，Phase 35/48 日历周语义，非滚动 7 天）窗外 → 3 失败。定性为**测试边界脆弱**而非产品回归：改为按 `D7.start_datetime()` 窗口已流逝时长比例摆放时间戳，新→旧相对时序不变，任何时刻运行都在窗内。修复后本文件 16 passed。
-- **验证**: `test_api_layer_guard.py` **4 passed**；`test_generate_meta.py` **28 passed**；`test_hotspots_api.py` **16 passed**；全量 pytest **4934 passed / 5 skipped / 0 failed** @447s（前轮 4 失败经上述周界修复+跨零点抖动复跑转绿）；`ruff check backend/ scripts/` All checks passed；`generate_meta.py --check` 7/7 OK；`generate_agent_docs.py --check` 差异 0。
-- **挂账**: 无新增。D-3 挂账①②（observability taint 口径 / attention total_changes）不变。
-- **关联文件**: `backend/tests/test_api_layer_guard.py`(新) · `backend/tests/test_generate_meta.py` · `backend/tests/test_hotspots_api.py` · `scripts/generate_meta.py` · `docs/ARCHITECTURE.md` · `scripts/AGENTS.md` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`
-## [DEV-0512] v0.9.0 R3 · D-3 async 内同步 sqlite 清零 + AST 守卫入仓
-
-- **时间**: 2026-12-06
-- **类型**: 修复批（约 30 个 backend 文件；无路由增删，CR-1 净增 0）
-- **触发**: 计划 §3 R3 批次 D-3；审计 FULLSITE_AUDIT P1-9/P2-15「66 处 async handler/job 内同步 sqlite 阻塞事件循环」。本仓以 AST 污点量测口径复算 = 初始 **101 处**（含仓储实例方法），修复目标 0。
-- **内容**:
-  - **修法 A（API 层，async→def）**：体内无 await 的纯同步 handler 直接改 `def`，FastAPI 自动放 threadpool（测试均经 router 调用，无直接 `await handler()`，安全）。覆盖 `knowledge_ops` / `knowledge_items` / `knowledge_concepts` / `knowledge_classify_api` / `digests` / `knowledge_plans`（13 个 handler 全部）/ `source_system_api` / `source_health_api` / `source_stats_api` / `source_custom_api` / `search` / `intel_api`（`_run_intel_query` 连带改同步）/ `interest` / `sources` 等（F5 复核修正：原名单「`kl_pipeline_api` / org_profiles / intelligence / metrics / pipeline」表述不实 —— ①`kl_pipeline_api` 当时实余 **11 处无 await async handler 未转**，已于复核修复批（DEV-0517）全部转 `def`；②「org_profiles/intelligence」实体为 `org_profile_api.py`/`intel_api.py`，其保留的 async handler **体内均含 await**属修法 B 域而非漏改，从修法 A 名单剔除；③「metrics」实体 `kl_metrics_api`/`observability_metrics_api` 本就全同步）。
-  - **修法 B（含 await 路径，to_thread）**：`source_custom_api.add_custom_source`、`source_probe_api.re_probe_source`（并补漏 `import asyncio`）、`source_health_api.list_source_health`（既有）、`main._run_startup/_run_shutdown_chain`（init_db/close_db）、`collectors/quality_hook._run_quality_gates`、`quality/jobs.run_url_content_check`、`services/outbox_dispatcher.flush_once`、`services/intel_domain_service.backfill_other_domains`、`services/collection_pipeline.run_single_source`（提 `_fetch_crawler_source_row`）、`services/observability_alert_service.fire_alert`（提模块级 `_fire_alert_row`）、`scheduler/jobs/knowledge.py` 3 job（嵌套同步帮助函数）、`scheduler/jobs/maintenance.py` 4 job（`_purge_expired_events`/`_delete_ttl_rows`/`_aggregate_buckets`/`_api_summary`+`_insert_breach_alert`）。
-  - **守卫入仓**：`backend/tests/test_async_sqlite_guard.py` — AST 污点跟踪（仓储类/实例/`get_connection()` 句柄 + SQLITE_METHODS；`to_thread`/`run_in_executor` 参数子树豁免；嵌套 `def` 豁免；repository 模块导入函数仅函数体实触 DB 才传染，排除 `new_ulid` 类纯工具误报），扫描 backend/ 排除 tests/repository/migrations/scripts。`test_no_async_sqlite_violations` 断言违例=0。
-- **验证**: 守卫 `1 passed`（TOTAL=0）；全量 pytest **4929 passed / 5 skipped**（基线 4928+守卫 1；F5 复核注：与 DEV-0513 的 4934 差 5 = D-4 守卫合入后的复跑轮，0 failed 事实一致，非测试删改）；`ruff check backend/` All checks passed；`generate_meta.py --check` 7/7 OK；`generate_agent_docs.py --check` 差异 0。
-- **挂账**: ① `observability_threshold_check_job` 内 `load_thresholds()`/`record_audit()` 为同步 DB 但非 repository 导入符号，不在本守卫 taint 口径内（可后续扩展）；② `attention_aggregate_job` 改线程后 `deleted` 取 `conn.total_changes` 为 thread-local 连接累计值，日志口径与旧行为理论上有差（为不改语义保留）。
-- **关联文件**: `backend/main.py`、`backend/api/*.py`（约 20 个）、`backend/collectors/quality_hook.py`、`backend/quality/jobs.py`、`backend/services/{observability_alert_service,outbox_dispatcher,intel_domain_service,collection_pipeline}.py`、`backend/scheduler/jobs/{maintenance,knowledge}.py`、`backend/tests/test_async_sqlite_guard.py`、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`
-## [DEV-0511] v0.9.0 R2 F5 复核修复批（数字门同步 + 权威库 153 + 登记修正）
-
-- **时间**: 2026-12-06
-- **类型**: 复核修复（docs + 数据；无代码逻辑改动）
-- **触发**: `reviews/B-R2-REMEDIATION-2026-12-06.md` 判定「不可按全项达成收口」，修复清单 #4/#5/#10 + 附加项按 F5 门禁义务处置。
-- **内容**:
-  - **#4 数字滞后**：`docs/ARCHITECTURE.md` L7 口径行 + L33 图内数字按 AST 实测同步 — routers 94→**87** / jobs 54→**56** / services 151→**149** / core_routers 73→**68** / 迁移 142→**150 文件（编号至 153，066-069 缺号，046 up/down 双文件）** / pytest 4,945→**4,928+5skip**（2026-12-06 R2 全量实测，C-5 退役批删测试净减；同批 coverage TOTAL 89% / 899.51s）；`CLAUDE.md` L102 迁移行 143→150（146 = v2_run_receipts 更名 + 147-153 逐项注释）。
-  - **#5 权威库**：`backend/hotspot.db` 经 `init_db()` 落 migration **153_drop_command_log**（schema_version 152→153，`command_log` 表连同 2 行残留 DROP — C-5 出口条件闭合）。
-  - **#10 DEV-0509 两处不实**：聚焦回归「139 passed」→ **152 passed**（附复核修正注）；「106/433 吻合」→「106 吻合；398 现网/433 审计期两种口径」措辞修正。
-  - **附加**：`frontend/src/AGENTS.md` L44 SUBNAV「3/3/5/2=13 条」→「3/3/5/3=14 条」（对齐 DEV-0508 C-1 settings 挂 1 后实况）；计划 L23 CR-1 基线「当前实测 433」→「现网 398 / 反事实 422 可复算口径」（review 11.4 自相矛盾结清）；C-3 出口 `v1_cases` 1 行「Article URL:」脏标题删除（before 1 → after 0；信号升级路径的标题消毒守卫**挂账**未建）。
-  - **留 owner 裁决（不擅断）**：C-1「36/36」路由指标是否随 NAV4 重定基线；C-4 审计出口（并批完成 or 留 R3）口径。
-- **验证**: `generate_meta.py --check` 数字一致性全过（7/7 文档）；`generate_agent_docs.py --check` 共享块差异 0；权威库复查询询 version=153 + command_log 不存在 + Article URL 行 0。
-- **关联文件**: `docs/ARCHITECTURE.md`、`CLAUDE.md`、`DEV_LOG.md`、`frontend/src/AGENTS.md`、`docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md`、`backend/hotspot.db`
-## [DEV-0510] v0.9.0 R3 · D-1 CI 门补齐（timeout/concurrency/gitleaks/coverage/agent-engine job/e2e 密闭化）
-
-- **时间**: 2026-12-06
-- **类型**: CI 基建（`.github/workflows/ci.yml` + `frontend/playwright.config.ts` + `.gitleaks.toml` + e2e 标签）
-- **触发**: 计划 §3 R3 批次 D-1；审计口径 FULLSITE_AUDIT L355「coverage 阈值（按实测重定）、e2e 密闭化冒烟子集、agent-engine 测试+typecheck、gitleaks、timeout-minutes、并发取消」。R3 计划标「单独审批」，owner goal 指令视为放行，本条如实登记该口径。
-- **内容**:
-  - **concurrency + timeout**：顶层 `concurrency`（workflow+ref，cancel-in-progress）；6 job 全带 `timeout-minutes`（backend 30 / core-only 15 / frontend 20 / weekly 30 / agent-engine 15 / e2e-smoke 30）。
-  - **gitleaks**：backend job 首步 Secret scan（v8.30.1 linux_x64，口径 = `detect --no-git` 扫 HEAD 树非全历史 — 历史 5 命中为已删测试夹具，HEAD 树实测仅 2 处误报，`.gitleaks.toml` 按「路径+内容双约束」豁免：content_pref_advisor `max_tokens=_MAX_TOKENS` / test_alert_channels 钉钉签名夹具假值（`secret` 赋值形态，字面量见 `.gitleaks.toml` allowlist #2））。
-  - **coverage 入门禁**：后端 pytest 步 `--cov=backend --cov-report=term --cov-fail-under=88`（全量实测 TOTAL 89% = 84344 stmts/9646 miss，下限留 1 点余量）；前端 vitest 步 `--coverage`（阈值在 vite.config.ts：lines/statements 57.05 / functions 57.42 / branches 76.39）。
-  - **agent-engine job**：pnpm 12 + node 22 + `pnpm install --frozen-lockfile` + typecheck + test（配套修复 `agent-engine/tests/persistence.test.ts` L61 AssistantMessage 必填字段 → 本地 typecheck 0 错 / 78 passed）。
-  - **e2e 密闭化**：新增 e2e-smoke job（装 requirements.lock + playwright chromium + `--grep @smoke`）；`playwright.config.ts` webServer CI 分支起**自闭环双进程** — 后端 8123（非 8000）+ 临时 DB（`HOTSPOT_DB_PATH=$(tmpdir)/hotspot-e2e-ci.db`）+ 禁调度器，vite 经 `HOTSPOT_BACKEND_URL` 指向；本地分支维持复用开发者 8898/8000。冒烟子集 = `@smoke` 9 用例（smoke.spec 7 + p1-repair 日报/复习 2），深读 2 用例标 `@local` CI 不实跑（CR-2 出口）。
-- **验证**: YAML 解析 6 jobs 全带 timeout；gitleaks 对 `git archive HEAD` 干净导出复跑 → no leaks found exit 0；`tsc --noEmit` 0 错；`--grep @smoke --list` = 9 用例/2 文件；**CI 仿真实跑**（本地注入 CI=true + .venv PATH）：首跑 9 败定性 = 本地 chromium 二进制缺失（`chromium_headless_shell-1234` 未装）；镜像安装后二跑 8 败定性 = vite `504 Outdated Optimize Dep`（本地 `node_modules/.vite` 陈旧缓存，CI 干净 checkout 不存在此缓存）；清缓存三跑 **9 passed (8.0s)** — e2e 不依赖 8000 端口验收成立。**缺口声明**：GitHub Actions 无法本地实跑，「CI 5 job 全绿」以本地等价复算为证，首跑结果待 push 后回填。
-- **关联文件**: `.github/workflows/ci.yml`、`.gitleaks.toml`、`frontend/playwright.config.ts`、`frontend/e2e/smoke.spec.ts`、`frontend/e2e/p1-repair.spec.ts`、`agent-engine/tests/persistence.test.ts`
-## [DEV-0509] v0.9.0 R2 · C-5 死接口退役第一批（alerts v1 / catchup / legacy migrate / CommandBar + 统一 410 垫片 + 冻结清单）
-
-- **时间**: 2026-12-06
-- **类型**: 退役批（删 5 路由模块 + 1 service + 1 repo + 1 表；**CR-1 端点净增 -24**；routers 92→87 / services 150→149）
-- **触发**: 计划 §3 R2 C-5（审计 P2-1 死接口 + P2-2 DEV-0494 残留）；验收「零消费端点 ≤60（先冻结清单再退役）+ 410 响应带迁移说明」。
-- **内容**:
-  - **四组退役（24 端点）**：`backend/api/alerts.py` v1 规则/实例 11 端点（`alerts`/`alert_rules` 表 0 行；评估引擎 `evaluate_hotspot` 由 scheduler 直调、`/api/alerts/v2/unread-count` 保留）；`backend/api/catchup.py` 5 端点（自动追抓不受影响：`scheduler/jobs/collect.py` 直调 `catchup_service.enqueue_catchup`）；legacy migrate 三路由 `/api/dsh/legacy*` 8 端点（dsh 已于 2026-11-24 退役）；`services/command_bar_service.py` + `repository/command_repo.py` + `command_log` 表（migration `153_drop_command_log.sql`，DEV-0494「暂留」结清）。
-  - **注册面同步**：`_registry_extensions.py` 删 3 include + import；`_registry_flags.py` 删 alerts/catchup 条件注册（v2 先于 v1 的遮蔽契约随之解除）；`core/routers.py` CORE_ROUTERS 删 catchup + legacy×3、CONDITIONAL_ROUTERS 删 alerts；`scripts/retention.json` 删 command_log 条目。
-  - **统一 410 垫片**：`backend/main.py::register_retired_endpoint_shims` —— `_RETIRED_PREFIXES` 表驱动五前缀（/api/todos · /api/commands · /api/alerts · /api/catchup · /api/dsh/legacy），响应恒五键 `detail/code=E_GONE/deprecated_since/replacement/sunset_date`，五方法覆盖 + `include_in_schema=False`；挂载于 `register_routers` 之后 → 真实路由优先匹配（unread-count 不被吞）；P2-2「裸 404 与 410 两种口径并存」结清。
-  - **守卫**：新增 `backend/tests/test_retired_endpoints_410.py`（生产同构 app：逐前缀 410 + 五键 + replacement 值 / 写方法 POST/PUT/DELETE 覆盖 / `test_unread_count_survives_shim` 200 / 生产 OpenAPI 不含 9 条退役路径 / 7 个已删模块 ModuleNotFoundError）；`test_phase3_acceptance` 验收 1·3 从 HTTP 改服务层（`AlertRuleRepository.add` + `evaluate_hotspot` fired + `AlertRepository.list`，语义等价保留）；`test_t17_e2e_audit_sse` legacy 用例改退役断言；`test_legacy_items_migrate_service`/`test_search_p4`/`test_mcp_write_tools`/`test_alert_engine`/`test_api_layer_guard`(豁免 -3 行)/`test_feature_gates`(CORE_PATHS -2)/`test_run_ledger`(command_log 存在→已删 ==0) 同步迁移。
-  - **冻结清单（先冻结再退役）**：新增只读审计脚本 `scripts/audit_zero_consumption_endpoints.py` 两档口径 —— strict（生产 OpenAPI 398 operation × 前端非测试+scripts+RUNBOOK/ADMIN/USER_GUIDE 字面量，注释剥离，静态精确/动态前缀）= **95**；baseline（复刻审计 P2-1 口径：仅前端非测试 + 静态前缀）= **106**，与审计原数 106 吻合证明复刻有效（总数口径差异：脚本 baseline 实测现网 398，审计期 433 为退役前另一口径 — F5 复核修正措辞）；交付 `docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md`（口径定义/退役四组/前后计数/复跑命令）。
-- **验证**: 聚焦回归 10 文件 **152 passed**（F5 复核修正：原记 139 为误计，复核实测 152/0 失败）；全量首跑暴露 4 失败（retention.json 表引用 / CORE_PATHS 硬编码×2 / migration_131 断言方向）→ 全部修复后复跑 **4928 passed / 5 skipped / 0 failed**（4930→4928 差值 = CORE_PATHS 删除退役路径 2 条参数化用例，口径自洽）；`ruff check backend/ scripts/` 全过；`generate_meta --fix/--check` OK（jobs 56 / collectors 19 / routers **87** / services **149** / core_routers 68 — CR-1 净增 -5 模块 ≤0 保持，CR-3 前端 `<Route` 基线 55 不变，本批无前端改动）。
-- **风险/挂账**: ① **验收「零消费 ≤60」未达成**：baseline 106 → 本批退役 24 后 82；审计点名候选 15（tech_stack/kl_metrics/image/knowledge_classify/kl_rollback/ops-kpi）退役后 67；若 MCP/外部 agent 面 15 个不计入（审计原文承认其属该面）= 52 ≤ 60。第二批属能力裁决，**留 owner 定夺，不删仍可用能力凑数** —— 计划状态行/冻结清单 §5 三处一致登记；② alerts v1 HTTP 面删除后如有外部脚本直调将收 410 带迁移说明（垫片即兜底）；③ R2 整体 F5 复核待派发；④ 本批未提交。
-- **关联文件**: `backend/main.py` · `backend/api/{alerts,catchup,legacy_migrate_api,legacy_items_migrate_api,legacy_migrate_v1_api}.py`(删) · `backend/services/command_bar_service.py`(删) · `backend/repository/command_repo.py`(删) · `backend/repository/migrations/153_drop_command_log.sql`(新) · `backend/api/_registry_{extensions,flags}.py` · `backend/core/routers.py` · `scripts/retention.json` · `scripts/audit_zero_consumption_endpoints.py`(新) · `docs/v0.9.0/V0.9.0_C5_ENDPOINT_FREEZE_2026-12-06.md`(新) · `backend/tests/test_retired_endpoints_410.py`(新) · `backend/tests/{test_phase3_acceptance,test_alert_engine,test_t17_e2e_audit_sse,test_legacy_items_migrate_service,test_search_p4,test_mcp_write_tools,test_api_layer_guard,test_feature_gates,test_run_ledger,test_db_diet}.py` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` · `DEV_LOG.md`(本条)
-## [DEV-0508] v0.9.0 R2 · C-4 相关性（默认只看安全：安全四域 IN + 首屏占比 + 偏好开关）
-
-- **时间**: 2026-12-06
-- **类型**: 修复批（后端过滤参数 + 前端默认开关；无 migration；扩展既有 `GET /api/hotspots` 查询参数 — **CR-1 无新增端点**）
-- **触发**: 计划 §3 R2 C-4（审计 P1-11 / W-11「默认不算相关性，安全从业者首屏被非安全内容淹没」）；语义按已接受决策 = `IntelDomain` 四域 IN（排除 `other`），显式 `intel_domain` 优先。
-- **内容**:
-  - **后端**：`hotspot_repo.query` / `count_unique_urls_in_range` 增 `intel_domains: list[str] | None`（`intel_domain IN (?,…)`；原单域 `elif` 保留兼容）；`hotspot_service.list_hotspots(..., security_only=False)` 将开关映射为四域列表（vulnerability / threat_intel / compliance_regulatory / security_tech）；显式 `dom_value` 优先于开关；balanced 排序在 `dom_values` 非空时禁用（域过滤下重排会破坏游标时序）；cache_key 含 domains；`GET /api/hotspots` 新增 `security_only` Query 参数并透传。
-  - **前端**：`api/hotspots.ts` `ListHotspotsQuery.security_only?: boolean`；`useHotspotData` 第 6 参 `securityOnly` —— **修复依赖数组漏项**（`fetchPage` 与筛选重置 effect 均补 `securityOnly`，否则开关切换不重拉）；`SentinelHomePage` 默认开（localStorage `hotspot.security_only`，`'0'` = 关）+ `security-scope-bar`（`role="switch"` toggle + 「安全四域 N%」占比，口径 = (total−other)/total，与后端 `intel_domain_counts` 同源）。
-  - **守卫**：`backend/tests/test_hotspots_api.py::TestSecurityOnlyFilter`（security_only 排除 other 且 total 同口径=4 / 默认不过滤 total=5 / 显式 intel_domain=other 优先）；`SentinelHomePage.test.tsx` 新增用例（首个主列请求含 `security_only=true`、占比 83%、点击关闭后末次请求不再含该参数且 localStorage 落 `'0'`），`beforeEach` 清偏好键防跨用例串味。
-- **验证**: 后端 `pytest backend/tests/test_hotspots_api.py` **16 passed**；前端 `tsc --noEmit` exit 0；单文件 vitest **27 passed**；全量 vitest **820 passed / 114 files / 0 failed**；`vite build --logLevel error` exit 0。
-- **风险/挂账**: ① 「只看安全」依赖 `intel_domain` 打标覆盖率，未打标/判 other 条目默认隐藏 —— 开关可一键关闭，占比条如实展示口径；② 占比为页面自算指标，不是独立审计数字；③ R2 剩余 C-5（死接口冻结清单 + 410 垫片）；R2 整体 F5 复核待收口派发；④ 本批未提交。
-- **关联文件**: `backend/repository/hotspot_repo.py` · `backend/services/hotspot_service.py` · `backend/api/hotspots.py` · `backend/tests/test_hotspots_api.py` · `frontend/src/api/hotspots.ts` · `frontend/src/hooks/useHotspotData.ts` · `frontend/src/components/sentinel/SentinelHomePage{,.test}.tsx` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `DEV_LOG.md`(本条)
-## [DEV-0507] v0.9.0 R2 · KPI 三内核面板（D7：K1 转化+溯源 / K2 回执 / K3 boost_applied，旧 K1~K5 折叠为决策漏斗）
-
-- **时间**: 2026-12-06
-- **类型**: 修复批（后端只读聚合 + 既有端点响应扩展 + 前端面板重做；无 migration、**无新增端点** — CR-1 保持）
-- **触发**: 计划 §3 R2「KPI 面板按卡 5 重做为三内核视图」（审计 W-6 / K-1；D7 裁决）。
-- **内容**:
-  - **后端三内核服务**：新增 `backend/services/kernel_kpi_service.py` ——
-    `k1_conversion`（近 N 日 `v1_knowledge.created_at` 增量 ÷ `hotspots.ingested_at` 增量 = `drill_v3.py` 同口径；附溯源率 = intel 来源知识 evidence material 全可解析占比，= drill `traceability`）；`k2_receipt` 原样复用 `kpi_service.run_receipt_stats`（不立第二套口径）；`k3_boost` 读 `job_runs` 中 `advice_auto_tick` 的 `meta_json`（V1 起随 instrument_job 落库）取最近一次 + 窗口累计。
-  - **端点**：`GET /api/v1/workbench/kpi` 响应新增 `kernels` 字段（**扩展既有端点，不新增路由** — CR-1）。
-  - **前端**：`WorkbenchKpiPanel` 顶部三内核卡（K1 转化率+溯源率 / K2 回执率+自动执行+悬挂 / K3 boost_applied 最近+累计，title 带 source 与口径）；旧 K1~K5 日粒度表收进 `<details data-testid="funnel-kpi">`「决策漏斗」折叠区（默认收起，DOM 保留）；`api/workbenchKpi.ts` 增 `KernelKpis` 类型。
-  - **守卫**：`backend/tests/test_kernel_kpi.py`（K1 与独立 SQL 复算一致 / K1 溯源 1/2 / K2 与 run_receipt_stats 逐键相等 / K3 最近=6 累计=10 / 空库 None 语义 / API 响应含 kernels）；`WorkbenchKpiPanel.test.tsx` 新增三内核 + 决策漏斗折叠断言。
-- **验证**: 后端 `pytest test_kernel_kpi + test_workbench_kpi_api` **12 passed**；ruff 全过；`generate_meta --fix/--check` OK（services 149→**150**，routers 92 不变 = CR-1 delta 0）；前端 `tsc` 0 / 全量 vitest **819 passed / 114 files** / `vite build` exit 0。
-- **风险/挂账**: ① K3 仅覆盖 `advice_auto_tick` 已落库的运行（历史 job_runs meta 缺失 → latest=None，不臆造 0）；② K1 分母随 7 日窗口滑动，与 DEV-0467 记录的 79/1139 差异属窗口漂移（复核 B-v0.9.0-final 已定性）；③ R2 剩余 C-4/C-5；④ 本批未提交。
-- **关联文件**: `backend/services/kernel_kpi_service.py`(新) · `backend/api/workbench_kpi_api.py` · `backend/tests/test_kernel_kpi.py`(新) · `frontend/src/api/workbenchKpi.ts` · `frontend/src/components/sentinel/advice/WorkbenchKpiPanel{,.test}.tsx` · `README.md`+`PROJECT.md`(数字 --fix) · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `DEV_LOG.md`(本条)
-## [DEV-0506] v0.9.0 R2 · C-8 行动域可用化（上下文带入 ID + 批量审核核验）
-
-- **时间**: 2026-12-06
-- **类型**: 前端可用性批（手填 ID 输入框清零 + 上下文带入；无后端改动、无 migration）
-- **触发**: 计划 §3 R2 C-8（审计 P1-12 / W-3「手填 ID 的输入框 = 0」）；范围按 D8 收敛为「上下文带入 ID + 批量审核」两小项，7.3 执行编排 DAG 与 7.4 SLA 已移出本计划。
-- **内容**:
-  - **建议生成（行动域）**：`AdviceQueuePanel` 手填「已确认情报 ID」输入框 → 「已确认情报」下拉（数据源 `GET /api/intel/items?status=confirmed`，≤100 条）；从情报/案件带入的 `?intel_ref=` 自动预选（window.location 解析，免 Router 依赖）；未选择时生成按钮禁用；情报列表失败显式提示（非静默空态）。
-  - **情报确认 → 建议上下文链**：`IntelQueuePanel` 确认成功后展示「已确认 — 去生成建议 →」，链接 `/action?intel_ref=<id>`；驳回不产生该入口（动作类型区分）。
-  - **知识采用 / 记结果**：`V1PrototypeKnowledgeCard` 的「目标案件 ID」自由文本输入 → 案件下拉（`GET /api/v1/cases?limit=50`，含上下文带入项兜底）；`prompt('记录结果的目标案件 ID:')` 手填弹窗 → 案件下拉 + 「记结果」按钮（未选禁用）；案件列表失败在列表上方显式提示。
-  - **批量审核（核验项）**：`EventsReviewPage` 既有批量通过（两段式确认 + `batch-approve` + min_confidence 0.7）已有测试覆盖（`EventsReviewPage.test.tsx` 两段式断言），本批不重复实现。
-  - **守卫**：新增 `frontend/src/components/v1/c8_no_manual_id.test.ts` — 三文件源码扫描「placeholder 含 ID / prompt 手填案件 ID」= 0；建议入口必须为下拉 + `intel_ref` 上下文；知识采用/记结果必须为案件下拉。
-- **验证**: `tsc --noEmit` exit 0；全量 vitest **818 passed / 114 files / 0 failed**（新增 C-8 用例：无自由文本 ID 输入 / `?intel_ref=` 预选生成 / 确认后上下文链接 / 驳回无链接）；`vite build` exit 0。
-- **风险/挂账**: ① 「非 CVE 案件生成行动成功率 ≥80%」为运行期数据口径，本环境无真实流量，未验证（需真实案件积累后按 run_receipt 口径复算）；② 案件下拉取前 50 条（按后端默认排序），超量场景需搜索选择——列后续可选项；③ 本批未提交。
-- **关联文件**: `frontend/src/components/sentinel/advice/AdviceQueuePanel{,.test}.tsx` · `components/v1/panels/IntelQueuePanel{,.test}.tsx` · `components/v1/V1PrototypeKnowledgeCard.tsx` · `components/v1/V1PrototypeKnowledgeView.tsx` · `components/v1/c8_no_manual_id.test.ts`(新) · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `DEV_LOG.md`(本条)
-## [DEV-0505] v0.9.0 R2 · C-6 出站统一出口（逐跳 SSRF 校验 + TLS 校验全开 + ssl=False 清零）
-
-- **时间**: 2026-12-06
-- **类型**: 安全加固批（TLS 默认 + 重定向逐跳校验 + 全仓守卫；无 migration / 无端点变更）
-- **触发**: 计划 §3 R2 C-6（审计 P1-8）；验收「`ssl=False` 调用 = 0；恶意信源 302 → 内网用例被拒」。
-- **内容**:
-  - **helper 默认值收敛**：`utils/url_safety.py` 的 `safe_aiohttp_connector` / `safe_aiohttp_get` 默认 `ssl=False → True`；新增 `redirect_target(current, location)` — 逐跳解析 + 复用 `validate_url`（内网/回环目标在连接前被拒）。
-  - **质量门禁逐跳校验**：`quality/url_content_gate.py::_fetch_title` 改 `allow_redirects=False` + 手动跳转循环（≤6 跳），每跳先 `redirect_target` 校验、再按当前 host 重建 pinned connector（锁 IP 防 rebinding）；恶意 302 → 内网返回 `SSRF blocked: redirect → …`。
-  - **生产代码 `ssl=False` 清零**：`collectors/fetchers.py`（6 处）/`github_collector.py`（3）/`hn_collector.py`（2）/`services/summary_enricher.py`（1）/`utils/proxy_probe.py`（2）全部改 `ssl=True`；`proxy_session.py` 示例注释同步。
-  - **全仓守卫**：新增 `backend/tests/test_ssl_tls_guard.py` — AST 扫 `backend/**/*.py`（排除 tests）任何 `ssl=False` 关键字调用即红；helper 默认值必须 True；`redirect_target` 内网 302 拒绝 + `_fetch_title` 端到端 fake-session 用例。
-- **验证**: `pytest test_ssl_tls_guard + test_url_content_gate + test_url_safety` **67 passed**；采集/代理相关子集 `-k "collector or fetcher or proxy or github or summary_enricher or hn_"` **185 passed**；ruff 触碰文件全过。
-- **风险/挂账**: ① TLS 强制校验后，依赖自签/MITM 代理（未在系统信任链）的源会抓取失败并在采集 telemetry 可见 — 需在 OS/代理层信任 CA（不再用代码侧关闭校验兜底）；② 逐跳校验目前落在质量门 URL 抓取与 `redirect_target` helper，collector 自身的重定向仍由 aiohttp 自动跟随（其请求目标来自配置源清单、非用户可控 item.url，风险面不同）——列后续可选项；③ 本批未提交。
-- **关联文件**: `backend/utils/url_safety.py` · `backend/quality/url_content_gate.py` · `backend/collectors/{fetchers,github_collector,hn_collector}.py` · `backend/services/summary_enricher.py` · `backend/utils/proxy_probe.py` · `backend/proxy_session.py` · `backend/tests/test_ssl_tls_guard.py`(新) · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `DEV_LOG.md`(本条)
-## [DEV-0504] v0.9.0 R2 · C-7 引擎 L3 沙箱（bash 复用 seatbelt profile + B2 措辞降级）
-
-- **时间**: 2026-12-06
-- **类型**: 安全加固批（引擎 spawn 层沙箱 + 文档措辞；无 migration）
-- **触发**: 计划 §3 R2 C-7（审计 P1-8「引擎沙箱化」）。
-- **内容**:
-  - **Seatbelt profile 原语**：`backend/services/execution_runner/sandbox.py` 新增 `build_engine_profile`（写 = 声明路径 + 临时目录；读 = blanket + 凭据载体定向 deny；网 = 仅 loopback）与 `wrap_engine_argv`，并把 `credential_paths` 公开。
-  - **引擎装配**：新增 `backend/agent_engine/sandbox.py::build_spawn_command` — 三态 mode `sandbox-exec / unavailable / disabled`（`HOTSPOT_ENGINE_SANDBOX=0` 回滚）；写面 = B1 allowlist + sessions/agentDir/审计/快照/策略目录；凭据 deny = 仓库根 + backend 一层。
-  - **supervisor 接线**：`_command`（逻辑 `node <entry>`）仍过 `command_guard` 白名单，spawn/poll 改用包装后的 argv；状态快照新增 `sandbox` 字段如实回报（不假装有沙箱）。
-  - **B2 措辞降级（文档）**：`V0.9.0_PI_SCOPE.md` §B2 明确 command_guard 黑名单定位 = **防误操作**，非对抗性边界；新增 §2.1 记录 L3 沙箱边界/降级/回滚/证据。
-- **验证**: 后端 `pytest test_engine_sandbox + test_agent_engine + test_agent_engine_b1` **108 passed**；其中**真机 drill**：允许目录写成功、仓库根越界写被内核拒（`test_engine_sandbox.py::TestRealDrill`）；**引擎实起 drill**：sandbox-exec 包装下 `node dist/main.js` 启动、`/health` 200（`{"status":"ok","sdkVersion":"1.7.0"}`）、`tools read,write,edit,find,grep,ls,bash,builtin_fetch`、`tool-guard policy=loaded`；ruff 触碰文件全过；`generate_meta --check` OK（services 149 不变）。
-- **风险/挂账**: ① Seatbelt 仅 macOS；Linux 生产需容器隔离（沿用 sandbox.py 既有声明，`sandbox=unavailable` 如实回报）；② 读面仍为 blanket（node 依赖复杂），工具级读路径由 B1 toolguard 约束 — 已在 PI_SCOPE §2.1 显式记录；③ R2 其余项（C-4/C-5/C-6/C-8、KPI 面板）未完成；④ 本批未提交。
-- **关联文件**: `backend/agent_engine/sandbox.py`(新) · `backend/agent_engine/supervisor.py` · `backend/services/execution_runner/sandbox.py` · `backend/tests/test_engine_sandbox.py`(新) · `backend/tests/test_agent_engine.py` · `docs/v0.9.0/V0.9.0_PI_SCOPE.md` · `docs/v0.9.0/V0.9.0_FULLSITE_REMEDIATION_PLAN.md` · `DEV_LOG.md`(本条)

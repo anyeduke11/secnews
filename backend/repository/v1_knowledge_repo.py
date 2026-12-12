@@ -127,11 +127,16 @@ class V1KnowledgeRepository:
         return self._row_to_dict(row) if row else None
 
     def list_published_due_for_review(self, now_iso: str) -> list[dict[str, Any]]:
-        """SK-06: review_due job 扫 review_at <= now AND status='published'."""
+        """SK-06: review_due job 扫 review_at <= now AND status='published'。
+
+        v0.10.0 FR-1 修复: ``datetime()`` 归一比较, 兼容 ``Z`` / ``+00:00`` /
+        ``+08:00`` 混合偏移; 字符串字典序会让 +08:00 行最多晚 8 小时到期。
+        """
         rows = self._c().execute(
             "SELECT * FROM v1_knowledge "
-            "WHERE status = 'published' AND review_at IS NOT NULL AND review_at <= ? "
-            "ORDER BY review_at ASC",
+            "WHERE status = 'published' AND review_at IS NOT NULL "
+            "AND datetime(review_at) <= datetime(?) "
+            "ORDER BY datetime(review_at) ASC",
             (now_iso,),
         ).fetchall()
         return [self._row_to_dict(r) for r in rows]

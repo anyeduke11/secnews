@@ -365,206 +365,41 @@ async def intel_backlog_sweep_job() -> None:
 
 
 # ── advice_auto_tick (B2 / spec §3, 每 30min) ──────────────────────────────
-# 推手链路「情报→建议」自动段。core 域无条件跑 (同 DEV-0439/0440 workflow 先例)。
-_ADVICE_TICK_WINDOW_HOURS = 24   # 只看近 N 小时有活动 (含确认) 的已确认情报
-_ADVICE_TICK_TOP = 10            # interest 加权后每轮最多处理条数
-_ADVICE_TICK_FAIL_LIMIT = 3      # 连续失败达此数 → 本 tick 熔断
-_ADVICE_TICK_FAIL_KEY = "advice_auto_tick_fail_count"  # settings KV 计数键
+# 实现在 `jobs/advice_tick.py`（v0.10.0 FR-5 拆出, 见该模块 docstring）。
+# 此处重新导出, 保持 `maintenance._run_advice_tick` / `_rank_by_interest` 等
+# 既有测试 patch 点与跨域调用契约不变。
+from . import advice_tick as _advice_tick
 
-
-def _recent_confirmed_intel(hours: int, limit: int = 200) -> list[dict]:
-    """取近 ``hours`` 小时有更新 (含确认) 的已确认情报原始列表 (未排序)。
-
-    复用 intel_service.list_items (已按最近活动倒序); 以 ``updated_at`` 作为活跃
-    时间锚 —— 刚被确认的老情报也会进入本轮候选。
-    """
-    from backend.services import intel_service
-
-    cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-    data = intel_service.list_items(status="confirmed", limit=limit)
-    picked: list[dict] = []
-    for item in data.get("items", []):
-        ts = item.get("updated_at") or item.get("created_at") or ""
-        if str(ts) >= cutoff:
-            picked.append(item)
-    return picked
-
-
-def _rank_by_interest(
-    items: list[dict], *, stats: dict[str, Any] | None = None
-) -> list[dict]:
-    """interest_engine 加权排序 (情报域 boost × 情报基础相关度), 取 top≤10。
-
-    v0.9.0 V1-2: 查表键轴改为 **intel_domain** —— 经
-    ``get_intel_domain_boost_map()`` (InterestDomain→PracticeDomain 唯一桥) 取乘子。
-    修复前直接拿 intel_domain 查 practice 轴表, 两轴交集为空 ⇒ 命中恒 0、
-    乘子恒 1.0、排序恒等原序 (PRD §3.6 #1 / K3 空转)。
-
-    ``stats`` (调用方传入的可变字典) 回填观测字段, 供 tick 日志/退出判据消费:
-      boost_applied  命中桥表且乘子 ≠ 1.0 的条数 (K3「真生效」计数 —— 修复前恒 0)
-      boost_uniform  乘子按 1.0 计数的条数 (未入桥的 other / 脏值 / 乘子恰为 1.0)
-      key_miss       intel_domain 不在桥表内的条数 (other 之外的值须显式暴露)
-    兴趣引擎不可用 / 无 boost 时按上游「最近优先」原序截断 (不阻断本轮, R2 可见降级)。
-    """
-    if not items:
-        return []
-    try:
-        from backend.services.interest_engine_service import InterestEngineService
-
-        boost_map = InterestEngineService().get_intel_domain_boost_map() or {}
-    except Exception as e:  # 兴趣引擎不可用 → 降级原序
-        _logger.warning("advice_auto_tick: 兴趣加权不可用 ({}), 按默认序处理", e)
-        if stats is not None:
-            stats.update({"boost_applied": 0, "boost_uniform": len(items), "key_miss": 0})
-        return items[:_ADVICE_TICK_TOP]
-    if not boost_map:
-        if stats is not None:
-            stats.update({"boost_applied": 0, "boost_uniform": len(items), "key_miss": 0})
-        return items[:_ADVICE_TICK_TOP]
-
-    applied = miss = 0
-    scored: list[tuple[float, dict]] = []
-    for it in items:
-        key = it.get("intel_domain") or ""
-        base = max(
-            float(it.get("confidence") or 0.0),
-            float(it.get("match_score") or 0.0),
-        )
-        if key not in boost_map:  # other / 脏值 → 不施加偏好 (乘子按 1.0 计入)
-            miss += 1
-            scored.append((base, it))
-            continue
-        boost = float(boost_map[key])
-        scored.append((base * boost, it))
-        if boost != 1.0:
-            applied += 1
-
-    if miss:
-        _logger.warning(
-            "advice_auto_tick: {}/{} 条情报 intel_domain 未入 boost 桥 (乘子按 1.0), "
-            "请核对 IntelDomain 取值与 INTEL_DOMAIN_BOOST_BRIDGE 是否漂移",
-            miss, len(items),
-        )
-    if stats is not None:
-        stats.update(
-            {"boost_applied": applied, "boost_uniform": len(items) - applied,
-             "key_miss": miss}
-        )
-    # sorted 稳定: 同权重保持上游「最近优先」原序 —— 消融对照的可复现前提
-    return [it for _w, it in sorted(scored, key=lambda p: -p[0])][:_ADVICE_TICK_TOP]
+# 按既有名字重新导出（测试与调用方读 maintenance._ADVICE_TICK_* /
+# maintenance._rank_by_interest 等）。用别名赋值而非 `from ... import as`
+# 的原因: 单文件多别名 import 会被 isort 拆成多条同源 import, 反而更难读,
+# 且每次 `--fix` 都要复核一次是否又把常量带丢掉。
+_ADVICE_TICK_WINDOW_HOURS = _advice_tick.ADVICE_TICK_WINDOW_HOURS
+_ADVICE_TICK_TOP = _advice_tick.ADVICE_TICK_TOP
+_ADVICE_TICK_FAIL_LIMIT = _advice_tick.ADVICE_TICK_FAIL_LIMIT
+_ADVICE_TICK_FAIL_KEY = _advice_tick.ADVICE_TICK_FAIL_KEY
+_rank_by_interest = _advice_tick.rank_by_interest
+_recent_confirmed_intel = _advice_tick.recent_confirmed_intel
+_run_advice_tick_impl = _advice_tick.run_advice_tick
+run_tick_job = _advice_tick.run_tick_job
 
 
 def _run_advice_tick() -> dict:
-    """同步执行一轮 advice 生成 (在 asyncio.to_thread 内跑)。
-
-    候选 → 逐条 ``generate_for_intel`` (服务层 find_active_anchor 内部去重)
-    → 连续失败计数 (settings KV) 达阈值即本 tick 熔断; 任一条成功清零计数。
-
-    v0.8.12 AI 原生自动推进: LLM 通道优先用 pi 适配层 (不可用则交回默认 ai_hub),
-    并按 AI 语义相关性选画像 (替代对新闻型情报不可达的字面匹配)。生成结果仍保持
-    **draft** 供人工事后审核 (owner 裁决: 行动层建议不自动确认)。
-    """
-    from backend.repository.settings_repo import SettingsRepository
-    from backend.services import advice_service
-
-    # LLM 通道: pi 可用则用 pi, 否则退回 generate_for_intel 默认 ai_hub 路径
-    caller = None
-    try:
-        from backend.services import llm_pi_service
-
-        if llm_pi_service.available():
-            caller = llm_pi_service.call
-    except Exception as e:  # pi 适配层不可用不阻断 (退回 ai_hub)
-        _logger.debug("advice_auto_tick: pi 通道不可用 ({}), 退回默认 ai_hub", e)
-
-    settings = SettingsRepository()
-    fail_count = int(settings.get(_ADVICE_TICK_FAIL_KEY, 0) or 0)
-    if fail_count >= _ADVICE_TICK_FAIL_LIMIT:
-        _logger.error(
-            "advice_auto_tick 熔断开启 (连续 {} 次失败 ≥{}), 本轮跳过并等待成功清零",
-            fail_count, _ADVICE_TICK_FAIL_LIMIT,
-        )
-        return {"skipped": "circuit_open", "generated": 0, "fail_count": fail_count}
-
-    boost_stats: dict[str, Any] = {}
-    pool = _recent_confirmed_intel(_ADVICE_TICK_WINDOW_HOURS)
-    ranked = _rank_by_interest(pool, stats=boost_stats)
-    generated = attempted = suppressed = 0
-    for item in ranked:
-        intel_ref = item.get("id")
-        if not intel_ref:
-            continue
-        # V1-3: 活跃阻断记录回读 —— 与 advice_service 同一判定函数 (单一真相源),
-        # 此处仅用于「跳过 + 计数」; 回转 (reverted=1) 后自动恢复生成。
-        if advice_service.active_suppression(intel_ref) is not None:
-            suppressed += 1
-            continue
-        attempted += 1
-        # AI 语义相关性选画像 (一次 LLM 覆盖全部 active 画像); 不可用则交回确定性匹配
-        relevance_caller = None
-        if caller is not None:
-            try:
-                from backend.services import workbench_pilot_service
-
-                selected = workbench_pilot_service.ai_relevant_profile_ids(item, caller)
-                relevance_caller = lambda p, _i, _s=selected: p.id in _s  # noqa: E731
-            except Exception as e:  # 判定失败退回确定性匹配
-                _logger.warning("advice_auto_tick: AI 相关性判定失败 intel={}: {}", intel_ref, e)
-        try:
-            drafts = advice_service.generate_for_intel(
-                intel_ref, ai_caller=caller, relevance_caller=relevance_caller
-            )
-        except Exception as e:  # 异常并入失败计数 (下方 None 分支统一处理)
-            _logger.warning("advice_auto_tick: generate_for_intel 异常 intel={}: {}", intel_ref, e)
-            drafts = None
-        # None = AI 不可用 / 生成失败; [] = 成功但无匹配或已去重 (幂等跳过)
-        if drafts is None:
-            fail_count += 1
-            settings.set(_ADVICE_TICK_FAIL_KEY, fail_count)
-            _logger.warning(
-                "advice_auto_tick: 生成失败 intel={} (连续第 {} 次)",
-                intel_ref, fail_count,
-            )
-            if fail_count >= _ADVICE_TICK_FAIL_LIMIT:
-                _logger.error("advice_auto_tick 熔断: 连续 {} 次失败, 本轮停止", fail_count)
-                break
-            continue
-        # 成功 → 连续失败计数清零
-        fail_count = 0
-        settings.set(_ADVICE_TICK_FAIL_KEY, 0)
-        generated += len(drafts)
-    return {
-        "candidates": len(ranked), "attempted": attempted,
-        "generated": generated, "fail_count": fail_count,
-        "pool": len(pool), "suppressed": suppressed,
-        **boost_stats,
-    }
+    """本命名空间入口 — 注入本模块的候选/排序函数，保住既有 patch 契约。"""
+    return _run_advice_tick_impl(
+        recent_fn=_recent_confirmed_intel, rank_fn=_rank_by_interest
+    )
 
 
-async def advice_auto_tick_job() -> None:
+async def advice_auto_tick_job() -> dict:
     """每 30min (B2 / spec §3): 近 24h 已确认情报 → advice 草案 (推手链路第二段)。
 
-    interest_engine 加权取 top≤10, 去重由 ``advice_service.generate_for_intel``
-    内部 find_active_anchor 保证 (同 intel+profile+type 不重复产), 连续 3 次失败
-    本 tick 熔断并 error log (计数存 settings KV, 成功清零)。无候选即静默成功。
-
-    v0.9.0 V1: 日志带 ``boost_applied`` (情报轴 boost 真生效条数) 与
-    ``suppressed`` (命中活跃阻断记录跳过条数) —— K3 学习回路的可观测出口,
-    判据「boost_applied > 0」由此直接可查 (PRD §4 V1 退出条件)。
+    实现见 ``jobs/advice_tick.py``；本模块保留 ``_run_advice_tick`` 与
+    ``_recent_confirmed_intel`` / ``_rank_by_interest`` 三个入口，使
+    ``monkeypatch.setattr(maintenance, ...)`` 既有测试/降级契约继续有效
+    （结构化返回值与 meta 落账见该模块 docstring）。
     """
-    try:
-        result = await asyncio.to_thread(_run_advice_tick)
-        if result.get("skipped") == "circuit_open":
-            return
-        _logger.info(
-            "advice_auto_tick done: pool={} candidates={} boost_applied={} "
-            "key_miss={} suppressed={} attempted={} generated={}",
-            result.get("pool"), result.get("candidates"), result.get("boost_applied"),
-            result.get("key_miss"), result.get("suppressed"),
-            result.get("attempted"), result.get("generated"),
-        )
-    except Exception as e:
-        _logger.error("advice_auto_tick job failed: {}", e)
+    return await run_tick_job(_run_advice_tick)
 
 
 # ---------------------------------------------------------------------------

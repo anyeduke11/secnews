@@ -56,11 +56,13 @@ def _collect_sources() -> list[dict]:
             enabled = 0 if renderer == "disabled" else 1
             url = s.get("url") or ""
             feed_url = s.get("rss_url") or ""
-            # P0 SSRF 副作用根除 (Layer 2): wechat / sogou / disabled 源不需要 url,
+            # P0 SSRF 副作用根除 (Layer 2): disabled 源不需要 url,
             # 其他 renderer 必须有可抓 URL, 否则跳过后续 fetch_source 走 aiohttp
             # fallback 会 session.get("") 抛 InvalidUrlClientError。
+            # DEV-0534: wechat/sogou 通道已放弃, 常量不再产出这两类源;
+            # 白名单里保留这两个名字只为对齐 DB 里尚未被迁移 157 清理的历史行。
             # (R-16: 原 crawler_seed.py:146 守卫同语义 — 该孤儿 service 已删除)
-            if enabled and renderer not in ("wechat", "sogou", "disabled", ""):
+            if enabled and renderer not in ("disabled", ""):
                 if not (url or feed_url):
                     continue
             entry = {
@@ -68,7 +70,15 @@ def _collect_sources() -> list[dict]:
                 "name": s["name"],
                 "url": url,
                 "feed_url": feed_url,
-                "kind": "rss" if feed_url else "html",
+                # DEV-0533: api_url 此前从不入库 —— renderer=json 的源
+                # (安全内参 / AIhot) 切表驱动后 _fetch_json_source 拿不到
+                # 端点, 只会 fallback 到 url 首页并解析失败。列是 055 建表
+                # 时就有的, 属于 seed 侧漏写。
+                "api_url": s.get("api_url") or "",
+                "kind": (
+                    "rss" if feed_url
+                    else ("json" if renderer == "json" else "html")
+                ),
                 "priority": int(s.get("score") or 50),
                 "renderer": renderer,
                 "enabled": enabled,
@@ -111,18 +121,18 @@ def seed_crawler_sources(dry_run: bool = False, reset: bool = False) -> dict:
             cur = conn.execute(
                 """
                 INSERT OR IGNORE INTO crawler_sources
-                    (id, category, name, kind, url, feed_url,
+                    (id, category, name, kind, url, feed_url, api_url,
                      cadence_seconds, priority, max_items, enabled,
                      use_proxy, created_at, updated_at, status)
                 VALUES
-                    (?, ?, ?, ?, ?, ?,
+                    (?, ?, ?, ?, ?, ?, ?,
                      300, ?, 50, ?,
                      'auto', datetime('now'), datetime('now'), 'unknown')
                 """,
                 (
                     f"{s['category']}:{s['name']}",
                     s["category"], s["name"], s["kind"],
-                    s["url"], s["feed_url"],
+                    s["url"], s["feed_url"], s["api_url"],
                     s["priority"],
                     s["enabled"],
                 ),

@@ -135,6 +135,23 @@ SECURITY_SOURCES: list[dict] = [
         "url": "https://www.schneier.com/",
         "score": 78,
     },
+    # ===== DEV-0533 新增 — 附件《安全资讯日报》实证信源 (2026-12-08) =====
+    # 两个 Check Point 通道此前完全缺失, 但它们是该日报第 5/6 条的来源,
+    # 且 RSS 实测可解析 (blog 10 条 / research 15 条, 2026-12-08 直连 200)。
+    # 分开注册而不合并: 企业博客(产品/观点) 与研究博客(威胁情报报告) 的
+    # 内容定位和更新节奏不同, 合并会让源级健康度互相污染。
+    {
+        "name": "Check Point Blog",
+        "url": "https://blog.checkpoint.com/",
+        "rss_url": "https://blog.checkpoint.com/feed/",
+        "score": 82,
+    },
+    {
+        "name": "Check Point Research",
+        "url": "https://research.checkpoint.com/",
+        "rss_url": "https://research.checkpoint.com/feed/",
+        "score": 84,
+    },
     # ===== Phase 17 新增 — 安全厂商 (信源总览 §八 选 5) =====
     # 2026-08-02 实测: 以下厂商站点均为 JS SPA 企业站/空壳，无可解析文章内容
     # 奇安信威胁情报(1.3KB), 深信服(520KB 全导航), 绿盟科技(466B), 知道创宇(2.3KB)
@@ -156,6 +173,19 @@ SECURITY_SOURCES: list[dict] = [
         "score": 78,
         "renderer": "disabled",
     },
+    # DEV-0533 新增 — 附件《安全资讯日报》第 1 条来自「绿盟科技CERT」。
+    # www.nsfocus.com 是 JS 空壳 (466B) 不可抓, 但官方技术博客
+    # blog.nsfocus.net 暴露 WordPress REST API, 实测 200 / 10 条,
+    # 含 GeoServer、vCenter 等漏洞通告 —— 与附件 CERT 口径同源。
+    # 走 renderer=json 而非 HTML: 列表页正文被导航/标签淹没, API 直出
+    # id/date/link/title/excerpt, 发布时间可信 (无需页面级时间抽取)。
+    {
+        "name": "绿盟科技博客",
+        "url": "https://blog.nsfocus.net/",
+        "api_url": "https://blog.nsfocus.net/wp-json/wp/v2/posts?per_page=20",
+        "score": 80,
+        "renderer": "json",
+    },
     {
         # Phase 23: venustech.com.cn 报 403, 改用 secnews §三同款 RSS (gm7.org/feed)
         "name": "启明星辰",  # 信息安全知识库 (gm7.org = 启明星辰安全简讯)
@@ -169,74 +199,10 @@ SECURITY_SOURCES: list[dict] = [
         "score": 76,
         "renderer": "disabled",
     },
-    # ===== 安全公众号 (2026-08-02 新增, 走 sogou weixin 搜索) =====
-    {
-        "name": "微步在线",
-        "account_name": "微步在线",
-        "score": 85,
-        "renderer": "wechat",
-    },
-    {
-        "name": "360威胁情报中心",
-        "account_name": "360威胁情报中心",
-        "score": 84,
-        "renderer": "wechat",
-    },
-    {
-        "name": "安全内参",
-        "account_name": "安全内参",
-        "score": 83,
-        "renderer": "wechat",
-    },
-    {
-        "name": "奇安信集团",
-        "account_name": "奇安信集团",
-        "score": 82,
-        "renderer": "wechat",
-    },
-    {
-        "name": "看雪学院",
-        "account_name": "看雪学院",
-        "score": 80,
-        "renderer": "wechat",
-    },
-    {
-        "name": "腾讯安全",
-        "account_name": "腾讯安全",
-        "score": 80,
-        "renderer": "wechat",
-    },
-    {
-        "name": "火绒安全",
-        "account_name": "火绒安全",
-        "score": 78,
-        "renderer": "wechat",
-    },
-    {
-        "name": "长亭科技",
-        "account_name": "长亭科技",
-        "score": 76,
-        "renderer": "wechat",
-    },
-    {
-        "name": "青藤云安全",
-        "account_name": "青藤云安全",
-        "score": 76,
-        "renderer": "wechat",
-    },
-    {
-        "name": "阿里云安全",
-        "account_name": "阿里云安全",
-        "score": 75,
-        "renderer": "wechat",
-    },
-    {
-        "name": "中国信息安全",
-        "account_name": "中国信息安全",
-        "score": 75,
-        "renderer": "wechat",
-    },
-# ===== 旧 sogou 搜索源已被 renderer="wechat" 替代 (2026-08-02) =====
+    # DEV-0534: 安全公众号 (10 个 renderer="wechat" 源) 已随微信通道放弃
+    # 整体摘出注册列表 —— 搜狗微信镜像实测一律返回 0 字节, 通道不可用。
+    # 常量里保留名单/账号名无意义 (再无任何抓取路径消费 account_name),
+    # 故删除而非留空注释; 复活候选与检索键见迁移 155/157 的 notes。
 ]
 
 
@@ -282,6 +248,45 @@ class SecurityCollector(BaseCollector):
     def _parse_json(
         self, data: Any, source: dict
     ) -> list[dict[str, Any]]:
+        """安全类 JSON 源解析 —— 按响应结构分发到两个通道。
+
+        - 安全内参 (``secrss.com/api/articles``): ``{"code":..,"data":[...]}``,
+          ``published_at`` 是 Shanghai naive 字符串 (V1.9)。
+        - 绿盟科技博客 (WordPress REST): 顶层是数组, 每条含
+          ``id/date/link/title.rendered/excerpt.rendered`` (DEV-0533)。
+
+        两者结构差异明显 (dict vs list), 用类型判别而非 name 硬编码,
+        后续接同类 WordPress 源可直接复用。
+
+        DEV-0533 复核修正: 类型分支必须**严格**, 且未知结构要抛错而不是
+        返回 []。此前 `list → WP / 其余 → secrss` 的两分支会把「secrss
+        改返回 list」解析成 WP 结构 (条目缺 link → 全丢)、把「WP 改返回
+        错误 dict」解析成 secrss 结构 (无 data → 全丢), 两种都是 0 产出
+        却不报错 —— 健康机只能看到「无产出」, 排障时无从判断是源没了还是
+        解析器崩了。现在: list 必须像 WP 条目 (有 link), dict 必须像 secrss
+        (有 data 字段), 否则抛 ValueError, 由 _fetch_json_source 记
+        parse_error (可见错误), 而不是静默 0。
+        """
+        if isinstance(data, list):
+            if data and not any(isinstance(x, dict) and x.get("link") for x in data):
+                raise ValueError(
+                    f"{source.get('name', '?')}: JSON 顶层是 list 但不像 "
+                    "WordPress posts (无 link 字段); 结构可能已改版"
+                )
+            return self._parse_wordpress_posts(data)
+        if isinstance(data, dict):
+            if "data" not in data:
+                raise ValueError(
+                    f"{source.get('name', '?')}: JSON 是 dict 但缺少 'data' "
+                    f"字段 (keys={sorted(data)[:6]}); 结构可能已改版"
+                )
+            return self._parse_secrss(data)
+        raise ValueError(
+            f"{source.get('name', '?')}: 未识别的 JSON 顶层类型 "
+            f"{type(data).__name__}"
+        )
+
+    def _parse_secrss(self, data: Any) -> list[dict[str, Any]]:
         """安全内参 JSON API 解析 (V1.9)。
 
         响应格式:
@@ -289,9 +294,16 @@ class SecurityCollector(BaseCollector):
               {"id": 92698, "title": "...", "summary": "...",
                "published_at": "2026-07-31 18:32:00", ...}
           ]}
-        published_at 为 Shanghai 时区 naive datetime 字符串。
+
+        DEV-0533: 上游 2026-12 起把 ``published_at`` 从 Shanghai naive
+        (``2026-07-31 18:32:00``) 改成了 ISO-8601 UTC
+        (``2026-12-08T09:41:21.000000Z``)。旧解析只认前者, 结果 20 条全部
+        published_at=None → 被 item_builder 的「无发布时间即拒收」整批丢弃。
+        现在带时区后缀的直接走通用 ISO 解析, 只有 naive 才按 +08:00 解释。
         """
-        from datetime import datetime, timezone
+        from datetime import datetime, timedelta, timezone
+
+        from backend.collectors.parsing import _parse_iso_datetime
 
         records = ((data or {}).get("data") or [])
         out: list[dict[str, Any]] = []
@@ -307,19 +319,81 @@ class SecurityCollector(BaseCollector):
             published_at: datetime | None = None
             pub_str = entry.get("published_at")
             if pub_str:
-                try:
-                    naive = datetime.strptime(str(pub_str)[:19], "%Y-%m-%d %H:%M:%S")
-                    published_at = naive.replace(tzinfo=timezone.utc) - __import__("datetime").timedelta(hours=8)
-                except (ValueError, TypeError):
-                    published_at = None
+                text = str(pub_str)
+                # 带 Z / ±HH:MM 的已是绝对时刻, 直接解析; naive 才假设北京时区
+                if text.endswith("Z") or "+" in text[10:] or text.count("-") > 2:
+                    published_at = _parse_iso_datetime(text)
+                else:
+                    try:
+                        naive = datetime.strptime(text[:19], "%Y-%m-%d %H:%M:%S")
+                        published_at = (
+                            naive.replace(tzinfo=timezone.utc) - timedelta(hours=8)
+                        )
+                    except (ValueError, TypeError):
+                        published_at = None
             out.append(
                 {
                     "title": title,
                     "url": url,
                     "summary": (entry.get("summary") or "").strip(),
                     "published_at": published_at,
-                    # P1.6: secrss 返回 naive "YYYY-MM-DD HH:MM:SS"
-                    # (Shanghai), 假定 Beijing tz → 减 8h 转 UTC。
+                    # naive 分支才做了时区假设; 带时区的已是精确时刻
+                    "published_at_tz_assumed": bool(
+                        pub_str and not str(pub_str).endswith("Z")
+                    ),
+                }
+            )
+        return out
+
+    def _parse_wordpress_posts(
+        self, posts: list[Any]
+    ) -> list[dict[str, Any]]:
+        """WordPress REST ``/wp-json/wp/v2/posts`` 解析 (DEV-0533)。
+
+        字段是嵌套对象 (``title.rendered`` / ``excerpt.rendered``), 且
+        ``date`` 是站点本地时区 naive ISO (绿盟配置为 Asia/Shanghai),
+        按 +08:00 解释后转 UTC —— 与 secrss 通道同一时区假设。
+        """
+        import html as _html
+        from datetime import datetime, timedelta, timezone
+
+        out: list[dict[str, Any]] = []
+        for entry in posts:
+            if not isinstance(entry, dict):
+                continue
+            title_obj = entry.get("title")
+            title = (
+                title_obj.get("rendered", "") if isinstance(title_obj, dict)
+                else (title_obj or "")
+            )
+            title = _html.unescape(str(title)).strip()
+            url = (entry.get("link") or "").strip()
+            if not title or not url:
+                continue
+            published_at: datetime | None = None
+            date_str = entry.get("date")
+            if date_str:
+                try:
+                    naive = datetime.strptime(str(date_str)[:19], "%Y-%m-%dT%H:%M:%S")
+                    published_at = (
+                        naive.replace(tzinfo=timezone.utc) - timedelta(hours=8)
+                    )
+                except (ValueError, TypeError):
+                    published_at = None
+            excerpt_obj = entry.get("excerpt")
+            excerpt = (
+                excerpt_obj.get("rendered", "") if isinstance(excerpt_obj, dict)
+                else (excerpt_obj or "")
+            )
+            summary = _html.unescape(
+                __import__("re").sub(r"<[^>]+>", " ", str(excerpt))
+            )
+            out.append(
+                {
+                    "title": title,
+                    "url": url,
+                    "summary": " ".join(summary.split())[:300],
+                    "published_at": published_at,
                     "published_at_tz_assumed": True,
                 }
             )

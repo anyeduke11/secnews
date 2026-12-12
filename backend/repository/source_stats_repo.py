@@ -32,10 +32,7 @@ from typing import Any
 from backend.exceptions import InternalException
 from backend.logging_config import logger
 from backend.repository.db import get_connection
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+from backend.utils.time import now_iso as _now_iso
 
 
 def _idle_exceeds(last_seen: Any, now_iso: str, min_hours: int) -> bool:

@@ -46,6 +46,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _DRILL_TMP = Path(tempfile.mkdtemp(prefix="drill-t3-"))
 os.environ.setdefault("HOTSPOT_DB_PATH", str(_DRILL_TMP / "drill.db"))
 os.environ.setdefault("HOTSPOT_DATA_DIR", str(_DRILL_TMP / "data"))
+os.environ.setdefault("HOTSPOT_DRILL", "1")  # v0.10.0 FR-7: 告警打 drill 标记
 
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parents[0]))

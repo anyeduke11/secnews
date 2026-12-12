@@ -27,6 +27,7 @@ from typing import Any, ClassVar
 from backend.collectors.ai_collector import AICollector
 from backend.collectors.ai_security_collector import AISecurityCollector
 from backend.collectors.arxiv_paper_collector import ArxivPaperCollector  # 2026-09-26 论文抓取
+from backend.collectors.attribution import resolve_attribution
 from backend.collectors.base import BaseCollector
 from backend.collectors.finance_collector import FinanceCollector
 from backend.collectors.gdelt_collector import GDELTCollector  # P2-6
@@ -148,6 +149,19 @@ class CollectionService:
         for r in results:
             all_items.extend(r.items)
 
+        # DEV-0534 归属裁决: 同一 id 被多个 collector 抓到 (典型 HN 三链路)
+        # 时, 按显式分类优先级 + score + source 字典序选出唯一赢家, 消除
+        # latest-wins 导致的「分类/来源每轮随机漂移」。必须在 upsert 前做,
+        # 因为 SQL 只能看到行与行, 看不到整批候选。输入抓取顺序无关。
+        if all_items:
+            before = len(all_items)
+            all_items = resolve_attribution(all_items)
+            if len(all_items) != before:
+                self.logger.info(
+                    f"attribution merged {before - len(all_items)} cross-collector "
+                    f"duplicate id(s)"
+                )
+
         # v1.9: 摘要富化 + P2-7 富化摘要复检 (尽力而为, 失败不阻塞主流程)
         if all_items:
             all_items = await enrich_and_recheck(all_items, self.logger)
@@ -192,7 +206,11 @@ class CollectionService:
         # 统计 (须在 SSE 推送之前算好 total/duration_ms, 否则引用未赋值局部变量)
         finished_at = datetime.now(timezone.utc)
         duration_ms = int((time.time() - start_ms) * 1000)
-        total = sum(r.item_count for r in results)
+        # DEV-0534: total 反映**真实入库条数**, 而不是各 collector 产出的算术
+        # 和 —— 归属裁决会把同 id 多候选合并为 1 条, 若仍用 sum(item_count),
+        # /api/refresh 的 total 与 catchup 的 items_ingested 会虚高
+        # (且与 upsert 实际写入数不一致)。合并前数字仍可从 results 逐条读到。
+        total = len(all_items) if all_items else 0
         fallback = sum(r.fallback_count for r in results)
         failures = [
             {"category": r.category.value, "error": r.error}

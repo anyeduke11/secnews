@@ -1,7 +1,8 @@
 """P3-C KPI 口径切换测试 (DEV-0289).
 
 口径裁决: 转化率带退场, 主指标 = triage_latency (signal→case P50/P90) +
-artifact_yield (done 且有产物 / done); signals_ratio 降级参考值。
+artifact_yield (done 且有产物 / done); signals_ratio 已于 2026-12-08 删除
+(DEV-0531, v1_signals 停写后分子失真)。
 
 C-5 第二批 (v0.9.0): GET /api/ops/kpi 零消费退役 (kernel_kpi_service 直调
 KpiService 服务层), 路由测试随之移除; 410 垫片由
@@ -169,24 +170,3 @@ def test_artifact_yield_ratio(temp_db) -> None:
     assert out["yield_ratio"] == 0.6667
 
 
-def test_signals_ratio_reference_math(temp_db) -> None:
-    _seed_parents()
-    conn = get_connection()
-    conn.execute(
-        "INSERT INTO hotspots (id, title, summary, source, url, category, "
-        "published_at, fetched_at, ingested_at) "
-        "VALUES ('hs_kpi_1', 't', 's', 'src', 'https://x/1', 'ai', "
-        "datetime('now'), datetime('now'), datetime('now'))"
-    )
-    conn.execute(
-        "INSERT OR IGNORE INTO v1_signals (id, subject_id, material_id, summary, "
-        "occurred_at, admission_rule_version, admission_reason, confidence, status, "
-        "revision, created_at, updated_at) "
-        "VALUES ('sig_kpi_1', 'SUBJKPI000000000000000001', 'MATKPI000000000000000001', "
-        "'s', datetime('now'), 'v', 'test', 'unverified', 'unverified', 1, "
-        "datetime('now'), datetime('now'))"
-    )
-    conn.commit()
-    out = KpiService().signals_ratio(days=7)
-    assert out["signals"] >= 1 and out["hotspots"] >= 1
-    assert out["ratio"] is not None and out["ratio"] > 0

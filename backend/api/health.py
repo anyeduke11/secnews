@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Request
 
@@ -23,6 +22,7 @@ from backend.services.health_query_service import (
     collectors_last_run,
     db_health,
 )
+from backend.utils.time import now_iso as _now_iso
 
 router = APIRouter(prefix="/api", tags=["health"])
 
@@ -33,10 +33,6 @@ set_start_time(_START_TIME)
 
 # 项目版本 (单一来源 backend/version.py)
 from backend.version import APP_VERSION as VERSION
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _scheduler_health(sched=None) -> dict:

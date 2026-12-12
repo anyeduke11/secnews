@@ -23,6 +23,7 @@ from backend.logging_config import logger
 from backend.repository.hotspot_repo import interest_signal_stats_by_axis
 from backend.services import ai_hub as _ai_hub_mod
 from backend.services.settings_service import SettingsService
+from backend.utils.time import now_iso as _now_iso
 
 # 复用已注册的 light 档任务路由 (红线: 未裁决前不动 ai_hub 调用链, 不新增 task 接线)
 ADVISOR_TASK = "interest_advisor"
@@ -36,8 +37,6 @@ _WINDOW_DAYS = 30
 _VALID_LEVELS = ("more", "less")
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _behavior_lines(stats: dict[str, dict]) -> list[dict[str, Any]]:

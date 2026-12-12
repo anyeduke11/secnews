@@ -51,13 +51,23 @@ providers:
     api_key_env: "AGNES_API_KEY"
     base_url: "https://apihub.agnes-ai.com/v1"
     models:
-      score: "agnes-3.0-flash"
-      tag: "agnes-3.0-flash"
-      ner: "agnes-3.0-flash"
-      summary: "agnes-3.0-flash"
-      chunk_summary: "agnes-3.0-flash"
+      # 2026-12-08 代理人代理接入批: 由 agnes-3.0-flash 切 agnes-3.0-pro。
+      # 实测 (40 条真实存量样本): 3.0-pro 负样本 24/25 拒 + 正样本 25/25 留;
+      # 2.5-flash 只有 10/25 + 1/25; 3.0-flash 该模型级被 429 限流 (同 key
+      # 其余模型 8/8 正常)。三个模型均验证过 8 连发无限流。
+      score: "agnes-3.0-pro"
+      tag: "agnes-3.0-pro"
+      ner: "agnes-3.0-pro"
+      summary: "agnes-3.0-pro"
+      chunk_summary: "agnes-3.0-pro"
     timeout_seconds: 90
     max_concurrent: 2
+    # 关推理模式: agnes-3.0-pro 默认先吐 reasoning, 实测 200 max_tokens 全被
+    # reasoning 吃光 (content 空串) —— 这是生产 semantic_filter 33% 失败率的根因。
+    # reasoning_effort=none 后: 1.3s / 17 output tokens, 与 medium (2.2s/172) 同结论。
+    # 官方文档 (agens-25-pro): thinking 仅 Anthropic 兼容协议, OpenAI 兼容走本字段。
+    extra_request_body:
+      reasoning_effort: "none"
 
   # 2026-09-18 方案 B: pi provider (第 5 种 type) — earendil-works agent harness
   # 子进程通道 (pi -p --mode json, NDJSON 输出), 认证自管 ~/.pi/agent/auth.json,
@@ -181,6 +191,32 @@ task_overrides:
     size: "1024x1024"
     n: 1
     watermark: false
+
+  # ── 2026-12-08 DEV-0532: 准入闸门 + 分阶段加工 (GATE 档) ──────────────
+  # 为什么单列而不复用 t1_score: t1_score 指向 pi 子进程, 实测闸门任务
+  # 先等 pi 超时 90s 才降级到 agnes (单条 91.6s)。闸门是每条资讯都要过的
+  # 高频路径, 必须直连云端。三条 override 用同一 provider/model,
+  # 但 max_tokens 与温度按任务分离 (闸门短、结构化长、导读自然)。
+  #
+  # 实测依据 (48 条人工标注真实资讯): agnes-3.0-pro 精确率 0.89 / 召回率
+  # 0.94 / 单条 1.4s / 0 错误; 10 并发 10/10 成功。
+  # agnes-2.5-pro-theta|beta 在 10 并发下只有 4/10 成功 (429), 不作默认。
+  gate_verdict:
+    provider: agnes
+    model: agnes-3.0-pro
+    temperature: 0.0
+    max_tokens: 200
+  enrich_struct:
+    provider: agnes
+    model: agnes-3.0-pro
+    temperature: 0.0
+    max_tokens: 900
+  # 导读允许少量措辞自由度; 0.3 与既有 t3_summary 同档
+  enrich_brief:
+    provider: agnes
+    model: agnes-3.0-pro
+    temperature: 0.3
+    max_tokens: 400
 
 rate_limits:
   requests_per_minute: 60

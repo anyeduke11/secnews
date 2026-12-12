@@ -33,12 +33,12 @@ import os
 import re
 import sqlite3
 import threading
-from datetime import datetime, timezone
 from pathlib import Path
 
 from backend.config import config
 from backend.exceptions import InternalException
 from backend.logging_config import logger
+from backend.utils.time import now_iso as _now_iso
 
 # ---------------------------------------------------------------------------
 # Module-level state
@@ -52,9 +52,6 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def _now_iso() -> str:
-    """ISO-8601 UTC string used to stamp ``schema_version.executed_at``."""
-    return datetime.now(timezone.utc).isoformat()
 
 
 # ---------------------------------------------------------------------------

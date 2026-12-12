@@ -23,11 +23,7 @@ from datetime import datetime, timezone
 from backend.exceptions import InternalException
 from backend.logging_config import logger
 from backend.repository.db import get_connection
-
-
-def _now_iso() -> str:
-    """ISO-8601 UTC string."""
-    return datetime.now(timezone.utc).isoformat()
+from backend.utils.time import now_iso as _now_iso
 
 
 def _compute_checksum(report_md: str) -> str:

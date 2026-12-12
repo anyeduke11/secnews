@@ -11,12 +11,12 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
 
 from backend.domain.enums import Category
 from backend.exceptions import InternalException
 from backend.logging_config import logger
 from backend.repository.db import get_connection
+from backend.utils.time import now_iso as _now_iso
 
 
 # ---------------------------------------------------------------------------
@@ -73,8 +73,6 @@ class FavoriteItem:
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _row_to_favorite(row: sqlite3.Row) -> FavoriteItem:

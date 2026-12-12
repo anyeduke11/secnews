@@ -107,6 +107,139 @@ def test_upsert_update_existing(repo):
     assert counts["ai"] == 1
 
 
+def test_recollect_does_not_resurrect_gate_rejected(repo):
+    """复核 B-0532 §1b: 已判 rejected 的条目被同 URL 重采时不得恢复可见。
+
+    ``gate_status`` 不在 claim_batch 的领取集合里, 一旦 is_hidden 被 upsert
+    重算成 0, 就是「隐藏失效 + 永不重判」双重叠加 —— 被筛掉的噪声会静默回流。
+    """
+    from backend.repository.db import get_connection
+    from backend.services import intel_gate_service as svc
+
+    repo.upsert_many([_make_item("rej-1")])
+    svc.save_gate("rej-1", {"gate_status": "rejected", "gate_verdict": "reject"})
+    conn = get_connection()
+    assert conn.execute(
+        "SELECT is_hidden FROM hotspots WHERE id='rej-1'"
+    ).fetchone()[0] == 1
+
+    # 同 id/URL 重采 (quality_flags 干净 → excluded.is_hidden=0)
+    repo.upsert_many([_make_item("rej-1", title="重采后的标题")])
+    row = conn.execute(
+        "SELECT is_hidden, gate_status FROM hotspots WHERE id='rej-1'"
+    ).fetchone()
+    assert row["is_hidden"] == 1, "重采不得把闸门已筛除的条目放回可见"
+    assert row["gate_status"] == "rejected"
+
+
+def test_recollect_does_not_resurrect_semantic_reject(repo):
+    """复核 B-0532 §3: 语义门隐藏的条目同样不能被重采放回。"""
+    from backend.repository.db import get_connection
+
+    repo.upsert_many([_make_item("sem-1", quality_flags=["semantic_checked", "semantic_reject"])])
+    conn = get_connection()
+    assert conn.execute(
+        "SELECT is_hidden FROM hotspots WHERE id='sem-1'"
+    ).fetchone()[0] == 1
+
+    repo.upsert_many([_make_item("sem-1", title="重采")])
+    assert conn.execute(
+        "SELECT is_hidden FROM hotspots WHERE id='sem-1'"
+    ).fetchone()[0] == 1
+
+
+# ---------------------------------------------------------------------------
+# DEV-0536 归属单调守卫 — 跨批重采不得把分类降级
+# ---------------------------------------------------------------------------
+def test_recollect_cannot_downgrade_category(repo):
+    """单源调度绕过批次归并时, 写库层必须拦住分类降级 (HN 跨批漂移)。
+
+    复现 (2026-12-09 生产库): 同一 ``source='HackerNews'`` 同时存在
+    tech 23 条 / ai 18 条 —— 批次内 resolve_attribution 选了 TECH, 但
+    source_scheduler 的单源路径直接 upsert, latest-wins 又把 AI 写回去。
+    """
+    from backend.repository.db import get_connection
+
+    repo.upsert_many([_make_item("hn:item:1", Category.TECH, source="HN Front Page")])
+    repo.upsert_many([_make_item("hn:item:1", Category.AI, source="HackerNews")])
+    row = get_connection().execute(
+        "SELECT category, source FROM hotspots WHERE id='hn:item:1'"
+    ).fetchone()
+    assert row["category"] == "tech", f"分类被降级写回: {dict(row)}"
+    # 其余字段仍按 latest-wins 更新 (守卫只锁 category)
+    assert row["source"] == "HackerNews"
+
+
+def test_recollect_can_upgrade_category(repo):
+    """反向必须放行: 低优先级先入库、高优先级后到时应升级。"""
+    from backend.repository.db import get_connection
+
+    repo.upsert_many([_make_item("hn:item:2", Category.AI, source="HackerNews")])
+    repo.upsert_many([_make_item("hn:item:2", Category.TECH, source="HN Front Page")])
+    row = get_connection().execute(
+        "SELECT category FROM hotspots WHERE id='hn:item:2'"
+    ).fetchone()
+    assert row["category"] == "tech"
+
+
+def test_recollect_same_category_still_updates_fields(repo):
+    """同分类重采: 内容仍 latest-wins (标题等照常刷新)。"""
+    repo.upsert_many([_make_item("dup-2", Category.AI, title="v1")])
+    repo.upsert_many([_make_item("dup-2", Category.AI, title="v2")])
+    assert repo.get_by_id("dup-2").title == "v2"
+
+
+def test_write_layer_guard_priority_matches_attribution():
+    """写库守卫与批次归并必须用**同一张**优先级表 (两处各写一份会静默漂移)。"""
+    from backend.collectors.attribution import CATEGORY_PRIORITY as batch_table
+    from backend.domain.enums import CATEGORY_PRIORITY as domain_table
+    from backend.domain.enums import category_priority
+
+    assert batch_table == domain_table
+    for cat, score in domain_table.items():
+        assert category_priority(cat.value) == score
+        # DEV-0539 复核 P3: 传枚举本身也必须命中 (旧实现 str(Category.AI)
+        # → "Category.AI" → 静默返回 0)
+        assert category_priority(cat) == score
+    assert category_priority("not-a-category") == 0
+
+
+def test_losing_candidate_cannot_hide_winning_category(repo):
+    """DEV-0539 复核 P2: 落败候选的 semantic_reject 不得隐藏同 id 的赢家行。"""
+    from backend.repository.db import get_connection
+
+    repo.upsert_many([_make_item("hn:item:99", Category.TECH, source="HN Front Page")])
+    # 低优先级候选带 semantic_reject: 分类不得降级, 也不得把该行隐藏
+    repo.upsert_many([
+        _make_item(
+            "hn:item:99", Category.AI, source="HackerNews",
+            quality_flags=["semantic_checked", "semantic_reject"],
+        )
+    ])
+    row = get_connection().execute(
+        "SELECT category, is_hidden FROM hotspots WHERE id='hn:item:99'"
+    ).fetchone()
+    assert row["category"] == "tech"
+    assert row["is_hidden"] == 0, f"落败候选把赢家行隐藏了: {dict(row)}"
+
+
+def test_winning_candidate_still_hides_own_row(repo):
+    """反向: 同分类/更高优先级候选的 semantic_reject 仍必须生效。"""
+    from backend.repository.db import get_connection
+
+    repo.upsert_many([_make_item("hn:item:98", Category.AI, source="HackerNews")])
+    repo.upsert_many([
+        _make_item(
+            "hn:item:98", Category.AI, source="HackerNews",
+            quality_flags=["semantic_checked", "semantic_reject"],
+        )
+    ])
+    row = get_connection().execute(
+        "SELECT is_hidden FROM hotspots WHERE id='hn:item:98'"
+    ).fetchone()
+    assert row["is_hidden"] == 1
+
+
 def test_get_by_id_and_query_preserve_intel_domain(repo):
     """归域值经 get_by_id / query 读回不丢失。
 
@@ -457,3 +590,21 @@ def test_cleanup_older_than(repo):
 # Phase 21 historical_bid / bid_status 测试 — DEV-0178 已随标讯剔除移除
 # ---------------------------------------------------------------------------
 
+
+
+def test_batch_internal_high_then_low_does_not_downgrade(repo):
+    """同一批内「先 TECH 后 AI」两个同 id 候选, 不得把分类降级。
+
+    正常路径已由 resolve_attribution 归并, 这里守住写库层的兜底语义:
+    守卫的分母必须包含**本批已写入**的优先级, 而不是只看批前快照。
+    """
+    from backend.repository.db import get_connection
+
+    repo.upsert_many([
+        _make_item("hn:item:3", Category.TECH, source="HN Front Page"),
+        _make_item("hn:item:3", Category.AI, source="HackerNews"),
+    ])
+    row = get_connection().execute(
+        "SELECT category FROM hotspots WHERE id='hn:item:3'"
+    ).fetchone()
+    assert row["category"] == "tech", f"同批降级未被拦住: {dict(row)}"

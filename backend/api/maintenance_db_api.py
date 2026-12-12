@@ -63,9 +63,12 @@ async def maintenance_cleanup(
     days: int = Query(90, ge=1, le=365, description="保留最近 N 天的记录"),
     dry_run: bool = Query(True, description="True=仅预览, False=实际删除"),
 ):
-    """Delete historical data older than N days.
+    """Delete historical data older than N 天.
 
-    Tables: sync_history, collection_history, export_cache.
+    Targets: sync_history, collection_history, hotspot_history, export_cache.
+    注意 (2026-12-07): 其中 sync_history 已在 migration 137 被 DROP,
+    export_cache 实为文件缓存而非 DB 表 — 故这些表当前不存在, 响应里
+    ``missing_tables`` 会如实列出, ``deleted`` 仅含真实存在的表。
     Dry-run by default — use ``?dry_run=false`` to actually delete.
     """
     from backend.services.maintenance_service import cleanup_history

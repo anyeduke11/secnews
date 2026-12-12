@@ -12,10 +12,11 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import Enum
 
 from backend.repository.db import get_connection
+from backend.utils.time import now_iso as _now_iso
 
 
 # ---------------------------------------------------------------------------
@@ -81,8 +82,6 @@ class CatchupRun:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def _row_to_run(row: sqlite3.Row) -> CatchupRun:

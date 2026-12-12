@@ -16,10 +16,10 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
-from datetime import datetime, timezone
 from typing import Any
 
 from backend.repository.db import get_connection
+from backend.utils.time import now_iso as _now_iso
 
 logger = logging.getLogger("hotspot.repo.outbox")
 
@@ -28,8 +28,6 @@ _AGGREGATE_TYPES = {
 }
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 class OutboxRepo:

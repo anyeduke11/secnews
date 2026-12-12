@@ -1,11 +1,14 @@
 """抓取路径 Mixin（v1.8 R3 从 base.py 拆出）。
 
-``FetchersMixin`` 承载 BaseCollector 的 4 条抓取路径：
+``FetchersMixin`` 承载 BaseCollector 的抓取路径：
 
-- ``fetch_source``       — 路由总入口 (RSS → JSON → disabled → sogou → crawl4ai → aiohttp)
+- ``fetch_source``       — 路由总入口 (RSS → JSON → disabled → crawl4ai → aiohttp)
 - ``_fetch_rss``         — Phase 22: feedparser 路径 (source 含 ``rss_url``)
 - ``_fetch_json_source`` — Phase 25 P1: JSON API 路径 (``renderer="json"``)
-- ``_fetch_sogou_source``— Phase 51: sogou 搜索路径 (``renderer="sogou"``)
+
+DEV-0534: ``renderer="wechat"`` (搜狗微信镜像) 通道整体下线 —— 实测
+``fetch_weixin_html`` 对全部 21 个公众号源一律返回 0 字节, owner 裁决
+「微信通道放弃」。对应抓取逻辑已删除, 残留的 wechat 行由迁移 157 标停。
 
 patch 兼容约定（重要）
 ----------------------
@@ -18,8 +21,7 @@ patch 兼容约定（重要）
 from __future__ import annotations
 
 import asyncio
-import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
 
 import aiohttp
@@ -28,10 +30,6 @@ from backend.domain.collection import SourceResult
 from backend.domain.models import HotspotItem
 from backend.utils.http_text import read_text_lenient
 from backend.utils.url_safety import UrlSafetyError, validate_url
-
-# 2026-08-03: 搜狗微信搜索反爬限流缓解 — 串行化 + 随机延迟
-# 避免并发请求触发 sogou anti-bot
-_wechat_lock = asyncio.Lock()
 
 
 async def _proxy_retry(source: dict, timeout: int) -> str | None:
@@ -292,14 +290,13 @@ class FetchersMixin:
                     published_at = datetime(*pp[:6], tzinfo=timezone.utc)
                 except Exception:
                     published_at = None
-            raw_items.append(
-                {
-                    "title": title,
-                    "url": link,
-                    "summary": (e.get("summary") or "").strip(),
-                    "published_at": published_at,
-                }
-            )
+            raw_items.append({
+                "title": title,
+                "url": link,
+                "summary": (e.get("summary") or "").strip(),
+                "published_at": published_at,
+                "id": self._rss_native_id(source, (e.get("id") or "").strip()),
+            })
 
         items = self._build_items(raw_items, source)
         duration = int(
@@ -344,7 +341,7 @@ class FetchersMixin:
         renderer = source.get("renderer", "aiohttp")
 
         # P0 SSRF 副作用根除 (Layer 4): defense-in-depth guard.
-        # url/rss_url/api_url 全空且 renderer 不是 wechat/sogou/disabled,
+        # url/rss_url/api_url 全空且 renderer 不是 disabled,
         # 即没有可抓目标 (registry 行 url NULL 残留 或 子类构造 source 时
         # 漏填 url), 立即返回干净错误, 不要让 aiohttp 走 session.get("")
         # 抛 InvalidUrlClientError 污染日志/健康指标。
@@ -353,7 +350,7 @@ class FetchersMixin:
         api_url_v = source.get("api_url") or ""
         if (
             not (url_v or rss_url_v or api_url_v)
-            and renderer not in ("wechat", "sogou", "disabled")
+            and renderer not in ("disabled",)
         ):
             self.logger.warning(
                 f"source {source.get('name', '?')!r} no_fetchable_url: "
@@ -365,7 +362,7 @@ class FetchersMixin:
                 item_count=0,
                 error_msg=(
                     "no_fetchable_url: source has no url/feed_url/api_url "
-                    f"and renderer={renderer!r} (expected wechat/sogou/disabled)"
+                    f"and renderer={renderer!r} (expected disabled)"
                 ),
                 duration_ms=0,
             )
@@ -408,16 +405,6 @@ class FetchersMixin:
                 error_msg="source disabled (see source comment)",
                 duration_ms=0,
             )
-
-        # ---- Phase 51: sogou 搜索渲染 (走 sogou.com/web HTML 搜索 + site: 限定) ----
-        # 用于 security_collector 的厂商漏洞/威胁情报公众号抓取,
-        # 不直抓源站(可能被反爬), 用 sogou 索引抓真链接
-        if renderer == "sogou":
-            return await self._fetch_sogou_source(source, start=start)
-
-        # ---- Phase 公众号: 搜狗微信搜索 (走 weixin.sogou.com 搜公众号文章) ----
-        if renderer == "wechat":
-            return await self._fetch_wechat_source(source, start=start)
 
         # ---- Phase 14: 按 renderer 字段决定是否走 crawl4ai ----------
         if renderer == "crawl4ai" and _base.crawl4ai_available():
@@ -634,219 +621,6 @@ class FetchersMixin:
         return items, SourceResult(
             source_name=source["name"],
             source_url=api_url,
-            item_count=len(items),
-            duration_ms=duration,
-        )
-
-    async def _fetch_sogou_source(
-        self, source: dict, start: datetime
-    ) -> tuple[list[HotspotItem], SourceResult]:
-        """Phase 51: sogou 搜索渲染路径, 用于 ``renderer="sogou"`` 的源。
-
-        工作流程:
-        1. 取 source['query'] 作为 sogou 搜索关键词 (含 ``site:`` 限定)
-        2. 取 source['target_domain'] 作为 URL host 二次过滤 (可选)
-        3. 走 ``sogou_search.search_sogou`` 一次性 fetch+parse
-        4. ``_build_items`` 走通用的 title/url/published_at 字段约定
-        5. 缺失 published_at 的 item 由 _build_items 兜底 (Phase 50 模式)
-
-        子类无需重写 — sogou_search 解析已完成, 子类只配置 SECURITY_SOURCES
-        时指定 ``renderer="sogou"`` + ``query`` + ``target_domain`` 即可。
-        """
-        from backend.collectors.sogou_search import search_sogou
-
-        query = source.get("query") or source.get("url", "")
-        target_domain = source.get("target_domain")
-        max_items = source.get("max_items", 20) or 20
-
-        try:
-            raw_items = await search_sogou(
-                query=query,
-                target_domain=target_domain,
-                max_items=max_items,
-                timeout=self.timeout,
-            )
-        except Exception as e:
-            duration = int(
-                (datetime.now(timezone.utc) - start).total_seconds() * 1000
-            )
-            self.logger.warning(
-                f"sogou fetch failed for {source['name']}: "
-                f"{type(e).__name__}: {str(e)[:50]}"
-            )
-            return [], SourceResult(
-                source_name=source["name"],
-                source_url=source["url"],
-                item_count=0,
-                error_msg=f"{type(e).__name__}: {str(e)[:100]}",
-                duration_ms=duration,
-            )
-
-        try:
-            items = self._build_items(raw_items, source)
-        except Exception as e:
-            duration = int(
-                (datetime.now(timezone.utc) - start).total_seconds() * 1000
-            )
-            self.logger.warning(
-                f"sogou build_items failed for {source['name']}: "
-                f"{type(e).__name__}: {str(e)[:50]}"
-            )
-            return [], SourceResult(
-                source_name=source["name"],
-                source_url=source["url"],
-                item_count=0,
-                error_msg=f"build_error: {type(e).__name__}: {str(e)[:100]}",
-                duration_ms=duration,
-            )
-
-        duration = int(
-            (datetime.now(timezone.utc) - start).total_seconds() * 1000
-        )
-        return items, SourceResult(
-            source_name=source["name"],
-            source_url=source["url"],
-            item_count=len(items),
-            duration_ms=duration,
-        )
-
-    # ------------------------------------------------------------------
-    # Phase 公众号: 搜狗微信搜索 (走 weixin.sogou.com 搜公众号文章)
-    # 用于 renderer="wechat" 的源
-    # ------------------------------------------------------------------
-    async def _fetch_wechat_source(
-        self, source: dict, start: datetime
-    ) -> tuple[list[HotspotItem], SourceResult]:
-        """走 weixin.sogou.com 搜索特定公众号文章。
-
-        工作流程:
-        1. 取 source['account_name'] 作为公众号名称
-        2. 走 fetch_weixin_html(account_name) 搜索
-        3. 走 parse_wechat_articles_html 解析 (含 account 过滤 + timestamp)
-        4. _build_items 走通用字段约定
-
-        source 配置:
-        - account_name: 公众号名称 (必填)
-        - max_items: 可选, 默认 15
-        - max_age_days: 可选, 时效窗口(默认 7, 硬上限 14, 见
-          ``WECHAT_MAX_AGE_DAYS_HARD_CAP``)
-        - topic_keywords: 可选, 标题必须命中至少 1 个关键词才放行
-        """
-        from backend.collectors.sogou_search import (
-            WECHAT_MAX_AGE_DAYS_HARD_CAP,
-            fetch_weixin_html,
-            parse_wechat_articles_html,
-        )
-        from backend.repository.hotspot_repo import HotspotRepository
-
-        account_name = source.get("account_name") or source.get("name", "")
-        if not account_name:
-            return [], SourceResult(
-                source_name=source.get("name", "?"),
-                source_url=source.get("url", ""),
-                item_count=0,
-                error_msg="wechat: no account_name",
-                duration_ms=0,
-            )
-
-        max_items = source.get("max_items", 15) or 15
-        # 2026-08-04: 时效窗口 — 默认 7 天, 硬上限 14 天
-        raw_max_age = int(source.get("max_age_days", 7) or 7)
-        max_age_days = max(1, min(raw_max_age, WECHAT_MAX_AGE_DAYS_HARD_CAP))
-        # 2026-08-04: 可选正面白名单 — None 表示不强制, 只靠黑名单拦截
-        topic_keywords = source.get("topic_keywords")
-
-        # 2026-08-04: 跨次去重 — 抓取前查 DB, 跳过最近 max_age_days 内已存在的 URL
-        # 避免每次 scheduler tick 都重复 fetch + parse + quality pipeline 同一批老文章
-        seen_urls_external: set[str] = set()
-        try:
-            cutoff_iso = (
-                datetime.now(timezone.utc) - timedelta(days=max_age_days)
-            ).isoformat()
-            seen_urls_external = HotspotRepository().list_recent_urls_by_source(
-                source_name=source.get("name", ""), since_iso=cutoff_iso,
-            )
-        except Exception as e:
-            # 查询失败 = 不去重, 继续抓(避免阻塞主路径)
-            self.logger.debug(
-                f"wechat dedup query failed for {account_name}: "
-                f"{type(e).__name__}: {str(e)[:50]}"
-            )
-
-        # 2026-08-03: 搜狗微信搜索反爬限流缓解 — 串行化 + 随机延迟 1-4s
-        async with _wechat_lock:
-            await asyncio.sleep(random.uniform(1.0, 4.0))
-            try:
-                html = await fetch_weixin_html(account_name, timeout=self.timeout)
-            except Exception as e:
-                duration = int(
-                    (datetime.now(timezone.utc) - start).total_seconds() * 1000
-                )
-                self.logger.warning(
-                    f"wechat fetch failed for {account_name}: "
-                    f"{type(e).__name__}: {str(e)[:50]}"
-                )
-                return [], SourceResult(
-                    source_name=account_name,
-                    source_url=f"https://weixin.sogou.com/weixin?type=2&query={account_name}",
-                    item_count=0,
-                    error_msg=f"{type(e).__name__}: {str(e)[:100]}",
-                    duration_ms=duration,
-                )
-
-        if not html:
-            duration = int(
-                (datetime.now(timezone.utc) - start).total_seconds() * 1000
-            )
-            return [], SourceResult(
-                source_name=account_name,
-                source_url=f"https://weixin.sogou.com/weixin?type=2&query={account_name}",
-                item_count=0,
-                error_msg="wechat: anti-bot or empty response",
-                duration_ms=duration,
-            )
-
-        try:
-            raw_items = parse_wechat_articles_html(
-                html,
-                account_name=account_name,
-                max_items=max_items,
-                max_age_days=max_age_days,
-                topic_keywords=topic_keywords,
-                seen_urls_external=seen_urls_external,
-            )
-            items = self._build_items(raw_items, source)
-        except Exception as e:
-            duration = int(
-                (datetime.now(timezone.utc) - start).total_seconds() * 1000
-            )
-            self.logger.warning(
-                f"wechat parse failed for {account_name}: "
-                f"{type(e).__name__}: {str(e)[:50]}"
-            )
-            return [], SourceResult(
-                source_name=account_name,
-                source_url=f"https://weixin.sogou.com/weixin?type=2&query={account_name}",
-                item_count=0,
-                error_msg=f"parse_error: {type(e).__name__}: {str(e)[:100]}",
-                duration_ms=duration,
-            )
-
-        duration = int(
-            (datetime.now(timezone.utc) - start).total_seconds() * 1000
-        )
-        # 2026-08-04: 观测性 — 记录 dedup 命中率
-        if seen_urls_external:
-            self.logger.info(
-                f"wechat fetch: account={account_name} "
-                f"db_urls={len(seen_urls_external)} "
-                f"max_age_days={max_age_days} "
-                f"raw_items={len(raw_items)} "
-                f"items={len(items)}"
-            )
-        return items, SourceResult(
-            source_name=account_name,
-            source_url=f"https://weixin.sogou.com/weixin?type=2&query={account_name}",
             item_count=len(items),
             duration_ms=duration,
         )

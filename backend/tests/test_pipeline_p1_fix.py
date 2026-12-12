@@ -569,11 +569,10 @@ class TestP0SsrfLayer4FetchersPy:
         assert "no_fetchable_url" in result.error_msg
         # 关键: 不抛 InvalidUrlClientError
 
-    def test_wechat_renderer_with_no_url_passes_through(self):
-        """url 全空但 renderer=wechat → 不应触发 no_fetchable_url 守门
-        (wechat 路径会自己取 account_name 抓搜狗)."""
-        from unittest.mock import AsyncMock
-
+    def test_wechat_renderer_now_hits_no_fetchable_url(self):
+        """DEV-0534: 微信通道放弃后, 残留的 renderer=wechat 全空 URL 源必须
+        走 no_fetchable_url 干净错误 —— 不能再找已删除的 _fetch_wechat_source,
+        否则 aiohttp fallback 会 session.get("") 抛 InvalidUrlClientError。"""
         from backend.collectors.base import BaseCollector
         from backend.domain.enums import Category
 
@@ -583,9 +582,8 @@ class TestP0SsrfLayer4FetchersPy:
             sources = []
 
         c = _TestWechatCollector()
-        # 替换 _fetch_wechat_source (真实实现会真访问 sogou)
-        c._fetch_wechat_source = AsyncMock(
-            return_value=([], None),
+        assert not hasattr(c, "_fetch_wechat_source"), (
+            "微信抓取入口应已随通道放弃删除"
         )
         source = {
             "name": "微步在线",
@@ -596,13 +594,8 @@ class TestP0SsrfLayer4FetchersPy:
             "renderer": "wechat",
         }
         import asyncio
-        try:
-            asyncio.run(c.fetch_source(source))
-        except Exception:
-            pass  # _fetch_wechat_source mock 可能 raise, 关键是 no_fetchable_url 没拦
-        # mock 应被调用
-        assert c._fetch_wechat_source.called, (
-            "wechat renderer 源应被 _fetch_wechat_source 接走, "
-            "不应被 no_fetchable_url 守门误拦"
-        )
+
+        items, result = asyncio.run(c.fetch_source(source))
+        assert items == []
+        assert "no_fetchable_url" in result.error_msg
 

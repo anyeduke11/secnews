@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B2 R1 回改后刷新 @df6e906f）：后端 5,133 passed / 5 skipped · 前端 898 passed · tsc 0 错 · `generate_meta --check` OK（routers 83 / services 154 / migrations 157）。
-> 最后更新：2026-12-13 01:50
+> 基线不可退（B3 代码面收口后刷新，2026-12-13）：后端 5,143 passed / 5 skipped · 前端 910 passed · tsc 0 错 · `generate_meta --check` OK（routers 84 / services 154 / migrations 157）。
+> 最后更新：2026-12-13 02:55
 
 ## 批次状态
 
@@ -11,7 +11,8 @@
 | B0 交付链止血 | ✅ 收口 | CI run 48988483055 全 job success（含根卫生修复）；tag+push 达成 |
 | B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
-| B3-B6 | ⬜ 未开始 | B3（FR-7/15/8）依赖已解锁 |
+| B3 复用+首印象 | 🟨 代码面收口（待复核） | FR-8 白名单 3→11（DEV-0549）+ FR-7 boost 闭环 + FR-15 五步向导；后端 5,143 / 前端 910 / tsc 0 全绿，drill 4/4+6/6；无上下文双 reviewer 待派（`reviews/v0.11.0-b3/`） |
+| B4-B6 | ⬜ 未开始 | B4（FR-16/9/17）依赖 B3 扩面已解锁 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
 
@@ -34,11 +35,11 @@
 
 ## 下一步（顺序固定）
 
-1. 等 d971c8c3 CI 回绿 = B2 代码面收口终确认（SUMMARY 已判定成立）
-2. 按 §2 会话协议产出 HANDOFF.md（本会话已两次 compaction，收口即交接）
-3. B3 行链复用+首印象（FR-7 adoption 回执 / FR-15 onboarding / FR-8 fetch 端点 3→≥8），完成后派无上下文 reviewer
-4. FR-6 生产 run 活库执行：LLM 探针恢复后由 owner 在 /work 一屏走六步（键=flow-{advice_id}，trigger_source=user，三件套口径已钉）
-5. B4-B6 批次；全部完成后独立 agent E2E（Spec §8 → `reviews/v0.11.0-e2e/E2E_REPORT.md`）+ 独立 spec 验收（Spec §9）
+1. B3 commit+push 后派 2 个无上下文只读 reviewer（R1 链正确性 / R2 兼容门禁安全）→ `reviews/v0.11.0-b3/`，回改闭环后 B3 才算代码面收口终确认
+2. FR-6 生产 run 活库执行：LLM 探针恢复后由 owner 在 /work 一屏走六步（键=flow-{advice_id}，trigger_source=user，三件套口径已钉）
+3. FR-15 干净机走查：owner 在全新 localStorage 走完 5 步向导（可跳过/可重入两项随手验）；本会话仅自动化测试佐证，真机体验留 owner（观察池在册）
+4. B4 商业载体（FR-16 许可 / FR-9 受控写回 / FR-17 签名）→ B5 → B6；全部完成后独立 agent E2E（Spec §8 → `reviews/v0.11.0-e2e/E2E_REPORT.md`）+ 独立 spec 验收（Spec §9）
+5. 待 owner：`register_llm_degraded` reason/basis 签字落库（DEV-0542 风险段）
 
 ## 观察池（本轮新增）
 
@@ -69,6 +70,33 @@
 - 端点净减：GET flow + POST flow/advance 新增，**POST /advice/{id}/escalate 退役 410**；parity EXPECTED +2；core.routers 白名单 +1
 - 前端：`work/ApprovalStepper.tsx` + `approvalModel.ts`（纯函数）挂 WorkbenchPage DailyCockpit 后；AdviceQueuePanel 立项按钮改 adopt（端点已退役，testid 不变）；escalateAdvice client 移除
 - 实测：test_approval_flow 8 passed；后端全量 5,128/5skip（+7）· 前端 898（+10）· tsc 0 · 守卫全绿 · meta OK（routers 83/services 154）
+
+## B3 已完成（FR-8 Pi 态势读取面 3→11，DEV-0549）
+
+- `tools_registry.py` 白名单 3→11：intel.items/intel.detail/case.list/**action.list**/run.list/run.receipt/alert.list/advice.drafts（action.list 为链闭环补登——run.list 需 action_id，引擎须先查行动）
+- 新只读端点 2：`GET /api/intel/detail?id=`（intel_service.get_item）、`GET /api/v1/run-receipts?run_id=`（新 `run_receipt_api.py` 45 行，独立前缀避开 `/{run_id}` 顺序契约；run 缺失 404 / 未落账 receipt=null 诚实空态）
+- api→repo 冻结守卫触发后改经 `RunService.get_receipt`（service 层收口）
+- 守卫：`test_fr8_read_surface.py` 5 用例（含**生产 app openapi 路径存在性**——白名单指向不存在路径即红）；`test_agent_engine_b1.py` 清单钉值 3→11 + 禁模板断言
+- 活库冒烟：intel/detail 200 真实行、run-receipts 404/200（带真实 rcpt 行）；drill v0810 4/4 + v0811 6/6 全 PASS（token 注入链既有，新端点自动物化）
+- parity 存量 15 条无新增（新端点非前端消费，EXPECTED 不需登记）
+
+## B3 已完成（FR-7 知识复用回执机制，DEV-0549）
+
+- **adoption→boost 接线**（`knowledge_reuse.auto_recall_for_case`）：近 30 天 adopted 计数 → 分数 +1/条封顶 +3，reasons 带「近30天人工采用 ×n」可解释；**只作用于已文本达标候选，不放宽门槛**；表缺失 → 空表兜底不炸召回
+- **三动作 UI**：`RecallKnowledgeSection` 采用/跳过/拒绝按钮组（写 `POST /knowledge/{id}/adopt` decision 三态），已决以徽标替代；`decided_by='owner'`（单机即 owner，验收口径=非 demo_user）
+- 新测试：`test_fr7_adoption_boost.py` 5 用例（提升+可解释/封顶/不放宽门槛/30 天窗口/skipped+rejected 不计）+ `RecallKnowledgeSection.test.tsx` 3 用例
+- 活库：id=1 demo 行 outcome_note 已标注（保留不删，「标注」路径）
+- 观察窗项（B6 复核）：14 天 ≥3 条真实 adoption、knowledge_reuse 真实调用留痕（采用后 recall reasons 即留痕）
+
+## B3 已完成（FR-15 首启 5 步向导，DEV-0549）
+
+- 新 `sentinel/onboarding/OnboardingWizard.tsx`（238 行，**覆盖层非新路由** — 壳纪律）+ `onboardingModel.ts` 纯逻辑（5 步定义/钳制/持久化键）；挂 `SentinelShell` 主列（AppShell）
+- 五步全部复用既有 API 零新端点：①诚实声明原文卡 ②org-profiles 预置包选择+自建 create ③llmHealth 可用 provider+降级提示+重检 ④interests 词表勾选（步④→⑤ 时 patchInterests 落库，失败不推进）⑤/work 引导；每步 nav 埋点（card_click + meta.flow=onboarding，本地落账 nav_events）
+- 可跳过可重入：localStorage `hotspot:onboarding.v1`；`/settings → 个人画像` 尾挂 `OnboardingReplayCard`（重播事件重开，不静默抹历史完成态）
+- desktop 衔接：首启 setup→主窗加载 web→向导自动出现（localStorage 空），main.js 零改动
+- 测试：model 4 + wizard 5 用例（含五步全链、跳过持久化、重开、自建画像 createProfile 断言）
+- 待 owner：干净机走查 checklist（自测记录，B6 前）；`SentinelActionPage.test.tsx` 3 处 beforeEach 预置向导完成态（该文件假定无 dialog）
+
 
 ## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）
 

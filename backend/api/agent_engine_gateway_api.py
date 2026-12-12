@@ -70,13 +70,6 @@ class ChatCompletionRequest(BaseModel):
 async def chat_completions(req: ChatCompletionRequest) -> dict[str, Any] | StreamingResponse:
     from backend.services.ai_hub import llm_service
 
-    try:
-        prepared = outbound.prepare(req.messages, req.tlp)
-    except outbound.OutboundBlocked as exc:
-        raise HTTPException(status_code=403, detail={"message": str(exc), "tlp": "RED"}) from None
-    except ValueError as exc:  # GW-3 未知标签 / GW-2 规则损坏 → fail-closed
-        raise HTTPException(status_code=422, detail={"message": str(exc)}) from None
-
     max_tokens = req.max_tokens or req.max_completion_tokens
     audit = {
         "model": req.model,
@@ -84,6 +77,27 @@ async def chat_completions(req: ChatCompletionRequest) -> dict[str, Any] | Strea
         "max_tokens": max_tokens,
         "tools": len(req.tools) if req.tools else 0,
     }
+    try:
+        prepared = outbound.prepare(req.messages, req.tlp)
+    except outbound.OutboundBlocked as exc:
+        # FR-10: 拒发请求同样落审计 (ok=False, tlp=RED + 定级来源),
+        # 使「审计 tlp 字段覆盖率 100%」含被拒路径 —— 越界尝试必须可查。
+        outbound.append_audit({
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "event": "agent_engine.gateway.chat",
+            "prompt_sha256": exc.prompt_sha256,
+            "redaction_kinds": [], "redactions": 0,
+            "tlp": "RED", "tlp_source": exc.source,
+            "route": "ai_hub.chat", "task": "chat",
+            "model_requested": req.model, "stream": req.stream,
+            "max_tokens": max_tokens, "tools": audit["tools"],
+            "tokens": {"in": None, "out": None},
+            "ok": False, "error": "blocked", "duration_ms": 0.0,
+        })
+        raise HTTPException(status_code=403, detail={"message": str(exc), "tlp": "RED"}) from None
+    except ValueError as exc:  # GW-3 未知标签 / GW-2 规则损坏 → fail-closed
+        raise HTTPException(status_code=422, detail={"message": str(exc)}) from None
+
     cid = f"chatcmpl-{uuid.uuid4().hex}"
     created = int(time.time())
     model = req.model or f"hotspot-{APP_VERSION}"

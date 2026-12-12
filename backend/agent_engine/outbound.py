@@ -6,8 +6,15 @@ D1=a 裁决: 引擎的模型调用必须经本机网关, 网关在此承担三�
   覆盖路径) 把邮箱/私网 IP/内部域名/凭据令牌替换为 ``__PII_<NAME>_<n>__`` 占位符后再出站;
   ``rehydrate=true`` 的类别在模型回显时还原原文, ``rehydrate=false`` (凭据) 永不还原。
 - **GW-3**: 请求可带 ``tlp`` 标签 (RED/AMBER/GREEN/CLEAR/WHITE, 大小写不敏感);
-  ``TLP:RED`` 一律拒绝出站 (fail-closed, 不调 ai_hub), 未标注按 AMBER 处理;
-  未知标签拒绝 (不静默降级)。真实 TLP 标签在 P1/P2 情报层接线, 本批只固化机制。
+  ``TLP:RED`` 一律拒绝出站 (fail-closed, 不调 ai_hub), 未知标签拒绝 (不静默降级)。
+  v0.11.0 FR-10 分级来源实接 (PRODUCT_DESIGN §4.3, 未标注不再恒落 AMBER):
+  ① 无显式标签但内容命中**凭据类**规则 (``rehydrate=false``) → 自动判 RED 拒发
+  (含凭据内容不出机, 令牌化也不行 —— 占位符本身泄漏"存在凭据"事实);
+  ② 显式声明 GREEN 且零内部类别命中 → GREEN 放行 (公开源资讯); 声明 GREEN 但命中
+  内部类别 (email/私网/内部域) → **降回 AMBER** (防错报, 不升不拒);
+  ③ 其余未标注 → AMBER (既有默认, 不放松)。审计除 ``tlp`` 另落 ``tlp_source``
+  (explicit/auto_red_credentials/declared_green_verified/declared_green_downgraded/
+  default) 使真实分级可查。
 - **GW-4**: 审计只写 ``prompt_sha256`` / 脱敏类别 / 路由原因 / token 用量 /
   耗时 / 结果, **不落原始 prompt 或响应原文**。审计落 ``data/agent-engine/gateway-audit.jsonl``
   (env ``AGENT_ENGINE_AUDIT_LOG`` 可覆盖), 文件权限 0600; 写失败记 warning 不阻断请求
@@ -78,11 +85,21 @@ class PreparedOutbound:
     redactions: int
     tlp: str
     prompt_sha256: str
+    tlp_source: str = "default"  # FR-10: 分级来源可查 (见模块 docstring GW-3)
     started: float = field(default_factory=time.monotonic)
 
 
 class OutboundBlocked(Exception):
-    """GW-3: TLP:RED 禁止出站 (fail-closed)。"""
+    """GW-3: TLP:RED 禁止出站 (fail-closed)。
+
+    FR-10: 拒发也要留痕 —— 携带定级上下文 (source/prompt_sha256), 供网关写
+    ok=False 审计行, 使审计 tlp 覆盖 100% 含被拒请求。"""
+
+    def __init__(self, message: str, *, source: str = "explicit",
+                 prompt_sha256: str = "") -> None:
+        super().__init__(message)
+        self.source = source
+        self.prompt_sha256 = prompt_sha256
 
 
 def _rules_path() -> Path:
@@ -188,11 +205,44 @@ def normalize_tlp(raw: str | None) -> str:
     return level
 
 
+def _credential_names(rules: tuple[Rule, ...]) -> frozenset[str]:
+    """RED 判定源 = 规则派生而非硬编码: rehydrate=False 类别 (凭据, 永不还原)。"""
+    return frozenset(r.name for r in rules if not r.rehydrate)
+
+
+def resolve_level(
+    explicit: str | None, kinds: tuple[str, ...], rules: tuple[Rule, ...]
+) -> tuple[str, str]:
+    """FR-10 分级来源实接 → (level, tlp_source)。
+
+    ``explicit`` 为已归一化标签或 None (请求未带)。判定序:
+    explicit 非 None → 即结果; GREEN 声明命中内部类别则降 AMBER (防错报)。
+    None → 凭据类命中自动 RED 拒发; 否则 AMBER 默认。
+    """
+    hit = set(kinds)
+    if explicit is not None:
+        if explicit == "GREEN":
+            internal = {r.name for r in rules if r.rehydrate} & hit
+            if internal:
+                return "AMBER", "declared_green_downgraded"
+            return "GREEN", "declared_green_verified"
+        return explicit, "explicit"
+    if _credential_names(rules) & hit:
+        return "RED", "auto_red_credentials"
+    return TLP_DEFAULT, "default"
+
+
 def prepare(messages: list[dict[str, Any]], tlp: str | None) -> PreparedOutbound:
-    """GW-2/GW-3 出站前处理。RED → OutboundBlocked; 未知标签/规则损坏 → ValueError。"""
-    level = normalize_tlp(tlp)
-    if level == "RED":
-        raise OutboundBlocked("TLP:RED 内容禁止出站 (GW-3 fail-closed)")
+    """GW-2/GW-3 出站前处理。RED → OutboundBlocked; 未知标签/规则损坏 → ValueError。
+
+    FR-10: 未标注不再恒 AMBER —— 先令牌化取 kinds, 再按 resolve_level 定级;
+    凭据类命中自动 RED 拒发, 显式 GREEN 声明按内部命中情况校正。
+    """
+    level_in = normalize_tlp(tlp) if tlp is not None and tlp.strip() else None
+    if level_in == "RED":  # 显式 RED 无需令牌化即拒 (不调 ai_hub)
+        raise OutboundBlocked(
+            "TLP:RED 内容禁止出站 (GW-3 fail-closed)",
+            source="explicit", prompt_sha256=prompt_fingerprint(messages))
     rules = load_rules()
     counters: dict[str, int] = {}
     mapping: dict[str, str] = {}
@@ -203,12 +253,18 @@ def prepare(messages: list[dict[str, Any]], tlp: str | None) -> PreparedOutbound
         swapped, hits = _tokenize_content(msg.get("content"), rules, counters, mapping, kinds)
         tokenized.append({**msg, "content": swapped})
         total += hits
+    level, source = resolve_level(level_in, tuple(kinds), rules)
+    if level == "RED":
+        raise OutboundBlocked(
+            f"内容命中凭据类脱敏规则 ({source}), 按 GW-3 判 RED 禁止出站 (fail-closed)",
+            source=source, prompt_sha256=prompt_fingerprint(messages))
     return PreparedOutbound(
         messages=tokenized,
         mapping=mapping,
         kinds=tuple(kinds),
         redactions=total,
         tlp=level,
+        tlp_source=source,
         prompt_sha256=prompt_fingerprint(messages),
     )
 
@@ -277,6 +333,7 @@ def record_call(
             "redaction_kinds": list(prepared.kinds),
             "redactions": prepared.redactions,
             "tlp": prepared.tlp,
+            "tlp_source": prepared.tlp_source,
             "route": "ai_hub.chat",
             "task": "chat",
             "model_requested": model,
@@ -307,4 +364,5 @@ __all__ = [
     "prompt_fingerprint",
     "record_call",
     "rehydrate",
+    "resolve_level",
 ]

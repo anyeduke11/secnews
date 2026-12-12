@@ -777,20 +777,67 @@ class TestOutboundRedaction:
         assert [r.name for r in rules] == ["email", "private_ip", "internal_host", "bearer_token"]
 
     def test_tokenize_and_rehydrate_roundtrip(self):
-        """敏感性片段必须替换后出站; 可还原类别回显还原, 凭据类永不还原。"""
+        """敏感性片段必须替换后出站; 可还原类别回显还原, 凭据类永不还原。
+
+        v0.11.0 FR-10 行为演进: 含凭据的 messages 不再"脱敏后出站"而是自动判
+        RED 拒发 (PRODUCT_DESIGN §4.3 含凭据=RED) —— 本例只留可还原类别,
+        凭据拒发见 test_credential_hit_auto_red。"""
         from backend.agent_engine import outbound
 
-        msgs = [{"role": "user",
-                 "content": "联系 bob@corp.internal 或 10.1.2.3, 头 Bearer abcdefghijklmnop1234"}]
+        msgs = [{"role": "user", "content": "联系 bob@corp.internal 或 10.1.2.3"}]
         prepared = outbound.prepare(msgs, None)
         text = prepared.messages[0]["content"]
-        assert "bob@" not in text and "10.1.2.3" not in text and "abcdefghijklmnop1234" not in text
-        assert prepared.tlp == "AMBER"  # 未标注按 AMBER
+        assert "bob@" not in text and "10.1.2.3" not in text
+        assert prepared.tlp == "AMBER"  # 未标注无凭据 = AMBER 默认
         assert "bob@corp.internal" in prepared.mapping.values()
         assert "10.1.2.3" in prepared.mapping.values()
-        assert not any("Bearer" in v for v in prepared.mapping.values())  # 凭据不建映射
         email_token = next(t for t, v in prepared.mapping.items() if v == "bob@corp.internal")
         assert outbound.rehydrate(email_token, prepared.mapping) == "bob@corp.internal"
+
+    def test_credential_hit_auto_red(self):
+        """FR-10 分级来源实接: 无显式标签但内容命中凭据类 (rehydrate=false)
+        → 自动 RED 拒发, 占位符也不出站。"""
+        from backend.agent_engine import outbound
+
+        with pytest.raises(outbound.OutboundBlocked) as ei:
+            outbound.prepare(
+                [{"role": "user", "content": "头 Bearer abcdefghijklmnop1234 发到模型"}],
+                None,
+            )
+        assert "凭据" in str(ei.value)
+
+    def test_declared_green_corrected(self):
+        """FR-10: 显式 GREEN 声明无内部命中 → 放行; 命中内部类别 → 降 AMBER
+        不拒 (防错报), source 区分可查。"""
+        from backend.agent_engine import outbound
+
+        ok = outbound.prepare([{"role": "user", "content": "公开 CVE-2026-0001 简报"}], "green")
+        assert ok.tlp == "GREEN" and ok.tlp_source == "declared_green_verified"
+        down = outbound.prepare([{"role": "user", "content": "green 但含 a@b.com"}], "green")
+        assert down.tlp == "AMBER" and down.tlp_source == "declared_green_downgraded"
+
+    def test_resolve_level_pinning(self):
+        from backend.agent_engine import outbound
+
+        rules = outbound.load_rules()
+        assert outbound.resolve_level(None, ("email",), rules) == ("AMBER", "default")
+        assert outbound.resolve_level(None, ("bearer_token",), rules) == (
+            "RED", "auto_red_credentials")
+        assert outbound.resolve_level("RED", (), rules) == ("RED", "explicit")
+        assert outbound.resolve_level("AMBER", (), rules) == ("AMBER", "explicit")
+
+    def test_custom_credential_rule_drives_auto_red(self, tmp_path, monkeypatch):
+        """FR-10 判定源=规则派生: 自定义 rehydrate=false 规则命中同样自动 RED。"""
+        from backend.agent_engine import outbound
+
+        rules = tmp_path / "rules.toml"
+        rules.write_text(
+            '[[rules]]\nname = "apikey"\npattern = \'AKIA[0-9A-Z]{16}\'\nrehydrate = false\n',
+            encoding="utf-8",
+        )
+        monkeypatch.setenv(outbound.RULES_ENV, str(rules))
+        with pytest.raises(outbound.OutboundBlocked):
+            outbound.prepare([{"role": "user", "content": "key AKIA1234567890ABCDEF"}], None)
 
     def test_list_content_parts_tokenized(self):
         from backend.agent_engine import outbound
@@ -844,19 +891,23 @@ class TestOutboundRedaction:
         assert len(fp) == 64 and "s3cret" not in fp
 
     def test_audit_appends_redacted_line(self, tmp_path, monkeypatch):
-        """GW-4: 审计只有哈希/类别/路由/用量, 不得出现 prompt 原文; 文件权限 0600。"""
+        """GW-4: 审计只有哈希/类别/路由/用量, 不得出现 prompt 原文; 文件权限 0600。
+
+        FR-10 后材料不含内部类别命中 (含 email 的 GREEN 声明会被校正降 AMBER,
+        该路径由 test_declared_green_corrected 钉), 审计行新增 tlp_source 可查。"""
         from backend.agent_engine import outbound
 
         target = tmp_path / "audit.jsonl"
         monkeypatch.setenv(outbound.AUDIT_ENV, str(target))
-        prepared = outbound.prepare([{"role": "user", "content": "发到 bob@x.com"}], "GREEN")
+        prepared = outbound.prepare([{"role": "user", "content": "CVE-2026-0001 公告"}], "GREEN")
         outbound.record_call(prepared, model="m", stream=False, max_tokens=10, ok=True)
         raw = target.read_text(encoding="utf-8")
         record = json.loads(raw.strip())
-        assert "bob@x.com" not in raw
+        assert "CVE-2026-0001" not in raw  # 原文不落审计
         assert record["prompt_sha256"] == prepared.prompt_sha256
-        assert record["redaction_kinds"] == ["email"] and record["redactions"] == 1
+        assert record["redaction_kinds"] == [] and record["redactions"] == 0
         assert record["tlp"] == "GREEN" and record["route"] == "ai_hub.chat"
+        assert record["tlp_source"] == "declared_green_verified"  # FR-10 分级来源可查
         assert record["tokens"] == {"in": None, "out": None}
         assert record["ok"] is True and record["error"] is None
         assert (target.stat().st_mode & 0o777) == 0o600
@@ -882,6 +933,30 @@ class TestGatewayOutbound:
         assert r.status_code == 403
         assert r.json()["detail"]["tlp"] == "RED"
         assert called == []
+
+    def test_blocked_audited(self, engine_app, monkeypatch, tmp_path):
+        """FR-10: 被拒请求必须落审计行 (ok=False, tlp=RED, source 可查) ——
+        拒发不留痕 = 越界尝试不可见, 审计覆盖率不满 100%。"""
+        import json as _json
+
+        from backend.agent_engine import outbound
+
+        target = tmp_path / "audit.jsonl"
+        monkeypatch.setenv(outbound.AUDIT_ENV, str(target))
+        with TestClient(engine_app) as c:
+            r1 = c.post("/api/agent-engine/v1/chat/completions",
+                        json={"messages": [{"role": "user", "content": "hi"}], "tlp": "RED"})
+            r2 = c.post("/api/agent-engine/v1/chat/completions",
+                        json={"messages": [{"role": "user",
+                                            "content": "头 Bearer abcdefghijklmnop1234"}]})
+        assert r1.status_code == 403 and r2.status_code == 403
+        lines = [_json.loads(x) for x in target.read_text(encoding="utf-8").splitlines()]
+        assert len(lines) == 2
+        by_src = {ln["tlp_source"]: ln for ln in lines}
+        assert set(by_src) == {"explicit", "auto_red_credentials"}
+        for ln in lines:
+            assert ln["ok"] is False and ln["tlp"] == "RED" and ln["error"] == "blocked"
+            assert ln["prompt_sha256"]  # 拒发请求也要有内容指纹 (可关联不可还原)
 
     def test_lowercase_tlp_accepted(self, engine_app, monkeypatch):
         from backend.services.ai_hub import llm_service
@@ -942,21 +1017,25 @@ class TestGatewayOutbound:
             ).json()
         assert body["choices"][0]["message"]["content"] == "已记录 bob@corp.internal"
 
-    def test_bearer_token_never_rehydrated(self, engine_app, monkeypatch):
-        """凭据类占位符即使被模型回显也不得还原为原文。"""
+    def test_credential_request_blocked_at_gateway(self, engine_app, monkeypatch):
+        """FR-10 行为演进: 含凭据的请求在 prepare 即判 RED 拒发 (403), 不再
+        "脱敏后出站" —— 凭据原文与占位符都不出机, llm_service 零调用。"""
         from backend.services.ai_hub import llm_service
 
+        calls: list = []
+
         async def _chat(messages, **kwargs):
-            return messages[0]["content"]
+            calls.append(messages)
+            return "ok"
 
         monkeypatch.setattr(llm_service, "chat", _chat)
         with TestClient(engine_app) as c:
-            body = c.post(
+            r = c.post(
                 "/api/agent-engine/v1/chat/completions",
                 json={"messages": [{"role": "user", "content": "头 Bearer abcdefghijklmnop1234"}]},
-            ).json()
-        content = body["choices"][0]["message"]["content"]
-        assert "abcdefghijklmnop1234" not in content and "__PII_BEARER_TOKEN_" in content
+            )
+        assert r.status_code == 403 and r.json()["detail"]["tlp"] == "RED"
+        assert calls == []  # fail-closed: 不调 ai_hub
 
     def test_failure_still_audited(self, engine_app, monkeypatch, tmp_path):
         from backend.services.ai_hub import llm_service

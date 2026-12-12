@@ -1,9 +1,19 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0541_DEV-0541.md`](docs/devlog/archive-DEV-0541_DEV-0541.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0542_DEV-0542.md`](docs/devlog/archive-DEV-0542_DEV-0542.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0556] 2026-12-13 · v0.11.0 B5 FR-10 TLP 分级实化（C6 空机制 → 服务端三级判定 + 拒发留痕）
+
+- **时间**: 2026-12-13 07:50–08:35
+- **类型**: 功能实现（v0.11.0 B5 第一 FR，PRODUCT_DESIGN §4.3 落地）
+- **关联文件**: `backend/agent_engine/outbound.py`、`backend/api/agent_engine_gateway_api.py`、`backend/tests/test_agent_engine.py`、新 `scripts/fr10_tlp_probe.py`
+- **问题描述**: C6 空机制——pi 引擎走 OpenAI 兼容协议**从不发 tlp 字段**（`agent-engine/src` grep 0 命中），生产 chat 审计 799 条全部 tlp=AMBER 默认值；RED 拒发零生产验证；审计无分级来源列，无法区分「默认 AMBER」与「判定后 AMBER」。session 级传递不可行的事实依据：全部引擎共享单一网关 token（agentdir `_gateway_api_key` 全局物化）、请求构造在 pi SDK 内部、引擎逻辑会话与进程不一一对应。
+- **实现思路**: 判定放**网关服务端**（唯一全流量必经点）：① `resolve_level(explicit, kinds, rules)` 三级——显式标签即用（唯一例外：GREEN 声明命中内部类别（email/私网/内部域，rehydrate=true 规则派生）→ 校正降 AMBER，防错报不升不拒；未知标签 422 fail-closed 不变）；② 无标签但内容命中**凭据类**（rehydrate=false 规则派生，非硬编码）→ 自动判 RED **拒发**——行为演进：占位符也不出站（占位符存在本身泄漏「该内容含凭据」；书面依据 §4.3「含凭据=RED」）；③ 其余默认 AMBER 不放松。`prepare` 改为先令牌化取 kinds 再定级（显式 RED 例外先拒）。`OutboundBlocked` 携带 source+prompt_sha256，网关拒发分支落 `ok=False error=blocked` 审计行——「审计 tlp 覆盖率 100%」自此含被拒请求；审计新增 `tlp_source` 字段（explicit/auto_red_credentials/declared_green_verified/declared_green_downgraded/default）。
+- **核心变更**: 测试演进 2 处 + 新增 3 用例：`test_tokenize_and_rehydrate_roundtrip` 分离 Bearer 材料（凭据走拒发断言）、`test_bearer_token_never_rehydrated`→`test_credential_request_blocked_at_gateway`（原「脱敏后仍可出站」契约被 §4.3 取代，改钉 403+零模型调用）、新 `test_credential_hit_auto_red`/`test_declared_green_corrected`/`test_resolve_level_pinning`/`test_custom_credential_rule_drives_auto_red`/`test_blocked_audited`；probe 脚本 owner 可复跑。
+- **测试验证**（实测）: `test_agent_engine.py` → **74 passed**（69+5 净）· 生产探针 `scripts/fr10_tlp_probe.py` → **6/6 PASS**，真实审计文件 `data/agent-engine/gateway-audit.jsonl` 落 3 行（`RED/explicit/ok=False`、`RED/auto_red_credentials/ok=False`、`GREEN/declared_green_verified/ok=True`；探针打桩 llm_service.chat，验证面=网关判定+审计落盘）· **真实路径补强**（不打桩）：declared-green 请求实走 ai_hub，全 provider 熔断开（R1 供应现状）→ HTTP 503，但审计照样落 `GREEN declared_green_verified ok=False 90061ms`——非默认 tlp 生产记录成立 · drill v0810 **4/4** + v0811 **6/6**（T3-② 项覆盖 RED 403+零调用语义，行为演进不破红线）· ruff 全绿 · 后端全量 **5,188 passed / 5 skipped**（478.27s；5,183+5 用例净增）
+- **潜在风险**: ① 行为变化面：告警研判/日志粘贴类 chat 若含 Bearer 样式串，从「脱敏可出站」变「403 拒发」——fail-closed 有意收紧，用户提示文案是否需引导留 owner；② 客户标识（org_profiles 域）作为 RED 来源本批未接（§4.3 三来源之一），规则派生架构已预留（加 rehydrate=false 规则即生效），接线时点观察池；③ GREEN 生产记录当前依赖调用方显式声明（pi 侧无注入点），引擎任务自动 GREEN 判定需内容级公开源特征库——属过度设计暂不做，FR-12 多角色激活时重估。
 ## [DEV-0555] 2026-12-13 06:30–07:10 · v0.11.0 B4 复验轮：F-I 重做（triage 判定改 drill 布尔真值权威）
 
 - **时间**: 2026-12-13 06:30–07:10
@@ -191,25 +201,3 @@
   - **381 条历史阻断整体过期（R2-P2，设计内一次性效应）**：预置包使 active 画像集 1→3，按既有覆盖过期规则旧记录全部失效；后端重启后 tick 将对最近 24h 窗口情报重新生成（≤10 条×3 类/tick，其中低相关档带标注、不进 pilot 自动确认）。这正是 FR-3 要解锁的对象，但用户盘中「已挡」区历史可解释性变化须在发布说明披露。
   - pilot judge_error 时仍产 trial 草稿（落人工队列），属设计内逃生门。
   - FR-2 豁免注册待 owner 执行 `scripts/register_llm_degraded.py --reason --basis`（活库未注册，横幅现走实时判定）。
-## [DEV-0542] 2026-12-12 · v0.11.0 B1-FR-2 AI 降级一等状态 + provider 产出标注（D17=a）
-
-- **时间**: 2026-12-12 22:55–23:20（收口回归 23:17）
-- **类型**: 功能实现（v0.11.0 B1 第二批）
-- **关联文件**: `backend/services/llm_degraded_mode.py`（新增）, `backend/services/observability_llm_health.py`（degraded_mode 透传）, `backend/repository/migrations/159_advice_provider.sql`（新增）, `backend/services/ai_hub/usage.py`（record_llm_call 线程局部 provider 快照）, `backend/services/advice_service.py` + `backend/repository/advice_repo.py`（provider 列读写）, `backend/services/deep_read_service.py`（真实快照优先于 router 推导）, `backend/tests/test_llm_degraded_mode.py`（新增 5）, `backend/tests/test_advice_provider.py`（新增 6）, `backend/tests/test_deep_read_service.py`（+1）, `frontend/src/api/llmHealth.ts`（新增）, `frontend/src/shell/DegradedBanner.tsx`/`.test.tsx`（新增 5）, `frontend/src/shell/AppShell.tsx`（横幅挂载）, `frontend/src/api/advice.ts` + `AdviceQueuePanel.tsx`/`.test.tsx`（provider 展示）, 数字文档 ×6（generate_meta --fix）
-- **问题描述**: FR-2（全版本最高风险 R1）——12-08 后 LLM 供应崩塌（7 日 ok%：pi 36.8 / agnes 49.5 / sensenova 43.0，无通道达 80%），诊断根因=90s 子进程超时×上游 401/429；且无全站降级可见性（用户面对静默失败）、AI 产出无 provider 溯源（深度阅读 provider 还是 router 推导值非实际值）。D17=a：降级是一等产品状态。
-- **实现思路**（技术决策原因）:
-  - **降级模式注册**（新 `llm_degraded_mode.py`）：`active` = 实时全通道 routing 不可用 或 settings 键 `llm_degraded_mode` 有未撤销注册记录；判定唯一来源 = `llm_health_snapshot` 的 route_gate 结论（前端不复刻阈值，v0.10.0 R4 双口径教训）；`register_degraded_mode()` 落 owner 豁免机器可读留痕（reason/basis/registered_at/metrics 快照，可撤销）。health 响应顶层新增 `degraded_mode`（只增字段向后兼容）。
-  - **全站横幅**（新 `shell/DegradedBanner.tsx`，挂 SentinelShell 主列顶部，NAV4 四菜单恒可见，不新增一级入口）：低频轮询 5min；全通道不可用与部分受限文案分列（诚实区分）；「收起」仅本会话不持久化；读取失败 fail-quiet 不臆测降级。
-  - **provider 产出标注**：`record_llm_call` 成功（ok=True）时写**线程局部**快照 `(provider, model)`——不用 contextvar 的原因：`advice._default_ai_caller` 经 `asyncio.run` 起新 loop，协程内 contextvar.set 不回传外层同步上下文；loop 跑在调用线程上，线程局部可正确跨该边界。安全前提：读取方在生成返回后「立即」读、中间无 await/线程切换（advice/deep_read 均满足，同线程协程交错安全）。advice：生成前 clear、每画像轮后读，落 `advice_drafts.provider`（迁移 159，可空=如实缺标注，注入 caller 不伪造）；deep_read：真实快照优先，mock/旁路回落原 router 推导（原链路语义不破）。
-  - **「100% provider 标注」精确口径**（防过度承诺）：按产出物落库列覆盖**决策链两件套 advice_drafts + deep_reads**（用户据以行动的持久化 AI 产出）；所有 AI 调用（含 digest/评分/过滤）provider 本就 100% 落 `llm_usage_log` 可逐条溯源；digest 已有 `summary_mode` 覆盖降级原因侧，其 provider 列登记为观察池候选（见收尾第三段），不在本批冒险扩表。
-- **核心变更**: 后端 5 改 2 增 + 迁移 159 + 测试 12 新用例；前端 3 改 2 增 + 测试 5 用例；数字文档 services 152→153 / migrations 155→156 由 --fix 写回。无新依赖、无 gateway.py 改动（行数余量 17 行保留）。
-- **测试验证**（均本轮实测）:
-  - 全量后端：`pytest backend/tests/ -q` → **5,105 passed / 5 skipped / 517.51s**（FR-3 基线 5,093 + degraded 5 + provider 6 + deep_read 1，零倒退，skipped 未增）。
-  - 新增用例：`test_llm_degraded_mode.py` **5 passed**（含「全通道拒→snapshot 顶层 active=true」）；`test_advice_provider.py` **6 passed**（含 asyncio.run 边界锁定测试、注入 caller 不伪造、失败不覆盖）；`test_deep_read_service.py` **23 passed**（+1 真实快照优先）。
-  - 相关过滤集：`-k "deep_read or llm_health or usage or observability or provider or advice or degraded"` → **337 passed / 31.27s**。
-  - 前端：`tsc --noEmit` 0 错；`vitest run` → **123 files / 885 passed**（+DegradedBanner 5 用例）；横幅组件测试 5 ≥ spec 要求 2。
-  - 守卫：`test_large_file_guard/api_layer/repo_root_hygiene/service_cycle` → **22 passed**（含 degraded 测试文件）；`generate_meta --check` → OK（57/19/82/**153**/72/**156**/21 + AGENTS.md 7/7）。
-- **潜在风险**:
-  - 「≥1 通道 7 日成功率 ≥80%」未达成（外部供应未恢复）→ 按 D17=a 走「降级模式显式注册 + owner 豁免」路径；注册动作 `register_degraded_mode()` 机制可用已测，但**豁免记录尚未对活库执行**——待 owner 签字确认 reason/basis 后落库（本条即登记待办）。
-  - provider 快照依赖「生成后立即读」约定，未来若有产出物在生成与读取之间引入 await/线程切换，需改用显式返回值传递（已在 usage.py 注释声明约束）。
-  - 横幅轮询 5min：降级翻转可见延迟 ≤5min（可接受，健康页即时）。

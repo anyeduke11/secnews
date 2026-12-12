@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B4 复验轮后终量，2026-12-13）：后端 5,183 passed / 5 skipped · 前端 920 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）。
-> 最后更新：2026-12-13 04:45
+> 基线不可退（B5 FR-10 后终量，2026-12-13）：后端 5,188 passed / 5 skipped · 前端 920 passed · tsc 0 错 · `generate_meta --check` OK（routers 85 / services 154 / jobs 58 / migrations 157）· drill 4/4+6/6。
+> 最后更新：2026-12-13 08:40
 
 ## 批次状态
 
@@ -13,7 +13,8 @@
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
 | B4 商业载体 | ✅ 收口成立（2026-12-13） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件；复核链 R1/R2→回改 d1dda426→复验 R3（F-I 首判不成立→重做 8b338791→复验成立，四缺陷终态全成立）；后端 5,183/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · CI @8b338791 success · `reviews/v0.11.0-b4/SUMMARY.md`；残留待 owner 见 SUMMARY（keygen 12-27 硬步骤等） |
-| B5-B6 | ⬜ 未开始 | B5（FR-10/11/13/12/14/18）；B6 发布收口 |
+| B5 收敛与可见 | 🟡 进行中（FR-10 ✅） | FR-10 TLP 分级实化收口：网关服务端三级判定 + tlp_source 审计 + 拒发留痕；生产验证 probe 6/6 + 真实 GREEN 记录（DEV-0556）；余 FR-11（旁路等效检查，落点=llm_pi_service 裸 pi CLI 直调）/FR-13（埋点仅 DeepReadMode，主浏览面零接线=0 行根因）/FR-12/FR-14/FR-18 |
+| B6 发布收口 | ⬜ 未开始 | 观察窗复核、v0.11.0 tag、FR-16 keygen 硬步骤、发布门 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
 

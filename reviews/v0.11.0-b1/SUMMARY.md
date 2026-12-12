@@ -1,9 +1,9 @@
 # v0.11.0 B1 独立复核 — 汇总与处置（2026-12-12）
 
 - 复核对象：commit `cc9cc959`（FR-3 门禁三态化）+ `bca1287d`（FR-2 降级一等状态 + provider 标注）
-- 复核方式：两名无上下文只读 reviewer，视角互不沟通（R1 正确性与防作弊 / R2 向后兼容与用户数据盘）
-- 原始报告：`round1-correctness.md` / `round2-compat-data.md`（未改动的 reviewer 结论存档）
-- 处置提交：本批修复（见下表），对应 DEV-0543
+- 复核方式：两名无上下文只读 reviewer，视角互不沟通（R1 正确性与防作弊 / R2 向后兼容与用户数据盘）；修订后追加 **R2 轮**独立复验（同一 reviewer 续接，仅验修订兑现）
+- 原始报告：`round1-correctness.md` / `round2-compat-data.md` / `round2-recheck.md`（未改动的 reviewer 结论存档）
+- 处置提交：本批修复（见下表），对应 DEV-0543；R2 轮遗留 N1/G1 修复对应 DEV-0544
 
 ## 结论汇总
 
@@ -19,6 +19,7 @@
 | health/AdviceDraft 向后兼容、api dict 直传 | R2 | 成立 |
 | suppression 阻断语义无错落/漏落 | R2 | 成立 |
 | 验收数字真实性（5,105/5、69、123/885、meta、活库）防作弊 | R1+R2 | 成立（独立复算全吻合；「守卫 22」口径=守卫 17+degraded 5，措辞已在本记录澄清） |
+| 修订轮 P1/P2/P7 兑现 + 回归面（8/8 组合矩阵、pilot 端到端 4 场景、无假通过） | R2 轮 | **成立**（附待修连锁 N1/G1 → DEV-0544 已修） |
 
 ## 逐条处置
 
@@ -37,6 +38,10 @@
 | R2-P3 | R2 | health 端点异常路径无 degraded_mode（与 per-provider 路径不对称） | 保留 fail-quiet（R2 亦认定不构成兼容破坏；端点级失败时设置页已有显式错误态） |
 | R2-P4 | R2 | 预置画像删除后启动复活未声明 | 观察池（见下） |
 | R2-P5 | R2 | 前端类型将新字段声明必有（旧后端类型失真，运行时无损） | 观察池（见下） |
+| N1 | R2 轮 | pilot escalate 目标未随 confirm-skip 联动：`advice_ids[0]` 可能是未确认 trial 草稿 → action 报 draft 错并吞掉本可立项的 confirmed 草稿 | 已修（DEV-0544）：confirm 循环维护 `confirmed_ids`，escalate 取首条 confirmed；全 trial 时 `skipped=all_trial_pending_manual` 显式留人工；伴生修正 `res.case_id` 旧取草稿 `"id"` 的既有错误 |
+| G1 | R2 轮 | P2 修正（trial 不代确认）零自动化测试，仅探针实证 | 已补（DEV-0544）：`test_workbench_pilot_trial.py` 3 用例（混合/全 trial/无草稿） |
+| 口径 +1 差 | R2 轮 | DEV-0543 记录 164→实得 165、18→实得 19（方向为少记非虚报） | 本 SUMMARY 与 DEV-0544 以复算数为准修正口径 |
+| fallback_note 混合成因覆盖（既有观察） | R2 轮 | 多画像异常时循环内单变量只记最后一条文案 | 观察池（非本轮引入，无生产证据） |
 
 ## 观察池候选（四条准入测试判定）
 
@@ -44,6 +49,8 @@
 2. **digest/其余 AI 产出的 provider 列** —— 来源：FR-2 验收「每个 AI 输出标注」× 产出物表面，属「已声明未覆盖」缺口；证据：digests 表无 provider 列实测；去重：FR-2 本批只承诺决策链两件套；范围：溯源完整性。**判定：并入 B5-FR-14（工程债）验收**，llm_usage_log 溯源在案不构成 P0 缺口。
 3. **前端 AdviceDraft 类型对旧后端的严格性** —— 来源：R2 实测（运行时 undefined 安全）；证据充分但影响仅类型层。**判定：不成立为独立条目**（nit，已在前端注释口径内）。
 4. **`ensure_preset_pack` 走 repo 裸 insert 不经 pydantic 校验** —— R1 观察项；合法性靠常量+测试兜底。**判定：进观察池**，若 B3 onboarding 引入用户自填画像路径时一并收口。
+5. **fallback_note 混合成因覆盖** —— 来源：R2 轮既有观察（非本轮引入）；多画像异常时循环内单变量只记最后一条文案。证据：代码路径；无生产场景实测。**判定：进观察池**（修订前结构相同，不构成新缺口）。
+6. **compute_live_state 直断用例（R2 轮 nit）** —— status 层断言已由探针补验；直断建议在 B2 触碰 degraded 面时顺带补。**判定：并入 B2 相关验收顺带项**。
 
 ## 遗留待 owner
 

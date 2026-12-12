@@ -300,6 +300,9 @@ def _run_chain(
     # -- 3. 建议生成 + 自动确认 -------------------------------------------
     t0 = time.monotonic()
     advice_ids: list[str] = []
+    # 复核 R2-N1 (2026-12-12): 只有 confirm 成功的草稿才可升格 — trial 草稿
+    # (low_relevance=1) 留在队列待人工研判, escalate 目标必须从 confirmed_ids 取。
+    confirmed_ids: list[str] = []
     if not config.enable_advice:
         res.stages["advice"] = StageResult("advice", ok=True, skipped=True, detail="disabled")
     else:
@@ -349,6 +352,7 @@ def _run_chain(
                     if d.get("low_relevance"):
                         continue
                     advice_service.confirm(did)
+                    confirmed_ids.append(did)
                 if drafts:
                     res.advice_text = _text_of(drafts[0])
                 res.stages["advice"] = StageResult(
@@ -356,7 +360,7 @@ def _run_chain(
                     detail=(f"drafts={len(drafts)} profiles={len(selected)}"
                             + (" no_active_profile" if not active_rows else "")
                             + (" judge_error" if relevance_exc else "")),
-                    artifact_id=advice_ids[0] if advice_ids else None,
+                    artifact_id=(confirmed_ids or advice_ids)[0] if advice_ids else None,
                     latency_ms=int((time.monotonic() - t0) * 1000))
         except Exception as e:
             res.stages["advice"] = StageResult(
@@ -369,12 +373,19 @@ def _run_chain(
         res.stages["action"] = StageResult("action", ok=True, skipped=True, detail="disabled")
     elif not advice_ids:
         res.stages["action"] = StageResult("action", ok=False, skipped=True, detail="no_advice")
+    elif not confirmed_ids:
+        # 复核 R2-N1: 全部草稿均为 trial (待人工研判) — 显式 skipped 留痕,
+        # 不拿未确认草稿去 escalate 制造假错误。
+        res.stages["action"] = StageResult(
+            "action", ok=False, skipped=True, detail="all_trial_pending_manual")
     else:
         try:
             from backend.services import advice_service
 
-            case = advice_service.escalate(advice_ids[0])
-            res.case_id = str((case or {}).get("id") or "") or None
+            case = advice_service.escalate(confirmed_ids[0])
+            # 复核 R2-N1 伴生修正: escalate 返回的是草稿 dict (回填后),
+            # Case 主键取 case_id 字段 —— 旧代码取 "id" 会把草稿 id 当 Case id。
+            res.case_id = str((case or {}).get("case_id") or "") or None
             res.stages["action"] = StageResult(
                 "action", ok=bool(res.case_id), detail="escalated",
                 artifact_id=res.case_id,

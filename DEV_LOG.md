@@ -1,9 +1,30 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0529_DEV-0529.md`](docs/devlog/archive-DEV-0529_DEV-0529.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0530_DEV-0530.md`](docs/devlog/archive-DEV-0530_DEV-0530.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0544] 2026-12-13 · v0.11.0 B1 R2 轮复核落盘与 N1/G1 连锁修复（pilot escalate 目标联动 + case_id 伴生修正）
+
+- **时间**: 2026-12-12 23:55–2026-12-13 00:30
+- **类型**: 复核闭环（R2 轮修订复验）+ 复核回改
+- **关联文件**: `reviews/v0.11.0-b1/round2-recheck.md`（新增，R2 轮原始结论存档+处置表）, `reviews/v0.11.0-b1/SUMMARY.md`（追加 R2 轮结论/N1/G1/口径处置、观察池 +2）, `backend/services/workbench_pilot_service.py`（confirmed_ids 联动 + case_id 伴生修正）, `backend/tests/test_workbench_pilot_trial.py`（新增 3 用例）, `DEV_LOG.md`（DEV-0543 口径注记）, `docs/v0.11.0/PROGRESS.md`（基线/状态刷新）
+- **问题描述**: R2 轮独立复验判「修订兑现成立」但留两条连锁——**N1（中等）**：DEV-0543 的 P2 修正让 pilot 对 trial 草稿跳过 confirm，但 action 阶段仍 `escalate(advice_ids[0])`；画像按 `created_at DESC` 迭代时首条若是 trial，escalate 抛 `is draft, only confirmed can be escalated`，本可立项的 confirmed 草稿被静默吞掉，全 trial 场景也报错而非显式留人工。**G1**：P2 修正零自动化测试，仅靠 reviewer 探针实证。另 R2 轮独立复算 DEV-0543 记录口径 +1（164→165、18→19，方向为少记非虚报）。
+- **实现思路**（技术决策原因）:
+  - N1 修法选「confirm 循环同步维护 `confirmed_ids`」而非「escalate 前重查状态」：循环里 confirm 成功即追加，零额外 DB 读，且 escalate 目标与 skip 决策同源单点，不会再漂移；无 confirmed 但有草稿 → `skipped detail=all_trial_pending_manual`（三态语义：skipped≠error，FR-3 低相关的定位就是留人工研判，pilot 不应制造假失败）。
+  - advice 阶段 `artifact_id` 改 `(confirmed_ids or advice_ids)[0]`：有可立项草稿时展示/锚定已确认者，全 trial 时仍回锚草稿（徽标语义不变）。
+  - **伴生修正**：新回归测试暴露 `res.case_id = escalate(...).get("id")` 恒取到**草稿主键**而非 Case 主键（escalate 返回回填后的草稿 dict，Case id 在 `case_id` 字段，advice_service.py:234/727 佐证）——属修复前既有语义错误，非本轮引入；改为 `.get("case_id")`。消费面核对：仅 `scripts/ablation_workbench.py` 统计 case_id 覆盖率，真实 Case id 只会更正确，无钉旧语义的测试。
+- **核心变更**: pilot 链 escalate 目标改为 `confirmed_ids[0]` + 全 trial 显式 skip；`res.case_id` 语义修正；R2 轮报告落盘（存档 reviewer 原文，实现侧只加处置列）；DEV-0543 口径以复算数为准注记。
+- **测试验证**（均本轮实测）:
+  - 新增 `test_workbench_pilot_trial.py` 3 用例：混合（trial 在前 + confirmed）→ action=escalated、case_id=真实 Case ULID、trial 保持 draft 无 case_id、confirmed 回填 case_id；全 trial → skipped=all_trial_pending_manual 不报错、case_id=None；无草稿 → no_advice 不变（回归对照：修复前混合场景 action 必为 error）。
+  - 单文件 3 passed；`test_workbench_pilot_trial + retry + test_advice_trial_tier` → **16 passed / 2.99s**。
+  - 关联集 `-k "pilot or advice"` → **104 passed / 15.21s**（全绿）。
+  - 全量后端 `pytest backend/tests/ -q` → **5,112 passed / 5 skipped / 496.22s**（5,109+3，零倒退）。
+  - 守卫：`generate_meta --check` OK（7/7 文档）；workbench_pilot_service 436 行（<800）；ruff 干净。前端零改动，基线 123 files/886 passed 不动。
+- **潜在风险**:
+  - 全 trial 的热点在 pilot 链中 action 恒 skipped——按设计留人工（B2 FR-4 研判队列是其出口）；若观察窗内 all_trial_pending_manual 占比高，说明 relevance judge 过严，属 FR-3 阻断率指标监控范围。
+  - `res.case_id` 历史演练 run 记录里存的可能是草稿 id（修正后新数据才真）；不回改历史 v1_runs（演练产物，非生产数据）。
+  - R2 轮 nit（compute_live_state 直断、fallback_note 混合成因）入观察池/B2 顺带项，见 `round2-recheck.md` 处置表。
 ## [DEV-0543] 2026-12-12 · v0.11.0 B1 双 reviewer 独立复核与回改（trial×AI 语义修正 + pilot 不代确认低相关）
 
 - **时间**: 2026-12-12 23:25–23:50
@@ -17,7 +38,7 @@
 - **核心变更**: 复核 8+5 项逐条处置（表见 `reviews/v0.11.0-b1/SUMMARY.md`）；观察池 2 条（预置画像删除复活→并入 FR-15 验收；digest provider 列→并入 B5-FR-14）；活库处置：init_db 应用 159（provider 列已落）。
 - **测试验证**（均本轮实测）:
   - 全量后端：`pytest backend/tests/ -q` → **5,109 passed / 5 skipped / 483.51s**（5,105+4：trial 组合 3 + degraded indeterminate 1，零倒退）。
-  - 关联集：`-k "pilot or advice or tick or suppress or degraded"` → **164 passed / 16.54s**；trial+provider+degraded **18 passed**；suppression+service **32 passed**。
+  - 关联集：`-k "pilot or advice or tick or suppress or degraded"` → **164 passed / 16.54s**；trial+provider+degraded **18 passed**；suppression+service **32 passed**。（R2 轮复核独立复算为 165/19，方向为少记 1——记录早于最后 1 个 degraded 用例落盘，口径修正见 DEV-0544）
   - 前端：`vitest run` → **123 files / 886 passed**（+1 用例：indeterminate 文案；+2 provider 渲染断言）；`tsc --noEmit` 0 错。
   - reviewer 独立复算吻合项：5,105/5、69、5/6/23、123/885、meta 153/156、活库 org_profiles=3/158 已应用/种子幂等、迁移无 INSERT——**未发现伪造通过**。
 - **潜在风险**:
@@ -466,35 +487,3 @@
 - **潜在风险**: ① `triage_latency` 依赖的 `v1_signals` 只读投影样本会"冻结"在 2026-12-02（signal 停写后不新增），前端 `WorkflowOverviewPanel` 显示的分诊时延不再随新 case 更新——属产品口径事实（signal 停产），已在设计文档如实登记，非代码缺陷；
   ② `GET /api/metrics/signals_today` 现由 `health_stats.metric` 捕获 `metric_definition` 的 KeyError → 返回 **404**（非 500，已实测代码路径），语义为「未知 metric」；若产品要求 410 Gone 语义，下批随 C-5 统一垫片；
   ③ 阶段 B 删 9306 行真实数据前须备份 + 回滚演练，不可无备份直删。
-## [DEV-0530] 2026-12-08 · P2 治理批 · 零引用 mock 组件删除 + `_now_iso` 33 处收敛 + 版本单源守卫
-
-- **类型**: 清理 / 重构 / 新增守卫；零端点增删（CR-1 净增 0），services 计数保持 149。
-- **关联模块**: `frontend:sentinel` · `backend:time-util` · `release:version`。
-- **背景**: 承接 `docs/audit/REPO_QUALITY_ANALYSIS_2026-12-07.md` 的 D8（工具函数重复）/ D9（原型外露）/ D7（版本号多套）。第一性原理复核后**只做可机械验证、低回归风险的三项**：
-  D9 零引用死代码删除、D8 纯副本收敛、D7 加不变量守卫；**不做** D11（useQuery 迁移，见「未实现」）。
-
-- **内容**:
-  1. **D9 删零引用 mock 原型（DEV-0529 审计点）**: `frontend/src/components/sentinel/PersonalAgentWorkbench.tsx`（627 行，含硬编码
-     `intelItems`/`initialKnowledge`/`initialActions` mock + `localStorage` 假数据）及其专属样式 `personal-agent.css`。全仓 grep 确认
-     **零外部 import**、tsx 覆盖率 0%。整对删除。Vitest **117 文件 / 845 passed** 不动、tsc 0 错。
-  2. **D8 `_now_iso` 33 处收敛**: 33 个模块（repository/api/services/scheduler/domain）各自定义 `def _now_iso(): return datetime.now(timezone.utc).isoformat()`
-     —— 逐字节相同。新建 `backend/utils/time.py::now_iso()` 单一源，33 处改为 `from backend.utils.time import now_iso as _now_iso`
-     （保留本地名 → 调用点 + monkeypatch 目标全部不变）。`ruff --fix` 清掉随之失效的 `datetime`/`timezone` 导入（F401 59 处 + I001 18 处）。
-     另把 21 个「原 def 位置埋在中后段、import 落点跟着偏后」的 alias import **回迁到顶部 import 块**（E402 全仓 ignore 但
-     埋没在 line 142/172 之类位置属反向污染）；迁后逐个 AST 核对 `late imports=0`。
-     33 模块逐个 `importlib` 冒烟：32 个（除 util 自身）`_now_iso` 均可调用。
-  3. **D7 版本单源守卫**: 新增 `backend/tests/test_version_consistency.py`——钉 `frontend/package.json` version == `backend/version.py`
-     `APP_VERSION`（v0.8.10 置位记录 DEV-0437 明列这两处须同步）+ 两者均为 semver。**负例实证**：临时把 frontend 改 9.9.9 → 守卫变红，复原后复绿。
-     **不校验 `desktop/package.json`**：其 version 由 `scripts/build_v5_dmg.sh` 消费命名 DMG（`Hotspot-0.9.0.dmg` 已本地构建），按里程碑
-     独立前置于后端，属合法差异——故未改动它（避免破坏 DMG 构建）。
-
-- **测试验证**:
-  - 全量 pytest（排除本机容器不可用的 sandbox-exec / socket / port-probe 5 文件）: **4886 passed / 5 skipped / 0 failed**（746s）。
-  - 定向 `_now_iso` 相关模块子集: **1122 passed / 2 skipped**。
-  - 前端: `tsc --noEmit` 0 错；`vitest run` **117 files / 845 passed**；`vite build` 成功。
-  - 静态门: `generate_meta.py --check`（81/71/149/150/21 OK）· `generate_agent_docs.py --check`（共享规则块一致）· `ruff check backend/` All passed。
-  - 版本守卫负例: 注入漂移 → FAILED `test_frontend_package_version_matches_backend`；复原 → 2 passed。
-- **潜在风险**: ① `_now_iso` 收敛后如需改时间格式只改一处，但**语义未变**（仍 UTC isoformat），对存量数据零影响；
-  ② 若未来某模块需特殊时间语义（如本地时区），不能再复用该 util（现在它们全用 UTC，语义统一）；
-  ③ `desktop/package.json` 0.9.0 与后端 0.8.12 的差异仍在，属发布里程碑口径，**正式 v0.9.0 置位时**应由 owner 统一 bump
-  version.py + frontend/package.json（守卫会拦住漏掉 frontend 的情况）。

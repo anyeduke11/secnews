@@ -1,15 +1,15 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B1-FR-2 后刷新）：后端 5,105 passed / 5 skipped · 前端 885 passed · tsc 0 错 · `generate_meta --check` OK。
-> 最后更新：2026-12-12 23:20
+> 基线不可退（B1 R2 轮修订后刷新）：后端 5,112 passed / 5 skipped · 前端 886 passed · tsc 0 错 · `generate_meta --check` OK。
+> 最后更新：2026-12-13 00:30
 
 ## 批次状态
 
 | 批次 | 状态 | 备注 |
 |---|---|---|
 | B0 交付链止血 | ✅ 收口 | CI run 48988483055 全 job success（含根卫生修复）；tag+push 达成 |
-| B1 供给解锁 | 🟡 复核修订已回改 | FR-3 `cc9cc959` + FR-2 `bca1287d` 均 CI success；双 reviewer 复核 R1 判 P1/P2 不成立 → 已修（judged 语义/pilot 不代确认 trial/indeterminate 三态等 8 项，见 `reviews/v0.11.0-b1/SUMMARY.md`）；剩回归确认+R2 轮复核+观察窗项 |
+| B1 供给解锁 | 🟡 待 CI+收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` 均 CI success；双 reviewer 复核 R1 判 P1/P2 不成立 → 已修（`77b33254`）；R2 轮复验判定**修订兑现成立**（`round2-recheck.md`），遗留 N1/G1 已修（DEV-0544：escalate 目标联动 confirmed_ids + case_id 伴生修正 + pilot 链 3 回归用例）；剩等 HEAD CI 绿即代码面收口；观察窗项留 B6 |
 | B2-B6 | ⬜ 未开始 | 依赖 B1 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
@@ -33,10 +33,9 @@
 
 ## 下一步（顺序固定）
 
-1. 提交 FR-2 → push → 等 CI（run 48988483055=FR-3+B0 卫生在跑，新 run 验 FR-2）；全 job 绿 = B0 收口 + B1 代码面收口
-2. 派无上下文只读 reviewer 复核 B1 代码批 → `reviews/v0.11.0-b1/`
-3. B1 观察窗项：重启后端让 tick 用新画像跑起来，跟踪「连续 7 日 generated>0 + 阻断率 <50%」（B6 窗满复核）
-4. B2 行链贯通（FR-4/5/6）：优先 FR-4 研判队列（复用 demo :224 交互）
+1. 提交 N1/G1 修复 → push → 等 HEAD CI 绿 = B1 代码面收口
+2. B1 观察窗项：重启后端让 tick 用新画像跑起来，跟踪「连续 7 日 generated>0 + 阻断率 <50%」（B6 窗满复核）
+3. B2 行链贯通（FR-4/5/6）：优先 FR-4 研判队列（复用 demo :224 交互），每批派无上下文 reviewer
 
 ## 已知坑（本批命中）
 

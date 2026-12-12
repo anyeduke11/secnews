@@ -7,26 +7,30 @@
   POST /api/v1/advice/generate-batch       批量生成 (≤10 条/次, 易用性 DEV-0441)
   POST /api/v1/advice/{id}/confirm         draft → confirmed (二次 409)
   POST /api/v1/advice/{id}/dismiss         draft|confirmed → dismissed
-  POST /api/v1/advice/{id}/escalate        confirmed → Case, 回填 case_id
+  POST /api/v1/advice/{id}/escalate        v0.11.0 FR-5 已退役 (410), 见 _RETIRED
   POST /api/v1/advice/{id}/adopt           v0.8.12 FR-P1-01 采纳并立项 (confirm+escalate)
-  POST /api/v1/advice/suppressions/{sid}/revert
-                                           v0.8.12 FR-P0-03 阻断记录「我不同意」回转
+  POST /api/v1/advice/suppressions/{sid}/revert   v0.8.12 FR-P0-03 阻断记录「我不同意」回转
 
-**无条件注册** (与 intel_api 一致): 生成依赖 ai_hub (同步直调, Q1=A),
-不依赖 agent_engine gate; 无 AI 时人工确认/升格链路仍可用。
+**无条件注册** (与 intel_api 一致): 生成依赖 ai_hub, 无 AI 时人工确认/升格链路仍可用。
 """
 from __future__ import annotations
 
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Body, Query
+from fastapi import APIRouter, Body, HTTPException, Query
 
 from backend.exceptions import InvalidParamException
 from backend.services import advice_service, intel_service
 from backend.version import APP_VERSION as API_VERSION
 
 router = APIRouter(prefix="/api/v1/advice", tags=["advice"])
+
+_RETIRED_ESCALATE_DETAIL = {
+    "code": "E_RETIRED",
+    "message": "escalate retired in v0.11.0 B2 FR-5 (8跳→1屏): 只立项走 "
+               "POST /{id}/adopt, 全链走 POST /{id}/flow/advance (step=adopt)",
+}
 
 
 @router.get("", response_model=None)
@@ -109,17 +113,15 @@ async def dismiss(advice_id: str, reason: str | None = Body(None, embed=True)) -
 
 @router.post("/{advice_id}/escalate", response_model=None)
 async def escalate(advice_id: str) -> dict[str, Any]:
-    draft = await asyncio.to_thread(advice_service.escalate, advice_id)
-    return {"version": API_VERSION, "advice": draft}
+    """v0.11.0 B2 FR-5 退役 (410, 端点净减): 语义并入 /{id}/flow/advance 步骤①。"""
+    raise HTTPException(status_code=410, detail=dict(_RETIRED_ESCALATE_DETAIL))
 
 
 @router.post("/{advice_id}/adopt", response_model=None)
 async def adopt(advice_id: str) -> dict[str, Any]:
-    """v0.8.12 FR-P1-01 (D1 拍板升 P0): 采纳并立项 = confirm + escalate 组合。
-
-    响应体: ``{ok, phase, retry, error, advice}``。``ok=False, retry=True`` 表示
-    建议已 confirmed 但立项失败, 前端可保留当前 confirmed 态并展示「重试」按钮
-    (AC-09: 不得出现「已采纳但无 Case 且无提示」的中间态)。
+    """v0.8.12 FR-P1-01: 采纳并立项 = confirm + escalate 组合。响应体 ``{ok, phase,
+    retry, error, advice}``; ``ok=False, retry=True`` = 已 confirmed 但立项失败可重试
+    (AC-09: 不得出现「已采纳无 Case 无提示」中间态)。
     """
     result = await asyncio.to_thread(advice_service.adopt, advice_id)
     return {"version": API_VERSION, **result}

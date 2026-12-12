@@ -12,7 +12,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   adoptAdvice,
   dismissAdvice,
-  escalateAdvice,
   generateAdvice,
   generateAdviceBatch,
   listAdvice,
@@ -355,8 +354,9 @@ export function AdviceQueuePanel() {
                   {d.status === 'confirmed' && !d.case_id && (
                     <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
                       disabled={busyId === d.id}
-                      onClick={() => { void act(d.id, escalateAdvice, '已立项'); }}
-                      data-testid="advice-escalate">
+                      onClick={() => { void adopt(d.id); }}
+                      data-testid="advice-escalate"
+                      title="v0.11.0 FR-5: escalate 端点已退役, 立项走 adopt 组合 (幂等) 或审批一屏步骤①">
                       立项
                     </button>
                   )}

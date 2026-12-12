@@ -94,6 +94,9 @@ def register_extensions(app: FastAPI) -> None:
     from backend.api import advice_api, org_profile_api
     app.include_router(org_profile_api.router, tags=["org-profile"])
     app.include_router(advice_api.router, tags=["advice"])
+    # v0.11.0 B2 FR-5: 审批一屏六步流 (资源挂 advice 前缀, 同批退役 escalate)
+    from backend.api import approval_flow_api
+    app.include_router(approval_flow_api.router, tags=["approval-flow"])
     # v0.8.10 P5: 跟踪与理解 (投影/漏斗/积压/SLA/日报, 无条件 core)
     from backend.api import workflow_api
     app.include_router(workflow_api.router, tags=["workflow"])

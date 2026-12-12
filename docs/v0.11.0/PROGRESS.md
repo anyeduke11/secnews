@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B2-FR-4 后刷新）：后端 5,121 passed / 5 skipped · 前端 888 passed · tsc 0 错 · `generate_meta --check` OK（migrations 157）。
-> 最后更新：2026-12-13 00:30
+> 基线不可退（B2-FR-5 后刷新）：后端 5,128 passed / 5 skipped · 前端 898 passed · tsc 0 错 · `generate_meta --check` OK（routers 83 / services 154 / migrations 157）。
+> 最后更新：2026-12-13 01:30
 
 ## 批次状态
 
@@ -10,7 +10,7 @@
 |---|---|---|
 | B0 交付链止血 | ✅ 收口 | CI run 48988483055 全 job success（含根卫生修复）；tag+push 达成 |
 | B1 供给解锁 | ✅ 代码面收口 | FR-3 `cc9cc959` + FR-2 `bca1287d` + 复核回改 `77b33254` + N1/G1 `596e8a92` 全部 CI success（48993706515/48995842295）；双 reviewer + R2 轮复验闭环（`reviews/v0.11.0-b1/`）；观察窗项（7 日 tick + 阻断率）留 B6 窗满复核 |
-| B2 行链贯通 | 🟡 进行中 | FR-6 机制面已收（DEV-0545：tick meta/budget/drill 恢复）；剩 FR-4 批量处置端点+队列 UI、FR-5 一屏、FR-6 生产 run 活库执行 |
+| B2 行链贯通 | 🟡 进行中 | FR-6 机制面（DEV-0545）+ FR-4 批量处置（DEV-0546）+ FR-5 审批一屏（DEV-0547）代码面完成；剩 B2 无上下文 reviewer + FR-6 生产 run 活库执行（走一屏后产出） |
 | B3-B6 | ⬜ 未开始 | 依赖 B2 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
@@ -34,9 +34,14 @@
 
 ## 下一步（顺序固定）
 
-1. 提交 N1/G1 修复 → push → 等 HEAD CI 绿 = B1 代码面收口
-2. B1 观察窗项：重启后端让 tick 用新画像跑起来，跟踪「连续 7 日 generated>0 + 阻断率 <50%」（B6 窗满复核）
-3. B2 行链贯通（FR-4/5/6）：优先 FR-4 研判队列（复用 demo :224 交互），每批派无上下文 reviewer
+1. 提交 FR-5（DEV-0547）→ push → 等 CI 绿（59b3a7d6 在跑，b08d84b7 被其取代取消）
+2. B2 收口：派无上下文只读 reviewer（`reviews/v0.11.0-b2/`）复核 FR-4/5/6 三件；复核不通过先修再复核
+3. FR-6 生产 run 活库执行：后端 PID 16513 已带新代码运行（观察窗 12-13 00:53 启动）；LLM 通道可用后走 /work 一屏产出 ≥1 条生产 run（trigger_source=user ∧ idempotency_key=flow-* 非 drill 三件套）
+4. B3-B6 批次（每批派 reviewer）；全部完成后独立 agent E2E（Spec §8）+ 独立 spec 验收（Spec §9）
+
+## 观察池（本轮新增）
+
+- `check_v1_endpoint_parity.py` 存量 skill-registry 3 条 MISS（域退役未清表，非 CI 门）→ B5/工程债批处置
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
 
@@ -52,6 +57,15 @@
 - budget 两列接线（C12）：`set_execution_plan` 单点派生（seconds=plan.total_timeout_sec，tokens=agentdir.MAX_TOKENS 同源），COALESCE 防冲
 - drill T3-tools 适配 12-02 引擎边界收紧（工作根迁 workspace/ + ALLOWED_PATHS 显式）：v0810 4/4 + v0811 6/6 实测恢复
 - 回归：关联集 457 passed；新增 5 用例全绿
+
+## B2 已完成（FR-5 审批一屏，DEV-0547）
+
+- `approval_flow_service.py`：六步三态从库中沿链派生（advice→judgment→action→run→plan，无新表无会话态）；advance 逐步执行，每步成功/失败均写 audit_log（flow.stepN.*）
+- 八跳收六步：①adopt（=confirm+escalate 幂等）②case 回执 ③judgment generate+publish ④action generate+approve ⑤start+plan/generate ⑥plan approve；LLM 降级按原语义透传（HotspotException 先 raise，其余 424）
+- 证据诚实：intel 先登记 v1_materials 台账再引用（hash 取台账值，judgment 校验链锁定）
+- 端点净减：GET flow + POST flow/advance 新增，**POST /advice/{id}/escalate 退役 410**；parity EXPECTED +2；core.routers 白名单 +1
+- 前端：`work/ApprovalStepper.tsx` + `approvalModel.ts`（纯函数）挂 WorkbenchPage DailyCockpit 后；AdviceQueuePanel 立项按钮改 adopt（端点已退役，testid 不变）；escalateAdvice client 移除
+- 实测：test_approval_flow 8 passed；后端全量 5,128/5skip（+7）· 前端 898（+10）· tsc 0 · 守卫全绿 · meta OK（routers 83/services 154）
 
 ## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）
 

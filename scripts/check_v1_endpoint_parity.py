@@ -51,6 +51,8 @@ EXPECTED: list[tuple[str, str, str]] = [
     ("POST",   "/api/v1/actions/{action_id}/approve",    "批准"),
     ("POST",   "/api/v1/actions/{action_id}/start",      "启动 (idempotency_key)"),
     ("POST",   "/api/v1/actions/{action_id}/cancel",     "取消"),
+    ("GET",    "/api/v1/advice/{advice_id}/flow",        "FR-5 审批一屏六步态 (v0.11.0)"),
+    ("POST",   "/api/v1/advice/{advice_id}/flow/advance", "FR-5 决策闸推进 (escalate 退役并入)"),
     ("GET",    "/api/v1/runs",                           "运行列表 (action_id 必填)"),
     ("GET",    "/api/v1/runs/{run_id}",                  "运行详情"),
     ("POST",   "/api/v1/artifacts",                      "产物创建 (hash)"),

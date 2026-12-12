@@ -31,6 +31,7 @@ import { sumAdviceCounts } from './work/workModel';
 import { WorkBriefTab } from './work/WorkBriefTab';
 import { WorkActionTab, type AbilityCell } from './work/WorkActionTab';
 import { DailyCockpit } from './work/DailyCockpit';
+import { ApprovalStepper } from './work/ApprovalStepper';
 import './sentinel.css';
 import { useTablistNav, tabIdOf, panelIdOf } from '../../hooks/useTablistNav';
 
@@ -152,6 +153,9 @@ export function WorkbenchPage() {
 
         {/* v0.10.0 FR-1: 今日三件事（待研判/待执行/待复用） */}
         <DailyCockpit />
+
+        {/* v0.11.0 FR-5: 审批一屏六步 stepper (8跳→1屏, 每步人工闸+回执+审计) */}
+        <ApprovalStepper />
 
         <div className="sn-work-tabs" role="tablist" aria-label="工作台视图" onKeyDown={onTablistKeyDown}>
           <button

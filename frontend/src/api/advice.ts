@@ -116,9 +116,7 @@ export function dismissAdvice(id: string, reason?: string): Promise<AdviceRespon
   return postJSON<AdviceResponse>(`/api/v1/advice/${encodeURIComponent(id)}/dismiss`, reason ? { reason } : {});
 }
 
-export function escalateAdvice(id: string): Promise<AdviceResponse> {
-  return postJSON<AdviceResponse>(`/api/v1/advice/${encodeURIComponent(id)}/escalate`, {});
-}
+// escalateAdvice 已随 v0.11.0 FR-5 退役 (端点 410): 立项并入审批一屏步骤①。
 
 /** FR-P1-01 采纳并立项 (confirm+escalate 组合)。escalate 失败 = HTTP 200 + ok:false + retry:true。 */
 export interface AdoptAdviceResponse {
@@ -178,4 +176,44 @@ export interface RevertSuppressionResponse {
 /** 「我不同意」回转: 置 reverted=1, 行不删 (审计留行)。 */
 export function revertSuppression(id: number): Promise<RevertSuppressionResponse> {
   return postJSON<RevertSuppressionResponse>(`/api/v1/advice/suppressions/${id}/revert`, {});
+}
+
+// ---------------------------------------------------------------------------
+// v0.11.0 FR-5 审批一屏 (approval_flow_api)
+// ---------------------------------------------------------------------------
+export type FlowStepKey = 'adopt' | 'case' | 'judgment' | 'action' | 'run' | 'plan';
+export type FlowStepStatus = 'ready' | 'done' | 'failed' | 'pending';
+
+export interface FlowStep {
+  n: number;
+  key: FlowStepKey;
+  label: string;
+  status: FlowStepStatus;
+  detail: string;
+}
+
+export interface FlowState {
+  version: string;
+  advice_id: string;
+  case_id: string | null;
+  run_id: string | null;
+  steps: FlowStep[];
+}
+
+export interface AdvanceFlowResponse extends FlowState {
+  step: FlowStepKey;
+  ok: boolean;
+  artifact: { type: string; id: string } | null;
+  detail: string;
+}
+
+/** 六步三态 (stepper 数据源, 只读派生, 刷新可恢复)。 */
+export function getAdviceFlow(id: string): Promise<FlowState> {
+  return getJSON<FlowState>(`/api/v1/advice/${encodeURIComponent(id)}/flow`);
+}
+
+/** 执行一步决策闸; 业务拒绝 4xx {step, reason}, LLM 降级按原语义 (424/503)。 */
+export function advanceAdviceFlow(id: string, step: FlowStepKey): Promise<AdvanceFlowResponse> {
+  return postJSON<AdvanceFlowResponse>(
+    `/api/v1/advice/${encodeURIComponent(id)}/flow/advance`, { step });
 }

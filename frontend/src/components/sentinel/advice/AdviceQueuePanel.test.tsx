@@ -63,20 +63,19 @@ function mockStore(
       advice = [created, ...advice];
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [created], failed: false }) });
     }
-    const m = url.match(/^\/api\/v1\/advice\/([^/?]+)\/(confirm|dismiss|escalate|adopt)$/);
+    const m = url.match(/^\/api\/v1\/advice\/([^/?]+)\/(confirm|dismiss|adopt)$/);
     if (m && method === 'POST') {
       const [, id, action] = m;
       advice = advice.map(d => (d.id === id ? {
         ...d,
         status: action === 'dismiss' ? 'dismissed' : 'confirmed',
         case_id:
-          action === 'escalate' ? 'CASE-9'
-            : action === 'adopt' ? (opts.adoptFails ? d.case_id : 'CASE-9')
-              : d.case_id,
+          action === 'adopt' ? (opts.adoptFails ? d.case_id : 'CASE-9')
+            : d.case_id,
       } : d));
       const row = advice.find(d => d.id === id);
       if (action === 'adopt') {
-        // AC-09 后端契约: escalate 失败 = HTTP 200 + ok:false + retry:true
+        // AC-09 后端契约: 立项失败 = HTTP 200 + ok:false + retry:true
         return Promise.resolve(opts.adoptFails
           ? { ok: true, json: () => Promise.resolve({ version: 'v1', ok: false, phase: 'escalate', retry: true, error: 'case service unavailable', advice: row }) }
           : { ok: true, json: () => Promise.resolve({ version: 'v1', ok: true, phase: 'done', retry: false, error: null, advice: row }) });

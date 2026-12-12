@@ -41,7 +41,7 @@
 
 ## 观察池（本轮新增）
 
-- `check_v1_endpoint_parity.py` 存量 skill-registry 3 条 MISS（域退役未清表，非 CI 门）→ B5/工程债批处置
+- `check_v1_endpoint_parity.py` 存量 15 条 MISS（skill-registry 9 / codegarden 4 / dsh 1 / trends 1——退役域 EXPECTED 表未清；非 CI 门）→ B5/工程债批处置
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）
 

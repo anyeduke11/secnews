@@ -102,7 +102,9 @@ def main() -> int:
                 conf = 0.0
             if conf >= auto_conf:
                 try:
-                    intel_service.confirm(item["id"])
+                    # FR-4 留痕: 门槛自动确认必须标 auto (与 tick/pilot 同口径),
+                    # 否则污染「循环日只认人工」判定且 revert_auto 不可回退
+                    intel_service.confirm(item["id"], source="auto")
                     confirmed += 1
                 except Exception as exc:  # 确认失败 → 留 draft 待 backlog sweep
                     print(f"  ! {item.get('id')} 自动确认失败: {exc}")

@@ -111,7 +111,7 @@ stdio 配置（粘到你的 AI Agent 配置）：
 | 主存储 | **SQLite WAL** + `llm-wiki-2.0/` | 零部署 · FTS5 · git 友好 · LLM 可直读 · md 文件是 source of truth |
 | 调度 | APScheduler · **57 jobs** | 单进程内调度，无外部 MQ；含 8 个扩展 job 按 gate 过滤 |
 | 采集器 | **19 个** BaseCollector | 7 大领域覆盖，stdin/stdout 标准化 |
-| 路由器 | **87 个** FastAPI include_router | core 白名单 + 扩展域按 feature_gates 条件注册（10 gate） |
+| 路由器 | **83 个** FastAPI include_router | core 白名单 + 扩展域按 feature_gates 条件注册（10 gate） |
 | 业务服务 | **138 个** services 包 | 含 ai_hub / kl_pipeline / pi / wiki_fs / model_router / agent_bridge 等 |
 | MCP | fastapi-mcp | OpenAPI → MCP 自动转换 · 21 个工具 |
 | 前端 | React 18 + Vite 5 + TypeScript | 230+ 组件 · 类型安全 · 热重载 |

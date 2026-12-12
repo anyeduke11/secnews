@@ -3,7 +3,8 @@
  *
  * 数据: GET /api/v1/advice (列表 + counts) / GET /api/org-profiles?status=active (画像下拉)。
  * 写: POST /api/v1/advice/generate (按已确认情报 + 画像生成三类建议) /
- *     {id}/adopt (v0.8.12 FR-P1-01 采纳并立项) · {id}/dismiss · {id}/escalate (立项重试)。
+ *     {id}/adopt (v0.8.12 FR-P1-01 采纳并立项; v0.11.0 FR-5 起亦为立项重试路径,
+ *     escalate 端点已退役 410) · {id}/dismiss。
  * 三类建议 = 防护 protection / 检测 detection / 应急 emergency (确定性匹配 + ai_hub)。
  * 状态展示 = PRD §6.3 派生四态 (待审/已采纳·未立项/已立项/已驳回) —
  * 「已立项」判定必须用 case_id, 不看 status (escalate 只回填 case_id 不改 status, AC-08/R-08)。

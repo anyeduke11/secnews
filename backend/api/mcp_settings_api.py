@@ -61,4 +61,39 @@ async def toggle_mcp_enabled(req: ToggleEnabledRequest):
     return await asyncio.to_thread(_toggle, req.enabled)
 
 
+class ToolEnabledRequest(BaseModel):
+    enabled: bool = Field(..., description="true=暴露该 tool, false=从 MCP 面移除")
+
+
+@router.put("/mcp/tools/{tool_name}/enabled")
+async def toggle_mcp_tool_enabled(tool_name: str, req: ToolEnabledRequest):
+    """FR-18 单 tool 启停: 写 mcp_tool_registry.enabled。
+
+    name 必须在代码注册表 MCP_TOOLS 内 (404 拒越界写); 暴露面在
+    ``build_mcp_server`` 启动期按 registry 过滤 —— 改动**重启后生效**
+    (与全局 feature.mcp 同一时序语义, 响应 note 如实声明)。
+    """
+    from backend.api.mcp_types import MCP_TOOLS
+    from backend.services.mcp_registry_service import set_tool_enabled
+
+    if tool_name not in {t["name"] for t in MCP_TOOLS}:
+        raise HTTPException(
+            status_code=404,
+            detail={"message": f"unknown MCP tool: {tool_name}"},
+        )
+    n = await asyncio.to_thread(set_tool_enabled, tool_name, req.enabled)
+    if n == 0:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "registry 未 seed (tool 行不存在), 重启后自动补齐"},
+        )
+    return {
+        "version": API_VERSION,
+        "name": tool_name,
+        "enabled": req.enabled,
+        "persisted": True,
+        "note": "registry 已持久化; MCP 暴露面在启动期过滤 — 重启后生效",
+    }
+
+
 __all__ = ["router"]

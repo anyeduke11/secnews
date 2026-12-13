@@ -34,6 +34,10 @@ function mockStatusTools(tools: any[] = []) {
     if (url === '/api/settings/mcp/enabled' && options?.method === 'PUT') {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ enabled: false }) });
     }
+    // FR-18: 单工具启停端点 (成功路径; 失败回滚用例自行覆盖此实现)
+    if (typeof url === 'string' && url.startsWith('/api/settings/mcp/tools/')) {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ persisted: true }) });
+    }
     return Promise.resolve({ ok: false });
   });
 }
@@ -205,5 +209,62 @@ describe('MCPSettingsCard — Sentinel V2', () => {
       expect(container.textContent).toContain('sse:');
       expect(container.textContent).toContain('backend.mcp_stdio_main');
     });
+  });
+
+  // ── FR-18: 单工具启停 ──────────────────────────────────────────────
+
+  const TOOL_ROW = {
+    name: 'search_hotspots',
+    category: 'read',
+    description: '搜索热点',
+    enabled: true,
+  };
+
+  it('FR-18 工具行 switch 调 PUT /api/settings/mcp/tools/{name}/enabled 并落库关闭态', async () => {
+    mockStatusTools([TOOL_ROW]);
+    render(<MCPSettingsCard open={true} />);
+
+    const sw = await screen.findByRole('switch', { name: '启停工具 search_hotspots' });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(sw);
+
+    await waitFor(() => {
+      const call = mockFetch.mock.calls.find(
+        (c) =>
+          c[0] === '/api/settings/mcp/tools/search_hotspots/enabled' &&
+          (c[1] as any)?.method === 'PUT',
+      );
+      expect(call).toBeDefined();
+      expect(JSON.parse((call![1] as any).body)).toEqual({ enabled: false });
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('switch', { name: '启停工具 search_hotspots' }),
+      ).toHaveAttribute('aria-checked', 'false');
+    });
+  });
+
+  it('FR-18 启停失败回滚乐观更新并提示', async () => {
+    mockStatusTools([TOOL_ROW]);
+    // 全局 mock 对 tools 端点返回 200 → 追加一条 PUT 失败覆盖
+    const base = mockFetch.getMockImplementation()!;
+    mockFetch.mockImplementation((url: string, options?: any) => {
+      if (url.startsWith('/api/settings/mcp/tools/')) {
+        return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+      }
+      return base(url, options);
+    });
+
+    render(<MCPSettingsCard open={true} />);
+    const sw = await screen.findByRole('switch', { name: '启停工具 search_hotspots' });
+    fireEvent.click(sw);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('switch', { name: '启停工具 search_hotspots' }),
+      ).toHaveAttribute('aria-checked', 'true'); // 回滚到开启态
+    });
+    expect(document.body.textContent).toContain('启停失败');
   });
 });

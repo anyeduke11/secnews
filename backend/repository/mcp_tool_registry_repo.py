@@ -58,6 +58,34 @@ class MCPToolRegistryRepository:
         sql += " ORDER BY category, name"
         return conn.execute(sql).fetchall()
 
+    def update_enabled(self, name: str, enabled: bool) -> int:
+        """FR-18: 单 tool 启停写回。Returns rowcount (0 = 表内无此 name)。"""
+        conn = get_connection()
+        cur = conn.execute(
+            "UPDATE mcp_tool_registry SET enabled = ? WHERE name = ?",
+            (1 if enabled else 0, name),
+        )
+        conn.commit()
+        return cur.rowcount
+
+    def prune_except(self, keep_names: Iterable[str]) -> int:
+        """FR-18: 清理代码清单已退役的残留行 (如 dsh_* 随 dsh 退役)。
+
+        先例: seed 只增不减导致活库 23 行 vs MCP_TOOLS 21 —— 「21 tools」
+        口径要求表与代码清单一致。Returns 删除条数。
+        """
+        keep = list(keep_names)
+        if not keep:
+            return 0  # 防御: 空清单不得清空全表 (seed 数据异常场景)
+        conn = get_connection()
+        placeholders = ",".join("?" * len(keep))
+        cur = conn.execute(
+            f"DELETE FROM mcp_tool_registry WHERE name NOT IN ({placeholders})",
+            keep,
+        )
+        conn.commit()
+        return cur.rowcount
+
 
 mcp_tool_registry_repo = MCPToolRegistryRepository()
 

@@ -65,6 +65,8 @@ def is_mcp_enabled() -> bool:
 def build_mcp_server(app):
     """构建 FastApiMCP 实例 (按 MCP_TOOLS 列表 include_operations)。
 
+    FR-18: include 集合经 mcp_tool_registry.enabled 过滤, 启动期生效 (启停
+    改动重启后完整, 与全局 feature.mcp 同语义; fail-open 口径见 service)。
     Returns: FastApiMCP instance, 或 None (feature 关闭时)
     """
     if not is_mcp_enabled():
@@ -73,14 +75,17 @@ def build_mcp_server(app):
 
     from fastapi_mcp import FastApiMCP
 
+    from backend.api.mcp_types import MCP_TOOLS
+    from backend.services.mcp_registry_service import enabled_operation_ids
+
     mcp = FastApiMCP(
         app,
         name="hotspot",
         description=(
             "Hotspot Knowledge MCP Server — 让 AI Agent 通过标准 MCP 协议"
-            " 读写本地知识库 (MCP_TOOLS, 当前 21 个)"
+            " 读写本地知识库 (MCP_TOOLS 注册表, 21 个, 可按 tool 启停)"
         ),
-        include_operations=MCP_TOOL_OPERATION_IDS,
+        include_operations=enabled_operation_ids([t["name"] for t in MCP_TOOLS], MCP_TOOL_OPERATION_IDS),
     )
     return mcp
 
@@ -120,13 +125,12 @@ def mount_sse_endpoint(app, mcp) -> None:
 def mcp_tool_registry_seed() -> int:
     """启动时把 MCP_TOOLS 全部 tool 元数据写入 mcp_tool_registry 表。
 
-    幂等: 重启不会重复插入 (用 PRIMARY KEY name 保证)。
-    Returns: 实际写入的条数 (首次启动 = 21, 后续 = 0)。
-    SQL 在 mcp_tool_registry_repo (Batch 2 D 下沉); 此处只做
-    MCP_TOOLS 元数据 → 行的序列化。
+    幂等: 重启不重复插入 (PRIMARY KEY name); Returns: 实际写入条数 (首次=21)。
+    SQL 下沉 mcp_tool_registry_repo (Batch 2 D), 此处只做元数据 → 行序列化。
     """
     from backend.api.mcp_types import MCP_TOOLS
     from backend.repository.mcp_tool_registry_repo import mcp_tool_registry_repo
+    from backend.services.mcp_registry_service import prune_stale
 
     now = datetime.now(timezone.utc).isoformat()
 
@@ -150,18 +154,14 @@ def mcp_tool_registry_seed() -> int:
         ))
 
     inserted = mcp_tool_registry_repo.seed(rows)
-    logger.info(
-        f"mcp_tool_registry_seed: {inserted}/{len(MCP_TOOLS)} tools inserted"
-    )
+    pruned = prune_stale([t["name"] for t in MCP_TOOLS])  # FR-18: dsh_* 等退役残留收敛
+    logger.info(f"mcp_tool_registry_seed: {inserted}/{len(MCP_TOOLS)} inserted, {pruned} pruned")
     return inserted
 
 
 def list_mcp_tools_from_db(enabled_only: bool = False) -> list[dict]:
     """从 mcp_tool_registry 表读 tool 元数据 (SQL 在 mcp_tool_registry_repo)。"""
-    from backend.repository.mcp_tool_registry_repo import (
-        _row_to_tool,
-        mcp_tool_registry_repo,
-    )
+    from backend.repository.mcp_tool_registry_repo import _row_to_tool, mcp_tool_registry_repo
 
     return [_row_to_tool(r) for r in mcp_tool_registry_repo.list_tools(enabled_only)]
 

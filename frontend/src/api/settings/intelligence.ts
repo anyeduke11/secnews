@@ -173,6 +173,21 @@ export function putMCPEnabled(enabled: boolean): Promise<unknown> {
   });
 }
 
+/**
+ * PUT /api/settings/mcp/tools/{name}/enabled — 单工具启停 (v0.11.0 FR-18)
+ *
+ * 落库 mcp_tool_registry.enabled; MCP 暴露面在启动期过滤, 重启后生效。
+ */
+export function putMCPToolEnabled(
+  name: string,
+  enabled: boolean,
+): Promise<unknown> {
+  return apiFetch(`/api/settings/mcp/tools/${encodeURIComponent(name)}/enabled`, {
+    method: 'PUT',
+    body: JSON.stringify({ enabled }),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 模型 (状态 / 模型池 / 场景模型)
 // ---------------------------------------------------------------------------

@@ -3,7 +3,8 @@
  *
  * 嵌入 SettingsPanel 抽屉中, 提供:
  * 1. 启用 toggle: PUT /api/settings/mcp/enabled
- * 2. 13 个 tool 列表 (分 5 读 + 8 写)
+ * 2. 工具清单 (MCP_TOOLS 注册表, 21 个, 分读/写) — FR-18: 每行带单工具启停
+ *    switch (PUT /api/settings/mcp/tools/{name}/enabled, 重启后生效)
  * 3. 复制配置 JSON 按钮 (供 Claude Desktop / Trae / Cursor / Workbuddy 4 个 AI Agent)
  *
  * 不调 LLM, 同步直返, 全部本地 SQLite 读 mcp_tool_registry 表。
@@ -15,15 +16,24 @@
  * - Sentinel 5 disciplines: zero-neon / semantic-3-color / mono-data / mute-text / reduced-motion
  */
 import { useEffect, useState, useCallback } from 'react';
-import { getMCPConfig, getMCPStatus, getMCPTools, putMCPEnabled } from '../../api/settings';
+import { getMCPConfig, getMCPStatus, getMCPTools, putMCPEnabled, putMCPToolEnabled } from '../../api/settings';
 import type { MCPTool } from '../../api/settings';
 import { Icon } from '../../primitives/Icon';
 import { StatusBadge } from '../../primitives/StatusBadge';
 import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
 import '../settings/settings-shell.css';
 
-/** B12: 工具清单列定义 (类型章 READ/WRITE · 名称 mono+title · 状态 ON/OFF) */
-const TOOL_COLUMNS: DataTableColumn<MCPTool>[] = [
+/**
+ * B12: 工具清单列定义 (类型章 READ/WRITE · 名称 mono+title · 状态开关)。
+ *
+ * FR-18: 状态列由只读 ON/OFF 徽章升级为可操作 switch —— 每个工具的启停
+ * 落库 mcp_tool_registry.enabled (后端在启动期按此过滤 MCP 暴露面,
+ * 与全局「启用 MCP」同为重启生效)。onToggleTool 失败时父级回滚乐观更新。
+ */
+const buildToolColumns = (
+  onToggleTool: (tool: MCPTool, next: boolean) => void,
+  busyTool: string | null,
+): DataTableColumn<MCPTool>[] => [
   {
     key: 'type',
     header: '类型',
@@ -50,9 +60,19 @@ const TOOL_COLUMNS: DataTableColumn<MCPTool>[] = [
     key: 'status',
     header: '状态',
     align: 'left',
-    width: 80,
+    width: 92,
     render: t => (
-      <StatusBadge tone={t.enabled ? 'ok' : 'neutral'} dot>{t.enabled ? 'ON' : 'OFF'}</StatusBadge>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={t.enabled}
+        aria-label={`启停工具 ${t.name}`}
+        disabled={busyTool === t.name}
+        className="st-switch"
+        style={{ width: 32, height: 16 }}
+        onClick={() => onToggleTool(t, !t.enabled)}
+        title={t.enabled ? '已暴露给 AI Agent · 点击停用 (重启后生效)' : '已停用 · 点击恢复暴露 (重启后生效)'}
+      />
     ),
   },
 ];
@@ -67,6 +87,8 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const [toast, setToast] = useState<string>('');
+  // FR-18: 单工具启停进行中的 name (按钮禁用防连点)
+  const [busyTool, setBusyTool] = useState<string | null>(null);
   // 后端构造的 stdio 配置 (含服务端推导的 cwd), 拉取失败时 copyConfig 走无 cwd 兜底
   const [stdioConfig, setStdioConfig] = useState<string | null>(null);
   const [sseUrl, setSseUrl] = useState<string>('http://127.0.0.1:8000/mcp/sse');
@@ -128,6 +150,27 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
     [],
   );
 
+  /** FR-18: 单工具启停 — 乐观更新, PUT 失败回滚并 toast 如实报错。 */
+  const onToggleTool = useCallback(
+    async (tool: MCPTool, next: boolean) => {
+      setBusyTool(tool.name);
+      const prev = tools;
+      setTools(ts => ts.map(t => (t.name === tool.name ? { ...t, enabled: next } : t)));
+      try {
+        await putMCPToolEnabled(tool.name, next);
+        setToast(`工具 ${tool.name} 已${next ? '启用' : '停用'} (重启后生效)`);
+      } catch (err) {
+        setTools(prev);
+        setToast(`工具 ${tool.name} 启停失败, 已回滚`);
+        console.warn('mcp tool toggle failed', err);
+      } finally {
+        setBusyTool(null);
+        setTimeout(() => setToast(''), 2500);
+      }
+    },
+    [tools],
+  );
+
   // Copy stdio config to clipboard
   const copyConfig = useCallback(async () => {
     // 优先用后端 /api/settings/mcp/config 构造的配置 (cwd 由服务端推导, 随部署位置自适应);
@@ -169,9 +212,10 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
           MCP Server
         </h2>
         <p className="st-sub2">
-          暴露 5 读 + 8 写 共 13 个工具给 AI Agent (Claude Desktop / Cursor / Trae / Workbuddy).
+          暴露 {readTools.length || 0} 读 + {writeTools.length || 0} 写共 {tools.length || 0} 个工具给 AI Agent (Claude Desktop / Cursor / Trae / Workbuddy)，
+          可在下表逐个启停。
           关闭后 AI 仍可对话, 但读不到数据库, 写不了 Wiki; 排查 AI 工具有无响应时第一检查这里.
-          stdio 用于本地 IDE, sse 用于远端调用。
+          stdio 用于本地 IDE, sse 用于远端调用; 启停变更重启后生效。
         </p>
         <div className="st-headops">
           <StatusBadge tone={enabled ? 'ok' : 'neutral'} dot>{enabled ? '已启用' : '已禁用'}
@@ -238,7 +282,7 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
           工具清单 · {tools.length}
         </h3>
         <div className="st-section-body" style={{ padding: 0 }}>
-          <DataTable columns={TOOL_COLUMNS} rows={[...readTools, ...writeTools]} rowKey={t => t.name} stickyHeader={false} />
+          <DataTable columns={buildToolColumns(onToggleTool, busyTool)} rows={[...readTools, ...writeTools]} rowKey={t => t.name} stickyHeader={false} />
         </div>
       </div>
     </div>

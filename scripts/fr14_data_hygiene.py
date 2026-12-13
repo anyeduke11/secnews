@@ -18,6 +18,7 @@ import argparse
 import csv
 import sqlite3
 import sys
+from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -50,12 +51,18 @@ def main() -> int:
           f" orphans={len(orphans)}")
     if args.apply and orphans:
         SNAPSHOT.parent.mkdir(exist_ok=True)
-        with open(SNAPSHOT, "w", newline="", encoding="utf-8") as fh:
+        target = SNAPSHOT
+        if target.exists():
+            # R1 复核 F8: 固定名快照不覆盖既有取证 (重跑出现新孤儿 → 带时间后缀)
+            target = SNAPSHOT.with_name(
+                SNAPSHOT.stem + "_rerun-" + datetime.now().strftime("%Y%m%dT%H%M%S") + ".csv"
+            )
+        with open(target, "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(orphans[0].keys())
             for row in orphans:
                 w.writerow(list(row))
-        print(f"[ai_scores] snapshot → {SNAPSHOT.name} ({len(orphans)} rows)")
+        print(f"[ai_scores] snapshot → {target.name} ({len(orphans)} rows)")
         deleted = conn.execute(
             f"DELETE FROM ai_scores WHERE id IN "
             f"(SELECT a.id FROM ai_scores a WHERE {ORPHAN_WHERE})"
@@ -91,7 +98,9 @@ def main() -> int:
             conn.execute(
                 "UPDATE kl_dead_letters SET resolved = 1, "
                 "last_retry_at = datetime('now'), "
-                "error_msg = error_msg || ' | FR-14处置: ' || ? "
+                # R1 复核 F8: error_msg 可为 NULL, `NULL || x` 仍 NULL 会吞处置
+                # 原因 → COALESCE 兜底
+                "error_msg = COALESCE(error_msg, '') || ' | FR-14处置: ' || ? "
                 "WHERE id = ? AND resolved = 0",
                 (why, r["id"]),
             )

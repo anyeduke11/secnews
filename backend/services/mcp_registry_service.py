@@ -43,6 +43,13 @@ def enabled_operation_ids(
         return ids
     if not rows:
         return ids  # 首启 seed 未跑
+    if len(rows) != len(tool_names):
+        # R2-P3-2: 部分行缺失 (registry 半旧) 时缺失工具按 enabled 处理 —
+        # 方向符合 fail-open, 但不得无声, 留告警便于诊断「关不掉」问题。
+        log.warning(
+            "mcp registry partial: rows=%d != tools=%d (缺行工具按启用暴露)",
+            len(rows), len(tool_names),
+        )
     disabled = {r["name"] for r in rows if not r["enabled"]}
     if not disabled:
         return ids

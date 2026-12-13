@@ -20,7 +20,7 @@ Object.defineProperty(global.navigator, 'clipboard', {
   value: { writeText: mockWriteText },
 });
 
-function mockStatusTools(tools: any[] = []) {
+function mockStatusTools(tools: any[] = [], serverEnabled = true) {
   mockFetch.mockImplementation((url: string, options?: any) => {
     if (url === '/api/mcp/status') {
       return Promise.resolve({
@@ -28,8 +28,12 @@ function mockStatusTools(tools: any[] = []) {
         json: () => Promise.resolve({ enabled: true, transport: 'sse', tools_count: tools.length || 13 }),
       });
     }
-    if (url === '/api/mcp/tools') {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ tools }) });
+    // FR-18 R2-P1-1: 清单读面已迁 ungated /api/settings/mcp/tools
+    if (url === '/api/settings/mcp/tools') {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ tools, count: tools.length, server_enabled: serverEnabled, note: null }),
+      });
     }
     if (url === '/api/settings/mcp/enabled' && options?.method === 'PUT') {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ enabled: false }) });
@@ -159,8 +163,8 @@ describe('MCPSettingsCard — Sentinel V2', () => {
       if (url === '/api/mcp/status') {
         return Promise.resolve({ ok: true, json: () => Promise.resolve({ enabled: true }) });
       }
-      if (url === '/api/mcp/tools') {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ tools: [] }) });
+      if (url === '/api/settings/mcp/tools') {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ tools: [], server_enabled: true }) });
       }
       if (url === '/api/settings/mcp/config') {
         return Promise.resolve({
@@ -266,5 +270,31 @@ describe('MCPSettingsCard — Sentinel V2', () => {
       ).toHaveAttribute('aria-checked', 'true'); // 回滚到开启态
     });
     expect(document.body.textContent).toContain('启停失败');
+  });
+
+  it('R2-P1-1: 清单走 ungated 端点; gated status 404 时徽章仍随 server_enabled=false (不虚显已启用)', async () => {
+    mockFetch.mockImplementation((url: string) => {
+      if (url === '/api/settings/mcp/tools') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ tools: [TOOL_ROW], count: 1, server_enabled: false, note: null }),
+        });
+      }
+      return Promise.resolve({ ok: false }); // /api/mcp/status gated → 404
+    });
+    render(<MCPSettingsCard open={true} />);
+    await screen.findByText('search_hotspots');
+    expect(screen.getByText('已禁用')).toBeInTheDocument();
+    const call = mockFetch.mock.calls.find((c) => c[0] === '/api/settings/mcp/tools');
+    expect(call).toBeDefined();
+  });
+
+  it('R2-P1-1: 全端点失败 → 状态未知 (初值不得虚显已启用)', async () => {
+    mockFetch.mockImplementation(() => Promise.resolve({ ok: false }));
+    render(<MCPSettingsCard open={true} />);
+    await waitFor(() => {
+      expect(screen.getByRole('switch')).toBeInTheDocument();
+    });
+    expect(screen.getByText('状态未知')).toBeInTheDocument();
   });
 });

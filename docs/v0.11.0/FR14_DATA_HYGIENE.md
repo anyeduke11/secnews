@@ -20,8 +20,11 @@
 
 ## ② 迁移 down：151–160 补齐 + up→down→up 回归
 
-- 149 up / 1 down（046）→ 现 149 up / **11 down**。151–160 各补 `*_down.sql`
+- 156 up / 1 down（046）→ 现 156 up / **11 down**（合计 167 文件）。151–160 各补 `*_down.sql`
   （runner 以 `_down` 后缀排除自动执行，db.py:415 既有规约）。
+- **手工回滚用法注记（R1 复核 F7）**：down 脚本不经 runner，执行后必须同步
+  `DELETE FROM schema_version WHERE version='<up 文件名 stem>';`，否则重启时
+  runner 视该迁移已应用、静默跳过重放 → 缺列后炸。10 个 down 文件头已注。
 - 原则：schema 变更（151/153/154/158/159/160）真实可逆，断言到列/表/索引级；
   数据变更（152/155/156/157）按 notes 标记尽力回滚——**152 是纯数据删除不可逆**
   （回滚靠 DEV-0500 快照，down 文件如实注明）；156 单独回滚=重演 155 误杀，
@@ -66,8 +69,9 @@
 
 ## ⑥ semantic_filter 失败率：口径拆分 + 结构性治理
 
-- 口径核实：PRD「20.6%（97 次 20 failed）」= **job_runs tick 口径**（实测今日
-  94 ticks / 18 failed = **19.1%**，与快照吻合）。另一 llm_usage_log
+- 口径核实：PRD「20.6%（97 次 20 failed）」= **job_runs tick 口径**（实测**近 7 日窗**
+  94 ticks / 18 failed = **19.1%**，与快照吻合；当日 0 tick，最后一条 2026-12-12
+  23:45——R1 复核 F6 更正原「今日」措辞）。另一 llm_usage_log
   task='semantic_filter' 调用口径 8,871 次失败率 36.7%——属 R1 LLM 供应面，
   治理归 FR-2，不在本项。
 - 失败构成（18）：**TimeoutError: job exceeded 1500s ×16** + interrupted ×2。
@@ -83,7 +87,8 @@
   3. job 透传 summary → job_runs.meta_json 落账（P2.5 M2 口），failed 率可查询复算。
 - 验收：预算修复使 16/18 timeout 类失败结构性消除；R1 供应窗口内的残余失败
   按两层制留 B6 观察窗复核（复跑命令：本文末）。测试：
-  test_semantic_filter_gate.py 新增 budget 用例 + fail_open 语义修订，24 passed。
+  test_semantic_filter_gate.py 新增 budget 用例 + fail_open 语义修订，单文件
+  13 passed / FR-14 四文件集 23 passed（复核回改含 errors 真失败用例后复跑）。
 
 ## ⑦ `_now_iso` 本地定义 = 0
 

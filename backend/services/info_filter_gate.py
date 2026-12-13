@@ -229,7 +229,12 @@ def post_ingest_semantic_filter(
     重扫; 不再让慢 LLM 把 job 拖过全局 1500s 看门狗记成 failed。
 
     Returns:
-        {"candidates", "judged", "rejected", "errors", "skipped_reason"}
+        {"candidates", "judged", "rejected", "errors", "fail_open",
+         "skipped_reason"}
+
+        errors = 真子失败 (判别成功但打标/写库异常, 单条不中断);
+        fail_open = LLM 降级设计内自愈路径 (不打标下轮重判, llm_usage_log 可见),
+        不计 errors (FR-14⑥, 防 R1 期每 tick 必红淹没真失败信号)。
     """
     summary: dict[str, Any] = {
         "candidates": 0, "judged": 0, "rejected": 0, "errors": 0,
@@ -305,30 +310,45 @@ def post_ingest_semantic_filter(
         if not isinstance(flags, list):
             flags = []
         flags.append("semantic_checked")
-        if sv.get("verdict") == "reject":
-            flags.append("semantic_reject")
-            conn.execute(
-                "UPDATE hotspots SET is_hidden = 1, quality_flags = ? WHERE id = ?",
-                (_json.dumps(flags, ensure_ascii=False), r["id"]),
+        # FR-14⑥ (R1 复核 F1 回改): 判别成功但打标/写库异常 = 真子失败,
+        # 计入 errors (_runtime「errors>0 → job failed」契约的写入方) ——
+        # 不打标, 该条下轮重判; 单条失败不中断整轮。
+        try:
+            if sv.get("verdict") == "reject":
+                flags.append("semantic_reject")
+                conn.execute(
+                    "UPDATE hotspots SET is_hidden = 1, quality_flags = ? WHERE id = ?",
+                    (_json.dumps(flags, ensure_ascii=False), r["id"]),
+                )
+                summary["rejected"] += 1
+                logger.info(
+                    f"info_filter: post-ingest semantic reject hotspot {r['id']} "
+                    f"source={r['source']!r} reason={reason!r} (hidden, 可回溯)"
+                )
+            else:
+                conn.execute(
+                    "UPDATE hotspots SET quality_flags = ? WHERE id = ?",
+                    (_json.dumps(flags, ensure_ascii=False), r["id"]),
+                )
+        except Exception as e:
+            summary["errors"] += 1
+            logger.warning(
+                f"info_filter: semantic write-back failed for hotspot {r['id']}: {e}"
             )
-            summary["rejected"] += 1
-            logger.info(
-                f"info_filter: post-ingest semantic reject hotspot {r['id']} "
-                f"source={r['source']!r} reason={reason!r} (hidden, 可回溯)"
-            )
-        else:
-            conn.execute(
-                "UPDATE hotspots SET quality_flags = ? WHERE id = ?",
-                (_json.dumps(flags, ensure_ascii=False), r["id"]),
-            )
-    conn.commit()
+    try:
+        conn.commit()
+    except Exception as e:
+        summary["errors"] += 1
+        summary["skipped_reason"] = "commit_failed"
+        logger.warning(f"info_filter: semantic commit failed: {e}")
 
     if summary["judged"] or summary["rejected"] or summary["errors"]:
         # P0-10: 有判别量才 INFO (obs 面: 判别量/拒绝量 24h 观测口)
         logger.info(
             f"info_filter: post-ingest semantic filter candidates="
             f"{summary['candidates']} judged={summary['judged']} "
-            f"rejected={summary['rejected']} fail_open={summary['errors']}"
+            f"rejected={summary['rejected']} fail_open={summary['fail_open']} "
+            f"errors={summary['errors']}"
         )
     return summary
 

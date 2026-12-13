@@ -155,9 +155,14 @@ export function getMCPStatus(): Promise<{ enabled?: boolean }> {
   return getJSON<{ enabled?: boolean }>('/api/mcp/status');
 }
 
-/** GET /api/mcp/tools */
-export function getMCPTools(): Promise<{ tools?: MCPTool[] }> {
-  return getJSON<{ tools?: MCPTool[] }>('/api/mcp/tools');
+/** GET /api/settings/mcp/tools — FR-18 清单读面 (ungated;
+ *  /api/mcp/* 属 extensions.mcp 调试路由默认 false, B5 复核 R2-P1-1) */
+export function getMCPTools(): Promise<{
+  tools?: MCPTool[];
+  server_enabled?: boolean;
+  note?: string | null;
+}> {
+  return getJSON('/api/settings/mcp/tools');
 }
 
 /** GET /api/settings/mcp/config */

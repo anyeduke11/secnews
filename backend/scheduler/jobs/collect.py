@@ -506,7 +506,10 @@ async def post_ingest_semantic_filter_job() -> None:
         return await asyncio.to_thread(post_ingest_semantic_filter)
     except Exception as e:
         _logger.error(f"post_ingest_semantic_filter crashed: {e}")
-        return None
+        # R1 复核 F1: 整函数级崩溃不得归 None (job_runs 记 ok = 真失败被吞) —
+        # 返回 errors>0 的 summary, 走 _runtime「errors>0 → failed」契约。
+        return {"candidates": 0, "judged": 0, "rejected": 0, "errors": 1,
+                "fail_open": 0, "skipped_reason": "crashed"}
 
 
 async def intel_gate_job() -> None:

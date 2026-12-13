@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -121,6 +123,65 @@ def test_enabled_operation_ids_filters_and_failopens(seeded):
 
 
 # ── 端点 ────────────────────────────────────────────────────────────
+
+
+def test_operation_ids_pair_with_mcp_tools_order(client):
+    """R2-P3-1 回改: 等长换序静默关错工具——双清单 index 配对必须逐位钉死。
+
+    enabled_operation_ids 按位置过滤 (tool_names ↔ operation_ids zip), 两表
+    等长但换序 → 关 A 实际摘 B 的 op, 全链路无告警。本测试用真实 app 的
+    OpenAPI 文档把 MCP_TOOL_OPERATION_IDS[i] 解析到 path+method, 断言与
+    MCP_TOOLS[i].fastapi_path/method 一致 (既有 resolve 测试只查存在性)。
+    """
+    from backend.api.mcp_config import MCP_TOOL_OPERATION_IDS
+    from backend.api.mcp_types import MCP_TOOLS
+
+    assert len(MCP_TOOLS) == len(MCP_TOOL_OPERATION_IDS)
+    id2loc = {
+        op["operationId"]: (path, method.upper())
+        for path, methods in client.app.openapi()["paths"].items()
+        for method, op in methods.items()
+        if isinstance(op, dict) and op.get("operationId")
+    }
+    for tool, op_id in zip(MCP_TOOLS, MCP_TOOL_OPERATION_IDS, strict=True):
+        loc = id2loc.get(op_id)
+        assert loc is not None, f"{op_id} 不在 OpenAPI (漂移)"
+        # 路径模板归一化 ({参数名} 差异不算失配), method 严格一致
+        norm = re.sub(r"\{[^}]+\}", "{}", loc[0])
+        declared = re.sub(r"\{[^}]+\}", "{}", tool["fastapi_path"])
+        assert (norm, loc[1]) == (declared, tool["method"].upper()), (
+            f"清单换序嫌疑: MCP_TOOLS[{tool['name']}] 声明 "
+            f"{tool['fastapi_path']} {tool['method']} 但 op {op_id} 解析为 {loc}"
+        )
+
+
+def test_settings_mcp_tools_ungated_endpoint(client, seeded):
+    """R2-P1-1: /api/settings/mcp/tools (ungated) 返回 registry 清单 + server_enabled。
+
+    清单读面不依赖 extensions.mcp 调试门 (默认 false), 否则 /settings 卡在
+    默认配置下渲染 0 工具 (B5 复核断链修复)。
+    """
+    from backend.api.mcp_types import MCP_TOOLS
+    from backend.config import config
+
+    r = client.get("/api/settings/mcp/tools")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == len(MCP_TOOLS)
+    assert {t["name"] for t in body["tools"]} == {t["name"] for t in MCP_TOOLS}
+    assert body["server_enabled"] == bool(config.feature_mcp)
+
+
+def test_settings_mcp_tools_unseeded_falls_back_to_code(client, temp_db):
+    """R2-P1-1: registry 空表 → 回退代码 MCP_TOOLS 清单 (note 如实声明)。"""
+    from backend.api.mcp_types import MCP_TOOLS
+
+    r = client.get("/api/settings/mcp/tools")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == len(MCP_TOOLS)
+    assert body.get("note"), "空表回退必须带 note 声明"
+    assert all(t["enabled"] for t in body["tools"])
 
 
 def test_tool_toggle_endpoint(client, seeded):

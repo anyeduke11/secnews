@@ -7,6 +7,9 @@
 --   * notes 移除采用 replace 精确串 (与 155 up 追加文本逐字一致), 未命中即残留可见。
 
 -- 1) 未被 156 纠正过的 155 停用行 → 恢复启用
+-- 用法注记 (FR-14② / R1 复核 F7): 手工回滚后须同步清版本行, 否则 runner
+--   重启即静默跳过重放 (缺列后炸): DELETE FROM schema_version
+--   WHERE version = '155_source_coverage_wechat_retire';
 UPDATE crawler_sources
 SET status = 'active',
     enabled = 1,

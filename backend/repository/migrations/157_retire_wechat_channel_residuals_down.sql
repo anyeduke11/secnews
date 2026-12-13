@@ -5,8 +5,15 @@
 --   * 155 已停用、157 只补标注的行 → 保持停用, 由 155 down 负责恢复;
 --   * (搜狗) 占位行 → 121 建档时即 retired+wechat, 只摘 notes, 状态不动;
 --   * notes 移除用与 157 up 逐字一致的 replace 串, 未命中即残留可见。
+-- 边界 (R1 复核 F3, 如实声明): 157 up 的 WHERE 含「已停用但 media_kind/status
+-- 非目标态」的行——若某行在 up 之前已因 DEV-0533/121 以外的原因被手动停用,
+-- 其原始停用态未被记录, 本 down 第 1) 段会将其误恢复为 active/enabled=1
+-- (活库 2026-12-13 实测该类行 0, 灾备取证前先 SELECT 复核名单再执行)。
 
 -- 1) 157 新增停用的行 (无 155 标记) → 恢复启用并摘标记
+-- 用法注记 (FR-14② / R1 复核 F7): 手工回滚后须同步清版本行, 否则 runner
+--   重启即静默跳过重放 (缺列后炸): DELETE FROM schema_version
+--   WHERE version = '157_retire_wechat_channel_residuals';
 UPDATE crawler_sources
 SET status = 'active',
     enabled = 1,

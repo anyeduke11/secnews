@@ -3,6 +3,9 @@
 -- 前提: SQLite >= 3.35 (ALTER TABLE DROP COLUMN)。索引先删 — 列被索引引用时
 -- DROP COLUMN 报错。数据损失如实: gate_*/enrich_* 列值随列删除, 回滚前须自行导出。
 
+-- 用法注记 (FR-14② / R1 复核 F7): 手工回滚后须同步清版本行, 否则 runner
+--   重启即静默跳过重放 (缺列后炸): DELETE FROM schema_version
+--   WHERE version = '154_hotspot_gate_enrich';
 DROP INDEX IF EXISTS idx_hotspots_gate_status;
 DROP INDEX IF EXISTS idx_hotspots_enrich_status;
 

@@ -192,6 +192,34 @@ class TestPostIngestSemanticFilter:
         summary2 = info_filter_gate.post_ingest_semantic_filter()
         assert summary2["candidates"] == 0 and called["n"] == 0
 
+    def test_writeback_failure_counts_errors(self, monkeypatch, temp_db):
+        """R1 复核 F1 回改: 判别成功但打标写库抛 → 计 errors (契约有写入方),
+        单条失败不中断整轮, 真崩溃不再被 job except 吞成 ok=None。"""
+        from backend.repository import db as db_mod
+
+        self._seed("pf_boom1")
+        self._seed("pf_boom2")
+        _enable(monkeypatch)
+        monkeypatch.setattr(
+            "backend.services.ai_hub.tasks.semantic_verdict",
+            lambda text: {"verdict": "allow", "reason": "ok"},
+        )
+        real = db_mod.get_connection()
+
+        class _Boom:
+            def execute(self, sql, params=()):
+                if sql.strip().upper().startswith("UPDATE"):
+                    raise RuntimeError("disk I/O error")
+                return real.execute(sql, params)
+
+            def commit(self):
+                real.commit()
+
+        monkeypatch.setattr(db_mod, "get_connection", lambda: _Boom())
+        summary = info_filter_gate.post_ingest_semantic_filter()
+        assert summary["judged"] == 2 and summary["errors"] == 2
+        assert summary["rejected"] == 0 and summary["fail_open"] == 0
+
     def test_allow_checked_not_hidden(self, monkeypatch, temp_db):
         """allow → 只打 semantic_checked, 不隐藏 (判别留痕 ≠ 拒绝)。"""
         self._seed("pf_ok")

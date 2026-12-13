@@ -65,6 +65,48 @@ class ToolEnabledRequest(BaseModel):
     enabled: bool = Field(..., description="true=暴露该 tool, false=从 MCP 面移除")
 
 
+def _schema_of(tool: dict) -> dict:
+    """Pydantic input_model → JSON Schema; 无模型/序列化失败 → {} (seed 同款)。"""
+    try:
+        return tool["input_model"].model_json_schema()
+    except Exception:
+        return {}
+
+
+@router.get("/mcp/tools")
+async def list_mcp_tools():
+    """FR-18 清单读面 (ungated): /api/mcp/* 属 extensions.mcp 调试路由
+    (默认 false → 404), 设置卡不得依赖它 (B5 复核 R2-P1-1 断链修复)。
+
+    registry-first; 空表 (首启 seed 未跑/expired 态未 seed) 回退代码清单
+    并以 note 如实声明。server_enabled 供卡片三态徽章 (未知≠已启用)。
+    """
+    from backend.api.mcp_config import list_mcp_tools_from_db
+    from backend.api.mcp_types import MCP_TOOLS
+    from backend.config import config
+
+    tools = await asyncio.to_thread(list_mcp_tools_from_db)
+    note = None
+    if not tools:
+        # 与 mcp_tool_registry_seed 同款序列化 (kl_status 无 input_model → {})
+        tools = [
+            {
+                "name": t["name"], "category": t["category"],
+                "description": t["description"], "enabled": True,
+                "input_schema": _schema_of(t),
+            }
+            for t in MCP_TOOLS
+        ]
+        note = "registry 未 seed — 返回代码清单; 启停将在重启 seed 后落账"
+    return {
+        "version": API_VERSION,
+        "count": len(tools),
+        "tools": tools,
+        "server_enabled": bool(getattr(config, "feature_mcp", True)),
+        "note": note,
+    }
+
+
 @router.put("/mcp/tools/{tool_name}/enabled")
 async def toggle_mcp_tool_enabled(tool_name: str, req: ToolEnabledRequest):
     """FR-18 单 tool 启停: 写 mcp_tool_registry.enabled。

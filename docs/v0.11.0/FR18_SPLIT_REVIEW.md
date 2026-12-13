@@ -13,7 +13,7 @@
 
 | 能力（设计方案 §6.3） | 表内声明 | 代码实测（2026-12-13） | 一致性 |
 |---|---|---|---|
-| 资讯采集/质量门禁/研判队列 | 免费✅ | `/api/collect* /api/intel* /api/advice*` 写面不在锁表 | ✅ 一致 |
+| 资讯采集/质量门禁/研判队列 | 免费✅ | `/api/refresh* /api/intel* /api/v1/advice*` 写面不在锁表（实测前缀：advice 路由 = `/api/v1/advice`，采集触发 = `/api/refresh`；`/api/collect*` 不存在） | ✅ 一致 |
 | 知识库/LLM-Wiki/复习 | 免费✅ | `/api/knowledge* /api/annotations /api/wiki/*` 不在锁表 | ⚠ 见边界① |
 | 行动链（审批/run/回执） | 免费=只读浏览 | `cases/actions/runs/proposals/artifacts` 写锁、GET 通 | ⚠ 见边界② |
 | Pi agent 执行体 | 免费❌ | `/api/agents /api/agent-engine` 写锁 | ⚠ 见边界③ |
@@ -53,8 +53,13 @@
 
 ## 3. MCP 卡片（已实现面，FR-18 组件测试口径）
 
-- 清单：GET /api/mcp/tools（registry 实测 21 行——dsh_* 2 残留已由
-  seed prune 自动收敛，test_seed_prunes_stale_on_startup 钉）。
+- 清单：GET **/api/settings/mcp/tools**（ungated 读面，R2-P1-1 回改——原
+  /api/mcp/tools 属 extensions.mcp 调试门默认 false，设置卡 404 断链）。
+  registry 现状：**活库实测仍 23 行（含 dsh_analyze/dsh_session，2026-12-13
+  复跑确认）**；seed prune 收敛 21 要等下次**非锁定态**后端启动才执行
+  （main.py:126 `not paid_locked()` 分支，expired 态不 seed/prune——R3-P2
+  登记观察）；收敛语义由 test_seed_prunes_stale_on_startup 钉，空表读面
+  回退代码清单（note 如实声明）。
 - 启停：每行 role=switch → `PUT /api/settings/mcp/tools/{name}/enabled`；
   registry 持久化，**暴露面重启后生效**（与全局 toggle 同时序语义，UI toast
   注明）；新测试 2 用例（成功 PUT+乐观更新 / 失败回滚+提示）。
@@ -70,9 +75,10 @@ from backend.license.gate import _LOCKED_PREFIXES
 for p, ms in _LOCKED_PREFIXES.items(): print(p, sorted(ms))
 PY
 # MCP registry 与清单一致 + 过滤 fail-open
-.venv/bin/python3 -m pytest backend/tests/test_fr18_mcp_tools.py -q   # 5 passed
-cd frontend && npx vitest run src/components/settings/MCPSettingsCard.test.tsx  # 11 passed
-# 导出 vs mcp_integration.md 对照
+.venv/bin/python3 -m pytest backend/tests/test_fr18_mcp_tools.py -q   # 8 passed
+cd frontend && npx vitest run src/components/settings/MCPSettingsCard.test.tsx  # 13 passed
+# 导出 vs mcp_integration.md 对照（注意: 活库 seed 未收敛前 config 口径为 23,
+# 收敛 21 需一次非锁定态重启 — R3-P2; 对照应在重启收敛后复跑一次）
 curl -s localhost:8000/api/settings/mcp/config | python3 -m json.tool
 grep -n "mcpServers\|backend.mcp_stdio_main\|/mcp/sse" docs/mcp_integration.md | head
 ```

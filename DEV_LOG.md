@@ -1,9 +1,33 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0547_DEV-0546.md`](docs/devlog/archive-DEV-0547_DEV-0546.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0548_DEV-0548.md`](docs/devlog/archive-DEV-0548_DEV-0548.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0562] 2026-12-13 · v0.11.0 B5 复核 R1/R2/R3 三视角回改（errors 契约接通 + MCP 清单读面 ungated 迁移 + 素材诚实修正）
+
+- **时间**: 2026-12-13 12:30–13:30
+- **类型**: 复核回改（B5 复核链 R1 `R1-data-migration.md` / R2 `R2-api-chain.md` / R3 `R3-pricing-honesty.md`）
+- **关联文件**: `backend/services/info_filter_gate.py`（errors 写入方 + 日志键）；`backend/scheduler/jobs/collect.py`（crash 返回 errors summary）；`backend/tests/test_semantic_filter_gate.py`（+1 errors 用例）；`backend/api/mcp_settings_api.py`（新 GET /api/settings/mcp/tools + _schema_of，99→141 行）；`backend/api/mcp_types.py`（get_hotspot/add_favorite fastapi_path 声明纠偏）；`backend/services/mcp_registry_service.py`（partial rows warning）；`backend/tests/test_fr18_mcp_tools.py`（+3：配对守卫/端点/回退）；`frontend/src/api/settings/intelligence.ts` + `MCPSettingsCard.tsx/.test.tsx`（ungated 迁移 + enabled 三态 + 409 detail 透传 + 2 用例）；`backend/api/mcp.py` / `backend/mcp_stdio_main.py`（注释 23→21）；10 个 `*_down.sql`（schema_version 用法注记）+ `157_*_down.sql`（误恢复边界注记）；`scripts/fr14_data_hygiene.py`（COALESCE + 快照防覆盖）；`docs/v0.11.0/PRICING_PAGE_DRAFT.html`（买断→形态待定 / Copilot 行 / footer）；`docs/v0.11.0/FR18_SPLIT_REVIEW.md`（§3 活库 23 行如实 + 端点迁移）；`docs/v0.11.0/FR14_DATA_HYGIENE.md`（156 up / 13+23 passed / 7 日窗口径 / schema_version 注记）
+- **问题描述**: 三 reviewer 独立复核 B5 六 commit。成立问题：R1-F1 errors 分流后成死字段（真 DB 写失败无计数路径、collect except 吞 None→job 记 ok——FR-14⑥「errors 留给真失败」契约实际未闭合）；R1-F2 日志 `fail_open={summary['errors']}` 读错键恒 0；R1-F3 157 down 对「up 前已因他因停用」行会误恢复（best-effort 固有，活库 0 实害）；R1-F7 手工 down 后 schema_version 不清 → 重启静默跳过重放缺列炸；R1-F8 hygiene `NULL||x` 吞处置原因 + 固定名快照覆盖风险；R2-P1-1（=R3-P3）MCP 卡清单/状态读面挂默认关的 extensions.mcp 调试门 → 默认装机「0 工具」且徽章虚显「已启用」——**FR-18 surfaced 声明在默认配置下不成立**；R2-P2-1/R3 三处源码注释残留「23」；R2-P3-1 双清单等长换序无守卫；R2-P3-2 registry 部分行缺失时 disabled 被无声吞；R2-P3-3 前端 409 固定文案吞后端 detail；R3-P1 定价素材把「买断」写成已定（D16 只裁价位留窗，形态未拍板）；R3-P2 切分复核用完成时态声称「registry 已收敛 21」（活库实测 23，且 expired 态启动不跑 seed/prune 永不收敛）；R3-P4 免费列「建议生成」与已锁 proposals 情报流建议卡并存的边界句未进正文；R3-low /api/collect 不存在（实为 /api/refresh）、advice 前缀 /api/v1/advice、footer 版本、19 路概括。
+- **实现思路（含技术决策原因）**:
+  1. **F1 errors 接通**：判别成功后的打标写库段 try/except → `errors+=1` + warning + continue（单条失败不中断整轮，未打标下轮重判自愈）；commit 级失败 → errors+=1 + `skipped_reason='commit_failed'`；collect.py crash 路径从 `return None` 改返回 errors=1 的 summary——`_runtime`「errors>0→failed」契约恢复可查询。决策：不在 semantic_verdict 调用处 catch（其恒 fail_open 不抛，catch 是死代码）。
+  2. **P1-1 清单读面迁移**：新 `GET /api/settings/mcp/tools`（ungated 基础设施，与 PUT 同家）——registry-first，空表回退代码 MCP_TOOLS 清单（_schema_of 处理 kl_status 无 input_model）+ note 如实声明；响应带 `server_enabled`。前端 getMCPTools 切新端点；`enabled` 初值 true→**null 三态**（未知≠已启用，徽章「状态未知」warn 色），server_enabled 优先 gated status 兜底。决策：不拆 extensions.mcp 默认值（双开关契约有历史裁决），迁读面而非开门——调试路由语义保留。
+  3. **P3-1 配对守卫**：新用例用 client.app OpenAPI 把 MCP_TOOL_OPERATION_IDS[i] 解析到 path+method，与 MCP_TOOLS[i] 声明逐位对照（路径模板归一化 {参数名}，method 严格）。**首跑即抓到两处真实声明漂移**：get_hotspot 声明 {hotspot_id} 实为 {item_id}、add_favorite 声明 /api/favorites 实为 MCP 入口 /api/favorites/by-hotspot → 修 mcp_types 声明（该字段无程序消费方，纠偏零风险；行数守卫 mcp_types 247 上限踩线，注释并入 description）。
+  4. **文档诚实**：买断→「付费形态待定（D16 未裁形态）」；对照表加「情报流建议卡（proposals 域）试用到期后锁定」行；§3 改为「活库实测仍 23 行，收敛需一次非锁定态重启（expired 不 seed/prune——R3-P2 新登记观察）」；footer 注明发布目标 vs 当前开发基线 0.8.12。
+  5. **F7/F8/F3**：10 down 文件统一插「手工回滚须 DELETE FROM schema_version WHERE version='<up stem>'」注记（首版误写含 _down 后缀，实核 db.py:426 version=f.stem 后修正）；hygiene error_msg COALESCE 兜底 + 重跑快照带时间戳不覆盖取证件；157 down 加误恢复边界声明（灾备前先 SELECT 复核名单）。
+- **核心变更**: errors 契约从「文档声称」变成「有写入方+有测试」；MCP 卡在默认配置下真正可用；素材页无未裁决项被写成已定。
+- **测试验证（命令 + 实测数字）**:
+  ```
+  $ pytest backend/tests/test_semantic_filter_gate.py -q                  # 13 passed（+errors 用例）
+  $ pytest backend/tests/test_fr18_mcp_tools.py -q                        # 8 passed（+配对/端点/回退）
+  $ pytest backend/tests/test_api_layer_guard.py test_layering_guard.py … # 守卫 14 passed
+  $ ruff check backend/ scripts/                                          # exit 0
+  $ vitest run src/components/settings/MCPSettingsCard.test.tsx           # 13 passed（+ungated/未知态）
+  $ vitest run（前端全量）                                                 # 931 passed
+  $ pytest backend/tests/ -q（全量）                                       # 5,232 passed / 5 skipped
+  ```
+- **潜在风险**: ① ungated 清单端点无鉴权面扩——与 /api/settings/mcp/* 同家既有语义（单机无多用户），非新增暴露；② 活库 23→21 收敛仍依赖非锁定态重启（expired 态永不 seed/prune 属设计（付费面锁定），B6 窗若 owner 已签 license 则自然收敛）；③ 双清单换序守卫依赖 OpenAPI 解析——路由若加 tags 分组挪动路径会红（属期望行为）；④ R2-P3-4 并发连点两工具回滚基线短暂过期——单机 UI 概率极低，未修，入观察池。
 ## [DEV-0561] 2026-12-13 · feat(v0.11.0 B5): FR-18 MCP 产品化 surfaced — 单工具启停 + registry 收敛 + 定价素材草案（送审）
 
 - **类型**: 功能实现 + 送审素材（v0.11.0 B5 第六 FR）
@@ -17,7 +41,7 @@
 
 - **类型**: 批次实施（B5 FR-14，7 子项全落）
 - **关联文件**: `ruff.toml`（S110 入 select、ignore 删除、scripts 豁免）；backend 45 文件 65 处 `# noqa: S110  # 原因`；`backend/repository/migrations/151~160_*_down.sql`（10 新）；`backend/tests/test_fr14_silent_pass.py`（新 3）/ `test_fr14_migration_down.py`（新 4）/ `test_fr14_readonly_guard.py`（新 3）；`backend/services/info_filter_gate.py` + `backend/scheduler/jobs/collect.py`（⑥）；`scripts/fr14_data_hygiene.py`（新）；`docs/v0.11.0/FR14_DATA_HYGIENE.md`（新）；`CLAUDE.md`/`docs/ARCHITECTURE.md`（migrations 157→167）
-- **问题描述**: v0.11.0 FR-14 七子项——65 处立即 pass、149 up/1 down、kl_dead_letters、v1_signals、ai_scores 孤儿、semantic_filter 失败率、_now_iso。
+- **问题描述**: v0.11.0 FR-14 七子项——65 处立即 pass、156 up/1 down、kl_dead_letters、v1_signals、ai_scores 孤儿、semantic_filter 失败率、_now_iso。（R1 复核 F4 更正：原误记「149 up」，实测 001-160 缺 066-069 = 156 个 up 文件）
 - **实现思路（含技术决策原因）**:
   1. **①S110**: 65 处逐条读上下文，全部为有意 fail-soft（SSE/审计/ROLLBACK 兜底/缓存写/停机收尾）→ 选「带原因标注」而非改日志（热路径加日志噪音负收益）；`# noqa: S110  # 原因` 落 except 行 + ruff select 纳入 S110 → **CI 即防回潮守卫**（规则 12），守卫测试只补 ruff 做不到的「noqa 必须带原因」与「配置回退防御」。RUF100 验证：S110 不入 select 时 65 noqa 全判 unused → 必须成对改配置。
   2. **②down**: 命名 `*_down.sql` 走 runner 既有排除规约（db.py:415，先例 046）；schema 类真实可逆（sqlite 3.54 DROP COLUMN 实测 OK），数据类按 notes 标记尽力回滚且 152 不可逆处如实注明；回归 = 空库全链 up→逆序 down→再 up 快照复原 + 152 三行去重语义 + 155/156/157 链标记摘净。预检断言先写错（fresh 库 command_log 已被 153 DROP）→ 修正为「153 down 重建→再 up 又删」闭环。
@@ -32,7 +56,7 @@
   $ pytest backend/tests/test_fr14_silent_pass.py -q        # 3 passed
   $ pytest backend/tests/test_fr14_migration_down.py -q     # 4 passed
   $ pytest backend/tests/test_fr14_readonly_guard.py -q     # 3 passed
-  $ pytest backend/tests/test_semantic_filter_gate.py ... -q # 24 passed（含新 budget 用例）
+  $ pytest backend/tests/test_semantic_filter_gate.py -q   # 单文件 13 passed（含复核回改的 errors 用例；四文件集 23——R1-F5 更正原「24」）
   $ python3 scripts/fr14_data_hygiene.py --apply   # 孤儿 25865→0（快照 3.0MB）；dead_letters 319/319=100%
   $ pytest backend/tests/ -q                        # 全量终基线 5,228 passed / 5 skipped（578.60s，+16=FR-14 11 + FR-18 5，零倒退）
   ```
@@ -159,13 +183,3 @@
 - **核心变更**: routers 83→84（run_receipt_api，白名单+注册+parity 无关——新端点非前端消费）；白名单 registry 3→11 且生产 app openapi 存在性守卫（指向不存在路径即红）；活库 demo adoption 行 outcome_note 标注（保留不删）；后端新 10 用例、前端新 12 用例。
 - **测试验证**（实测）: `test_fr8_read_surface.py`+`test_agent_engine.py`+`test_agent_engine_b1.py` → **107 passed**（2026-12-13 复验轮逐组合实测钉死；`test_agent_engine*` 全 glob 为 134）（含 11 端点钉值+禁模板断言）；`test_fr7_adoption_boost.py` → **5 passed**（提升/封顶/不放宽门槛/窗口/非 adopted 五语义）；关联域抽查 `test_intel_api + test_v2_run_receipts + test_kl_pipeline + test_advice_api` → 48 passed；后端全量 `pytest backend/tests/` → **5143 passed / 5 skipped**（471.83s，-x 无中断）；前端 `vitest run` → **910 passed**（基线 898+12）· `tsc --noEmit` 0 错；drill v0810 **4/4** + v0811 **6/6** 全 PASS（引擎 spawn 物化链自动带新端点）；`generate_meta --check` OK（7/7 文档）；parity 存量 15 条 MISS 无新增；活库冒烟：intel/detail 200 真实行、run-receipts 404/200（真实 rcpt）、api_layer 守卫（run_receipt_api 45≤150、intel_api 125≤150）。
 - **潜在风险**: ① action.list 的 run 链依赖用户先建 action，引擎空库时 run.list 恒空——如实属「态势」语义非 bug；② boost 为读时实时计算（无日批），「次日排序变化」验收在实现上更强（采用后立即可见），B6 复核按「变化可见」口径认；③ 干净机 onboarding 5 步**走查 checklist 未做**（需真实新环境，留 B6 前 owner）；④ FR-7 真实 adoption ≥3 与 FR-6 生产 run 同为观察窗/恢复窗项，本轮只收机制面（两层制）。
-## [DEV-0548] 2026-12-13 · v0.11.0 B2 复核 R1 双视角回改（sweep 保护人工回退 + 终态映射诚实 + 文档数字清扫）
-
-- **时间**: 2026-12-13 01:15–01:50
-- **类型**: 复核回改（B2 双 reviewer R1 轮发现的处置，先例 DEV-0543/0544 单立条目）
-- **关联文件**: commit `bd53892d`（兼容视角 P1-P6）+ `df6e906f`（链正确性 P1-P6）+ 本批 N1-N4（README.md / PROJECT.md / CLAUDE.md / `approvalModel.test.ts`）+ `reviews/v0.11.0-b2/round1-*.md`
-- **问题描述**: R1 双 reviewer 判链的失败态/终态派生不成立（P1 revert_auto 被 6h sweep 覆写=阻断级；P2 action done 集用不存在值 `completed`；P3 rejected action 过闸假 done 污染审计；P5 run failed/plan rejected/judgment retracted 误标 ready/done；P6 advice allowed_actions 契约滞后 escalate）+ 兼容面 backfill 脚本自动确认漏标 source。
-- **实现思路**: (1) sweep 循环开头对 `status_source=='human'` 直接 continue（不确认/不归档/不计溢出）——「人工动作不可被机器撤销」落为可执行分支，对照组 NULL 存量仍自动确认（不矫枉过正）；(2) 三态映射与库内真实状态机逐一对齐（action 7 态真值取 action_service、run 取 run_service._RUN_ALLOWED_ACTIONS、plan 信封 draft/approved/rejected），终局态在**显示与步执行两侧同步**改 failed/抛 ApprovalFlowError——只改显示不改 advance 会留「按钮可点必 409」误导；(3) P4（start 两步非原子的 running-无-run 残留）flow 层无法代偿，如实给运维指引后进观察池；(4) 守卫测试用「删除修复行→测试变红」的突变实验验证有效性（R2 reviewer 在 /tmp 副本实测两组形态均被抓住）。
-- **核心变更**: 新增回归 5 用例（终态映射 1、rejected 阻断+审计计数 1、sweep 保护 1、其余见 bd53892d）；`_ensure_material` 幂等复用台账 hash；`approvalModel.test.ts` fixture 死值 escalated→confirmed+case_id；README services 138→154、PROJECT repo 数/迁移叙述、CLAUDE 51→50 repo 文件数清扫。
-- **测试验证**（实测）: 后端全量 **5,133 passed / 5 skipped / 0 failed @456s**（R2 兼容 reviewer 独立复跑同数 5,133@528s）；前端 125 files / **898 passed**；tsc 0；`test_approval_flow` 10 passed；meta --check OK。
-- **潜在风险**: 守卫为白名单制（清单外新增自动确认文件不会被捕获）——docstring 已自述约定，依赖 review 时补清单；parity 存量 15 条 MISS 观察池未动（B5 处置）。

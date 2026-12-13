@@ -18,6 +18,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getMCPConfig, getMCPStatus, getMCPTools, putMCPEnabled, putMCPToolEnabled } from '../../api/settings';
 import type { MCPTool } from '../../api/settings';
+import { getApiErrorMessage } from '../../lib/api';
 import { Icon } from '../../primitives/Icon';
 import { StatusBadge } from '../../primitives/StatusBadge';
 import { DataTable, type DataTableColumn } from '../../primitives/DataTable';
@@ -82,7 +83,8 @@ interface MCPSettingsCardProps {
 }
 
 export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
-  const [enabled, setEnabled] = useState(true);
+  // R2-P1-1 回改: null = 状态未知 (ungated 读面未返回 server_enabled 前不得虚显「已启用」)
+  const [enabled, setEnabled] = useState<boolean | null>(null);
   const [tools, setTools] = useState<MCPTool[]>([]);
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -107,12 +109,17 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
           getMCPConfig().catch(() => null),
         ]);
         if (cancelled) return;
-        if (statusData) {
+        // 清单端点已迁 ungated (R2-P1-1): server_enabled 优先, gated status 兜底
+        if (typeof toolsData?.server_enabled === 'boolean') {
+          setEnabled(toolsData.server_enabled);
+        } else if (statusData) {
           setEnabled(Boolean(statusData.enabled));
         }
         if (toolsData) {
           setTools(toolsData.tools || []);
         }
+        // registry 未 seed 等如实提示 (note 由后端给)
+        if (toolsData?.note) console.info('mcp tools note:', toolsData.note);
         if (configData) {
           if (configData.stdio?.mcpServers) {
             setStdioConfig(JSON.stringify(configData.stdio, null, 2));
@@ -161,7 +168,9 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
         setToast(`工具 ${tool.name} 已${next ? '启用' : '停用'} (重启后生效)`);
       } catch (err) {
         setTools(prev);
-        setToast(`工具 ${tool.name} 启停失败, 已回滚`);
+        // R2-P3-3: 透传后端信封文案 (409「registry 未 seed…」), 不吞 detail
+        const why = getApiErrorMessage(err) || '未知错误';
+        setToast(`工具 ${tool.name} 启停失败 (${why}), 已回滚`);
         console.warn('mcp tool toggle failed', err);
       } finally {
         setBusyTool(null);
@@ -218,7 +227,8 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
           stdio 用于本地 IDE, sse 用于远端调用; 启停变更重启后生效。
         </p>
         <div className="st-headops">
-          <StatusBadge tone={enabled ? 'ok' : 'neutral'} dot>{enabled ? '已启用' : '已禁用'}
+          <StatusBadge tone={enabled === null ? 'warn' : enabled ? 'ok' : 'neutral'} dot>
+            {enabled === null ? '状态未知' : enabled ? '已启用' : '已禁用'}
           </StatusBadge>
         </div>
       </div>
@@ -231,10 +241,10 @@ export function MCPSettingsCard({ open }: MCPSettingsCardProps) {
             <div className="st-ctrl">
               <button
                 role="switch"
-                aria-checked={enabled}
+                aria-checked={Boolean(enabled)}
                 disabled={loading}
                 className="st-switch"
-                onClick={() => onToggle(!enabled)}
+                onClick={() => onToggle(!(enabled ?? false))}
                 style={{ width: 32, height: 16 }}
               />
               {saved && (

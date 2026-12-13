@@ -59,7 +59,7 @@ MCP_TOOLS = [
         "category": "read",
         "description": "获取单条 hotspot 详情",
         "input_model": GetHotspotInput,
-        "fastapi_path": "/api/hotspots/{hotspot_id}",
+        "fastapi_path": "/api/hotspots/{item_id}",
         "method": "GET",
     },
     {
@@ -90,9 +90,9 @@ MCP_TOOLS = [
     {
         "name": "add_favorite",
         "category": "write",
-        "description": "添加收藏 (created_via 自动设为 'mcp')",
+        "description": "添加收藏 (created_via 自动设为 'mcp'; MCP 入口路由 by-hotspot)",
         "input_model": AddFavoriteInput,
-        "fastapi_path": "/api/favorites",
+        "fastapi_path": "/api/favorites/by-hotspot",
         "method": "POST",
     },
     {

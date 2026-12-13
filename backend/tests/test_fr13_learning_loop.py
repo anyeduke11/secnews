@@ -51,13 +51,17 @@ def _now_iso(minutes_ago: int = 0) -> str:
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).isoformat()
 
 
-def _attention(item_id: str, event_type: str, minutes_ago: int) -> None:
+def _attention_at(item_id: str, event_type: str, created_at: str) -> None:
     conn = get_connection()
     conn.execute(
         "INSERT INTO attention_events (item_id, event_type, detail_json, created_at) "
         "VALUES (?, ?, '{}', ?)",
-        (item_id, event_type, _now_iso(minutes_ago)),
+        (item_id, event_type, created_at),
     )
+
+
+def _attention(item_id: str, event_type: str, minutes_ago: int) -> None:
+    _attention_at(item_id, event_type, _now_iso(minutes_ago))
 
 
 def _adopt(kid: str, case: str, decided_by: str) -> None:
@@ -105,8 +109,12 @@ def test_empty_db_honest_zero_state(temp_db: Path):
 
 # ------------------------------------------------------------------ 回流聚合
 def test_attention_daily_and_type_with_window(temp_db: Path):
-    _attention("k1", "view", minutes_ago=60)
-    _attention("k1", "dwell", minutes_ago=120)
+    # 日桶断言不能依赖墙钟「now-N 分钟」——CI 凌晨 UTC 跑时 now-120min 会跨日
+    # (substr(created_at,1,10) 两个键 → daily=2, 2026-12-13 run 49048909031 实证)。
+    # 显式锚定今日 UTC 两个固定时刻, 跨午夜/跨时区全免疫。
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    _attention_at("k1", "view", f"{today}T01:30:00+00:00")
+    _attention_at("k1", "dwell", f"{today}T09:00:00+00:00")
     _attention("k2", "view", minutes_ago=45 * 24 * 60)  # 45 天前 → 窗口外
     snap = aes.learning_loop_snapshot(30)
     att = snap["attention"]

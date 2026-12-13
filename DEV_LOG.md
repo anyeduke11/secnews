@@ -1,9 +1,19 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0550_DEV-0550.md`](docs/devlog/archive-DEV-0550_DEV-0550.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0551_DEV-0551.md`](docs/devlog/archive-DEV-0551_DEV-0551.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0565] 2026-12-13 · v0.11.0 CI 红修复：FR-13 日桶测试锚定今日时刻（跨午夜 flake）
+
+- **时间**: 2026-12-13 17:10–17:20
+- **类型**: CI 失败修复（@479366d5 run 49048909031，backend job 唯一红；其余 5 job 绿）
+- **关联文件**: `backend/tests/test_fr13_learning_loop.py`（`_attention` 拆出 `_attention_at`；窗口内两事件显式锚 `{today}T01:30Z/T09:00Z`）
+- **问题描述**: `test_attention_daily_and_type_with_window` 断言「两条同属今日 → daily 桶=1」，但事件时间戳用墙钟 `now-60min/now-120min`（UTC ISO）——CI 于 **UTC 01:17** 跑时 `now-120min` 落前一日，`substr(created_at,1,10)` 聚出 2 桶 → `assert 2 == 1` 红。潜伏时区/时刻依赖（FR-13 批引入即有，此前 CI 均未在 00:00–02:00 UTC 跑过），非 commit14/15 引入。
+- **实现思路（含技术决策原因）**: 修测试不修聚合——`daily` 按 UTC 日切是 FR-13 面板既定口径，生产语义正确；测试的「同属今日」意图必须与墙钟解耦，故改为**当日 UTC 固定时刻**锚定（01:30Z/09:00Z 双点，任何运行时刻都同日且间隔保序）。窗口外 45 天事件保持 `minutes_ago` 相对写法（30 天窗判定不受日切影响）。
+- **核心变更**: 日桶断言跨午夜/跨时区免疫；helper 拆分供后续 date 用例复用。
+- **测试验证**（实测）: `pytest backend/tests/test_fr13_learning_loop.py -q` → **8 passed**；`ruff check` → All checks passed；CI 重跑结果见 PROGRESS @commit16。
+- **潜在风险**: ① 同文件其他「近 N 分钟」类断言若未来改成**日粒度**断言会复发同型 flake——新增 date 桶断言必须显式锚定时刻；② 事件时间可能晚于运行墙钟（午夜后 30 分内跑则「今日 09:00Z」在未来）——聚合仅比字符串/做计数，无时序敏感断言，实测无影响。
 ## [DEV-0564] 2026-12-13 · v0.11.0 B6 硬步骤：FR-16 keygen 正式密钥对 + 自签发激活码（私钥永不入库）
 
 - **时间**: 2026-12-13 16:40–17:00
@@ -163,22 +173,3 @@
 - **核心变更**: 白名单 3 op（alerts.ack / intel.confirm / artifact.register，全部映射既有已鉴权 POST 端点）；config/agentdir/supervisor 三处集成；引擎 config.ts/main.ts 三闸装配；告警 UI 侧既有 AlertsPanel+ActiveAlertsBanner 复用 ack API 零改动（FR-9「UI 告警列表+ack」由 v0.7 既有面满足）；drill 打标源头既有（HOTSPOT_DRILL=1 → fire_alert detail.drill）。
 - **测试验证**（实测）: 后端 `test_fr9_writeback.py` → **15 passed**（3 op 注册/openapi 真实路由存在性/声明校验/防注入 ≥2 组/物化 roundtrip 0600/fail-closed 读回/开关翻转清残留/supervisor 两态/GET 红线不污染/升级 job 3 用例）；`test_feature_gates.py` → 49 passed（add_job=58 钉值）；引擎 `vitest run` → **91 passed**（既有 78+writeback 13）· `tsc --noEmit` 0 错 · `npm run build` 过；drill v0810 **4/4** + v0811 **6/6** 全 PASS（写回面落地后红线回归）；`generate_meta --fix` jobs 57→58 + `--check` OK（7/7）；triage 副本库 apply→rollback 往返验证（90→0→90）后活库 --apply：**critical 存量 90→0**（快照后新触发 id=716 一条真实活跃告警，非处置遗漏），acked_by=fr9-triage 90 行，detail.drill=1 1 行，快照 `data/fr9-triage/fr9-triage-snapshot-2026-12-12-202756.json`；后端终局全量 → **5,181 passed / 5 skipped**（461.94s；5,166 + fr9 15 用例）；PRD 263→实测 281/90 漂移登记于 PROGRESS。
 - **潜在风险**: ① builtin_act 真启用仍需 operator 同时设 WRITEBACK=1 + TOOLS 点名，默认部署零变化（有意 fail-closed，B6 试用数据后再评估放开）；② triage 归类是规则判定非逐条人工复核——快照+rollback 保证可逆，acked_by 区分人工 ack；③ escalation dispatch 无 channel 配置时空转（返回 dispatched:0，job 语义仍是打标+审计，提醒可见性等 B5 FR-10/告警渠道配置联调）；④ `alert_ack_sla_job` 与阈值 job 同走 dispatch 通道，channel 若配 webhook 会有 24h 周期重发（escalated_at cooldown 每 24h 放行一次，防刷屏语义）；⑤ PRD 数字 263 漂移需在 PROGRESS/B6 复核口径统一（登记观察池）。
-## [DEV-0551] 2026-12-13 · v0.11.0 B4 FR-16 许可与试用机制（Ed25519 离线激活 + 付费面锁定）
-
-- **时间**: 2026-12-13 03:10–04:05
-- **类型**: 功能实现（v0.11.0 B4 第一 FR，D11=a / D12=a+b 落地）
-- **关联文件**: 新建 `backend/license/{__init__,license_service,gate}.py`、`backend/api/license_api.py`、`scripts/license_issue.py`、`backend/tests/test_fr16_license.py`、`frontend/src/api/license.ts`、`frontend/src/components/settings/LicenseCard.{tsx,test.tsx}`；改 `backend/main.py`（中间件+MCP 装配）、`backend/api/_registry_extensions.py`、`backend/core/routers.py`、`backend/requirements.txt`、`frontend/src/components/settings/SettingsPage.tsx`
-- **问题描述**: 付费产品收费载体缺失（PRD FR-16）——无许可状态、无试用口径、过期后「行」域无锁定。
-- **实现思路**:
-  - 状态存储用 settings KV 单键 `license.v1`（先例 llm_degraded_mode：运行时可变状态不建新表不占迁移号；亦避免与 feature_gates.toml「开关」语义混淆）。命名显式避开 FR-3 的 `advice_trial_tier`（语义无关）。
-  - 三态机: trial（首启懒起算 14 天全功能）/ active（Ed25519 验签 + 机器绑定 + 有效期）/ expired（试用尽且无有效 license、license 过期、或**时钟回拨超 300s 宽限**且无有效 license）。回拨口径：不猜哪边时钟真——无 license 用户锁付费面并提示校准（reason=clock_rollback 可解释）；持有效 license 者不受回拨误伤（签发链为准）。
-  - 付费面锁定 = 中间件单点（非散布 21 个 handler）: `LicenseGateMiddleware` 锁表与 PRODUCT_DESIGN §6.3 切分表逐行对齐（cases/actions/runs/agents/agent-engine/mcp 写方法 + alerts POST=ack），GET 全免、「研判域」写面（intel/advice confirm）按免费层放行——口径注记进 gate.py 头注释，FR-18 定价页素材须与此一致。402 + 统一错误 envelope（code/retryable/trace_id/version + locked_domain/reason）。
-  - 中间件顺序: add 在 TokenAuth 之前（Starlette 后加者在外）→ 许可判定位于 Host/token 守卫**内侧**，未认证探不到状态；`HOTSPOT_LICENSE_ENFORCE=0` 逃生阀（token 三态先例）。
-  - MCP 锁定在**装配层**: lifespan expired → 不挂 /mcp/sse（外部 agent 404 不崩溃）+ 日志明示 withheld；/api/mcp 写面同锁表覆盖。
-  - 机器指纹: ioreg IOPlatformUUID → /etc/machine-id → 弱兜底（warning 落日志），首次计算固化 settings（换机需重新申请激活码，「君子锁」强度 D11=a 已认）。
-  - 签发链: `scripts/license_issue.py keygen|issue`，私钥 `~/.hotspot-license/ed25519.pem`（0600，**永不入库**——PRD 红线）；仓库内 `PUBLIC_KEY_B64` 当前为**空占位**（activate 显式报「公钥未配置」不静默放行），owner 发布前 keygen 后替换常量并入 B6 发布清单。
-  - cryptography 此前仅传递依赖进 lock（crypto.py 已在隐式 import，干净机 install 有 ImportError 风险，R2 调研风险④）→ requirements.txt 显式声明。
-  - 前端: `/api/license` 客户端 + LicenseCard 挂 设置→个人画像（OnboardingReplayCard 后，真实分区实证）——三态徽标/倒计时/机器指纹一键复制/激活码输入；state 形状校验（非法响应走错误态不猜徽标）。
-- **核心变更**: 新许可包 + 2 端点（core 白名单 +1，routers 84→85）+ gate 中间件挂载 + MCP 装配判定 + 签发 CLI + 许可卡。
-- **测试验证**（实测）: `test_fr16_license.py` → **20 passed**（三态/验签 4 拒因/回拨 3/gate 402+免费域直通+逃生阀/锁表钉值/生产装配/P95 均 200 次 <100ms/CLI 签发契约——fixture 与脚本各写各的漂移由末例抓出：keygen 写 PKCS8 PEM 而 issue 曾按 raw seed 读，`load_pem_private_key` 修正 + 签发→验签→激活 E2E 实测 blob 302B/tampered 拒）；LicenseCard.test → **6 passed**；结构守卫 layering/cycle/api_layer/large_file → 17 passed；settings 组 25 files/121 passed；前端全量 **918 passed** · `tsc --noEmit` **0 错**；后端全量 **5,181 passed / 5 skipped**（461.94s，终局轮；5,146 基线 + fr16 20 用例，与首轮 5,166@19 用例算术链吻合）；`generate_meta --check` OK（routers 85/core 75）。
-- **潜在风险**: ① 活库首启即起算 trial（今天 12-13 起算 → **12-27 到期**），owner 须在到期前 keygen+自签发激活，否则行链 API 被自家锁——已列 B6 发布清单硬步骤；② 试用起算点为「后端进程首次读许可状态」，非 DMG 首装——单机自用口径可接受，定价页文案勿写成「装机起算」；③ 删库重装重置 trial（settings KV 与 DB 同生命周期）——「君子锁」已认，FR-18 宣传口径须一致；④ PUBLIC_KEY_B64 空占位期间 activate 恒拒——发布前替换是收口门槛；⑤ MCP stdio 入口（mcp_stdio_main）不经主 app lifespan，锁定仅覆盖 SSE 挂载面——stdio 直启属开发者路径，登记观察池。

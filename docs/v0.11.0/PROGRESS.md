@@ -174,6 +174,13 @@
 - 送审物（owner 过审不可自评）：`PRICING_PAGE_DRAFT.html`（诚实声明位/知免费·行+MCP 付费切分/D16 定价即将公布）+ `FR18_SPLIT_REVIEW.md`（切分表 vs `license/gate.py _LOCKED_PREFIXES` 逐行实测 + **边界①-④ owner 裁决清单**）。
 - 数字：`test_fr18_mcp_tools.py` 5 · `MCPSettingsCard.test.tsx` 11（+2）· 前端全量 **929** · tsc 0 · api 层/行数守卫全绿（mcp_config 177 踩上限零新增）· commit `2d0b5e65`。
 
+## B6 已启动（FR-16 keygen 硬步骤①，DEV-0564；观察窗基线 2026-12-13 实测）
+
+- **硬步骤①（完成）**：`scripts/license_issue.py keygen` 正式 Ed25519 对——私钥 `~/.hotspot-license/ed25519.pem`（0600，离线，永不入库，**owner 待办：异地加密备份**）；`PUBLIC_KEY_B64` 占位 `""` → 正式公钥入册（配对断言 True）；自签发 365 天 pro 激活码 `~/.hotspot-license/self_license.txt`（含机器指纹 `m-D383BC48…`、expires 2027-12-13，离线验签 OK，不入库）。**激活待重启走查**（当前 8000 进程载空钥旧码，R4-honesty N1 同源）：重启 → `/api/license` 指纹一致 → 设置页粘贴 → 三态断言 + registry 23→21 收敛 + 新端点活库复跑。12-27 trial 到期前为硬线。
+- **观察窗基线（只读实测 @12-13，非验收时点）**：FR-7 adoption **1 行且 demo_user（09-07）→ 真实 ≥3 未达标**，窗自 B2 收口起算；FR-13 attention_events **仍 0 行**（埋点已码未活——旧进程未载新码，重启后起计，14 天窗相应顺延）；FR-4 advice_drafts 近 7 日 **0** 新增（FR-12 真实非 intel 产出同样受制 LLM 供应 R1 面）；v1_runs 9 条最晚 12-02（无新生产 run）；registry 23 行等 prune。→ B6 复核以「重启后窗满」复跑为准，本块仅钉基线防口径漂移。
+
+- **CI 状态**：@34ce78d5 success；@15a0b8d0 被 `cancel-in-progress` 取代（非失败，@479366d5 树含其全部改动）；**@479366d5 backend job 红**——`test_fr13_learning_loop` 日桶断言跨午夜 flake（UTC 01:17 跑，`now-120min` 落前一日；非 B6 改动引入），修复锚定当日固定时刻（DEV-0565，8 passed）→ 待 @commit16 复绿。**教训**：CI 凌晨时段跑批暴露时区敏感测试，此类断言一律墙钟解耦（PITFALLS 已录）。
+
 ## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）
 
 - **FR-4 差距**：demo `v0.10.0-frontend-demo.html:224-390` 研判对象=intel draft（置信列/auto 0.9 留痕/revert/循环日只认人工，archive 不计）；现 `AdviceQueuePanel.tsx` 有筛选/单条采纳/驳回留痕，缺批量处置与自动确认可视化；后端 `advice_api.py`/`intel_api.py` 全部单条端点，**无批量 confirm/dismiss**；auto 段=`jobs/maintenance.py:99-112`（`HOTSPOT_INTEL_AUTO_CONFIRM_CONF` 默认 0.9）

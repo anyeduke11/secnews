@@ -122,6 +122,56 @@ def test_enabled_operation_ids_filters_and_failopens(seeded):
         list(MCP_TOOL_OPERATION_IDS)
 
 
+def test_gate_gap_warns_loudly(client, seeded, monkeypatch, caplog):
+    """R4-api N1 守卫: 声明在册但路由未注册的 op id 必须 loud 告警。
+
+    fastapi-mcp 对 include_operations 里解析不到的 op **静默丢弃** → 默认
+    extensions.mcp=false 时「清单 21 / 实暴露 16」无声。测试环境 conftest
+    把门全开 (见 test_operation_ids_pair…, 配对测试全绿即证), 故此处
+    monkeypatch 门只关 mcp 再重建 app → 差集须命中 5 个入门内路由的 op。
+    """
+    import logging
+
+    from backend.api import register_routers
+    from backend.api.mcp_operations import MCP_TOOL_OPERATION_IDS
+    from backend.api.mcp_types import MCP_TOOLS
+    from backend.services.mcp_registry_service import enabled_operation_ids
+
+    monkeypatch.setattr(
+        "backend.extensions.is_extension_enabled",
+        lambda name: name != "mcp",
+    )
+    app = FastAPI()
+    register_routers(app)
+    with caplog.at_level(logging.WARNING, logger="hotspot.mcp_registry"):
+        kept = enabled_operation_ids(
+            [t["name"] for t in MCP_TOOLS], MCP_TOOL_OPERATION_IDS, app=app
+        )
+    assert kept == list(MCP_TOOL_OPERATION_IDS)  # 返回值不变 (fail-open 语义)
+    gaps = [r for r in caplog.records if "exposure gap" in r.getMessage()]
+    assert len(gaps) == 1, [r.getMessage() for r in caplog.records]
+    msg = gaps[0].getMessage()
+    assert "5/21" in msg
+    assert "kl_enqueue_api_mcp_kl_enqueue_post" in msg
+    assert "get_personal_profile_api_profile_get" in msg
+
+
+def test_no_gap_warning_when_all_registered(client, seeded, caplog):
+    """门全开 (测试默认态): 21 op 全可解析 → 不得误报差集告警。"""
+    import logging
+
+    from backend.api.mcp_operations import MCP_TOOL_OPERATION_IDS
+    from backend.api.mcp_types import MCP_TOOLS
+    from backend.services.mcp_registry_service import enabled_operation_ids
+
+    with caplog.at_level(logging.WARNING, logger="hotspot.mcp_registry"):
+        enabled_operation_ids(
+            [t["name"] for t in MCP_TOOLS], MCP_TOOL_OPERATION_IDS,
+            app=client.app,
+        )
+    assert not [r for r in caplog.records if "exposure gap" in r.getMessage()]
+
+
 # ── 端点 ────────────────────────────────────────────────────────────
 
 

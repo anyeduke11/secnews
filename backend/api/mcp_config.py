@@ -66,7 +66,7 @@ def build_mcp_server(app):
     """构建 FastApiMCP 实例 (按 MCP_TOOLS 列表 include_operations)。
 
     FR-18: include 集合经 mcp_tool_registry.enabled 过滤, 启动期生效 (启停
-    改动重启后完整, 与全局 feature.mcp 同语义; fail-open 口径见 service)。
+    改动重启后完整, 与全局 feature.mcp 同语义; fail-open 与差集告警见 service)。
     Returns: FastApiMCP instance, 或 None (feature 关闭时)
     """
     if not is_mcp_enabled():
@@ -85,7 +85,7 @@ def build_mcp_server(app):
             "Hotspot Knowledge MCP Server — 让 AI Agent 通过标准 MCP 协议"
             " 读写本地知识库 (MCP_TOOLS 注册表, 21 个, 可按 tool 启停)"
         ),
-        include_operations=enabled_operation_ids([t["name"] for t in MCP_TOOLS], MCP_TOOL_OPERATION_IDS),
+        include_operations=enabled_operation_ids([t["name"] for t in MCP_TOOLS], MCP_TOOL_OPERATION_IDS, app=app),
     )
     return mcp
 

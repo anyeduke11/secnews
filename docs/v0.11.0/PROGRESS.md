@@ -1,8 +1,8 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B5 复核回改后终量，2026-12-13 DEV-0562）：后端 5,232 passed / 5 skipped · 前端 931 passed · tsc 0 错 · `generate_meta --check` OK（routers 86 / services 156 / jobs 58 / migrations 167）· drill 4/4+6/6。
-> 最后更新：2026-12-13 13:40
+> 基线不可退（B5 R4 残余处置后终量，2026-12-13 DEV-0562/0563）：后端 5,234 passed / 5 skipped · 前端 931 passed · tsc 0 错 · `generate_meta --check` OK（routers 86 / services 156 / jobs 58 / migrations 167）· drill 4/4+6/6。
+> 最后更新：2026-12-13 16:20
 
 ## 批次状态
 
@@ -13,7 +13,7 @@
 | B2 行链贯通 | ✅ 代码面收口 | FR-4 `59b3a7d6` + FR-6 机制面 `b08d84b7` + FR-5 `68c9e1e6` + 回改 `bd53892d`/`df6e906f`/`efbe6110`/`d971c8c3`；双视角 R1→R2→R3 闭环（`reviews/v0.11.0-b2/SUMMARY.md`，R3 三项成立）；CI df6e906f 全绿、d971c8c3 在跑；观察窗项 + FR-6 生产 run 活库执行留 LLM 恢复窗（两层制不阻断） |
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
 | B4 商业载体 | ✅ 收口成立（2026-12-13） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件；复核链 R1/R2→回改 d1dda426→复验 R3（F-I 首判不成立→重做 8b338791→复验成立，四缺陷终态全成立）；后端 5,183/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · CI @8b338791 success · `reviews/v0.11.0-b4/SUMMARY.md`；残留待 owner 见 SUMMARY（keygen 12-27 硬步骤等） |
-| B5 收敛与可见 | 🟡 代码面完成 + R1 回改（待复验） | 六 FR ✅（FR-10/11/12/13/14/18，DEV-0556~0559 + 9f8dc458/2d0b5e65，CI @e6863248 success）；三视角复核 R1/R2/R3 已回（`reviews/v0.11.0-b5/`）：R1 数据迁移（down 六维互逆独立复算成立，F1 errors 死字段等 8 项）、R2 api 链路（fail-open 四态/纪律成立，P1-1 清单读面 gated 断链等 6 项）、R3 商业诚实（切分表-代码一致成立，买断写成已定/活库 23 行时态等 4+低项）；回改全部落地（DEV-0562，errors 契约接通 / ungated 清单端点+三态徽章 / 配对守卫抓出 2 处真实路径声明漂移 / 素材买断→待定）；终量 5,232/931；下一步 = reviewer 复验 → SUMMARY |
+| B5 收敛与可见 | 🟡 代码面完成 + 回改 + R4 复验通过（N1 决策卡待 owner） | 六 FR ✅（FR-10/11/12/13/14/18，DEV-0556~0559 + 9f8dc458/2d0b5e65，CI @e6863248 success）；三视角复核 R1/R2/R3 已回（`reviews/v0.11.0-b5/`）：R1 数据迁移（down 六维互逆独立复算成立，F1 errors 死字段等 8 项）、R2 api 链路（fail-open 四态/纪律成立，P1-1 清单读面 gated 断链等 6 项）、R3 商业诚实（切分表-代码一致成立，买断写成已定/活库 23 行时态等 4+低项）；回改全部落地（DEV-0562，errors 契约接通 / ungated 清单端点+三态徽章 / 配对守卫抓出 2 处真实路径声明漂移 / 素材买断→待定）；**R4 三视角复验全回**：data 全修复无阻断、api 通过带 P1 尾账 N1（默认门暴露 16/21）、honesty 通过附注（N2/N3/N5）→ N1 启动差集告警+双向守卫已落地（DEV-0563，test_fr18 10 passed），un-gating 决策卡 A/B 待 owner（FR18_SPLIT_REVIEW.md §6）；终量 5,232/931；下一步 = CI 绿 → SUMMARY 收口 → B6 |
 | B6 发布收口 | ⬜ 未开始 | 观察窗复核、v0.11.0 tag、FR-16 keygen 硬步骤、发布门 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
@@ -52,7 +52,7 @@
 - **B5 FR-13 轮（@2026-12-13）**：① 12-10 快照「summaries 停 W44 / feed 停 2026-11」被当轮实测推翻（W50 已生成、feed 属 30 天沉降节奏）——FR 问题描述类快照数字在实施当日必须复跑，设计文档快照只作线索不作验收依据；② 面板每次进入 /knowledge 全表 COUNT 聚合（adoptions/dead_letters），当前毫秒级，数据涨大后需 TTL 缓存（heatmap 无缓存同型先例）→ 观察；③ attention_events 真实增长属生产观察项（埋点已接线，活库仍 0 行）→ B6 窗满按 PRD 验收「>0 且 14 天增长」；④ `docs/ARCHITECTURE.md` 模块地图顶部框「SentinelShell NAV3」为 prose 残留（真源 NAV4），generate_meta 槽位不覆盖该短语——prose 漂移守卫候选（B3-① 同类实证再+1）→ 随手批
 - **B5 FR-12 轮（@2026-12-13）**：① tick 自动 QA 未接（熔断期 job 刷 session-keys 风险）→ 真实回合成功率稳定后再扩面；② QA 历史仅保留最近一次（body_json 单键），多轮质检需独立表 → 观察池；③ advisor.md 生成侧直读路径与 skills.py 注入面双轨并存，统一属引擎扩面后续
 - **B5 FR-14 轮（@2026-12-13）**：① semantic_filter 修复后「失败率 <10%」终验需修复后运行数据 → B6 窗复跑（FR14_DATA_HYGIENE.md 附复跑命令）；② tick 预算 1200s 下 R1 长期持续时每 tick 判别量下降（24h 窗口 48 ticks 容量足够无丢失面）→ 观察；③ PRD FR-14「semantic_filter 失败率」口径未指明 tick vs 调用——本轮按 job_runs tick 口径执行并在文档双口径拆分登记，B6 验收措辞需钉口径；④ job_runs.meta_json 既有行 meta 全 NULL 不回溯（新轮次起可观测）→ 无需处置，记录即可
-- **B5 FR-18 轮（@2026-12-13）**：① MCP_TOOLS.name↔operation_ids 双清单 index 对齐脆弱——长度守卫+错位全集兜底，长期应合并为单清单（带 tool 元数据一张表）→ 观察池；② tool 启停「重启后生效」语义与全局 toggle 一致，用户预期管理靠 toast 文案——定价素材过审时 owner 一并复核文案；③ 活库 23→21 收敛依赖 owner 下次重启（测试已钉收敛语义，勿手改 owner 域数据）；④ 切分表边界①-④（wiki_write 域归属/proposals 过锁/Pi 表措辞 vs GET 可读/stdio 旁路加 paid_locked 检查）待 owner 裁决 → FR18_SPLIT_REVIEW.md §6；⑤ **复核 R3-P2**：expired 态启动不跑 seed/prune（main.py paid_locked 分支）→ 活库 registry 收敛 21 依赖一次**非锁定态**重启（FR-16 激活后自然发生），B6 活库复验一并核；⑥ **复核 R2-P3-4**：并发连点两个工具 switch 的乐观更新回滚基线短暂过期（单机单用户 UI 概率极低）→ 观察
+- **B5 FR-18 轮（@2026-12-13）**：① MCP_TOOLS.name↔operation_ids 双清单 index 对齐脆弱——长度守卫+错位全集兜底，长期应合并为单清单（带 tool 元数据一张表）→ 观察池；② tool 启停「重启后生效」语义与全局 toggle 一致，用户预期管理靠 toast 文案——定价素材过审时 owner 一并复核文案；③ 活库 23→21 收敛依赖 owner 下次重启（测试已钉收敛语义，勿手改 owner 域数据）；④ 切分表边界①-④（wiki_write 域归属/proposals 过锁/Pi 表措辞 vs GET 可读/stdio 旁路加 paid_locked 检查）待 owner 裁决 → FR18_SPLIT_REVIEW.md §6；⑤ **复核 R3-P2**：expired 态启动不跑 seed/prune（main.py paid_locked 分支）→ 活库 registry 收敛 21 依赖一次**非锁定态**重启（FR-16 激活后自然发生），B6 活库复验一并核；未收敛窗内卡片按 registry-first 渲染 dsh_* 2 行、点击 switch 必 404（R4-N2，自愈型，重启 prune 后消失）；⑥ **复核 R2-P3-4**：并发连点两个工具 switch 的乐观更新回滚基线短暂过期（单机单用户 UI 概率极低）→ 观察；⑦ **复核 R4-N1（P1）**：默认 `extensions.mcp=false` → handler 路由（mcp_adapters/kl_router）不注册，fastapi-mcp 静默丢弃 → 出厂真实暴露 16/21 而卡片宣称 21 → 启动差集告警+双向守卫已落地（本 commit），本体解绑（选项 A，core_routers 76→78）或登记豁免（选项 B）= owner 决策卡 → FR18_SPLIT_REVIEW.md §6
 - **B4 轮（@2026-12-13）**：① PRD FR-9「263 条」与活库实测 281（90 critical + 191 warn）漂移——B6 复核口径统一，文档数字以实测为准；② MCP stdio 直启不经 lifespan，FR-16 锁定仅覆盖 SSE 挂载面（开发者路径，DEV-0551 风险⑤）；③ alert_ack_sla_job 无 channel 配置时 dispatch 空转（dispatched:0），提醒可见性依赖 B5 告警渠道联调；④ FR-9 body 参数必填性沿用 registry 同款软约束（description+422 兜底，同 B3-④ 未解）；⑤ 干净机 FR-17 走查 + FR-16 首启 trial 起算点口径（后端首读非装机）→ owner/定价页素材；⑥ 复验 N-2：`POST /api/wiki/write`（MCP 21 tools 家族唯一 HTTP 直连写面）不在 FR-16 锁表——与 proposals 域 copilot-draft/draft-judgment/failed 随前缀过度锁定同属切分表边界，并 FR-18 定价页素材 owner 复核一并裁决；⑦ 复验 N-4：`generate_meta --classify` 不校验路径存在性（不存在路径也输出 core），工具卫生候选；⑧ 复验测试学训：钉值样例必须取自产生器实际输出形态（F-I 首轮红测漏网根因，DEV-0555）
 
 ## B2 已完成（FR-4 研判队列批量处置，DEV-0546）

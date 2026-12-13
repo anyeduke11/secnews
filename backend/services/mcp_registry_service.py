@@ -21,14 +21,51 @@ log = logging.getLogger("hotspot.mcp_registry")
 
 
 def enabled_operation_ids(
-    tool_names: Sequence[str], operation_ids: Sequence[str]
+    tool_names: Sequence[str], operation_ids: Sequence[str], app=None
 ) -> list[str]:
     """按 registry.enabled 过滤 MCP 暴露面的 operation id。
 
-    tool_names 与 operation_ids 为 index 对齐的双清单 (mcp_operations.py
-    注释逐行标注对应关系) —— 两表长度不一致即返回全集并 warning
-    (宁可全暴露也不让过滤静默吃 tool)。
+    app 传入时额外做「注册面差集」告警 (R4-api N1): 保留的 op id 若因
+    handler 路由被 extensions.mcp 门关闭而未注册到 OpenAPI, fastapi-mcp
+    会**静默丢弃**该工具 → 暴露面 < 清单声明。此处 loud-log 差集, 使
+    「卡片声称 N 个、实际暴露 M 个」不再无声 (不改返回值, fail-open 不变)。
     """
+    kept = _filter_enabled_ids(tool_names, operation_ids)
+    if app is not None:
+        _warn_unregistered(app, kept)
+    return kept
+
+
+def _registered_operation_ids(app) -> set[str]:
+    """从 app OpenAPI 提取全部已注册 operationId (路由注册面实况)。"""
+    registered: set[str] = set()
+    for item in app.openapi().get("paths", {}).values():
+        for op in item.values():
+            if isinstance(op, dict) and op.get("operationId"):
+                registered.add(op["operationId"])
+    return registered
+
+
+def _warn_unregistered(app, ids: Sequence[str]) -> None:
+    """差集告警: ids 中不可解析项 = 将被 fastapi-mcp 静默丢弃的工具。"""
+    try:
+        registered = _registered_operation_ids(app)
+    except Exception as e:
+        log.warning("mcp openapi unreadable, skip exposure-gap check: %s", e)
+        return
+    missing = sorted(i for i in ids if i not in registered)
+    if missing:
+        log.warning(
+            "mcp exposure gap: %d/%d op ids 未注册将被静默丢弃: %s "
+            "— 检查 handler 路由是否被 extensions.mcp 门关闭",
+            len(missing), len(ids), missing,
+        )
+
+
+def _filter_enabled_ids(
+    tool_names: Sequence[str], operation_ids: Sequence[str]
+) -> list[str]:
+    """registry.enabled 过滤本体 (fail-open 口径, 见模块 docstring)。"""
     ids = list(operation_ids)
     if len(tool_names) != len(ids):
         log.warning(

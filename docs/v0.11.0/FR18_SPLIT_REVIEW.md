@@ -4,7 +4,8 @@
 > （免费层能力=代码实测）；MCP 卡片组件测试 ≥2；配置导出与
 > mcp_integration.md 口径一致」。
 > **本文 + `PRICING_PAGE_DRAFT.html` 是送审对象；「评审通过」只能由 owner 给出，
-> 实现侧不自评。** 复核基线：HEAD=FR-14 commit（2026-12-13 实测）。
+> 实现侧不自评。** 复核基线：HEAD=34ce78d5（R4 三视角复验 2026-12-13 全回，
+> N1 量化见 §6；R1-R3 基线 FR-14/18 commit）。
 
 ## 1. 切分表 vs 代码锁定逻辑对照（D12=a+b）
 
@@ -75,7 +76,7 @@ from backend.license.gate import _LOCKED_PREFIXES
 for p, ms in _LOCKED_PREFIXES.items(): print(p, sorted(ms))
 PY
 # MCP registry 与清单一致 + 过滤 fail-open
-.venv/bin/python3 -m pytest backend/tests/test_fr18_mcp_tools.py -q   # 8 passed
+.venv/bin/python3 -m pytest backend/tests/test_fr18_mcp_tools.py -q   # 10 passed
 cd frontend && npx vitest run src/components/settings/MCPSettingsCard.test.tsx  # 13 passed
 # 导出 vs mcp_integration.md 对照（注意: 活库 seed 未收敛前 config 口径为 23,
 # 收敛 21 需一次非锁定态重启 — R3-P2; 对照应在重启收敛后复跑一次）
@@ -90,3 +91,54 @@ grep -n "mcpServers\|backend.mcp_stdio_main\|/mcp/sse" docs/mcp_integration.md |
 - [ ] 诚实声明文案（本地运行≠数据不出域原文 + AI 降级模式 R1 如实）
 - [ ] 意向收集形态（纯 mailto / 本地表单落 advice_suppressions 类留痕 / 外链）
 - [ ] 与 onboarding（FR-15）/设置页许可卡（FR-16）话术一致性
+- [ ] §6 N1 决策卡（默认门 MCP 暴露 16/21——解绑 or 豁免+如实）
+
+## 6. R4 复验残余（N1 决策卡 + 注记落点）
+
+R4 三视角（`reviews/v0.11.0-b5/R4-*.md`）判定：数据面全修复、诚实面通过（附注）、
+api 面通过带一条 P1 尾账 N1。N1 复现命令与实测（`resolvable: 16/21`）见
+R4-api-chain.md §2。
+
+### N1 决策卡：MCP 默认门暴露缺 5 工具
+
+事实：MCP server 本体（`feature.mcp`）默认开，但其 handler 依赖路由——
+`mcp_adapters`（get_personal_profile / add_favorite）与 `mcp_phase5_tools.kl_router`
+（kl_enqueue/status/retry）——随 `extensions.mcp`（默认关，契约「只控 /api/mcp/*
+调试路由」`mcp_config.py:55`）不注册；fastapi-mcp 对解析不到的 op id **静默丢弃**
+→ 默认暴露面 16/21，而 ungated 卡片宣称 21 全启用。
+
+已落地（本 commit）：R4-api 建议 (b)——`enabled_operation_ids(..., app=)` 启动期
+差集 `logger.warning`（`mcp_registry_service.py`），守卫用例 ×2（gate 关态命中
+5/21 / 全开态零告警）；静默丢弃变响，测试对 gate-off 态不再失明。
+
+- **选项 A**：handler 路由解绑 extensions.mcp（复核者建议 a，语义最正确）
+  - 做法：mcp_adapters + kl_router 注册移入 core 无条件段（CORE_ROUTERS +2、
+    EXTENSION_ROUTERS["mcp"] -2、`test_core_routers_completeness` 双向镜像同步、
+    `generate_meta --fix` core_routers 76→78；routers 总数 86 不变）。
+  - 收益：出厂默认 21/21 如实；契约文字不再自相矛盾；付费卖点数字与卡片一致。
+  - 代价/风险：常开 HTTP 面 +2 路由 5 端点（/api/profile、/api/favorites/by-hotspot、
+    /api/mcp/kl_*）；kl_* 前缀在 /api/mcp/* 之下，须把契约改写为「调试面=mcp.router
+    一族，handler 另论」，前缀语义仍含混（迁 /api/kl-tools/* 则改已导出外部 agent
+    配置与 fastapi_path 声明，动面更大）。
+- **选项 B**：显式豁免 + 如实显示（最小改动）
+  - 做法：注册不动；卡片/文档标注「默认 16，开 extensions.mcp 后 21」；启动差集
+    告警已保不无声；决策台账登记为已知边界行为。
+  - 收益：零 HTTP 面扩张；文案一处改完。
+  - 代价/风险：FR-18「21 tools 可配可导出」的卖点数字仅在调试门开后成立；
+    §1 表「MCP 21 tools」行须同步改口径。
+- **建议**：A（不动前缀，仅改写契约文字）——handler 是 MCP 本体依赖而非调试面，
+  常开代价为 5 个本机回环端点，与既有 core 面同级。owner 若拒绝常开面扩张则取 B，
+  并须同步改 §1 表与卡片文案。
+
+### R4 其余注记落点
+
+- **N2**（R4-api N2 与 R4-honesty N2 合并）：未收敛窗卡片渲染 dsh_* 2 行、点击
+  必 404——并入 PROGRESS 观察池⑤（非锁定态重启 seed prune 自愈），一行加固可选
+  （读面按 MCP_TOOLS 名集过滤），不单立条目。
+- **N3**：`PRICING_PAGE_DRAFT.html:110`「升级内含」原则句 = 未裁决付费权益写成
+  承诺 → 并入 §5 过审清单第 2 项（D16 定稿时一并处理）。
+- **N4**：「以安全/AI 为主」严口径约五五开——不构成不实；对外物料若收紧改
+  「安全/AI/科技为主」（观察池，非阻断）。
+- **N5**：`PUT /api/settings/mcp/enabled` 与 `/mcp/tools/{name}/enabled` 不在
+  `_LOCKED_PREFIXES`（expired 可翻转 MCP 启停配置）→ 并入边界④裁决记录：④裁 a
+  （stdio 加 paid_locked）则自动无害；裁 b 则本面须同时入锁表。

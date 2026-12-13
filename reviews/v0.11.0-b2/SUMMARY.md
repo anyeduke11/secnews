@@ -50,3 +50,19 @@
 
 **B2 代码面收口成立**（观察窗项与 FR-6 生产 run 活库执行按两层制并行推进，
 不构成收口阻断）。B3 依赖面已解锁：FR-4/5/6 链通 + 一屏可用。
+
+---
+
+## 更正（2026-12-13，spec 验收 §4.2 实证）
+
+上表「FR-6 drill 25/25 回归 ✅ 成立」的**口径错位**：该行的复跑证据写的是
+`drill_v0810_t3 4/4 + drill_v0811_t3 6/6`（红线演练本体），而 PRD FR-6 验收的
+「drill 25/25」指 `scripts/drill_v090_v2.py`（溯源 `reviews/B-V2.md`）。
+spec 验收 agent 于 HEAD=e1afaeb6 实跑 v090_v2 = **24/25**——唯一 FAIL 为
+「B3 默认 AGENT_ENGINE_TOOLS=none」，根因是本机 `.env:31` 显式放开工具的环境
+覆盖（`backend/config/__init__.py:27 load_dotenv` 注入，非代码回归；CI 无
+`.env` 语境按 `supervisor.py:64 setdefault` 应回 25/25）。
+**登记修正**：FR-6 drill 项当时判定依据应记「红线演练 10/10 成立；v090_v2
+25/25 本体在 B2 收口时点未复跑」；v0.11.0 期的 25/25 成立与否以
+无 `.env` 覆盖环境的复跑为准（收口命令：`env -u AGENT_ENGINE_TOOLS
+.venv/bin/python3 scripts/drill_v090_v2.py`）。其余各行判定不受影响。

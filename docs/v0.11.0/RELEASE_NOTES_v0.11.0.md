@@ -41,8 +41,9 @@
 
 ## 工程数字（B5 收口时点实测）
 
-- 后端 **5,234 passed / 5 skipped** · 前端 **931 passed** / tsc 0 错 · 引擎测试 91 · drill 4/4+6/6
-- 架构门禁 `generate_meta --check`：jobs 58 / collectors 19 / routers 86（core 76）/ services 156 / migrations 167 / MCP tools 21
+- 后端 **5,238 passed / 5 skipped** · 前端 **931 passed** / tsc 0 错 · 引擎测试 91
+- 红线演练 v0810 4/4 + v0811 6/6（CI 无 `.env` 覆盖语境）；`drill_v090_v2` 本机 24/25，唯一 FAIL 系 owner `.env` 显式放开 `AGENT_ENGINE_TOOLS` 的环境覆盖（非代码回归，B2 SUMMARY 更正段）
+- 架构门禁 `generate_meta --check`：jobs 58 / collectors 19 / routers 86（core 76）/ services 156 / migrations 169（157 up + 12 down，含 161 活库 collection_runs 自愈）/ MCP tools 21
 - 复核链：B2-B5 每批派无上下文只读 reviewer（`reviews/`），B5 三视角 R1-R4 全回、判定成立带尾账
 
 ## 升级注意

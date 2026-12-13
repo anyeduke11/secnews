@@ -1,9 +1,20 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0552_DEV-0552.md`](docs/devlog/archive-DEV-0552_DEV-0552.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0553_DEV-0553.md`](docs/devlog/archive-DEV-0553_DEV-0553.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0567] 2026-12-13 · v0.11.0 B6：spec 验收首跑落档 + FR-1 P95 基线补采闭环 + B2 drill 口径更正
+
+- **时间**: 2026-12-13 10:00–10:45（spec 首跑落档后的处置窗口；报告本体由独立 agent 于昨晚产出）
+- **类型**：docs/验证闭环（实现与验证分离：spec 报告由无上下文独立 agent 产出，主线只闭环其可自闭环项）
+- **关联文件**：`reviews/v0.11.0-spec-acceptance.md`（agent 产出入册）、`reviews/v0.11.0-observation/p95-baseline-2026-12-13.md`（新）、`scripts/p95_collect.py`（新）、`reviews/v0.11.0-b2/SUMMARY.md`（追加更正段）、`docs/v0.11.0/RELEASE_NOTES_v0.11.0.md`（数字修订）、`docs/v0.11.0/PROGRESS.md`
+- **问题描述**：用户链要求批次收尾派独立 agent 做 spec 验收（无 SPEC 用 PLAN §9 既有条款）。首跑总判定**不满足通过条件**（P0 不成立 FR-1/2/3/6），其中主线可自闭环三项：①FR-1 验收件「三页 P95 基线」缺失；②B2 SUMMARY「FR-6 drill 25/25 成立」行依据错位（4/4+6/6 系 v0810/v0811 两演练，非 v090_v2 本体，实跑 24/25）；③RELEASE_NOTES 工程数字滞后（5,234/167 应更 5,238/169）。
+- **实现思路**：P95 用副本库临时实例采集避免触活库（`HOTSPOT_DB_PATH=/tmp/p95_base.db` + 8100 后端 + vite 8899），Playwright headless 三路由各 11 轮独立 page，指标 nav/FCP/LCP，P95=nearest-rank；**不用 networkidle**（SSE 长连接永不空闲）改固定 settle 1500ms。副本起服顺带实证迁移 161 自愈（health components 全 ok）——E2E_VERDICT D2 复验项就此闭环。口径决策：dev 环境数字只作版本间锚点、如实注记非生产构建，生产基线留 FR-17 干净机复采，不假装是打包态性能。B2 更正采「末尾追加更正段、不覆盖原文」（复核件后补更正有 DEV-0560 先例）。
+- **核心变更**：spec 报告 + P95 基线件 + 采集脚本入库（参数化 env：BASE/CHROME/ROUNDS）+ B2 更正段 + 发布说明 5,238/169/drill 细行 + PROGRESS B6 块 spec 首跑段。
+- **环境实况登记**：venv playwright 1.61 钉 chromium r1228，本机 `playwright install chromium` 挂死 8 分钟零下载（CDN 连通），终止后复用缓存既有 r1234（`executable_path`，CDP 兼容验证通过），差异已写入基线件口径声明。
+- **测试验证**（实测）：`HOTSPOT_P95_ROUNDS=2 .venv/bin/python3 -I scripts/p95_collect.py` 冒烟通过（三路由均出数）；主采 11 轮/页全量 JSON 无 null：`/` P95 nav 170.1/FCP 184/LCP 452（中位 59.6/124/184，P95 全由首轮 vite 冷启动样本决定）；`/work` 66.1/136/232；`/knowledge` 66.5/140/140。临时进程与副本库已清（`lsof -ti :8100 -ti :8899` 空、`/tmp/p95_base.db` 删）。
+- **潜在风险**：n=11 nearest-rank P95 即 max，样本小偏保守；dev 口径不可与生产构建混比；阻断项（FR-2 owner 签字、FR-3/6 LLM 窗、FR-17 干净机、N1 决策卡）非本件所能闭环，如实留 owner。
 ## [DEV-0566] 2026-12-13 · v0.11.0 B6：独立 E2E 首跑落档 + D1 裁决不成立（补三面钉测）+ D2 活库漂移 161 自愈
 
 - **时间**: 2026-12-13 17:50–18:40
@@ -163,13 +174,3 @@
 - **测试验证**（实测）: `test_fr16_license.py`+`test_fr9_writeback.py`+`test_feature_gates.py` → **85 passed**（fr16 20 / fr9 16 / gates 49）；前端 `LicenseCard.test`+`SettingsPage.test` → **16 passed**（8+8）· `tsc --noEmit` **0 错**；triage dry-run 复跑（现库 1 条 = llm_outage:716）；`generate_meta --check` OK；ruff 全绿；后端全量 **5,182 passed / 5 skipped**（461.78s；5,181+triage 新 1 用例）；前端全量 **920 passed**（918+2）。
 - **R1 其余项处置**: 「Pi/MCP GET 读面仍开放 vs §6.3 ❌ 字面差」——切分表免费层语义列只约束「能力」非「方法」，GET 浏览属「只读浏览」免费口径（DEV-0551 已注记 FR-18 定价页须一致），判定成立不改，登记观察池；「trial 低时钟钉死无限续期」「tier 签发不校验」「agent-engine autostart 不受许可门控」——D11=a 君子锁口径已认 + 单用户本地场景，入观察池；R2 P7「七钩子」措辞为任务书口径非仓库文本（仓库无落点，不成立）；R2 P8 存量 prose（4,928/NAV3/338 tsx）非本批新增，并入既有 prose 漂移观察项。
 - **潜在风险**: proposals 全写方法锁定意味着 expired 用户连「记录 AI 起草失败」（POST /api/proposals/failed）也被 402——起草本属行链（消耗 LLM），与研判域免费的边界待 FR-18 定价页素材时 owner 复核措辞；triage 已处置的 90 条不回滚（分类结果与修正后规则一致：1 条 boundary_violation 的 detail 本就含 /var/folders 特征）。
-## [DEV-0553] 2026-12-13 · v0.11.0 B4 FR-17：签名降级交付（D10=b）三文档 + 豁免登记
-
-- **时间**: 2026-12-13 03:50–04:05
-- **类型**: 文档交付（v0.11.0 B4，PRD FR-17；D10=b 裁决=未签名 DMG 降级交付+豁免登记，签名/公证留 v1.0.0）
-- **关联文件**: `docs/v0.11.0/SIGNING_RUNBOOK.md`（新）、`docs/v0.11.0/INSTALL_UNNOTARIZED.md`（新）、`reviews/V0.11.0-FR17-EXEMPTION.md`（新）
-- **问题描述**: DMG 无签名/公证，干净机 Gatekeeper 拦截即产品第一印象崩坏（R3）；D10=b 要求本版交付「可安装说明+演练文档+豁免登记」而非实际公证。
-- **实现思路**: 三件套——① 签名流程 runbook（codesign 自底向上签 PyInstaller 树 → notarytool submit → log 下载 → staple → spctl 验证，六步序列 + entitlements 最小集 + v1.0.0 执行清单）；② 未签名安装说明（3 步：拖入 Applications → 右键打开绕过 Gatekeeper → curl /api/health 验证，FAQ 含「本地运行 ≠ 数据不出域」诚实声明）；③ 豁免登记表（构建可重复性引用 build_v5_dmg.sh 既有基线 0.9.0 267MB，本批零改动；干净机 checklist 3.1–3.8 待 owner 执行）。**外部事实纪律**：Apple 文档核实失败（developer.apple.com 域校验拒绝 + 搜索后端 401，写于 2026-12-13），runbook 顶部与豁免文件均标「未证实」+ 执行时官方复核要求，不按记忆伪造命令细节。
-- **核心变更**: 纯文档三件，零代码；FR-17 的 B4 退出条件（安装说明+豁免登记+演练文档过审）由本批交付，notarized DMG 干净机双击留 v1.0.0。
-- **测试验证**（实测）: 三文件行数与引用路径存在性核对（build_v5_dmg.sh / desktop/ 产物名 grep 命中）；豁免 checklist 3.1–3.8 均为可执行断言格式；`git status` 确认未触碰构建脚本。
-- **潜在风险**: ① runbook 命令序列未经真机验证（无 Apple Developer 账号），v1.0.0 执行时须逐步官方文档复核——已在文档内显式声明；② 右键打开绕过步骤随 macOS 版本演进可能变化（Tahoe 系实测口径未知）；③ 干净机走查 checklist 依赖 owner 环境，未执行则 B6 发布门 FR-17 按「豁免登记成立」口径认。

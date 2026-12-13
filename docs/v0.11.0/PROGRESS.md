@@ -1,7 +1,7 @@
 # v0.11.0 开发进度（断点续跑面板）
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
-> 基线不可退（B5 R4 残余处置后终量，2026-12-13 DEV-0562/0563）：后端 5,234 passed / 5 skipped · 前端 931 passed · tsc 0 错 · `generate_meta --check` OK（routers 86 / services 156 / jobs 58 / migrations 167）· drill 4/4+6/6。
+> 基线不可退（B6 E2E 裁决批，2026-12-13 DEV-0566）：后端 5,238 passed / 5 skipped · 前端 931 passed · tsc 0 错 · `generate_meta --check` OK（routers 86 / services 156 / jobs 58 / migrations 169）· drill 4/4+6/6。
 > 最后更新：2026-12-13 16:20
 
 ## 批次状态
@@ -179,7 +179,8 @@
 - **硬步骤①（完成）**：`scripts/license_issue.py keygen` 正式 Ed25519 对——私钥 `~/.hotspot-license/ed25519.pem`（0600，离线，永不入库，**owner 待办：异地加密备份**）；`PUBLIC_KEY_B64` 占位 `""` → 正式公钥入册（配对断言 True）；自签发 365 天 pro 激活码 `~/.hotspot-license/self_license.txt`（含机器指纹 `m-D383BC48…`、expires 2027-12-13，离线验签 OK，不入库）。**激活待重启走查**（当前 8000 进程载空钥旧码，R4-honesty N1 同源）：重启 → `/api/license` 指纹一致 → 设置页粘贴 → 三态断言 + registry 23→21 收敛 + 新端点活库复跑。12-27 trial 到期前为硬线。
 - **观察窗基线（只读实测 @12-13，非验收时点）**：FR-7 adoption **1 行且 demo_user（09-07）→ 真实 ≥3 未达标**，窗自 B2 收口起算；FR-13 attention_events **仍 0 行**（埋点已码未活——旧进程未载新码，重启后起计，14 天窗相应顺延）；FR-4 advice_drafts 近 7 日 **0** 新增（FR-12 真实非 intel 产出同样受制 LLM 供应 R1 面）；v1_runs 9 条最晚 12-02（无新生产 run）；registry 23 行等 prune。→ B6 复核以「重启后窗满」复跑为准，本块仅钉基线防口径漂移。
 
-- **CI 状态**：@34ce78d5 success；@15a0b8d0 被 `cancel-in-progress` 取代（非失败，@479366d5 树含其全部改动）；**@479366d5 backend job 红**——`test_fr13_learning_loop` 日桶断言跨午夜 flake（UTC 01:17 跑，`now-120min` 落前一日；非 B6 改动引入），修复锚定当日固定时刻（DEV-0565，8 passed）→ **@44138f17 success**，链上 @15a0b8d0 为并发取代非失败。**教训**：CI 凌晨时段跑批暴露时区敏感测试，此类断言一律墙钟解耦（PITFALLS 已录）。
+- **E2E 首跑（独立 agent，`reviews/v0.11.0-e2e/`）**：六场景 **4 成立**（onboarding / 许可三态全 HTTP 流转含现场签发激活 / Pi 态势 / 壳纪律）**2 无法判定**（行链 HTTP 段、降级横幅活证据——同因 AI 通道全断，环境性；收口条件=通道可用后复跑报告附录命令）。缺陷裁决（E2E_VERDICT.md）：**D1 generate「failed:false」不成立**——复现踩幂等锚路径（AI 未被调用），真 AI 失败必 failed:true，API 层三面性补钉 ×3（此前零覆盖）；**D2 活库 collection_runs 漂移成立**——001/041 已录而表缺失，新增 161 幂等自愈迁移（+down 边界注记），活库待重启自动修复；migrations 167→169。观察池：① D2 漂移成因未证实（自愈后观察复发）；② 前端「锚齐」与「确无建议」呈现同形——FR-4 队列既有数据可辨，不改契约；③ 场景 2/3 复跑入口已附报告。
+- **CI 状态**：@34ce78d5 success；@15a0b8d0 被 `cancel-in-progress` 取代（非失败，@479366d5 树含其全部改动）；**@479366d5 backend job 红**——`test_fr13_learning_loop` 日桶断言跨午夜 flake（UTC 01:17 跑，`now-120min` 落前一日；非 B6 改动引入），修复锚定当日固定时刻（DEV-0565，8 passed）→ **@44138f17 success**。**教训**：CI 凌晨时段跑批暴露时区敏感测试，此类断言一律墙钟解耦（PITFALLS 已录）。
 
 ## B2 实施底账（只读调研 2026-12-13，Explore agent 佐证齐全）
 

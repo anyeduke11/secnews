@@ -99,7 +99,7 @@ backend/
 │   └── *_gate.py   # ai_quality, author_verification, category_match, content_quality, custom_rules, duplicate, final_url, noise_content, recency, schema, source_reputation, title_summary, url_content, url_validity
 ├── repository/     # SQLite DAO layer (50 *_repo.py 模块, one per table)
 │   ├── db.py       # init_db, get_connection (thread-local, autocommit)
-│   ├── migrations/ # 167 SQL 迁移文件 = 156 up + 11 down (001-160, 缺号 066-069; 046 有 up/down 双文件; 151-160 各补 *_down.sql 手工回滚脚本 — FR-14②, runner 排除 _down 自动执行; 137 = 四域 DROP, 138 = dsh settings DROP, 139-143 = v0.9.0 P1-P5, 144 = nav_events, 145 = advice_suppressions, 146 = v2_run_receipts, 147 = dead tables DROP, 148 = digests summary_mode, 149 = feedback 域退役, 150 = attention_events DROP FK, 151 = quality_logs 归档主表, 152 = hotspot_url_dedup, 153 = command_log 退役, 154 = hotspot gate enrich, 155-157 = wechat 通道退役链, 158 = advice trial tier, 159 = advice provider, 160 = intel status_source)
+│   ├── migrations/ # 169 SQL 迁移文件 = 157 up + 12 down (001-161, 缺号 066-069; 046 有 up/down 双文件; 151-161 各补 *_down.sql 手工回滚脚本 — FR-14②, runner 排除 _down 自动执行; 137 = 四域 DROP, 138 = dsh settings DROP, 139-143 = v0.9.0 P1-P5, 144 = nav_events, 145 = advice_suppressions, 146 = v2_run_receipts, 147 = dead tables DROP, 148 = digests summary_mode, 149 = feedback 域退役, 150 = attention_events DROP FK, 151 = quality_logs 归档主表, 152 = hotspot_url_dedup, 153 = command_log 退役, 154 = hotspot gate enrich, 155-157 = wechat 通道退役链, 158 = advice trial tier, 159 = advice provider, 160 = intel status_source, 161 = collection_runs 自愈重立 (E2E D2))
 │   ├── security_repo.py  # Security Knowledge Graph + Terminology
 │   └── knowledge_repo.py
 ├── scheduler/      # APScheduler jobs (collection, trends, security)

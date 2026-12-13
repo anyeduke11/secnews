@@ -1,12 +1,13 @@
-"""FR-14② 守卫: 最近 10 迁移 (151-160) 补 down + `up→down→up` 回归 0 fail。
+"""FR-14② 守卫: 最近迁移 (151-161) 补 down + `up→down→up` 回归 0 fail。
 
 PRD 验收: 「未解释立即 pass=0; up→down→up 回归 0 fail; …」(FR-14)。
 
 约定 (db.py:414): ``*_down.sql`` 是手工回滚脚本, runner 绝不自动执行 —
 本测试直接 executescript 模拟人工回滚链。原则:
-- schema 变更 (151/153/154/158/159/160) down 真实可逆, 复原断言到列/表/索引级;
+- schema 变更 (151/153/154/158/159/160/161) down 真实可逆, 复原断言到列/表/索引级;
 - 数据变更 (152/155/156/157) down 为 best-effort 标记回滚, 断言「可执行、
   不破坏、重放幂等」; 不可逆损失在 down 文件头注释如实登记。
+161 (E2E D2 自愈重立) 额外单测条件补建语义, 见 test_161_recreates_missing_table。
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import pytest
 from backend.repository import db as db_mod
 
 MIG = Path(db_mod.__file__).resolve().parent / "migrations"
-RANGE = list(range(151, 161))
+RANGE = list(range(151, 162))
 
 
 def _up(n: int) -> Path:
@@ -30,7 +31,7 @@ def _up(n: int) -> Path:
 
 def _down(n: int) -> Path:
     p = _up(n).with_name(_up(n).stem + "_down.sql")
-    assert p.exists(), f"缺 down 文件: {p.name} (FR-14② 要求 151-160 全补)"
+    assert p.exists(), f"缺 down 文件: {p.name} (FR-14② 要求 151-161 全补)"
     return p
 
 
@@ -49,13 +50,13 @@ def _state(conn: sqlite3.Connection) -> dict:
 @pytest.fixture()
 def migrated() -> sqlite3.Connection:
     conn = sqlite3.connect(":memory:")
-    db_mod.apply_migrations(conn)  # 真实迁移链 001→160 全量
+    db_mod.apply_migrations(conn)  # 真实迁移链 001→161 全量
     yield conn
     conn.close()
 
 
-def test_all_ten_down_files_exist():
-    """防回潮: 151-160 每个 up 必须配 down (手工回滚脚本纪律)。"""
+def test_all_down_files_exist():
+    """防回潮: 151-161 每个 up 必须配 down (手工回滚脚本纪律)。"""
     for n in RANGE:
         _down(n)
 
@@ -130,3 +131,24 @@ def test_wechat_chain_marker_roundtrip(migrated: sqlite3.Connection) -> None:
         "SELECT enabled, status, notes FROM crawler_sources WHERE name='微步在线'").fetchone()
     assert r[0] == 1 and r[1] == "active", "155 down 应恢复启用"
     assert "DEV-053" not in (r[2] or ""), "回滚链必须摘净停用/恢复标记"
+
+
+def test_161_recreates_missing_table(migrated: sqlite3.Connection) -> None:
+    """E2E D2 语义: 表缺失 (活库漂移态) → 161 up 补建到 041 终态且 running 可写;
+    表已存在 (健康态) → 重放 no-op 不毁数据。"""
+    migrated.execute("INSERT INTO collection_runs (category, started_at, status)"
+                     " VALUES ('ai', '2026-01-01T00:00:00', 'running')")
+    migrated.executescript("DROP TABLE collection_runs;")
+    migrated.executescript(_up(161).read_text(encoding="utf-8"))
+    cols = {r[1] for r in migrated.execute("PRAGMA table_info(collection_runs)")}
+    assert {"category", "started_at", "finished_at", "status",
+            "item_count", "fallback_count", "error_msg"} <= cols
+    migrated.execute("INSERT INTO collection_runs (category, started_at, status)"
+                     " VALUES ('security', '2026-01-02T00:00:00', 'running')")  # CHECK 含 running
+    idx = {r[0] for r in migrated.execute(
+        "SELECT name FROM sqlite_master WHERE type='index'"
+        " AND tbl_name='collection_runs'")}
+    assert {"idx_runs_started", "idx_runs_category", "idx_runs_status_started"} <= idx
+    # 健康态重放 no-op (数据不毁)
+    migrated.executescript(_up(161).read_text(encoding="utf-8"))
+    assert migrated.execute("SELECT COUNT(*) FROM collection_runs").fetchone()[0] == 1

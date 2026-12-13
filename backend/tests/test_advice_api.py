@@ -83,6 +83,74 @@ def test_adopt_endpoint_unknown_advice_404(client) -> None:
     assert client.post("/api/v1/advice/NOPE123/adopt").status_code == 404
 
 
+# ---------- E2E D1 裁决 (2026-12-13): generate 端点 failed 标志三面性 ----------
+
+
+def _seed_confirmed_intel(anchor: str) -> str:
+    org_profile_service.create_profile(
+        name="某券商", industry="金融", tech_stack=["nginx 1.25"],
+        compliance_obligations=["等保2.0"],
+    )
+    item = intel_service.create_manual(
+        intel_domain="vulnerability", anchor_hotspot_id=anchor,
+        payload={"summary": "nginx 1.25 高危缺陷, 金融广泛部署"},
+    )
+    intel_service.confirm(item["id"])
+    return item["id"]
+
+
+_ALL3 = ('{"protection": {"items": ["a"], "rationale": "r"},'
+         '"detection": {"items": ["b"], "rationale": "r"},'
+         '"emergency": {"items": ["c"], "rationale": "r"}}')
+
+
+def test_generate_ai_exception_reports_failed_true(client, monkeypatch) -> None:
+    """E2E D1 面①: AI 调用抛异常 → API 必须 failed:true (fail-open 契约的
+    呈现面, 此前只在 service 层有语义、端点从未钉过)。"""
+    iid = _seed_confirmed_intel("h-d1a")
+
+    def _boom(_prompt):
+        raise RuntimeError("all providers down")
+
+    monkeypatch.setattr(advice_service, "_default_ai_caller", _boom)
+    r = client.post("/api/v1/advice/generate", json={"intel_ref": iid})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["items"] == [] and body["failed"] is True
+
+
+def test_generate_unparseable_output_reports_failed_true(client, monkeypatch) -> None:
+    """E2E D1 面②: AI 返回不可解析 (含空串, 不抛) → 重试耗尽 → failed:true。"""
+    iid = _seed_confirmed_intel("h-d1b")
+    monkeypatch.setattr(advice_service, "_default_ai_caller", lambda _p: "not json")
+    r = client.post("/api/v1/advice/generate", json={"intel_ref": iid})
+    assert r.json()["failed"] is True and r.json()["items"] == []
+
+
+def test_generate_idempotent_all_anchored_failed_false(client, monkeypatch) -> None:
+    """E2E D1 面③ (=E2E 实测所踩路径): 三类锚点已齐 → **不调 AI** →
+    items:[] failed:false。这是幂等语义而非契约违背——E2E 报 D1「AI 全挂仍
+    failed:false」即此路径 (12 条存量 drafts 命中锚点), 判**不成立**;
+    本用例同时钉住「AI 挂时必 failed:true」与「锚齐时必不挂」的分界。"""
+    iid = _seed_confirmed_intel("h-d1c")
+    calls: list[str] = []
+    monkeypatch.setattr(
+        advice_service, "_default_ai_caller",
+        lambda p: calls.append(p) or _ALL3,
+    )
+    first = client.post("/api/v1/advice/generate", json={"intel_ref": iid})
+    assert first.json()["failed"] is False and len(first.json()["items"]) == 3
+    n_calls_first = len(calls)
+    monkeypatch.setattr(
+        advice_service, "_default_ai_caller",
+        lambda _p: (_ for _ in ()).throw(RuntimeError("providers down")),
+    )
+    second = client.post("/api/v1/advice/generate", json={"intel_ref": iid})
+    body = second.json()
+    assert body["failed"] is False and body["items"] == []
+    assert len(calls) == n_calls_first  # 第二次全程未触 AI (幂等)
+
+
 def test_suppressions_revert_and_get_endpoints(client) -> None:
     repo = AdviceSuppressRepository()
     sid = repo.record(

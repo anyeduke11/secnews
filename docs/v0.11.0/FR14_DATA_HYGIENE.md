@@ -20,8 +20,11 @@
 
 ## ② 迁移 down：151–160 补齐 + up→down→up 回归
 
-- 156 up / 1 down（046）→ 现 156 up / **11 down**（合计 167 文件）。151–160 各补 `*_down.sql`
-  （runner 以 `_down` 后缀排除自动执行，db.py:415 既有规约）。
+- 156 up / 1 down（046）→ 现 **157 up / 12 down（合计 169 文件）**。151–160 各补 `*_down.sql`
+  （runner 以 `_down` 后缀排除自动执行，db.py:415 既有规约）；161 = E2E D2
+  活库 collection_runs 缺失的**幂等自愈重立**（001/041 已录而表不在，漂移成因
+  未证实；健康库重放 no-op，down 带「表已有数据禁盲跑」边界注记，157_down 先例同型）。
+  测试口径从 `test_all_ten_down_files_exist` 改为全 151–161 存在性 + roundtrip。
 - **手工回滚用法注记（R1 复核 F7）**：down 脚本不经 runner，执行后必须同步
   `DELETE FROM schema_version WHERE version='<up 文件名 stem>';`，否则重启时
   runner 视该迁移已应用、静默跳过重放 → 缺列后炸。10 个 down 文件头已注。

@@ -14,7 +14,7 @@
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
 | B4 商业载体 | ✅ 收口成立（2026-12-13） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件；复核链 R1/R2→回改 d1dda426→复验 R3（F-I 首判不成立→重做 8b338791→复验成立，四缺陷终态全成立）；后端 5,183/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · CI @8b338791 success · `reviews/v0.11.0-b4/SUMMARY.md`；残留待 owner 见 SUMMARY（keygen 12-27 硬步骤等） |
 | B5 收敛与可见 | 🟡 代码面完成 + 回改 + R4 复验通过（N1 决策卡待 owner） | 六 FR ✅（FR-10/11/12/13/14/18，DEV-0556~0559 + 9f8dc458/2d0b5e65，CI @e6863248 success）；三视角复核 R1/R2/R3 已回（`reviews/v0.11.0-b5/`）：R1 数据迁移（down 六维互逆独立复算成立，F1 errors 死字段等 8 项）、R2 api 链路（fail-open 四态/纪律成立，P1-1 清单读面 gated 断链等 6 项）、R3 商业诚实（切分表-代码一致成立，买断写成已定/活库 23 行时态等 4+低项）；回改全部落地（DEV-0562，errors 契约接通 / ungated 清单端点+三态徽章 / 配对守卫抓出 2 处真实路径声明漂移 / 素材买断→待定）；**R4 三视角复验全回**：data 全修复无阻断、api 通过带 P1 尾账 N1（默认门暴露 16/21）、honesty 通过附注（N2/N3/N5）→ N1 启动差集告警+双向守卫已落地（DEV-0563，test_fr18 10 passed），un-gating 决策卡 A/B 待 owner（FR18_SPLIT_REVIEW.md §6）；终量 5,232/931；下一步 = CI 绿 → SUMMARY 收口 → B6 |
-| B6 发布收口 | ⬜ 未开始 | 观察窗复核、v0.11.0 tag、FR-16 keygen 硬步骤、发布门 |
+| B6 发布收口 | 🟡 已启动（硬步骤①完成） | **FR-16 keygen 正式密钥对入册 + 自签发 365 天 pro 激活码**（DEV-0564：私钥 `~/.hotspot-license/` 0600 离线、公钥常量替换、`-k license` 20 passed、blob 离线验签 OK；**活实例激活待重启走查**——12-27 到期前须完成）；余：观察窗复核、v0.11.0 tag、发布门 |
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
 

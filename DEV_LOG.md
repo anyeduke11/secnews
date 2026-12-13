@@ -1,9 +1,19 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0549_DEV-0549.md`](docs/devlog/archive-DEV-0549_DEV-0549.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0550_DEV-0550.md`](docs/devlog/archive-DEV-0550_DEV-0550.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0564] 2026-12-13 · v0.11.0 B6 硬步骤：FR-16 keygen 正式密钥对 + 自签发激活码（私钥永不入库）
+
+- **时间**: 2026-12-13 16:40–17:00
+- **类型**: feat（B6 收口前置硬步骤——12-27 试用到期前必须可用正式签发链）
+- **关联文件**: `backend/license/license_service.py`（`PUBLIC_KEY_B64` 开发占位 `""` → 正式公钥 + 注释改轮换语义）；`scripts/license_issue.py`（零改动，B4 已备 CLI：keygen/issue）；本机 `~/.hotspot-license/`（**仓外**：`ed25519.pem` 0600 + `self_license.txt` 0600，均不入库）
+- **问题描述**: FR-16 三态机制 B4 已收口，但签发链停在「开发占位对」——`PUBLIC_KEY_B64=""` 时 `verify_blob` 恒抛 dev notice（`license_service.py:122`），激活面实际不可用；活实例 trial 于 12-13 首读起算、**12-27 到期**，届时无正式码则付费面全锁（GET 放行不崩溃，但 MCP/写面 403）。B4 SUMMARY 已把「keygen 自签发」列为 B6 置顶硬步骤。
+- **实现思路（含技术决策原因）**: ① keygen 走既有 `scripts/license_issue.py`（不在 backend 新增密钥代码——签发是 owner 离线动作，运行时无需私钥，D11=a「君子锁」边界不变）；私钥落 `~/.hotspot-license/ed25519.pem`（0700 目录/0600 文件，**永不进仓库/提示词/日志**，泄漏即 `--force` 轮换）。② 公钥 base64 替换 `PUBLIC_KEY_B64` 常量入册（公钥可公开，代码即分发面）。③ 自签发：`machine_id()` 本机 ioreg 指纹（读缓存 miss → 现算，无 DB 写）→ `issue --machine m-D383… --days 365` → blob 写 `~/.hotspot-license/self_license.txt`（含机器指纹，**不入库**）。④ **活实例激活有意不做**：当前 127.0.0.1:8000 进程仍载空钥旧代码（R4-honesty N1 实证 version 0.8.12），激活属 B6 重启走查序列（重启 → /api/license 校 machine_id 一致 → 粘贴激活 → 三态断言 + registry 23→21 收敛一并复验——R3-P2/R4-N2 依赖同一次非锁定态重启）。
+- **核心变更**: 许可签发链从占位转正式：公钥常量入册 + 本机 365 天 pro 激活码已签发待激活；轮换/保管语义写进常量注释。
+- **测试验证**（实测）: 私钥-公钥配对断言 `match: True`；`~/.hotspot-license/` 权限实测 `drwx------`/`-rw-------`；blob 离线验签（Ed25519 verify OK）payload=`tier=pro, product=hotspot, machine=m-D383BC48…, expires=2027-12-13`；`pytest -k license` → **20 passed**（全部 monkeypatch 自带钥，常量替换零回归）；`grep -rl PUBLIC_KEY_B64 backend/tests/` 仅 test_fr16 一处。
+- **潜在风险**: ① 私钥仅存本机——丢失即无法再签发/续期，owner 须尽快离线备份（拷贝到加密介质）；② `keygen --force` 轮换会使全部旧激活码失效（注释已声明）；③ 12-27 前若未重启激活，trial 到期付费面锁定（行为本身 fail-soft 不崩溃，属 D12 设计）；④ self_license.txt 含机器指纹，勿入任何同步/仓库路径；⑤ 干净装机默认带真实公钥——第三方无法再用自制私钥签码激活（此前空钥窗口反而无校验面），属收紧。
 ## [DEV-0563] 2026-12-13 · v0.11.0 B5 R4 复验残余处置（MCP 启动差集告警守卫 + N1 决策卡落档）
 
 - **时间**: 2026-12-13 15:00–16:00
@@ -172,14 +182,3 @@
 - **核心变更**: 新许可包 + 2 端点（core 白名单 +1，routers 84→85）+ gate 中间件挂载 + MCP 装配判定 + 签发 CLI + 许可卡。
 - **测试验证**（实测）: `test_fr16_license.py` → **20 passed**（三态/验签 4 拒因/回拨 3/gate 402+免费域直通+逃生阀/锁表钉值/生产装配/P95 均 200 次 <100ms/CLI 签发契约——fixture 与脚本各写各的漂移由末例抓出：keygen 写 PKCS8 PEM 而 issue 曾按 raw seed 读，`load_pem_private_key` 修正 + 签发→验签→激活 E2E 实测 blob 302B/tampered 拒）；LicenseCard.test → **6 passed**；结构守卫 layering/cycle/api_layer/large_file → 17 passed；settings 组 25 files/121 passed；前端全量 **918 passed** · `tsc --noEmit` **0 错**；后端全量 **5,181 passed / 5 skipped**（461.94s，终局轮；5,146 基线 + fr16 20 用例，与首轮 5,166@19 用例算术链吻合）；`generate_meta --check` OK（routers 85/core 75）。
 - **潜在风险**: ① 活库首启即起算 trial（今天 12-13 起算 → **12-27 到期**），owner 须在到期前 keygen+自签发激活，否则行链 API 被自家锁——已列 B6 发布清单硬步骤；② 试用起算点为「后端进程首次读许可状态」，非 DMG 首装——单机自用口径可接受，定价页文案勿写成「装机起算」；③ 删库重装重置 trial（settings KV 与 DB 同生命周期）——「君子锁」已认，FR-18 宣传口径须一致；④ PUBLIC_KEY_B64 空占位期间 activate 恒拒——发布前替换是收口门槛；⑤ MCP stdio 入口（mcp_stdio_main）不经主 app lifespan，锁定仅覆盖 SSE 挂载面——stdio 直启属开发者路径，登记观察池。
-## [DEV-0550] 2026-12-13 · v0.11.0 B3 复核 R1 回改（FR-7 窗口格式 + my_decision 回填 + 向导两处 + 文档口径）
-
-- **类型**: 复核回改（B3 双 reviewer R1 发现处置，先例 DEV-0548 单立条目；R2 无失败项仅 2 观察）
-- **关联文件**: `backend/services/knowledge_reuse.py`、`backend/tests/test_fr7_adoption_boost.py`、`frontend/src/api/v1.ts`、`frontend/src/components/v1/caseDetail/RecallKnowledgeSection.{tsx,test.tsx}`、`frontend/src/components/sentinel/onboarding/OnboardingWizard.{tsx,test.tsx}`、`PROJECT.md`、`scripts/AGENTS.md`、`backend/tests/test_fr8_read_surface.py`、`DEV_LOG.md`（DEV-0549 命令口径修正）
-- **问题描述**（R1 `reviews/v0.11.0-b3/R1-链正确性.md`）: P3-1 FR-7 窗口 SQL 阈值用 `datetime('now','-30 days')` 空格格式，与写侧 isoformat `…T…+00:00` 逐字节比较 `'T'>' '` → 阈值日历日窗口外行恒误判窗内（窗口虚增 ~24h）；P3-2 「已决以徽标替代」仅内存态，刷新后按钮重现（声明不成立）；P3-3 向导④全不选静默跳过保存；P2-1 末步文案「设置 → 系统」分区不存在（实为「个人画像」）；P3-4 PROJECT/scripts AGENTS prose 数字漂移（core 73、迁移 150）；P3-5 DEV-0549「107 passed」命令口径写宽（glob 字面实跑 134）。另 86fc9979 已修 P1-1 两项（卫生白名单 + e2e 覆盖层预置），CI e2e-smoke 转绿实证。
-- **实现思路**: ① 窗口比较两侧同格式——cutoff 在 Python 侧 `(now(tz utc)-30d).isoformat()` 参数绑定，禁 SQL 表达式跨格式比较（根因是格式而非逻辑，测试播种同步改生产 isoformat 并加边界钉值用例钉死）；② my_decision 由 `auto_recall_for_case` 读时回填（复用同连接单查 `WHERE case_id=?`，不新增端点、不加 api→repo 依赖），前端 `decisions[k.id] ?? k.my_decision` 显示层回填（新决策优先，后端幂等 UPDATE 兜底）；③ 步④去 `length>0` 条件——空选=显式清空（后端本就支持空数组）；④ 文案改「个人画像」；⑤ prose 数字对齐 AST 反推值（槽位外不受 --check 覆盖，登记观察池防再漂）。
-- **核心变更**: boost 窗口参数化 + `_case_decisions()` + 候选 `my_decision` 字段（docstring 更新）；RecallKnowledgeSection / v1.ts 类型 + 回填；向导两处；测试 fr7 5→8 用例（新增窗口边界/回填/无 id 兼容）、wizard 5→6、recall-section 3→4。
-- **测试验证**（实测）: `test_fr7_adoption_boost.py` → **8 passed**；fr8+fr7 → 13 passed；knowledge_reuse 域 `-k "knowledge_reuse or case_relation"` → 4 passed；前端 `vitest run src/components/v1/caseDetail/ src/components/sentinel/onboarding/` → **14 passed**；`tsc --noEmit` 0 错；转义污染 grep 全 0；后端全量 `pytest backend/tests/`（ignore e2e_live）→ **5146 passed / 5 skipped**（519.37s；5,143 基线 + fr7 新增 3 用例，exit 0 无 failed）；CI @86fc9979：全 job success（backend/e2e-smoke/frontend/backend-core-only/agent-engine）。
-- **R2 轮复验修正**（`reviews/v0.11.0-b3/R2轮复验.md`，4/5 成立 + F-1）: F-1 上条「命令口径修正」组合仍失真——正确 107 = `fr8+test_agent_engine.py+b1`（三文件实测复现），DEV-0549 已按此再修；C1 `_recent_adoption_counts` 同根因的两处「近 30 天」查询（`get_reuse_stats`.recent_30d / case ledger CASE WHEN）本轮一并改用 `_adoption_cutoff()`（空格残留 grep=0，31 passed 覆盖两函数既有断言，边界钉值由 fr7 复用）；C2 test_fr8「恰 10」→「恰 11」+ `ten_endpoints`→`eleven_endpoints` 残尾清除。
-
-- **潜在风险**: 窗口修复对存量数据零影响（只改读判定）；若历史 adopted_at 存在非 isoformat 脏值，将按字节序落窗（更保守，不会误放大窗口）；my_decision 增加一次同 case 查询（<1ms 级，v1_knowledge_adoptions 有索引列）。R2 观察项 OBS-1（老用户首见向导）并入 owner 干净机走查；OBS-2 与 P3-4 同类 prose 漂移本轮一并修。

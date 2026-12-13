@@ -40,9 +40,10 @@ TRIAL_DAYS = 14
 # 回拨宽限: NTP 抖动/夏令时级别的容忍, 超过即视为不可信时钟
 ROLLBACK_GRACE_SEC = 300
 
-# 验签公钥 (Ed25519, base64)。当前为开发占位对 — scripts/license_issue.py
-# keygen 生成正式对后, owner 发布前替换本常量并把私钥离线保管 (PRD: 不进仓库)。
-PUBLIC_KEY_B64 = ""
+# 验签公钥 (Ed25519, base64)。正式对已由 scripts/license_issue.py keygen 生成
+# (2026-12-13, DEV-0564) —— 私钥 ~/.hotspot-license/ed25519.pem 离线保管不进
+# 仓库 (PRD 红线); 轮换 = keygen --force 后替换本常量并作废旧激活码。
+PUBLIC_KEY_B64 = "OD/QH81b0nl6Z0E0Ty3OmmxaMqwKru6QTsyjV3mE9IU="
 _DEV_KEYPAIR_NOTICE = "license public key not configured (dev mode: activation unavailable)"
 
 _MACHINE_CACHE_KEY = "license.machine_id"

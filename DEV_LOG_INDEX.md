@@ -1,12 +1,13 @@
 # DEV_LOG 全量索引
 
-> 共 428 条（主文件 14 条 + 归档 414 条）；最后更新 2026-12-13 08:50。
+> 共 429 条（主文件 14 条 + 归档 415 条）；最后更新 2026-12-13 09:01。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 14 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 435 个 = 解析条目 428 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 436 个 = 解析条目 429 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0564] | 2026-12-13 | 2026-12-13 · v0.11.0 B6 硬步骤：FR-16 keygen 正式密钥对 + 自 | `backend/license/license_service.py`（`PUBLIC_KEY_B64` 开发占位 ` | 许可签发链从占位转正式：公钥常量入册 + 本机 365 天 pro 激活码已签发待激活；轮换/保管语义写进常量注释。 |
 | [DEV-0563] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 R4 复验残余处置（MCP 启动差集告警守卫 + N | `backend/services/mcp_registry_service.py`（66→112 行：`enabled | 分两层，只先做无争议的一层。① **告警层（本轮落地）**= R4 建议 (b)：差集检查放**服务层**（`mcp_registry_se |
 | [DEV-0562] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 复核 R1/R2/R3 三视角回改（errors 契 | `backend/services/info_filter_gate.py`（errors 写入方 + 日志键）；`ba | errors 契约从「文档声称」变成「有写入方+有测试」；MCP 卡在默认配置下真正可用；素材页无未裁决项被写成已定。 |
 | [DEV-0561] | - | 2026-12-13 · feat(v0.11.0 B5): FR-18 MCP 产品化 surfa | `backend/repository/mcp_tool_registry_repo.py`（update_enable | ① registry 现状与代码清单漂移（活库 23 行 vs MCP_TOOLS 21——dsh_analyze/dsh_session  |

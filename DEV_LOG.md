@@ -1,9 +1,42 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0545_DEV-0545.md`](docs/devlog/archive-DEV-0545_DEV-0545.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0547_DEV-0546.md`](docs/devlog/archive-DEV-0547_DEV-0546.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0561] 2026-12-13 · feat(v0.11.0 B5): FR-18 MCP 产品化 surfaced — 单工具启停 + registry 收敛 + 定价素材草案（送审）
+
+- **类型**: 功能实现 + 送审素材（v0.11.0 B5 第六 FR）
+- **关联文件**: `backend/repository/mcp_tool_registry_repo.py`（update_enabled/prune_except）、`backend/services/mcp_registry_service.py`（新，过滤/写回服务层门面，services 155→156）、`backend/api/mcp_config.py`（seed prune + build_mcp_server 改调 service，177 行踩豁免上限）、`backend/api/mcp_settings_api.py`（PUT /mcp/tools/{name}/enabled，99 行）、`frontend/src/api/settings/intelligence.ts`（putMCPToolEnabled）、`frontend/src/components/settings/MCPSettingsCard.tsx`（状态列 ON/OFF 徽章→switch + 文案动态化）、`backend/tests/test_fr18_mcp_tools.py`（新 5）、`MCPSettingsCard.test.tsx`（+2 → 11）、`docs/v0.11.0/FR18_SPLIT_REVIEW.md`（新，切分表代码实测+边界①-④）、`docs/v0.11.0/PRICING_PAGE_DRAFT.html`（新）
+- **问题描述**: MCP 21 tools 已存在默认开但对用户零可见零可控；FR-18 要求 /settings 卡「清单+启停+配置导出」+ 定价素材 owner 过审 + 切分表与 FR-16 锁定逻辑一致（免费层=代码实测）。
+- **实现思路**: ① registry 现状与代码清单漂移（活库 23 行 vs MCP_TOOLS 21——dsh_analyze/dsh_session 残留，seed 只增不减）→ seed 自带 prune_except（空清单防御不清表）；② per-tool 启停真落地必须有消费面：build_mcp_server include_operations 经 `mcp_registry_service.enabled_operation_ids(tool_names, operation_ids)` 过滤——双清单 index 对齐（错位即全集+warning），registry 空表/DB 异常 **fail-open 全集**（启停是收敛开关，故障不得把 MCP 打哑）；服务层门面承接 api→repo 直调禁令（api 层守卫）且**不 import backend.api**（清单作参数注入，依赖方向干净）；时序与全局 feature.mcp 一致=启动期生效，UI toast 注明「重启后生效」；③ 端点 ungated 基础设施（与 mcp_settings 同家），name 越界 404 / 未 seed 409；④ 卡片状态列 switch 乐观更新+失败回滚（组件测试 2 新用例）；⑤ 切分表复核 = 逐行对照 `license/gate.py _LOCKED_PREFIXES` 实测（含观察池 N-2 复验），4 个边界（wiki_write 域归属 / proposals 前缀过锁 / Pi 表措辞 vs GET 可读 / stdio 旁路）列成 owner 裁决清单——**「定价页素材评审通过 owner」不可自评，本条只交送审物**。
+- **核心变更**: MCP 从「只有全局开关」升级为「21 tools 逐工具可配可导出」；定价页素材草案 + 复核文档上线。
+- **测试验证**（实测）: 新 `test_fr18_mcp_tools.py` **5 passed**（update_enabled rowcount / prune 残留清理+空表防御 / seed 幂等收敛 21 / 过滤 fail-open 四态含清单错位 / 端点 200+404+409）· `MCPSettingsCard.test.tsx` **11 passed**（9 既有 + 启停 PUT 钉值 + 失败回滚）· 前端全量 **929 passed** · 后端全量 **5,228/5skip（578.60s）** · tsc 0 错 · ruff ✓ · api 层/行数/核心路由守卫全绿（mcp_config 177 踩豁免上限、mcp_settings_api 99 行）· 导出与 mcp_integration.md 口径 grep 对照一致（mcpServers/backend.mcp_stdio_main/127.0.0.1:8000）。活库 23 行待下次后端重启 seed 自动收敛 21（不手改 owner 域数据，收敛语义有测试钉）。
+- **潜在风险**: ① tool 启停重启才生效——UI 已注明，但用户可能误解即时（与全局 toggle 同语义，维持）；② index 对齐双清单脆弱——长度守卫+错位全集兜底，长期应合并为单清单（列观察池）；③ 定价素材 mailto 占位（owner 过审项⑤）；④ 边界①-④未决前切分表文案可能与最终裁决有差——素材页按现状写死之处均已在 REVIEW 文档标注。
+## [DEV-0560] 2026-12-13 · feat(v0.11.0 B5): FR-14 工程债与数据卫生 — S110 治理入 CI + 迁移 down 补齐 + 活库卫生 + semantic_filter 预算
+
+- **类型**: 批次实施（B5 FR-14，7 子项全落）
+- **关联文件**: `ruff.toml`（S110 入 select、ignore 删除、scripts 豁免）；backend 45 文件 65 处 `# noqa: S110  # 原因`；`backend/repository/migrations/151~160_*_down.sql`（10 新）；`backend/tests/test_fr14_silent_pass.py`（新 3）/ `test_fr14_migration_down.py`（新 4）/ `test_fr14_readonly_guard.py`（新 3）；`backend/services/info_filter_gate.py` + `backend/scheduler/jobs/collect.py`（⑥）；`scripts/fr14_data_hygiene.py`（新）；`docs/v0.11.0/FR14_DATA_HYGIENE.md`（新）；`CLAUDE.md`/`docs/ARCHITECTURE.md`（migrations 157→167）
+- **问题描述**: v0.11.0 FR-14 七子项——65 处立即 pass、149 up/1 down、kl_dead_letters、v1_signals、ai_scores 孤儿、semantic_filter 失败率、_now_iso。
+- **实现思路（含技术决策原因）**:
+  1. **①S110**: 65 处逐条读上下文，全部为有意 fail-soft（SSE/审计/ROLLBACK 兜底/缓存写/停机收尾）→ 选「带原因标注」而非改日志（热路径加日志噪音负收益）；`# noqa: S110  # 原因` 落 except 行 + ruff select 纳入 S110 → **CI 即防回潮守卫**（规则 12），守卫测试只补 ruff 做不到的「noqa 必须带原因」与「配置回退防御」。RUF100 验证：S110 不入 select 时 65 noqa 全判 unused → 必须成对改配置。
+  2. **②down**: 命名 `*_down.sql` 走 runner 既有排除规约（db.py:415，先例 046）；schema 类真实可逆（sqlite 3.54 DROP COLUMN 实测 OK），数据类按 notes 标记尽力回滚且 152 不可逆处如实注明；回归 = 空库全链 up→逆序 down→再 up 快照复原 + 152 三行去重语义 + 155/156/157 链标记摘净。预检断言先写错（fresh 库 command_log 已被 153 DROP）→ 修正为「153 down 重建→再 up 又删」闭环。
+  3. **③⑤活库**: 快照数字复跑推翻两处旧记录——dead_letters「未处置 317」实为**已处置 317/未处置 2**（方向反）；ai_scores 29,455 → 25,865（152 已消 3,580）且孤儿全部为 `kl-` 前缀旧 id 方案遗存（三域 0 命中），当前写方已改产 ULID。处置=标注原因+退役（error_msg 追加不覆盖）、孤儿=CSV 快照 3.0MB→DELETE→0。幂等脚本 `scripts/fr14_data_hygiene.py`。
+  4. **④⑦守卫**: v1_signals 唯一活写点 = C05 R01 evidence commit 链（白名单），scheduler/collectors 零写；_now_iso 口径=生产代码（现 0），tests fixture 辅助不属工具函数重复口径。
+  5. **⑥semantic_filter**: 20.6% 快照与今日 job_runs 口径 18/94=19.1% 吻合（97 ticks≈94）；失败 16/18 为 **1500s 看门狗超时**（串行 50 条×90s 慢响应）非 LLM 报错 → tick 自预算 1200s 温和收尾（复用「不打标下轮重扫」既有自愈）+ fail-open 计数移出 errors（P1-3 errors 契约留给真失败，R1 期降级每 tick 必红淹没有效信号；llm_usage_log D2 契约保可见）+ job 透传 summary 落 meta_json。llm_usage_log 调用口径 36.7% 属 R1 供应面归 FR-2，双口径拆分登记。
+- **核心变更**: 见关联文件；backend 生产逻辑改动仅 info_filter_gate/collect 两文件（⑥），其余全为注释行/新增文件。
+- **测试验证（命令 + 实测数字）**:
+  ```
+  $ ruff check backend --select S110 -q            # 处置前 65 → 处置后 exit 0
+  $ ruff check backend/ scripts/                   # exit 0（RUF100 无 unused noqa）
+  $ pytest backend/tests/test_fr14_silent_pass.py -q        # 3 passed
+  $ pytest backend/tests/test_fr14_migration_down.py -q     # 4 passed
+  $ pytest backend/tests/test_fr14_readonly_guard.py -q     # 3 passed
+  $ pytest backend/tests/test_semantic_filter_gate.py ... -q # 24 passed（含新 budget 用例）
+  $ python3 scripts/fr14_data_hygiene.py --apply   # 孤儿 25865→0（快照 3.0MB）；dead_letters 319/319=100%
+  $ pytest backend/tests/ -q                        # 全量终基线 5,228 passed / 5 skipped（578.60s，+16=FR-14 11 + FR-18 5，零倒退）
+  ```
+- **潜在风险**: ① 65 处 noqa 依赖 ruff select 生效——ruff.toml 若被回退 S110，RUF100 会反向报错（守卫 test_s110_enabled_in_ruff_config 已钉）；② tick 预算 1200s 下 R1 长期持续时每 tick 判别量下降（24h 窗口 48 ticks 容量足够，无丢失面）；③ 数据操作对活库，快照 CSV 在 backups/（gitignore 域），恢复 = 导入快照；④ semantic_filter 修复后的失败率 <10% 终验需修复后运行数据 → 两层制留 B6 观察窗复跑（复跑命令在 FR14_DATA_HYGIENE.md）。
 ## [DEV-0559] 2026-12-13 · v0.11.0 B5 FR-12 Pi 多角色消费——advice 角色质检面 + 角色×技能矩阵
 
 - **时间**: 2026-12-13 09:30–10:10
@@ -136,35 +169,3 @@
 - **核心变更**: 新增回归 5 用例（终态映射 1、rejected 阻断+审计计数 1、sweep 保护 1、其余见 bd53892d）；`_ensure_material` 幂等复用台账 hash；`approvalModel.test.ts` fixture 死值 escalated→confirmed+case_id；README services 138→154、PROJECT repo 数/迁移叙述、CLAUDE 51→50 repo 文件数清扫。
 - **测试验证**（实测）: 后端全量 **5,133 passed / 5 skipped / 0 failed @456s**（R2 兼容 reviewer 独立复跑同数 5,133@528s）；前端 125 files / **898 passed**；tsc 0；`test_approval_flow` 10 passed；meta --check OK。
 - **潜在风险**: 守卫为白名单制（清单外新增自动确认文件不会被捕获）——docstring 已自述约定，依赖 review 时补清单；parity 存量 15 条 MISS 观察池未动（B5 处置）。
-## [DEV-0547] 2026-12-13 · v0.11.0 B2-FR-5 审批一屏：六步流服务+API+stepper（8跳→1屏，escalate 退役 410）
-
-- **时间**: 2026-12-13 00:55–01:25
-- **类型**: 功能实现（v0.11.0 B2 第三批，FR-5 行链贯通主件）
-- **关联文件**: `backend/services/approval_flow_service.py`（新 348 行）、`backend/api/approval_flow_api.py`（新 70 行）、`backend/api/advice_api.py`（escalate→410，149 行）、`backend/api/_registry_extensions.py`、`backend/core/routers.py`、`backend/tests/test_approval_flow.py`（新 8 用例）、`scripts/check_v1_endpoint_parity.py`、`frontend/src/api/advice.ts`、`frontend/src/components/sentinel/work/ApprovalStepper.tsx`（新）+ `approvalModel.ts`（新）+ 两测试、`AdviceQueuePanel.tsx`（立项按钮改 adopt）、`WorkbenchPage.tsx`（挂载）
-- **问题描述**: PRD FR-5——advice→生产 run 之间 8 个人工 API 跳（confirm/escalate/create_judgment/publish/create_action/approve/start/plan×2）零自动化，验收要求「单屏 ≤2 次人工跳转走完全链；每步三态 + 审计留痕 100%」。
-- **实现思路**: (1) **状态从库中沿链派生而非新表**——`flow_state()` 沿 advice.case_id → judgment_repo.list_by_case → action_repo.list_by_case(judgment_id 过滤) → run_repo.list_by_action → ExecutionPlanService.get 只读推导六步三态，无会话态、刷新/重入可恢复，且天然诚实（显示的是库内实况）；(2) 人工闸收为六步：①adopt(=confirm+escalate 幂等组合) ②case 回执（纯校验步，立 Case 是 adopt 的 receipt 非独立端点）③judgment generate+publish 一步 ④action generate+approve 一步 ⑤start+plan/generate 一步 ⑥plan approve——非决策动作并入相邻闸，跳数 8→6 且每步单按钮；(3) 研判走 `judgment_service.create_with_ai` 直达链而非 proposal 账本链（后者产物非 v1 judgment，复核前已定稿）；(4) **证据诚实**：锚定情报先登记 `v1_materials` 台账（`_ensure_material`，已登记则复用台账 hash）再作 evidence_materials 引用——judgment 校验链 `_validate_evidence_hashes` 要求 material 存在且 hash 匹配，杜绝编造；(5) 审计每步成功与失败都写 `audit_log`（`flow.stepN.<key>.done/failed`，复用 observability `record_audit` dict 直传避免双重序列化）；(6) 端点净减：新增 GET flow + POST flow/advance，**同批退役 `POST /advice/{id}/escalate`（410 E_RETIRED，judgment generate 先例）**，前端立项按钮改走 adopt（幂等、保留 AC-09 重试语义、testid 不变）；(7) LLM 降级透传：`ExecutionPlanGenerationError` 是 HotspotException 子类，API 层先 `except HotspotException: raise` 保持原语义（400/503），其余步内异常才归 424。
-- **核心变更**: 六步流 service+API 上线（routers 82→83、services 153→154，generate_meta --fix 同步 7 文档）；escalate 端点 410；parity EXPECTED +2；前端 ApprovalStepper 挂 /work（DailyCockpit 后）、escalateAdvice client 移除。
-- **测试验证**（实测）: `pytest backend/tests/test_approval_flow.py` → **8 passed**（全链六步真实状态机 + 台账 hash 断言 + 审计 6 条 + 失败留痕 + 409 前置守卫 + 410/404/400）；后端全量 `pytest backend/tests/` → **5,128 passed / 5 skipped** @463s（基线 5,121+7 新增，0 退步）；前端 `vitest run` → **898 passed**（基线 888+10 新增）；`tsc --noEmit` 0 错；守卫：api_layer（advice_api 149≤150、approval_flow_api 70）、large_file、core_routers_completeness 4 passed、generate_meta --check OK；`check_v1_endpoint_parity.py` flow 两端点 [OK]（存量缺失 15 条 = skill-registry 9 / codegarden 4 / dsh 1 / trends 1，均为已退役域 EXPECTED 表未清，HEAD 前即 miss、非 CI 门，已列观察池）。〔复核 R1/R2 回改后本文件用例数与基线刷新见 DEV-0548：10 用例 / 全量 5,133〕
-- **潜在风险**: (1) flow 链的 judgment/action/run 取「链上第一行」，同 case 多 judgment 时只推进最新一条（claim_type 唯一索引限制下影响面小），多并行链留 B3 评估；(2) ⑤步 plan 起草失败标本步 failed 后，人工兜底仍走既有 `POST /runs/{id}/plan` 手表单，stepper 不吞该路径；(3) 生产全链（活库真实 LLM）尚未跑通——FR-6「≥1 条生产 run」验收待 B1 LLM 供应恢复窗口走查，机制面已被 test_full_chain 钉住。
-## [DEV-0546] 2026-12-13 · v0.11.0 B2-FR-4 研判队列批量处置 + 自动确认留痕可回退
-
-- **时间**: 2026-12-13 00:35–01:05
-- **类型**: 功能实现（v0.11.0 B2 第二批）
-- **关联文件**: `backend/repository/migrations/160_intel_status_source.sql`（新增）, `backend/repository/intel_repo.py`（_COLUMNS+update_status 加 status_source）, `backend/services/intel_service.py`（confirm/reject/archive 落 source + 新 `revert_auto`）, `backend/api/intel_api.py`（`POST /items/batch`）, `backend/scheduler/jobs/maintenance.py`（auto 路径 4 处标源）, `backend/services/workbench_pilot_service.py`（pilot 确认标 auto）, `backend/tests/test_intel_api.py`（+4 用例）, `frontend/src/api/intel.ts`（batchDisposition + 类型）, `frontend/src/components/v1/panels/IntelQueuePanel.tsx`/.test.tsx（批量条/回退区 +2 用例）, `frontend/src/config/async-state-allowlist.json`（静默 catch 登记 41→42）, `docs/ARCHITECTURE.md`（migrations 156→157）
-- **问题描述**: FR-4 研判队列三缺口（B2 底账）：① 381+ 情报积压靠单条 confirm/reject 逐条点击，无批量端点（advice_api 仅 generate-batch、intel_api 全单条）；② 自动确认（tick conf≥0.9）与人工确认无区分——PRD §7「循环日只认人工动作、自动确认不计入」无字段支撑，demo :224「自动确认留痕可回退」不可实现；③ 「确认→建议端到端」需人工路径可高效清积压。
-- **实现思路**（技术决策原因）:
-  - 留痕选**新列 status_source**（auto|human|NULL=存量不可回溯）而非复用 created_by：created_by 是「谁建的」（agent 提取），与「谁定的状态」两个事实正交；NULL 显式表达「无法回溯」，UI 对 NULL 不显示徽标不可 revert——诚实口径，不回填伪造来源。
-  - 批量端点 `POST /items/batch`（≤50）逐条循环复用单条服务函数而非 SQL 批 UPDATE：reject 的 dislike 负反馈 + advice dismiss 联动是逐条语义（FR-P0-08 教训），批 UPDATE 会静默丢联动——慢一点换语义正确。单条失败只记该条 results（fail-soft 整批），响应 ok_count/fail_count 可数。
-  - `revert_auto` 守卫 = confirmed ∧ auto 才放行，回退后 source='human'（回退本身即人工研判动作，计入循环日）；API 批量路径 source 恒 human——auto 只能由 tick/pilot 传参产生，客户端无法伪造 auto。
-  - 前端 auto 回退区数据源=confirmed 列表（limit 50 对齐后端批量口径）过滤 status_source='auto'；静默 catch 按仓规登记 allowlist（辅助面失败降级为隐藏该区，主队列 error 态不受影响）。
-- **核心变更**: 批量 confirm/reject/archive/revert 端点 + 队列 UI 多选批量条 + 自动确认徽标区可逐条回退；循环日口径落字段。
-- **测试验证**（均本轮实测）:
-  - 后端新增 4 用例（batch 混合部分结果/批量留痕 human+revert 守卫/参数校验 400×3/service 级 auto→revert→再确认→二次 revert 拒）→ `test_intel_api.py` 8 passed；`-k "intel"` → 118 passed。
-  - 前端新增 2 用例（批量条出现+调用断言/auto 区只含 auto 行+revert 调用）→ IntelQueuePanel 7 passed；`vitest run` → **123 files / 888 passed**（+2 零倒退）；`tsc --noEmit` 0 错；asyncStateAllowlist 守卫过。
-  - meta：`generate_meta.py --fix` migrations **156→157**，`--check` OK（7/7 文档同步）。
-  - 全量后端（含迁移 160 全量应用面）：`pytest backend/tests/ -q` → **5,121 passed / 5 skipped / 466.10s**（5,112+4 intel 用例 +5 DEV-0545 用例，零倒退）。
-  - 活库：`init_db()` 应用 160（schema_version 含 160_intel_status_source、PRAGMA 见 status_source 列）；当前 draft 积压 42 条 = 观察窗「<30%」before 值。
-- **潜在风险**:
-  - 存量 confirmed 行 status_source=NULL 不可回退（诚实不可回溯），发布说明需披露；新 auto 确认自本 commit 起才有留痕。
-  - batch 上限 50/次 + reject 联动 advice dismiss：大批量驳回会连带 dismiss 大量建议（设计内，与单条同语义），研判队列 UI 已提示失败条数。
-  - FR-4「14 天 ≥10 天有人工研判」是观察窗指标（B6 复核），本轮只交机制面。

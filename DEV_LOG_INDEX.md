@@ -1,12 +1,14 @@
 # DEV_LOG 全量索引
 
-> 共 424 条（主文件 14 条 + 归档 410 条）；最后更新 2026-12-13 07:25。
+> 共 426 条（主文件 14 条 + 归档 412 条）；最后更新 2026-12-13 08:06。
 > 由 `~/.ai-usage/scripts/split_devlog.py` 生成。
 > `DEV_LOG.md` 保留最近 14 条全文，其余见 `docs/devlog/`。
-> 口径说明：raw `## [` header 共 431 个 = 解析条目 424 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
+> 口径说明：raw `## [` header 共 433 个 = 解析条目 426 + 7 个复合/字母后缀 header（形如 `DEV-0257..0262` · `DEV-0176b`），不被脚本 `ENTRY_RE` 识别，作为前一条目正文被逐字保留；另有编号复用条目（同一编号多条不同记录），编号不唯一，定位请用标题+时间。
 
 | 编号 | 时间 | 标题 | 关联文件 | 一句话结论 |
 | --- | --- | --- | --- | --- |
+| [DEV-0561] | - | 2026-12-13 · feat(v0.11.0 B5): FR-18 MCP 产品化 surfa | `backend/repository/mcp_tool_registry_repo.py`（update_enable | ① registry 现状与代码清单漂移（活库 23 行 vs MCP_TOOLS 21——dsh_analyze/dsh_session  |
+| [DEV-0560] | - | 2026-12-13 · feat(v0.11.0 B5): FR-14 工程债与数据卫生 — S1 | `ruff.toml`（S110 入 select、ignore 删除、scripts 豁免）；backend 45 文 | 见关联文件；backend 生产逻辑改动仅 info_filter_gate/collect 两文件（⑥），其余全为注释行/新增文件。 |
 | [DEV-0559] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 FR-12 Pi 多角色消费——advice 角色质 | 新 `backend/config/advice_skills/advisor-qa.md`、新 `backend/se | 质检面选 **draft 维度命名会话**而非 tick 隐式触发：① 新 skill `advisor-qa.md`（四维检查：相关性/证 |
 | [DEV-0558] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 FR-13 学习回路面板与阅读回流复活 | `frontend/src/components/knowledge/ReviewMode.tsx`（埋点）、`Revi | ① 埋点接 ReviewMode：`currentReview` 为 `entity_type==='knowledge_item'` 时  |
 | [DEV-0557] | 2026-12-13 | 2026-12-13 · v0.11.0 B5 FR-11 llm_pi_service 旁路收敛（ | `backend/services/llm_pi_service.py`、`backend/tests/test_llm | D13=b = 旁路保留 + **等效检查** + **显式豁免登记**（c 退役编排层列 v1.0.0 后方向）：① `call()` 在 |

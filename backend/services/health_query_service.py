@@ -244,7 +244,7 @@ def consistency_check() -> dict[str, Any]:
                     cc = cached.get("category_counts", {})
                     if cc.get(cat.value):
                         cached_counts[cat.value] = cc[cat.value]
-            except Exception:
+            except Exception:  # noqa: S110  # 单类目缓存读失败按缺失处理, 走 DB 兜底
                 pass
 
         # If no cached counts (cold start), fall back to all 0

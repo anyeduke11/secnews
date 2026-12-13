@@ -105,7 +105,7 @@ def log_event(event: str, level: str = "info", **fields: Any) -> None:
         # bind 把所有 key 平铺到 record["extra"]; message 段记 event 名
         method = level if level in ("debug", "info", "warning", "error") else "info"
         getattr(logger.bind(**fields), method)(event)
-    except Exception:
+    except Exception:  # noqa: S110  # 日志失败永不阻塞业务; 此处再记日志会递归, 只能吞
         # 日志失败永不阻塞业务
         pass
 

@@ -50,7 +50,7 @@ def run_link(item_id: str, wiki_fs: Any, llm_client: Any) -> None:
                 cid = c.get("id") if isinstance(c, dict) else getattr(c, "id", "")
                 if cid:
                     concepts.append(cid)
-    except Exception:
+    except Exception:  # noqa: S110  # 概念清单读取失败按无概念处理, 不阻塞链接阶段
         pass
 
     fm["related"] = related[:10]

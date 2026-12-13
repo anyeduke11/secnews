@@ -260,7 +260,7 @@ def _md_to_card(md_path: Path) -> dict | None:
         m = _FRONTMATTER_RE.match(text)
         if m:
             body = text[m.end():].strip()
-    except Exception:
+    except Exception:  # noqa: S110  # md 正文提取失败按空 body 处理, 不阻塞同步
         pass
 
     return {

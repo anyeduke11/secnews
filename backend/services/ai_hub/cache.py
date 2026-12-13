@@ -61,7 +61,7 @@ def set_llm_cache(cache_key: str, response: str, ttl_seconds: int = 86400) -> No
                 ttl_seconds,
             ),
         )
-    except Exception:
+    except Exception:  # noqa: S110  # 缓存写失败不影响响应正常返回
         pass
 
 
@@ -98,5 +98,5 @@ def set_ai_cache(key: str, value: dict, ttl_seconds: int = 86400) -> None:
                 ttl_seconds,
             ),
         )
-    except Exception:
+    except Exception:  # noqa: S110  # 缓存写失败不影响响应正常返回
         pass

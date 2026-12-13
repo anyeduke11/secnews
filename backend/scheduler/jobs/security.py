@@ -157,7 +157,7 @@ def _run_enrichment_sync() -> None:
                         f"UPDATE {knowledge_items_table()} SET cve_ids = '[]', updated_at = ? WHERE id = ?",
                         (now0, r["id"]),
                     )
-                except Exception:
+                except Exception:  # noqa: S110  # 单行 cve 字段复位失败跳过该行, 不阻塞批量清理
                     pass
             conn.commit()
             _logger.info(

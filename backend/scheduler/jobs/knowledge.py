@@ -342,14 +342,14 @@ async def wiki_archiver_job() -> None:
         _logger.error(f"wiki_archiver_job crashed: {e}")
         try:
             job_done_event("wiki_archiver", "wiki_archiver", 0, ok=False)
-        except Exception:
+        except Exception:  # noqa: S110  # 崩溃兜底里的心跳失败不掩盖原始错误(已 logger.error)
             pass
         return
     duration_ms = int((datetime.now(tz=timezone.utc) - _t0).total_seconds() * 1000)
     ok = stats.get("errors", 0) == 0 and sink_stats.get("errors", 0) == 0
     try:
         job_done_event("wiki_archiver", "wiki_archiver", duration_ms, ok=ok)
-    except Exception:
+    except Exception:  # noqa: S110  # job 心跳写入失败不阻塞归档任务收尾
         pass
 
 

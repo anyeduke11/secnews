@@ -271,7 +271,7 @@ class TodoRepository:
         except Exception as e:
             try:
                 conn.execute("ROLLBACK")
-            except Exception:
+            except Exception:  # noqa: S110  # ROLLBACK 失败不掩盖原始异常(原始异常已 logger.error)
                 pass
             logger.error("todo add failed", extra={"trace_id": "", "err": str(e)})
             raise InternalException(f"todo add failed: {e}") from e
@@ -534,7 +534,7 @@ class TodoRepository:
         except Exception as e:
             try:
                 conn.execute("ROLLBACK")
-            except Exception:
+            except Exception:  # noqa: S110  # ROLLBACK 失败不掩盖原始异常(原始异常已 logger.error)
                 pass
             logger.error("todo update failed", extra={"trace_id": "", "err": str(e)})
             raise InternalException(f"todo update failed: {e}") from e
@@ -557,7 +557,7 @@ class TodoRepository:
         except Exception as e:
             try:
                 conn.execute("ROLLBACK")
-            except Exception:
+            except Exception:  # noqa: S110  # ROLLBACK 失败不掩盖原始异常(原始异常已 logger.error)
                 pass
             logger.error("todo delete failed", extra={"trace_id": "", "err": str(e)})
             raise InternalException(f"todo delete failed: {e}") from e

@@ -155,7 +155,7 @@ class T3Trigger:
                 if summary:
                     self.metrics.observe("t3_llm_summary_ms", 0)
                     return summary
-            except Exception:
+            except Exception:  # noqa: S110  # LLM 摘要失败退回规则生成摘要
                 pass
         return self._generate_summary(item)
 

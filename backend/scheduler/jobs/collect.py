@@ -500,10 +500,13 @@ async def post_ingest_semantic_filter_job() -> None:
     try:
         from backend.services.info_filter_gate import post_ingest_semantic_filter
 
-        # 判别量与拒绝量由服务层 INFO 记账 (候选/判别/拒绝/fail_open), 此处不重复。
-        await asyncio.to_thread(post_ingest_semantic_filter)
+        # 判别量与拒绝量由服务层 INFO 记账 (候选/判别/拒绝/fail_open)。
+        # FR-14⑥: 返回 summary dict → _runtime P2.5 M2 落 job_runs.meta_json,
+        # 使「tick 成功率」验收口径 (failed/(ok+failed)<10%) 可查询复算。
+        return await asyncio.to_thread(post_ingest_semantic_filter)
     except Exception as e:
         _logger.error(f"post_ingest_semantic_filter crashed: {e}")
+        return None
 
 
 async def intel_gate_job() -> None:

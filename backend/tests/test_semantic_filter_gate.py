@@ -206,7 +206,12 @@ class TestPostIngestSemanticFilter:
         assert hidden == 0 and "semantic_checked" in flags
 
     def test_fail_open_not_checked_retries_next_tick(self, monkeypatch, temp_db):
-        """LLM 失败 fail-open → 不打标 (下轮重试), 计入 errors 不计入 judged。"""
+        """LLM 失败 fail-open → 不打标 (下轮重试), 计 fail_open 不计入 judged。
+
+        FR-14⑥ 语义修订: fail-open 不再计 errors — _runtime 契约
+        「errors>0 → job failed」只留给真子失败, R1 供应期的设计内降级
+        若每 tick 必红会淹没有效信号 (llm_usage_log D2 契约保证可见)。
+        """
         self._seed("pf_fail")
         _enable(monkeypatch)
         monkeypatch.setattr(
@@ -214,9 +219,42 @@ class TestPostIngestSemanticFilter:
             _fake_generate("", fail=True),
         )
         summary = info_filter_gate.post_ingest_semantic_filter()
-        assert summary["judged"] == 0 and summary["errors"] == 1
+        assert summary["judged"] == 0 and summary["errors"] == 0
+        assert summary["fail_open"] == 1
         hidden, flags = self._row("pf_fail")
         assert hidden == 0 and "semantic_checked" not in flags
+
+    def test_tick_budget_exhausts_gracefully(self, monkeypatch, temp_db):
+        """FR-14⑥: LLM 慢于预算 → budget_exhausted 温和收尾, 已判别留痕不回滚,
+        未判别不打标; job 契约上返回 summary (errors=0) 不再被 1500s 看门狗记 failed。"""
+        self._seed("pf_b1")
+        for i in range(2, 6):
+            self._seed(f"pf_b{i}")
+        _enable(monkeypatch)
+
+        def _slow():
+            import time as _t
+            _t.sleep(0.1)
+            return {"verdict": "allow", "reason": "ok"}
+
+        monkeypatch.setattr(
+            "backend.services.ai_hub.tasks.semantic_verdict",
+            lambda text: _slow(),
+        )
+        # 每条 0.1s、预算 0.25s → 确定性在第 3 条后让出 (2<3<5)
+        summary = info_filter_gate.post_ingest_semantic_filter(
+            window_hours=24, limit=5, budget_seconds=0.25,
+        )
+        assert summary["skipped_reason"] == "budget_exhausted"
+        assert summary["candidates"] == 5
+        assert 0 < summary["judged"] < 5
+        assert summary["errors"] == 0  # 预算让出不是子失败
+
+        from backend.repository.db import get_connection
+        checked = get_connection().execute(
+            "SELECT COUNT(*) FROM hotspots WHERE quality_flags LIKE '%semantic_checked%'"
+        ).fetchone()[0]
+        assert checked == summary["judged"]  # 已判别的落账不回滚, 未判别下轮重扫
 
 
 def async_fail_counter(called, fail=False):

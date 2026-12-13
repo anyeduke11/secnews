@@ -147,7 +147,7 @@ class FavoriteRepository:
         except Exception as e:
             try:
                 conn.execute("ROLLBACK")
-            except Exception:
+            except Exception:  # noqa: S110  # ROLLBACK 失败不掩盖原始异常(原始异常已 logger.error)
                 pass
             logger.error("favorite add failed", extra={"trace_id": "", "err": str(e)})
             raise InternalException(f"favorite add failed: {e}") from e
@@ -183,7 +183,7 @@ class FavoriteRepository:
         except Exception as e:
             try:
                 conn.execute("ROLLBACK")
-            except Exception:
+            except Exception:  # noqa: S110  # ROLLBACK 失败不掩盖原始异常(原始异常已 logger.error)
                 pass
             logger.error("favorite remove failed", extra={"trace_id": "", "err": str(e)})
             raise InternalException(f"favorite remove failed: {e}") from e

@@ -33,7 +33,7 @@ def _audit(step_no: int, action: str, target: str, detail: dict[str, Any]) -> No
     try:
         record_audit("web", f"flow.step{step_no}.{action}",
                      target=target, detail=dict(detail))
-    except Exception:  # 审计写失败不阻断业务 (observability fail-soft 口径)
+    except Exception:  # noqa: S110  # 审计写失败不阻断业务 (observability fail-soft 口径)
         pass
 
 

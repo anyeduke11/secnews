@@ -285,7 +285,7 @@ def record_audit(actor: str, action: str, *, target: str | None = None,
             if in_tx:
                 try:
                     conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
-                except Exception:
+                except Exception:  # noqa: S110  # 回滚 savepoint 失败不掩盖原始异常(原始异常仍 raise)
                     pass
             raise
     except Exception as e:

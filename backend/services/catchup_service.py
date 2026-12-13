@@ -703,7 +703,7 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
                 sources_succeeded=sources_succeeded,
                 error_msg=f"{type(e).__name__}: {str(e)[:200]}",
             )
-        except Exception:
+        except Exception:  # noqa: S110  # catchup 记账写失败不阻塞异常处置路径(原始异常继续抛)
             pass
         # v1.9: 失败也写事件
         try:
@@ -715,7 +715,7 @@ async def _execute_catchup_run(run_id: int, *, mode: str, force: bool = False) -
                 error=f"{type(e).__name__}: {str(e)[:200]}",
                 items_ingested=items_ingested,
             )
-        except Exception:
+        except Exception:  # noqa: S110  # 失败事件补写再失败也不阻塞, 原始异常继续抛
             pass
     finally:
         # 恢复原 sources + max_items (P2-6: 多 collector)

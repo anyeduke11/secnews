@@ -215,7 +215,7 @@ class DuplicateGate(BaseGate):
                                 flags=["content_hash_duplicate"],
                                 reason=f"same content_hash as item {existing}",
                             )
-                except Exception:
+                except Exception:  # noqa: S110  # 正文 hash 去重查询失败不阻塞门禁判定
                     pass  # 正文去重失败不阻塞
 
             return GateResult(

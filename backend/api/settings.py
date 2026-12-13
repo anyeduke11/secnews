@@ -121,7 +121,7 @@ def _list_valid_providers() -> list[str]:
         from backend.services.ai_hub.gateway import llm_service
         if llm_service.config and llm_service.config.providers:
             return list(llm_service.config.providers.keys())
-    except Exception:
+    except Exception:  # noqa: S110  # llm.yaml 读取失败退回内置 provider 兜底列表
         pass
     return ["sensenova", "ollama"]
 

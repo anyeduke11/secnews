@@ -76,7 +76,7 @@ def put_thresholds(body: dict):
             status="ok",
             detail=f"rules={len(rules)} categories",
         )
-    except Exception:
+    except Exception:  # noqa: S110  # 审计写失败不影响阈值保存主流程
         pass  # 审计失败不影响主流程
     return {"ok": True, "thresholds": rules, "defaults": DEFAULT_THRESHOLDS}
 
@@ -119,7 +119,7 @@ def put_channels(body: dict):
             status="ok",
             detail=f"channels={len(chs)}",
         )
-    except Exception:
+    except Exception:  # noqa: S110  # 审计写失败不影响通道保存主流程
         pass
     return {"ok": True, "channels": mask_channels(chs)}
 
@@ -243,7 +243,7 @@ def put_sampling(body: dict):
                 f"slow={cfg.slow_rate_pct}%@{cfg.slow_threshold_ms}ms"
             ),
         )
-    except Exception:
+    except Exception:  # noqa: S110  # 审计写失败不影响探针对保存主流程
         pass
     return {
         "ok": True,

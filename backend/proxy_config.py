@@ -383,7 +383,7 @@ def should_use_proxy(target_url: str) -> bool:
         hostname = urlparse(target_url).hostname or ""
         if _host_bypassed(hostname, no_proxy):
             return False
-    except Exception:
+    except Exception:  # noqa: S110  # URL 解析失败不判绕过, 保守走代理
         pass
     return True
 

@@ -134,7 +134,7 @@ class LivePiSession:
             if self._proc.stdin and not self._proc.stdin.closed:
                 try:
                     self._proc.stdin.close()
-                except Exception:
+                except Exception:  # noqa: S110  # stdin close 失败不阻塞后续 terminate 回收子进程
                     pass
             self._proc.terminate()
             try:

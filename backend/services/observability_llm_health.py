@@ -121,7 +121,7 @@ def reset_provider_breaker(provider: str) -> dict[str, Any]:
                 target=provider,
                 detail={"from": pre, "to": "closed", "reason": "manual"},
             )
-        except Exception:
+        except Exception:  # noqa: S110  # 审计写失败不阻塞熔断重置结果返回
             pass
         return {"ok": True, "provider": provider, "state": breaker.state}
     except Exception as e:

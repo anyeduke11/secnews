@@ -438,7 +438,7 @@ def sync_draft_to_db(md_path: Path) -> None:
             if line.startswith("# "):
                 title = line[2:].strip()
                 break
-    except Exception:
+    except Exception:  # noqa: S110  # md 标题读取失败按空标题处理, 走后续兜底
         pass
 
     now = now_iso()
@@ -510,7 +510,7 @@ def backfill_lifecycle_to_md() -> dict:
             row = knowledge_repo.get_item(item_id)
             if row is not None and row.lifecycle:
                 lifecycle = row.lifecycle
-        except Exception:
+        except Exception:  # noqa: S110  # lifecycle 读取失败用缺省 kl:raw
             pass
         # 在 frontmatter 中找 `compiled:` 行, 在其前插入 lifecycle 行
         lines = fm_block.splitlines()

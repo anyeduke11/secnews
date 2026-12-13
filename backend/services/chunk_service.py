@@ -117,7 +117,7 @@ def generate_chunks_for_item(item_id: str) -> dict:
     except Exception as e:
         try:
             conn.execute("ROLLBACK")
-        except Exception:
+        except Exception:  # noqa: S110  # ROLLBACK 失败不掩盖原始异常(原始异常已 log.error)
             pass
         log.error(f"chunk insert failed for {item_id}: {e}")
         return {"item_id": item_id, "created": 0, "skipped": True, "reason": f"error: {e}"}

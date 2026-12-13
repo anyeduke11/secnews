@@ -27,6 +27,7 @@ feature gate:
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import Any
 
@@ -37,6 +38,14 @@ from backend.logging_config import logger
 _CACHE_TTL_S = 5.0
 _cached_rules: list[dict] | None = None
 _cached_at: float = 0.0
+
+# FR-14⑥: tick 内自预算 — post_ingest job 串行 50 条 × LLM 慢响应 (pi timeout
+# 90s) 会超全局 JOB_TIMEOUT_SECONDS=1500s → job_runs 记 TimeoutError failed
+# (2026-12-13 实测 18/94=19.1% failed, 16 条为超时)。预算内跑不完属正常
+# (未判别条目不打 semantic_checked, 下一 tick 窗口重扫自愈, 24h 窗口零丢失),
+# 超预算温和收尾使 job 返回 ok, failed 只保留真故障。默认 1200s = 全局看门狗
+# 减 300s 缓冲 (收尾 UPDATE/commit + instrument finally 记账)。
+_TICK_BUDGET_S = float(os.environ.get("HOTSPOT_SEMANTIC_TICK_BUDGET_SECONDS", "1200"))
 
 
 def _is_enabled() -> bool:
@@ -203,6 +212,7 @@ def filter_prompt_chunks(chunks: list[dict]) -> list[dict]:
 
 def post_ingest_semantic_filter(
     window_hours: int = 24, limit: int = 50,
+    budget_seconds: float | None = None,
 ) -> dict[str, Any]:
     """post-ingest 语义补偿判别 (v0.8.7 P3-F, PLAN_P3 F 方案)。
 
@@ -214,12 +224,16 @@ def post_ingest_semantic_filter(
     幂等: 已判别条目打 ``semantic_checked`` flag, 候选查询 NOT LIKE 跳过;
     fail-open (LLM 失败/解析失败) **不打标** → 下一 tick 重试, 滚出窗口自然停。
 
+    FR-14⑥: 循环带 tick 自预算 (默认 _TICK_BUDGET_S, 可注入便于测试) —
+    超预算 break 返回 ok + skipped_reason='budget_exhausted', 余量下 tick
+    重扫; 不再让慢 LLM 把 job 拖过全局 1500s 看门狗记成 failed。
+
     Returns:
         {"candidates", "judged", "rejected", "errors", "skipped_reason"}
     """
     summary: dict[str, Any] = {
         "candidates": 0, "judged": 0, "rejected": 0, "errors": 0,
-        "skipped_reason": None,
+        "fail_open": 0, "skipped_reason": None,
     }
     if not _is_enabled():
         summary["skipped_reason"] = "info_filter_gate_off"
@@ -234,6 +248,9 @@ def post_ingest_semantic_filter(
     from backend.repository.db import get_connection
     from backend.services.ai_hub.tasks import semantic_verdict
     from backend.utils.shutdown import shutdown_yield_requested
+
+    budget = _TICK_BUDGET_S if budget_seconds is None else float(budget_seconds)
+    t0 = time.monotonic()
 
     conn = get_connection()
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=window_hours)).isoformat()
@@ -257,6 +274,15 @@ def post_ingest_semantic_filter(
                 f"{idx}/{len(rows)} (judged={summary['judged']}) — 余下条目下轮重判"
             )
             break
+        # FR-14⑥: tick 自预算 — 与 shutdown_yield 同一自愈语义 (不打标下轮重判),
+        # 区别只在触发条件是耗时而非停机信号。
+        if time.monotonic() - t0 > budget:
+            summary["skipped_reason"] = "budget_exhausted"
+            logger.info(
+                f"post_ingest_semantic_filter: tick budget {budget:.0f}s exhausted "
+                f"at {idx}/{len(rows)} (judged={summary['judged']}) — 余下条目下轮重判"
+            )
+            break
         text = _item_text({"title": r["title"], "summary": r["summary"]})
         if not text.strip():
             continue
@@ -264,8 +290,12 @@ def post_ingest_semantic_filter(
         reason = str(sv.get("reason", ""))
         fail_open = reason.endswith("fail_open") or reason.startswith("parse_failed")
         if fail_open:
-            # 不打标 → 下轮重试 (出窗即停); 失败已落 llm_usage_log (D2 契约)
-            summary["errors"] += 1
+            # 不打标 → 下轮重试 (出窗即停); 失败已落 llm_usage_log (D2 契约)。
+            # FR-14⑥: LLM 降级计入 fail_open 而非 errors — _runtime 的
+            # 「errors>0 → job failed」契约 (P1-3) 针对真子失败; R1 供应崩塌期
+            # fail-open 是设计内自愈路径 (llm_usage_log 可见, 不打标下轮重试),
+            # 计入 errors 会让 R1 期间每 tick 必红, 淹没有效信号。
+            summary["fail_open"] += 1
             continue
         summary["judged"] += 1
         try:

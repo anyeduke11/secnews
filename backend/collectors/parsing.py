@@ -249,7 +249,7 @@ def _is_noise_url(url: str, source_url: str) -> bool:
         url_host = urlparse(url).netloc.lower()
         if src_host and url_host and url_host != src_host:
             return True
-    except Exception:
+    except Exception:  # noqa: S110  # URL 解析失败按非外链处理, 保守放行
         pass
     return False
 

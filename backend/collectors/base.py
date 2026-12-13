@@ -187,7 +187,7 @@ class BaseCollector(
             try:
                 import html as _html
                 title = _html.unescape(title)
-            except Exception:
+            except Exception:  # noqa: S110  # html.unescape 失败保留原标题继续, 不丢条目
                 pass
             if len(title) < 8 or len(title) > 200:
                 return

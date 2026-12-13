@@ -234,7 +234,7 @@ def _check_time_coverage_gap(
         for r in rows:
             try:
                 ts_list.append(datetime.fromisoformat(str(r["ingested_at"]).replace("Z", "+00:00")))
-            except Exception:
+            except Exception:  # noqa: S110  # 单条时间戳解析失败跳过该行, 不影响窗口计数
                 pass
         # 计数
         bin_counts = [0] * len(bins)
@@ -590,7 +590,7 @@ def validate_and_persist(
             warnings=sum(1 for i in report.issues if i.severity == "warn"),
             infos=sum(1 for i in report.issues if i.severity == "info"),
         )
-    except Exception:
+    except Exception:  # noqa: S110  # 死信登记写失败不改变校验结论返回
         pass
     return report
 

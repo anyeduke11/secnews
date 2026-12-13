@@ -125,7 +125,7 @@ class WikiFs:
         try:
             from backend.services.wiki_stats_service import invalidate_stats_cache
             invalidate_stats_cache()
-        except Exception:
+        except Exception:  # noqa: S110  # 统计缓存失效失败由 30s liveness 窗口自然过期
             pass
 
         # P0-3: 写后即时 upsert FTS 索引 (失败不影响主流程)
@@ -247,7 +247,7 @@ class WikiFs:
                 first_line = ""
                 try:
                     first_line = f.read_text(encoding="utf-8").splitlines()[0][:80]
-                except Exception:
+                except Exception:  # noqa: S110  # 单文件首行读取失败按空预览处理, 不阻塞列表
                     pass
                 out.append({"name": f.name, "size": stat.st_size, "preview": first_line})
             except OSError:
@@ -282,7 +282,7 @@ class WikiFs:
                 fm, body = parse_frontmatter(text)
                 fm["_body"] = body
                 results.append(fm)
-            except Exception:
+            except Exception:  # noqa: S110  # 单个概念文件解析失败跳过该文件, 不阻塞概念列表
                 pass
         return results
 

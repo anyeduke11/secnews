@@ -158,13 +158,13 @@ class AIService:
             kv_provider = SettingsRepository().get("llm.default_provider")
             if isinstance(kv_provider, str) and kv_provider.strip():
                 return "settings"
-        except Exception:
+        except Exception:  # noqa: S110  # 单一来源查询失败继续尝试下一来源, 兜底 default
             pass
         try:
             from backend.services.llm.model_router import route_model
             if route_model("evaluate", config=llm_service.config):
                 return "router"
-        except Exception:
+        except Exception:  # noqa: S110  # router 探测失败继续尝试, 兜底 default
             pass
         return "default"
 

@@ -145,7 +145,7 @@ def _read_min_active_sources(default: int = 3) -> int:
         ).fetchone()
         if row and row["value"] is not None:
             return int(row["value"])
-    except Exception:
+    except Exception:  # noqa: S110  # settings 读取失败退回默认阈值
         pass
     return default
 

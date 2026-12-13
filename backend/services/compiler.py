@@ -556,7 +556,7 @@ def _execute_compile_task(task, item_ids: list[str]) -> dict:
                 },
             })
         )
-    except Exception:
+    except Exception:  # noqa: S110  # SSE 推送失败不阻塞编译主流程
         pass  # SSE 推送失败不阻塞主流程
     return result
 

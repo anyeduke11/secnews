@@ -238,7 +238,7 @@ def _engine_extract(
         if owns_client and client is not None:
             try:
                 client.close()
-            except Exception:
+            except Exception:  # noqa: S110  # finally 中 close 失败不影响降级结果返回
                 pass
 
 

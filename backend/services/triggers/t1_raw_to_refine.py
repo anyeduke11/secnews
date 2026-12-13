@@ -311,7 +311,7 @@ class T1Trigger:
                         except Exception as ner_exc:
                             logger.warning(f"t1 NER enrichment failed (non-fatal): {ner_exc}")
                     return score
-            except Exception:
+            except Exception:  # noqa: S110  # 单条评分提取失败退回 DB 最新评分
                 pass
         return self._get_latest_score(item.get("id", ""))
 

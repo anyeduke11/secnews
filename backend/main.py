@@ -363,7 +363,7 @@ async def _run_shutdown_chain(app: FastAPI) -> None:
     # Phase 8: 清理 app.state.scheduler
     try:
         app.state.scheduler = None
-    except Exception:
+    except Exception:  # noqa: S110  # shutdown 期状态属性复位失败不阻塞退出
         pass
     # v0.8.1 Day 0: close_db 前显式折叠 WAL (PRD 验收项; busy 不致命, 下次
     # 打开时 SQLite 自动恢复)。

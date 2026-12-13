@@ -36,7 +36,7 @@ async def _close_session_writers(transport: Any) -> None:
     for writer in list(writers.values()):
         try:
             await writer.aclose()
-        except Exception:
+        except Exception:  # noqa: S110  # writer 已关/竞态, 单个失败不影响其余 session 关闭
             pass  # 已关/竞争 — 不影响其余
 
 

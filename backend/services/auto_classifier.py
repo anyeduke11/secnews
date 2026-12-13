@@ -409,7 +409,7 @@ def classify_domain(
             domain = URL_DOMAIN_MAP.get(netloc)
             if domain:
                 return domain
-        except Exception:
+        except Exception:  # noqa: S110  # 域名映射查询失败跳过该步, 走后续分类逻辑
             pass
 
     return None
@@ -619,7 +619,7 @@ def classify_item_with_ai(
             for key in ("type", "difficulty"):
                 if not result.get(key) and parsed.get(key):
                     result[key] = str(parsed[key])
-    except Exception:
+    except Exception:  # noqa: S110  # LLM 结果兜底解析失败返回纯规则结果
         pass  # 兜底: 任何失败返回纯规则结果
     return result
 

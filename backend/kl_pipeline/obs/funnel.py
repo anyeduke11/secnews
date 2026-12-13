@@ -45,7 +45,7 @@ def funnel_stats(wiki_fs: Any) -> list[dict]:
             stage = get_lifecycle(doc["fm"])
             stage = _LEGACY_TO_STAGE.get(stage, stage)
             counts[stage if stage in counts else UNKNOWN_STAGE] += 1
-    except Exception:
+    except Exception:  # noqa: S110  # 漏斗计数属观测面, 失败返回已得部分计数不阻塞
         pass
 
     return [{"stage": s, "count": c} for s, c in counts.items()]

@@ -179,7 +179,7 @@ def probe_pi_vendor(*, timeout_s: float = PI_PROBE_TIMEOUT_S) -> PIVendorUnavail
         try:
             if proc.stdin and not proc.stdin.closed:
                 proc.stdin.close()
-        except Exception:
+        except Exception:  # noqa: S110  # finally 中 stdin close 失败不影响 terminate 与返回
             pass
         proc.terminate()
         try:

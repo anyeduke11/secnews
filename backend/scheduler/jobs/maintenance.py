@@ -1033,14 +1033,14 @@ async def retention_decay_job() -> None:
         _logger.error(f"retention_decay_job crashed: {e}")
         try:
             job_done_event("retention_decay", "retention_decay", 0, ok=False)
-        except Exception:
+        except Exception:  # noqa: S110  # 崩溃兜底里的心跳失败不掩盖原始错误(已 logger.error)
             pass
         return
     duration_ms = int((datetime.now(tz=timezone.utc) - _t0).total_seconds() * 1000)
     ok = stats.get("errors", 0) == 0
     try:
         job_done_event("retention_decay", "retention_decay", duration_ms, ok=ok)
-    except Exception:
+    except Exception:  # noqa: S110  # job 心跳写入失败不阻塞任务收尾
         pass
 
 

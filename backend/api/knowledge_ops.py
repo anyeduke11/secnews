@@ -45,7 +45,7 @@ def trigger_sync(source: str = Query("cubox")):
                     repo.update_task_params(task_id, {
                         "source": source, "phase": phase, "current": current, "total": total,
                     })
-                except Exception:
+                except Exception:  # noqa: S110  # 任务进度更新尽力而为, 写失败不阻塞同步主流程
                     pass
 
             result = sync_cubox_with_progress(limit=100, on_progress=on_progress)

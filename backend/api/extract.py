@@ -101,7 +101,7 @@ def _extract_knowledge(item_id: str) -> dict:
     try:
         from backend.services import ai_write_back
         ai_write_back.write_item(item.to_dict(), agent="api:extract")
-    except Exception:
+    except Exception:  # noqa: S110  # 回写 .md 非关键路径, 失败不阻塞提取主流程
         pass
     return {
         "version": API_VERSION,
@@ -138,7 +138,7 @@ async def extract_hotspot(hotspot_id: str):
             "tags": [t.get("label", t.get("id")) for t in result.get("attached", [])],
             "lifecycle": None,  # hotspot 路径不推进 lifecycle, 仅作占位
         })
-    except Exception:
+    except Exception:  # noqa: S110  # SSE 推送失败不阻塞主流程
         pass  # SSE 推送失败不阻塞主流程
     return result
 
@@ -157,7 +157,7 @@ async def extract_knowledge(item_id: str):
             "tags": [t.get("label", t.get("tag_id")) for t in result.get("extracted", [])],
             "lifecycle": result.get("lifecycle"),
         })
-    except Exception:
+    except Exception:  # noqa: S110  # SSE 推送失败不阻塞主流程
         pass
     return result
 

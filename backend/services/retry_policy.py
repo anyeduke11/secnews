@@ -173,7 +173,7 @@ class RetryPolicy:
             if self.metrics is not None:
                 try:
                     self.metrics.inc(f"{trigger_name}_dead_letter")
-                except Exception:  # pragma: no cover - metrics is optional
+                except Exception:  # noqa: S110  # pragma: no cover - metrics is optional
                     pass
             logger.error(
                 f"dead letter: trigger={trigger_name} item={item_id} "

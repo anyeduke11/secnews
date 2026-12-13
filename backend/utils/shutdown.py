@@ -190,7 +190,7 @@ def guaranteed_exit(exit_code: int = 0) -> None:  # pragma: no cover - os._exit 
         _logger.complete()  # 刷所有 sink 缓冲, 保住尾部日志
         _logger.info(f"guaranteed_exit: hard exit (code={exit_code})")
         _logger.complete()
-    except Exception:
+    except Exception:  # noqa: S110  # 日志 flush 失败不阻塞有界硬退出
         pass
     import os as _os
 
@@ -259,7 +259,7 @@ def _deadline_exceeded() -> None:
             "shutdown deadline exceeded — guaranteed_exit from watchdog "
             "(主线程疑卡在 executor join / close_client 等无界 await, 见 DEV-0305 R8/R9)"
         )
-    except Exception:
+    except Exception:  # noqa: S110  # 硬退前日志失败不阻塞 guaranteed_exit
         pass
     guaranteed_exit(0)
 

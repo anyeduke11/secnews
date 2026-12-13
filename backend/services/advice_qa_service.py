@@ -192,5 +192,5 @@ def qa_draft(
         if owns_client:
             try:
                 engine.close()
-            except Exception:
+            except Exception:  # noqa: S110  # finally 中 close 失败不影响质检结果返回
                 pass

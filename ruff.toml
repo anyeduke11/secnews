@@ -20,11 +20,12 @@ select = [
     "C4", "ISC",        # 集合/字符串简写
     "DTZ",              # 时区感知 datetime
     "ASYNC",            # async 阻塞调用
+    "S110",             # try-except-pass — v0.11.0 FR-14①: 立即 pass 须带原因 noqa
+                        # 标注, 新增裸吞异常 CI 直接红 (守卫原因见 test_fr14_silent_pass.py)
 ]
 
 ignore = [
     "BLE001",   # blind except — 采集层异常隔离是有意设计
-    "S110",     # try-except-pass
     "B008",     # 函数参数默认值调用
     "B904",     # raise-without-from — 既有大量模式, 非关键
     "SIM105",   # suppressible-exception — 既有模式
@@ -53,4 +54,5 @@ ignore = [
 # scripts/ 是运维/迁移/调试 CLI, 与 backend 长期累计的存量 (I001/F541/DTZ 等)
 # 风格/兼容问题混杂, 不适合一次性阻断. v0.6 P0 清场第二批先以 F401/F841 为主阻断点.
 # 历史存量 (I001/F541/D/B/UP/SIM/...) 走独立工单渐进清理, CI 不阻断.
-"scripts/*" = ["I001", "F541", "DTZ", "B", "UP", "SIM", "E402", "E501", "E731", "E401", "PTH", "PLW", "G", "ERA", "TID", "TRY", "ARG", "RET", "PIE", "RUF012", "RUF100", "RUF022"]
+# S110 一并豁免: 演练/压测/chaos 脚本的吞异常是调试便利, 不逐条标注 (FR-14① 口径)。
+"scripts/*" = ["I001", "F541", "DTZ", "B", "UP", "SIM", "E402", "E501", "E731", "E401", "PTH", "PLW", "G", "ERA", "TID", "TRY", "ARG", "RET", "PIE", "RUF012", "RUF100", "RUF022", "S110"]

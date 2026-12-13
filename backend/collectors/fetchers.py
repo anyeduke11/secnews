@@ -66,7 +66,7 @@ async def _proxy_retry(source: dict, timeout: int) -> str | None:
                 html = await read_text_lenient(resp)
                 if html and len(html.strip()) >= 100:
                     return html
-    except Exception:
+    except Exception:  # noqa: S110  # 抓取失败返回 None, 由调用方降级处理
         pass
     return None
 
@@ -101,7 +101,7 @@ async def _proxy_json_retry(source: dict, timeout: int) -> dict | None:
                 data = await resp.json(content_type=None)
                 if data:
                     return data
-    except Exception:
+    except Exception:  # noqa: S110  # JSON 抓取失败返回 None, 由调用方降级处理
         pass
     return None
 

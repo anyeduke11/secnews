@@ -90,7 +90,7 @@ def _load_top_n() -> int:
         v = SettingsRepository().get(_SETTINGS_KEY_TOPN, default=None)
         if isinstance(v, (int, float)) and int(v) > 0:
             return int(v)
-    except Exception:
+    except Exception:  # noqa: S110  # settings 读取失败退回默认 top-n
         pass
     return _TOP_N_DEFAULT
 

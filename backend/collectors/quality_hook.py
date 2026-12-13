@@ -92,7 +92,7 @@ class QualityGatesMixin:
                 limit=2000,
             )
             existing_titles = [it.title for it in db_items]
-        except Exception:
+        except Exception:  # noqa: S110  # 窗口标题查询失败按无历史处理, 不误判重复
             pass
 
         # v085-review F4 (P0-1): 门禁前 URL 预去重 — RSS 每轮返回全量 feed,
@@ -161,7 +161,7 @@ class QualityGatesMixin:
                             f"url={str(item.url)[:120]}"
                         )
                         continue
-                except Exception:
+                except Exception:  # noqa: S110  # 单条 URL 规范化失败跳过该条 url-dup 检查, 不阻塞其余
                     pass
             try:
                 # Phase 9.2: 放到 thread pool 跑，避免 FinalUrlGate 内

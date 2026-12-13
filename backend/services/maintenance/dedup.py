@@ -111,7 +111,7 @@ def cleanup_duplicate_hotspots(dry_run: bool = True) -> dict:
     if not dry_run and to_delete > 0:
         try:
             conn.execute("DELETE FROM hotspot_tags WHERE hotspot_id NOT IN (SELECT id FROM hotspots)")
-        except Exception:
+        except Exception:  # noqa: S110  # 残留 tag 清理失败不阻塞去重主流程, 下次维护重试
             pass
 
     return {

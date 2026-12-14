@@ -1,9 +1,24 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0553_DEV-0553.md`](docs/devlog/archive-DEV-0553_DEV-0553.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0554_DEV-0554.md`](docs/devlog/archive-DEV-0554_DEV-0554.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0568] 2026-12-14 · v0.11.0 B6 文档收口三件（根 PROGRESS 头部对齐 + CHECK-0007 + 本条目）
+
+- **时间**: 2026-12-14 23:12–23:45
+- **类型**: 配置变更（纯文档；零代码零测试改动）
+- **关联文件**: `PROGRESS.md`（头部）、`CHECK_LOG.md`（追加 CHECK-0007）、`DEV_LOG.md`（本条）、`DEV_LOG_INDEX.md`（split 刷新，属正常产物）
+- **问题描述**: 根 `PROGRESS.md` 头部停在 v0.9.0（标注 2026-12-02），与唯一活跃面板 `docs/v0.11.0/PROGRESS.md`（B6 发布收口）脱节，接手者会读到过期现状；`CHECK_LOG.md` 末条 CHECK-0006 为 2026-09-15 09:43，远超定期检查 40 轮阈值；本批文档动作需按 AGENTS §1.1 登记。
+- **实现思路**: ① 根 PROGRESS 只改头部：现状块指向 `docs/v0.11.0/PROGRESS.md`，门禁基线取该面板头部与 DEV-0566/0567 记录值并**注明来源**（预算内不重跑约 8 分钟全量 pytest）；原 v0.9.0 活跃段改标「〔沿革，非现状〕」保留原文不删，避免删历史；v0.8.9 满窗项按「2026-12-14 到期、未见判定记录」如实改写。② CHECK-0007 按五维度模板，检查范围 DEV-0554~0567（14 条逐条回 `DEV_LOG.md:7-176` 原文），每条结论给 `文件:行号` 或本轮实跑命令锚点；新发现一律取自本轮只读实查，不复述观察池。③ 本条目按 §1.1 全字段补齐（0560/0561 缺时间字段的同型问题已在 CHECK-0007 登记，历史条目不改）。
+- **核心变更**: 三件文档；根 PROGRESS 不再把 v0.9.0 当现状；CHECK_LOG 恢复定期检查链（0006→0007）。
+- **测试验证**（实测）:
+  - `sqlite3 -readonly backend/hotspot.db`：`mcp_tool_registry`=**21**（`dsh%`=0）· `schema_version` max=`160_intel_status_source` · `collection%` 表=**0** · `attention_events`=**0** · `advice_drafts`=**12**（MAX `2026-12-03`）· `v1_knowledge_adoptions`=**1**（仅 demo_user）· `settings` 无 `degraded` 键
+  - `.venv/bin/python3 scripts/generate_meta.py --check` → **OK**（jobs 58 / collectors 19 / routers 86 / services 156 / core_routers 76 / migrations 169 / mcp_tools 21）+ 版本一致性 7/7
+  - `grep -c '^## \[CHECK-' CHECK_LOG.md` = 6 → **7**；`grep -c '\[P[012]\]' CHECK_LOG.md` = 20 → **25**（Codex 复核回改：原记 26 系误计）
+  - `date '+%Y-%m-%d %H:%M'` = **2026-12-14 23:33**
+  - `git status --porcelain` 仅三件文档（+ split 产物）
+- **潜在风险**: ① 门禁数字沿用 `docs/v0.11.0/PROGRESS.md:4` 与 DEV-0566/0567 记录值而非本轮全量实跑，已在 PROGRESS 头部注明来源，勿当作新基线；② CHECK-0007 的活库数字是 2026-12-14 时点快照，下次重启后（迁移 161 应用、attention 起计）需复跑；③ split 脚本刷新 `DEV_LOG_INDEX.md` 后，`AGENTS.md:41` 的「21 条 / 118KB」口径仍与实际漂移，本轮按边界不动 AGENTS，已列 CHECK-0007 后续行动。
 ## [DEV-0567] 2026-12-13 · v0.11.0 B6：spec 验收首跑落档 + FR-1 P95 基线补采闭环 + B2 drill 口径更正
 
 - **时间**: 2026-12-13 10:00–10:45（spec 首跑落档后的处置窗口；报告本体由独立 agent 于昨晚产出）
@@ -163,14 +178,3 @@
 - **测试验证**（实测）: `test_fr9_writeback.py` → **17 passed**（16+1 新用例）· ruff 全绿 · **reviewer N-1 场景独立复现**：副本库插产生器形态 `drill:false` 生产行 → dry-run **exit=2 拒跑**、`--apply` 同样拒绝、acked 仍 **0**（修复前：drill_test 1 + 覆写 drill:1）· 活库 dry-run 复跑（1 条 = llm_outage:716）· 后端全量终量 **5,183 passed / 5 skipped**（461.17s；5,182+1 新用例）· R3 复验 reviewer 另独立复现 N-1 拒跑场景并逐条回灌 90 行快照原始 detail（分布与 DEV-0552 完全一致，零拒绝，无需回滚）。
 - **复验其余项判定**（reviewer 原文）: F-A/F-B 成立（openapi 枚举 186 写端点/35 锁内、proposals 7+artifacts 4 全锁、动态 402 实测+路径变体无分叉）、F-D 成立（后端 emitted reason 六码全映射、LicenseCard 8 passed）、core.include 成立（--classify 实测 core；license_issue 按真实路径 non-core）。
 - **潜在风险**: ① 新发现的 N-2——`POST /api/wiki/write`（MCP 21 tools 家族唯一 HTTP 直连写面）不在锁表，expired 可达参数校验层；属切分表边界问题，与 proposals 域 copilot-draft 过度锁定同并 FR-18 定价页复核 → 观察池；② N-4——`generate_meta --classify` 不校验路径存在性（不存在路径也输出 core），工具卫生 → 观察池；③ drill 键语义若未来产生器改名（如 is_drill），键缺失退回特征路径仍安全（特征不含 drill 词后保守拒跑）。
-## [DEV-0554] 2026-12-13 · v0.11.0 B4 复核回改（R1 锁表补全 + triage 条件化 + reason 前缀 / R2 数字残留 + core.include）
-
-- **时间**: 2026-12-13 05:10–06:30
-- **类型**: 复核回改（B4 双 reviewer 发现处置，先例 DEV-0550 单立条目；报告 `reviews/v0.11.0-b4/R1-许可与写回安全边界.md` / `R2-兼容门禁数字.md`）
-- **关联文件**: `backend/license/gate.py`、`backend/tests/test_fr16_license.py`、`backend/tests/test_fr9_writeback.py`、`scripts/fr9_alert_triage.py`、`frontend/src/components/settings/LicenseCard.{tsx,test.tsx}`、`core.include`、`README.md`、`docs/ARCHITECTURE.md`、`DEV_LOG.md`（DEV-0551 时间字段 + DEV-0552/HANDOFF/PROGRESS 活库口径）、`reviews/v0.11.0-b4/*`
-- **问题描述**（双报告合并）: R1 F-A/F-B（中危成立）——切分表「行动链（审批/run/回执）」三项，gate 锁表缺 `/api/proposals`（提案审批→双签 Run）与 `/api/v1/artifacts`（回执登记/verify/accept/reject），expired 用户可绕直接 API 完成行链，与本 diff 自声明「逐行对齐」矛盾；R1 F-I（中危成立）——triage `classify()` 对 `executor.boundary_violation` 无条件归 drill_test，会把真实生产越界（NFR-2 红线信号）当噪声清掉，与头注释声称的特征判定不符；R1 F-D（低危）——后端 `license_invalid: <detail>` 前缀串使前端全等查表永不命中定制文案 + `bad_expiry` 无映射；R2 P1/P2（中）——README「83 个」与 ARCHITECTURE 图题「87 router / 149 services」落在 generate_meta 正则盲区（中文词序/图题头）未随本批刷新；R2 P3（中）——`core.include` 不含 `backend/license/`，付费锁改动可绕完整架构门；R2 P4（低）——「活库 critical 未 ack=0」写时已失真（快照后新触发 id=716 error_rate 一条真实活跃告警）；R2 P5/P6——triage docstring 快照路径口径、DEV-0551 缺时间字段。
-- **实现思路**: ① 锁表补两前缀（proposals/artifacts 全写方法），头注释按切分表三行重排，钉值测试扩 8 前缀 + `license_invalid` 不受影响的读面直通断言；② triage classify 增 detail 特征参数（`/var/folders/`/tmp/pytest/drill 命中才归 drill_test，否则 None → 脚本拒绝执行走人工，新增 16 用例钉「真实越界归 None」）；③ 前端 `reasonText()` 冒号前 code 查表（前缀匹配）+ 补 bad_expiry，新 2 用例（前缀命中/未知透传）；④ README 83→85、ARCHITECTURE 图题 87/149→85/154（手改，槽位外漂移同因登记观察池——候选守卫「中文词序数字纳入 --check」与 B3 prose 漂移并案）；⑤ core.include 补 `/backend/license/`（agent_engine 属既有口径不随本批扩大，入观察池）；⑥ 活库口径三处修正为「存量 90→0 + 快照后新增 1 条（716，归 escalation/owner 路径）」。
-- **核心变更**: 锁前缀 7→9；triage 规则可重跑安全性（未来真实越界不再被静默归类）；前端 expired 文案命中链修复；license 域纳入 core 架构门。
-- **测试验证**（实测）: `test_fr16_license.py`+`test_fr9_writeback.py`+`test_feature_gates.py` → **85 passed**（fr16 20 / fr9 16 / gates 49）；前端 `LicenseCard.test`+`SettingsPage.test` → **16 passed**（8+8）· `tsc --noEmit` **0 错**；triage dry-run 复跑（现库 1 条 = llm_outage:716）；`generate_meta --check` OK；ruff 全绿；后端全量 **5,182 passed / 5 skipped**（461.78s；5,181+triage 新 1 用例）；前端全量 **920 passed**（918+2）。
-- **R1 其余项处置**: 「Pi/MCP GET 读面仍开放 vs §6.3 ❌ 字面差」——切分表免费层语义列只约束「能力」非「方法」，GET 浏览属「只读浏览」免费口径（DEV-0551 已注记 FR-18 定价页须一致），判定成立不改，登记观察池；「trial 低时钟钉死无限续期」「tier 签发不校验」「agent-engine autostart 不受许可门控」——D11=a 君子锁口径已认 + 单用户本地场景，入观察池；R2 P7「七钩子」措辞为任务书口径非仓库文本（仓库无落点，不成立）；R2 P8 存量 prose（4,928/NAV3/338 tsx）非本批新增，并入既有 prose 漂移观察项。
-- **潜在风险**: proposals 全写方法锁定意味着 expired 用户连「记录 AI 起草失败」（POST /api/proposals/failed）也被 402——起草本属行链（消耗 LLM），与研判域免费的边界待 FR-18 定价页素材时 owner 复核措辞；triage 已处置的 90 条不回滚（分类结果与修正后规则一致：1 条 boundary_violation 的 detail 本就含 /var/folders 特征）。

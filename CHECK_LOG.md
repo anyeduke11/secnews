@@ -176,3 +176,44 @@
 - **检查结果**: 业务流程可配置与平台安全底线已分层；AI 配置助手不得修改底线。具体策略和代码尚未实现。
 - **发现问题**: P1：底线策略字段、默认值、拒绝原因、版本快照和 UI 尚未定义，后续设计必须先于执行器开发。
 - **后续行动**: 在 v0.8.6 完整 PRD 中补充安全策略数据模型、配置校验、审批快照和反例验收。
+
+## [CHECK-0007] v0.11.0 B6 发布收口期文档链路检查（DEV-0554 ~ DEV-0567）
+
+- **时间**: 2026-12-14 23:33
+- **类型**: 配置变更（只读核查 + 文档收口）
+- **关联模块**: `docs:v0.11.0`, `process:devlog`, `process:check-log`
+- **对话轮次**: 本会话由 Codex 派发的 B6 文档收口任务触发；距 CHECK-0006（2026-09-15）已远超 40 轮阈值，本次补链，不宣称逐轮累计。
+- **检查范围**: `DEV_LOG.md` 现存 14 条（DEV-0554 ~ DEV-0567）逐条原文核对；配套 `docs/v0.11.0/PROGRESS.md`、`HANDOFF.md`、`reviews/v0.11.0-spec-acceptance.md`。只读仓库与活库，非生产验收。
+- **关联报告**: [spec 验收首跑](reviews/v0.11.0-spec-acceptance.md)、[v0.11.0 进度面板](docs/v0.11.0/PROGRESS.md)。
+
+### 检查结果
+
+| 维度 | 状态 | 说明 |
+|---|---|---|
+| a) 历史问题重复性 | 发现同类缺陷新实例 2 处 | DEV-0560 / DEV-0561 缺 `- **时间**` 字段（`DEV_LOG.md` 现 0560 首行为「- **类型**」，`grep -c '^- \*\*时间\*\*'` 实跑 0560/0561 均为 0）——与 DEV-0551 缺时间字段同型（DEV-0554 已登记），同类问题第三次出现；DEV-0568 已按全字段补齐。其余 12 条八字段齐全（逐条 grep 计数 8/8） |
+| b) 功能目标达成度 | 机制面达成、运行面未达成 | 代码/测试面证据充分：`generate_meta --check` OK（jobs 58 / collectors 19 / routers 86 / services 156 / core 76 / migrations 169 / mcp_tools 21）、版本一致性 7/7；但 spec 验收 §3 判定 P0 不成立 FR-1/2/3/6。活库只读复算：`attention_events`=0、`v1_knowledge_adoptions`=1 且仅 demo_user、`advice_drafts`=12（MAX 2026-12-03）、`settings` 无 degraded 键——与 spec 报告数字一致，机制「已接线」不等于「已发生」 |
+| c) 功能变更追踪 | 发现 3 处文档-事实漂移 | ① 根 `PROGRESS.md` 头部原写「v0.9.0 进行中（2026-12-02）」，与活跃面板 v0.11.0 B6 脱节（本轮 D1 已修）；② `docs/CHANGELOG.md` 最新条目停在 v0.9.0 治理批，`grep -c "v0.10.0\|v0.11.0"` = **0**，而 tag v0.10.0 已存在（2026-12-12）；③ `AGENTS.md:41` 仍写「当前 21 条 / 118KB」，实际 `DEV_LOG.md` 14 条 / 53KB（split 后） |
+| d) 操作合规性 | 合规（只读 + 三件文档） | 全程 `sqlite3 -readonly` 查活库、未写库/未迁移；未改 `backend/`、`frontend/`、`scripts/`、`CLAUDE.md`/`AGENTS.md` 规则块、`docs/v0.11.0/`；未 commit/push；全量 pytest 未跑（预算内以面板记录值为准并注明）。`git status --porcelain` 仅三件文档 + split 产物 |
+| e) 资料引用验证 | 已核验本地依据，外部未涉及 | 所有数字要么来自本轮实跑命令（活库计数、generate_meta、date、grep 计数），要么标注来源文件:行号（`docs/v0.11.0/PROGRESS.md:4`、DEV-0566/0567）；未引用无法复跑的外部事实 |
+
+### 发现问题
+
+1. **[P1]** 活库 `mcp_tool_registry` 实测已 **21 行**（`dsh%`=0），但 `docs/v0.11.0/FR18_SPLIT_REVIEW.md:59`、`docs/v0.11.0/PROGRESS.md:16/55/171/180`、`RELEASE_NOTES_v0.11.0.md:61` 仍写「活库 23 行 / 23→21 待收敛」→ 关系 DEV-0561/0563/0564（registry prune）→ 收敛实际已发生（运行中进程启动于 2026-12-13 09:17，晚于 prune 提交 `15a0b8d0` 08:59），文档时态滞后；B6 重启走查项「23→21 收敛复验」的前提已不成立，应改为「核对已收敛」。
+2. **[P1]** 根 `PROGRESS.md` 头部过期（v0.9.0 当现状）→ DEV-0460~0461 / 关系 DEV-0567（P95 落档）→ 本轮 D1 已对齐 v0.11.0 B6，但历史索引表未动（属任务边界内）。
+3. **[P1]** `docs/CHANGELOG.md` 无 v0.10.0 / v0.11.0 条目，而 tag v0.10.0 已存在；`backend/version.py:190 APP_VERSION="0.8.12"` 与 tag v0.9.0/v0.10.0 的版本语义不一致（`git show v0.10.0:backend/version.py` 同为 0.8.12）→ 关系 DEV-0564/0567 → 版本映射链路存在「tag 先于版本置位」的空档，B6 tag 前须补置位与 CHANGELOG 条目，否则 FR-1「版本映射表唯一」仍缺证。
+4. **[P2]** DEV-0560 / DEV-0561 缺时间字段（同 a 维度）→ 关系 DEV-0554（DEV-0551 缺时间）→ 历史条目不改（禁改历史），新条目 DEV-0568 已齐字段；建议在写入侧加守卫（§1.1 八字段 grep 检查）。
+5. **[P2]** `AGENTS.md:41` DEV_LOG 台账口径（21 条 / 118KB）与实际（14 条 / 53KB）漂移 → 关系 DEV-0566（split 至 14）→ 属 AGENTS 规则块，本轮不动，登记待 owner/后续批统一。
+
+### 改进建议
+
+- 把「活库计数 → 文档时态」的复跑纳入每次 B 批收口检查项：凡文档含「活库 N 行 / 待收敛」，收口前用 `sqlite3 -readonly` 复跑一次，避免时态滞后（本轮发现 1 即此型）。
+- DEV 条目写入侧加可执行守卫：新条目必须含 §1.1 八字段，`grep` 计数不足即红（防 0560/0561 型缺字段第三次复发）。
+- 版本链路补一条守卫：tag 存在时 `version.py` / `frontend/package.json` / CHANGELOG 三处须有对应版本，避免「tag 先于置位」空档。
+- 定期检查阈值从「40 轮」改为可数触发（如每完成一个批次强制一次），避免 0006→0007 跨三个月。
+
+### 后续行动
+
+- [ ] owner：重启走查时把「registry 23→21 收敛复验」改为「核对已收敛 21」，并同步 FR18_SPLIT_REVIEW / PROGRESS / RELEASE_NOTES 五处时态。
+- [ ] B6 tag 前：`backend/version.py` 置位 0.11.0 + `frontend/package.json` 同步 + `docs/CHANGELOG.md` 补 v0.10.0 / v0.11.0 条目。
+- [ ] 后续批：`AGENTS.md:41` 台账口径随 split 结果更新（当前 14 条 / 53KB）。
+- [ ] 后续批：DEV 条目八字段守卫 + 版本链路守卫（见改进建议）。

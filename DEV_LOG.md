@@ -1,9 +1,24 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0554_DEV-0554.md`](docs/devlog/archive-DEV-0554_DEV-0554.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0555_DEV-0555.md`](docs/devlog/archive-DEV-0555_DEV-0555.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0569] 2026-12-15 · 深度解读第一性原理分析与自适应解读方案（设计方案 + demo，零生产代码改动）
+
+- **时间**: 2026-12-15 21:51–22:40
+- **类型**: 设计方案（纯文档 + 原型；**未改任何生产代码**，P1–P4 待 owner 裁决）
+- **关联文件**: `docs/audit/FIRST_PRINCIPLES_DEEP_READ_2026-12-15.md`（新，设计方案）、`原型/README_V3_深度解读demo.html`（新，自包含 demo）
+- **问题描述**: `/deep/:type/:id` 深度解读被固定在 `what_why_how` / `swot_lite` / `five_w` 三套框架 + 固定头尾节（`key_takeaways` / `next_actions` / `evidence_gaps`），结构由 `ai_hub/prompts/deep_read.py` 常量决定而非文档本身；原文在页面上不可见（`stripInlineMarkdown` 纯文本 + 折叠卡），任何文档看起来都一样。
+- **实现思路**: 第一性原理推出解读本质 = 把外部文档转换为读者决策所需的最小认知差分，据此提出 A1–A4 四条属性并逐条对照现状（A2/A4 违背）。方案核心三条：① **信号驱动分节**——`classify_doc_shape()` 抽 8 个 doc-signal 映射为 `kind`，未知 kind 回落 `text`（"适配任何文档"的硬保证）；② **两栏陪读布局**（左原文 sticky / 右解读流）；③ **证据分层**（`evidence: 原文|回源|推断|未提供`）+ 诚实降级。分类从"结构决定源"降级为"领域词表 + 默认 tone"；`framework` 下拉建议移除。
+- **核心变更**: 新增 `kind?: 'verdict'|'summary'|'facts'|'text'|'actions'|'timeline'|'gaps'|'claim'`、`evidence?`、`fold?` 三个可选字段（向后兼容）；布局 maxWidth 1080→min(1240px)；前端 `DeepReadPageSectionCard` 拆为 `DeepReadSectionBlock` + `lib/deepReadRender.ts`（安全 MD 渲染：先转义后替换）。**均只写进方案，未落地。**
+- **测试验证**（实测）:
+  - `sqlite3 -readonly backend/hotspot.db`：`deep_reads` = **24 条**（hotspot 21 / knowledge 2 / wiki 1）；framework 字段 **空 16 / what_why_how 6 / swot_lite 2**（2/3 未记框架）；**空节 3/24**；截断自述 **5/24**；节正文 min 0 / mean 150 / max 1000；`key_takeaways` 均长 **208 字**（超 60~150 预算）；平均时延 **34.9s**（最长 96.6s）；tokens_out 均值 **280** vs 预算 1800
+  - `hotspots` = **12799 行**，`enrich_brief` / `enrich_payload` **全为 0**，无全文列 → 深读输入基本只有摘要（median 472 字）
+  - demo：无头 Chrome 1440px / 900px 双视口 9 样本全部正确渲染；`node --check` 语法通过；深色/浅色双主题不破版；动作 5 种格式解析正确
+  - 演示中修复 3 处布局缺陷并按类登记：原文栏 `max-height:calc(100vh-200px)` 致断崖空白 → 改自适应 + 超视口才内滚；左栏补 `align-self:stretch`；深色 `.topbar` 硬编码浅色 → `var(--paper)` + `color-mix`
+- **潜在风险**: ① P1 改 prompt 会改变所有历史解读结构（旧 cache 仍可读，但新旧解读形态不同，需 owner 接受）；② 原文回填（P3）依赖抓全文，受 T3 出站统一出口约束，成本高；③ kind 增多会拉长 prompt，**34.9s 时延是 P1 后的硬指标**需实测；④ 本方案未改 PRD —— 按 AGENTS §1.1，**落地前须先更新 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`** 再改代码。
+- **待 owner 裁决**: ① `framework` 下拉是否彻底移除；② 存量 24 条是否批量 `force` 重生成；③ P3 原文回填是否纳入本批（还是先交 P1+P2）。
 ## [DEV-0568] 2026-12-14 · v0.11.0 B6 文档收口三件（根 PROGRESS 头部对齐 + CHECK-0007 + 本条目）
 
 - **时间**: 2026-12-14 23:12–23:45
@@ -167,14 +182,3 @@
 - **核心变更**: 测试演进 2 处 + 新增 3 用例：`test_tokenize_and_rehydrate_roundtrip` 分离 Bearer 材料（凭据走拒发断言）、`test_bearer_token_never_rehydrated`→`test_credential_request_blocked_at_gateway`（原「脱敏后仍可出站」契约被 §4.3 取代，改钉 403+零模型调用）、新 `test_credential_hit_auto_red`/`test_declared_green_corrected`/`test_resolve_level_pinning`/`test_custom_credential_rule_drives_auto_red`/`test_blocked_audited`；probe 脚本 owner 可复跑。
 - **测试验证**（实测）: `test_agent_engine.py` → **74 passed**（69+5 净）· 生产探针 `scripts/fr10_tlp_probe.py` → **6/6 PASS**，真实审计文件 `data/agent-engine/gateway-audit.jsonl` 落 3 行（`RED/explicit/ok=False`、`RED/auto_red_credentials/ok=False`、`GREEN/declared_green_verified/ok=True`；探针打桩 llm_service.chat，验证面=网关判定+审计落盘）· **真实路径补强**（不打桩）：declared-green 请求实走 ai_hub，全 provider 熔断开（R1 供应现状）→ HTTP 503，但审计照样落 `GREEN declared_green_verified ok=False 90061ms`——非默认 tlp 生产记录成立 · drill v0810 **4/4** + v0811 **6/6**（T3-② 项覆盖 RED 403+零调用语义，行为演进不破红线）· ruff 全绿 · 后端全量 **5,188 passed / 5 skipped**（478.27s；5,183+5 用例净增）
 - **潜在风险**: ① 行为变化面：告警研判/日志粘贴类 chat 若含 Bearer 样式串，从「脱敏可出站」变「403 拒发」——fail-closed 有意收紧，用户提示文案是否需引导留 owner；② 客户标识（org_profiles 域）作为 RED 来源本批未接（§4.3 三来源之一），规则派生架构已预留（加 rehydrate=false 规则即生效），接线时点观察池；③ GREEN 生产记录当前依赖调用方显式声明（pi 侧无注入点），引擎任务自动 GREEN 判定需内容级公开源特征库——属过度设计暂不做，FR-12 多角色激活时重估。
-## [DEV-0555] 2026-12-13 06:30–07:10 · v0.11.0 B4 复验轮：F-I 重做（triage 判定改 drill 布尔真值权威）
-
-- **时间**: 2026-12-13 06:30–07:10
-- **类型**: 复核回改的复核（R1 回改轮复验 reviewer 判 F-I **不成立**，先例 DEV-0550 单立条目）
-- **关联文件**: `scripts/fr9_alert_triage.py`、`backend/tests/test_fr9_writeback.py`、`docs/v0.11.0/PROGRESS.md`（N-3 锁表/LicenseCard 文案同步）
-- **问题描述**: 复验 reviewer 独立实锤——产生器 `runner.py:196-197` `_fire_boundary_alert` 对**每条** boundary_violation 无条件写 `"drill": <bool>` 键（v0.10.0 FR-7 演练/真实分离），`json.dumps` 落库后 detail 文本恒含子串 `drill`（键名本身）→ DEV-0554 的子串特征表 `DRILL_TEST_MARKERS` 对真实越界（`drill:false`）恒命中归 drill_test，**F-I 声称的效果对现行告警形态系统性失效**；且 `--apply` 把 `drill:false` 覆写为 `drill:1`，抹掉 FR-7 分离标记。红测未拦原因：我写的「真实越界」样例 detail 不带 drill 键、非真实产生器形态——与 R1 当年批 F-D 全等查表属同型教训（**钉值测试样例必须取自产生器实际输出形态**）。
-- **实现思路**: 判定改两层：**detail JSON 的 `drill` 键存在时布尔真值即权威**（true→drill_test，源头 HOTSPOT_DRILL；false→None 拒跑走人工），仅无 drill 键的历史存量退回子串特征（`DRILL_TEST_MARKERS` 移除 `"drill"` 词，剩 `/var/folders/`/tmp/pytest）；detail 非 JSON dict→None。`apply_` 补标改 `"drill" not in detail` 才写 1，已有布尔原值不覆写。测试以产生器全键形态为基准样例（drill:false 即使 message 含 /tmp 路径仍 None——键优先于特征，防误归类）+ 新用例 `test_triage_apply_preserves_drill_flag` 钉「apply 后 r1 行 `drill is True`、r2 行 `drill==1`」（temp_db + monkeypatch SNAP_DIR 防 T01 写生产 data/，首轮即被 T01 守卫抓红后修正）。
-- **核心变更**: F-I 重做完成——真实生产越界（NFR-2 红线信号）不再可被脚本静默清除；历史存量归类行为不变（现库 dry-run 复跑 1 条=llm_outage 吻合）。
-- **测试验证**（实测）: `test_fr9_writeback.py` → **17 passed**（16+1 新用例）· ruff 全绿 · **reviewer N-1 场景独立复现**：副本库插产生器形态 `drill:false` 生产行 → dry-run **exit=2 拒跑**、`--apply` 同样拒绝、acked 仍 **0**（修复前：drill_test 1 + 覆写 drill:1）· 活库 dry-run 复跑（1 条 = llm_outage:716）· 后端全量终量 **5,183 passed / 5 skipped**（461.17s；5,182+1 新用例）· R3 复验 reviewer 另独立复现 N-1 拒跑场景并逐条回灌 90 行快照原始 detail（分布与 DEV-0552 完全一致，零拒绝，无需回滚）。
-- **复验其余项判定**（reviewer 原文）: F-A/F-B 成立（openapi 枚举 186 写端点/35 锁内、proposals 7+artifacts 4 全锁、动态 402 实测+路径变体无分叉）、F-D 成立（后端 emitted reason 六码全映射、LicenseCard 8 passed）、core.include 成立（--classify 实测 core；license_issue 按真实路径 non-core）。
-- **潜在风险**: ① 新发现的 N-2——`POST /api/wiki/write`（MCP 21 tools 家族唯一 HTTP 直连写面）不在锁表，expired 可达参数校验层；属切分表边界问题，与 proposals 域 copilot-draft 过度锁定同并 FR-18 定价页复核 → 观察池；② N-4——`generate_meta --classify` 不校验路径存在性（不存在路径也输出 core），工具卫生 → 观察池；③ drill 键语义若未来产生器改名（如 is_drill），键缺失退回特征路径仍安全（特征不含 drill 词后保守拒跑）。

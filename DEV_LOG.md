@@ -1,9 +1,26 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0556_DEV-0556.md`](docs/devlog/archive-DEV-0556_DEV-0556.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0557_DEV-0557.md`](docs/devlog/archive-DEV-0557_DEV-0557.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0571] 2026-12-16 · API 全量实测报告的二次审计与修订（独立复核落地，零生产代码改动）
+
+- **时间**: 2026-12-16 10:37–11:05
+- **类型**: 审计复核（对 DEV-0570 前批交付的 `docs/audit/API_FULLSWEEP_2026-12-16.md` 做二次审计；只改审计文档，零生产代码）
+- **关联文件**: `docs/audit/API_FULLSWEEP_2026-12-16.md`（修订：§0 双口径、D4 计数、D3 机制、§4 补漏、新增 §6 复核记录）、`reviews/B-API-FULLSWEEP-RECHECK.md`（新，无上下文 reviewer 复核输出 125 行）
+- **问题描述**: 首轮 API 全量实测报告（224 GET 实测、3×500 缺陷）交付后按 F5 门禁派独立 reviewer 复核。核心缺陷 D1（`backend/api/cache.py:36` 调不存在的 `list_cache.size()`）/ D2（`backend/api/security.py` get_entity 吞 `NotFoundException` 成 500）/ D3（`backend/services/federation_service.py:342` `title.lower()` 遇 int 500）经独立实测全部复现成立；但报告本身两处失守：① §0 数字求和 225≠224（3 条客户端编码误报既标"已排除"又计入分桶，双重计数）；② D4 反模式计数"全仓 9 处"不实——9 处全部在 `security.py` 单文件，backend 全域实为 **56 处 / 11 文件**（repository 45 + services 2），F9 改造面低估约 6 倍。
+- **实现思路**: 派无上下文只读 reviewer（只给 token 接线 + 8 项断言清单 + 只读约束），逐条复算而非背书；本人再对 reviewer 的每条反检复验（其中"§4 漏 `/api/digests/latest`"一条经 results1.json 复核**证伪**——该路径有记录且 200，已如实记入 §4 注）。修订采用**双口径**呈现：请求层 224 次（模板归并后 206 个 GET operation）严格分桶 = 200:181 / 422:21 / 500:2 / 404:16 / status-0:4（超时 1 + 编码错 3），与证据文件逐行一致；缺陷层 = 3 个服务端 5xx（D3 系事后手工探针确证，不并入 224 分桶）。
+- **核心变更**: D3 机制精确化——非 pyyaml 解析，是 `backend/services/knowledge_sync.py` 自研 `_coerce_scalar`（:90 定义、:147/:156 调用）对数字标量 `int()` 强转；本批补测 `q=zzzznotaword`→500、纯空格 q→200，证明**任何非空查询必挂**（与查询内容无关，初判只说中文是低估）；确证的吞 NotFound 站点收敛为 1 处（`attention_events_api.py:64` 系正确 re-raise，初版误计入 3 处）；wiki 文件数 5147→5156（时间漂移，"仅 1 例脏 title"断言经 reviewer 用仓库真源复算不变）。
+- **测试验证**（实测，均 reviewer 复算 + 本方抽查双轨）:
+  - openapi 口径 348 paths / 398 operations / get210+post145+put14+delete15+patch14 —— 双方一致
+  - D1 连测 3/3 HTTP 500；`hasattr(list_cache,'size')=False`；`{**list_cache.stats()}` 展开正常（F1 可行）
+  - D2 NOPE-9999→500（message 逐字吻合）/ CVE-2024-0001→200；行号 try:65→raise:69→except:71→raise:73 逐行命中
+  - D3 双语义查询均 500；脏文件 frontmatter `title: 123`；全量 items 扫描非字符串 title 恰 1 例
+  - D5：`test_feature_gates.py:139` 仅 `!=404` + 硬编码 3 路径；`backend/tests/` 全目录 `grep "cache/stats"` 零命中（路由级零覆盖）；collect-only = 5243
+  - `grep -ro 'raise InternalException(f"' backend --include=*.py | wc -l` = **56**（11 文件），`backend/api/*.py` = 9（全在 security.py）
+- **潜在风险**: ① F9 改造面从 9 处放大到 56 处，原 P2 工作量估算需按新口径重排；② 其余 55 处吞异常是否真吞业务异常未逐一动态验证，报告已标"潜在"而非"确证"；③ 本轮复核未跑全量 pytest（遵守只读约束，仅 collect-only），F5 全绿结论沿用 DEV-0570 批。
+- **流程留痕**: 本报告是 AGENTS §2/§F5"实现与验证分离"的正例——初版自查虽已抓出 225≠224 但改错方向（"183"把复测并入分桶），独立复核才收敛到双口径；连续 2 次复核各有有效发现，未触发"3 次零问题失效"条款。
 ## [DEV-0570] 2026-12-16 · 修 test_intel_gate_service 三条时间炸弹 + npm audit 盲区补信号 + 后端依赖升级立项
 
 - **时间**: 2026-12-16 09:58–10:30（UTC 02:00–02:30）
@@ -178,13 +195,3 @@
 - **核心变更**: 复习主路径产生真实回流事件（埋点面 DeepRead+Review 双路径齐）；学习回路从「无面板无数据」变「一屏三态可见」；四目录 100% 处置登记落文档。
 - **测试验证**（实测）: 新 `test_fr13_learning_loop.py` → **8 passed**（空库诚实零态 / 日聚合+窗口截断钉值 / demo-only=not_recorded / no_boost / normal+boost 钉值 / NULL decided_by 不计 real / .gitkeep 忽略 / 端点 openapi 注册+200）· 前端 `LearningLoopPanel.test.tsx` → **5 passed**（loading/error+重试/empty 诚实文案/ready 数字/缺字段归一化）· `ReviewMode.test.tsx` → 8 passed（+knowledge_item 报 view / hotspot 不报）· 前端全量 **927 passed**（920+2+5，130 files）· tsc --noEmit 0 错 · 后端全量 **5,201 passed / 5 skipped（474.99s；5,193+8）** · `generate_meta --check` OK（routers 85/services 154/jobs 58 无新模块零漂移）
 - **潜在风险**: ① attention_events>0 且 14 天增长属生产观察项——代码面只保证「埋点已接线」，活库当前仍 0 行（owner 真实复习后才产生，B6 窗满复核，与 FR-7 真实 adoption 同处置）；② dwell 在快速切卡时也会上报（>0 秒即报），量大但都是真实行为，attention_aggregate 1800s 聚合窗口已兜底；③ 面板每次进入 /knowledge 拉一次聚合（adoption/dead_letters 全表计数），当前量级（4234 items/319 dl/1 adoption）毫秒级，若未来 adoptions 涨大需要加索引或 TTL 缓存（heatmap 无缓存同型先例）。
-## [DEV-0557] 2026-12-13 · v0.11.0 B5 FR-11 llm_pi_service 旁路收敛（D13=b 等效检查 + 豁免登记）
-
-- **时间**: 2026-12-13 08:50–09:25
-- **类型**: 功能实现（v0.11.0 B5 第二 FR，D13 已决=b 落地，依赖 FR-10 判定源）
-- **关联文件**: `backend/services/llm_pi_service.py`、`backend/tests/test_llm_pi_accounting.py`（autouse 审计隔离 fixture）、新 `backend/tests/test_fr11_bypass_guard.py`
-- **问题描述**: C8 架构悬案——`llm_pi_service.call` 以子进程直调裸 pi CLI（`pi -p --mode text`，provider 配置在 `~/.pi/agent/auth.json`，真实出机），完全绕开出站网关 GW-2 脱敏/GW-3 TLP；v0.10.0 FR-6 只补了记账（llm_usage_log + ProviderHealth）未收敛边界，「AI 单出口」导入层成立运行层不成立。全仓扫描确认运行层裸 pi spawn 面 = 2 处：llm_pi_service（编排层旁路）+ `ai_hub/pi_transport.py`（ai_hub 合法出口内部，非旁路）。
-- **实现思路**: D13=b = 旁路保留 + **等效检查** + **显式豁免登记**（c 退役编排层列 v1.0.0 后方向）：① `call()` 在 spawn 前过 `outbound.prepare([prompt], None)`——与网关同一判定源（FR-10 三级判定直接复用，零新逻辑）：GW-2 令牌化后的 `safe_prompt` 才进 argv（原 prompt 不出本机），GW-3 凭据命中 → `OutboundBlocked` → 抛 `PiUnavailable("拒发")` **零 spawn**；规则损坏 ValueError 同样 fail-closed；② 响应 `rehydrate(out, mapping)` 还原（GW-2 对称，凭据类无映射天然永不还原）；③ GW-4 等效审计 `_bypass_audit()` 落同一 `gateway-audit.jsonl`，`event=agent_engine.pi_bypass`、`route=pi_cli` 区分来源，被拒行带 `prompt_sha256` 不落原文；④ 记账 `_record_usage` 全链改传 `safe_prompt`（拒发场景传空串）——**原文不进 llm_usage_log**；⑤ 错误码双轨保留（账本英文 `timeout/exit/empty stdout`，异常中文文案，v0.10.0 钉值不破）；⑥ `BYPASS_EXEMPTION` 模块级登记（module/kind/decided/reason/equivalence/direction 六字段）+ `call_count().exemptions` 暴露可查。
-- **核心变更**: 旁路从「无边界直调」变「与网关同判定源的等效通道」；新增 AST 守卫 `test_no_unregistered_pi_bypass`——全仓 `backend/**/*.py` 扫 subprocess run/Popen/check_output 带 `"-p"` 字面量的文件，白名单外即红（先例 credential_egress_guard 思路；新旁路不登记白名单进不了 CI）。
-- **测试验证**（实测）: 新 `test_fr11_bypass_guard.py` → **5 passed**（拒发零 spawn+审计 RED 行 / 令牌化+回水合+账本无原文 / 豁免登记结构 / 规则损坏 fail-closed / AST 守卫全仓零违例）· 既有 `test_llm_pi_accounting.py` → **7 passed**（加 autouse 审计隔离 fixture 后；错误码双轨断言 `timeout`/`empty stdout` 原样成立）· `test_pusher_chain_e2e` 等 llm_pi 消费面 14 passed · ruff 全绿 · 全量 **5,193 passed / 5 skipped**（459.18s；5,188+5）
-- **潜在风险**: ① advice_tick/workbench_pilot 的 prompt 若含 email/内部域名，pi 看到的是占位符——判断类任务语义基本无损（占位符带类别名），但依赖原文精确字符串的场景（如代码生成含邮箱）质量可能降；先例网关 chat 同模式，未见投诉面；② `_bypass_audit` 在记账桩测试（monkeypatch _record_usage）下仍写真实审计路径——已由 fixture 统一隔离，新增旁路测试需带 `_audit` fixture（T01 守卫会抓）；③ 白名单更新=豁免扩张面，PRD「逐条可查」的审计点，diff review 须盯 `allowed` 集合变更。

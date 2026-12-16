@@ -10,10 +10,21 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from backend.services import intel_gate_service as svc
+
+
+def _now_iso(minutes_ago: int = 0) -> str:
+    """相对墙钟的 UTC ISO 时间戳 (DEV-0565 手法: 测试与固定日期解耦)。
+
+    闸门窗口 (``DEFAULT_WINDOW_HOURS=168``) 与租约 (``LEASE_TIMEOUT=10min``)
+    都相对 ``_utcnow()`` 计算; 硬编码日期会随墙钟推移滑出窗口, 导致守卫测试
+    在若干天后变红。这里只换时间来源, 断言意图与断言值不变。
+    """
+    return (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).isoformat()
 
 
 @pytest.fixture
@@ -164,13 +175,13 @@ def test_expired_lease_is_reclaimable(temp_db):
     from backend.repository.db import get_connection
 
     conn = get_connection()
+    # 条目在窗口内 (1h 前入库), 租约已过期 (60min 前领取 > LEASE_TIMEOUT 10min)
     conn.execute(
         "INSERT INTO hotspots (id, title, source, url, category, published_at, "
         "fetched_at, gate_status, enrich_status, enrich_leased_at, ingested_at) "
-        "VALUES ('h1','t','s','https://a/1','tech',"
-        "'2026-12-08T00:00:00+00:00','2026-12-08T00:00:00+00:00',"
-        "'allowed','processing','2020-01-01T00:00:00+00:00',"
-        "'2026-12-08T00:00:00+00:00')"
+        "VALUES ('h1','t','s','https://a/1','tech',?,?,"
+        "'allowed','processing',?,?)",
+        (_now_iso(60), _now_iso(60), _now_iso(60), _now_iso(60)),
     )
     conn.commit()
     claimed = svc.claim_enrich_batch(5)
@@ -186,9 +197,8 @@ def test_concurrent_gate_batch_is_skipped_not_duplicated(temp_db, fake_llm):
     conn.execute(
         "INSERT INTO hotspots (id, title, source, url, category, published_at, "
         "fetched_at, gate_status, ingested_at) VALUES "
-        "('h1','某漏洞','s','https://a/1','tech',"
-        "'2026-12-08T00:00:00+00:00','2026-12-08T00:00:00+00:00',"
-        "'pending','2026-12-08T00:00:00+00:00')"
+        "('h1','某漏洞','s','https://a/1','tech',?,?,'pending',?)",
+        (_now_iso(60), _now_iso(60), _now_iso(60)),
     )
     conn.commit()
     fake_llm["gate"] = json.dumps({
@@ -219,14 +229,14 @@ def test_backlog_counts_out_of_window_pending(temp_db):
         "INSERT INTO hotspots (id, title, source, url, category, published_at, "
         "fetched_at, gate_status, ingested_at) VALUES (?,?,?,?,?,?,?,?,?)",
         [
-            # 40 天前 → 超窗现存
+            # 40 天前 → 超窗现存 (> DEFAULT_WINDOW_HOURS=168h)
             ("old", "旧闻", "s", "https://a/old", "tech",
-             "2026-10-01T00:00:00+00:00", "2026-10-01T00:00:00+00:00",
-             "pending", "2026-10-01T00:00:00+00:00"),
-            # 今天 → 窗口内
+             _now_iso(40 * 24 * 60), _now_iso(40 * 24 * 60),
+             "pending", _now_iso(40 * 24 * 60)),
+            # 1 小时前 → 窗口内
             ("new", "新闻", "s", "https://a/new", "tech",
-             "2026-12-08T00:00:00+00:00", "2026-12-08T00:00:00+00:00",
-             "pending", "2026-12-08T00:00:00+00:00"),
+             _now_iso(60), _now_iso(60),
+             "pending", _now_iso(60)),
         ],
     )
     conn.commit()

@@ -1,9 +1,25 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0555_DEV-0555.md`](docs/devlog/archive-DEV-0555_DEV-0555.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0556_DEV-0556.md`](docs/devlog/archive-DEV-0556_DEV-0556.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0570] 2026-12-16 · 修 test_intel_gate_service 三条时间炸弹 + npm audit 盲区补信号 + 后端依赖升级立项
+
+- **时间**: 2026-12-16 09:58–10:30（UTC 02:00–02:30）
+- **类型**: 测试修复 + CI 配置 + 立项文档（零生产代码改动、零依赖升级）
+- **关联文件**: `backend/tests/test_intel_gate_service.py`（三条用例时间来源相对化）、`.github/workflows/ci.yml`（frontend job「Dependency audit (npm)」步骤）、`docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md`（新，立项计划）、`reviews/dispatch/P0_TIMEBOMB_SCAN_2026-12-16.md`（新，同型用例扫描）
+- **问题描述**: ① 闸门守卫测试把 `2026-12-08` 硬编码为「今天」，而 `intel_gate_service.DEFAULT_WINDOW_HOURS = 168`（7 天）与 `LEASE_TIMEOUT = 10min` 均相对 `_utcnow()` 计算 —— 到 2026-12-16 该日期已出窗，`test_expired_lease_is_reclaimable` / `test_concurrent_gate_batch_is_skipped_not_duplicated` / `test_backlog_counts_out_of_window_pending` 三条变红（实测 3 failed / 13 passed）。② CI frontend job 的 `npm audit --omit=dev --audit-level=high || true` 在默认 registry 为 npmmirror（audit 端点 404）时静默通过，等于没有审计；官方源实测 4 条漏洞（2 moderate / 2 high）。
+- **实现思路**: ① 复用 DEV-0565「测试与墙钟解耦」手法：文件内新增 `_now_iso(minutes_ago)` helper，用 `datetime.now(timezone.utc) - timedelta(minutes=...)` 生成 UTC ISO 串；窗口内样本取 `-60min`，超窗样本取 `-40d`，过期租约取 `-60min`（> 10min 租约超时）。**只换时间来源，断言意图与断言值零改动**。② npm audit 步骤改为显式 `--registry=https://registry.npmjs.org` + 捕获 rc + 非 0 时 `::warning::` 回显摘要，保持非阻断（对齐 weekly pip-audit 报告模式惯例）；末条 `echo` 使步骤退码为 0，CI 不会因已知 4 条漏洞挂红。
+- **核心变更**: 测试文件 3 处 INSERT 的 4 个时间列全部相对化（`published_at`/`fetched_at`/`ingested_at`/`enrich_leased_at`）+ 1 个 helper；CI 单步骤改写（含注释说明 npmmirror 404 背景与 4 条已知漏洞去向）；新增依赖升级立项文档与扫描报告。
+- **测试验证**（实测）:
+  - `pytest backend/tests/test_intel_gate_service.py -q`：修复前 **3 failed / 13 passed** → 修复后 **16 passed in 1.48s**
+  - `pytest backend/tests/ -q`：**5238 passed, 5 skipped in 800.50s (0:13:20)**，exit 0
+  - `.venv/bin/pip-audit -r backend/requirements.lock --skip-editable` → **No known vulnerabilities found**
+  - `.venv/bin/pip-audit --skip-editable` → **5 包 / 87 条**（pillow 12.3.0×42、filelock 3.29.5×36、soupsieve 2.8.4×6、brotli 1.2.0×2、msgpack 1.2.1×1），全部经 Crawl4AI（optional，不在 lock）/ pre_commit 引入
+  - `cd frontend && npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` → **4 vulnerabilities (2 moderate, 2 high)**；本地模拟 CI 脚本逻辑 → `rc=1`，摘要正确提取为 `4 vulnerabilities (2 moderate, 2 high)`
+  - YAML 解析校验：`yaml.safe_load('.github/workflows/ci.yml')` 通过，frontend job 的 audit 步骤含官方源与 `::warning::`
+- **潜在风险**: ① 相对 now 的样本依赖墙钟单调前进；若系统时钟被回拨 >1h，「窗口内」样本可能落到未来（`>= cutoff` 仍成立，不影响断言）；② 三条用例的 40 天超窗样本与 `DEFAULT_WINDOW_HOURS` 耦合 —— 若未来把窗口改到 >960h，该用例会失效，需同步调偏移量；③ npm audit 仍为非阻断，4 条漏洞在依赖升级批落地前持续存在（react-router/browserslist 均为构建期或路由层，非服务端暴露面）；④ 全量后端漏洞（87 条）全部在 optional/dev 路径，CI 阻断门禁看不到，已列入 `DEP_UPGRADE_BATCH_2026-12-16.md` 处置。
 ## [DEV-0569] 2026-12-15 · 深度解读第一性原理分析与自适应解读方案（设计方案 + demo，零生产代码改动）
 
 - **时间**: 2026-12-15 21:51–22:40
@@ -172,13 +188,3 @@
 - **核心变更**: 旁路从「无边界直调」变「与网关同判定源的等效通道」；新增 AST 守卫 `test_no_unregistered_pi_bypass`——全仓 `backend/**/*.py` 扫 subprocess run/Popen/check_output 带 `"-p"` 字面量的文件，白名单外即红（先例 credential_egress_guard 思路；新旁路不登记白名单进不了 CI）。
 - **测试验证**（实测）: 新 `test_fr11_bypass_guard.py` → **5 passed**（拒发零 spawn+审计 RED 行 / 令牌化+回水合+账本无原文 / 豁免登记结构 / 规则损坏 fail-closed / AST 守卫全仓零违例）· 既有 `test_llm_pi_accounting.py` → **7 passed**（加 autouse 审计隔离 fixture 后；错误码双轨断言 `timeout`/`empty stdout` 原样成立）· `test_pusher_chain_e2e` 等 llm_pi 消费面 14 passed · ruff 全绿 · 全量 **5,193 passed / 5 skipped**（459.18s；5,188+5）
 - **潜在风险**: ① advice_tick/workbench_pilot 的 prompt 若含 email/内部域名，pi 看到的是占位符——判断类任务语义基本无损（占位符带类别名），但依赖原文精确字符串的场景（如代码生成含邮箱）质量可能降；先例网关 chat 同模式，未见投诉面；② `_bypass_audit` 在记账桩测试（monkeypatch _record_usage）下仍写真实审计路径——已由 fixture 统一隔离，新增旁路测试需带 `_audit` fixture（T01 守卫会抓）；③ 白名单更新=豁免扩张面，PRD「逐条可查」的审计点，diff review 须盯 `allowed` 集合变更。
-## [DEV-0556] 2026-12-13 · v0.11.0 B5 FR-10 TLP 分级实化（C6 空机制 → 服务端三级判定 + 拒发留痕）
-
-- **时间**: 2026-12-13 07:50–08:35
-- **类型**: 功能实现（v0.11.0 B5 第一 FR，PRODUCT_DESIGN §4.3 落地）
-- **关联文件**: `backend/agent_engine/outbound.py`、`backend/api/agent_engine_gateway_api.py`、`backend/tests/test_agent_engine.py`、新 `scripts/fr10_tlp_probe.py`
-- **问题描述**: C6 空机制——pi 引擎走 OpenAI 兼容协议**从不发 tlp 字段**（`agent-engine/src` grep 0 命中），生产 chat 审计 799 条全部 tlp=AMBER 默认值；RED 拒发零生产验证；审计无分级来源列，无法区分「默认 AMBER」与「判定后 AMBER」。session 级传递不可行的事实依据：全部引擎共享单一网关 token（agentdir `_gateway_api_key` 全局物化）、请求构造在 pi SDK 内部、引擎逻辑会话与进程不一一对应。
-- **实现思路**: 判定放**网关服务端**（唯一全流量必经点）：① `resolve_level(explicit, kinds, rules)` 三级——显式标签即用（唯一例外：GREEN 声明命中内部类别（email/私网/内部域，rehydrate=true 规则派生）→ 校正降 AMBER，防错报不升不拒；未知标签 422 fail-closed 不变）；② 无标签但内容命中**凭据类**（rehydrate=false 规则派生，非硬编码）→ 自动判 RED **拒发**——行为演进：占位符也不出站（占位符存在本身泄漏「该内容含凭据」；书面依据 §4.3「含凭据=RED」）；③ 其余默认 AMBER 不放松。`prepare` 改为先令牌化取 kinds 再定级（显式 RED 例外先拒）。`OutboundBlocked` 携带 source+prompt_sha256，网关拒发分支落 `ok=False error=blocked` 审计行——「审计 tlp 覆盖率 100%」自此含被拒请求；审计新增 `tlp_source` 字段（explicit/auto_red_credentials/declared_green_verified/declared_green_downgraded/default）。
-- **核心变更**: 测试演进 2 处 + 新增 3 用例：`test_tokenize_and_rehydrate_roundtrip` 分离 Bearer 材料（凭据走拒发断言）、`test_bearer_token_never_rehydrated`→`test_credential_request_blocked_at_gateway`（原「脱敏后仍可出站」契约被 §4.3 取代，改钉 403+零模型调用）、新 `test_credential_hit_auto_red`/`test_declared_green_corrected`/`test_resolve_level_pinning`/`test_custom_credential_rule_drives_auto_red`/`test_blocked_audited`；probe 脚本 owner 可复跑。
-- **测试验证**（实测）: `test_agent_engine.py` → **74 passed**（69+5 净）· 生产探针 `scripts/fr10_tlp_probe.py` → **6/6 PASS**，真实审计文件 `data/agent-engine/gateway-audit.jsonl` 落 3 行（`RED/explicit/ok=False`、`RED/auto_red_credentials/ok=False`、`GREEN/declared_green_verified/ok=True`；探针打桩 llm_service.chat，验证面=网关判定+审计落盘）· **真实路径补强**（不打桩）：declared-green 请求实走 ai_hub，全 provider 熔断开（R1 供应现状）→ HTTP 503，但审计照样落 `GREEN declared_green_verified ok=False 90061ms`——非默认 tlp 生产记录成立 · drill v0810 **4/4** + v0811 **6/6**（T3-② 项覆盖 RED 403+零调用语义，行为演进不破红线）· ruff 全绿 · 后端全量 **5,188 passed / 5 skipped**（478.27s；5,183+5 用例净增）
-- **潜在风险**: ① 行为变化面：告警研判/日志粘贴类 chat 若含 Bearer 样式串，从「脱敏可出站」变「403 拒发」——fail-closed 有意收紧，用户提示文案是否需引导留 owner；② 客户标识（org_profiles 域）作为 RED 来源本批未接（§4.3 三来源之一），规则派生架构已预留（加 rehydrate=false 规则即生效），接线时点观察池；③ GREEN 生产记录当前依赖调用方显式声明（pi 侧无注入点），引擎任务自动 GREEN 判定需内容级公开源特征库——属过度设计暂不做，FR-12 多角色激活时重估。

@@ -6,3 +6,12 @@
 #        python -m playwright install --with-deps chromium
 crawl4ai>=0.8.9; python_version >= "3.10"
 playwright>=1.40
+
+# 依赖漏洞下限约束（2026-12-16，DEV-0572）——这 5 个包是 crawl4ai 的传递依赖，
+# 不在 backend/requirements.lock 中，重装 optional 路径可能被拉回有漏洞版本；
+# 下限约束是唯一补偿控制。依据见 docs/audit/FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md。
+pillow>=13.0.0      # 修复 42 条 advisory；crawl4ai 声明 pillow>=10.4 无上界
+filelock>=4.3.0     # 修复 36 条；virtualenv 声明 filelock<5 容许 4.x
+soupsieve>=4.0.0    # 修复 6 条；bs4 声明 soupsieve>=1.6.1 无上界（2.10.0 不足）
+brotli>=1.2.1       # 修复 PYSEC-2026-4322
+msgpack>=1.2.3      # 修复 1 条

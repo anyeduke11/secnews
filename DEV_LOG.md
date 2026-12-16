@@ -1,9 +1,30 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0557_DEV-0557.md`](docs/devlog/archive-DEV-0557_DEV-0557.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0558_DEV-0558.md`](docs/devlog/archive-DEV-0558_DEV-0558.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0572] 2026-12-16 · 后端可选路径依赖清零（5 包）+ 前端 browserslist 安全升级 + react-router 大版本立项
+
+- **时间**: 2026-12-16 11:27–11:50
+- **类型**: 依赖升级 + 安全审计记录 + 立项文档（零生产代码改动，未改 `backend/*.py` / `backend/tests/*.py` / CI）
+- **关联文件**: `backend/requirements-optional.txt`（追加 5 条下限约束）、`frontend/package.json` + `frontend/package-lock.json`（browserslist `^4.28.4 → ^4.29.6`）、`docs/SECURITY_AUDIT.md`（新增 §3.5）、`docs/audit/FRONTEND_REACT_ROUTER_MAJOR_UPGRADE_PLAN_2026-12-16.md`（新，立项，不执行）、`docs/audit/FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md`（执行依据，本批入册）
+- **问题描述**: §3.4（DEV-0522）只清零了 **lock 口径**；lock 外的 optional 路径（crawl4ai 及其传递依赖 pillow/filelock/soupsieve/brotli/msgpack）长期未纳入审计视野。全环境口径 `.venv/bin/pip-audit --skip-editable` 实测 **records 87 / unique id 86 / 5 包**（pillow 42 / filelock 36 / soupsieve 6 / brotli 2→unique 1 / msgpack 1，跨包重复 id = 0）。前端 `browserslist ^4.28.4` 命中 `<=4.28.6` 的 2 条 high。
+- **实现思路**: 依 `FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md` 决定 1（三维判据：实际兼容性 + 爆炸半径 + 可回滚性，不以 semver 主版本号单独定级）。**soupsieve 目标版本由立项的 2.10.0 修正为 4.0.0**——实测 2.10.0 仍留 3 条（`CVE-2026-126190` fix=4.0.0；`126193`/`126191` fix=3.0.2），与清零目标互斥；bs4 声明 `soupsieve>=1.6.1` 无上界，4.0.0 兼容性由声明 + dry-run 无冲突共同保证。5 包均不在 lock，故以 `requirements-optional.txt` **下限约束**作为重装补偿控制（决定 4 第 5 条：不把 crawl4ai 纳入 lock，避免 CI 引入 playwright 浏览器依赖）。
+- **核心变更**:
+  - venv: pillow 13.0.0 / filelock 4.3.0 / soupsieve 4.0.0 / brotli 1.2.1 / msgpack 1.2.3（`pip install` 报 `Requirement already satisfied`——前一轮已装到位，本轮以实测审计确认生效）
+  - `backend/requirements-optional.txt`: 追加 `pillow>=13.0.0` / `filelock>=4.3.0` / `soupsieve>=4.0.0` / `brotli>=1.2.1` / `msgpack>=1.2.3`，每条带漏洞数与上游声明理由
+  - 前端: browserslist `^4.28.4 → ^4.29.6`（官方源实查最新），传递依赖 `baseline-browser-mapping` 2.10.41→2.11.44、`caniuse-lite` 1.0.30001800→1.0.30001834、`electron-to-chromium` 1.5.387→1.5.507、`node-releases` 2.0.50→2.0.69、`update-browserslist-db` 1.2.3→1.4.0。**lock 中 npm 顺带改写的 `version: 0.8.9 → 0.8.12`（与本次无关）已手工回退**；`git diff | grep -c npmmirror` = 0（无 registry URL 重写）
+- **测试验证**（全部本机实跑）:
+  - `.venv/bin/pip-audit -r backend/requirements.lock --skip-editable` → **No known vulnerabilities found**
+  - `.venv/bin/pip-audit --skip-editable` → **No known vulnerabilities found**（残余 0）
+  - `.venv/bin/ruff check backend/ scripts/` → All checks passed
+  - `import backend.main` → import ok；`import crawl4ai, bs4, PIL, soupsieve` → 0.9.0 / 4.15.0 / 13.0.0 / 4.0
+  - `.venv/bin/python3 -m pytest backend/tests/ -q` → **5238 passed / 5 skipped / 0 failed**，490.88s（0:08:10），与任务书基线 5238 一致
+  - `npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` → **2 vulnerabilities (1 moderate, 1 high)**，均为 react-router 家族（4 条 advisory：`GHSA-wrjc-x8rr-h8h6` / `GHSA-337j-9hxr-rhxg` / `GHSA-7m2v-44vx-v55w` / `GHSA-x8j4-g9rr-8j87`；修复版 7.18.3+，6.x 最新 6.30.6 仍在区间）
+  - `npx tsc --noEmit` → 0 错；`npx vitest run` → **130 files / 931 tests 全绿**，12.80s；`npx vite build --logLevel error` → exit 0
+- **潜在风险**: ① react-router 2 条在册未修（需跨大版本），已立项并写入「升 blocking 三条触发条件」；② crawl4ai 参与采集主路径（`crawl_config.yaml` `enabled: true`），pillow 若 import 期不兼容会经 `try/except ImportError` 静默降级 aiohttp——本轮已用 import 冒烟 + 全量 pytest 覆盖，但未跑真实采集冒烟；③ 5 包仍不在 lock，下限约束是唯一补偿控制，若有人绕过 `requirements-optional.txt` 手工装包仍可能回退。
+- **流程留痕**: 本批严格按 `FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md` 执行，未扩大范围（未升级 react-router、未改 CI、未改 lock）。任务书要求的「报告用 records 口径并同时标注 unique id 与包数」「门禁阈值 unique id = 0 且受影响包 = 0」已落入 §3.5 与立项文档 §5。
 ## [DEV-0571] 2026-12-16 · API 全量实测报告的二次审计与修订（独立复核落地，零生产代码改动）
 
 - **时间**: 2026-12-16 10:37–11:05
@@ -185,13 +206,3 @@
 - **核心变更**: 首个非 intel 角色的引擎会话生产接线落地；角色×技能消费矩阵文档上线（intel 活跃 / advice-qa 本批激活 / advisor.md 直读路径与 knowledge-editor·reporter 零消费各自去向写明）。行数守卫处置：qa 直加使 advice_api 163>150、advice_service 938>800（api 豁免清单**单调收缩禁新增**）→ 按 R3 拆分先例落 `advice_qa_api.py`/`advice_qa_service.py`（URL 不变, 同前缀注册）, 主文件回 149/791 行, 不留新行数债（FR-14 工程债批正是要清这类账）。
 - **测试验证**（实测）: 新 `test_fr12_advice_qa.py` → **11 passed**（成功留痕+调用钉值 / prompt 数据块不含生成模板 / 引擎不可达 body 不动 / 无 JSON 不落痕 / 超时 / 轮询中断 / 非法 verdict 钉值 / 消毒截断 / advisor-qa 可发现+注入 / write_qa 缺行 0 / 端点注册+404）· `-k advice` 全族 **95 passed** 无回归 · 后端全量 **5,212 passed / 5 skipped**（459.84s；5,201+11） · ruff ✓。真实非 intel 产出实测受阻于运行环境（引擎进程 401：AGENT_ENGINE_TOKEN env 不一致 + ai_hub 全 provider 熔断 R1），执行序与复跑命令落 `FR12_ROLE_SKILL_MATRIX.md`（owner 同 env 触发），计 B6 观察窗（同 FR-6/FR-7 两层制）。
 - **潜在风险**: ① QA 依赖引擎回合，LLM 供应崩塌期端点恒 fail-soft ok=False——机制可用≠内容可用，B6 窗满前面板/统计勿把它读成「质检全部通过」；② qa 写在 body_json 内与生成内容同列共存，未来若加 QA 历史需换独立表（当前只保留最近一次）；③ tick 自动 QA（草稿生成后小批量自动质检）未接——列观察池，等真实回合成功率稳定再扩面，避免熔断期 job 空转刷 session-keys。
-## [DEV-0558] 2026-12-13 · v0.11.0 B5 FR-13 学习回路面板与阅读回流复活
-
-- **时间**: 2026-12-13 06:00–07:10
-- **类型**: 功能实现（v0.11.0 B5 第三 FR，PRODUCT_DESIGN §5.1/§5.2/§5.3 落地）
-- **关联文件**: `frontend/src/components/knowledge/ReviewMode.tsx`（埋点）、`ReviewMode.test.tsx`（+2）、新 `frontend/src/components/knowledge/LearningLoopPanel.tsx`/`.test.tsx`（+5）、`frontend/src/api/knowledge.ts`（getLearningLoop + 类型）、`frontend/src/components/knowledge/home/KnowledgeHomePage.tsx`（挂载）/`.test.tsx`（重试断言放宽）、`backend/services/attention_events_service.py`（learning_loop_snapshot）、`backend/api/attention_events_api.py`（GET /api/attention/learning-loop）、新 `backend/tests/test_fr13_learning_loop.py`（8）、新 `docs/v0.11.0/FR13_OUTPUT_DIRS.md`
-- **问题描述**: 阅读回流死账——attention_events 0 行；根因是埋点只接了 DeepReadMode，ReviewMode（/knowledge 复习主路径）零接线，前端浏览面根本不产生 view/dwell 事件。学习回路面（K3 台账/回流趋势/产出目录现状）无聚合端点也无面板；四空产出目录（digest/sources 从未产出、summaries 快照称停 W44、feed 停 2026-11）无「恢复或退役」判定。
-- **实现思路**: ① 埋点接 ReviewMode：`currentReview` 为 `entity_type==='knowledge_item'` 时 effect 报 view、切卡/卸载时报 dwell（dwell_seconds 全量上报，>30 转 SM-2 的判定留在后端 `maybe_create_sm2_review` 单一权威）；hotspot 类型不报——`record_event` 显式校验 knowledge_items 存在性，报 hotspot id 只会制造 404 噪音。effect 位置在 `if (loading)` 早退前属合法（reviews/currentIndex 先算）。② 面板数据面选**单端点聚合**而非前端拼 3 个端点：adoption 全局列表、boost 现状、死信计数、目录现状拼合放服务层，boost 直接复用 `kernel_kpi_service.k3_boost` 同源（PRD「不新增端点」倾向 CR-1 先例）；端点挂既有 attention router（routers 85 不变、零新模块）。K3 三态判定：`real adoption=0 → not_recorded`（demo_user 不计 real，NULL decided_by 亦不计——钉值防口径漂移）；`有 real 无窗口内 boost → no_boost`；否则 normal。③ 面板组件 LearningLoopPanel 挂 KnowledgeHomePage 区块（NAV4 纪律：/knowledge 内新增区块非新入口），三态骨架/错误重试/诚实空态 + demo 诚实披露条 + 底部现状条（boost 落账/死信 unresolved/四目录文件数）；normalize() 防御后端缺字段（home 测试 {} 桩不崩）。④ 目录处置文档以当轮实测推翻 12-10 快照：summaries W50 已生成（weekly_maintenance Sun 04:00 链，generated_at 2026-12-12T20:00Z=上海周日 04:00）→ 恢复；feed 2026-11 是 30 天沉降设计节奏非断链 → 恢复（正常）；digest/sources 全仓零写入方（简报由 digests 表+`/` 简报卡承接）→ 退役登记，目录保留不物理删（wiki 根属 owner 数据域）。
-- **核心变更**: 复习主路径产生真实回流事件（埋点面 DeepRead+Review 双路径齐）；学习回路从「无面板无数据」变「一屏三态可见」；四目录 100% 处置登记落文档。
-- **测试验证**（实测）: 新 `test_fr13_learning_loop.py` → **8 passed**（空库诚实零态 / 日聚合+窗口截断钉值 / demo-only=not_recorded / no_boost / normal+boost 钉值 / NULL decided_by 不计 real / .gitkeep 忽略 / 端点 openapi 注册+200）· 前端 `LearningLoopPanel.test.tsx` → **5 passed**（loading/error+重试/empty 诚实文案/ready 数字/缺字段归一化）· `ReviewMode.test.tsx` → 8 passed（+knowledge_item 报 view / hotspot 不报）· 前端全量 **927 passed**（920+2+5，130 files）· tsc --noEmit 0 错 · 后端全量 **5,201 passed / 5 skipped（474.99s；5,193+8）** · `generate_meta --check` OK（routers 85/services 154/jobs 58 无新模块零漂移）
-- **潜在风险**: ① attention_events>0 且 14 天增长属生产观察项——代码面只保证「埋点已接线」，活库当前仍 0 行（owner 真实复习后才产生，B6 窗满复核，与 FR-7 真实 adoption 同处置）；② dwell 在快速切卡时也会上报（>0 秒即报），量大但都是真实行为，attention_aggregate 1800s 聚合窗口已兜底；③ 面板每次进入 /knowledge 拉一次聚合（adoption/dead_letters 全表计数），当前量级（4234 items/319 dl/1 adoption）毫秒级，若未来 adoptions 涨大需要加索引或 TTL 缓存（heatmap 无缓存同型先例）。

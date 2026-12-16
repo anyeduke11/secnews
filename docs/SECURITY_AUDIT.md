@@ -79,6 +79,68 @@ git show HEAD~1:backend/requirements.lock > /tmp/old_lock.txt
 `from backend.main import app` 冒烟 OK；全量 pytest **4943 passed / 5 skipped / 0 failed**
 （与升级前基线同数，`mcp` 1.28→1.30 与 `pyjwt` 2.13→2.15 无 API 断裂）。
 
+## 3.5 依赖漏洞清零 (2026-12-16, 可选路径 5 包 + 前端 browserslist, DEV-0572)
+
+**触发**: `docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md` 立项后的执行批。§3.4 清零的是 **lock 口径**，
+lock 外的 optional 路径（crawl4ai 及其传递依赖）长期未纳入审计视野；本轮首次对**全环境口径**做清零。
+判据与决策见 `docs/audit/FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md`。
+
+**复算口径**（records 口径，与 §3.1/§3.4 纵向一致；同时标注 unique id 与包数）:
+
+```bash
+.venv/bin/pip-audit --skip-editable -f json -o /tmp/audit_before.json   # → records 87 / unique 86 / 5 包
+.venv/bin/pip-audit --skip-editable                                      # → 修复后 No known vulnerabilities found
+.venv/bin/pip-audit -r backend/requirements.lock --skip-editable         # → No known vulnerabilities found（不变）
+```
+
+**修复前逐包分解**（records / unique id；数据来自决策文档 §2.1 的升级前实测，本轮未重复降级复测）:
+
+| 包 | records | unique id | 差异 |
+|---|---|---|---|
+| pillow | 42 | 42 | 一一对应 |
+| filelock | 36 | 36 | 一一对应（4 种 fix 版本） |
+| soupsieve | 6 | 6 | 一一对应（fix 2.9.0/2.10.0/3.0.2/4.0.0） |
+| brotli | 2 | 1 | 同一 `PYSEC-2026-4322` 输出两行 |
+| msgpack | 1 | 1 | — |
+
+跨包重复 id = 0。**合计 records 87 / unique 86 / 5 包**。
+
+| 包 (修复前 → 修复后) | 处置 |
+|---|---|
+| pillow 12.3.0 → **13.0.0** | venv 升级 + `requirements-optional.txt` 下限 `pillow>=13.0.0`（crawl4ai 声明 `pillow>=10.4` 无上界） |
+| filelock 3.29.5 → **4.3.0** | 同上，下限 `filelock>=4.3.0`（virtualenv 声明 `filelock<5` 容许） |
+| soupsieve 2.8.4 → **4.0.0** | 同上，下限 `soupsieve>=4.0.0`（bs4 声明无上界；**立项写的 2.10.0 不足**，仍留 3 条，见决定 1） |
+| brotli 1.2.0 → **1.2.1** | 同上，下限 `brotli>=1.2.1` |
+| msgpack 1.2.1 → **1.2.3** | 同上，下限 `msgpack>=1.2.3` |
+
+**为什么追加下限约束而不是写进 lock**: 5 包均为 crawl4ai 的传递依赖，不在
+`backend/requirements.lock`；把 crawl4ai 纳入 lock 会使 CI 安装变重并引入 playwright 浏览器依赖
+（决定 4 第 5 条）。下限约束是重装 optional 路径时的唯一补偿控制。
+
+**口径**: 全部走「升级到修复版」，**未使用 `--ignore-vuln` 豁免**，未改 CI 门。
+
+**前端**: `browserslist` `^4.28.4 → ^4.29.6`（官方源实查最新），修复 `<=4.28.6` 的 2 条 high，
+传递依赖 `baseline-browser-mapping` 2.10.41 → 2.11.44 随其抬升。`npm audit --omit=dev --audit-level=high`
+由 4 条降至 **2 条（1 moderate / 1 high），均为 react-router 家族**，需跨大版本修复，
+已单独立项 `docs/audit/FRONTEND_REACT_ROUTER_MAJOR_UPGRADE_PLAN_2026-12-16.md`。
+
+**回归**（实测）:
+
+| 命令 | 结果 |
+|---|---|
+| `.venv/bin/pip-audit -r backend/requirements.lock --skip-editable` | No known vulnerabilities found |
+| `.venv/bin/pip-audit --skip-editable` | No known vulnerabilities found |
+| `.venv/bin/ruff check backend/ scripts/` | All checks passed |
+| `.venv/bin/python3 -c "import backend.main"` | import ok |
+| `.venv/bin/python3 -c "import crawl4ai, bs4, PIL, soupsieve"` | 0.9.0 / 4.15.0 / 13.0.0 / 4.0 |
+| `.venv/bin/python3 -m pytest backend/tests/ -q` | **5238 passed / 5 skipped / 0 failed**，490.88s |
+| `npx tsc --noEmit` | 0 错 |
+| `npx vitest run` | 130 files / 931 tests 全绿 |
+| `npx vite build --logLevel error` | exit 0 |
+
+**残留**: 无（全环境 pip-audit 与 lock 口径均 0）。前端 react-router 2 条在册，见立项文档 §5
+（升 blocking 的三条触发条件）。
+
 ---
 
 ## 1. 工具链现状

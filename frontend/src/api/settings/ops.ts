@@ -5,10 +5,12 @@
  * 函数体 / 接口体 / 端点 URL / method / body 逐字保留, 零改写。
  * 聚合出口仍为 ../api/settings (薄 barrel)。
  *
- * 合并来源: ops / intake / skillRegistry
+ * 合并来源: ops / intake
+ *
+ * 2026-12-18: 删除 skill-registry 读侧 5 个函数 — 后端该域已于 2026-11-19
+ * 整体退役 (路由 404), 前端无任何调用方 (API_FULLSWEEP_2026-12-16 F11)。
  */
 import { apiFetch, getJSON, postJSON } from '../../lib/api';
-import type { ApiFetchOptions } from '../../lib/api';
 
 // ---------------------------------------------------------------------------
 // 运维 (数据库维护 / 缓存)
@@ -148,53 +150,4 @@ export function patchAutoIntake(next: AutoIntakeConfig): Promise<AutoIntakeConfi
       require_domain_hit: next.require_domain_hit,
     }),
   });
-}
-
-// ---------------------------------------------------------------------------
-// Skill registry 读侧 (/api/skill-registry; 执行/反馈见 ./skills)
-// ---------------------------------------------------------------------------
-
-/** GET /api/skill-registry — 控制台概览扁平列表 ({skills}) */
-export function getSkillRegistrySummary<T = unknown>(): Promise<{ skills: T[] }> {
-  return getJSON<{ skills: T[] }>('/api/skill-registry');
-}
-
-/** GET /api/skill-registry/v1?category= — 注册表列表 ({version, items, total}) */
-export function getSkillRegistry<T = unknown>(
-  category?: string,
-  options?: ApiFetchOptions,
-): Promise<{ version: string; items: T[]; total: number }> {
-  const qs = category ? `?category=${encodeURIComponent(category)}` : '';
-  return apiFetch<{ version: string; items: T[]; total: number }>(
-    `/api/skill-registry/v1${qs}`,
-    options,
-  );
-}
-
-/** GET /api/skill-registry/{id} — 技能详情 */
-export function getSkillRegistryDetail<T = unknown>(
-  skillId: string,
-  options?: ApiFetchOptions,
-): Promise<T> {
-  return apiFetch<T>(`/api/skill-registry/${encodeURIComponent(skillId)}`, options);
-}
-
-/** GET /api/skill-registry/{id}/runs?limit= — 运行历史 (顶层数组) */
-export function listSkillRegistryRuns<T = unknown>(
-  skillId: string,
-  limit = 20,
-  options?: ApiFetchOptions,
-): Promise<T[]> {
-  return apiFetch<T[]>(
-    `/api/skill-registry/${encodeURIComponent(skillId)}/runs?limit=${limit}`,
-    options,
-  );
-}
-
-/** POST /api/skill-registry/{id}/enable|disable — 启停技能 */
-export function toggleSkillRegistry(skillId: string, next: boolean): Promise<unknown> {
-  return postJSON(
-    `/api/skill-registry/${encodeURIComponent(skillId)}/${next ? 'enable' : 'disable'}`,
-    {},
-  );
 }

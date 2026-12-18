@@ -315,6 +315,17 @@ def migrate_high_mastery_items() -> dict:
 
 # Phase 1i Task 9.13: Federated search
 
+
+def _title_str(value) -> str:
+    """Frontmatter 的 title 可能是 YAML 裸数字/布尔等非字符串标量。
+
+    ``llm-wiki-2.0/items/957e6ab21e3e.md`` 写的是 ``title: 123``，YAML 会解析成
+    int，调用方直接 ``.lower()`` 必抛 AttributeError 使整个搜索 500
+    (API_FULLSWEEP_2026-12-16 D3)。这里统一收敛为 str，脏数据只降级不炸接口。
+    """
+    return "" if value is None else str(value)
+
+
 def search(query: str, limit: int = 20) -> dict:
     """Federated substring search across hotspot + local wiki.
 
@@ -337,7 +348,7 @@ def search(query: str, limit: int = 20) -> dict:
             fm = parse_frontmatter(md_path)
             if fm is None:
                 continue
-            title = fm.get("title", "") or ""
+            title = _title_str(fm.get("title"))
             tags = fm.get("tags", []) if isinstance(fm.get("tags"), list) else []
             title_low = title.lower()
             tags_low = [str(t).lower() for t in tags]
@@ -363,7 +374,7 @@ def search(query: str, limit: int = 20) -> dict:
                 fm = parse_frontmatter(md_path)
                 if fm is None:
                     continue
-                title = fm.get("title", "") or ""
+                title = _title_str(fm.get("title"))
                 if q in title.lower():
                     results.append({
                         "id": fm.get("id", md_path.stem),

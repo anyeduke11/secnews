@@ -32,14 +32,10 @@ async def cache_stats():
     from backend.cache import stats as cache_stats_fn
 
     return {
-        "list_cache": {
-            "size": list_cache.size(),
-            **list_cache.stats(),
-        },
-        "detail_cache": {
-            "size": detail_cache.size(),
-            **detail_cache.stats(),
-        },
+        # stats() 自 v0.4 起已含 "size" 键; 此前额外调用不存在的 .size() 方法
+        # 导致本端点稳定 500 (API_FULLSWEEP_2026-12-16 D1)。
+        "list_cache": list_cache.stats(),
+        "detail_cache": detail_cache.stats(),
         "hit_rate": hit_rate(),
         "overall": cache_stats_fn(),
     }

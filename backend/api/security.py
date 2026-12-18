@@ -62,15 +62,15 @@ async def list_entities(
 @router.get("/entities/{entity_id}")
 async def get_entity(request: Request, entity_id: str):
     """Get a single security entity by ID."""
+    from backend.exceptions import InternalException, NotFoundException
+
     try:
         row = _repo.get_entity(entity_id)
-        if not row:
-            from backend.exceptions import NotFoundException
-            raise NotFoundException(f"entity {entity_id} not found")
-        return {"ok": True, "item": row}
     except Exception as e:
-        from backend.exceptions import InternalException
         raise InternalException(f"get entity failed: {e}")
+    if not row:  # 404 必须在 try 外, 否则被上方 except Exception 吞成 500 (D2)
+        raise NotFoundException(f"entity {entity_id} not found")
+    return {"ok": True, "item": row}
 
 
 @router.get("/entities/{entity_id}/related")

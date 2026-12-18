@@ -137,11 +137,19 @@ class TestCoreRoutes:
         assert path in _route_paths(app), f"{path} should be registered (core)"
 
     def test_core_endpoints_not_404(self, monkeypatch, temp_db):
-        """全关时核心端点实际可访问 (非 404)。"""
+        """全关时核心端点实际可访问 (非 404, 且非 5xx)。
+
+        只断言 ``!= 404`` 会让 500 通过 —— API_FULLSWEEP_2026-12-16 的 D1/D2
+        两个 5xx 就是靠这个漏洞逃过全量测试的。核心读接口在空库下必须
+        给出 2xx 或 4xx，不能崩。
+        """
         app = build_app(monkeypatch, ALL_OFF)
         with TestClient(app) as client:
             for path in ["/api/health", "/api/settings/features", "/api/hotspots"]:
                 resp = client.get(path)
+                assert resp.status_code < 500, (
+                    f"{path} 返回 {resp.status_code}: {resp.text[:200]}"
+                )
                 assert resp.status_code != 404, f"{path} should not be 404"
 
 

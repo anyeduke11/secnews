@@ -38,8 +38,9 @@ describe('OpsRunsPanel — 任务失败面板', () => {
 
   it('渲染标题 + summary 四态计数 + 僵尸 running 提示', async () => {
     render(<MemoryRouter><OpsRunsPanel /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByText('任务失败面板')).toBeInTheDocument());
-    expect(screen.getByText('失败 1')).toBeInTheDocument();
+    // 标题在数据到达前就会渲染, 不能作为「数据已到」的信号 — 直接等计数。
+    await waitFor(() => expect(screen.getByText('失败 1')).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: '任务失败面板' })).toBeInTheDocument();
     expect(screen.getByText('错过 1')).toBeInTheDocument();
     expect(screen.getByText('成功 128')).toBeInTheDocument();
     expect(screen.getByText('僵尸 2')).toBeInTheDocument();

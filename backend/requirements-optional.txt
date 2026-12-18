@@ -4,8 +4,14 @@
 # 安装:  pip install -r backend/requirements-optional.txt
 #        crawl4ai-setup
 #        python -m playwright install --with-deps chromium
-crawl4ai>=0.8.9; python_version >= "3.10"
+# 0.9.6 起: 元数据改为 lxml<7,>=5.3 (兼容本机 6.1.1), nltk>=3.9.1 变为核心依赖
+# (旧 0.9.0 只在 extra 中声明 → 旧版本既报表 lxml 冲突又缺 nltk)。实查 PyPI 2026-12-18。
+crawl4ai>=0.9.6; python_version >= "3.10"
 playwright>=1.40
+
+# pyOpenSSL 26.5.1 起 cryptography<52,>=49 (旧 26.3.0 卡 <50, 与本仓 50.0.0 冲突)。
+# 实查 PyPI 2026-12-18。
+pyOpenSSL>=26.5.1
 
 # 依赖漏洞下限约束（2026-12-16，DEV-0572）——这 5 个包是 crawl4ai 的传递依赖，
 # 不在 backend/requirements.lock 中，重装 optional 路径可能被拉回有漏洞版本；

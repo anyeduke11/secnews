@@ -2,7 +2,7 @@
 
 > 日期：2026-12-15 ｜ 状态：设计方案（未实现，待 owner 裁决）｜ Demo：`原型/README_V3_深度解读demo.html`
 > 依据：现行实现代码 + 本机真实数据（`backend/hotspot.db` / `deep_reads` 24 行 / `hotspots` 12799 行）+ 线上 8 条真实深读样本
-> 关联：`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（唯一权威产品文档）、`docs/AGENTS.md` 规则 1/11（设计变更先改 PRD 并留痕）
+> 关联：`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（唯一权威产品文档）、根 `AGENTS.md` 规则 1（唯一权威文档）/ 规则 7（审计留痕）
 
 ---
 

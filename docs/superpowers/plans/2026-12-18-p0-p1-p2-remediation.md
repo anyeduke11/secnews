@@ -489,16 +489,19 @@ sqlite3 -readonly backend/hotspot.db \
 # 期望：不再出现成批 missed；collect_all 出现新的 ok
 ```
 
-- [ ] **Step 4: 确认 LLM 真实出文**
+- [ ] **Step 4: 确认 LLM 真实出文 + 注意力回流**
 
 ```bash
 sqlite3 -readonly backend/hotspot.db \
   "SELECT substr(occurred_at,1,13), provider, SUM(ok), COUNT(*) FROM llm_usage_log
-   WHERE occurred_at >= date('now','-1 day') GROUP BY 1,2;"
-# 期望：至少一个 provider 的 ok>0
+   WHERE occurred_at >= strftime('%Y-%m-%dT%H:%M:%S', 'now', '-1 day') GROUP BY 1,2;"
+# 期望：至少一个 provider 的 ok>0（occurred_at 为 UTC ISO 带 T；
+# 勿用 date('now','-1 day')，无 T 前缀混比会把窗口放大成全量 357 条 — 复核 A28）
+sqlite3 -readonly backend/hotspot.db "SELECT COUNT(*) FROM attention_events;"
+# 期望：> 0（A32 闭环）
 ```
 
-**验收**: `/api/health` 200 且 components 全 ok；`mcp_tool_registry` = 21；新 tick 的 job_runs 无成批 missed；`llm_usage_log` 近 1 日存在 `ok>0`。
+**验收**: `/api/health` 200 且 components 全 ok；`mcp_tool_registry` = 21；新 tick 的 job_runs 无成批 missed；`llm_usage_log` 近 1 日存在 `ok>0`；`attention_events` > 0。
 **回滚**: 停进程后 `git checkout` 不涉及；若调度异常，用 `HOTSPOT_DISABLE_SCHEDULER=1` 临时只读运行。
 
 ---
@@ -852,16 +855,16 @@ cd frontend && npx tsc --noEmit && npx vitest run && npx vite build --logLevel e
 | P0-3 | `check_agents_version` 缺头返回错误；`test_version_header_guard.py` 钉住；AGENTS.md 头部恢复 2026-12-18；`generate_meta.py --check` OK | 完成 |
 | P0-4 | `_resolve_model()` + `--model` 接线；`config/llm.yaml` pi.models.score = `qwen-token-plan/qwen3.8-flash`；探针实测 OK 1.27s/1.24s（stopReason=stop，正文非空） | 完成 |
 | P0-5 | `probe_llm_channels.py --all` 快照存档 `docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-18.md`（2/3 可用）；`register_llm_degraded.py --status` → `available=false / usable_providers=[] / registered=null`，**注册与否待 owner 签字** | 部分（Step 3 待 owner） |
-| P0-6 | 8000 端口无监听；活库 migration 161 已应用、mcp_registry=21（曾自愈）；`llm_usage_log` 24h（UTC ISO 口径）0 ok / 91、`attention_events` 0 行 | **待 owner 执行** |
+| P0-6 | 8000 端口无监听；活库 migration 161 已应用、mcp_registry=21（曾自愈）；`llm_usage_log` 24h（UTC ISO 口径，2026-12-19 00:05 查询）0 ok / 91、`attention_events` 0 行 | **待 owner 执行** |
 | P1-1 | 已由 `de2edb9c` 提交；`npm audit --omit=dev --audit-level=high` → 0 vulnerabilities | 完成 |
 | P1-2 | `de2edb9c` 阻断已落地；`ci.yml` 追加 full-tree report-only 与 optional 路径审计（同批提交） | 完成 |
 | P1-3 | `requirements-optional.txt` 加 `crawl4ai>=0.9.6` + `pyOpenSSL>=26.5.1`；dry-run 无冲突；`pip-audit -r requirements.lock` 0 漏洞；`pip check` 3 条旧元数据冲突按计划「不动 venv」豁免 | 完成（带豁免） |
 | P2-1 | OpsRunsPanel 连跑 10 轮 → 10/10 绿（每轮 5 passed） | 完成 |
-| P2-2 | `DEV_LOG_INDEX.md` 94,373 → 35,584 B（445 条，三列：编号/时间/标题） | 完成 |
+| P2-2 | `DEV_LOG_INDEX.md` 94,373 → 35,664 B（446 条，三列：编号/时间/标题；DEV-0581 后） | 完成 |
 | P2-3 | 活引用改指根 `AGENTS.md` | 完成 |
 | P2-4 | `.mimosa/hook-state` 378M → 5.1M（删 13 个 7 天前 baseline，保留当前会话） | 完成 |
 
-**独立复核**：`reviews/B-P0P1P2-2026-12-18.md`（无上下文只读 reviewer）。
+**独立复核**：一轮 `reviews/B-P0P1P2-2026-12-18.md`（无上下文只读 reviewer，不成立 8 项）→ 回改 DEV-0581 → 二轮 `reviews/B-P0P1P2-2026-12-19-r2.md`（A6/A28/A29/A34/A35 转成立；A12/A14/A32 仍属 owner 待办；文档漂移已修）。
 
 ---
 

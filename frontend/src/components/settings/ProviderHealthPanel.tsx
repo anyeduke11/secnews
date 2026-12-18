@@ -3,7 +3,7 @@
  *
  * 数据: GET /api/observability/llm/health（复用既有 API，不新增端点）。
  * 口径：degraded 不再由前端判定 —— 后端快照带 `routing = _route_gate(consume_probe=False)`，
- * 面板只呈现「这一次调用会不会被放行」及其命中原因（熔断 / 7 日 / 5m）。判定集单一处，
+ * 面板只呈现「这一次调用会不会被放行」及其命中原因（熔断 / 7 日 / 24h / 5m）。判定集单一处，
  * 杜绝面板与路由两套口径漂移。
  * 1m / 60m 失败率仅作展示，路由从不看这两个窗口。
  * pi 是 D3=b 显式主通道：7 日 degraded 仍可承接，故 `routing.allowed=true` 且

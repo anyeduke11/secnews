@@ -86,11 +86,13 @@ class TestLlmHealthEndpoints:
         # （本轮加过 `seven_day_degraded` 与 `degraded_unknown`，两次都是精确比较变红）。
         # 明确的字段集合仍能挡住「悄悄塞进判定字段」这类改动。
         assert set(snap["routing"]) == {
-            "allowed", "reasons", "seven_day_degraded", "degraded_unknown",
+            "allowed", "reasons", "seven_day_degraded", "recent_24h_degraded",
+            "degraded_unknown",
         }, f"routing 字段集变了: {sorted(snap['routing'])}"
         assert snap["routing"]["allowed"] == gate["allowed"]
         assert snap["routing"]["reasons"] == gate["reasons"]
         assert snap["routing"]["seven_day_degraded"] == gate["seven_day_degraded"]
+        assert snap["routing"]["recent_24h_degraded"] == gate["recent_24h_degraded"]
         # 逐字段比较必须覆盖**每一个**字段，否则「值错了但集合仍对」捕获不到
         # （R10 变异 5a/5f：把默认值改成 True / 正常分支多吐 True，41 条全绿）。
         assert snap["routing"]["degraded_unknown"] == gate["degraded_unknown"]

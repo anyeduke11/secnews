@@ -29,8 +29,8 @@ def _clean_health(temp_db):
     obs._clear_stats_cache()
 
 
-def _usage(provider: str, ok: bool) -> None:
-    at = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+def _usage(provider: str, ok: bool, *, hours_ago: float = 1.0) -> None:
+    at = (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).isoformat()
     get_connection().execute(
         "INSERT INTO llm_usage_log (provider, model, task, tokens, cost_usd, "
         "latency_ms, ok, occurred_at) VALUES (?, 'm', 't', 1, 0, 100, ?, ?)",
@@ -100,6 +100,75 @@ def test_pi_exempt_from_7d_routing_but_visible_as_degraded(temp_db) -> None:
     assert snap["stats_7d"]["success_rate"] == pytest.approx(0.7)
     assert (1 - snap["stats_7d"]["success_rate"]) >= 0.2
 
+
+def test_blocks_provider_with_24h_disaster_even_if_7d_ok(temp_db) -> None:
+    """近 24h 失败率 ≥80%（样本 ≥4）必须排除，哪怕 7 日均值仍好看。"""
+    # 20 次成功落在 3 天前（7 日内、24h 外）：7 日 4/24≈16.7% < 20% 不触发 7d；
+    # 24h 只有 4 次失败（4/4=100%）→ 仅 "24h" 触发。
+    for _ in range(20):
+        _usage("p24bad", True, hours_ago=72)
+    for _ in range(4):
+        _usage("p24bad", False)
+    get_connection().commit()
+    obs._clear_stats_cache()
+
+    from backend.services.ai_hub.route_gate import route_gate
+    from backend.services.llm_usage_stats import provider_stats_7d
+
+    agg = provider_stats_7d()["p24bad"]
+    assert agg["total"] == 24 and agg["failures"] == 4
+    assert agg["failures"] / agg["total"] < 0.2
+    assert route_gate("p24bad", consume_probe=False)["reasons"] == ["24h"]
+    assert LLMService._provider_allowed("p24bad") is False
+
+
+def test_pi_not_exempt_from_24h_disaster(temp_db) -> None:
+    """pi 只豁免 7 日滞后口径；近 24h 灾难性失败同样不放行。"""
+    for _ in range(5):
+        _usage("pi", False)
+    get_connection().commit()
+    obs._clear_stats_cache()
+
+    from backend.services.ai_hub.route_gate import route_gate
+
+    gate = route_gate("pi", consume_probe=False)
+    assert gate["allowed"] is False
+    assert "24h" in gate["reasons"]
+    assert gate["recent_24h_degraded"] is True
+    assert LLMService._provider_allowed("pi") is False
+    snap = obs.llm_health_snapshot()["providers"]["pi"]
+    assert snap["routing"]["recent_24h_degraded"] is True
+    assert snap["stats_24h"]["failures"] == 5
+
+
+def test_24h_thresholds_need_enough_samples_or_streak(temp_db) -> None:
+    """3 次失败（<4 样本且 <5 连败）不触发 24h 排除；20 成功 + 5 连败触发。"""
+    # 20 次成功压在 3 天前，保证 7 日失败率 3/23≈13% < 20% 不干扰 24h 判据。
+    for _ in range(20):
+        _usage("p24few", True, hours_ago=72)
+    for _ in range(3):
+        _usage("p24few", False)
+    get_connection().commit()
+    obs._clear_stats_cache()
+    assert LLMService._provider_allowed("p24few") is True
+
+    # 80 次老成功（3 天前）+ 20 次近期成功 + 5 连败：
+    # 7 日 5/105≈4.8% 不触发 7d；24h 5/25=20% 未到 80% 但连败 5 次 → 仅 "24h"。
+    for _ in range(80):
+        _usage("p24streak", True, hours_ago=72)
+    for _ in range(20):
+        _usage("p24streak", True)
+    for _ in range(5):
+        _usage("p24streak", False)
+    get_connection().commit()
+    obs._clear_stats_cache()
+    from backend.services.ai_hub.route_gate import route_gate
+
+    gate = route_gate("p24streak", consume_probe=False)
+    assert gate["allowed"] is False
+    assert gate["reasons"] == ["24h"]
+
+
 # ── R4 回合: 面板判定不再由前端复刻, 改为共享 `route_gate` 产物 ────────────────
 
 
@@ -150,10 +219,14 @@ def test_route_gate_result_is_single_source_for_panel(temp_db) -> None:
     default = obs.llm_health_snapshot()["providers"]["psnap"]["routing"]
     # 用字段集合 + 逐字段值比较，而非整字典字面量：routing 是展示投影，加字段
     # 属正常演进（本轮已加过两次，两次都让精确比较变红，见 DEV-0539）。
-    assert set(default) == {"allowed", "reasons", "seven_day_degraded", "degraded_unknown"}
+    assert set(default) == {
+        "allowed", "reasons", "seven_day_degraded", "recent_24h_degraded",
+        "degraded_unknown",
+    }
     assert (default["allowed"], default["reasons"], default["seven_day_degraded"]) == (
         False, ["7d"], True
     )
+    assert default["recent_24h_degraded"] is False
     # 每个字段都要比到值：只比集合会让「值错但键对」漏过（R10 变异 5b）
     assert default["degraded_unknown"] is False, "正常路径不得标「降级判定不可用」"
 

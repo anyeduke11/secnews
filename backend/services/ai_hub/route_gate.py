@@ -5,7 +5,9 @@
 门禁逻辑放回去会顶破基线；同时门禁要同时被 gateway（真实路由）与
 `observability_llm_health`（面板展示）使用，独立模块使依赖单向、无环。
 
-口径（v0.10.0 FR-6 + PRD §10.2 D3=b「pi 主 + 显式降级」）:
+口径（v0.10.0 FR-6 + v0.11.0 FR-2 + PRD §10.2 D3=b「pi 主 + 显式降级」）:
+- 近 24h 失败率 ≥80%（样本 ≥4）或连续失败 ≥5 次 → 排除（pi 同样适用，
+  因为这是近期灾难性失败，不是 7 日历史滞后指标）；
 - 外部 provider 7 日失败率 ≥20% → 排除；
 - 5m 失败率 ≥20%（样本达 ``min_samples``）→ 实时排除；**整数计数**判定
   （``failures * 5 >= total``），不读 ``round(rate, 4)`` 的 ``failure_rate``；
@@ -70,7 +72,18 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
         reasons: list[str] = []
         seven_day_degraded = False
 
-        from backend.services.llm_usage_stats import is_degraded, provider_stats_7d
+        from backend.services.llm_usage_stats import (
+            is_degraded,
+            is_recently_unusable,
+            provider_stats_7d,
+            provider_stats_24h,
+        )
+
+        recent_24h_degraded = is_recently_unusable(
+            provider_stats_24h().get(provider_name)
+        )
+        if recent_24h_degraded:
+            reasons.append("24h")
 
         seven_day_degraded = is_degraded(
             provider_stats_7d().get(provider_name), DEGRADED_FAILURE_RATE
@@ -109,6 +122,8 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
             "allowed": not reasons,
             "reasons": reasons,
             "breaker_verdict": _breaker_label(state, breaker_ok),
+            # 近 24h 灾难性失败是近期事实，连 pi 主通道也不放行。
+            "recent_24h_degraded": recent_24h_degraded,
             # 7 日降级是**展示事实**（不管是否排除路由）。UI 直接呈现，不许自己
             # 再算阈值 —— PRD FR-6「不得在前端复刻阈值或窗口」（R8 阻塞 3）。
             "seven_day_degraded": seven_day_degraded,
@@ -127,6 +142,7 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
             # 但「降级可见」是 PRD FR-6 的硬要求，不该被同一次异常一起吞掉。
             # 若聚合本身挂了就只能是 False（无数据即不宣称降级），这是唯一接受的情形。
             "seven_day_degraded": _retry_seven_day_degraded(provider_name),
+            "recent_24h_degraded": _retry_recent_24h_degraded(provider_name),
             "degraded_unknown": True,  # 提示展示侧「此值不可信」，有别于「确认未降级」
             "error": str(e),
         }
@@ -138,6 +154,19 @@ def _retry_seven_day_degraded(provider_name: str) -> bool:
         from backend.services.llm_usage_stats import is_degraded, provider_stats_7d
 
         return is_degraded(provider_stats_7d().get(provider_name), DEGRADED_FAILURE_RATE)
+    except Exception:
+        return False
+
+
+def _retry_recent_24h_degraded(provider_name: str) -> bool:
+    """异常路径下的 24h 不可用重试 —— 失败即 False，绝不抛出。"""
+    try:
+        from backend.services.llm_usage_stats import (
+            is_recently_unusable,
+            provider_stats_24h,
+        )
+
+        return is_recently_unusable(provider_stats_24h().get(provider_name))
     except Exception:
         return False
 

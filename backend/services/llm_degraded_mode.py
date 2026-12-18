@@ -17,6 +17,18 @@ from typing import Any
 DEGRADED_MODE_KEY = "llm_degraded_mode"
 
 
+def _recently_unusable(stats_24h: Any) -> bool:
+    """近 24h 灾难性失败（惰性 import，保持本模块对观测侧零硬依赖）。"""
+    if not stats_24h:
+        return False
+    try:
+        from backend.services.llm_usage_stats import is_recently_unusable
+
+        return is_recently_unusable(stats_24h)
+    except Exception:  # 聚合判定异常 → 不据此改判（保持旧口径）
+        return False
+
+
 def compute_live_state(snapshot: dict[str, Any]) -> dict[str, Any]:
     """从 llm_health_snapshot 结果确定性计算「是否全通道不可用」。
 
@@ -37,7 +49,7 @@ def compute_live_state(snapshot: dict[str, Any]) -> dict[str, Any]:
         routing = snap.get("routing")
         if routing is None or routing.get("degraded_unknown"):
             indeterminate.append(name)
-        elif routing.get("allowed"):
+        elif routing.get("allowed") and not _recently_unusable(snap.get("stats_24h")):
             usable.append(name)
         else:
             unavailable.append(name)

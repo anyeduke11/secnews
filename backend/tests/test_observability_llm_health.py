@@ -50,6 +50,33 @@ def test_stats_7d_aggregates_success_p95_and_last_error(temp_db) -> None:
     assert "llm_usage_log" in stats["source"]
 
 
+def test_stats_24h_excludes_rows_older_than_24h_and_counts_streak(temp_db) -> None:
+    _row("pi", True, 100, days_ago=2.0)      # 7d 内、24h 外
+    _row("pi", True, 110, days_ago=0.0)
+    _row("pi", False, 120, error="e1", days_ago=0.0)
+    _row("pi", False, 130, error="e2", days_ago=0.0)
+    get_connection().commit()
+
+    snap = obs.llm_health_snapshot()
+    pi = snap["providers"]["pi"]
+    assert pi["stats_7d"]["total"] == 4
+    s24 = pi["stats_24h"]
+    assert s24["total"] == 3 and s24["failures"] == 2
+    assert s24["consecutive_failures"] == 2
+    assert s24["success_rate"] == pytest.approx(round(1 / 3, 4))
+    assert "24h" in s24["source"]
+
+
+def test_provider_only_in_24h_still_appears_in_snapshot(temp_db) -> None:
+    _row("agnes", False, 500, error="403", days_ago=0.0)
+    get_connection().commit()
+
+    snap = obs.llm_health_snapshot()
+    agnes = snap["providers"]["agnes"]
+    assert agnes["stats_24h"]["total"] == 1
+    assert agnes["stats_24h"]["failures"] == 1
+
+
 def test_memory_provider_gets_stats_7d_none(temp_db) -> None:
     from backend.services.ai_hub import provider_health as ph
 
@@ -59,6 +86,7 @@ def test_memory_provider_gets_stats_7d_none(temp_db) -> None:
         snap = obs.llm_health_snapshot()
         assert "agnes" in snap["providers"]
         assert snap["providers"]["agnes"]["stats_7d"] is None
+        assert snap["providers"]["agnes"]["stats_24h"] is None
     finally:
         ph.reset_provider_health()
 
@@ -75,6 +103,7 @@ def test_db_failure_is_fail_soft(temp_db, monkeypatch) -> None:
     snap = obs.llm_health_snapshot()
     assert snap["ok"] is True
     assert all(p.get("stats_7d") is None for p in snap["providers"].values())
+    assert all(p.get("stats_24h") is None for p in snap["providers"].values())
 
 def test_breaker_verdict_marks_stale_probe_as_routeable(temp_db, monkeypatch) -> None:
     """`half_open` 且探针滞留超时 → `breaker_verdict='stale'`，与 routing 对齐。

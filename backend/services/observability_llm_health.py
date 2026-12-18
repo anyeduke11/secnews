@@ -36,6 +36,13 @@ def _stats_7d() -> dict[str, dict[str, Any]]:
     return _agg()
 
 
+def _stats_24h() -> dict[str, dict[str, Any]]:
+    """近 24 小时聚合（与 7 日窗口并列，避免长窗口均值掩盖近期全断）。"""
+    from backend.services.llm_usage_stats import provider_stats_24h as _agg
+
+    return _agg()
+
+
 def _default_route_gate(provider: str) -> dict[str, Any]:
     """默认门禁 = `ai_hub.route_gate.route_gate(..., consume_probe=False)`。
 
@@ -64,13 +71,17 @@ def llm_health_snapshot(route_gate: Any | None = None) -> dict[str, Any]:
         health = get_provider_health()
         providers = health.snapshot_all()
         stats = _stats_7d()
-        for name in stats:
+        stats_24h = _stats_24h()
+        for name in set(stats) | set(stats_24h):
             if name not in providers:
                 providers[name] = health.snapshot(name)
         for name, agg in stats.items():
             providers[name]["stats_7d"] = agg
+        for name, agg in stats_24h.items():
+            providers[name]["stats_24h"] = agg
         for name, snap in providers.items():
             snap.setdefault("stats_7d", None)
+            snap.setdefault("stats_24h", None)
             snap["routing"] = None
             # breaker 展示标签与 routing **出自同一次门禁判定**（R8 修复）：
             # 不再另算一次 would_allow()，否则两个时点的读值可让同一响应里
@@ -88,6 +99,8 @@ def llm_health_snapshot(route_gate: Any | None = None) -> dict[str, Any]:
                     "reasons": verdict.get("reasons", []),
                     # 7 日降级由门禁判定并透传（pi 被排除在路由之外但仍需可见）。
                     "seven_day_degraded": verdict.get("seven_day_degraded", False),
+                    # 近 24h 灾难性失败（pi 同样不放行），与 7 日滞后指标并列展示。
+                    "recent_24h_degraded": verdict.get("recent_24h_degraded", False),
                     # 门禁走了异常分支 → 上述值为 fallback，展示侧可据此降低置信度
                     # （R9 阻塞 3：fail-open 与「降级可见」是两件事，不能一起吞）。
                     "degraded_unknown": verdict.get("degraded_unknown", False),

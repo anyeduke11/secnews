@@ -65,7 +65,7 @@ cd frontend && npm audit --omit=dev --audit-level=high --registry=https://regist
 |---|---|---|---|---|
 | brotli | 1.2.0 | **1.2.1** | PYSEC-2026-4322 | 低：纯补丁；仅 Crawl4AI 路径使用 |
 | msgpack | 1.2.1 | **1.2.3** | CVE-2026-114613 | 低：纯补丁；CacheControl 缓存路径 |
-| soupsieve | 2.8.4 | **2.10.0** | PYSEC-2026-4170/4171、CVE-2026-126192 | 中：minor；bs4 选择器 API 兼容，需跑采集解析用例。注意 CVE-2026-126190 需 4.0.0，**本批不覆盖该条**，列入排除项 |
+| soupsieve | 2.8.4 | **4.0.0** | PYSEC-2026-4170/4171、CVE-2026-126192/126193/126191/126190 | 中：主版本，但 bs4 声明 `soupsieve>=1.6.1` 无上界 + dry-run 无冲突；**2.10.0 不足**（仍留 3 条），故按 `FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md` 决定 1 修正为 4.0.0 |
 | filelock | 3.29.5 | **4.3.0** | 35 条 CVE（主版本跃迁） | 中高：主版本；仅开发工具链（pre_commit/virtualenv）+ huggingface_hub 使用，**不在生产 lock**，可独立于 lock 升级；须验证 pre-commit 与 crawl4ai 缓存正常 |
 | pillow | 12.3.0 | **13.0.0** | 42 条 PYSEC/CVE | 高：主版本；仅 Crawl4AI 图像路径使用，不在 lock。建议先做 Crawl4AI 冒烟（截图/图像提取） |
 
@@ -73,7 +73,7 @@ cd frontend && npm audit --omit=dev --audit-level=high --registry=https://regist
 
 | 项 | 原因 |
 |---|---|
-| `soupsieve → 4.0.0`（为 CVE-2026-126190） | 需跨过 bs4 当前声明上界，属大版本，单独立项 |
+| ~~`soupsieve → 4.0.0`~~ | **已并入本批**（原判断「bs4 有声明上界」经实查不成立：`Requires-Dist: soupsieve>=1.6.1` 无上界；见 DEV-0572） |
 | 前端 `react-router` / `react-router-dom` 主版本（v6→v7） | 大版本升级，涉及路由 API 变化，单独立项 |
 | `browserslist` / `baseline-browser-mapping` | 前端构建链，随前端大版本批处理 |
 | React 19 / Vite 8 等前端框架大版本 | 单独立项 |
@@ -82,7 +82,7 @@ cd frontend && npm audit --omit=dev --audit-level=high --registry=https://regist
 ### 2.3 交付形态
 
 1. `backend/requirements.lock`：本批 5 包均不在 lock，**lock 无需改动**（除非同时把 crawl4ai 纳入 lock，那属另一决策）。
-2. `backend/requirements-optional.txt`：为 crawl4ai 增加传递依赖下限约束（`pillow>=13.0.0`、`brotli>=1.2.1`、`soupsieve>=2.10.0`、`msgpack>=1.2.3`、`filelock>=4.3.0`），防止重装回退到有漏洞版本。
+2. `backend/requirements-optional.txt`：为 crawl4ai 增加传递依赖下限约束（`pillow>=13.0.0`、`brotli>=1.2.1`、`soupsieve>=4.0.0`、`msgpack>=1.2.3`、`filelock>=4.3.0`），防止重装回退到有漏洞版本。
 3. `docs/SECURITY_AUDIT.md` §3 追加本批清零记录。
 
 ---

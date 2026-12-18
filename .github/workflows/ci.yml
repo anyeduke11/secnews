@@ -205,21 +205,13 @@ jobs:
         # P2-B (2026-12-16): 本机/部分环境的 npm registry 默认走 npmmirror,
         # 其 audit 端点返回 404 NOT_IMPLEMENTED —— 审计静默变成盲区。这里显式
         # 指向官方源, 与 runner 的 registry 配置解耦。
-        # 仍为非阻断 (与 weekly pip-audit 的报告模式惯例一致): 2026-12-16 官方源
-        # 实测 4 条已知漏洞 (baseline-browser-mapping moderate / browserslist high /
-        # react-router high / react-router-dom moderate), 待依赖升级批
-        # (docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md) 处理; 硬阻断会让 CI 立刻红。
-        # 但不再静默吞掉: 非 0 时发 ::warning:: 并回显摘要。
+        # 2026-12-18 起改为**阻断**: react-router-dom 升 7.18.7 后官方源实测
+        # `found 0 vulnerabilities`, 满足
+        # docs/audit/FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md 决定 3 的
+        # 第 1 条触发条件 (剩余 high+ = 0) —— 此时阻断才有意义, 且由本步骤
+        # 兜住后续新披露的高危漏洞不再静默进产物。
         run: |
-          set +e
-          AUDIT_OUT=$(npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org 2>&1)
-          AUDIT_RC=$?
-          set -e
-          echo "$AUDIT_OUT"
-          if [ "$AUDIT_RC" -ne 0 ]; then
-            SUMMARY=$(echo "$AUDIT_OUT" | grep -E "vulnerabilit(y|ies)" | tail -1)
-            echo "::warning::npm audit 发现漏洞 (rc=$AUDIT_RC) — 报告模式不阻断, 修复跟踪见 docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md。摘要: ${SUMMARY:-见上方输出}"
-          fi
+          npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
 
       - name: TypeScript type check
         run: |

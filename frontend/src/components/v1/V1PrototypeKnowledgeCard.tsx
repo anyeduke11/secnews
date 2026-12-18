@@ -56,7 +56,17 @@ export function KnowledgeCard({
           <div className="font-medium" style={{ color: 'var(--text-primary)' }}>{k.title}</div>
           <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>{k.kind} · {k.status} · rev {k.revision}</div>
         </div>
-        <Badge color={isRetracted ? 'red' : isDeprecated ? 'gray' : isPublished ? 'green' : 'yellow'}>{k.status}</Badge>
+        <div className="flex items-center gap-2">
+          <a
+            href={`/knowledge/deep-read/${encodeURIComponent(k.id)}`}
+            className="px-2 py-0.5 text-xs rounded border"
+            style={{ borderColor: 'var(--line)', color: 'var(--text-primary)' }}
+            data-testid="v1-knowledge-deep-read"
+          >
+            深读
+          </a>
+          <Badge color={isRetracted ? 'red' : isDeprecated ? 'gray' : isPublished ? 'green' : 'yellow'}>{k.status}</Badge>
+        </div>
       </div>
       {/* C12 R16.4: 撤回/弃用 blocker 提示 */}
       {isRetracted && (

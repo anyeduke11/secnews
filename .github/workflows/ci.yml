@@ -213,6 +213,26 @@ jobs:
         run: |
           npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
 
+      - name: Dependency audit (npm, full tree, report-only)
+        # 2026-12-18: 上一步只看 --omit=dev, devDependencies (vitest/tinypool、
+        # ws 等测试/构建链) 的漏洞没有任何信号 — 而它们同样会在开发者机器与
+        # CI 上执行任意依赖代码。按 FIRST_PRINCIPLES_DEP_DECISIONS 决定 3:
+        # 「不可控外部披露」集合用报告模式 (阻断会因上游新 CVE 挂红)。
+        # 生产依赖仍是阻断门 (上一步); 本步骤只把 dev 链信号补回来。
+        # 修复路径: 非破坏性 `npm audit fix` 可解的直接解; 需跨大版本
+        # (如 vitest 5 / Vite 8) 的单独立项, 不在本步骤强推。
+        run: |
+          set +e
+          AUDIT_OUT=$(npm audit --registry=https://registry.npmjs.org 2>&1)
+          AUDIT_RC=$?
+          set -e
+          SUMMARY=$(printf '%s\n' "$AUDIT_OUT" | grep -E '^[0-9]+ vulnerabilities?|found 0 vulnerabilities' | tail -1)
+          echo "full-tree npm audit: ${SUMMARY:-unknown} (rc=$AUDIT_RC)"
+          printf '%s\n' "$AUDIT_OUT" | grep -E '^(Severity: (critical|high)|[a-z0-9@/._-]+[[:space:]]+[0-9])' | head -30 || true
+          if [ "$AUDIT_RC" -ne 0 ]; then
+            echo "::warning::npm audit 含 devDependencies 仍有漏洞 (rc=$AUDIT_RC, ${SUMMARY:-见日志}) — 大版本修复单独立项, 见 docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md"
+          fi
+
       - name: TypeScript type check
         run: |
           # v0.7.1: TS6133 baseline 已清零 (tsc --noEmit 0 错误),
@@ -295,6 +315,41 @@ jobs:
           "
           if [ "$AUDIT_RC" -ne 0 ]; then
             echo "::warning::pip-audit 发现漏洞 (rc=$AUDIT_RC) — 周日巡检报告模式, 请按上方清单升级/豁免"
+          fi
+
+      - name: Optional path audit (weekly, requirements-optional.txt)
+        # DEV-0576 (2026-12-18): 5 个 optional 路径包 (pillow/filelock/soupsieve/
+        # brotli/msgpack, 均为 crawl4ai 传递依赖) 不在 requirements.lock, 上面的
+        # 全环境 pip-audit 也只在锁文件安装的 venv 里跑 — optional 路径的解析结果
+        # 没有任何机械校验。这里用 pip-audit -r 直接解析该文件 (会自动解析传递依赖),
+        # 使 requirements-optional.txt 的下限约束从"注释承诺"变成可验证门禁。
+        # 保持报告模式 (与上方 weekly 审计一致), 发现漏洞发 ::warning::。
+        run: |
+          set +e
+          OPT_OUT=$(python -m pip_audit -r backend/requirements-optional.txt --format json 2>/tmp/optional_audit.stderr)
+          OPT_RC=$?
+          set -e
+          if [ -z "$OPT_OUT" ]; then
+            echo "::error::optional 路径 pip-audit 未产出 JSON (rc=$OPT_RC)"
+            tail -n 50 /tmp/optional_audit.stderr
+            exit 1
+          fi
+          echo "$OPT_OUT" | python3 -c "
+          import json, sys
+          raw = sys.stdin.read()
+          try:
+              data = json.loads(raw)
+              deps = data.get('dependencies', [])
+              vulns = [(d['name'], d['version'], v['id']) for d in deps for v in d.get('vulns', [])]
+              print(f'optional packages: {len(deps)}, vulnerable: {len(set(v[0] for v in vulns))}, total: {len(vulns)}')
+              for name, ver, vid in sorted(vulns):
+                  print(f'  {name}=={ver}  {vid}')
+          except json.JSONDecodeError:
+              print(raw[-2000:])
+              sys.exit(1)
+          "
+          if [ "$OPT_RC" -ne 0 ]; then
+            echo "::warning::optional 路径 pip-audit 发现漏洞 (rc=$OPT_RC) — 检查 backend/requirements-optional.txt 下限约束"
           fi
 
       - name: HOT/WARM/COLD DB 体积巡检 (M2 终验)

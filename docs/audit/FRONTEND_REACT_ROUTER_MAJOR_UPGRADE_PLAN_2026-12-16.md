@@ -1,6 +1,9 @@
 # FRONTEND_REACT_ROUTER_MAJOR_UPGRADE_PLAN_2026-12-16 — react-router 家族大版本升级立项
 
-> 状态：**立项方案（不执行）**。本文件只定义范围、计划与验收，**不在本批执行升级**。
+> 状态：**已执行（2026-12-18，DEV-0576）**——按本文件 §2 选项 A 升 `react-router-dom@7.18.7`，
+> 实测 `npm audit` 生产依赖 0 漏洞、tsc 0 错、vitest 130 files / 935 tests 全绿、`vite build` rc=0，
+> CI npm audit 同批由 `::warning::` 转阻断。执行记录见 `docs/SECURITY_AUDIT.md` §3.6。
+> 下文 §1–§8 保留为立项时的分析与计划原文（历史依据，不改写）。
 > 关联：`docs/audit/FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md` 议题 3（审计门禁决定 3）· `docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md`（同批立项）· `docs/SECURITY_AUDIT.md` §3.5
 > 证据口径：全部数字来自本机 `frontend/` 实跑（2026-12-16），命令见文末。
 

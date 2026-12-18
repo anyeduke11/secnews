@@ -420,7 +420,10 @@ def check_agents_version() -> list[str]:
         return []
     m = _AGENTS_VERSION.search(agents_md.read_text(encoding="utf-8"))
     if m is None:
-        return []
+        return [
+            "AGENTS.md 头部缺 `当前状态 (YYYY-MM-DD, vX.Y.Z)` 声明 — "
+            "该形态是版本门禁的锚点，缺失即视为门禁失效"
+        ]
     if m.group("version") != app_version:
         return [
             f"AGENTS.md 头部声明 v{m.group('version')} vs backend/version.py v{app_version}"

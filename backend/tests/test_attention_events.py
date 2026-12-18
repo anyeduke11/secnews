@@ -85,6 +85,18 @@ def _insert_knowledge_item(item_id: str) -> None:
     )
 
 
+def _insert_v1_knowledge_item(knowledge_id: str) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    conn = db.get_connection()
+    conn.execute(
+        "INSERT OR REPLACE INTO v1_knowledge "
+        "(id, kind, title, body, status, revision, created_at, updated_at) "
+        "VALUES (?, 'principle', ?, 'v1 正文', 'published', 1, ?, ?)",
+        (knowledge_id, f"V1 {knowledge_id}", now, now),
+    )
+    conn.commit()
+
+
 # ===========================================================================
 # 1. POST /api/attention/events — 基本
 # ===========================================================================
@@ -107,6 +119,16 @@ class TestCreateAttentionEvent:
         resp = warm_client.post(
             "/api/attention/events",
             json={"item_id": "warm-k-1", "event_type": "view"},
+        )
+        assert resp.status_code == 201
+        assert resp.json()["success"] is True
+
+    def test_valid_v1_knowledge_item_returns_201(self, client):
+        """v0.11.0 FR-13: 生产知识在 v1_knowledge，深读事件不得 404。"""
+        _insert_v1_knowledge_item("V1APIATTENTION0000000000001")
+        resp = client.post(
+            "/api/attention/events",
+            json={"item_id": "V1APIATTENTION0000000000001", "event_type": "view"},
         )
         assert resp.status_code == 201
         assert resp.json()["success"] is True

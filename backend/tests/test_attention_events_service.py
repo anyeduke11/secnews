@@ -69,6 +69,19 @@ def _insert_knowledge_item(item_id: str) -> None:
     conn.commit()
 
 
+def _insert_v1_knowledge_item(knowledge_id: str, *, body: str = "v1 正文") -> None:
+    """v1_knowledge 是生产知识主表（main），与旧 knowledge_items 并存。"""
+    now = datetime.now(timezone.utc).isoformat()
+    conn = db.get_connection()
+    conn.execute(
+        "INSERT OR REPLACE INTO v1_knowledge "
+        "(id, kind, title, body, status, revision, created_at, updated_at) "
+        "VALUES (?, 'principle', ?, ?, 'published', 1, ?, ?)",
+        (knowledge_id, f"V1 {knowledge_id}", body, now, now),
+    )
+    conn.commit()
+
+
 def test_record_event_inserts_and_returns_id(temp_db):
     _insert_knowledge_item("item-1")
     event_id = aes.record_event("item-1", "view", {"foo": "bar"})
@@ -97,6 +110,45 @@ def test_record_event_accepts_warm_knowledge_item(warm_temp_db):
 def test_record_event_rejects_unknown_knowledge_item(temp_db):
     with pytest.raises(NotFoundException):
         aes.record_event("missing-item", "view", {})
+
+
+def test_record_event_accepts_v1_knowledge_item(temp_db):
+    """v0.11.0 FR-13: 活库知识在 v1_knowledge，阅读事件必须能写进来。"""
+    _insert_v1_knowledge_item("V1KNOWLEDGE0000000000000001")
+    event_id = aes.record_event(
+        "V1KNOWLEDGE0000000000000001", "view", {"source": "deep-read"}
+    )
+    row = db.get_connection().execute(
+        "SELECT item_id, event_type FROM attention_events WHERE id = ?", (event_id,)
+    ).fetchone()
+    assert row is not None
+    assert row["item_id"] == "V1KNOWLEDGE0000000000000001"
+    assert row["event_type"] == "view"
+
+
+def test_v1_knowledge_event_is_not_orphan(temp_db):
+    """孤儿清理不得把 v1_knowledge 的阅读事件当孤儿删掉。"""
+    _insert_v1_knowledge_item("V1KNOWLEDGE0000000000000002")
+    event_id = aes.record_event("V1KNOWLEDGE0000000000000002", "view", {})
+
+    assert aes.list_orphan_events(10) == []
+    assert aes.cleanup_orphan_events(dry_run=True) == {
+        "dry_run": True, "orphan_count": 0, "deleted": 0,
+    }
+    assert aes.cleanup_orphan_events(dry_run=False)["deleted"] == 0
+    assert db.get_connection().execute(
+        "SELECT COUNT(*) FROM attention_events WHERE id = ?", (event_id,)
+    ).fetchone()[0] == 1
+
+
+def test_v1_item_view_does_not_create_unenriched_sm2_card(temp_db):
+    """v1 阅读事件写入成功，但 SM-2 暂不建卡（review_enrich 尚未接 v1_knowledge）。"""
+    _insert_v1_knowledge_item("V1KNOWLEDGE0000000000000003")
+    aes.record_event("V1KNOWLEDGE0000000000000003", "view", {})
+    aes.maybe_create_sm2_review("view", "V1KNOWLEDGE0000000000000003", {})
+    assert db.get_connection().execute(
+        "SELECT COUNT(*) AS n FROM sm2_reviews"
+    ).fetchone()["n"] == 0
 
 
 def test_heatmap_aggregates_by_day_hour(temp_db):

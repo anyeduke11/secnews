@@ -143,6 +143,52 @@ lock 外的 optional 路径（crawl4ai 及其传递依赖）长期未纳入审�
 
 ---
 
+## 3.6 依赖漏洞清零 (2026-12-18, 前端 react-router 家族, DEV-0576)
+
+**触发**: `docs/audit/FRONTEND_REACT_ROUTER_MAJOR_UPGRADE_PLAN_2026-12-16.md` 立项后执行；
+§3.5 收口时前端仍余 2 条（`react-router` high + `react-router-dom` moderate）。
+
+**问题**: 6.x 线最新 `6.30.6` 仍落在受影响区间 `6.0.0 - 7.18.2`，修复版从 `7.18.3` 起 —
+**同 major 内无法清零**，只能跨大版本。
+
+**处置**: `react-router-dom` `^6.23.0 → ^7.18.7`（官方源实查最新 7.x；`react-router-dom` 无 8.x）。
+前置核实：`peerDependencies` 仅要求 `react >= 18`（本仓 18.2.0 满足）；本仓未使用
+data router（`createBrowserRouter` / `RouterProvider` / `useLoaderData` 零命中）、未用
+`json()` / `defer()`，故 v6→v7 的 loader/action 类破坏面不适用；96 条 import 无需改动
+（7.x 仍导出 `react-router-dom` 同名 API）。
+
+**实测**:
+
+```bash
+cd frontend && npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
+# 修复前 → 2 vulnerabilities (1 moderate, 1 high)
+# 修复后 → found 0 vulnerabilities
+npx tsc --noEmit                      # 0 错
+npx vitest run                        # 130 files / 935 tests 全绿
+npx vite build --logLevel error       # rc=0
+```
+
+**门禁联动**: 满足 `FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md` 决定 3 第 1 条触发条件
+（剩余 high+ = 0），CI 的 npm audit 步骤由 `::warning::` 报告模式**同批转为阻断**，
+避免「门禁先红、修复后到」的空窗。weekly job 另新增 optional 路径审计（见下）。
+
+**optional 路径机械门禁**（同批补齐审计盲区）: weekly job 增
+`pip-audit -r backend/requirements-optional.txt --format json`，直接解析 optional 文件及
+传递依赖（96 个包），使 §3.5 的 5 条下限约束可被机械验证；保持报告模式（有漏洞发
+`::warning::`），JSON 解析失败则 `::error::` 阻断，防止审计静默失效。
+
+**回滚**: `git revert` 该 commit（只动 `package.json` / `package-lock.json`），
+`npm ci` 即回到 v6；无代码迁移、无 DB 变更。
+
+**dev 链信号**（同批补回）: frontend job 增一步 `npm audit`（全树、官方源、报告模式）——
+实测 `17 vulnerabilities (7 moderate, 5 high, 5 critical)`，集中在 vitest/tinypool、ws、
+cross-spawn、minimatch 等测试/构建链。生产依赖仍为上一步的阻断门；dev 链按决定 3 归入
+「上游披露不可控」集合，只发 `::warning::`，避免新 CVE 直接挂红。修复需跨 vitest 5 /
+Vite 8 大版本，单独立项（见立项文档 §2.2 与 P2 计划 §「本轮未纳入」）。
+
+**残余**: 上述 dev 链漏洞在立大版本项前持续存在；它们不在生产产物里，但会在开发者
+机器与 CI 上执行依赖代码，属「供应链执行面」风险而非「终端用户暴露面」。
+
 ## 1. 工具链现状
 
 | 工具 | 类型 | 入口 | 现状 |

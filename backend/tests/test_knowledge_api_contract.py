@@ -112,6 +112,45 @@ def test_get_item_404(client):
     assert r.json()["detail"] == "Item not found"
 
 
+def _seed_v1_knowledge(knowledge_id: str, *, body: str = "# 标题\n\nv1 正文") -> None:
+    from datetime import datetime, timezone
+
+    from backend.repository.db import get_connection
+
+    now = datetime.now(timezone.utc).isoformat()
+    conn = get_connection()
+    conn.execute(
+        "INSERT INTO v1_knowledge "
+        "(id, kind, title, body, status, revision, created_at, updated_at) "
+        "VALUES (?, 'principle', 'V1 标题', ?, 'published', 1, ?, ?)",
+        (knowledge_id, body, now, now),
+    )
+    conn.commit()
+
+
+def test_get_item_falls_back_to_v1_knowledge(client):
+    """v0.11.0 FR-13: 旧表 0 行时深读接口回退 v1 主表，正文/完整性可用。"""
+    vid = "V1KNOWLEDGE0000000000000001"
+    _seed_v1_knowledge(vid)
+    r = client.get(f"/api/knowledge/items/{vid}")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["id"] == vid
+    assert body["title"] == "V1 标题"
+    assert body["content"] == "# 标题\n\nv1 正文"
+    assert body["content_tier"] == "full"
+    assert body["type"] == "principle"
+    assert body["lifecycle"] == "published"
+
+
+def test_get_item_v1_empty_body_is_stub(client):
+    vid = "V1KNOWLEDGE0000000000000002"
+    _seed_v1_knowledge(vid, body="")
+    r = client.get(f"/api/knowledge/items/{vid}")
+    assert r.status_code == 200, r.text
+    assert r.json()["content_tier"] == "stub"
+
+
 def test_patch_item_updates_fields(client):
     _seed_item()
     r = client.patch("/api/knowledge/items/k_item_1",

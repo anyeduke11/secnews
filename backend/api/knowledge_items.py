@@ -55,9 +55,20 @@ def list_topics(domain: str | None = Query(None)):
 
 @router.get("/items/{item_id}")
 def get_item(item_id: str):
-    """Get a single knowledge item by ID, with markdown content."""
+    """Get a single knowledge item by ID, with markdown content.
+
+    v0.11.0 FR-13: 生产知识已迁到 v1_knowledge（main），旧表可能为 0 行。
+    旧表查不到时回退 v1 主表，返回 DeepReadMode 兼容形状，正文直接取
+    ``v1_knowledge.body``（不依赖 markdown 文件，content_tier 按正文是否
+    非空给 full/stub）。
+    """
     item = knowledge_repo.get_item(item_id)
     if item is None:
+        from backend.services.knowledge_item_view_service import get_v1_item_view
+
+        v1 = get_v1_item_view(item_id)
+        if v1 is not None:
+            return v1
         raise HTTPException(status_code=404, detail="Item not found")
     md_path = ITEMS_DIR / f"{item_id}.md"
     content = ""

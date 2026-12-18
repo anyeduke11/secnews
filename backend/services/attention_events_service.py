@@ -63,6 +63,11 @@ def maybe_create_sm2_review(
     v0.4.3 复利驱动器④: dwell 事件需 dwell_seconds > 30 才转化 (深度阅读
     判定), view/favorite 保持原有即时转化; create_review 内部幂等 (已存在
     则返回现有). item 不在 knowledge_items 时静默跳过, 任何失败仅告警不阻断.
+
+    v0.11.0 FR-13: 这里仍只给旧 knowledge_items 建复习 —— review_enrich 的
+    knowledge_item 解析器还没接 v1_knowledge，若给 v1 建卡会出现「无标题孤儿
+    复习卡」。v1 阅读事件照常写入 attention_events（知识回流主目标），SM-2
+    转化等 review_enrich 支持 v1 后再开。
     """
     dwell_seconds = int(detail_json.get("dwell_seconds", 0) or 0)
     if event_type == "dwell" and dwell_seconds <= 30:
@@ -70,7 +75,7 @@ def maybe_create_sm2_review(
     if event_type not in ("view", "dwell", "favorite"):
         return
     try:
-        if not knowledge_item_exists(item_id):
+        if not _legacy_knowledge_item_exists(item_id):
             return
         from backend.services.review_service import create_review
 
@@ -79,13 +84,48 @@ def maybe_create_sm2_review(
         logger.warning(f"auto-create sm2 review failed: {e}")
 
 
-def knowledge_item_exists(item_id: str) -> bool:
-    """知识条目是否存在 (SM-2 复习转化的前置检查)."""
-    row = get_connection().execute(
+def _legacy_knowledge_item_exists(item_id: str) -> bool:
+    return get_connection().execute(
         f"SELECT 1 FROM {knowledge_items_table()} WHERE id = ?",
         (item_id,),
-    ).fetchone()
-    return row is not None
+    ).fetchone() is not None
+
+
+def knowledge_item_exists(item_id: str) -> bool:
+    """知识条目是否存在 (SM-2 复习转化的前置检查).
+
+    v0.11.0 FR-13 修复: 生产知识主表已迁到 ``v1_knowledge``（main），旧
+    ``knowledge_items`` 为 0 行；两表都算有效父条目，否则 v1 条目的阅读
+    事件会被 404 挡在门外，学习回路永远 0 事件。
+    """
+    conn = get_connection()
+    if _legacy_knowledge_item_exists(item_id):
+        return True
+    if not _has_v1_knowledge_table(conn):
+        return False
+    return conn.execute(
+        "SELECT 1 FROM v1_knowledge WHERE id = ?", (item_id,)
+    ).fetchone() is not None
+
+
+def _has_v1_knowledge_table(conn) -> bool:
+    """旧测试库/单库迁移前可能没有 v1_knowledge；缺表按「无此来源」处理。"""
+    return conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'v1_knowledge'"
+    ).fetchone() is not None
+
+
+def _orphan_where(conn) -> str:
+    """孤儿事件判定: 既不在旧 knowledge_items，也不在 v1_knowledge。"""
+    clauses = [
+        f"NOT EXISTS (SELECT 1 FROM {knowledge_items_table()} ki "
+        "WHERE ki.id = ae.item_id)"
+    ]
+    if _has_v1_knowledge_table(conn):
+        clauses.append(
+            "NOT EXISTS (SELECT 1 FROM v1_knowledge vk WHERE vk.id = ae.item_id)"
+        )
+    return " AND ".join(clauses)
 
 
 def list_orphan_events(limit: int = 100) -> list[dict]:
@@ -93,8 +133,7 @@ def list_orphan_events(limit: int = 100) -> list[dict]:
     conn = get_connection()
     rows = conn.execute(
         f"SELECT ae.id, ae.item_id, ae.event_type, ae.detail_json, ae.created_at "
-        f"FROM attention_events ae LEFT JOIN {knowledge_items_table()} ki "
-        "ON ki.id = ae.item_id WHERE ki.id IS NULL "
+        f"FROM attention_events ae WHERE {_orphan_where(conn)} "
         "ORDER BY ae.created_at DESC, ae.id DESC LIMIT ?",
         (limit,),
     ).fetchall()
@@ -104,17 +143,15 @@ def list_orphan_events(limit: int = 100) -> list[dict]:
 def cleanup_orphan_events(dry_run: bool = True) -> dict[str, int | bool]:
     """Delete orphan attention events; dry-run is the default."""
     conn = get_connection()
+    where = _orphan_where(conn)
     row = conn.execute(
-        f"SELECT COUNT(*) FROM attention_events ae "
-        f"LEFT JOIN {knowledge_items_table()} ki ON ki.id = ae.item_id "
-        "WHERE ki.id IS NULL"
+        f"SELECT COUNT(*) FROM attention_events ae WHERE {where}"
     ).fetchone()
     count = int(row[0]) if row else 0
     if dry_run or count == 0:
         return {"dry_run": dry_run, "orphan_count": count, "deleted": 0}
     cur = conn.execute(
-        f"DELETE FROM attention_events WHERE item_id NOT IN "
-        f"(SELECT id FROM {knowledge_items_table()})"
+        f"DELETE FROM attention_events AS ae WHERE {where}"
     )
     return {"dry_run": False, "orphan_count": count, "deleted": cur.rowcount}
 

@@ -1,6 +1,6 @@
 # P0/P1/P2 修复实施计划 (2026-12-18)
 
-> **状态**: 计划已定稿，**未执行任何代码改动**。本文件只定义范围、步骤与验收。
+> **状态**: 47/52 步已执行并勾选（2026-12-18/19，见文末执行结果表）；剩 5 步为 owner 待办（P0-5 Step 3 + P0-6 四步）。
 > **执行方式**: 逐 Task 执行，每 Task 独立可验收；P0 未全绿前不开 P1。
 > **关联**: `docs/audit/API_FULLSWEEP_2026-12-16.md`（D1/D2/D3/D5）· `docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md` · `docs/audit/FRONTEND_REACT_ROUTER_MAJOR_UPGRADE_PLAN_2026-12-16.md` · `docs/audit/RULES_ABLATION_2026-12-17.md` §7
 
@@ -474,8 +474,9 @@ curl -sS http://127.0.0.1:8000/api/health | head -c 400
 - [ ] **Step 2: 确认迁移 161 自愈与 MCP registry 收敛**
 
 ```bash
-sqlite3 -readonly backend/hotspot.db "SELECT name FROM sqlite_master WHERE name LIKE 'collection%';"
-sqlite3 -readonly backend/hotspot.db "SELECT COUNT(*) FROM mcp_tool_registry;"
+# 只读 URI（绝对路径）：服务停且无 -shm 时 `sqlite3 -readonly backend/hotspot.db` 会报 unable to open database file
+sqlite3 "file:$PWD/backend/hotspot.db?mode=ro" "SELECT name FROM sqlite_master WHERE name LIKE 'collection%';"
+sqlite3 "file:$PWD/backend/hotspot.db?mode=ro" "SELECT COUNT(*) FROM mcp_tool_registry;"
 # 期望：collection 表存在；registry 收敛到 21（重启时 seed 自动跑）
 ```
 
@@ -484,7 +485,7 @@ sqlite3 -readonly backend/hotspot.db "SELECT COUNT(*) FROM mcp_tool_registry;"
 ```bash
 python run.py
 # 等一个 tick 后：
-sqlite3 -readonly backend/hotspot.db \
+sqlite3 "file:$PWD/backend/hotspot.db?mode=ro" \
   "SELECT job_type, status, started_at FROM job_runs ORDER BY started_at DESC LIMIT 12;"
 # 期望：不再出现成批 missed；collect_all 出现新的 ok
 ```
@@ -492,12 +493,12 @@ sqlite3 -readonly backend/hotspot.db \
 - [ ] **Step 4: 确认 LLM 真实出文 + 注意力回流**
 
 ```bash
-sqlite3 -readonly backend/hotspot.db \
+sqlite3 "file:$PWD/backend/hotspot.db?mode=ro" \
   "SELECT substr(occurred_at,1,13), provider, SUM(ok), COUNT(*) FROM llm_usage_log
    WHERE occurred_at >= strftime('%Y-%m-%dT%H:%M:%S', 'now', '-1 day') GROUP BY 1,2;"
 # 期望：至少一个 provider 的 ok>0（occurred_at 为 UTC ISO 带 T；
 # 勿用 date('now','-1 day')，无 T 前缀混比会把窗口放大成全量 357 条 — 复核 A28）
-sqlite3 -readonly backend/hotspot.db "SELECT COUNT(*) FROM attention_events;"
+sqlite3 "file:$PWD/backend/hotspot.db?mode=ro" "SELECT COUNT(*) FROM attention_events;"
 # 期望：> 0（A32 闭环）
 ```
 

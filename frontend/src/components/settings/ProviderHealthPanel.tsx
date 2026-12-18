@@ -7,7 +7,7 @@
  * 杜绝面板与路由两套口径漂移。
  * 1m / 60m 失败率仅作展示，路由从不看这两个窗口。
  * pi 是 D3=b 显式主通道：7 日 degraded 仍可承接，故 `routing.allowed=true` 且
- * `reasons=[]`；若 5m 或熔断命中则同样被排除，不留后门。
+ * `reasons=[]`；若 24h / 5m / 熔断命中则同样被排除，不留后门。
  */
 import { useCallback, useEffect, useState } from 'react';
 import { AsyncState } from '../../primitives/AsyncState';

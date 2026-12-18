@@ -17,6 +17,8 @@ interface Routing {
   reasons: string[];
   /** 后端判定并透传的 7 日降级结论；前端不算阈值（PRD FR-6 / R8）。 */
   seven_day_degraded?: boolean;
+  /** 近 24h 灾难性失败（失败率 ≥80% 样本≥4 或连败 ≥5）—— 后端判定并透传。 */
+  recent_24h_degraded?: boolean;
   /** 后端门禁走了异常分支 → 上述值为 fallback，面板提示「降级判定不可用」。 */
   degraded_unknown?: boolean;
 }
@@ -119,6 +121,45 @@ it('渲染 7 日成功率 / P95 / 最近错误, pi 标注本地通道', async ()
   expect(row).toHaveTextContent('最近错误 timeout 180s');
   expect(row).toHaveTextContent('本地 pi 通道');
   expect(row).not.toHaveTextContent('degraded');
+});
+
+it('24h 指标与 7 日并列展示（stats_24h 成功率 / P95 / 连续失败）', async () => {
+  // 复核 A29: 健康面把 24h 与 7 日并列展示（后端 llm_health_snapshot 已返回）。
+  const pi = provider('pi', 0.05, 'closed', { allowed: true, reasons: [] });
+  Object.assign(pi, {
+    stats_24h: {
+      total: 20, failures: 5, success_rate: 0.75, p95_latency_ms: 900,
+      last_error: null, last_error_at: null, source: 'llm_usage_log (24h)',
+      consecutive_failures: 2,
+    },
+  });
+  mockFetch({ ok: true, providers: { pi } });
+  render(<ProviderHealthPanel />);
+
+  await screen.findByTestId('provider-row');
+  expect(screen.getByTestId('provider-24h')).toHaveTextContent('24h 成功率 75.0%');
+  expect(screen.getByTestId('provider-24h')).toHaveTextContent('P95 900ms');
+  expect(screen.getByTestId('provider-24h')).toHaveTextContent('连续失败 2');
+  expect(screen.getByTestId('provider-7d')).toHaveTextContent('7 日成功率');
+});
+
+it('24h 灾难性失败（reasons 含 24h）→ 标 degraded 并显示「24h 灾难性失败」', async () => {
+  const pi = provider('pi', 1, 'closed', {
+    allowed: false, reasons: ['24h'], recent_24h_degraded: true,
+  });
+  Object.assign(pi, {
+    stats_24h: {
+      total: 6, failures: 6, success_rate: 0, p95_latency_ms: null,
+      last_error: 'timeout 100s', last_error_at: null, source: 'llm_usage_log (24h)',
+      consecutive_failures: 6,
+    },
+  });
+  mockFetch({ ok: true, providers: { pi } });
+  render(<ProviderHealthPanel />);
+
+  const row = await screen.findByTestId('provider-row');
+  expect(row).toHaveTextContent('degraded');
+  expect(screen.getByTestId('provider-reasons')).toHaveTextContent('24h 灾难性失败');
 });
 
 it('7 日失败 ≥20%（路由排除）→ 标 degraded 并显示原因', async () => {

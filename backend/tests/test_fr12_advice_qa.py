@@ -114,6 +114,8 @@ def test_qa_success_writes_trace(repo: AdviceRepository):
     qa = _body_qa(repo)
     assert qa is not None
     assert qa["verdict"] == "needs_fix"
+    # 复核 A34: 持久化形状必须与即时响应同 schema — 缺 ok 会让前端刷新后误判为失败
+    assert qa["ok"] is True and qa["error"] is None
     assert qa["skill"] == "advisor-qa" and qa["role"] == "advice"
     assert qa["checked_at"]
     # 原 body 内容保留 (合入不覆盖)

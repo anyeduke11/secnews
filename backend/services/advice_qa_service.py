@@ -170,6 +170,11 @@ def qa_draft(
                     advice_id,
                     {
                         **qa,
+                        # 持久化形状与即时响应同一 schema（含 ok/error）：前端刷新后
+                        # 读 body.qa 按同一口径判定（复核 A34 回改 — 初版漏 ok/error，
+                        # 刷新后被误判为「AI 质检不可用」）。
+                        "ok": True,
+                        "error": None,
                         "checked_at": datetime.now(timezone.utc).isoformat(),
                         "session_key": session_key,
                         "skill": ADVICE_QA_SKILL,

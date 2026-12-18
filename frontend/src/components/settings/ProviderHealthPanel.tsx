@@ -30,11 +30,18 @@ interface ProviderStats7d {
   source?: string;
 }
 
+interface ProviderStats24h extends ProviderStats7d {
+  /** 近 24h 连续失败次数（后端 `_aggregate` 按 occurred_at ASC 计算）。 */
+  consecutive_failures?: number;
+}
+
 interface ProviderRouting {
   allowed: boolean;
   reasons: string[];
   /** 7 日失败率是否已达降级线 —— 后端判定并透传，前端不自己算（PRD FR-6）。 */
   seven_day_degraded?: boolean;
+  /** 近 24h 灾难性失败（失败率 ≥80% 样本≥4 或连败 ≥5）—— 后端判定并透传。 */
+  recent_24h_degraded?: boolean;
   /**
    * 后端门禁走了异常分支（7 日聚合/快照取数失败）→ 上面两个值均为 fallback。
    * 面板据此提示「降级判定暂不可用」，避免把「不知道」显示成「一切正常」。
@@ -49,6 +56,7 @@ interface ProviderHealth {
   breaker: { state: string };
   thresholds?: { min_samples?: number };
   stats_7d?: ProviderStats7d | null;
+  stats_24h?: ProviderStats24h | null;
   /** 后端 `gateway._route_gate(consume_probe=False)` 的现算结论（与路由同一函数）。 */
   routing?: ProviderRouting | null;
   /** 路由口径的 breaker 标签：`stale` = half_open 但探针滞留超时（会重新授予）。 */
@@ -82,6 +90,7 @@ const REASON_LABEL: Record<string, string> = {
   breaker: '熔断打开',
   '7d': '7 日失败 ≥20%',
   '5m': '5m 失败 ≥20%',
+  '24h': '24h 灾难性失败',
 };
 
 /**
@@ -160,8 +169,8 @@ export function ProviderHealthPanel() {
     <div className="st-card" data-testid="provider-health-panel">
       <h3>AI Provider 健康</h3>
       <p className="st-raildesc">
-        1m / 5m / 60m 失败率 + 7 日成功率/P95 · degraded 取自后端路由门禁结论
-        （熔断 / 5m ≥20% / 外部 7 日 ≥20%；1m 与 60m 仅展示）· pi 为主通道，
+        1m / 5m / 60m 失败率 + 7 日与 24h 成功率/P95 · degraded 取自后端路由门禁结论
+        （熔断 / 5m ≥20% / 24h 灾难性失败 / 外部 7 日 ≥20%；1m 与 60m 仅展示）· pi 为主通道，
         7 日 degraded 仍承接但显式标注
       </p>
       <p className="st-raildesc" data-testid="pct-precision-note">
@@ -213,6 +222,10 @@ export function ProviderHealthPanel() {
                   <div className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="provider-7d">
                     7 日成功率 {pct(p.stats_7d?.success_rate)} · P95 {p.stats_7d?.p95_latency_ms ?? '—'}ms
                     {p.stats_7d?.last_error ? ` · 最近错误 ${p.stats_7d.last_error}` : ''}
+                  </div>
+                  <div className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="provider-24h">
+                    24h 成功率 {pct(p.stats_24h?.success_rate)} · P95 {p.stats_24h?.p95_latency_ms ?? '—'}ms
+                    {p.stats_24h?.consecutive_failures ? ` · 连续失败 ${p.stats_24h.consecutive_failures}` : ''}
                   </div>
                 </div>
                 <StatusBadge tone={BREAKER_TONE[breakerLabel(p)] ?? 'neutral'}>

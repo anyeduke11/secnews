@@ -350,6 +350,8 @@ export function AdviceQueuePanel() {
           {items.map(d => {
             const st = deriveAdviceState(d);
             const qa = qaResults[d.id] ?? d.body?.qa;
+            // 复核 A34: 持久化 body.qa（旧行）可能无 ok 键 — 有 verdict 且非明确 false 即成功
+            const qaOk = qa != null && qa.ok !== false && qa.verdict != null;
             return (
             <li
               key={d.id}
@@ -472,7 +474,7 @@ export function AdviceQueuePanel() {
                   style={{ background: 'var(--sn-bg-2, var(--bg-muted))', color: 'var(--sn-ink, var(--text-primary))' }}
                   data-testid="advice-qa-result"
                 >
-                  {qa.ok ? (
+                  {qaOk ? (
                     <>
                       <div className="font-medium" data-testid="advice-qa-verdict">
                         AI 质检：{QA_VERDICT_LABEL[qa.verdict ?? ''] ?? qa.verdict}

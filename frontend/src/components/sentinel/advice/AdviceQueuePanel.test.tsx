@@ -323,16 +323,22 @@ describe('AdviceQueuePanel', () => {
     expect(screen.getByTestId('advice-state')).toHaveTextContent('待你审');
   });
 
-  it('FR-12 刷新后已保存的 body.qa 仍展示 (不因无本次会话结果而消失)', async () => {
+  it('FR-12 刷新后已保存的 body.qa 仍展示 (后端真实持久化形状: verdict/issues/summary + 元数据, 旧行无 ok 键)', async () => {
     const base = draft('A1', 'protection', 'draft');
     const saved = {
       ...base,
       body: {
         ...base.body,
+        // 复核 A34: 使用后端 write_qa 真实写入的形状（初版漏 ok/error；此处故意
+        // 不带 ok 键以钉住「旧持久化行刷新后仍按成功展示」）
         qa: {
-          advice_id: 'A1', ok: true, verdict: 'pass' as const,
-          issues: [], summary: '无问题', error: null,
+          verdict: 'pass' as const,
+          issues: [],
+          summary: '无问题',
           checked_at: '2026-12-17T00:00:00+00:00',
+          session_key: 'advice:A1',
+          skill: 'advisor-qa',
+          role: 'advice',
         },
       },
     };
@@ -341,5 +347,6 @@ describe('AdviceQueuePanel', () => {
     await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
     expect(screen.getByTestId('advice-qa-verdict')).toHaveTextContent('通过');
     expect(screen.getByTestId('advice-qa-summary')).toHaveTextContent('无问题');
+    expect(screen.queryByTestId('advice-qa-error')).toBeNull();
   });
 });

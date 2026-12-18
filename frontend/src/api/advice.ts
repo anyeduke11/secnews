@@ -18,11 +18,12 @@ export interface AdviceQaResult {
   session_key?: string;
   role?: string;
   skill?: string;
-  ok: boolean;
+  /** 持久化 body.qa（旧行）可能缺该键 —— 只在明确 false 时按失败展示。 */
+  ok?: boolean;
   verdict: 'pass' | 'needs_fix' | 'reject' | null;
   issues: string[];
   summary: string | null;
-  error: string | null;
+  error?: string | null;
   mode?: string | null;
   checked_at?: string;
 }

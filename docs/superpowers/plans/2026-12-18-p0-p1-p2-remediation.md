@@ -353,7 +353,7 @@ def test_pi_call_passes_model_when_configured(monkeypatch):
 
 ```python
 def _resolve_model() -> str:
-    """pi 使用的模型：yaml pi.models.score > HOTSPOT_PI_MODEL > 空串（保持旧行为）。"""
+    """pi 使用的模型：env HOTSPOT_PI_MODEL > yaml pi.models.score > 空串（保持旧行为）。"""
     env = os.environ.get("HOTSPOT_PI_MODEL", "").strip()
     if env:
         return env
@@ -505,18 +505,18 @@ sqlite3 -readonly backend/hotspot.db \
 
 # P1 — 生产依赖高危清零
 
-## Task P1-1: react-router 6 → 7.18.8 升级
+## Task P1-1: react-router 6 → 7.18.7 升级
 
 **Files:**
-- Modify: `frontend/package.json`（`react-router-dom: ^7.18.8`）
+- Modify: `frontend/package.json`（`react-router-dom: ^7.18.7`）
 - Modify: `frontend/package-lock.json`（npm 生成）
 - Modify: `frontend/src/main.tsx`（可选：future flags 已在 v7 转正，无需再传）
 
 **已核实事实（本轮实测）:**
-- `react-router-dom@7.18.8` 的 `dependencies` 只有 `react-router@7.18.8`，`peerDependencies` 为 `react: >=18`、`react-dom: >=18` → 与当前 React 18.3.1 兼容。
+- `react-router-dom@7.18.7` 的 `dependencies` 只有 `react-router@7.18.7`，`peerDependencies` 为 `react: >=18`、`react-dom: >=18` → 与当前 React 18.3.1 兼容。
 - `react-router-dom@7` 的 `dist/index.d.ts` 只有两行：`export { HydratedRouter, RouterProvider, RouterProviderProps } from 'react-router/dom'` + `export * from 'react-router'` → **所有现有具名导入（BrowserRouter/MemoryRouter/Routes/Route/Link/NavLink/Navigate/Outlet/useNavigate/useLocation/useParams/useSearchParams）仍可用**，96 处 import 不需要改。
 - 本仓**未使用** data router（`createBrowserRouter` / `useLoaderData` 零命中），loader/action 破坏性变更不适用。
-- 修复版本：4 条 advisory 的 fixed 分别为 7.18.0 / 7.18.0 / 7.18.3 / 7.18.3 → **7.18.8 已全部覆盖**。
+- 修复版本：4 条 advisory 的 fixed 分别为 7.18.0 / 7.18.0 / 7.18.3 / 7.18.3 → **7.18.7 已全部覆盖**。
 
 - [x] **Step 1: 记录基线**
 
@@ -528,9 +528,9 @@ cd frontend && npx tsc --noEmit && npx vitest run 2>&1 | tail -5 && npx vite bui
 - [x] **Step 2: 升级并安装**
 
 ```bash
-cd frontend && npm install react-router-dom@^7.18.8 --registry=https://registry.npmjs.org
+cd frontend && npm install react-router-dom@^7.18.7 --registry=https://registry.npmjs.org
 npm ls react-router-dom react-router
-# 期望：两者均 7.18.8
+# 期望：两者均 7.18.7
 ```
 
 - [x] **Step 3: 类型与测试回归**
@@ -828,7 +828,7 @@ cd frontend && npx tsc --noEmit && npx vitest run && npx vite build --logLevel e
 | Task | 可数断言 | 当前值 | 目标值 |
 |---|---|---|---|
 | P0-1 | `test_api_layer_line_limit` + 新增回归 | 1 failed / 30 passed | 全 passed，全量 ≥5241 passed |
-| P0-2 | owner 裁决 + `generate_agent_docs --check` | 无裁决 | 裁决落 DEV-0575，check rc=0 |
+| P0-2 | owner 裁决 + `generate_agent_docs --check` | 无裁决 | 裁决落 DEV-0577（原稿误记 0575），check rc=0 |
 | P0-3 | 头部缺版本时守卫报错 | 静默返回 [] | 返回 1 条错误 |
 | P0-4 | pi 探针 `ok=true` 且正文非空 | `pi timeout` 1182 次 | ok=1，耗时 <30s |
 | P0-5 | 全通道快照存档 | 无 | 文件存在，结论有归属 |
@@ -847,17 +847,17 @@ cd frontend && npx tsc --noEmit && npx vitest run && npx vite build --logLevel e
 
 | Task | 收尾实测 | 状态 |
 |---|---|---|
-| P0-1 | 3 个 5xx 已修；`test_route_smoke.py` 7 passed；`test_feature_gates.py` 49 passed；`test_api_layer_guard.py` 4 passed（`security.py` 198 行 = 豁免上限，未超） | 完成 |
+| P0-1 | 3 个 5xx 已修；`security.py` 拆分 `security_entity_service.py` 后 192 行，豁免 198→192；`test_api_fullssweep_regressions.py` 3 passed；`test_route_smoke.py` 7 passed；`test_feature_gates.py` 49 passed；`test_api_layer_guard.py` 4 passed（复核 A6 回改后） | 完成 |
 | P0-2 | owner 选 C（`docs/audit/RULES_ABLATION_2026-12-17.md` §7.1）；共享块 9 条；`generate_agent_docs.py --check` rc=0；登记 DEV-0577（原稿写的 0575 已被 P0-1 占用） | 完成 |
 | P0-3 | `check_agents_version` 缺头返回错误；`test_version_header_guard.py` 钉住；AGENTS.md 头部恢复 2026-12-18；`generate_meta.py --check` OK | 完成 |
 | P0-4 | `_resolve_model()` + `--model` 接线；`config/llm.yaml` pi.models.score = `qwen-token-plan/qwen3.8-flash`；探针实测 OK 1.27s/1.24s（stopReason=stop，正文非空） | 完成 |
 | P0-5 | `probe_llm_channels.py --all` 快照存档 `docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-18.md`（2/3 可用）；`register_llm_degraded.py --status` → `available=false / usable_providers=[] / registered=null`，**注册与否待 owner 签字** | 部分（Step 3 待 owner） |
-| P0-6 | 8000 端口无监听；活库 migration 161 已应用、mcp_registry=21（曾自愈）；`llm_usage_log` 24h 0 ok / 357、`attention_events` 0 行 | **待 owner 执行** |
+| P0-6 | 8000 端口无监听；活库 migration 161 已应用、mcp_registry=21（曾自愈）；`llm_usage_log` 24h（UTC ISO 口径）0 ok / 91、`attention_events` 0 行 | **待 owner 执行** |
 | P1-1 | 已由 `de2edb9c` 提交；`npm audit --omit=dev --audit-level=high` → 0 vulnerabilities | 完成 |
 | P1-2 | `de2edb9c` 阻断已落地；`ci.yml` 追加 full-tree report-only 与 optional 路径审计（同批提交） | 完成 |
 | P1-3 | `requirements-optional.txt` 加 `crawl4ai>=0.9.6` + `pyOpenSSL>=26.5.1`；dry-run 无冲突；`pip-audit -r requirements.lock` 0 漏洞；`pip check` 3 条旧元数据冲突按计划「不动 venv」豁免 | 完成（带豁免） |
 | P2-1 | OpsRunsPanel 连跑 10 轮 → 10/10 绿（每轮 5 passed） | 完成 |
-| P2-2 | `DEV_LOG_INDEX.md` 94,373 → 35,274 B（441 条，三列：编号/时间/标题） | 完成 |
+| P2-2 | `DEV_LOG_INDEX.md` 94,373 → 35,584 B（445 条，三列：编号/时间/标题） | 完成 |
 | P2-3 | 活引用改指根 `AGENTS.md` | 完成 |
 | P2-4 | `.mimosa/hook-state` 378M → 5.1M（删 13 个 7 天前 baseline，保留当前会话） | 完成 |
 

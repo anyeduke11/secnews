@@ -181,7 +181,7 @@ cd /Users/duke/Documents/hotspot
 # 静态复核（只读）
 .venv/bin/python docs/audit/rules_ablation_runner.py --help 2>/dev/null || true
 ls ~/.agents/skills | wc -l                                    # 210
-grep -c gortex docs/AGENTS.md docs/CLAUDE.md                   # 25 / 24（技能表行每文件 20 条）
+grep -c gortex docs/AGENTS.md docs/CLAUDE.md                   # 25 / 24（技能表行每文件 20 条；文件名系 12-17 历史态，12-18 起为 docs/_AGENTS.gortex.md / docs/_CLAUDE.gortex.md）
 lsof -nP -iTCP:5188 ; curl -m 2 http://127.0.0.1:5188/         # 无监听 / HTTP 000
 python3 ~/.ai-usage/install.py --check                          # rc=0 全部已同步
 .venv/bin/python scripts/generate_agent_docs.py --check         # OK 共享规则块一致

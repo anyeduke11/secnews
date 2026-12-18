@@ -2,7 +2,7 @@
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
 > 基线不可退（B6 E2E 裁决批，2026-12-13 DEV-0566）：后端 5,238 passed / 5 skipped · 前端 931 passed · tsc 0 错 · `generate_meta --check` OK（routers 86 / services 156 / jobs 58 / migrations 169）· drill 4/4+6/6。
-> 最新门禁（2026-12-18 收尾实测，DEV-0577~0580）：后端 **5,265 passed / 5 skipped**（598.84s）· 前端 **937 passed / 131 files** · tsc 0 错 · `generate_meta --check` OK（services 157 / migrations 169 不变）· DEV_LOG 14 条 · 索引 445 条（35,584 B）。
+> 最新门禁（2026-12-19 复核回改后，DEV-0577~0581）：后端 **5,268 passed / 5 skipped（543.20s）** · 前端 **939 passed / 131 files** · tsc 0 错 · `generate_meta --check` OK（services 158 / migrations 169）· DEV_LOG 14 条 · 索引 446 条（35,664 B）。
 > 最后更新：2026-12-18 23:55
 
 ## 批次状态
@@ -203,5 +203,5 @@
 
 - 计划 `docs/superpowers/plans/2026-12-18-p0-p1-p2-remediation.md`：47/52 步完成并勾选；剩 5 步为 owner 项（P0-5 Step 3 降级签字、P0-6 重启补跑 4 步）。
 - 代码面：P0-1 3 个 5xx 修复 + 路由冒烟门禁（DEV-0575）；P0-2 owner 选 C 规则落地（DEV-0577）；P0-3 版本头守卫；P0-4 pi `--model` 接线（`qwen-token-plan/qwen3.8-flash`）；P0-5 快照 `docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-18.md`；P1-1/P1-2 react-router 7.18.7 + npm audit 阻断（DEV-0576）；P1-3 optional 依赖下限；P2-1~P2-4。在途 FR-2 24h 灾难性失败判据（DEV-0579）、FR-13 v1 知识表阅读回流 + 深读回退、FR-12 advice QA 前端入口（DEV-0580）。
-- 复核：`reviews/B-P0P1P2-2026-12-18.md`（无上下文只读 reviewer）。
-- 待 owner：P0-6 重启补跑（8000 无监听；llm_usage 24h 0 ok/357；attention_events 0）；`register_llm_degraded.py` 签字；12-27 许可激活硬线；FR-17 干净机走查；FR-18 N1 裁决；D16。
+- 复核：`reviews/B-P0P1P2-2026-12-18.md`（无上下文只读 reviewer，总结论不成立：35 条断言 成立 23 / 不成立 8 / 无法判定 4）→ 复核回改 DEV-0581（FR-12 持久化 qa 契约、健康面 24h、P0-1 拆 security.py、数字口径纠错）→ 待二轮复核。
+- 待 owner：P0-6 重启补跑（8000 无监听；llm_usage 24h 0 ok/91（UTC ISO 口径）；attention_events 0）；`register_llm_degraded.py` 签字；12-27 许可激活硬线；FR-17 干净机走查；FR-18 N1 裁决；D16。

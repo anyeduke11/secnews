@@ -122,3 +122,72 @@ def test_record_usage_feeds_provider_health(monkeypatch: pytest.MonkeyPatch) -> 
 
     pi._record_usage(ok=True, latency_ms=1.0, prompt="x", response="y")
     assert seen == [("pi", True)]
+
+
+# ---------------------------------------------------------------------------
+# v0.11.0 P0-4: 旁路通道必须下传 --model, 否则永远落在 pi 默认 (不可达) 上游
+# ---------------------------------------------------------------------------
+
+
+def test_call_passes_model_when_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pi, "available", lambda: True)
+    captured: dict = {}
+
+    def _run(argv, **_kw):
+        captured["argv"] = argv
+        return _Proc()
+
+    monkeypatch.setattr(pi.subprocess, "run", _run)
+    monkeypatch.setattr(pi, "_record_usage", lambda **_kw: None)
+    monkeypatch.setattr(pi, "_resolve_model", lambda: "qwen-token-plan/qwen3.8-flash")
+
+    pi.call("hi")
+    argv = captured["argv"]
+    assert "--model" in argv
+    assert argv[argv.index("--model") + 1] == "qwen-token-plan/qwen3.8-flash"
+    assert argv[-1] == "hi", "prompt 必须是最后一个位置参数"
+
+
+def test_call_omits_model_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """未配置模型时保持旧行为 (不下传 --model, 用 pi 默认上游)。"""
+    monkeypatch.setattr(pi, "available", lambda: True)
+    captured: dict = {}
+
+    def _run(argv, **_kw):
+        captured["argv"] = argv
+        return _Proc()
+
+    monkeypatch.setattr(pi.subprocess, "run", _run)
+    monkeypatch.setattr(pi, "_record_usage", lambda **_kw: None)
+    monkeypatch.setattr(pi, "_resolve_model", lambda: "")
+
+    pi.call("hi")
+    assert "--model" not in captured["argv"]
+
+
+def test_resolve_model_env_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOTSPOT_PI_MODEL", "env/model")
+    assert pi._resolve_model() == "env/model"
+
+
+def test_resolve_model_falls_back_to_yaml(monkeypatch: pytest.MonkeyPatch) -> None:
+    """无 env 时读 config/llm.yaml 的 pi.models.score。"""
+    monkeypatch.delenv("HOTSPOT_PI_MODEL", raising=False)
+    from backend.config.llm_schema import load_llm_config
+
+    cfg = load_llm_config()
+    assert cfg is not None, "仓库应存在 config/llm.yaml"
+    expected = cfg.providers["pi"].models.score
+    assert pi._resolve_model() == expected
+
+
+def test_resolve_model_returns_empty_on_broken_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    """配置读取失败不得抛异常 (pi 是降级通道, 失败退化为旧行为)。"""
+    monkeypatch.delenv("HOTSPOT_PI_MODEL", raising=False)
+    import backend.config.llm_schema as schema
+
+    def _boom(*_a, **_kw):
+        raise RuntimeError("yaml broken")
+
+    monkeypatch.setattr(schema, "load_llm_config", _boom)
+    assert pi._resolve_model() == ""

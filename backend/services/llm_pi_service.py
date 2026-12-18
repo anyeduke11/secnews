@@ -68,7 +68,7 @@ def _record_usage(
 
         record_llm_call(
             provider="pi",
-            model=_BIN,
+            model=_resolve_model() or _BIN,
             task="pi_bypass",
             prompt=prompt,
             response=response,
@@ -102,6 +102,31 @@ def available() -> bool:
 def call_count() -> dict[str, Any]:
     """累计调用/失败计数 (供实验报告统计真实 LLM 调用量) + FR-11 豁免在册项。"""
     return dict(_state, exemptions=[BYPASS_EXEMPTION["module"]])
+
+
+def _resolve_model() -> str:
+    """pi 使用哪个模型: env ``HOTSPOT_PI_MODEL`` > ``config/llm.yaml`` ``pi.models.score`` > 空串。
+
+    v0.11.0 P0-4: 此前 argv 不带 ``--model``, pi 永远用 ``~/.pi/agent/settings.json``
+    里的默认模型 (agnes-3.0-flash), 而该上游 TCP 443 不可达 → 每次都卡到超时。
+    空串表示保持旧行为 (不下传 ``--model``)。
+
+    配置读取失败不抛异常: 本模块是降级通道, 读不到配置就退化为旧行为。
+    """
+    env = os.environ.get("HOTSPOT_PI_MODEL", "").strip()
+    if env:
+        return env
+    try:
+        from backend.config.llm_schema import load_llm_config
+
+        cfg = load_llm_config()
+        if cfg is None:
+            return ""
+        provider = cfg.providers.get("pi")
+        return (provider.models.score or "").strip() if provider else ""
+    except Exception:
+        logger.debug("llm_pi model resolve failed", exc_info=True)
+        return ""
 
 
 def call(prompt: str, *, timeout: float | None = None) -> str:
@@ -141,10 +166,11 @@ def call(prompt: str, *, timeout: float | None = None) -> str:
     if not isinstance(safe_prompt, str):  # 单串消息恒为 str; 防御性回退
         safe_prompt = prompt
 
-    argv = [
-        _BIN, "-p", "--mode", "text", "--no-tools",
-        "--thinking", _THINKING, safe_prompt,
-    ]
+    argv = [_BIN, "-p", "--mode", "text", "--no-tools", "--thinking", _THINKING]
+    model = _resolve_model()
+    if model:
+        argv += ["--model", model]
+    argv.append(safe_prompt)
     to = _DEFAULT_TIMEOUT if timeout is None else timeout
     started = time.monotonic()
 
@@ -216,7 +242,7 @@ def _bypass_audit(
                        else prepared.tlp_source if prepared is not None else "default"),
         "route": "pi_cli",
         "task": "pi_bypass",
-        "model_requested": _BIN,
+        "model_requested": _resolve_model() or _BIN,
         "stream": False, "max_tokens": None, "tools": 0,
         "tokens": {"in": None, "out": None},
         "ok": ok,

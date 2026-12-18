@@ -80,7 +80,11 @@ providers:
   pi:
     type: pi
     models:
-      score: ""
+      # v0.11.0 P0-4 (2026-12-18 实测): 全限定名才能跨 provider 消歧。
+      # qwen-token-plan/qwen3.8-flash: stopReason=stop / 正文非空 / 2.07s,
+      # 为候选中最快可用; 旁路 llm_pi_service 与网关 pi 通道共用本字段。
+      # 其余档位保持空串 = 不下传 --model (沿用 pi 默认上游)。
+      score: "qwen-token-plan/qwen3.8-flash"
       tag: ""
       ner: ""
       summary: ""

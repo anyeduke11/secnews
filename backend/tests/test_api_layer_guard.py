@@ -42,7 +42,7 @@ _LINE_EXEMPTIONS: dict[str, int] = {
     "middleware.py": 159,
     "observability_router.py": 280,
     "quality.py": 227,
-    "security.py": 198,
+    "security.py": 192,
     "settings.py": 286,
 }
 

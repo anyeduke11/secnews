@@ -81,7 +81,7 @@ pytest/vitest 非 AST 口径仍人工),**绝不允许手改文档数字**。
 5. **删除临时 `debug_*.py`** — 调试脚本跑通后必须删除或迁到 `backend/tests/`,
    长期堆在 scripts/ 会让审计扫描噪声放大。
 6. **不改 docs 数字** — `docs/ARCHITECTURE.md` 中的架构计数
-   (86 routers / 58 jobs / 19 collectors / 157 services,
+   (86 routers / 58 jobs / 19 collectors / 158 services,
    及 76 core routers / 157 迁移文件 / 21 MCP 工具)
    一律来自 `scripts/generate_meta.py`,手改会立刻被 `--check` 拦下;
    各 AGENTS.md 中 `N routers/services/jobs/collectors` 形式的数字声明

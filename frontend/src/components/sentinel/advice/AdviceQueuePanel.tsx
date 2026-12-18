@@ -16,6 +16,8 @@ import {
   generateAdvice,
   generateAdviceBatch,
   listAdvice,
+  qaAdvice,
+  type AdviceQaResult,
   type AdviceDraft,
   type AdviceStatus,
   type AdviceType,
@@ -33,6 +35,19 @@ const TYPE_COLOR: Record<AdviceType, string> = {
   protection: 'var(--color-info)',
   detection: 'var(--color-success)',
   emergency: 'var(--color-error)',
+};
+
+const QA_VERDICT_LABEL: Record<string, string> = {
+  pass: '通过',
+  needs_fix: '需修改',
+  reject: '建议驳回',
+};
+
+const QA_ERROR_LABEL: Record<string, string> = {
+  engine_unavailable: '质检引擎不可用',
+  engine_error: '质检引擎出错',
+  timeout: '质检超时',
+  no_json: '质检未返回可解析结果',
 };
 
 /** PRD §6.3 派生状态定义表 (UI 展示用): 判定含 case_id, 不得只看 status。 */
@@ -70,6 +85,9 @@ export function AdviceQueuePanel() {
   const [generating, setGenerating] = useState(false);
   const [batching, setBatching] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // FR-12: 本轮会话内的质检结果 (刷新后由 body.qa 兜底展示, 不丢结论)
+  const [qaBusyId, setQaBusyId] = useState<string | null>(null);
+  const [qaResults, setQaResults] = useState<Record<string, AdviceQaResult>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 驳回理由引导 (PRD §6.3「可选但强引导」): 点驳回先展开理由输入, 不强校验
@@ -214,6 +232,30 @@ export function AdviceQueuePanel() {
     }
   };
 
+  /** FR-12: advice 角色质检。失败不改变草稿状态, 只把原因显示在行内。 */
+  const runQa = async (id: string) => {
+    if (qaBusyId) return;
+    setQaBusyId(id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await qaAdvice(id);
+      setQaResults(prev => ({ ...prev, [id]: res.result }));
+      if (res.result.ok) {
+        const label = QA_VERDICT_LABEL[res.result.verdict ?? ''] ?? res.result.verdict ?? '';
+        setNotice(`AI 质检完成：${label}`.trim());
+        await load();
+      }
+    } catch (e) {
+      setQaResults(prev => ({
+        ...prev,
+        [id]: { ok: false, verdict: null, issues: [], summary: null, error: errText(e) },
+      }));
+    } finally {
+      setQaBusyId(null);
+    }
+  };
+
   return (
     <section aria-label="场景化建议队列 (v0.8.10 能力区块)" data-testid="advice-queue-panel" style={PANEL_SHELL}>
       <header className="flex items-center gap-2 mb-3 flex-wrap">
@@ -307,6 +349,7 @@ export function AdviceQueuePanel() {
         <ul className="space-y-2">
           {items.map(d => {
             const st = deriveAdviceState(d);
+            const qa = qaResults[d.id] ?? d.body?.qa;
             return (
             <li
               key={d.id}
@@ -343,6 +386,14 @@ export function AdviceQueuePanel() {
                   </span>
                 )}
                 <div className="flex items-center gap-1 ml-auto">
+                  <button type="button" className="text-xs px-2 py-0.5 rounded border"
+                    style={{ borderColor: 'var(--sn-line, var(--line))', color: 'var(--sn-ink, var(--text-primary))' }}
+                    disabled={qaBusyId === d.id || busyId === d.id}
+                    onClick={() => { void runQa(d.id); }}
+                    data-testid="advice-qa"
+                    title="让 AI 按建议角色检查内容质量与风险标注 (不改状态)">
+                    {qaBusyId === d.id ? '质检中…' : 'AI 质检'}
+                  </button>
                   {d.status === 'draft' && (
                     <button type="button" className="text-xs px-2 py-0.5 rounded font-medium"
                       style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--sn-bg)' }}
@@ -413,6 +464,35 @@ export function AdviceQueuePanel() {
                   data-testid="advice-notice"
                 >
                   {d.body.notice}
+                </div>
+              )}
+              {qa && (
+                <div
+                  className="text-xs mt-2 p-2 rounded"
+                  style={{ background: 'var(--sn-bg-2, var(--bg-muted))', color: 'var(--sn-ink, var(--text-primary))' }}
+                  data-testid="advice-qa-result"
+                >
+                  {qa.ok ? (
+                    <>
+                      <div className="font-medium" data-testid="advice-qa-verdict">
+                        AI 质检：{QA_VERDICT_LABEL[qa.verdict ?? ''] ?? qa.verdict}
+                      </div>
+                      {qa.summary && (
+                        <div className="mt-0.5" data-testid="advice-qa-summary">
+                          摘要：{qa.summary}
+                        </div>
+                      )}
+                      {Array.isArray(qa.issues) && qa.issues.length > 0 && (
+                        <ul className="list-disc pl-4 mt-1 space-y-0.5" data-testid="advice-qa-issues">
+                          {qa.issues.map((issue, idx) => <li key={idx}>{issue}</li>)}
+                        </ul>
+                      )}
+                    </>
+                  ) : (
+                    <div data-testid="advice-qa-error" style={{ color: 'var(--color-warning)' }}>
+                      AI 质检不可用：{QA_ERROR_LABEL[qa.error ?? ''] ?? qa.error ?? '未知错误'}
+                    </div>
+                  )}
                 </div>
               )}
             </li>

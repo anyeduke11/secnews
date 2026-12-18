@@ -12,6 +12,21 @@ import { getJSON, postJSON } from '../lib/api';
 export type AdviceType = 'protection' | 'detection' | 'emergency';
 export type AdviceStatus = 'draft' | 'confirmed' | 'dismissed';
 
+/** FR-12 advice 角色质检结论 (POST /api/v1/advice/{id}/qa)。 */
+export interface AdviceQaResult {
+  advice_id?: string;
+  session_key?: string;
+  role?: string;
+  skill?: string;
+  ok: boolean;
+  verdict: 'pass' | 'needs_fix' | 'reject' | null;
+  issues: string[];
+  summary: string | null;
+  error: string | null;
+  mode?: string | null;
+  checked_at?: string;
+}
+
 /** 三类建议正文 — 每类一个区块 (items + rationale + 风险标注) */
 export interface AdviceBody {
   type: AdviceType;
@@ -19,6 +34,8 @@ export interface AdviceBody {
   rationale: string | null;
   /** 服务端确定性风险标注 (detection=AI 草稿需验证 / emergency=仅限授权环境) */
   notice?: string | null;
+  /** FR-12: 已保存的最近一次 AI 质检结论 (成功质检时合入 body_json["qa"]) */
+  qa?: AdviceQaResult;
 }
 
 export interface AdviceDraft {
@@ -130,6 +147,14 @@ export interface AdoptAdviceResponse {
 
 export function adoptAdvice(id: string): Promise<AdoptAdviceResponse> {
   return postJSON<AdoptAdviceResponse>(`/api/v1/advice/${encodeURIComponent(id)}/adopt`, {});
+}
+
+/** FR-12 质检: 对草稿跑 advice 角色 × advisor-qa skill 质检 (失败也返回 200 + ok:false)。 */
+export function qaAdvice(id: string): Promise<{ version: string; result: AdviceQaResult }> {
+  return postJSON<{ version: string; result: AdviceQaResult }>(
+    `/api/v1/advice/${encodeURIComponent(id)}/qa`,
+    {},
+  );
 }
 
 /** FR-P0-03 阻断记录 (advice_suppressions 行, migration 145 schema)。 */

@@ -50,7 +50,12 @@ function draft(
 
 function mockStore(
   initial: AdviceDraft[] = [],
-  opts: { adoptFails?: boolean } = {},
+  opts: {
+    adoptFails?: boolean;
+    qaFails?: boolean;
+    qaVerdict?: 'pass' | 'needs_fix' | 'reject';
+    qaIssues?: string[];
+  } = {},
 ) {
   let advice = [...initial];
   mockFetch.mockImplementation((url: string, init?: RequestInit) => {
@@ -62,6 +67,34 @@ function mockStore(
       const created = draft('gen-1', 'protection', 'draft');
       advice = [created, ...advice];
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [created], failed: false }) });
+    }
+    const qa = url.match(/^\/api\/v1\/advice\/([^/?]+)\/qa$/);
+    if (qa && method === 'POST') {
+      const [, id] = qa;
+      if (opts.qaFails) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            version: 'v1',
+            result: {
+              advice_id: id, session_key: `advice:${id}`, role: 'advice', skill: 'advisor-qa',
+              ok: false, verdict: null, issues: [], summary: null, error: 'engine_unavailable',
+            },
+          }),
+        });
+      }
+      const result = {
+        advice_id: id, session_key: `advice:${id}`, role: 'advice', skill: 'advisor-qa',
+        ok: true, verdict: opts.qaVerdict ?? 'needs_fix',
+        issues: opts.qaIssues ?? ['detection 类缺「需验证」标注'],
+        summary: '建议可用但标注不全', error: null,
+        checked_at: '2026-12-18T00:00:00+00:00',
+      };
+      // 对齐后端 write_qa: 成功质检合入 body_json["qa"], 刷新列表后仍可读
+      advice = advice.map(d => (d.id === id
+        ? { ...d, body: { ...d.body, qa: result } }
+        : d));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', result }) });
     }
     const m = url.match(/^\/api\/v1\/advice\/([^/?]+)\/(confirm|dismiss|adopt)$/);
     if (m && method === 'POST') {
@@ -248,5 +281,65 @@ describe('AdviceQueuePanel', () => {
     expect(post).toBeTruthy();
     // B3.1/AC-07: 理由必须随请求体发出 —— 只断言 POST 不断言 body 会放过"理由被静默丢弃"的断线
     expect(JSON.parse(String(post![1].body))).toEqual({ reason: '与本单位技术栈无关' });
+  });
+
+  // ── FR-12 AI 质检 (role=advice × advisor-qa) ──────────────────────
+  it('FR-12 AI 质检: 点按钮 POST /qa → 显示 verdict / issues / summary, 不改变状态', async () => {
+    mockStore([draft('A1', 'detection', 'draft')], {
+      qaVerdict: 'needs_fix',
+      qaIssues: ['缺少风险标注'],
+    });
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('advice-qa'));
+    await waitFor(() => expect(screen.getByTestId('advice-qa-verdict')).toHaveTextContent('需修改'));
+    expect(screen.getByTestId('advice-qa-issues')).toHaveTextContent('缺少风险标注');
+    expect(screen.getByTestId('advice-qa-summary')).toHaveTextContent('建议可用但标注不全');
+    expect(screen.getByTestId('advice-state')).toHaveTextContent('待你审');
+    const post = mockFetch.mock.calls.find(
+      ([url, init]) => url === '/api/v1/advice/A1/qa' && init?.method === 'POST',
+    );
+    expect(post).toBeTruthy();
+  });
+
+  it('FR-12 AI 质检 pass → 显示「通过」', async () => {
+    mockStore([draft('A1', 'protection', 'draft')], {
+      qaVerdict: 'pass',
+      qaIssues: [],
+    });
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('advice-qa'));
+    await waitFor(() => expect(screen.getByTestId('advice-qa-verdict')).toHaveTextContent('通过'));
+    expect(screen.queryByTestId('advice-qa-issues')).toBeNull();
+  });
+
+  it('FR-12 AI 质检失败 (ok:false) → 行内可读错误, 不改状态', async () => {
+    mockStore([draft('A1', 'protection', 'draft')], { qaFails: true });
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('advice-qa'));
+    await waitFor(() => expect(screen.getByTestId('advice-qa-error')).toHaveTextContent('质检引擎不可用'));
+    expect(screen.getByTestId('advice-state')).toHaveTextContent('待你审');
+  });
+
+  it('FR-12 刷新后已保存的 body.qa 仍展示 (不因无本次会话结果而消失)', async () => {
+    const base = draft('A1', 'protection', 'draft');
+    const saved = {
+      ...base,
+      body: {
+        ...base.body,
+        qa: {
+          advice_id: 'A1', ok: true, verdict: 'pass' as const,
+          issues: [], summary: '无问题', error: null,
+          checked_at: '2026-12-17T00:00:00+00:00',
+        },
+      },
+    };
+    mockStore([saved as unknown as AdviceDraft]);
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    expect(screen.getByTestId('advice-qa-verdict')).toHaveTextContent('通过');
+    expect(screen.getByTestId('advice-qa-summary')).toHaveTextContent('无问题');
   });
 });

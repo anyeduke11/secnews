@@ -4,7 +4,7 @@ V0.8.1_PRD v1.0 §2.2 / V0.8.1_PLAN v1.2 §2.2 定稿契约:
 
 - **单一真相源** (prd-iterative 审查 P0-1): 全部失败记账与"不健康"判定都在
   此处; CircuitBreaker (Day 1) 只做薄状态机, ``trip()`` 由本模块判定驱动。
-- **判定只用 5min 窗口**; 1min / 1h 仅为 /api/llm/health 展示段 (审查 P2-1)。
+- **判定只用 5min 窗口**; 1min / 1h 仅为 /api/observability/llm/health 展示段 (审查 P2-1)。
 - **min_samples 防单发误熔断** (审查批判性补强): 样本数不足时永不判不健康 —
   否则 1 次失败 = 100% 失败率, 单发抖动即熔断 (PRD §9 风险表)。
 - 进程内 deque, **不持久化** — 重启清零, 重启后最多再失败 N 次即重 OPEN
@@ -271,8 +271,14 @@ class ProviderHealth:
         with self._lock:
             return self._get_breaker_locked(provider)
 
+    def reset_provider(self, provider: str) -> None:
+        """清空单个 provider 的窗口与 breaker 状态（基线变更只复位该 provider）。"""
+        with self._lock:
+            self._windows.pop(provider, None)
+            self._breakers.pop(provider, None)
+
     def snapshot(self, provider: str) -> dict:
-        """单 provider 快照 — /api/llm/health (Day 4) 输出体。"""
+        """单 provider 快照 — /api/observability/llm/health (Day 4) 输出体。"""
         now = self._clock()
         with self._lock:
             dq = self._windows.get(provider)
@@ -358,3 +364,19 @@ def reset_provider_health() -> None:
     """测试/运维复位单例 (下一 get 重建)。"""
     global _default
     _default = None
+
+
+def reset_provider_state(provider: str) -> None:
+    """只复位一个 provider 的 5m 窗口/breaker（写基线用，不波及其他 provider）。"""
+    if _default is not None:
+        _default.reset_provider(provider)
+
+
+# 2026-12-19: 写入 LLM 评估基线后同进程复位该 provider 的 5m 窗口/breaker。
+# 由本模块向 llm_usage_stats 注册钩子（依赖方向 ai_hub → llm_usage_stats，不成环）。
+try:
+    from backend.services.llm_usage_stats import register_baseline_reset_hook
+
+    register_baseline_reset_hook(reset_provider_state)
+except Exception as e:  # pragma: no cover - 观测钩子注册失败不影响健康计数
+    _logger.warning("baseline reset hook registration failed (ignored): %s", e)

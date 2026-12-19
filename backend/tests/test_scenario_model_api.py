@@ -110,11 +110,11 @@ def test_scenario_model_priority_over_router(client, monkeypatch):
     assert r.status_code == 200
 
     from backend.services.ai_hub.scenarios import Scenario, resolve_scenario_model
-    # 不 mock router, 实际跑 (yaml t3_summary=deepseek-v4-pro 才是 router 真值)
+    # 不 mock router, 实际跑 (yaml t3_summary 是 router 真值)
     # kv 胜 → 应得 kv-wins
     route = resolve_scenario_model(Scenario.DEEP)
     assert route.model == "kv-wins", (
-        f"kv 应胜 router, 实际 {route.model!r} (yaml router=deepseek-v4-pro 应被 kv 覆盖)"
+        f"kv 应胜 router, 实际 {route.model!r} (yaml t3_summary 应被 kv 覆盖)"
     )
 
     # 现在设 env, env 应胜

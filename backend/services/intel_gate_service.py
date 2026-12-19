@@ -94,8 +94,9 @@ _REJECT = "reject"
 _TOPICS = ("安全", "AI开发", "其他")
 _SEVERITIES = ("critical", "high", "medium", "low", "info")
 
-# 单进程并发上限: agnes-3.0-pro 实测 10 并发 10/10, 但保守取 3,
-# 避免与调度器其它任务 (采集/摘要) 叠加后把额度打满。
+# 单进程并发上限: agnes 3.0 系列实测高并发可用 (2026-12-08 agnes-3.0-pro 10 并发
+# 10/10; 2026-12-19 切 agnes-3.0-flash), 但保守取 3, 避免与调度器其它任务
+# (采集/摘要) 叠加后把额度打满。
 _SEM = asyncio.Semaphore(3)
 
 # 批次互斥: 手动 ``POST /run`` 与每 10 分钟的 ``intel_gate`` job 会同时存在。

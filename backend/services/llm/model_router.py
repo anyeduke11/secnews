@@ -223,7 +223,7 @@ def _fallback(tier: ModelTier) -> tuple[str, str]:
         ModelTier.IMAGE: ("sensenova", "sensenova-u1.5-lite"),
         # GATE 档 yaml 缺失时回落到主 provider 的 score 模型 (不指向本地 ollama,
         # 闸门对延迟敏感, 且 ollama 常未运行)
-        ModelTier.GATE: ("agnes", "agnes-3.0-pro"),
+        ModelTier.GATE: ("agnes", "agnes-3.0-flash"),
     }
     return defaults.get(tier, ("openai", ""))
 

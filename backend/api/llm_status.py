@@ -84,8 +84,8 @@ class EvaluateRequest(BaseModel):
     provider: str | None = None   # None → env AI_PROVIDER, 其次 llm.yaml default_provider
     # v0.7.4-image: 场景路由 (deep|light|None)
     # - None → 走老路径 (provider 解析 + _eval_model), 零回归
-    # - "deep" → resolve_scenario_model(DEEP) 拿 model (yaml t3_summary = deepseek-v4-pro)
-    # - "light" → resolve_scenario_model(LIGHT) 拿 model (yaml t1_score = sensenova-6.8-flash-lite)
+    # - "deep" → resolve_scenario_model(DEEP) 拿 provider/model (yaml t3_summary)
+    # - "light" → resolve_scenario_model(LIGHT) 拿 provider/model (yaml t1_score)
     scenario: str | None = Field(None, description="v0.7.4: 场景路由 (deep|light|None)")
 
 
@@ -95,9 +95,9 @@ async def evaluate_article_endpoint(body: EvaluateRequest):
 
     - provider 未指定时走 ai_hub 解析链：env AI_PROVIDER →
       config/llm.yaml ``default_provider``（不读 settings 表）。
-    - scenario 指定时 (v0.7.4): 走 scenarios.resolve_scenario_model 拿 model,
-      再以 (provider="sensenova", model=resolved) 注入 ai_hub, 调用结果回写 model 字段
-      便于前端看实际生效模型。
+    - scenario 指定时 (v0.7.4): 走 scenarios.resolve_scenario_model 拿 provider/model
+      （2026-12-19 起 provider 跟随 router，不再硬编码 sensenova），并把 provider/model
+      一并注入 ai_hub 实际调用；调用结果回写 model 字段便于前端看实际生效模型。
     - 严格模式：LLM 调用失败时返回 ok=False + error（便于测试定位），
       不做静默降级。
     """
@@ -113,9 +113,10 @@ async def evaluate_article_endpoint(body: EvaluateRequest):
                 resolve_scenario_model,
             )
             scenario_enum = Scenario(body.scenario)
-            route = resolve_scenario_model(scenario_enum)
-            # scenario 路由固定 sensenova (yaml task_overrides 一致), 用户可显式覆盖
-            provider = provider or "sensenova"
+            # 显式 provider 与 scenario 同传时一并交给 resolver：model 取该 provider
+            # 的场景档位模型，避免「qiniu 端点 + agnes 模型」跨厂商错配。
+            route = resolve_scenario_model(scenario_enum, provider=body.provider)
+            provider = route.provider
             model = route.model
         except ValueError:
             return {
@@ -128,7 +129,7 @@ async def evaluate_article_endpoint(body: EvaluateRequest):
 
     try:
         result = await evaluate_article(
-            body.content, title=body.title, provider=provider,
+            body.content, title=body.title, provider=provider, model=model,
         )
         # 透传 model 给前端 (场景路由结果), 便于用户看实际生效模型
         if model and result.get("ok"):

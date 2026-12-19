@@ -6,16 +6,24 @@
 #   密钥只以环境变量名（api_key_env）声明，值不落仓库。
 
 enabled: true  # 总开关；false 时降级为外部 Agent 模式
-default_provider: pi  # 2026-09-27 owner 裁决: pi 升主力 (AI_PROVIDER env 可覆盖临时切回)
+# 2026-12-19 owner 提供三路云端通道并要求「LLM 不降级」: 主链改为三云通道,
+# pi 保留为云端全失败后的兜底（替代 v0.10.0 D3=b 的「pi 主」假设；见审计
+# docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-19.md）。AI_PROVIDER env 仍可临时覆盖。
+default_provider: agnes
 fallback_order:  # 失败时降级顺序（仅 LLMService 生成类 API 使用）
-  - pi           # 主力: 子进程 pi -p --mode json (claude-sonnet-4-5, 认证自管 ~/.pi/agent/auth.json)
-  - agnes        # 常驻 (v0.8.10 P2, 2026-11-29 owner 裁决): Agnes AI, 承接 sensenova 429 时的云端生成
-  - ollama       # 兜底1: 本地零成本 (pi 子进程/auth 失效时首选; 离线时自动落下一项)
-  - sensenova    # 兜底2: 唯一持凭据云端 provider (v0.6.3 P0-3 原注释保留: 此前三者全不可用审计)
-  - qwen         # 次选国产
+  - agnes        # 主力1: Agnes 3.0 Flash (api.agnes-ai.cn, 2026-12-19 实测 0.6-0.8s)
+  - sensenova    # 主力2: 商汤多模型 (OpenAI 兼容 + thinking disabled; 共享池有限速)
+  - qiniu        # 主力3: 七牛 conatus-free (免费模型有全局限流, 429 时快速落下一项)
+  - pi           # 兜底1: 子进程 pi -p --mode json (认证自管 ~/.pi/agent/auth.json)
+  - ollama       # 兜底2: 本地零成本 (离线时自动落下一项)
+  - qwen         # 兜底3: 次选国产
   - openai       # 末选 openai
 
 providers:
+  # 2026-12-19 复核: 协议选 OpenAI 兼容 /v1/chat/completions + Bearer（实测
+  # GET /v1/models 200，7 个模型可用）。多模型分档: 轻任务 flash-lite、重任务
+  # 6.8-flash；原 t3_summary 的 deepseek-v4.1-flash 已不在 /models 列表中。
+  # thinking.type=disabled 为必需（默认推理会吃光 max_tokens, content 为空）。
   sensenova:
     type: openai_compatible
     api_key_env: "SENSENOVA_API_KEY"
@@ -24,12 +32,14 @@ providers:
       score: "sensenova-6.8-flash-lite"
       tag: "sensenova-6.8-flash-lite"
       ner: "sensenova-6.8-flash-lite"
-      summary: "sensenova-6.8-flash-lite"
+      summary: "sensenova-6.8-flash"
       chunk_summary: "sensenova-6.8-flash-lite"
       # v0.7.4-image: IMAGE 档模型 (image_generation/image_understand)
+      # 注: /models 现列 sensenova-u1.6-lite；图像通道不在本轮 LLM 文本梳理范围,
+      # 未改 u1.5-lite（待图像协议单独核实, 观察池登记于 2026-12-19 快照）。
       image: "sensenova-u1.5-lite"
     timeout_seconds: 90
-    max_concurrent: 2
+    max_concurrent: 1  # 共享池 rpm/tpm 限额低, 串行降低自激 429
     # 关闭推理模式: 实测同一份深度阅读负载, 默认 84s(其中 reasoning 428 tokens)
     # → 本开关下 11s(reasoning 0)。20s 的旧超时对任何真实生成都必然失败。
     extra_request_body:
@@ -43,31 +53,44 @@ providers:
     #   min_samples: 6           # >=1 判定最小样本数 (防单发误熔断)
     #   recovery_timeout: 60     # >0  breaker OPEN 时长秒
 
-  # v0.8.10 P2 (2026-11-29 owner 裁决常驻): Agnes AI (apihub.agnes-ai.com)。
-  # OpenAI 兼容 /v1/chat/completions; 仅文本档 (无 image)。主机已登记
-  # egress.py TRUSTED_LLM_HOSTS, 无需 env 放行; 模型随平台目录变动需复核。
+  # 2026-12-19 owner 指定: Agnes AI (官方文档 https://www.agnes-ai.cn/zh-Hans/docs/agnes-30-flash)。
+  # base_url 由失效的 apihub.agnes-ai.com 切到 api.agnes-ai.cn（旧域连接失败）,
+  # 模型按 owner 要求用 agnes-3.0-flash; OpenAI 兼容 /v1/chat/completions。
+  # 主机已登记 egress.py TRUSTED_LLM_HOSTS。
   agnes:
     type: openai_compatible
     api_key_env: "AGNES_API_KEY"
-    base_url: "https://apihub.agnes-ai.com/v1"
+    base_url: "https://api.agnes-ai.cn/v1"
     models:
-      # 2026-12-08 代理人代理接入批: 由 agnes-3.0-flash 切 agnes-3.0-pro。
-      # 实测 (40 条真实存量样本): 3.0-pro 负样本 24/25 拒 + 正样本 25/25 留;
-      # 2.5-flash 只有 10/25 + 1/25; 3.0-flash 该模型级被 429 限流 (同 key
-      # 其余模型 8/8 正常)。三个模型均验证过 8 连发无限流。
-      score: "agnes-3.0-pro"
-      tag: "agnes-3.0-pro"
-      ner: "agnes-3.0-pro"
-      summary: "agnes-3.0-pro"
-      chunk_summary: "agnes-3.0-pro"
+      score: "agnes-3.0-flash"
+      tag: "agnes-3.0-flash"
+      ner: "agnes-3.0-flash"
+      summary: "agnes-3.0-flash"
+      chunk_summary: "agnes-3.0-flash"
     timeout_seconds: 90
     max_concurrent: 2
-    # 关推理模式: agnes-3.0-pro 默认先吐 reasoning, 实测 200 max_tokens 全被
-    # reasoning 吃光 (content 空串) —— 这是生产 semantic_filter 33% 失败率的根因。
-    # reasoning_effort=none 后: 1.3s / 17 output tokens, 与 medium (2.2s/172) 同结论。
-    # 官方文档 (agens-25-pro): thinking 仅 Anthropic 兼容协议, OpenAI 兼容走本字段。
+    # 官方文档: Thinking 默认关闭, 仅显式 chat_template_kwargs.enable_thinking=true
+    # 才开启; 这里显式 false 防上游默认变化, 实测 200 / 0.6-0.8s / 正确 JSON。
     extra_request_body:
-      reasoning_effort: "none"
+      chat_template_kwargs:
+        enable_thinking: false
+
+  # 2026-12-19 owner 提供: 七牛云 AI (OpenAI 兼容 https://api.qnaigc.com/v1)。
+  # 模型 qiniu/conatus-free 为免费推理模型。实测 /models 200 含该模型且可用,
+  # 但推理调用多次命中 429 free_campaign_global_limit；默认放 fallback 链第 3 位,
+  # 429 快速失败后落 pi/ollama。主机已登记 egress.py TRUSTED_LLM_HOSTS。
+  qiniu:
+    type: openai_compatible
+    api_key_env: "QINIU_API_KEY"
+    base_url: "https://api.qnaigc.com/v1"
+    models:
+      score: "qiniu/conatus-free"
+      tag: "qiniu/conatus-free"
+      ner: "qiniu/conatus-free"
+      summary: "qiniu/conatus-free"
+      chunk_summary: "qiniu/conatus-free"
+    timeout_seconds: 90
+    max_concurrent: 1
 
   # 2026-09-18 方案 B: pi provider (第 5 种 type) — earendil-works agent harness
   # 子进程通道 (pi -p --mode json, NDJSON 输出), 认证自管 ~/.pi/agent/auth.json,
@@ -150,37 +173,28 @@ task_overrides:
   # (无 fallback 链), 指向未运行的 ollama = evaluate/gate_detect 必败
   # (审计发现 #3: t1_score override 劫持 AIService)。ollama 可用时如需
   # 切回本地, 改回 provider: ollama 即可。
-  # 2026-09-19: 改指 pi —— STANDARD 档路由锚点, score / ner 以及未知任务
-  # semantic_filter / ai_classify (get_tier 默认 STANDARD) 四任务统一首选 pi,
-  # 失败自动落 fallback_order (ollama→sensenova→qwen→openai)。
-  # 注意: AIService evaluate/gate_detect 同锚此 override, 一并 pi 首选。
+  # 历史: 2026-09-19 本档曾改指 pi (model 空串走 pi 默认上游); 2026-12-19
+  # 起为三云主链锚点 agnes/agnes-3.0-flash (见下方 t1_score 注释)。
   # max_tokens 50→512: 此档现承载 NER 实体 JSON / 语义 verdict JSON,
   # 50 tokens 必截断 (score 本身输出极短, 上调无副作用)。
-  # P0-1 (v0.8.6): model 保持空串 — gateway._resolve_model 现已真实消费
-  # override.model, 而裸模型名 (claude-sonnet-4-5) 在 pi 0.87.1 跨 3 provider
-  # 歧义且无已认证项 → rc=1 (见上方 2026-09-27 注)。owner pi auth 全限定名
-  # (provider/model) 后再填; 空串 = 不下传 --model, 走 pi 默认上游。
   t1_score:
-    # v0.8.10 P0-b B2.1 (2026-11-28): 按 PRD §7 收拢 pi —— override 指 pi,
-    # model 留空走 pi 默认上游 (pi 子进程认证自管 ~/.pi/agent/auth.json,
-    # 已实测 rc=0 + 正常文本)。执行门 = P0 管线冒烟 (score/summary/NER/verdict,
-    # verdict 位实现为 semantic_filter), 结果见 DEV-0426; 不稳则回退 sensenova 并留痕。
-    provider: pi
-    model: ""
+    # 2026-12-19: 三云主链时代把 STANDARD 档锚点从 pi 改为 agnes-3.0-flash
+    # (owner 要求; 实测 0.6-0.8s、JSON 正确)。AIService evaluate/gate_detect
+    # 与 model_router evaluate 同锚此 override, 失败仍走 fallback_order 全链。
+    provider: agnes
+    model: agnes-3.0-flash
     temperature: 0.0
     max_tokens: 512
   # HEAVY 档入口 (当前唯一生产调用方 = 深度阅读)。
-  # 原为 openai/gpt-4o, 但实测 OPENAI_API_KEY 未配置 → 该链必然失败,
-  # deep_reads 表因此长期 0 行。sensenova 是唯一持凭据且实测可达的通道。
-  # v0.7.4-image: 升级到 deepseek-v4-pro (spike 验过 meeting 真输出), yaml-only
-  # 改动 → deep_read 路由自动生效, 零代码改动。
+  # 2026-12-19: deepseek-v4.1-flash 已不在 sensenova /v1/models 列表 →
+  # 改用列表中可用的 sensenova-6.8-flash (1M ctx, 实测 0.6-0.9s)。
   t3_summary:
     provider: sensenova
-    model: deepseek-v4.1-flash
+    model: sensenova-6.8-flash
     temperature: 0.3
     max_tokens: 1600
-  # FLASH 档 (summarize/chunk_summary): ollama 优先, 离线时经
-  # fallback_order 落到 sensenova (LLMService 有降级链, 与 t1_score 不同)
+  # FLASH 档 (summarize/chunk_summary): sensenova 轻量模型 flash-lite
+  # (thinking disabled 必需); 失败时经 fallback_order 落到后续通道。
   t3_chunk_summary:
     provider: sensenova
     model: sensenova-6.8-flash-lite
@@ -197,28 +211,22 @@ task_overrides:
     watermark: false
 
   # ── 2026-12-08 DEV-0532: 准入闸门 + 分阶段加工 (GATE 档) ──────────────
-  # 为什么单列而不复用 t1_score: t1_score 指向 pi 子进程, 实测闸门任务
-  # 先等 pi 超时 90s 才降级到 agnes (单条 91.6s)。闸门是每条资讯都要过的
-  # 高频路径, 必须直连云端。三条 override 用同一 provider/model,
-  # 但 max_tokens 与温度按任务分离 (闸门短、结构化长、导读自然)。
-  #
-  # 实测依据 (48 条人工标注真实资讯): agnes-3.0-pro 精确率 0.89 / 召回率
-  # 0.94 / 单条 1.4s / 0 错误; 10 并发 10/10 成功。
-  # agnes-2.5-pro-theta|beta 在 10 并发下只有 4/10 成功 (429), 不作默认。
+  # 闸门是每条资讯都要过的高频路径, 必须直连云端; 三条 override 共用
+  # agnes-3.0-flash (2026-12-19 owner 指定), max_tokens 与温度按任务分离。
   gate_verdict:
     provider: agnes
-    model: agnes-3.0-pro
+    model: agnes-3.0-flash
     temperature: 0.0
     max_tokens: 200
   enrich_struct:
     provider: agnes
-    model: agnes-3.0-pro
+    model: agnes-3.0-flash
     temperature: 0.0
     max_tokens: 900
   # 导读允许少量措辞自由度; 0.3 与既有 t3_summary 同档
   enrich_brief:
     provider: agnes
-    model: agnes-3.0-pro
+    model: agnes-3.0-flash
     temperature: 0.3
     max_tokens: 400
 

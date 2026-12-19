@@ -50,6 +50,8 @@ PLATFORM_PRESETS: tuple[PlatformPreset, ...] = (
     PlatformPreset("minimax", "MiniMax", "https://api.minimax.chat/v1", "MINIMAX_API_KEY"),
     PlatformPreset("siliconflow", "硅基流动", "https://api.siliconflow.cn/v1", "SILICONFLOW_API_KEY"),
     PlatformPreset("hunyuan", "腾讯混元", "https://api.hunyuan.cloud.tencent.com/v1", "HUNYUAN_API_KEY"),
+    PlatformPreset("agnes", "Agnes AI", "https://api.agnes-ai.cn/v1", "AGNES_API_KEY"),
+    PlatformPreset("qiniu", "七牛云 AI", "https://api.qnaigc.com/v1", "QINIU_API_KEY"),
 )
 
 PRESETS_BY_NAME: dict[str, PlatformPreset] = {p.name: p for p in PLATFORM_PRESETS}

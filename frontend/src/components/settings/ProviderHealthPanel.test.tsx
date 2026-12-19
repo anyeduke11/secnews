@@ -23,6 +23,20 @@ interface Routing {
   degraded_unknown?: boolean;
 }
 
+interface Stats7d {
+  total: number;
+  failures: number;
+  success_rate: number | null;
+  p95_latency_ms: number | null;
+  last_error: string | null;
+  last_error_at: string | null;
+  source: string;
+  baseline_at?: string | null;
+  baseline_reason?: string | null;
+  excluded_pre_baseline_total?: number;
+  excluded_pre_baseline_failures?: number;
+}
+
 function provider(name: string, rate60: number, state: string, routing: Routing | null = null) {
   return {
     provider: name,
@@ -37,12 +51,12 @@ function provider(name: string, rate60: number, state: string, routing: Routing 
     stats_7d: {
       total: 100,
       failures: Math.round(rate60 * 100),
-      success_rate: 1 - rate60,
-      p95_latency_ms: 321,
+      success_rate: (1 - rate60) as number | null,
+      p95_latency_ms: 321 as number | null,
       last_error: null as string | null,
       last_error_at: null as string | null,
       source: 'llm_usage_log (7d)',
-    },
+    } as Stats7d,
     routing,
   };
 }
@@ -73,6 +87,36 @@ it('degrades provider with 5m failure ≥20% or open breaker', async () => {
   expect(rows[1]).toHaveTextContent('pi');
   expect(rows[1]).not.toHaveTextContent('degraded');
   expect(screen.getByTestId('degraded-banner')).toHaveTextContent('外部 provider degraded 1');
+});
+
+it('外部仍有健康通道时，横幅不得宣称由 pi 承接', async () => {
+  mockFetch({
+    ok: true,
+    providers: {
+      agnes: provider('agnes', 0.82, 'open', { allowed: false, reasons: ['breaker'] }),
+      qiniu: provider('qiniu', 0, 'closed', { allowed: true, reasons: [] }),
+      pi: provider('pi', 0, 'closed', { allowed: true, reasons: [] }),
+    },
+  });
+  render(<ProviderHealthPanel />);
+  const banner = await screen.findByTestId('degraded-banner');
+  expect(banner).toHaveTextContent('外部 provider degraded 1');
+  expect(banner).toHaveTextContent('仍有健康通道承接');
+  expect(banner).not.toHaveTextContent('由兜底通道 pi 承接');
+});
+
+it('外部全断且 pi 自身不可用时，横幅如实说明 pi 不可用', async () => {
+  mockFetch({
+    ok: true,
+    providers: {
+      agnes: provider('agnes', 0.82, 'open', { allowed: false, reasons: ['breaker'] }),
+      pi: provider('pi', 0, 'open', { allowed: false, reasons: ['breaker'] }),
+    },
+  });
+  render(<ProviderHealthPanel />);
+  const banner = await screen.findByTestId('degraded-banner');
+  expect(banner).toHaveTextContent('兜底通道 pi 不可用');
+  expect(banner).not.toHaveTextContent('由兜底通道 pi 承接');
 });
 
 it('60m 失败 ≥20% 但路由放行 → 不标 degraded（判定只认路由结论，N-R3-1）', async () => {
@@ -188,7 +232,7 @@ it('routing 缺失（旧后端）→ 只认 breaker open，不臆测 5m / 7 日'
 });
 
 it('pi 被 7 日豁免（routing 放行）但后端标 seven_day_degraded → 显示「7 日降级 · 仍承接」', async () => {
-  // D3=b：pi 是显式主通道，7 日 degraded 不排除路由（routing.allowed=true），
+  // D18：pi 降为三云主链下的兜底通道，保留 7 日豁免（routing.allowed=true），
   // 但 PRD 要求「pi degraded 时必须 UI 标注」。判定由后端给出，前端只呈现。
   const pi = provider('pi', 0, 'closed', {
     allowed: true, reasons: [], seven_day_degraded: true,
@@ -308,4 +352,23 @@ it('接口失败显示错误与重试', async () => {
   mockFetch({}, false);
   render(<ProviderHealthPanel />);
   expect(await screen.findByText(/健康度读取失败/)).toBeInTheDocument();
+});
+
+it('显示评估基线说明 (2026-12-19 轮换后聚合只看基线后调用)', async () => {
+  const agnes = provider('agnes', 0, 'closed', { allowed: true, reasons: [] });
+  agnes.stats_7d = {
+    total: 0, failures: 0, success_rate: null, p95_latency_ms: null,
+    last_error: null, last_error_at: null, source: 'llm_usage_log (7d)',
+    baseline_at: '2026-12-19T01:30:00+00:00',
+    baseline_reason: 'key + endpoint rotation',
+    excluded_pre_baseline_total: 871,
+    excluded_pre_baseline_failures: 871,
+  };
+  mockFetch({ ok: true, providers: { agnes } });
+  render(<ProviderHealthPanel />);
+
+  const row = await screen.findByTestId('provider-row');
+  expect(row).not.toHaveTextContent('degraded');
+  expect(screen.getByTestId('stats-baseline-note')).toHaveTextContent('基线 2026-12-19 起');
+  expect(screen.getByTestId('stats-baseline-note')).toHaveTextContent('近7日基线前排除 871 次');
 });

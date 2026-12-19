@@ -23,9 +23,36 @@ def test_real_provider_hosts_pass():
         "https://api.openai.com/v1",
         "https://dashscope.aliyuncs.com/compatible-mode/v1",
         "https://api.anthropic.com/v1",
-        "https://apihub.agnes-ai.com/v1",  # v0.8.10 P2 常驻 provider
+        "https://api.agnes-ai.cn/v1",      # 2026-12-19 Agnes 新基址
+        "https://api.qnaigc.com/v1",       # 2026-12-19 七牛云 AI
     ):
         assert check_credential_egress(url) == host_of(url)
+
+
+def test_all_yaml_https_provider_hosts_registered():
+    """config/llm.yaml 每个 https provider 主机都必须在代码白名单登记（新增 provider 自动报警）。"""
+    from backend.config.llm_schema import load_llm_config
+
+    cfg = load_llm_config()
+    assert cfg is not None
+    checked = 0
+    for name, pcfg in cfg.providers.items():
+        base = pcfg.base_url or ""
+        if not base.startswith("https://"):
+            continue  # 本机 ollama (http) 不发凭据, 不在本门禁范围
+        host = host_of(base)
+        assert host in TRUSTED_LLM_HOSTS, (
+            f"{name} base_url host {host!r} 未登记 TRUSTED_LLM_HOSTS"
+        )
+        checked += 1
+    assert checked >= 3
+
+
+def test_legacy_agnes_host_no_longer_trusted(monkeypatch):
+    """2026-12-19 Agnes 迁移到 api.agnes-ai.cn；旧域必须被拒绝。"""
+    monkeypatch.delenv("HOTSPOT_LLM_ALLOWED_HOSTS", raising=False)
+    with pytest.raises(EgressNotAllowedError):
+        check_credential_egress("https://apihub.agnes-ai.com/v1")
 
 
 def test_plaintext_http_refused_even_for_trusted_host():

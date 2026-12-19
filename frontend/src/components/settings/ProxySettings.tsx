@@ -151,7 +151,7 @@ export function ProxySettings({ open }: ProxySettingsProps) {
           国内站命中绕行清单永远直连, 不会被送到海外出口.
           {coversAiEgress
             ? ' AI 模型出口 (Agnes / OpenAI 等) 使用同一套代理规则。'
-            : ' 注意: 当前 AI 主力引擎 pi 以子进程方式自行出网, 不受此代理控制; 云端 API (Agnes 等) 走此代理。'}
+            : ' 注意: 兜底通道 pi 以子进程方式自行出网、ollama 为本机回环, 不受此代理控制; 云端 API (Agnes / SenseNova / 七牛等) 走此代理。'}
         </p>
       </div>
 

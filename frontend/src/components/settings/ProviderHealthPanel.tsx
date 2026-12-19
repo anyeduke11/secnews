@@ -6,8 +6,8 @@
  * 面板只呈现「这一次调用会不会被放行」及其命中原因（熔断 / 7 日 / 24h / 5m）。判定集单一处，
  * 杜绝面板与路由两套口径漂移。
  * 1m / 60m 失败率仅作展示，路由从不看这两个窗口。
- * pi 是 D3=b 显式主通道：7 日 degraded 仍可承接，故 `routing.allowed=true` 且
- * `reasons=[]`；若 24h / 5m / 熔断命中则同样被排除，不留后门。
+ * pi 是兜底通道（D18，覆盖 D3=b）：7 日 degraded 仍可承接（保留兜底豁免），故
+ * `routing.allowed=true` 且 `reasons=[]`；若 24h / 5m / 熔断命中则同样被排除，不留后门。
  */
 import { useCallback, useEffect, useState } from 'react';
 import { AsyncState } from '../../primitives/AsyncState';
@@ -28,6 +28,11 @@ interface ProviderStats7d {
   last_error: string | null;
   last_error_at: string | null;
   source?: string;
+  /** 2026-12-19: 凭据/端点轮换后设置的评估基线时刻 (聚合只统计其后调用)。 */
+  baseline_at?: string | null;
+  baseline_reason?: string | null;
+  excluded_pre_baseline_total?: number;
+  excluded_pre_baseline_failures?: number;
 }
 
 interface ProviderStats24h extends ProviderStats7d {
@@ -127,11 +132,11 @@ export function degradeReasons(p: ProviderHealth): string[] {
 /**
  * 7 日降级是否由后端判定为「已降级」。**只读后端结论，前端不算阈值。**
  *
- * 为什么需要它: pi 是 D3=b 显式主通道，7 日 degraded 时 `routing.allowed=true`
- * 且 `reasons=[]`，于是 `isDegraded` 为假 → 行上不会出现 degraded 徽标。
- * 但 PRD 明确要求「pi degraded 时必须 UI 标注」，否则用户看到的是「一切正常」
- * 而实际主通道正在大面积失败。判定由 `route_gate` 产出（`seven_day_degraded`），
- * 本函数只做透传 —— 前端不复刻阈值（PRD FR-6，R8 阻塞 3）。
+ * 为什么需要它: pi（2026-12-19 D18 起为三云主链下的兜底通道）保留 7 日豁免，
+ * 7 日 degraded 时 `routing.allowed=true` 且 `reasons=[]`，于是 `isDegraded`
+ * 为假 → 行上不会出现 degraded 徽标。但 PRD 明确要求「pi degraded 时必须 UI 标注」，
+ * 否则用户看到的是「一切正常」而实际兜底通道正在大面积失败。判定由 `route_gate`
+ * 产出（`seven_day_degraded`），本函数只做透传 —— 前端不复刻阈值（PRD FR-6，R8 阻塞 3）。
  * 旧后端缺该字段时按「未降级」处理（少标不可错标）。
  */
 export function isPiSevenDayDegraded(p: ProviderHealth): boolean {
@@ -163,15 +168,28 @@ export function ProviderHealthPanel() {
 
   const providers = data ? Object.values(data.providers ?? {}) : [];
   const degraded = providers.filter(isDegraded);
+  const nonPiProviders = providers.filter(p => p.provider !== 'pi');
   const externalDegraded = degraded.filter(p => p.provider !== 'pi').length;
+  const allExternalDegraded = nonPiProviders.length > 0 && externalDegraded === nonPiProviders.length;
+  const piProvider = providers.find(p => p.provider === 'pi');
+  const piAvailable = !!piProvider && !isDegraded(piProvider);
+  // 只有「外部通道全部 degraded 且 pi 自身被放行」时才说由 pi 承接；
+  // 仍有健康云通道时不得承诺 pi 承接，pi 被 breaker/5m/24h 排除时如实说明。
+  const degradedBanner = externalDegraded === 0
+    ? null
+    : allExternalDegraded && piAvailable
+      ? `外部 provider degraded ${externalDegraded} 个（全部）→ 由兜底通道 pi 承接（7 日豁免）`
+      : allExternalDegraded
+        ? `外部 provider degraded ${externalDegraded} 个（全部），兜底通道 pi 不可用`
+        : `外部 provider degraded ${externalDegraded} 个（仍有健康通道承接）`;
 
   return (
     <div className="st-card" data-testid="provider-health-panel">
       <h3>AI Provider 健康</h3>
       <p className="st-raildesc">
         1m / 5m / 60m 失败率 + 7 日与 24h 成功率/P95 · degraded 取自后端路由门禁结论
-        （熔断 / 5m ≥20% / 24h 灾难性失败 / 外部 7 日 ≥20%；1m 与 60m 仅展示）· pi 为主通道，
-        7 日 degraded 仍承接但显式标注
+        （熔断 / 5m ≥20% / 24h 灾难性失败 / 外部 7 日 ≥20%；1m 与 60m 仅展示）· pi 为兜底通道
+        （D18），7 日 degraded 仍承接但显式标注
       </p>
       <p className="st-raildesc" data-testid="pct-precision-note">
         百分比为四舍五入展示值；是否 degraded 由后端按整数计数判定，两者可能
@@ -183,9 +201,9 @@ export function ProviderHealthPanel() {
         <span className="flex-1" />
         <button type="button" className="st-btn ghost" onClick={() => void reload()}>刷新</button>
       </div>
-      {externalDegraded > 0 && (
+      {degradedBanner && (
         <div className="st-raildesc" data-testid="degraded-banner" style={{ color: 'var(--color-warning)' }}>
-          外部 provider degraded {externalDegraded} 个 → 默认路由收敛到本地 pi 通道
+          {degradedBanner}
         </div>
       )}
 
@@ -201,7 +219,7 @@ export function ProviderHealthPanel() {
             const bad = isDegraded(p);
             const reasons = degradeReasons(p);
             // pi 被 7 日豁免时 routing.allowed=true，上面不会标 degraded；
-            // 这里单独补一条「主通道 7 日降级」提示，满足 D3=b 的显式标注要求。
+            // 这里单独补一条「兜底通道 7 日降级」提示，满足 D18 显式标注要求。
             const pi7dBad = p.provider === 'pi' && !bad && isPiSevenDayDegraded(p);
             return (
               <li
@@ -222,6 +240,12 @@ export function ProviderHealthPanel() {
                   <div className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="provider-7d">
                     7 日成功率 {pct(p.stats_7d?.success_rate)} · P95 {p.stats_7d?.p95_latency_ms ?? '—'}ms
                     {p.stats_7d?.last_error ? ` · 最近错误 ${p.stats_7d.last_error}` : ''}
+                    {p.stats_7d?.baseline_at ? (
+                      <span data-testid="stats-baseline-note">
+                        {' '}· 基线 {String(p.stats_7d.baseline_at).slice(0, 10)} 起
+                        {` (近7日基线前排除 ${p.stats_7d.excluded_pre_baseline_total ?? 0} 次)`}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="provider-24h">
                     24h 成功率 {pct(p.stats_24h?.success_rate)} · P95 {p.stats_24h?.p95_latency_ms ?? '—'}ms

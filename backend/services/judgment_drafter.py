@@ -5,7 +5,7 @@
 不回落默认值、不缓存伪内容 (P0-6 纪律延续)。
 
 - HEAVY 档: ``task="report"`` → model_router TASK_TIER_MAP → t3_summary
-  (config/llm.yaml: sensenova deepseek-v4-pro), 零配置改动命中重档。
+  (config/llm.yaml: sensenova sensenova-6.8-flash), 零配置改动命中重档。
 - 同步桥: 服务层同步调用, 仿 action_service/auto_classifier 用
   ``asyncio.run(ai_service.generate_text(...))``。
 - md 渲染供批准后 Artifact 落盘, 正文内嵌证据 url (Source 原文),

@@ -53,8 +53,8 @@ def test_evaluate_without_scenario_uses_legacy_path(client):
     assert "model" not in d
 
 
-def test_evaluate_with_scenario_deep_picks_deepseek(client, monkeypatch):
-    """scenario=deep → model 走 yaml t3_summary (e620b20: deepseek-v4.1-flash)."""
+def test_evaluate_with_scenario_deep_picks_t3_summary(client, monkeypatch):
+    """scenario=deep → provider/model 跟随 yaml t3_summary 并实际传入 evaluate_article。"""
     fake = {
         "ok": True,
         "provider": "sensenova",
@@ -63,12 +63,23 @@ def test_evaluate_with_scenario_deep_picks_deepseek(client, monkeypatch):
         "key_points": ["a"],
         "summary": "ok",
     }
+    captured = {}
 
-    async def fake_evaluate(*_a, **_kw):
+    async def fake_evaluate(*_a, **kw):
+        captured.update(kw)
         return fake
 
     monkeypatch.delenv("HOTSPOT_SCENARIO_DEEP_MODEL", raising=False)
-    with patch("backend.services.ai_hub.evaluate_article", new=fake_evaluate):
+    from pathlib import Path
+
+    import yaml
+    yaml_path = Path(__file__).resolve().parents[2] / "config" / "llm.yaml"
+    ov = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))[
+        "task_overrides"
+    ]["t3_summary"]
+    with patch(
+        "backend.services.ai_hub.scenarios._settings_lookup", return_value=""
+    ), patch("backend.services.ai_hub.evaluate_article", new=fake_evaluate):
         r = client.post(
             "/api/llm/evaluate",
             json={"content": "x" * 20, "scenario": "deep"},
@@ -76,49 +87,86 @@ def test_evaluate_with_scenario_deep_picks_deepseek(client, monkeypatch):
     assert r.status_code == 200
     d = r.json()
     assert d["ok"] is True
-    assert d["model"] == "deepseek-v4.1-flash", (
-        f"scenario=deep 应得 yaml t3_summary.model, 实际 {d.get('model')!r}"
+    assert d["model"] == ov["model"], (
+        f"scenario=deep 应得 yaml t3_summary.model={ov['model']!r}, 实际 {d.get('model')!r}"
     )
-    assert d["provider"] == "sensenova"
+    assert d["provider"] == ov["provider"]
+    # 2026-12-19 修复: model 必须真正传给 evaluate_article（此前仅结果回写 label,
+    # 实际出站仍用 provider.models.score）。
+    assert captured.get("provider") == ov["provider"]
+    assert captured.get("model") == ov["model"]
 
 
-def test_evaluate_with_scenario_light_picks_flash_lite(client, monkeypatch):
-    """scenario=light → model 走 yaml t1_score (DEV-0180 接线后为 pi/claude-sonnet-4-5)。"""
+def test_evaluate_with_scenario_light_follows_t1_score(client, monkeypatch):
+    """scenario=light → provider/model 跟随 yaml t1_score。"""
     fake = {
-        "ok": True, "provider": "sensenova", "quality_score": 7.0,
+        "ok": True, "provider": "agnes", "quality_score": 7.0,
         "verdict": "ok", "key_points": ["a"], "summary": "ok",
     }
+    captured = {}
 
-    async def fake_evaluate(*_a, **_kw):
+    async def fake_evaluate(*_a, **kw):
+        captured.update(kw)
         return fake
 
     monkeypatch.delenv("HOTSPOT_SCENARIO_LIGHT_MODEL", raising=False)
-    with patch("backend.services.ai_hub.evaluate_article", new=fake_evaluate):
+    from pathlib import Path
+
+    import yaml
+    yaml_path = Path(__file__).resolve().parents[2] / "config" / "llm.yaml"
+    ov = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))[
+        "task_overrides"
+    ]["t1_score"]
+    with patch(
+        "backend.services.ai_hub.scenarios._settings_lookup", return_value=""
+    ), patch("backend.services.ai_hub.evaluate_article", new=fake_evaluate):
         r = client.post(
             "/api/llm/evaluate",
             json={"content": "x" * 20, "scenario": "light"},
         )
     assert r.status_code == 200
     d = r.json()
-    # 期望值动态取自 llm.yaml t1_score.model — 契约是 "light 跟随 t1_score
-    # override", 模型名随 llm.yaml 演进, 写死会随配置切换碎掉。
-    # P0-1 后 t1_score.model='' (pi 空串语义: 不下传 --model) — 空串时
-    # resolve 合法回落 provider.models.score, 只断言 ok 不断言具体模型。
+    assert d["model"] == ov["model"]
+    assert d["provider"] == ov["provider"]
+    assert captured.get("provider") == ov["provider"]
+    assert captured.get("model") == ov["model"]
+
+
+def test_evaluate_with_scenario_and_provider_pairs_model(client, monkeypatch):
+    """scenario + 显式 provider 同传：model 取该 provider 的场景档位，不错配。"""
+    captured = {}
+
+    async def fake_evaluate(*_a, **kw):
+        captured.update(kw)
+        return {
+            "ok": True, "provider": kw.get("provider"), "quality_score": 7.0,
+            "verdict": "ok", "key_points": ["a"], "summary": "ok",
+        }
+
     from pathlib import Path
 
     import yaml
     yaml_path = Path(__file__).resolve().parents[2] / "config" / "llm.yaml"
-    expected = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))[
-        "task_overrides"
-    ]["t1_score"]["model"]
-    if expected:
-        assert d["model"] == expected, (
-            f"scenario=light 应得 yaml t1_score.model={expected!r}, 实际 {d.get('model')!r}"
+    cfg = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+    monkeypatch.delenv("HOTSPOT_SCENARIO_LIGHT_MODEL", raising=False)
+    monkeypatch.delenv("HOTSPOT_SCENARIO_DEEP_MODEL", raising=False)
+    with patch(
+        "backend.services.ai_hub.scenarios._settings_lookup", return_value=""
+    ), patch("backend.services.ai_hub.evaluate_article", new=fake_evaluate):
+        r1 = client.post(
+            "/api/llm/evaluate",
+            json={"content": "x" * 20, "scenario": "light", "provider": "qiniu"},
         )
-    else:
-        assert d.get("model"), (
-            "scenario=light 在 yaml 空 model 下应回落 provider.models.score (非空)"
+        assert r1.status_code == 200
+        assert captured["provider"] == "qiniu"
+        assert captured["model"] == cfg["providers"]["qiniu"]["models"]["score"]
+        r2 = client.post(
+            "/api/llm/evaluate",
+            json={"content": "x" * 20, "scenario": "deep", "provider": "agnes"},
         )
+        assert r2.status_code == 200
+        assert captured["provider"] == "agnes"
+        assert captured["model"] == cfg["providers"]["agnes"]["models"]["summary"]
 
 
 def test_evaluate_with_invalid_scenario_returns_ok_false(client):

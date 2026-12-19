@@ -134,7 +134,7 @@ class CircuitBreaker:
             self._probe_granted_at = 0.0
 
     def snapshot(self) -> dict:
-        """只读状态快照 — 供 /api/llm/health (Day 4) 输出。"""
+        """只读状态快照 — 供 /api/observability/llm/health (Day 4) 输出。"""
         with self._lock:
             return {
                 "state": self._state,

@@ -82,13 +82,11 @@ def test_llm_disabled_when_no_key(gate, ctx, monkeypatch):
     v4.4 重构后 LLM 检测委托 ai_service；monkeypatch 其凭据解析与
     ollama 探测，隔离外部网络/本机 ollama 时序影响。
     """
-    import os
-
     from backend.services import ai_hub as ai_mod
 
-    for k in ("SENSENOVA_API_KEY", "OPENAI_API_KEY", "QWEN_API_KEY",
-              "ANTHROPIC_API_KEY"):
-        os.environ.pop(k, None)
+    for k in ("AGNES_API_KEY", "SENSENOVA_API_KEY", "QINIU_API_KEY",
+              "OPENAI_API_KEY", "QWEN_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(ai_mod.AIService, "_resolve_api_key", lambda self, provider=None: "")
     monkeypatch.setattr(ai_mod.AIService, "_ollama_up", staticmethod(lambda *a, **k: False))
     assert gate._llm_detect("标题", "摘要", ctx) is None
@@ -115,6 +113,7 @@ def test_gate_detect_parses_content(monkeypatch):
         captured["url"] = url
         captured["headers"] = headers or {}
         captured["model"] = json["model"]
+        captured["body"] = json
         captured["has_system"] = any(
             m["role"] == "system" for m in json["messages"]
         )
@@ -127,6 +126,8 @@ def test_gate_detect_parses_content(monkeypatch):
     assert captured["url"].startswith("https://token.sensenova.cn")
     assert captured["model"] == "sensenova-6.8-flash-lite"
     assert captured["has_system"] is True
+    # 2026-12-19: AIService 直调必须合并 provider.extra_request_body
+    assert captured["body"]["thinking"] == {"type": "disabled"}
 
 
 def test_gate_detect_network_fail_degrades(monkeypatch):

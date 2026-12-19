@@ -2,8 +2,8 @@
 
 PRD §2.2: deep/light/image 三档各自 fallback 顺序; health 数据作为排序输入。
 
-- **仅 deep 场景重排** (质量感知: sensenova → anthropic → openai → qwen →
-  ollama); light (评分/摘要/NER 热路径) 保持配置 fallback_order — 既有行为
+- **仅 deep 场景重排** (质量感知: sensenova → agnes → qiniu → pi → anthropic → openai →
+  qwen → ollama); light (评分/摘要/NER 热路径) 保持配置 fallback_order — 既有行为
   零变化, 爆炸半径最小; image 为单 provider 直连 (见 image_service), 无链可排。
 - **health 作为排序输入的实现方式**: 权重只决定"尝试偏好顺序", OPEN 的
   provider 由 gateway 循环头的 breaker 检查跳过 (Day 3) — 两者叠加即
@@ -13,7 +13,8 @@ PRD §2.2: deep/light/image 三档各自 fallback 顺序; health 数据作为排
 from __future__ import annotations
 
 SCENARIO_FALLBACK_WEIGHTS: dict[str, list[str] | None] = {
-    "deep": ["sensenova", "anthropic", "openai", "qwen", "ollama"],
+    # 2026-12-19: 三云通道纳 deep 质量偏好, 避免 agnes/qiniu/pi 被当「表外」缀尾。
+    "deep": ["sensenova", "agnes", "qiniu", "pi", "anthropic", "openai", "qwen", "ollama"],
     "light": None,
     "image": None,
 }

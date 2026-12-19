@@ -61,7 +61,7 @@ class AIService:
     # OpenAI 兼容 /chat/completions 的 provider。未在名单内的一律 ok:false,
     # 不再回退到 sensenova 端点 (否则会拿 A 家 key 打 B 家域名, 即凭据跨域泄漏)。
     EVAL_SUPPORTED_PROVIDERS: ClassVar[frozenset[str]] = frozenset(
-        {"sensenova", "agnes", "openai", "qwen", "ollama"}
+        {"sensenova", "agnes", "qiniu", "openai", "qwen", "ollama"}
     )
     # 401/403 连续失败熔断 (A-1): 达到阈值后冷却 AUTH_COOLDOWN_S 秒不再出站。
     AUTH_FAIL_THRESHOLD = 3
@@ -85,21 +85,57 @@ class AIService:
 
     @classmethod
     def _base_url(cls, provider: str) -> str:
-        """chat 端点 base（不含路径后缀；openai 系拼 /chat/completions）。"""
+        """chat 端点 base（不含路径后缀；openai 系拼 /chat/completions）。
+
+        安全约束（2026-12-19 复核）：只有明确声明过的 provider 才允许回退到
+        历史常量；未声明或 base_url 为空的非 ollama provider 直接抛错，
+        绝不默认落到 sensenova/openai 等其他厂商端点（防跨域凭据泄漏）。
+        """
         pcfg = cls._provider_cfg(provider)
-        if pcfg is not None and pcfg.base_url:
-            return pcfg.base_url.rstrip("/")
-        return cls.FALLBACK_BASE_URLS.get(
-            provider, cls.FALLBACK_BASE_URLS["sensenova"])
+        if pcfg is not None:
+            if pcfg.base_url:
+                return pcfg.base_url.rstrip("/")
+            if provider == "ollama":
+                return cls.FALLBACK_BASE_URLS["ollama"]
+            raise ValueError(f"provider {provider!r} 未配置 base_url，拒绝回退到其他厂商端点")
+        legacy = cls.FALLBACK_BASE_URLS.get(provider)
+        if legacy:
+            return legacy
+        raise ValueError(f"provider {provider!r} 未在 llm.yaml 声明且无历史 base_url")
 
     @classmethod
     def _eval_model(cls, provider: str) -> str:
-        """evaluate / gate_detect 所用模型。"""
+        """evaluate / gate_detect 所用模型（未声明时返回空串，不冒用他家模型）。"""
         pcfg = cls._provider_cfg(provider)
         if pcfg is not None:
             return pcfg.models.score
-        return cls.FALLBACK_EVAL_MODELS.get(
-            provider, cls.FALLBACK_EVAL_MODELS["sensenova"])
+        return cls.FALLBACK_EVAL_MODELS.get(provider, "")
+
+    @classmethod
+    def _api_key_env_name(cls, provider: str) -> str | None:
+        """provider → 密钥环境变量名；未声明且非 sensenova 时返回 None。
+
+        2026-12-19 复核：此前缺 api_key_env 时一律读 SENSENOVA_API_KEY，
+        可能把 SenseNova key 发往其他厂商域名；现在未知 provider 不借用他家 key。
+        """
+        pcfg = cls._provider_cfg(provider)
+        if pcfg is not None:
+            if pcfg.api_key_env:
+                return pcfg.api_key_env
+            return "SENSENOVA_API_KEY" if provider == "sensenova" else None
+        return "SENSENOVA_API_KEY" if provider == "sensenova" else None
+
+    @classmethod
+    def _request_extras(cls, provider: str) -> dict:
+        """provider 的扩展请求体 (如 sensenova 关 thinking / agnes 关思考)。
+
+        2026-12-19: 此前仅 gateway 应用 extra_request_body; AIService 直调的
+        evaluate/gate_detect 漏掉此字段 → sensenova 推理吃光 max_tokens。
+        """
+        pcfg = cls._provider_cfg(provider)
+        if pcfg is None or not pcfg.extra_request_body:
+            return {}
+        return dict(pcfg.extra_request_body)
 
     @staticmethod
     def _resolve_provider() -> str:
@@ -172,7 +208,7 @@ class AIService:
     def provider_health() -> dict:
         """v0.8.1 Day 3: 全 provider 健康度快照 (窗口 + breaker 状态)。
 
-        供 /api/llm/health (Day 4) 与运维诊断消费; 失败返回空 dict
+        供 /api/observability/llm/health (Day 4) 与运维诊断消费; 失败返回空 dict
         (观测不可拖垮业务)。数据源自 ProviderHealth 单例 — gateway 与
         image_service 的真实调用结果都已回写 (PRD §2.2 数据闭环)。
         """
@@ -191,10 +227,8 @@ class AIService:
         """
         import os
         p = provider or self._resolve_provider()
-        pcfg = self._provider_cfg(p)
-        env_name = (pcfg.api_key_env if pcfg is not None else None) \
-            or "SENSENOVA_API_KEY"
-        return os.environ.get(env_name, "")
+        env_name = self._api_key_env_name(p)
+        return os.environ.get(env_name, "") if env_name else ""
 
     def _key_source(self, provider: str | None = None) -> str:
         """解析路径打标 (env|none) — 2026-11-19 起仅 env 一个来源。
@@ -204,10 +238,8 @@ class AIService:
         """
         import os
         p = provider or self._resolve_provider()
-        pcfg = self._provider_cfg(p)
-        env_name = (pcfg.api_key_env if pcfg is not None else None) \
-            or "SENSENOVA_API_KEY"
-        return "env" if os.environ.get(env_name, "") else "none"
+        env_name = self._api_key_env_name(p)
+        return "env" if env_name and os.environ.get(env_name, "") else "none"
 
     @staticmethod
     def _ollama_up(timeout: float = 1.0) -> bool:
@@ -292,18 +324,23 @@ class AIService:
         provider: str | None = None,
         api_key: str | None = None,
         timeout: float = 20.0,
+        model: str | None = None,
     ) -> dict:
         """用大模型评价文章质量并提炼关键内容。
 
-        返回 { ok, provider, quality_score(0-10), verdict, key_points, summary }。
+        ``model`` 可选覆盖（2026-12-19：场景路由 deep/light 把 router 模型透传到
+        实际出站请求；None = provider 的 score 档）。返回
+        { ok, provider, quality_score(0-10), verdict, key_points, summary }。
         失败时 ok=False + error（不静默降级，便于人工复核/测试）。
         """
         p = provider or self._resolve_provider()
         key = api_key if api_key is not None else self._resolve_api_key(p)
+        effective_model = model or self._eval_model(p)
 
-        # 缓存 (复用 tasks._cache_key 避免重复定义)
+        # 缓存 (复用 tasks._cache_key 避免重复定义); 缓存键必须区分 provider 与
+        # 实际生效 model（含默认档位：热重载换模型后不能命中旧缓存）
         from backend.services.ai_hub.tasks import _cache_key, _est_tokens
-        cache_key = _cache_key("eval", f"{title}|{content}")
+        cache_key = _cache_key("eval", f"{title}|{content}|{p}|{effective_model}")
         if self._cache_get(cache_key) is not None:
             return self._cache_get(cache_key)
 
@@ -314,7 +351,7 @@ class AIService:
                          config_source=self._config_source(), key_source="none")
             return {"ok": False, "provider": p, "error": "provider_unsupported"}
         if self._auth_blocked(p):
-            self._record(p, self._eval_model(p), "evaluate", ok=False,
+            self._record(p, effective_model, "evaluate", ok=False,
                          error="auth_circuit_open", scene="evaluate_article",
                          config_source=self._config_source(),
                          key_source=self._key_source(p))
@@ -323,16 +360,16 @@ class AIService:
         try:
             t0 = time.monotonic()
             if p == "ollama":
-                result = self._call_ollama_eval(title, content, timeout)
+                result = self._call_ollama_eval(title, content, timeout, model=model)
             else:
                 result = self._call_sensenova_eval(
-                    title, content, key, timeout, provider=p
+                    title, content, key, timeout, provider=p, model=model
                 )
             self._note_auth_success(p)
         except Exception as e:
             if self._is_auth_error(e):
                 self._note_auth_failure(p)
-            self._record(p, self._eval_model(p), "evaluate",
+            self._record(p, effective_model, "evaluate",
                          ok=False, error=f"{type(e).__name__}: {e}",
                          latency_ms=(time.monotonic() - t0) * 1000,
                          scene="evaluate_article",
@@ -344,7 +381,7 @@ class AIService:
         result["ok"] = True
         result["provider"] = result.get("provider", p)
         self._cache_set(cache_key, result)
-        self._record(p, self._eval_model(p), "evaluate",
+        self._record(p, effective_model, "evaluate",
                      ok=True,
                      prompt=f"{title}\n{content}",
                      response=result.get("summary", ""),
@@ -456,7 +493,7 @@ class AIService:
     # ------------------------------------------------------------------
     def _call_sensenova_eval(
         self, title: str, content: str, key: str, timeout: float,
-        provider: str = "sensenova",
+        provider: str = "sensenova", model: str | None = None,
     ) -> dict:
         from backend.services.ai_hub.tasks import _eval_prompt, _parse_eval_json
         # A-1: base_url / model 按解析出的 provider 取, 不再硬编码 sensenova
@@ -466,10 +503,11 @@ class AIService:
         prompt = _eval_prompt(title, content)
         url = base_url + "/chat/completions"
         payload = {
-            "model": self._eval_model(provider),
+            "model": model or self._eval_model(provider),
             "messages": [{"role": "user", "content": prompt}],
             "stream": False, "temperature": 0.2, "max_tokens": 600,
         }
+        payload.update(self._request_extras(provider))
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         with httpx.Client(timeout=timeout, proxy=_proxy_for(url)) as client:
             resp = client.post(url, json=payload, headers=headers)
@@ -478,12 +516,14 @@ class AIService:
         raw = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
         return _parse_eval_json(raw, provider=provider)
 
-    def _call_ollama_eval(self, title: str, content: str, timeout: float) -> dict:
+    def _call_ollama_eval(
+        self, title: str, content: str, timeout: float, model: str | None = None,
+    ) -> dict:
         from backend.services.ai_hub.tasks import _eval_prompt, _parse_eval_json
         prompt = _eval_prompt(title, content)
         url = self._base_url("ollama") + "/api/chat"
         payload = {
-            "model": self._eval_model("ollama"),
+            "model": model or self._eval_model("ollama"),
             "messages": [{"role": "user", "content": prompt}],
             "stream": False, "temperature": 0.2, "options": {"num_predict": 600},
         }
@@ -513,6 +553,7 @@ class AIService:
             ],
             "stream": False, "temperature": 0.0, "max_tokens": 8,
         }
+        payload.update(self._request_extras(provider))
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         with httpx.Client(timeout=timeout, proxy=_proxy_for(url)) as client:
             resp = client.post(url, json=payload, headers=headers)

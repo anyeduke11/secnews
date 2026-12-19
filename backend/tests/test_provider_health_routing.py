@@ -1,8 +1,8 @@
 """v0.10.0 FR-6 守卫: degraded provider 不得进入默认路由。
 
-两条口径（D3=b，见 docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-10.md）:
+两条口径（D3=b 遗产；2026-12-19 D18 起 pi 降为兜底通道，见快照 LLM_CHANNEL_SNAPSHOT_2026-12-19）:
 - 实时抖动: 5m 失败率 ≥20%（样本 ≥ min_samples）→ 跳过；
-- 历史可信: 外部 provider 7 日失败率 ≥20% → 跳过；pi 为显式主通道，豁免 7 日检查，
+- 历史可信: 外部 provider 7 日失败率 ≥20% → 跳过；pi 为兜底通道，保留 7 日豁免，
   但仍受 breaker 与 5m 门禁，且面板必须显示其 degraded 状态。
 
 回归背景: 面板文案宣称「≥20% 或 open → 不参与默认路由」, 早期 `_provider_allowed`
@@ -87,7 +87,7 @@ def test_allows_external_provider_with_good_7d(temp_db) -> None:
 
 
 def test_pi_exempt_from_7d_routing_but_visible_as_degraded(temp_db) -> None:
-    """D3=b: pi 是显式主通道 — 7 日 degraded 仍可承接, 但面板必须可见。"""
+    """D18: pi 是兜底通道 — 保留 D3=b 的 7 日豁免, 7 日 degraded 仍可承接, 但面板必须可见。"""
     for _ in range(7):
         _usage("pi", True)
     for _ in range(3):

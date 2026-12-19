@@ -324,9 +324,9 @@ class LLMService:
     def _route_gate(provider_name: str, *, consume_probe: bool = True) -> dict:
         """路由门禁 — 实现在 `ai_hub/route_gate.route_gate`（单一真相源）。
 
-        v0.10.0 FR-6 + §10.2 D3=b：breaker / 外部 7 日 ≥20% / 5m ≥20% 三类排除，
-        pi 豁免 7 日但受 breaker 与 5m 约束。``consume_probe=False`` 为只读预判，
-        供健康面板展示，不占用 half-open 探针。
+        v0.10.0 FR-6 + v0.11.0 D18：breaker / 外部 7 日 ≥20% / 5m ≥20% 三类排除，
+        pi（三云主链下的兜底通道）保留 7 日豁免但受 breaker 与 5m 约束。
+        ``consume_probe=False`` 为只读预判，供健康面板展示，不占用 half-open 探针。
         """
         return route_gate(provider_name, consume_probe=consume_probe)
 
@@ -935,7 +935,11 @@ class LLMService:
                 if tool_choice is not None:
                     payload["tool_choice"] = tool_choice
         else:
-            base_url = cfg.base_url or "https://api.openai.com/v1"
+            base_url = cfg.base_url or ("https://api.openai.com/v1" if cfg.type == "openai" else "")
+            if not base_url:
+                raise ValueError(
+                    f"provider {provider_name or cfg.type} 缺少 base_url，拒绝回退到其他厂商端点"
+                )
             check_credential_egress(base_url)
             url = f"{base_url.rstrip('/')}/chat/completions"
             payload = {
@@ -1100,7 +1104,11 @@ class LLMService:
                 usage_out.update(_extract_usage(data))
             return (data.get("message") or {}).get("content", "") or ""
         if cfg.type in ("openai", "openai_compatible"):
-            base_url = cfg.base_url or "https://api.openai.com/v1"
+            base_url = cfg.base_url or ("https://api.openai.com/v1" if cfg.type == "openai" else "")
+            if not base_url:
+                raise ValueError(
+                    f"provider {provider_name or cfg.type} 缺少 base_url，拒绝回退到其他厂商端点"
+                )
             check_credential_egress(base_url)
             url = f"{base_url.rstrip('/')}/chat/completions"
             payload = {
@@ -1205,7 +1213,11 @@ class LLMService:
     ) -> str:
         """调用 OpenAI API."""
         api_key = self._get_api_key(cfg.api_key_env, provider_name)
-        base_url = cfg.base_url or "https://api.openai.com/v1"
+        base_url = cfg.base_url or ("https://api.openai.com/v1" if cfg.type == "openai" else "")
+        if not base_url:
+            raise ValueError(
+                f"provider {provider_name or cfg.type} 缺少 base_url，拒绝回退到其他厂商端点"
+            )
         # C3: 凭据只允许发往代码侧白名单主机 (base_url 可被同步包写入 llm.yaml)
         check_credential_egress(base_url)
         url = f"{base_url.rstrip('/')}/chat/completions"

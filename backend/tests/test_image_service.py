@@ -75,6 +75,35 @@ def test_generate_200_returns_images(monkeypatch):
     assert isinstance(result["latency_ms"], int)
 
 
+
+def test_image_provider_follows_route_provider(monkeypatch):
+    """2026-12-19: 图片路径使用 route.provider，不再硬编码 sensenova。"""
+    monkeypatch.setenv("HOTSPOT_SCENARIO_IMAGE_MODEL", "agnes-3.0-flash")
+    svc = ImageGenerationService()
+    ai = _mock_ai_resolve_key()
+    seen = {}
+
+    def _base_url(p):
+        seen["provider"] = p
+        return "https://api.agnes-ai.cn/v1"
+
+    ai._base_url.side_effect = _base_url
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"data": [{"url": "https://img.example/x.png"}]}
+
+    async def fake_post(*_args, **_kw):
+        return mock_resp
+
+    with patch.object(svc, "_ai", ai), \
+         patch.object(httpx.AsyncClient, "post", new=fake_post):
+        result = asyncio.run(svc.generate("a cat"))
+
+    assert result["provider"] == "agnes"
+    assert seen["provider"] == "agnes"
+    assert ai._resolve_api_key.call_args.args[0] == "agnes"
+
+
 def test_generate_401_raises(monkeypatch):
     """401 → ImageGenerationError, record_llm_call ok=False 落。"""
     svc = ImageGenerationService()

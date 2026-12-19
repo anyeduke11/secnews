@@ -41,6 +41,14 @@ class TestPresets:
         assert "pi" not in names
         assert any(a["name"] == "pi" for a in AGENT_CHANNELS)
 
+    def test_agnes_and_qiniu_presets_registered(self):
+        """2026-12-19 接入的两个平台必须在模型池可见。"""
+        by_name = {p.name: p for p in PLATFORM_PRESETS}
+        assert by_name["agnes"].base_url == "https://api.agnes-ai.cn/v1"
+        assert by_name["agnes"].key_env == "AGNES_API_KEY"
+        assert by_name["qiniu"].base_url == "https://api.qnaigc.com/v1"
+        assert by_name["qiniu"].key_env == "QINIU_API_KEY"
+
 
 class TestResolveKey:
     def test_env_primary_then_alias(self, monkeypatch):

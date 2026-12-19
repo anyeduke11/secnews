@@ -182,11 +182,14 @@ async def evaluate_article(
     provider: str | None = None,
     api_key: str | None = None,
     timeout: float = 20.0,
+    model: str | None = None,
 ) -> dict:
     """用大模型评价文章质量并提炼关键内容（统一委托 AIService）。
 
     凭据 / 缓存 / 用量 / 限频统一由 ``ai_service`` 管理（env 优先，
-    不再读 settings 表）。返回结构化结果：
+    不再读 settings 表）。``model`` 为 2026-12-19 增加的可选场景覆盖
+    （调用方如 /api/llm/evaluate?scenario= 传入 router 解析出的模型；
+    None = 沿用 provider 的 score 档）。返回结构化结果：
 
         { ok, provider, quality_score(0-10; 模型未给分为 None — P0-6), verdict,
           key_points: [str], summary, error? }
@@ -200,7 +203,7 @@ async def evaluate_article(
     def _call():
         return ai_service.evaluate(
             content, title=title, provider=provider,
-            api_key=api_key, timeout=timeout,
+            api_key=api_key, timeout=timeout, model=model,
         )
 
     # evaluate 为同步阻塞的 httpx 调用，放入线程池避免阻塞事件循环

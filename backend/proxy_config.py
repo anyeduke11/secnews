@@ -465,8 +465,9 @@ def ai_egress_all_via_proxy() -> bool:
 
     httpx 通道 (gateway / service / image_service / pool) 已全部接
     ``proxy_bridge``; 但 ``pi`` 是子进程 (自行管理上游与网络), ``ollama``
-    是本地回环 —— 二者都不受本代理控制。只要有任一在用, 就不能向用户
-    承诺「模型调用也走此代理」(默认 provider 恰好是 pi)。
+    是本地回环 —— 二者都不受本代理控制。默认 provider 与 fallback_order
+    任一包含二者之一, 就不能向用户承诺「模型调用也走此代理」(2026-12-19
+    D18 后 default=agnes, 但 pi/ollama 仍在 fallback 中)。
     """
     try:
         from backend.services.ai_hub import llm_service
@@ -474,7 +475,9 @@ def ai_egress_all_via_proxy() -> bool:
         cfg = getattr(llm_service, "_config", None)
         if cfg is None:
             return False
-        return str(cfg.default_provider).lower() not in {"pi", "ollama"}
+        names = {str(cfg.default_provider).lower()}
+        names.update(str(p).lower() for p in (getattr(cfg, "fallback_order", None) or []))
+        return not (names & {"pi", "ollama"})
     except Exception:
         return False
 

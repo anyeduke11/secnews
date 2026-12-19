@@ -59,7 +59,7 @@ def test_registration_flips_status_and_revocation_falls_back() -> None:
     s = FakeSettings()
     snap = _snap(allowed={"pi": True})
     reg = register_degraded_mode(
-        reason="pi 主通道 7 日成功率 36.8% < 80%",
+        reason="外部 provider 7 日成功率 36.8% < 80%",
         basis="PRD §10.2 D17=a + owner 豁免",
         snapshot=snap,
         settings_repo=s,

@@ -65,17 +65,18 @@ def test_router_wins_when_env_and_settings_unset(temp_db):
     SettingsRepository().delete("llm.default_provider")
 
     result = AIService._resolve_provider()
-    # llm.yaml 默认 sensenova + fallback_order [ollama, sensenova, qwen, openai];
-    # router 推荐顺序不固定, 但应在 yaml 注册的 6 个 provider 之内
-    assert result in ("sensenova", "ollama", "openai", "qwen", "anthropic", "pi")
+    # llm.yaml（2026-12-19 D18）：default agnes，fallback_order
+    # [agnes, sensenova, qiniu, pi, ollama, qwen, openai]；router 推荐顺序
+    # 不固定，但应在 yaml 注册的 8 个 provider 之内
+    assert result in ("agnes", "sensenova", "qiniu", "ollama", "openai", "qwen", "anthropic", "pi")
     assert AIService._config_source() in ("router", "default")
 
 
 def test_default_fallback_when_router_raises(temp_db):
     """env/settings.kv/router 全失败 → 兜底 cfg.default_provider。
 
-    2026-09-27 pi 主力化后 yaml default=pi; 断言锚定配置现值而非硬编码
-    provider 名 (default 翻转时本测试意图不变: 兜底 == cfg.default_provider)。
+    历史 2026-09-27 曾 default=pi; 2026-12-19 起 default=agnes。断言锚定配置
+    现值而非硬编码 provider 名 (default 翻转时本测试意图不变: 兜底 == cfg.default_provider)。
     """
     import os
 
@@ -107,7 +108,7 @@ def test_settings_kv_non_string_value_is_skipped(temp_db):
     SettingsRepository().set("llm.default_provider", ["ollama", "sensenova"])
 
     result = AIService._resolve_provider()
-    assert result in ("sensenova", "ollama", "openai", "qwen", "anthropic", "pi")
+    assert result in ("agnes", "sensenova", "qiniu", "ollama", "openai", "qwen", "anthropic", "pi")
     # 跳过非字符串后, 应该走 router/default 路径
     assert AIService._config_source() in ("router", "default")
 

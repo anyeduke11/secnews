@@ -675,3 +675,27 @@ def test_proxy_api_declares_ai_egress_coverage():
 
     src = inspect.getsource(proxy_api)
     assert "proxy_covers_ai_egress" in src
+
+
+def test_ai_egress_all_via_proxy_accounts_for_fallback(monkeypatch):
+    """default=agnes 但 fallback 含 pi/ollama → 不得宣称 AI 出口全部走代理。"""
+    from types import SimpleNamespace
+
+    from backend import proxy_config as pc
+    from backend.services.ai_hub import gateway
+
+    monkeypatch.setattr(
+        gateway.llm_service, "_config_value",
+        SimpleNamespace(
+            default_provider="agnes",
+            fallback_order=["agnes", "sensenova", "qiniu", "pi", "ollama"],
+        ),
+        raising=False,
+    )
+    assert pc.ai_egress_all_via_proxy() is False
+    monkeypatch.setattr(
+        gateway.llm_service, "_config_value",
+        SimpleNamespace(default_provider="agnes", fallback_order=["agnes", "sensenova", "qiniu"]),
+        raising=False,
+    )
+    assert pc.ai_egress_all_via_proxy() is True

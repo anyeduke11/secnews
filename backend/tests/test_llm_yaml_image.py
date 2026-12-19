@@ -33,10 +33,9 @@ def test_image_generation_task_override_resolves():
 
 
 def test_t3_summary_override_present():
-    """t3_summary task_override 存在且 provider=model 就绪 (e620b20: model 切 deepseek-v4.1-flash 档).
+    """t3_summary task_override 存在且 provider/model 就绪（2026-12-19: sensenova-6.8-flash）。
 
-    原断言硬编码 deepseek-v4-pro — e620b20 有意切 flash 档降成本后未同步, 断言改为
-    读 yaml 真值契约: provider=sensenova + model 非空 (不再钉死具体型号, 防下次路由调整再漂移)。
+    断言读 yaml 真值契约: provider=sensenova + model 非空 (不钉死具体型号, 防路由调整漂移)。
     """
     cfg = load_llm_config()
     assert cfg is not None

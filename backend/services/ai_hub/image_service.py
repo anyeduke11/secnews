@@ -65,7 +65,9 @@ class ImageGenerationService:
             )
 
         route = resolve_scenario_model(scenario)
-        provider = "sensenova"
+        # 跟随场景路由解析出的 provider（默认仍为 sensenova）；不再硬编码，
+        # 否则 HOTSPOT_SCENARIO_IMAGE_MODEL 指向其他厂商模型时会发错端点。
+        provider = route.provider or "sensenova"
         # v0.8.1 Day 3: breaker 前置检查 — OPEN 期快速失败 (拒绝不计账)。
         # allow() 在 OPEN 到期时授予探针 → 图片路径参与熔断恢复探测 (审查 P0-2)。
         breaker = get_provider_health().get_breaker(provider)
@@ -125,7 +127,7 @@ class ImageGenerationService:
                          error=f"HTTP {resp.status_code}: {resp.text[:300]}",
                          latency_ms=latency_ms)
             raise ImageGenerationError(
-                f"sensenova {resp.status_code}: {resp.text[:300]}"
+                f"{provider} {resp.status_code}: {resp.text[:300]}"
             )
 
         data = resp.json()
@@ -160,7 +162,9 @@ class ImageGenerationService:
             )
 
         route = resolve_scenario_model(scenario)
-        provider = "sensenova"
+        # 跟随场景路由解析出的 provider（默认仍为 sensenova）；不再硬编码，
+        # 否则 HOTSPOT_SCENARIO_IMAGE_MODEL 指向其他厂商模型时会发错端点。
+        provider = route.provider or "sensenova"
         # v0.8.1 Day 3: breaker 前置检查 (同 generate — 审查 P0-2 图片路径闭环)
         breaker = get_provider_health().get_breaker(provider)
         if not breaker.allow():
@@ -219,7 +223,7 @@ class ImageGenerationService:
                          error=f"HTTP {resp.status_code}: {resp.text[:300]}",
                          latency_ms=latency_ms)
             raise ImageGenerationError(
-                f"sensenova {resp.status_code}: {resp.text[:300]}"
+                f"{provider} {resp.status_code}: {resp.text[:300]}"
             )
 
         data = resp.json()

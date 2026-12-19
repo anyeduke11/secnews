@@ -5,7 +5,7 @@
 门禁逻辑放回去会顶破基线；同时门禁要同时被 gateway（真实路由）与
 `observability_llm_health`（面板展示）使用，独立模块使依赖单向、无环。
 
-口径（v0.10.0 FR-6 + v0.11.0 FR-2 + PRD §10.2 D3=b「pi 主 + 显式降级」）:
+口径（v0.10.0 FR-6 + v0.11.0 FR-2 + v0.11.0 PRD D18「三云主链 + pi 兜底」）:
 - 近 24h 失败率 ≥80%（样本 ≥4）或连续失败 ≥5 次 → 排除（pi 同样适用，
   因为这是近期灾难性失败，不是 7 日历史滞后指标）；
 - 外部 provider 7 日失败率 ≥20% → 排除；
@@ -14,8 +14,9 @@
 - breaker 不放行 → 排除。**最后判**，且 ``consume_probe=True`` 时只在「7d / 5m
   均未排除」的情况下才调 ``allow()`` 取探针 —— 被排除的 provider 不该占探针；
   判 breaker 本身先用 ``would_allow()`` 只读预判；
-- **pi 例外**: pi 是显式主通道，7 日 degraded 仍可承接（否则全部 provider 均 >20%
-  时无可用通道），但面板仍如实显示其 degraded；pi 仍受 breaker 与 5m 门禁约束。
+- **pi 例外（兜底豁免，D18 遗产保留）**: pi 自 2026-12-19 起不再是主通道（三云
+  主链），但仍保留 7 日豁免作为云端全败时的本地兜底（否则全部 provider 均 >20%
+  时无可用通道），面板仍如实显示其 degraded；pi 仍受 breaker 与 5m 门禁约束。
 
 拒绝 ≠ 失败：拒绝不计入健康窗口（否则拒绝会持续恶化窗口，provider 永远无法经
 探针恢复）。检查失败按放行处理（观测不可拖垮业务）。
@@ -77,6 +78,7 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
             is_recently_unusable,
             provider_stats_7d,
             provider_stats_24h,
+            stats_unavailable,
         )
 
         recent_24h_degraded = is_recently_unusable(
@@ -89,7 +91,7 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
             provider_stats_7d().get(provider_name), DEGRADED_FAILURE_RATE
         )
         if seven_day_degraded and provider_name != "pi":
-            # pi 是显式主通道（D3=b）：7 日降级不排除路由，但必须让 UI 看得见。
+            # pi 为兜底通道（D18；原 D3=b 遗产）：7 日降级不排除路由，但必须让 UI 看得见。
             reasons.append("7d")
 
         snap = health.snapshot(provider_name)
@@ -122,14 +124,14 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
             "allowed": not reasons,
             "reasons": reasons,
             "breaker_verdict": _breaker_label(state, breaker_ok),
-            # 近 24h 灾难性失败是近期事实，连 pi 主通道也不放行。
+            # 近 24h 灾难性失败是近期事实，连兜底通道 pi 也不放行。
             "recent_24h_degraded": recent_24h_degraded,
             # 7 日降级是**展示事实**（不管是否排除路由）。UI 直接呈现，不许自己
             # 再算阈值 —— PRD FR-6「不得在前端复刻阈值或窗口」（R8 阻塞 3）。
             "seven_day_degraded": seven_day_degraded,
-            # 与异常分支同构：正常路径明确「本次判定可信」。不写这一行的话
-            # 两个分支字段集不一致，前端/测试只能靠 `.get(..., False)` 猜。
-            "degraded_unknown": False,
+            # 与异常分支同构：统计读取失败时聚合返回空表，不能伪装成「确认未降级」。
+            # 正常拿到统计（含真实空库）才为 False。
+            "degraded_unknown": bool(stats_unavailable()),
         }
     except Exception as e:
         log.warning("route gate check failed (ignored, allow-by-default): %s", e)

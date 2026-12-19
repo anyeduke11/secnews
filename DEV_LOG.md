@@ -1,9 +1,25 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0568_DEV-0568.md`](docs/devlog/archive-DEV-0568_DEV-0568.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0569_DEV-0569.md`](docs/devlog/archive-DEV-0569_DEV-0569.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0583] 2026-12-19 · LLM 三通道 D18 运行期加固 A/B/C（图像 URL/extras、u1.6-lite、429 限流退避与并发观测）
+
+- **时间**: 2026-12-19 10:55–13:05
+- **类型**: 修复 + 功能增强 + 复核回改（owner 指令「ABC全部考虑进去，进行优化」；R1 两视角均判不成立 → 逐项回改 → R2 复验 19/22 成立、3 项非阻断尾账 → 尾账回改 → R3 复验总体**成立**）
+- **关联文件**: `backend/services/ai_hub/{rate_limit(新),runtime_support(新),gateway,image_service,route_gate,scenarios,service}.py`、`backend/config/llm_schema.py`、`config/llm.yaml`、`backend/services/llm/model_router.py`、`backend/services/observability_llm_health.py`、`backend/utils/concurrency.py`、`backend/tests/{conftest,test_llm_rate_limit(新),test_image_service,test_concurrency,test_llm_yaml_image,test_model_router_image,test_scenario_routing,test_pi_primary_config,test_scenario_model_api}.py`、`frontend/src/components/settings/{ProviderHealthPanel,ProviderHealthPanel.test}.tsx`、`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`、`docs/v0.11.0/{V0.11.0_PRD,PROGRESS}.md`、`docs/audit/{LLM_CHANNEL_SNAPSHOT_2026-12-19,PRD_ALIGNMENT_AUDIT_2026-12-19}.md`、`reviews/llm-optimize-2026-12-19/{R1-测试与文档一致性,R1-路由与出站安全,R2-复验,R3-复验,SUMMARY}.md`、`DEV_LOG.md`、`DEV_LOG_INDEX.md`、`HANDOFF.md`
+- **问题描述**: DEV-0582 收尾后仍有运行期缺口：① 图像链 `base_url` 已含 `/v1` 时再拼 `/v1/images/...` 形成 `/v1/v1`；`understand()` 未合并 `extra_request_body`；图像 429/并发槽位置不当。② 图像默认模型仍为 `sensenova-u1.5-lite`，而 12-19 实测 `u1.6-lite` 文生图可用（200）。③ 三云在共享池/免费模型下会返回 429，但此前只当普通失败处理：无 Retry-After 解析、无冷却、无按 provider 退避，健康面看不到限流与并发占用。
+- **实现思路**: ① **A 图像链**：`_join_url(base_url, endpoint)` 用 `urlsplit/urlunsplit` 规范化，去重重叠 `/v1`，保留 query/fragment，拒绝空/相对 base，绝对 path 原样；`understand()` 先合并 `extra_request_body` 再回填核心字段并显式 `stream: False`（extras 不得覆盖 model/messages 等核心字段）；generate 不合并 chat 向 extras；429 冷却检查放在 `breaker.allow()` 之前（不占半开探针、不写失败调用行）。② **B 默认模型**：`config/llm.yaml`（models.image + task_overrides.image_generation）、`scenarios.SCENARIO_DEFAULT_MODEL[IMAGE]`、`model_router._fallback(IMAGE)` 与关联测试统一 `sensenova-u1.5-lite` → `sensenova-u1.6-lite`。③ **C 限流/退避/并发观测**：`ProviderRetry` schema（`max_retries<=10`、`max_backoff<=max_cooldown`、非负）；新 `ai_hub/rate_limit.py`（`RetryPolicy`/`policy_for` 截断上界、`parse_retry_after` 支持秒数与 HTTP-date 且负值/过去为 None、`retry_delay` 指数退避封顶、`RateLimitTracker` 带冷却代际 `gen` 与 `begin_request/record_success(token=...)`、`response_retry_delay` 仅 2xx 成功清冷却、`wait_for_retry_async/sync` 支持 token/cancel_event/deadline、`request_with_429_retry/request_sync_with_429_retry`、基线复位钩子）；`gateway.py` 的 `_call_openai`/`_call_provider_chat` 在 HTTP 调用函数体内联重试循环（保持 AST 凭据出站门禁可见），每次 attempt 取 `llm:<provider>` 信号量、递减剩余超时、退避不占槽；provider key 经 `runtime_support._provider_key` 配置反查；流式成功清冷却；`AIService` 直调（sensenova evaluate/detect）接入同步重试且冷却拒绝不写失败行；`image_service` 接入重试/冷却/代际 token；`route_gate` 冷却 reason `429`，仅 429 为首要且 breaker 放行时记 skipped，异常路径仍先查冷却；`concurrency.py` `_TrackedSemaphore` 加锁计数 + `counts()`，`concurrency_snapshot()` 聚合存活 loop（无存活 loop 回退 `_latest`，关闭 loop 不计）；健康快照与 `ProviderHealthPanel` 展示 429/冷却/跳过/Retry-After 与 in-flight/waiting。④ **R1 回改**：非 429 失败不清冷却、代际 token 防旧请求清冷却、重试响应 cancel_event/总超时、max_cooldown 约束、extras 保护、信号量位置统一、provider key 反查、route_gate skipped 精度、`_join_url` 边界、重试/退避上界、测试补齐。
+- **核心变更**: 见关联文件。新增 `rate_limit.py`、`runtime_support.py`、`test_llm_rate_limit.py`；R2 后补 `_async_sleep`/`_sleep` 注入点、非零退避与退避期间释放信号量断言、取消/deadline/异常释放用例、AIService 真实 `llm_usage_log` 统计断言、健康面板零值/null 用例；`gateway.py` 1370 行（≤ 守卫基数 1375）；三云 `retry` 配置；图像默认 `sensenova-u1.6-lite`；429 冷却/退避、并发观测与健康面板展示；PRD/快照/审计/复核/DEV_LOG 文档同步。
+- **测试验证**（全部本机实跑）:
+  - 全量后端：`.venv/bin/python3 -m pytest backend/tests/ -q` → **5,345 passed / 5 skipped / 535.20s（EXIT 0）**（R2 尾账回改后）
+  - 定向 10 文件（rate_limit/image/concurrency/yaml_image/model_router_image/scenario_routing/pi_primary_config/scenario_model_api/credential_egress_guard/large_file_guard）→ **111 passed in 2.99s**；三文件（限流/图像/并发）67 passed in 2.06s；R3 独立复测另 5 文件 66 passed、10+3 健康文件 171 passed
+  - 前端全量：`npx vitest run` → **131 files / 945 passed**（ProviderHealthPanel 23 passed）；`npx tsc --noEmit` → 0 错；`npx vite build --logLevel error` → rc=0
+  - 门禁：ruff All checks passed；`generate_meta --check` OK（jobs 58 / collectors 19 / routers 86 / services 158 / core_routers 76 / migrations 169 / mcp_tools 21）；`generate_agent_docs --check` OK；`test_service_cycle_guard.py` 8 passed；`git diff --check` 无问题
+  - 真实探针（只记状态/结构）：`sensenova-u1.6-lite` 文生图 HTTP 200 / 15.93s / `data` 1 图 / b64_json 630,376 字符；同模型多模态 chat 两次 HTTP 503 `NO_AVAILABLE_POOL`（无法判定）；同 payload 用 `sensenova-6.8-flash` 返回 HTTP 429
+- **复核链终态**: R3 复验总体**成立**（`reviews/llm-optimize-2026-12-19/R3-复验.md`；T3/T9/S12 三项尾账均闭环，无阻断性缺陷）；R2 §5 已登记边界（deadline 夹逼、取消跳过记录、绝对 path、策略绝对值上限等）保留非阻断观察。
+- **潜在风险**: `u1.6-lite` 多模态 chat 仍 503 `NO_AVAILABLE_POOL`（仅文生图证实用）；活库 8000 服务需 owner 重启才加载新配置；429 冷却为单进程内存态（单 worker 架构下有效，重启即清）；真实生产 tick 的 429/退避表现仍需观察窗验证；三云 429 属于上游共享池/免费额度问题，退避只能缓解不能根治。
 ## [DEV-0582] 2026-12-19 · LLM 三通道主链（D18）+ 可审计评估基线 + 三轮回改
 
 - **时间**: 2026-12-19 08:30–10:50
@@ -243,18 +259,3 @@
   - `cd frontend && npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` → **4 vulnerabilities (2 moderate, 2 high)**；本地模拟 CI 脚本逻辑 → `rc=1`，摘要正确提取为 `4 vulnerabilities (2 moderate, 2 high)`
   - YAML 解析校验：`yaml.safe_load('.github/workflows/ci.yml')` 通过，frontend job 的 audit 步骤含官方源与 `::warning::`
 - **潜在风险**: ① 相对 now 的样本依赖墙钟单调前进；若系统时钟被回拨 >1h，「窗口内」样本可能落到未来（`>= cutoff` 仍成立，不影响断言）；② 三条用例的 40 天超窗样本与 `DEFAULT_WINDOW_HOURS` 耦合 —— 若未来把窗口改到 >960h，该用例会失效，需同步调偏移量；③ npm audit 仍为非阻断，4 条漏洞在依赖升级批落地前持续存在（react-router/browserslist 均为构建期或路由层，非服务端暴露面）；④ 全量后端漏洞（87 条）全部在 optional/dev 路径，CI 阻断门禁看不到，已列入 `DEP_UPGRADE_BATCH_2026-12-16.md` 处置。
-## [DEV-0569] 2026-12-15 · 深度解读第一性原理分析与自适应解读方案（设计方案 + demo，零生产代码改动）
-
-- **时间**: 2026-12-15 21:51–22:40
-- **类型**: 设计方案（纯文档 + 原型；**未改任何生产代码**，P1–P4 待 owner 裁决）
-- **关联文件**: `docs/audit/FIRST_PRINCIPLES_DEEP_READ_2026-12-15.md`（新，设计方案）、`原型/README_V3_深度解读demo.html`（新，自包含 demo）
-- **问题描述**: `/deep/:type/:id` 深度解读被固定在 `what_why_how` / `swot_lite` / `five_w` 三套框架 + 固定头尾节（`key_takeaways` / `next_actions` / `evidence_gaps`），结构由 `ai_hub/prompts/deep_read.py` 常量决定而非文档本身；原文在页面上不可见（`stripInlineMarkdown` 纯文本 + 折叠卡），任何文档看起来都一样。
-- **实现思路**: 第一性原理推出解读本质 = 把外部文档转换为读者决策所需的最小认知差分，据此提出 A1–A4 四条属性并逐条对照现状（A2/A4 违背）。方案核心三条：① **信号驱动分节**——`classify_doc_shape()` 抽 8 个 doc-signal 映射为 `kind`，未知 kind 回落 `text`（"适配任何文档"的硬保证）；② **两栏陪读布局**（左原文 sticky / 右解读流）；③ **证据分层**（`evidence: 原文|回源|推断|未提供`）+ 诚实降级。分类从"结构决定源"降级为"领域词表 + 默认 tone"；`framework` 下拉建议移除。
-- **核心变更**: 新增 `kind?: 'verdict'|'summary'|'facts'|'text'|'actions'|'timeline'|'gaps'|'claim'`、`evidence?`、`fold?` 三个可选字段（向后兼容）；布局 maxWidth 1080→min(1240px)；前端 `DeepReadPageSectionCard` 拆为 `DeepReadSectionBlock` + `lib/deepReadRender.ts`（安全 MD 渲染：先转义后替换）。**均只写进方案，未落地。**
-- **测试验证**（实测）:
-  - `sqlite3 -readonly backend/hotspot.db`：`deep_reads` = **24 条**（hotspot 21 / knowledge 2 / wiki 1）；framework 字段 **空 16 / what_why_how 6 / swot_lite 2**（2/3 未记框架）；**空节 3/24**；截断自述 **5/24**；节正文 min 0 / mean 150 / max 1000；`key_takeaways` 均长 **208 字**（超 60~150 预算）；平均时延 **34.9s**（最长 96.6s）；tokens_out 均值 **280** vs 预算 1800
-  - `hotspots` = **12799 行**，`enrich_brief` / `enrich_payload` **全为 0**，无全文列 → 深读输入基本只有摘要（median 472 字）
-  - demo：无头 Chrome 1440px / 900px 双视口 9 样本全部正确渲染；`node --check` 语法通过；深色/浅色双主题不破版；动作 5 种格式解析正确
-  - 演示中修复 3 处布局缺陷并按类登记：原文栏 `max-height:calc(100vh-200px)` 致断崖空白 → 改自适应 + 超视口才内滚；左栏补 `align-self:stretch`；深色 `.topbar` 硬编码浅色 → `var(--paper)` + `color-mix`
-- **潜在风险**: ① P1 改 prompt 会改变所有历史解读结构（旧 cache 仍可读，但新旧解读形态不同，需 owner 接受）；② 原文回填（P3）依赖抓全文，受 T3 出站统一出口约束，成本高；③ kind 增多会拉长 prompt，**34.9s 时延是 P1 后的硬指标**需实测；④ 本方案未改 PRD —— 按 AGENTS §1.1，**落地前须先更新 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`** 再改代码。
-- **待 owner 裁决**: ① `framework` 下拉是否彻底移除；② 存量 24 条是否批量 `force` 重生成；③ P3 原文回填是否纳入本批（还是先交 P1+P2）。

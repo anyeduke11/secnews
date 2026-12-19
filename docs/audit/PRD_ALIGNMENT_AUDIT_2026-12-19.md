@@ -32,5 +32,13 @@
 
 ## 4. 结论
 
-- **成立**：D18 已按「先改产品文档、再改实现」顺序登记；无静默漂移；`v0.11.0_PRD` 仍为 v0.11.0 执行基线（draft.3）。
-- **未决/owner**：活库 8000 服务重启加载新配置（P0-6）；`sensenova-u1.5-lite` 图像模型是否切 u1.6-lite 留观察池。
+- **成立**：D18 已在 `v0.11.0_PRD` draft.4 / 权威 PRD 登记运行期加固条款，`v0.11.0_PRD` 仍为 v0.11.0 执行基线（draft.4）；draft.4 列出的功能条款与当前实现对齐（提交时序不作过程证明）。
+- **已处理（2026-12-19，DEV-0583）**：`sensenova-u1.5-lite` 图像模型确认切 `sensenova-u1.6-lite`（文生图端点实测 200，15.93s）；图像 `/v1/v1` 拼接、`understand()` 未合并 `extra_request_body` 已修；三云 429 已加按 provider 退避/冷却、`route_gate` reason `429` 与健康快照/面板的限流与并发观测（`V0.11.0_PRD.md` draft.4 / FR-2 补注 / D18 备注已同步）。R1 两路复核（测试与文档一致性 / 路由与出站安全）均判不成立，已回改：AIService 冷却不写失败调用行、图像冷却先于 breaker、流式措辞、缺省 policy 不冷却、`_join_url` 规范化与 extras 核心字段保护；仅 2xx 成功清冷却并带请求代际 token 栅栏、非 2xx 错误不清冷却；等待支持 `cancel_event`/`deadline` 与剩余超时；重试/冷却上界校验（负 Retry-After 非法）；并发快照聚合存活 loop 并加计数锁；网关信号量按 attempt 取槽、provider key 反查、流式成功清冷却、`_maybe_record_429` 不掩盖原错误；`route_gate` 仅在 429 为首要原因计 skipped 且异常路径仍查冷却；R2 复验见 `reviews/llm-optimize-2026-12-19/`。多模态 chat 用 u1.6-lite 两次 503 `NO_AVAILABLE_POOL`，无法判定，留观察池。
+- **未决/owner**：活库 8000 服务重启加载新配置（P0-6）；三云 429 运行期表现继续观察；AIService 直调并发预算缺口（原快照 §6 第 7 条）仍未修。
+
+## 5. DEV-0583 对齐记录（A/B/C 优化）
+
+- **文档更新**：`docs/v0.11.0/V0.11.0_PRD.md` 升 draft.4，FR-2 补注 D18 运行期加固，D18 行风险备注与修订记录更新；`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` 追加 D18 运行期加固条目；`docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-19.md` 新增 §8。
+- **对齐范围**：draft.4 列出的功能条款与实现逐项对齐；未改动 v0.11.0 既定批次范围与验收条款（FR-2 的 ≥80% / 降级注册 / provider 标注判据不变）。配套文档（复核报告、DEV_LOG、HANDOFF、PROGRESS 门禁行）按批次收尾流程补齐；工作树 diff 本身不证明「先文档后实现」的提交时序。
+- **实测事实**：u1.6-lite 文生图 200（15.93s，b64_json）；u1.6-lite 多模态 chat 两次 503 `NO_AVAILABLE_POOL`（无法判定）；同 payload 用 `sensenova-6.8-flash` 对照返回 429。
+- **复核**：`reviews/llm-optimize-2026-12-19/`（两视角无上下文只读 reviewer，按「成立 / 不成立 / 无法判定」出结论；R1 两视角均判不成立 → 回改 → R2（19/22 成立，3 项非阻断尾账）→ 尾账回改 → R3 复验**成立**；详见 `SUMMARY.md`、`R2-复验.md`、`R3-复验.md`）。

@@ -35,12 +35,52 @@ from backend.logging_config import logger
 DEFAULT_SIZE = 4
 
 _lock = threading.Lock()
+
+
+class _TrackedSemaphore(asyncio.Semaphore):
+    """带容量/在途/等待计数的 Semaphore (观测用, 语义与基类一致)。"""
+
+    def __init__(self, value: int) -> None:
+        super().__init__(value)
+        self.capacity = value
+        self.in_flight = 0
+        self.waiting = 0
+        self._obs_lock = threading.Lock()
+
+    async def acquire(self) -> bool:
+        with self._obs_lock:
+            self.waiting += 1
+        try:
+            result = await super().acquire()
+        finally:
+            with self._obs_lock:
+                self.waiting -= 1
+        if result:
+            with self._obs_lock:
+                self.in_flight += 1
+        return result
+
+    def release(self) -> None:
+        with self._obs_lock:
+            if self.in_flight > 0:
+                self.in_flight -= 1
+        super().release()
+
+    def counts(self) -> tuple[int, int, int]:
+        """返回 (capacity, in_flight, waiting) 一致性快照。"""
+        with self._obs_lock:
+            return self.capacity, self.in_flight, self.waiting
+
+
 # loop -> {group: (Semaphore, size)}; 弱键 — loop 关闭被 GC 后条目自动消失,
 # 既防泄漏也防 id() 地址复用把两个不同 loop 判成同一个 (测试实测踩中)。
 # 无 running loop 的同步上下文用模块级哨兵占位 (首次 await 绑定当时的 loop)。
-_registry: weakref.WeakKeyDictionary[Any, dict[str, tuple[asyncio.Semaphore, int]]] = (
+_registry: weakref.WeakKeyDictionary[Any, dict[str, tuple[_TrackedSemaphore, int]]] = (
     weakref.WeakKeyDictionary()
 )
+# 进程级最新信号量 (跨 loop 观测用: 健康接口在线程池中无 running loop,
+# 仍能读到 gateway/image 主 loop 的并发占用; 生产单 loop 下即唯一实例)。
+_latest: dict[str, _TrackedSemaphore] = {}
 
 
 class _SyncContext:
@@ -70,7 +110,7 @@ def _env_size(group: str) -> int | None:
     return v if v >= 1 else None
 
 
-def get_semaphore(group: str, size: int | None = None) -> asyncio.Semaphore:
+def get_semaphore(group: str, size: int | None = None) -> _TrackedSemaphore:
     """取 (group, loop) 级共享 Semaphore — 首次创建定容, 后续共享。
 
     Args:
@@ -88,8 +128,9 @@ def get_semaphore(group: str, size: int | None = None) -> asyncio.Semaphore:
             effective = size if size is not None and size >= 1 else None
             if effective is None:
                 effective = _env_size(group) or DEFAULT_SIZE
-            entry = (asyncio.Semaphore(effective), effective)
+            entry = (_TrackedSemaphore(int(effective)), int(effective))
             sub[group] = entry
+            _latest[group] = entry[0]
             logger.debug("concurrency registry: group={} size={}", group, effective)
         return entry[0]
 
@@ -104,10 +145,58 @@ def registry_snapshot() -> dict[str, int]:
         return {group: size for group, (_, size) in sub.items()}
 
 
+def _context_live(ctx: Any) -> bool:
+    """事件循环仍存活则计入聚合（占位哨兵与测试临时 loop 区分）。"""
+    if ctx is _SYNC_CONTEXT:
+        return True
+    try:
+        is_closed = getattr(ctx, "is_closed", None)
+        return not (callable(is_closed) and is_closed())
+    except Exception:
+        return True
+
+
+def concurrency_snapshot() -> dict[str, dict[str, int]]:
+    """进程级并发观测快照: ``{group: {size, in_flight, waiting}}``。
+
+    聚合所有存活 loop 的注册信号量（多 loop/临时 asyncio.run 不会互相覆盖），
+    已关闭 loop 不计入；若没有任何存活 loop（如单测 asyncio.run 结束后在同步
+    线程读取），退回最近注册的信号量以保留观测值。
+    """
+    with _lock:
+        entries = list(_registry.items())
+        latest = dict(_latest)
+    agg: dict[str, list[int]] = {}
+    for ctx, sub in entries:
+        if not _context_live(ctx):
+            continue
+        for group, (sem, _size) in sub.items():
+            cap, in_flight, waiting = sem.counts()
+            cur = agg.setdefault(group, [0, 0, 0])
+            cur[0] += cap
+            cur[1] += in_flight
+            cur[2] += waiting
+    if not agg:
+        for group, sem in latest.items():
+            cap, in_flight, waiting = sem.counts()
+            agg[group] = [cap, in_flight, waiting]
+    return {
+        group: {"size": size, "in_flight": in_flight, "waiting": waiting}
+        for group, (size, in_flight, waiting) in agg.items()
+    }
+
+
 def reset_concurrency() -> None:
     """清空注册表 (测试复位; 下一 get 重建)。"""
     with _lock:
         _registry.clear()
+        _latest.clear()
 
 
-__all__ = ["DEFAULT_SIZE", "get_semaphore", "registry_snapshot", "reset_concurrency"]
+__all__ = [
+    "DEFAULT_SIZE",
+    "concurrency_snapshot",
+    "get_semaphore",
+    "registry_snapshot",
+    "reset_concurrency",
+]

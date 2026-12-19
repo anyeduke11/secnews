@@ -124,8 +124,7 @@ class TestGatewayIntegration:
             fallback_order=["a"],
             providers={
                 "a": ProviderConfig(
-                    type="openai", api_key_env="A_KEY",
-                    models=ProviderModels(), max_concurrent=1,
+                    type="ollama", models=ProviderModels(), max_concurrent=1,
                 )
             },
             cache=CacheConfig(enabled=False, ttl_seconds=1),
@@ -140,7 +139,7 @@ class TestGatewayIntegration:
         in_flight = 0
         peak = 0
 
-        async def fake_openai(*args, **kwargs):
+        async def fake_ollama(*args, **kwargs):
             nonlocal in_flight, peak
             in_flight += 1
             peak = max(peak, in_flight)
@@ -148,7 +147,7 @@ class TestGatewayIntegration:
             in_flight -= 1
             return "RAW"
 
-        monkeypatch.setattr(svc, "_call_openai", fake_openai)
+        monkeypatch.setattr(svc, "_call_ollama", fake_ollama)
 
         async def main():
             await asyncio.gather(
@@ -159,3 +158,133 @@ class TestGatewayIntegration:
             assert registry_snapshot()["llm:a"] == 1
 
         asyncio.run(main())
+
+
+def test_concurrency_snapshot_tracks_in_flight_and_waiting():
+    from backend.utils.concurrency import concurrency_snapshot
+
+    async def main():
+        reset_concurrency()
+        sem = get_semaphore("obs", size=1)
+        assert concurrency_snapshot()["obs"] == {
+            "size": 1, "in_flight": 0, "waiting": 0,
+        }
+        started = asyncio.Event()
+        release = asyncio.Event()
+        state: dict[str, dict] = {}
+
+        async def holder():
+            async with sem:
+                started.set()
+                await release.wait()
+
+        async def waiter():
+            await started.wait()
+            async with sem:
+                pass
+
+        h = asyncio.create_task(holder())
+        await started.wait()
+        w = asyncio.create_task(waiter())
+        for _ in range(200):
+            if concurrency_snapshot()["obs"]["waiting"] == 1:
+                break
+            await asyncio.sleep(0)
+        state["mid"] = concurrency_snapshot()["obs"]
+        release.set()
+        await asyncio.gather(h, w)
+        state["after"] = concurrency_snapshot()["obs"]
+        return state
+
+    state = asyncio.run(main())
+    assert state["mid"] == {"size": 1, "in_flight": 1, "waiting": 1}
+    assert state["after"] == {"size": 1, "in_flight": 0, "waiting": 0}
+
+
+def test_concurrency_snapshot_releases_on_cancel():
+    from backend.utils.concurrency import concurrency_snapshot
+
+    async def main():
+        reset_concurrency()
+        sem = get_semaphore("cancel", size=1)
+        started = asyncio.Event()
+
+        async def holder():
+            async with sem:
+                started.set()
+                await asyncio.sleep(10)
+
+        task = asyncio.create_task(holder())
+        await started.wait()
+        assert concurrency_snapshot()["cancel"]["in_flight"] == 1
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        return concurrency_snapshot()["cancel"]
+
+    assert asyncio.run(main()) == {"size": 1, "in_flight": 0, "waiting": 0}
+
+
+def test_concurrency_snapshot_releases_on_exception():
+    from backend.utils.concurrency import concurrency_snapshot
+
+    async def main():
+        reset_concurrency()
+        sem = get_semaphore("exc", size=1)
+
+        async def holder():
+            async with sem:
+                raise RuntimeError("boom")
+
+        try:
+            await holder()
+        except RuntimeError:
+            pass
+        return concurrency_snapshot()["exc"]
+
+    assert asyncio.run(main()) == {"size": 1, "in_flight": 0, "waiting": 0}
+
+
+def test_concurrency_snapshot_not_overwritten_by_transient_loop():
+    import threading
+
+    from backend.utils.concurrency import concurrency_snapshot
+
+    async def main():
+        reset_concurrency()
+        sem = get_semaphore("multi", size=1)
+        entered = asyncio.Event()
+        release = asyncio.Event()
+
+        async def holder():
+            async with sem:
+                entered.set()
+                await release.wait()
+
+        task = asyncio.create_task(holder())
+        await entered.wait()
+
+        errors: list[BaseException] = []
+
+        def transient() -> None:
+            async def run():
+                get_semaphore("multi", size=1)
+
+            try:
+                asyncio.run(run())
+            except BaseException as e:  # pragma: no cover
+                errors.append(e)
+
+        t = threading.Thread(target=transient)
+        t.start()
+        t.join()
+        assert errors == []
+        snap = concurrency_snapshot()["multi"]
+        assert snap["in_flight"] == 1
+        release.set()
+        await task
+        return concurrency_snapshot()["multi"]
+
+    assert asyncio.run(main()) == {"size": 1, "in_flight": 0, "waiting": 0}

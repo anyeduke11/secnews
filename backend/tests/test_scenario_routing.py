@@ -74,7 +74,7 @@ def test_default_when_all_fail(monkeypatch):
         image = resolve_scenario_model(Scenario.IMAGE)
     assert deep.model == SCENARIO_DEFAULT_MODEL[Scenario.DEEP] == "sensenova-6.8-flash"
     assert light.model == SCENARIO_DEFAULT_MODEL[Scenario.LIGHT] == "sensenova-6.8-flash-lite"
-    assert image.model == SCENARIO_DEFAULT_MODEL[Scenario.IMAGE] == "sensenova-u1.5-lite"
+    assert image.model == SCENARIO_DEFAULT_MODEL[Scenario.IMAGE] == "sensenova-u1.6-lite"
     assert {deep.provider, light.provider, image.provider} == {"sensenova"}
 
 
@@ -156,7 +156,7 @@ def test_resolve_returns_complete_dataclass(monkeypatch):
     with patch(
         "backend.services.ai_hub.scenarios._settings_lookup", return_value=""
     ), patch(
-        "backend.services.ai_hub.scenarios._router_lookup", return_value="sensenova-u1.5-lite"
+        "backend.services.ai_hub.scenarios._router_lookup", return_value="sensenova-u1.6-lite"
     ):
         route_img = resolve_scenario_model(Scenario.IMAGE)
     assert route_img.max_tokens is None

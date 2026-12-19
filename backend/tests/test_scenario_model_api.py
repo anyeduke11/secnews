@@ -70,7 +70,7 @@ def test_audit_recorded_on_set(client):
     with patch("backend.observability_records.record_audit") as mock_audit:
         r = client.post(
             "/api/settings/scenario-model",
-            json={"scenario": "image", "model": "sensenova-u1.5-lite", "actor": "alice"},
+            json={"scenario": "image", "model": "sensenova-u1.6-lite", "actor": "alice"},
         )
         assert r.status_code == 200
         assert mock_audit.called
@@ -79,7 +79,7 @@ def test_audit_recorded_on_set(client):
         assert kwargs["action"] == "llm.scenario_model.set"
         assert kwargs["target"] == "llm.scenario.image_model"
         assert kwargs["detail"]["scenario"] == "image"
-        assert kwargs["detail"]["to"] == "sensenova-u1.5-lite"
+        assert kwargs["detail"]["to"] == "sensenova-u1.6-lite"
 
 
 def test_set_then_resolve_scenario_model_reads_kv(client, monkeypatch):

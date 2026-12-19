@@ -21,6 +21,11 @@ from backend.services.ai_hub.cache import get_ai_cache, set_ai_cache
 from backend.services.ai_hub.egress import check_credential_egress
 from backend.services.ai_hub.gateway import llm_service
 from backend.services.ai_hub.proxy_bridge import proxy_for as _proxy_for
+from backend.services.ai_hub.rate_limit import (
+    get_rate_limit_tracker,
+    policy_for,
+    wait_for_retry_sync,
+)
 
 log = logging.getLogger("hotspot.ai_hub")
 
@@ -265,6 +270,14 @@ class AIService:
     def _auth_blocked(self, provider: str) -> bool:
         return time.monotonic() < self._auth_open_until.get(provider, 0.0)
 
+    def _rate_limit_blocked(self, provider: str) -> bool:
+        """429 冷却期快速失败 (拒绝 ≠ 失败, 只计 skipped 不计健康窗口)。"""
+        tracker = get_rate_limit_tracker()
+        if tracker.is_cooling_down(provider):
+            tracker.mark_skipped(provider)
+            return True
+        return False
+
     def _note_auth_failure(self, provider: str) -> None:
         """累计连续凭据失败; 达阈值则熔断冷却并告警。"""
         n = self._auth_fail.get(provider, 0) + 1
@@ -356,6 +369,10 @@ class AIService:
                          config_source=self._config_source(),
                          key_source=self._key_source(p))
             return {"ok": False, "provider": p, "error": "auth_circuit_open"}
+        if self._rate_limit_blocked(p):
+            # 429 冷却期拒绝：只记 skipped 计数，不写 llm_usage_log 失败行，
+            # 避免拒绝反过来恶化 7d/24h 失败率（与 route_gate / image_service 口径一致）。
+            return {"ok": False, "provider": p, "error": "rate_limit_cooldown"}
 
         try:
             t0 = time.monotonic()
@@ -418,6 +435,9 @@ class AIService:
                          error="auth_circuit_open", scene="gate_detect",
                          config_source=self._config_source(),
                          key_source=self._key_source(p))
+            return None
+        if self._rate_limit_blocked(p):
+            # 同 evaluate：冷却拒绝不写失败调用行，避免延长自身排除窗口。
             return None
         if not self.available(p):
             self._record(p, self._eval_model(p), "gate_detect", ok=False,
@@ -509,10 +529,21 @@ class AIService:
         }
         payload.update(self._request_extras(provider))
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-        with httpx.Client(timeout=timeout, proxy=_proxy_for(url)) as client:
-            resp = client.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
-            data = resp.json()
+
+        pcfg = self._provider_cfg(provider)
+        tracker = get_rate_limit_tracker()
+        deadline = time.monotonic() + timeout
+        for attempt in range(policy_for(pcfg).max_retries + 1):
+            token = tracker.begin_request(provider)
+            timeout_left = max(0.1, deadline - time.monotonic())
+            with httpx.Client(timeout=timeout_left, proxy=_proxy_for(url)) as client:
+                resp = client.post(url, json=payload, headers=headers)
+            if not wait_for_retry_sync(
+                provider, resp, attempt, pcfg, raise_on_error=True,
+                token=token, deadline=deadline,
+            ):
+                break
+        data = resp.json()
         raw = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
         return _parse_eval_json(raw, provider=provider)
 
@@ -555,10 +586,21 @@ class AIService:
         }
         payload.update(self._request_extras(provider))
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-        with httpx.Client(timeout=timeout, proxy=_proxy_for(url)) as client:
-            resp = client.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
-            data = resp.json()
+
+        pcfg = self._provider_cfg(provider)
+        tracker = get_rate_limit_tracker()
+        deadline = time.monotonic() + timeout
+        for attempt in range(policy_for(pcfg).max_retries + 1):
+            token = tracker.begin_request(provider)
+            timeout_left = max(0.1, deadline - time.monotonic())
+            with httpx.Client(timeout=timeout_left, proxy=_proxy_for(url)) as client:
+                resp = client.post(url, json=payload, headers=headers)
+            if not wait_for_retry_sync(
+                provider, resp, attempt, pcfg, raise_on_error=True,
+                token=token, deadline=deadline,
+            ):
+                break
+        data = resp.json()
         raw = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
         return _parse_score01(raw)
 

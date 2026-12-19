@@ -33,7 +33,7 @@ class ModelTier(str, Enum):
     HEAVY = "heavy"          # 重分析: deep_read / assess / compliance / report
     EMBED = "embed"          # 向量: embed / rerank (P3+)
     # v0.7.4-image: 图片档 (image_generation / image_understand)
-    # 走 sensenova-u1.5-lite, 公测期 watermark=false 免费
+    # 走 sensenova-u1.6-lite (2026-12-19 切换), 公测期 watermark=false 免费
     IMAGE = "image"
     # 2026-12-08 (DEV-0532): 准入闸门与加工档 — 内容准入 (gate_verdict) 与
     # 结构化/导读 (enrich_struct / enrich_brief) 单列一档。
@@ -219,8 +219,8 @@ def _fallback(tier: ModelTier) -> tuple[str, str]:
         ModelTier.STANDARD: ("openai", "gpt-4o-mini"),
         ModelTier.HEAVY: ("openai", "gpt-4o"),
         ModelTier.EMBED: ("ollama", "nomic-embed-text"),
-        # v0.7.4-image: yaml 不可用时 image 档走 sensenova-u1.5-lite
-        ModelTier.IMAGE: ("sensenova", "sensenova-u1.5-lite"),
+        # v0.7.4-image: yaml 不可用时 image 档走 sensenova-u1.6-lite
+        ModelTier.IMAGE: ("sensenova", "sensenova-u1.6-lite"),
         # GATE 档 yaml 缺失时回落到主 provider 的 score 模型 (不指向本地 ollama,
         # 闸门对延迟敏感, 且 ollama 常未运行)
         ModelTier.GATE: ("agnes", "agnes-3.0-flash"),

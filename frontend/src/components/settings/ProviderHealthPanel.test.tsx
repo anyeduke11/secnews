@@ -342,6 +342,52 @@ it('degraded_unknown → 显示「降级判定不可用」，不把未知显示�
   expect(row).toHaveTextContent('降级判定不可用');
 });
 
+it('429 冷却原因 + 限流计数 + 并发占用展示（2026-12-19）', async () => {
+  const p = {
+    ...provider('sensenova', 0.05, 'closed', { allowed: false, reasons: ['429'] }),
+    rate_limit: { hits_429: 3, skipped_calls: 2, cooldown_remaining_s: 12.4, last_retry_after_s: 4 },
+    concurrency: { size: 1, in_flight: 1, waiting: 2 },
+  };
+  mockFetch({ ok: true, providers: { sensenova: p } });
+  render(<ProviderHealthPanel />);
+
+  const row = await screen.findByTestId('provider-row');
+  expect(row).toHaveTextContent('degraded');
+  expect(screen.getByTestId('provider-reasons')).toHaveTextContent('429 限流冷却');
+  const rl = screen.getByTestId('provider-rate-limit');
+  expect(rl).toHaveTextContent('429 3 次');
+  expect(rl).toHaveTextContent('冷却 13s');
+  expect(rl).toHaveTextContent('冷却跳过 2');
+  expect(rl).toHaveTextContent('Retry-After 4s');
+  const cc = screen.getByTestId('provider-concurrency');
+  expect(cc).toHaveTextContent('并发 1/1');
+  expect(cc).toHaveTextContent('等待 2');
+});
+
+it('无限流/并发字段时不渲染对应行（2026-12-19）', async () => {
+  const p = provider('agnes', 0.05, 'closed', { allowed: true, reasons: [] });
+  mockFetch({ ok: true, providers: { agnes: p } });
+  render(<ProviderHealthPanel />);
+
+  await screen.findByTestId('provider-row');
+  expect(screen.queryByTestId('provider-rate-limit')).toBeNull();
+  expect(screen.queryByTestId('provider-concurrency')).toBeNull();
+});
+
+it('限流全零/并发 size=null 时不渲染对应行（2026-12-19）', async () => {
+  const p = {
+    ...provider('agnes', 0.05, 'closed', { allowed: true, reasons: [] }),
+    rate_limit: { hits_429: 0, skipped_calls: 0, cooldown_remaining_s: 0, last_retry_after_s: null },
+    concurrency: { size: null, in_flight: 0, waiting: 0 },
+  };
+  mockFetch({ ok: true, providers: { agnes: p } });
+  render(<ProviderHealthPanel />);
+
+  await screen.findByTestId('provider-row');
+  expect(screen.queryByTestId('provider-rate-limit')).toBeNull();
+  expect(screen.queryByTestId('provider-concurrency')).toBeNull();
+});
+
 it('空 provider 记录显示空态', async () => {
   mockFetch({ ok: true, providers: {} });
   render(<ProviderHealthPanel />);

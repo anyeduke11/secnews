@@ -46,6 +46,42 @@ class ProviderBreaker(BaseModel):
         return self
 
 
+class ProviderRetry(BaseModel):
+    """per-provider 429 重试与冷却策略 (2026-12-19 三云限流治理)。
+
+    不配置 = 不重试、不冷却（仅记录 429 计数供观测）；字段语义见
+    ``backend/services/ai_hub/rate_limit.py``。
+    """
+
+    max_retries: int = 0  # 429 时内联重试次数 (0 = 直接换下一 provider)
+    backoff_seconds: float = 1.0  # 首次重试等待；指数退避
+    max_backoff_seconds: float = 8.0  # 单次内联等待上限
+    cooldown_seconds: float = 30.0  # 429 后该 provider 冷却时长
+    max_cooldown_seconds: float = 300.0  # 冷却上限 (Retry-After 超长时截断)
+
+    @model_validator(mode="after")
+    def _validate_ranges(self) -> ProviderRetry:
+        if self.max_retries < 0:
+            raise ValueError("retry.max_retries 必须 >= 0")
+        if self.max_retries > 10:
+            raise ValueError("retry.max_retries 必须 <= 10")
+        if self.backoff_seconds < 0:
+            raise ValueError("retry.backoff_seconds 必须 >= 0")
+        if self.max_backoff_seconds <= 0:
+            raise ValueError("retry.max_backoff_seconds 必须 > 0")
+        if self.max_backoff_seconds < self.backoff_seconds:
+            raise ValueError("retry.max_backoff_seconds 必须 >= backoff_seconds")
+        if self.cooldown_seconds < 0:
+            raise ValueError("retry.cooldown_seconds 必须 >= 0")
+        if self.max_cooldown_seconds <= 0:
+            raise ValueError("retry.max_cooldown_seconds 必须 > 0")
+        if self.max_cooldown_seconds < self.cooldown_seconds:
+            raise ValueError("retry.max_cooldown_seconds 必须 >= cooldown_seconds")
+        if self.max_backoff_seconds > self.max_cooldown_seconds:
+            raise ValueError("retry.max_backoff_seconds 必须 <= max_cooldown_seconds")
+        return self
+
+
 class ProviderConfig(BaseModel):
     # 2026-09-18 方案 B: +pi (pi.dev agent harness, 认证自管 ~/.pi/agent/auth.json,
     # 无 base_url / api_key_env 语义; 传输见 ai_hub/pi_transport.py)
@@ -59,6 +95,8 @@ class ProviderConfig(BaseModel):
     extra_request_body: dict[str, Any] | None = None
     # v0.8.2 X-B1: per-provider 断路器阈值 (不写 = 沿用 env 全局/内建默认)
     breaker: ProviderBreaker | None = None
+    # 2026-12-19: per-provider 429 重试/冷却策略 (不写 = 不重试不冷却)
+    retry: ProviderRetry | None = None
 
 
 class TaskOverride(BaseModel):
@@ -193,6 +231,7 @@ __all__ = [
     "ProviderBreaker",
     "ProviderConfig",
     "ProviderModels",
+    "ProviderRetry",
     "RateLimits",
     "TaskOverride",
     "load_llm_config",

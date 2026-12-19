@@ -3,8 +3,9 @@
  *
  * 数据: GET /api/observability/llm/health（复用既有 API，不新增端点）。
  * 口径：degraded 不再由前端判定 —— 后端快照带 `routing = _route_gate(consume_probe=False)`，
- * 面板只呈现「这一次调用会不会被放行」及其命中原因（熔断 / 7 日 / 24h / 5m）。判定集单一处，
- * 杜绝面板与路由两套口径漂移。
+ * 面板只呈现「这一次调用会不会被放行」及其命中原因（熔断 / 429 冷却 / 7 日 / 24h / 5m）。
+ * 判定集单一处，杜绝面板与路由两套口径漂移。
+ * 2026-12-19: 追加 429 限流计数/冷却剩余与并发占用展示（只读后端字段）。
  * 1m / 60m 失败率仅作展示，路由从不看这两个窗口。
  * pi 是兜底通道（D18，覆盖 D3=b）：7 日 degraded 仍可承接（保留兜底豁免），故
  * `routing.allowed=true` 且 `reasons=[]`；若 24h / 5m / 熔断命中则同样被排除，不留后门。
@@ -54,6 +55,19 @@ interface ProviderRouting {
   degraded_unknown?: boolean;
 }
 
+interface ProviderRateLimit {
+  hits_429?: number;
+  skipped_calls?: number;
+  cooldown_remaining_s?: number;
+  last_retry_after_s?: number | null;
+}
+
+interface ProviderConcurrency {
+  size?: number | null;
+  in_flight?: number;
+  waiting?: number;
+}
+
 interface ProviderHealth {
   provider: string;
   windows: Record<string, ProviderWindow>;
@@ -62,6 +76,10 @@ interface ProviderHealth {
   thresholds?: { min_samples?: number };
   stats_7d?: ProviderStats7d | null;
   stats_24h?: ProviderStats24h | null;
+  /** 2026-12-19: 429 限流观测（后端 RateLimitTracker）。 */
+  rate_limit?: ProviderRateLimit;
+  /** 2026-12-19: 并发预算占用（后端 concurrency_snapshot 的 llm:<provider> 组）。 */
+  concurrency?: ProviderConcurrency;
   /** 后端 `gateway._route_gate(consume_probe=False)` 的现算结论（与路由同一函数）。 */
   routing?: ProviderRouting | null;
   /** 路由口径的 breaker 标签：`stale` = half_open 但探针滞留超时（会重新授予）。 */
@@ -93,6 +111,7 @@ function pct(rate: number | null | undefined): string {
  */
 const REASON_LABEL: Record<string, string> = {
   breaker: '熔断打开',
+  '429': '429 限流冷却',
   '7d': '7 日失败 ≥20%',
   '5m': '5m 失败 ≥20%',
   '24h': '24h 灾难性失败',
@@ -188,7 +207,7 @@ export function ProviderHealthPanel() {
       <h3>AI Provider 健康</h3>
       <p className="st-raildesc">
         1m / 5m / 60m 失败率 + 7 日与 24h 成功率/P95 · degraded 取自后端路由门禁结论
-        （熔断 / 5m ≥20% / 24h 灾难性失败 / 外部 7 日 ≥20%；1m 与 60m 仅展示）· pi 为兜底通道
+        （熔断 / 429 冷却 / 5m ≥20% / 24h 灾难性失败 / 外部 7 日 ≥20%；1m 与 60m 仅展示）· pi 为兜底通道
         （D18），7 日 degraded 仍承接但显式标注
       </p>
       <p className="st-raildesc" data-testid="pct-precision-note">
@@ -218,6 +237,13 @@ export function ProviderHealthPanel() {
           {providers.map(p => {
             const bad = isDegraded(p);
             const reasons = degradeReasons(p);
+            const rl = p.rate_limit;
+            const cc = p.concurrency;
+            const rlActive = !!rl && (
+              (rl.hits_429 ?? 0) > 0
+              || (rl.skipped_calls ?? 0) > 0
+              || (rl.cooldown_remaining_s ?? 0) > 0
+            );
             // pi 被 7 日豁免时 routing.allowed=true，上面不会标 degraded；
             // 这里单独补一条「兜底通道 7 日降级」提示，满足 D18 显式标注要求。
             const pi7dBad = p.provider === 'pi' && !bad && isPiSevenDayDegraded(p);
@@ -251,6 +277,18 @@ export function ProviderHealthPanel() {
                     24h 成功率 {pct(p.stats_24h?.success_rate)} · P95 {p.stats_24h?.p95_latency_ms ?? '—'}ms
                     {p.stats_24h?.consecutive_failures ? ` · 连续失败 ${p.stats_24h.consecutive_failures}` : ''}
                   </div>
+                  {rlActive && rl && (
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="provider-rate-limit">
+                      429 {rl.hits_429 ?? 0} 次 · 冷却 {Math.ceil(rl.cooldown_remaining_s ?? 0)}s
+                      {(rl.skipped_calls ?? 0) > 0 ? ` · 冷却跳过 ${rl.skipped_calls}` : ''}
+                      {rl.last_retry_after_s != null ? ` · Retry-After ${rl.last_retry_after_s}s` : ''}
+                    </div>
+                  )}
+                  {cc && cc.size != null && (
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="provider-concurrency">
+                      并发 {cc.in_flight ?? 0}/{cc.size}{(cc.waiting ?? 0) > 0 ? ` (等待 ${cc.waiting})` : ''}
+                    </div>
+                  )}
                 </div>
                 <StatusBadge tone={BREAKER_TONE[breakerLabel(p)] ?? 'neutral'}>
                   {breakerLabel(p)}

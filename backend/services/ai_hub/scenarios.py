@@ -47,7 +47,7 @@ class ScenarioRoute:
 SCENARIO_DEFAULT_MODEL: dict[Scenario, str] = {
     Scenario.DEEP: "sensenova-6.8-flash",      # 对齐 yaml t3_summary; router 失败时 provider 回落 sensenova
     Scenario.LIGHT: "sensenova-6.8-flash-lite",
-    Scenario.IMAGE: "sensenova-u1.5-lite",
+    Scenario.IMAGE: "sensenova-u1.6-lite",
 }
 
 SCENARIO_ENDPOINT: dict[Scenario, str] = {

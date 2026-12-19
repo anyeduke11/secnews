@@ -72,6 +72,11 @@ def llm_health_snapshot(route_gate: Any | None = None) -> dict[str, Any]:
         providers = health.snapshot_all()
         stats = _stats_7d()
         stats_24h = _stats_24h()
+        from backend.services.ai_hub.rate_limit import get_rate_limit_tracker
+        from backend.utils.concurrency import concurrency_snapshot
+
+        rate_limit_tracker = get_rate_limit_tracker()
+        concurrency = concurrency_snapshot()
         for name in set(stats) | set(stats_24h):
             if name not in providers:
                 providers[name] = health.snapshot(name)
@@ -82,6 +87,11 @@ def llm_health_snapshot(route_gate: Any | None = None) -> dict[str, Any]:
         for name, snap in providers.items():
             snap.setdefault("stats_7d", None)
             snap.setdefault("stats_24h", None)
+            # 2026-12-19: 429 冷却/跳过计数 + 并发占用 (只增字段, 向后兼容)
+            snap["rate_limit"] = rate_limit_tracker.snapshot(name)
+            snap["concurrency"] = concurrency.get(
+                f"llm:{name}", {"size": None, "in_flight": 0, "waiting": 0}
+            )
             snap["routing"] = None
             # breaker 展示标签与 routing **出自同一次门禁判定**（R8 修复）：
             # 不再另算一次 would_allow()，否则两个时点的读值可让同一响应里

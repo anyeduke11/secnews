@@ -38,7 +38,9 @@ from .prompts import (
     _parse_score,
 )
 from .proxy_bridge import proxy_for as _proxy_for
+from .rate_limit import _maybe_record_429, get_rate_limit_tracker, policy_for, wait_for_retry_async
 from .route_gate import DEGRADED_FAILURE_RATE, route_gate
+from .runtime_support import _llm_semaphore, _provider_key
 from .usage import record_llm_call, record_llm_error
 
 log = logging.getLogger("hotspot.ai_hub")
@@ -366,7 +368,7 @@ class LLMService:
 
         for provider_name in self._try_order("score"):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
+                log.warning("provider %s skipped (breaker / 429 cooldown / 7d / 5m), trying next", provider_name)
                 continue
             t0 = time.monotonic()
             try:
@@ -442,7 +444,7 @@ class LLMService:
 
         for provider_name in self._try_order("summary"):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
+                log.warning("provider %s skipped (breaker / 429 cooldown / 7d / 5m), trying next", provider_name)
                 continue
             t0 = time.monotonic()
             try:
@@ -500,7 +502,7 @@ class LLMService:
 
         for provider_name in self._try_order("ner"):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
+                log.warning("provider %s skipped (breaker / 429 cooldown / 7d / 5m), trying next", provider_name)
                 continue
             t0 = time.monotonic()
             try:
@@ -565,7 +567,7 @@ class LLMService:
 
         for provider_name in self._try_order(task):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
+                log.warning("provider %s skipped (breaker / 429 cooldown / 7d / 5m), trying next", provider_name)
                 continue
             t0 = time.monotonic()
             try:
@@ -665,7 +667,7 @@ class LLMService:
         last_error: str | None = None
         for provider_name in self._try_order(task):
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
+                log.warning("provider %s skipped (breaker / 429 cooldown / 7d / 5m), trying next", provider_name)
                 continue
             if cancel_event is not None and _is_cancelled(cancel_event):
                 return _format_status("cancelled", error="cancelled mid-fallback")
@@ -678,6 +680,7 @@ class LLMService:
                     cfg, resolved_model, messages,
                     max_tokens=max_tokens, temperature=temperature,
                     provider_name=provider_name, usage_out=usage,
+                    **({"cancel_event": cancel_event} if cancel_event is not None else {}),
                 )
                 if raw:
                     set_llm_cache(cache_key, raw)
@@ -694,6 +697,8 @@ class LLMService:
                 )
                 return raw
             except Exception as e:
+                if cancel_event is not None and _is_cancelled(cancel_event):
+                    return _format_status("cancelled", error="cancelled mid-provider")
                 # 取消信号在底层 httpx 抛异常前已 check, 此处归 error
                 last_error = f"{type(e).__name__}: {e}"[:300]
                 log.warning("Provider %s chat failed: %s", provider_name, e)
@@ -800,7 +805,7 @@ class LLMService:
         last_exc: Exception | None = None
         for provider_name in order:
             if not self._provider_allowed(provider_name):
-                log.warning("provider %s skipped (breaker open, or external 7d / 5m failure >=20%%), trying next", provider_name)
+                log.warning("provider %s skipped (breaker / 429 cooldown / 7d / 5m), trying next", provider_name)
                 continue
             if cancel_event is not None and _is_cancelled(cancel_event):
                 raise RuntimeError("cancelled mid-fallback")
@@ -916,8 +921,6 @@ class LLMService:
         usage_out: dict | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """OpenAI 兼容 SSE / Ollama NDJSON 增量解析 (无 cache, messages 原样)。"""
-        from backend.utils.concurrency import get_semaphore
-
         api_key = self._get_api_key(cfg.api_key_env, provider_name)
         headers = {"Content-Type": "application/json"}
         if cfg.type == "ollama":
@@ -957,11 +960,9 @@ class LLMService:
             headers["Authorization"] = f"Bearer {api_key}"
 
         # provider 级并发背压与 _call_provider 同口径 (饱和 ≠ 失败, 不计健康窗口)
-        try:
-            mc = int(getattr(cfg, "max_concurrent", 0) or 0)
-        except (TypeError, ValueError):
-            mc = 0
-        sem = get_semaphore(f"llm:{provider_name or cfg.type}", size=mc if mc >= 1 else None)
+        provider_key = _provider_key(getattr(self, "_config", None), cfg, provider_name)
+        sem = _llm_semaphore(cfg, provider_key)
+        token = get_rate_limit_tracker().begin_request(provider_key)
         try:
             async with sem:
                 async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
@@ -973,12 +974,14 @@ class LLMService:
                             delta = _parse_stream_delta(cfg.type, line)
                             if delta:
                                 yield delta
-        except Exception:
-            if provider_name:
-                self._record_result(provider_name, False)
+        except Exception as e:
+            if provider_key:
+                _maybe_record_429(provider_key, e, cfg)
+                self._record_result(provider_key, False)
             raise
-        if provider_name:
-            self._record_result(provider_name, True)
+        if provider_key:
+            get_rate_limit_tracker().record_success(provider_key, token=token)
+            self._record_result(provider_key, True)
 
     # ── Provider 调用 ─────────────────────────────────────────────
 
@@ -993,30 +996,19 @@ class LLMService:
         provider_name: str | None = None,
         usage_out: dict | None = None,
     ) -> str:
-        """调用指定 provider 的 LLM API.
-
-        ``max_tokens`` / ``temperature`` 默认 None → 各分支沿用今天写死的值,
-        既有调用点 (score / summarize / extract_entities) 行为不变。
-        ``provider_name`` v0.7.x Batch ⑥: 下传给 _call_openai/_call_anthropic,
-        让 ``_get_api_key`` 走 AIService 单点四级链。
-        ``usage_out`` v0.9.0 B-2: 调用方传入空 dict, 分支就绪后填真实
-        prompt/completion tokens (账本 tokens_estimated<20% 验收)。
-        """
+        """调用指定 provider 的 LLM API（默认参数沿用历史值，provider_name 走 AIService 凭据链）。"""
         t0 = time.monotonic()
 
-        # v0.8.2 Y-A1: provider 级并发背压 — llm.yaml max_concurrent 首次真实消费
-        # (此前声明但零消费)。饱和等待不超时、不计健康窗口 (饱和 ≠ 失败,
-        # 不驱动 breaker — 与熔断正交, 见 utils/concurrency.py 契约)。
-        from backend.utils.concurrency import get_semaphore
+        # v0.8.2 Y-A1: provider 级并发背压 (饱和 ≠ 失败, 不计健康窗口);
+        # openai 系列在 _call_openai 内按 attempt 取槽, 退避等待不占槽。
+        from contextlib import nullcontext
 
-        try:
-            mc = int(getattr(cfg, "max_concurrent", 0) or 0)
-        except (TypeError, ValueError):
-            mc = 0
-        sem = get_semaphore(
-            f"llm:{provider_name or cfg.type}", size=mc if mc >= 1 else None
+        provider_key = _provider_key(getattr(self, "_config", None), cfg, provider_name)
+        gate = (
+            nullcontext() if cfg.type in ("openai", "openai_compatible")
+            else _llm_semaphore(cfg, provider_key)
         )
-        async with sem:
+        async with gate:
             try:
                 if cfg.type == "ollama":
                     result = await self._call_ollama(
@@ -1072,19 +1064,9 @@ class LLMService:
         temperature: float | None = None,
         provider_name: str | None = None,
         usage_out: dict | None = None,
+        cancel_event: Any | None = None,
     ) -> str:
-        """v1.0 T10: 多消息 chat 调用 — messages 原样下发, 不压缩 tool 项。
-
-        与 :meth:`_call_provider` 的差异: 该方法只接受 prompt 字符串,
-        而本方法接受完整 messages 列表 (含 ``role=tool`` 项), 直透到
-        provider chat 端点。OpenAI / Anthropic 协议下:
-          - openai / openai_compatible / ollama → ``/chat/completions`` 或
-            ``/api/chat``, messages 字段原样;
-          - anthropic → ``/v1/messages``, messages 字段原样 (Anthropic 工具
-            协议差异此处忽略 — provider 自行处理);
-        不擅自做 role 转换或合并 — provider 端截断是 provider 行为, ai_hub
-        只承诺透传 + cache key 隔离 (避免不同 tool_call_id 撞 key)。
-        """
+        """v1.0 T10: 多消息 chat 调用 — messages 原样下发到 provider chat 端点。"""
         api_key = self._get_api_key(cfg.api_key_env, provider_name)
         if cfg.type == "ollama":
             base_url = cfg.base_url or "http://127.0.0.1:11434"
@@ -1096,7 +1078,8 @@ class LLMService:
                     "num_predict": max_tokens if max_tokens else 500,
                 },
             }
-            async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
+            async with _llm_semaphore(cfg, _provider_key(getattr(self, "_config", None), cfg, provider_name)), \
+                    httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
                 resp = await client.post(url, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
@@ -1122,10 +1105,20 @@ class LLMService:
             headers = {
                 "Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
             }
-            async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
-                resp = await client.post(url, json=payload, headers=headers)
-                resp.raise_for_status()
-                data = resp.json()
+            provider_key = _provider_key(getattr(self, "_config", None), cfg, provider_name)
+            sem = _llm_semaphore(cfg, provider_key)
+            deadline = time.monotonic() + cfg.timeout_seconds
+            for attempt in range(policy_for(cfg).max_retries + 1):
+                token = get_rate_limit_tracker().begin_request(provider_key)
+                timeout_left = max(0.1, deadline - time.monotonic())
+                async with sem, httpx.AsyncClient(timeout=timeout_left, proxy=_proxy_for(url)) as client:
+                    resp = await client.post(url, json=payload, headers=headers)
+                if not await wait_for_retry_async(
+                    provider_key, resp, attempt, cfg, raise_on_error=True,
+                    token=token, cancel_event=cancel_event, deadline=deadline,
+                ):
+                    break
+            data = resp.json()
             if usage_out is not None:
                 usage_out.update(_extract_usage(data))
             return data["choices"][0]["message"]["content"]
@@ -1143,7 +1136,8 @@ class LLMService:
                 "x-api-key": api_key, "anthropic-version": "2023-06-01",
                 "Content-Type": "application/json",
             }
-            async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
+            async with _llm_semaphore(cfg, _provider_key(getattr(self, "_config", None), cfg, provider_name)), \
+                    httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
                 resp = await client.post(url, json=payload, headers=headers)
                 resp.raise_for_status()
                 data = resp.json()
@@ -1160,12 +1154,13 @@ class LLMService:
                 serialize_messages_to_prompt,
             )
 
-            return await asyncio.to_thread(
-                run_pi_print,
-                serialize_messages_to_prompt(messages),
-                model,
-                cfg.timeout_seconds,
-            )
+            async with _llm_semaphore(cfg, _provider_key(getattr(self, "_config", None), cfg, provider_name)):
+                return await asyncio.to_thread(
+                    run_pi_print,
+                    serialize_messages_to_prompt(messages),
+                    model,
+                    cfg.timeout_seconds,
+                )
         raise ValueError(f"Unsupported provider type for chat: {cfg.type}")
 
     async def _call_ollama(
@@ -1226,26 +1221,31 @@ class LLMService:
             "messages": [{"role": "user", "content": prompt}],
             "temperature": temperature if temperature is not None else 0.0,
         }
-        # 历史上本分支从不发 max_tokens (输出长度由 provider 默认值决定)。
-        # 仅在调用方显式指定时才下发, 保持既有 score/summarize 请求体不变。
         if max_tokens:
             payload["max_tokens"] = max_tokens
-        # provider 特有的非标准开关, 例如 sensenova 的
-        # ``thinking: {type: disabled}`` —— 实测同一份深度阅读负载
-        # 84s/reasoning 428 tokens 降到 11s/reasoning 0。
         if cfg.extra_request_body:
             payload.update(cfg.extra_request_body)
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
-        async with httpx.AsyncClient(timeout=cfg.timeout_seconds, proxy=_proxy_for(url)) as client:
-            resp = await client.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
-            data = resp.json()
-            if usage_out is not None:
-                usage_out.update(_extract_usage(data))
-            return data["choices"][0]["message"]["content"]
+        provider_key = _provider_key(getattr(self, "_config", None), cfg, provider_name)
+        sem = _llm_semaphore(cfg, provider_key)
+        deadline = time.monotonic() + cfg.timeout_seconds
+        for attempt in range(policy_for(cfg).max_retries + 1):
+            token = get_rate_limit_tracker().begin_request(provider_key)
+            timeout_left = max(0.1, deadline - time.monotonic())
+            async with sem, httpx.AsyncClient(timeout=timeout_left, proxy=_proxy_for(url)) as client:
+                resp = await client.post(url, json=payload, headers=headers)
+            if not await wait_for_retry_async(
+                provider_key, resp, attempt, cfg, raise_on_error=True,
+                token=token, deadline=deadline,
+            ):
+                break
+        data = resp.json()
+        if usage_out is not None:
+            usage_out.update(_extract_usage(data))
+        return data["choices"][0]["message"]["content"]
 
     async def _call_openai_compatible(
         self,

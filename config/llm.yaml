@@ -35,9 +35,9 @@ providers:
       summary: "sensenova-6.8-flash"
       chunk_summary: "sensenova-6.8-flash-lite"
       # v0.7.4-image: IMAGE 档模型 (image_generation/image_understand)
-      # 注: /models 现列 sensenova-u1.6-lite；图像通道不在本轮 LLM 文本梳理范围,
-      # 未改 u1.5-lite（待图像协议单独核实, 观察池登记于 2026-12-19 快照）。
-      image: "sensenova-u1.5-lite"
+      # 2026-12-19: /models 列出的图像模型为 sensenova-u1.6-lite（u1.5-lite 已不在
+      # 列表），默认图像模型切到 u1.6-lite；图像协议实测见 LLM_CHANNEL_SNAPSHOT。
+      image: "sensenova-u1.6-lite"
     timeout_seconds: 90
     max_concurrent: 1  # 共享池 rpm/tpm 限额低, 串行降低自激 429
     # 关闭推理模式: 实测同一份深度阅读负载, 默认 84s(其中 reasoning 428 tokens)
@@ -45,6 +45,14 @@ providers:
     extra_request_body:
       thinking:
         type: "disabled"
+    # 2026-12-19: 429 限流退避 — 共享池频繁 429; 内联重试 1 次后冷却 30s,
+    # 冷却期 route_gate 标 reasons=["429"] 跳过, 由 fallback_order 换下一项。
+    retry:
+      max_retries: 1
+      backoff_seconds: 1.0
+      max_backoff_seconds: 4.0
+      cooldown_seconds: 30.0
+      max_cooldown_seconds: 300.0
     # v0.8.2 X-B1: per-provider 断路器阈值 (v0.8.1 PRD §7 推迟项偿还)。
     # 解析链: 此处 per-provider 值 > env 全局 (HOTSPOT_BREAKER_*) > 内建默认
     # (0.5 / 4 / 30s)。未声明字段沿用全局; 当前无差异化实证, 保持注释样例。
@@ -74,6 +82,13 @@ providers:
     extra_request_body:
       chat_template_kwargs:
         enable_thinking: false
+    # 2026-12-19: 429 退避 — 429 时内联重试 1 次, 冷却 20s (其他错误不重试)。
+    retry:
+      max_retries: 1
+      backoff_seconds: 1.0
+      max_backoff_seconds: 4.0
+      cooldown_seconds: 20.0
+      max_cooldown_seconds: 300.0
 
   # 2026-12-19 owner 提供: 七牛云 AI (OpenAI 兼容 https://api.qnaigc.com/v1)。
   # 模型 qiniu/conatus-free 为免费推理模型。实测 /models 200 含该模型且可用,
@@ -91,6 +106,13 @@ providers:
       chunk_summary: "qiniu/conatus-free"
     timeout_seconds: 90
     max_concurrent: 1
+    # 2026-12-19: 免费模型全局限流明显 — 不内联重试(快速换下一项), 429 后冷却 60s。
+    retry:
+      max_retries: 0
+      backoff_seconds: 1.0
+      max_backoff_seconds: 2.0
+      cooldown_seconds: 60.0
+      max_cooldown_seconds: 300.0
 
   # 2026-09-18 方案 B: pi provider (第 5 种 type) — earendil-works agent harness
   # 子进程通道 (pi -p --mode json, NDJSON 输出), 认证自管 ~/.pi/agent/auth.json,
@@ -202,10 +224,11 @@ task_overrides:
     max_tokens: 100
     batch_size: 10
   # v0.7.4-image: IMAGE 档入口 (image_generation/image_understand 任务)
-  # u1.5-lite 公测期 watermark=false 免费 (官方明示), 上限 60s 超时。
+  # 2026-12-19: 默认图像模型切到 sensenova-u1.6-lite（u1.5-lite 已不在 /models）,
+  # 公测期 watermark=false 免费 (官方明示), 上限 60s 超时。
   image_generation:
     provider: sensenova
-    model: sensenova-u1.5-lite
+    model: sensenova-u1.6-lite
     size: "1024x1024"
     n: 1
     watermark: false

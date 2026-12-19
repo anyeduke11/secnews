@@ -6,13 +6,19 @@
 
 模型选择: ``scenarios.resolve_scenario_model(Scenario.IMAGE)`` → ScenarioRoute.
 endpoint 区分:
-- generate() → /v1/images/generations  (sensenova-u1.5-lite 文生图)
-- understand() → /chat/completions  (sensenova-u1.5-lite 多模态, image_url 携 data URI)
+- generate() → /v1/images/generations  (sensenova-u1.6-lite 文生图)
+- understand() → /chat/completions  (sensenova-u1.6-lite 多模态, image_url 携 data URI)
+
+2026-12-19 修复 (DEV-0583):
+- URL 拼接经 ``_join_url`` — base_url 已含 ``/v1`` 时不再拼出 ``/v1/v1/...``;
+- ``understand()`` 合并 provider ``extra_request_body`` (如 sensenova 关 thinking);
+- 429 冷却快速失败 + 按 provider ``retry`` 策略短重试 (见 ``rate_limit.py``)。
 """
 from __future__ import annotations
 
 import time
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
@@ -21,7 +27,32 @@ from backend.logging_config import logger
 from .egress import check_credential_egress
 from .provider_health import get_provider_health
 from .proxy_bridge import proxy_for as _proxy_for
+from .rate_limit import get_rate_limit_tracker, policy_for, wait_for_retry_async
 from .scenarios import Scenario, resolve_scenario_model
+
+
+def _join_url(base_url: str, path: str) -> str:
+    """规范化拼接 provider base_url 与端点路径，避免 /v1/v1 与 query 错位。"""
+    base = (base_url or "").strip()
+    p = (path or "").strip()
+    if not base:
+        raise ValueError("base_url 不能为空")
+    if not p:
+        return base
+    p_parts = urlsplit(p)
+    if p_parts.scheme and p_parts.netloc:
+        return p
+    parts = urlsplit(base)
+    if not parts.scheme or not parts.netloc:
+        raise ValueError(f"base_url 必须是绝对 URL: {base!r}")
+    base_path = parts.path.rstrip("/")
+    extra = p if p.startswith("/") else f"/{p}"
+    while base_path.endswith("/v1") and (extra == "/v1" or extra.startswith("/v1/")):
+        extra = extra[3:]
+    new_path = base_path + extra
+    if not new_path.startswith("/"):
+        new_path = "/" + new_path
+    return urlunsplit((parts.scheme, parts.netloc, new_path, parts.query, parts.fragment))
 
 
 class ImageGenerationError(Exception):
@@ -29,7 +60,7 @@ class ImageGenerationError(Exception):
 
 
 class ImageGenerationService:
-    """sensenova-u1.5-lite 文生图 + 多模态图理解。"""
+    """sensenova-u1.6-lite 文生图 + 多模态图理解。"""
 
     DEFAULT_SIZE = "1024x1024"
     DEFAULT_N = 1
@@ -68,6 +99,15 @@ class ImageGenerationService:
         # 跟随场景路由解析出的 provider（默认仍为 sensenova）；不再硬编码，
         # 否则 HOTSPOT_SCENARIO_IMAGE_MODEL 指向其他厂商模型时会发错端点。
         provider = route.provider or "sensenova"
+        # 429 冷却检查必须在 breaker.allow() 之前：allow() 在半开恢复期会
+        # 消费探针，冷却期直接拒绝不应占用探针、也不写失败调用行。
+        tracker = get_rate_limit_tracker()
+        remaining = tracker.cooldown_remaining(provider)
+        if remaining > 0:
+            tracker.mark_skipped(provider)
+            raise ImageGenerationError(
+                f"provider={provider} 429 冷却中 (剩余 {remaining:.0f}s), 稍后重试"
+            )
         # v0.8.1 Day 3: breaker 前置检查 — OPEN 期快速失败 (拒绝不计账)。
         # allow() 在 OPEN 到期时授予探针 → 图片路径参与熔断恢复探测 (审查 P0-2)。
         breaker = get_provider_health().get_breaker(provider)
@@ -84,7 +124,7 @@ class ImageGenerationService:
         # C3: 凭据出站前过代码侧白名单 (base_url 来自 llm.yaml, E2)
         base_url = self._ai._base_url(provider)
         check_credential_egress(base_url)
-        url = base_url + route.endpoint
+        url = _join_url(base_url, route.endpoint)
         payload = {
             "model": route.model,
             "prompt": prompt,
@@ -105,11 +145,20 @@ class ImageGenerationService:
         except (TypeError, ValueError):
             mc = 0
         sem = get_semaphore(f"llm:{provider}", size=mc if mc >= 1 else None)
+
         try:
-            async with sem, httpx.AsyncClient(
-                timeout=self.REQUEST_TIMEOUT_S, proxy=_proxy_for(url)
-            ) as client:
-                resp = await client.post(url, json=payload, headers=headers)
+            deadline = time.monotonic() + self.REQUEST_TIMEOUT_S
+            for attempt in range(policy_for(pcfg).max_retries + 1):
+                token = tracker.begin_request(provider)
+                remaining = max(0.1, deadline - time.monotonic())
+                async with sem, httpx.AsyncClient(
+                    timeout=remaining, proxy=_proxy_for(url)
+                ) as client:
+                    resp = await client.post(url, json=payload, headers=headers)
+                if not await wait_for_retry_async(
+                    provider, resp, attempt, pcfg, token=token, deadline=deadline
+                ):
+                    break
         except httpx.TimeoutException as e:
             self._record(provider, route.model, "image_generation", ok=False,
                          error=f"TimeoutException: {e}",
@@ -165,6 +214,14 @@ class ImageGenerationService:
         # 跟随场景路由解析出的 provider（默认仍为 sensenova）；不再硬编码，
         # 否则 HOTSPOT_SCENARIO_IMAGE_MODEL 指向其他厂商模型时会发错端点。
         provider = route.provider or "sensenova"
+        # 429 冷却检查先于 breaker.allow()（同 generate，避免占用半开探针）
+        tracker = get_rate_limit_tracker()
+        remaining = tracker.cooldown_remaining(provider)
+        if remaining > 0:
+            tracker.mark_skipped(provider)
+            raise ImageGenerationError(
+                f"provider={provider} 429 冷却中 (剩余 {remaining:.0f}s), 稍后重试"
+            )
         # v0.8.1 Day 3: breaker 前置检查 (同 generate — 审查 P0-2 图片路径闭环)
         breaker = get_provider_health().get_breaker(provider)
         if not breaker.allow():
@@ -180,8 +237,15 @@ class ImageGenerationService:
         # C3: 凭据出站前过代码侧白名单 (base_url 来自 llm.yaml, E2)
         base_url = self._ai._base_url(provider)
         check_credential_egress(base_url)
-        url = base_url + "/chat/completions"
+        url = _join_url(base_url, "/chat/completions")
+        # 2026-12-19: understand 走 chat 端点，合并 provider 扩展体 (如 sensenova
+        # 关 thinking)；核心字段随后回填，扩展体不得覆盖 model/messages 等。
+        extras = (
+            self._ai._request_extras(provider)
+            if hasattr(self._ai, "_request_extras") else {}
+        )
         payload = {
+            **(extras if isinstance(extras, dict) else {}),
             "model": route.model,
             "messages": [{
                 "role": "user",
@@ -192,6 +256,7 @@ class ImageGenerationService:
             }],
             "max_tokens": 600,
             "temperature": 0.2,
+            "stream": False,
         }
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
@@ -206,11 +271,20 @@ class ImageGenerationService:
         except (TypeError, ValueError):
             mc = 0
         sem = get_semaphore(f"llm:{provider}", size=mc if mc >= 1 else None)
+
         try:
-            async with sem, httpx.AsyncClient(
-                timeout=self.REQUEST_TIMEOUT_S, proxy=_proxy_for(url)
-            ) as client:
-                resp = await client.post(url, json=payload, headers=headers)
+            deadline = time.monotonic() + self.REQUEST_TIMEOUT_S
+            for attempt in range(policy_for(pcfg).max_retries + 1):
+                token = tracker.begin_request(provider)
+                remaining = max(0.1, deadline - time.monotonic())
+                async with sem, httpx.AsyncClient(
+                    timeout=remaining, proxy=_proxy_for(url)
+                ) as client:
+                    resp = await client.post(url, json=payload, headers=headers)
+                if not await wait_for_retry_async(
+                    provider, resp, attempt, pcfg, token=token, deadline=deadline
+                ):
+                    break
         except httpx.TimeoutException as e:
             self._record(provider, route.model, "image_understand", ok=False,
                          error=f"TimeoutException: {e}",

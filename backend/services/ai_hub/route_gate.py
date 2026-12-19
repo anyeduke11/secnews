@@ -11,6 +11,9 @@
 - 外部 provider 7 日失败率 ≥20% → 排除；
 - 5m 失败率 ≥20%（样本达 ``min_samples``）→ 实时排除；**整数计数**判定
   （``failures * 5 >= total``），不读 ``round(rate, 4)`` 的 ``failure_rate``；
+- 429 冷却期（``rate_limit.RateLimitTracker``，仅配置 ``retry`` 的 provider）→
+  排除，reason ``"429"``；``consume_probe=True`` 且 429 是首个/唯一排除原因时
+  计入 skipped（拒绝 ≠ 失败）；异常分支也先检查冷却，避免统计读取失败绕过 429；
 - breaker 不放行 → 排除。**最后判**，且 ``consume_probe=True`` 时只在「7d / 5m
   均未排除」的情况下才调 ``allow()`` 取探针 —— 被排除的 provider 不该占探针；
   判 breaker 本身先用 ``would_allow()`` 只读预判；
@@ -108,6 +111,14 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
         if total >= min_samples and failures * 5 >= total:
             reasons.append("5m")
 
+        from backend.services.ai_hub.rate_limit import get_rate_limit_tracker
+
+        tracker = get_rate_limit_tracker()
+        had_other_reasons = bool(reasons)
+        cooling = tracker.is_cooling_down(provider_name)
+        if cooling:
+            reasons.append("429")
+
         breaker = health.get_breaker(provider_name)
         # **原子读**（R8 第六态）：state 与预判必须同锁同时点，否则两次读之间
         # 一次 trip()/reset() 就能造出 ``reasons=['breaker']`` + ``label='closed'``。
@@ -119,6 +130,8 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
             # 仅当其它排除项全为空时才真正取探针（会推进 open → half_open）。
             # 已被 7d/5m 排除的 provider 不该占用一个它永远不会用的探针。
             breaker.allow()
+        if consume_probe and cooling and not had_other_reasons and breaker_ok:
+            tracker.mark_skipped(provider_name)
 
         return {
             "allowed": not reasons,
@@ -135,6 +148,21 @@ def route_gate(provider_name: str, *, consume_probe: bool = True) -> dict[str, A
         }
     except Exception as e:
         log.warning("route gate check failed (ignored, allow-by-default): %s", e)
+        try:
+            from backend.services.ai_hub.rate_limit import get_rate_limit_tracker
+
+            tracker = get_rate_limit_tracker()
+            if tracker.is_cooling_down(provider_name):
+                if consume_probe:
+                    tracker.mark_skipped(provider_name)
+                return {
+                    "allowed": False, "reasons": ["429"], "breaker_verdict": "unknown",
+                    "seven_day_degraded": _retry_seven_day_degraded(provider_name),
+                    "recent_24h_degraded": _retry_recent_24h_degraded(provider_name),
+                    "degraded_unknown": True, "error": str(e),
+                }
+        except Exception as cooldown_err:
+            log.debug("route gate cooldown fallback failed (ignored): %s", cooldown_err)
         return {
             "allowed": True, "reasons": [], "breaker_verdict": "unknown",
             # 字段结构必须与正常分支同构，否则前端读 `=== true` 会拿到 undefined

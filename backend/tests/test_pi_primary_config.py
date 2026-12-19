@@ -54,7 +54,7 @@ def test_sensenova_multi_model_and_thinking_disabled():
     assert sn.max_concurrent == 1
     models = {sn.models.score, sn.models.summary, sn.models.chunk_summary}
     assert "sensenova-6.8-flash-lite" in models and len(models) >= 2
-    assert sn.models.image == "sensenova-u1.5-lite"  # 图像通道本轮未切换
+    assert sn.models.image == "sensenova-u1.6-lite"  # 2026-12-19 图像默认模型切换
     t3 = cfg.task_overrides["t3_summary"]
     assert t3.provider == "sensenova" and t3.model == "sensenova-6.8-flash"
 

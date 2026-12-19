@@ -284,6 +284,20 @@ def _reset_provider_health_singleton():
 
 
 @pytest.fixture(autouse=True)
+def _reset_rate_limit_tracker():
+    """2026-12-19: 429 冷却单例与并发观测最新表跨测试隔离 (前序测试记录 429 /
+    信号量会让后续 route_gate/evaluate/健康快照误判)。"""
+    from backend.services.ai_hub.rate_limit import reset_rate_limit_tracker
+    from backend.utils.concurrency import reset_concurrency
+
+    reset_rate_limit_tracker()
+    reset_concurrency()
+    yield
+    reset_rate_limit_tracker()
+    reset_concurrency()
+
+
+@pytest.fixture(autouse=True)
 def _reset_shutdown_sentinel_flag():
     """DEV-0308 R14: core/events 停机哨兵是进程级 flag, 生产代码行为现已依赖
     它 (post_ingest_semantic_filter / classify / intake 批循环条目边界让出) →

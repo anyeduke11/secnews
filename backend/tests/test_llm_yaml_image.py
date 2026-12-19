@@ -8,25 +8,25 @@ from __future__ import annotations
 from backend.config.llm_schema import load_llm_config
 
 
-def test_sensenova_image_field_resolves_to_u1_5_lite():
-    """sensenova.models.image = sensenova-u1.5-lite (本批新增字段)."""
+def test_sensenova_image_field_resolves_to_u1_6_lite():
+    """sensenova.models.image = sensenova-u1.6-lite (2026-12-19 切换)."""
     cfg = load_llm_config()
     assert cfg is not None, "llm.yaml 缺失, 走 v1.7 兼容模式"
     sensenova = cfg.providers["sensenova"]
-    assert sensenova.models.image == "sensenova-u1.5-lite", (
-        f"image 字段应为 sensenova-u1.5-lite, 实际 {sensenova.models.image!r}"
+    assert sensenova.models.image == "sensenova-u1.6-lite", (
+        f"image 字段应为 sensenova-u1.6-lite, 实际 {sensenova.models.image!r}"
     )
 
 
 def test_image_generation_task_override_resolves():
-    """task_overrides.image_generation.provider=sensenova, model=u1.5-lite."""
+    """task_overrides.image_generation.provider=sensenova, model=u1.6-lite."""
     cfg = load_llm_config()
     assert cfg is not None
     assert cfg.task_overrides is not None
     img = cfg.task_overrides.get("image_generation")
     assert img is not None, "image_generation override 缺失"
     assert img.provider == "sensenova"
-    assert img.model == "sensenova-u1.5-lite"
+    assert img.model == "sensenova-u1.6-lite"
     assert img.watermark is False, "公测期 watermark 默认 false"
     assert img.size == "1024x1024"
     assert img.n == 1

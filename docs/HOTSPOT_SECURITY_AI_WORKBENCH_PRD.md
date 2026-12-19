@@ -225,7 +225,7 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
-| **ai_hub** | ✅ 四级链 | env → settings.kv → router → yaml；5 providers；断路器 + provider health |
+| **ai_hub** | ✅ 四级链 | env → settings.kv → router → yaml；8 providers；断路器 + provider health |
 | ~~dsh~~ | 已退役 | v0.8.10 P0-a (2026-11-21 A5 裁决): 运行时/控制面/gate 全删, 生成路径收敛 ai_hub (pi 主力) |
 | **pi** | ⚠️ agent_bridge | stdio JSON-RPC 协议已实测对齐 0.84.4；流式 UI 未接 |
 | **SK-01** daily-priority-intel | 后端/API/首页已接线 | `/api/digests/priority` + `PriorityDigestCard` 已渲染兴趣分区；摘要缺少原文/事项动作且未展示响应 mode |
@@ -244,6 +244,8 @@ owner 2026-12-01/02 裁决：**全部放开前期裁决限制，重构整个系�
 > **2026-10-01 拒收日志人话化 + 迁设置运维区（DEV-0238）**：`quality_rejection_log.reason` 的机器 flag（如 `content_hash_duplicate`）对用户不可读 — 落地为**双层解释**：前端词典兜底（`rejectionReasons.ts` 10 flag 全映射中文短语，零 LLM 恒可用）+ 后端 LLM 批量人话（`rejection_explain_service` 单次 `generate(task="rejection_explain")` 回填 `explain` 列（迁移 130），IS NULL 幂等、失败保持 NULL 下轮重试、每轮 LIMIT 200，采集尾部第 3 个异常隔离 tick 挂点）。拒收日志页从 `/quality` 校对室收缩迁出，以 `RejectionLogCard` 落位 `/settings?cat=ops` 运维区第 4 卡（explain 优先显示 + 词典 flag 恒显）；`/quality/rejection` 重定向兼容。Spec: `docs/superpowers/specs/2026-10-01-rejection-explain-design.md`。
 >
 > **2026-12-08 多模型闸门 + 分阶段录入（owner 裁决，DEV-0532）**：内容准入从「一条宽 prompt 的相关性判断」改为**角色分离的四阶段**——S1 闸门（`agnes-3.0-pro`，判「对安全从业者 + vibe 开发者有没有价值」）→ S2 结构化（同模型，提炼 summary/key_points/entities/severity/tags）→ S3 导读（同模型，写 80–140 字「对你有什么用 + 可做什么」）。S2/S3 在闸门通过后并发执行，单路失败降级为 `partial` 而非整体丢弃。**不新建表**：阶段状态挂 `hotspots.gate_status` / `enrich_status`（migration 154），情报与知识沿用既有 `intel_items.status` / `v1_knowledge.status` 状态机。**判据写死**：安全（漏洞/攻击/威胁情报/合规/攻防技术）与 AI 开发（模型能力/工程实践/开源/开发者生态）才 allow；消费电子导购、外观配色、家电汽车房产、娱乐影视、招聘促销、财报股价一律 reject。**失败语义与采集热路径分离**：采集侧 `semantic_verdict` 保持 fail-open（不能阻塞采集），批处理闸门失败落 `gate_status=error` 并下轮重试，不放噪声入链。**代理范围修正**：AI 出口（`gateway.py` 7 处 + `service.py` 4 处 httpx）此前完全绕过 `proxy_config`，本批接入，与采集侧同一套 `should_use_proxy` 语义。实测依据（48 条人工标注）：精确率 0.89 / 召回率 0.94 / 单条 1.4s；`agnes-2.5-*` 因并发额度不足（10 并发仅 4/10 成功）不能承担全量闸门。Spec: `docs/audit/MULTI_MODEL_STAGING_GATE_2026-12-08.md`。
+>
+> **2026-12-19 LLM 三通道主链切换（owner 指令「LLM 不降级」，DEV-0582）**：owner 提供 Agnes / SenseNova / 七牛云三个 LLM 通道并要求不进入降级模式。`config/llm.yaml`：`default_provider: agnes`，`fallback_order: [agnes, sensenova, qiniu, pi, ollama, qwen, openai]`；agnes 基址切换为 `https://api.agnes-ai.cn/v1`（模型 `agnes-3.0-flash`，`chat_template_kwargs.enable_thinking=false`），sensenova 改用多模型（`sensenova-6.8-flash-lite` 通用任务 / `sensenova-6.8-flash` 摘要，`thinking.type=disabled`，`max_concurrent=1`），新增 `qiniu`（`https://api.qnaigc.com/v1`，`qiniu/conatus-free`）；pi 保留为兜底（v0.10.0 D3=b「pi 主」由 v0.11.0 PRD D18 覆盖）。凭据只从 env 读取（`AGNES_API_KEY` / `SENSENOVA_API_KEY` / `QINIU_API_KEY`）；出站白名单与平台目录同步登记新主机。历史 7 日失败统计不删除：通过可审计的「评估基线」（settings `llm_provider_baseline` + `audit_log`）限定聚合起点，`/api/observability/llm/health` 与 `ProviderHealthPanel` 展示基线说明。详证 `docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-19.md`。
 
 ### 2.5 MITRE ATT&CK 标签体系
 
@@ -600,9 +602,9 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 
 | 组件 | 状态 |
 |---|---|
-| ai_hub | 四级链 + 5 providers + 断路器 |
+| ai_hub | 四级链 + 8 providers + 断路器 |
 | ~~dsh~~ | 已退役 (v0.8.10 P0-a, 2026-11-21) |
-| pi | agent_bridge stdio JSON-RPC + ai_hub 主力 provider + (P0-b) pi-agent-core 引擎 |
+| pi | agent_bridge stdio JSON-RPC + ai_hub 兜底 provider（2026-12-19 D18 起三云主链） + (P0-b) pi-agent-core 引擎 |
 
 ---
 

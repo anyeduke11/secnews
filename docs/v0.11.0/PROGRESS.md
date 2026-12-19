@@ -2,8 +2,8 @@
 
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
 > 基线不可退（B6 E2E 裁决批，2026-12-13 DEV-0566）：后端 5,238 passed / 5 skipped · 前端 931 passed · tsc 0 错 · `generate_meta --check` OK（routers 86 / services 156 / jobs 58 / migrations 169）· drill 4/4+6/6。
-> 最新门禁（2026-12-19 复核回改后，DEV-0577~0581）：后端 **5,268 passed / 5 skipped（543.20s）** · 前端 **939 passed / 131 files** · tsc 0 错 · `generate_meta --check` OK（services 158 / migrations 169）· DEV_LOG 14 条 · 索引 446 条（35,664 B）。
-> 最后更新：2026-12-19 00:26
+> 最新门禁（2026-12-19 LLM 三通道主链复核回改后，DEV-0582）：后端 **5,296 passed / 5 skipped（547.33s）** · 前端 **942 passed / 131 files** · tsc 0 错 · `generate_meta --check` OK（services 158 / migrations 169）· ruff All checks passed · DEV_LOG 14 条（65,011 B）· 索引 447 条（35,742 B）。
+> 最后更新：2026-12-19 10:50
 
 ## 批次状态
 
@@ -16,6 +16,15 @@
 | B4 商业载体 | ✅ 收口成立（2026-12-13） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件；复核链 R1/R2→回改 d1dda426→复验 R3（F-I 首判不成立→重做 8b338791→复验成立，四缺陷终态全成立）；后端 5,183/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · CI @8b338791 success · `reviews/v0.11.0-b4/SUMMARY.md`；残留待 owner 见 SUMMARY（keygen 12-27 硬步骤等） |
 | B5 收敛与可见 | ✅ 收口成立（带尾账，2026-12-13） | 六 FR ✅（FR-10/11/12/13/14/18，DEV-0556~0559 + 9f8dc458/2d0b5e65，CI @e6863248 success）；三视角复核 R1/R2/R3 已回（`reviews/v0.11.0-b5/`）：R1 数据迁移（down 六维互逆独立复算成立，F1 errors 死字段等 8 项）、R2 api 链路（fail-open 四态/纪律成立，P1-1 清单读面 gated 断链等 6 项）、R3 商业诚实（切分表-代码一致成立，买断写成已定/活库 23 行时态等 4+低项）；回改全部落地（DEV-0562，errors 契约接通 / ungated 清单端点+三态徽章 / 配对守卫抓出 2 处真实路径声明漂移 / 素材买断→待定）；**R4 三视角复验全回**（data 全修复 / api 通过带 P1 尾账 N1 / honesty 通过附注 N2-N5）→ N1 启动差集告警+双向守卫（DEV-0563 `15a0b8d0`）+ 决策卡待 owner（FR18_SPLIT_REVIEW.md §6）→ CI flake 修复（DEV-0565 `44138f17` success 终门）；终量 **5,234/931**；`reviews/v0.11.0-b5/SUMMARY.md` 判定**成立（带尾账）** |
 | B6 发布收口 | 🟡 已启动（硬步骤①完成） | **FR-16 keygen 正式密钥对入册 + 自签发 365 天 pro 激活码**（DEV-0564：私钥 `~/.hotspot-license/` 0600 离线、公钥常量替换、`-k license` 20 passed、blob 离线验签 OK；**活实例激活待重启走查**——12-27 到期前须完成）；余：观察窗复核、v0.11.0 tag、发布门 |
+
+## 最新完成（LLM 三通道主链 D18 + 可审计评估基线，2026-12-19 DEV-0582）
+
+- 三云接入：Agnes `agnes-3.0-flash` @ `api.agnes-ai.cn/v1`、SenseNova 多模型 @ `token.sensenova.cn/v1`（`thinking:{type:"disabled"}`）、七牛 `qiniu/conatus-free` @ `api.qnaigc.com/v1`；`default_provider=agnes`，`fallback_order=[agnes, sensenova, qiniu, pi, ollama, qwen, openai]`，pi 为兜底通道（保留 7 日豁免）。
+- 可审计基线：活库 `llm_provider_baseline` 基线 keys `[agnes, sensenova, qiniu]`（2026-12-19T01:31:16Z + 微秒），audit 3 条无明文；7 日旧失败排除 871/4/0；基线后 0/0；新增 `scripts/llm_provider_baseline.py` 与 `test_llm_provider_baseline.py`。
+- 安全与路由回改：缺配置拒绝回落、scenario+显式 provider 模型配对、model 透传出站、evaluate 缓存键含 provider/model、deep 权重含 pi、基线定向复位（不误清其他 provider）、settings 失败 `degraded_unknown=True`、代理覆盖纳入 fallback、image 跟随 `route.provider`、健康面板三态横幅；观察边界见 `docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-19.md` §6.10。
+- 复核链：R1 两视角（不成立）→ 回改 → R2 两视角（部分闭合）→ 回改 → R3 复验**成立**（`reviews/llm-channels-2026-12-19/SUMMARY.md`）。
+- 终局门禁：后端 5,296 passed / 5 skipped；前端 131 files / 942 passed；tsc 0；build rc=0；ruff / `generate_meta --check` / `generate_agent_docs --check` OK。
+- owner 待办：`python run.py` 重启验 `/api/observability/llm/health` 与真实 tick 走三云；`register_llm_degraded.py` 签字（当前 `available=true / usable=[agnes, sensenova]`，不注册）；SenseNova 图像模型待确认（`sensenova-u1.5-lite` 不在 `/v1/models`）；三云 429 限流/并发观察池。
 
 ## B1 已完成（FR-3 门禁三态化，commit cc9cc959）
 

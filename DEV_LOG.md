@@ -1,9 +1,25 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0567_DEV-0567.md`](docs/devlog/archive-DEV-0567_DEV-0567.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0568_DEV-0568.md`](docs/devlog/archive-DEV-0568_DEV-0568.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0582] 2026-12-19 · LLM 三通道主链（D18）+ 可审计评估基线 + 三轮回改
+
+- **时间**: 2026-12-19 08:30–10:50
+- **类型**: 功能接入 + 复核回改（owner 指令「LLM 不降级」；三视角复核链 R1 两视角 → 回改 → R2 两视角 → 回改 → R3 复验总体**成立**，报告入册 `reviews/llm-channels-2026-12-19/`）
+- **关联文件**: `config/llm.yaml`、`backend/services/ai_hub/{egress,pool,route_gate,scenarios,service,gateway,tasks,provider_health,image_service}.py`、`backend/services/llm/model_router.py`、`backend/services/llm_usage_stats.py`、`backend/services/intel_gate_service.py`、`backend/services/judgment_drafter.py`、`backend/api/llm_status.py`、`backend/quality/scenario_router.py`、`backend/proxy_config.py`、`backend/utils/circuit_breaker.py`、`scripts/llm_provider_baseline.py`（新）、`backend/tests/{test_ai_hub_provider_routing,test_llm_egress_guard,test_llm_evaluate_scenario,test_llm_pool,test_llm_settings_override,test_llm_yaml_image,test_pi_primary_config,test_scenario_routing,test_scenario_model_api,test_ai_quality_gate,test_llm_provider_baseline(新),test_image_service,test_proxy_builtin_fallback,test_provider_health_routing,test_llm_degraded_mode}.py`、`frontend/src/components/settings/{ProviderHealthPanel,ProxySettings}.tsx` 及 `ProviderHealthPanel.test.tsx`、`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`、`docs/v0.11.0/{V0.11.0_PRD,PROGRESS}.md`、`docs/audit/{LLM_CHANNEL_SNAPSHOT_2026-12-19,PRD_ALIGNMENT_AUDIT_2026-12-19}.md`、`reviews/llm-channels-2026-12-19/{R1-*,R2-*,R3-复验,SUMMARY}.md`、`DEV_LOG.md`、`DEV_LOG_INDEX.md`、`HANDOFF.md`、`docs/v0.11.0/PROGRESS.md`
+- **问题描述**: owner 提供三路云端 LLM（Agnes `agnes-3.0-flash` @ `api.agnes-ai.cn`、SenseNova 多模型 @ `token.sensenova.cn`、七牛 `qiniu/conatus-free` @ `api.qnaigc.com`）并要求「LLM 不降级」。旧状态：`default_provider=pi`（D3=b 主通道）、旧 Agnes 域名 `apihub.agnes-ai.com` 失效、SenseNova 旧 `deepseek-v4.1-flash` 已不在 `/v1/models` 且 thinking 默认吃光 max_tokens、qiniu 未注册；活跃 `llm_usage_log` 全量旧失败（agnes 7285/5292、sensenova 5031/4082）会让新凭据被 7 日失败率门禁继续排除；`/api/llm/evaluate?scenario=` 硬编码 sensenova 且 model 未真正透传出站；配置缺失时存在跨厂商回落风险；基线复位/统计失败/代理覆盖/健康面板等故障语义有缺口。
+- **实现思路**: ① **三云主链**：`default_provider=agnes`；`fallback_order=[agnes, sensenova, qiniu, pi, ollama, qwen, openai]`；sensenova 分档模型（score/tag/ner/chunk_summary=flash-lite、summary=6.8-flash、image 保持 u1.5-lite）+ `thinking.type=disabled` + `max_concurrent=1`；agnes 全文本档 `agnes-3.0-flash` + `chat_template_kwargs.enable_thinking=false`；qiniu 五档 `qiniu/conatus-free`；`task_overrides` 锚 t1_score/gate/enrich→agnes、t3_summary/chunk→sensenova、image→sensenova；egress 白名单换 `api.agnes-ai.cn`/`api.qnaigc.com` 去旧域；pool 加 agnes/qiniu 预设；deep 权重 `[sensenova, agnes, qiniu, pi, anthropic, openai, qwen, ollama]`。② **路由/出站安全**：`resolve_scenario_model` 返回 `provider` 且显式 provider 与 scenario 同传时 model 取该 provider 场景档位（防 qiniu 端点 + agnes 模型错配）；env/kv 自定义模型按 yaml 声明反查 provider；`evaluate_article`/`AIService.evaluate` 增加 `model` 透传、缓存键含 `provider|effective_model`；AIService 直调合并 `extra_request_body`、支持 qiniu，缺配置/未声明 provider 拒绝回落 sensenova/openai（`_api_key_env_name` 不借用他家 key）；gateway `openai_compatible` 缺 base_url 抛 `ValueError`（仅 `type=openai` 可用官方端点）；`image_service` 跟随 `route.provider`。③ **可审计评估基线**：settings 键 `llm_provider_baseline`（since/reason/basis/key_fingerprint/config_fingerprint/base_url/models）+ audit `llm_provider.baseline.set`；聚合只统计 `occurred_at >= since`、历史行保留、窗口内排除计数可见、有基线无样本保留 `total=0`；CLI `scripts/llm_provider_baseline.py`（写入/查看）；同进程写基线只复位目标 provider 的 5m/breaker（由 `provider_health` 注册钩子，保持无环）；统计读取失败缓存在案 → 路由 `degraded_unknown=True` 但仍 fail-open。④ **故障语义与口径**：D18 在 v0.11.0 PRD draft.3 + 权威 PRD 登记（pi 降兜底、保留 7 日豁免并改文案）；`ai_egress_all_via_proxy` 纳入 fallback_order；健康面板横幅仅「外部全断且 pi 放行」才写由 pi 承接；清理 `_config` setter 跨测试污染与旧口径注释/测试名。⑤ **活库**（只读核对/合规写入）：2026-12-19T01:31:16Z 对 agnes/sensenova/qiniu 写入基线（audit 3 条 `+00:00`），未注册 `llm_degraded_mode`（不代签）。
+- **核心变更**: 见关联文件。三通道配置与白名单/预设；路由 provider/model 配对与透传；基线机制（`llm_usage_stats.py` + 脚本 + 面板基线行 + 测试）；`provider_health.reset_provider_state` 钩子；`stats_unavailable()` 与 `degraded_unknown`；代理覆盖判定、健康横幅三态、图片 provider 跟随；PRD/审计/快照文档与复核报告入册；R1/R2/R3 复核发现全部回改或登记「已知边界」（快照 §6 第 10 条）。
+- **测试验证**（全部本机实跑）:
+  - 全量后端：`.venv/bin/python3 -m pytest backend/tests/ --tb=short -q` → **5296 passed / 5 skipped / 547.33s**（EXIT 0）
+  - 前端：`npx tsc --noEmit` → 0 错；`npx vitest run` → **131 files / 942 passed**；`npx vite build --logLevel error` → rc=0
+  - 定向：15 个后端文件 **205 passed**（R2 回改后；含 R3 复验复核）；R3 残留修复 4 文件 **51 passed**；前端两文件 24 passed（ProviderHealthPanel 20 + ProxySettings 4）
+  - 门禁：`.venv/bin/ruff check backend/ scripts/` → All checks passed；`python3 scripts/generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 86 / services 158 / core_routers 76 / migrations 169 / mcp_tools 21）；`generate_agent_docs.py --check` → OK
+  - 活库只读 URI 核对：baseline keys `[agnes,sensenova,qiniu]`；audit 3 行；7 日窗口基线前排除 871/871、4/4、0/0；基线后 0/0；pi 7d 1185/1185、24h 2/2；`llm_usage_log` 总数 23672；无 `llm_degraded_mode` 键；8000 无监听
+  - 真实上游隔离临时 DB E2E（配置实测同轮）：score→agnes 750ms 8.5；gate_verdict→agnes 659ms；deep_read→sensenova-6.8-flash 577ms；evaluate_article→agnes 1454ms ok=true；gate_detect→agnes 595ms 0.0；`llm_degraded_mode` active=false / available=true / usable=[agnes,sensenova]
+- **潜在风险**: 活库 8000 服务需 owner 重启才加载新 `llm.yaml`（P0-6）；未执行 `register_llm_degraded.py`（owner 指令不降级、不代签）；SenseNova 共享池 429、qiniu 免费模型 429 未根治；图像通道 `sensenova-u1.5-lite` 不在 `/models`、`/v1/v1` 拼接与 `understand()` extras 未修；AIService 直调无 max_concurrent；`routing_writer` 最小 block 缺 extra/max_concurrent/timeout；env/kv 未声明模型回落 sensenova 与 pi/anthropic `provider_unsupported` 为已登记边界；`_auth_open_until` 冷却 600s 不随基线复位；跨进程基线 30s TTL/5m 窗口；`key_fingerprint` 为 sha256 截 16 hex。
 ## [DEV-0581] 2026-12-19 · 复核回改轮：FR-12 持久化 qa 契约 / 健康面 24h / P0-1 拆分 / 24h 数字口径纠错
 
 - **时间**: 2026-12-19 00:00–00:45
@@ -19,7 +35,6 @@
   - 前端全量：`npx vitest run` → **131 files / 939 tests 全绿**（+2 条 24h 健康面板用例）；`npx tsc --noEmit` 0 错；`npx vite build --logLevel error` rc=0
   - 全量后端 pytest（回改后复跑）：`.venv/bin/python -m pytest backend/tests/ -q -p no:cacheprovider` → **5,268 passed / 5 skipped / 543.20s**
 - **潜在风险**: ① 复核仍有 4 项「无法判定」依赖外网/全量（A7/A11/A16/A21），由 CI 或联网复核闭合；② A12/A14/A32 仍为 owner 待办（二轮复核仍判不成立，阻断运行态验收）；③ services 157→158 由本次拆分引入，7 文档已 `generate_meta --fix` 同步。
-
 ## [DEV-0580] 2026-12-18 · FR-13 阅读回流接 v1 知识主表 + FR-12 研判队列 AI 质检入口
 
 - **时间**: 2026-12-18 22:00–23:55
@@ -68,7 +83,6 @@
   - 前端全量：`npx tsc --noEmit` 0 错、`npx vitest run` 131 files / 937 tests 全绿、`npx vite build --logLevel error` rc=0
   - **全量**：`.venv/bin/python -m pytest backend/tests/ -q -p no:cacheprovider` → **5,265 passed / 5 skipped / 598.84s**
 - **潜在风险**: ① P0-6（重启 + 观察一轮 tick + 确认 LLM 真实出文）与 P0-5 Step 3（降级注册签字）仍属 owner 动作，未执行前活库仍是 `llm_usage_log` 24h（UTC ISO 口径，2026-12-19 00:05 查询）0 ok / 91、`attention_events` 0 行、8000 端口无监听；② 探针 `--all` 的 `(pi 默认)` 通道 60s 超时是用户 pi 默认配置问题，本计划刻意未改 `~/.pi/agent/settings.json`；③ `pip check` 3 条旧冲突的豁免仅属「不动 venv」策略，升级主环境后应复核归零；④ `split_devlog.py` 修改在用户级目录（仓外），需与 `~/.ai-usage` 保持一致。
-
 ## [DEV-0577] 2026-12-18 · 规则文件漂移处置 owner 选 C 落地（P0-2）：gortex 块改名 + Design Skills 精简 + 恢复「实现与验证分离」
 
 - **时间**: 2026-12-18 22:00–23:55（工作区改动成形于此前会话，本轮核对、验证并补登记）
@@ -244,18 +258,3 @@
   - 演示中修复 3 处布局缺陷并按类登记：原文栏 `max-height:calc(100vh-200px)` 致断崖空白 → 改自适应 + 超视口才内滚；左栏补 `align-self:stretch`；深色 `.topbar` 硬编码浅色 → `var(--paper)` + `color-mix`
 - **潜在风险**: ① P1 改 prompt 会改变所有历史解读结构（旧 cache 仍可读，但新旧解读形态不同，需 owner 接受）；② 原文回填（P3）依赖抓全文，受 T3 出站统一出口约束，成本高；③ kind 增多会拉长 prompt，**34.9s 时延是 P1 后的硬指标**需实测；④ 本方案未改 PRD —— 按 AGENTS §1.1，**落地前须先更新 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`** 再改代码。
 - **待 owner 裁决**: ① `framework` 下拉是否彻底移除；② 存量 24 条是否批量 `force` 重生成；③ P3 原文回填是否纳入本批（还是先交 P1+P2）。
-## [DEV-0568] 2026-12-14 · v0.11.0 B6 文档收口三件（根 PROGRESS 头部对齐 + CHECK-0007 + 本条目）
-
-- **时间**: 2026-12-14 23:12–23:45
-- **类型**: 配置变更（纯文档；零代码零测试改动）
-- **关联文件**: `PROGRESS.md`（头部）、`CHECK_LOG.md`（追加 CHECK-0007）、`DEV_LOG.md`（本条）、`DEV_LOG_INDEX.md`（split 刷新，属正常产物）
-- **问题描述**: 根 `PROGRESS.md` 头部停在 v0.9.0（标注 2026-12-02），与唯一活跃面板 `docs/v0.11.0/PROGRESS.md`（B6 发布收口）脱节，接手者会读到过期现状；`CHECK_LOG.md` 末条 CHECK-0006 为 2026-09-15 09:43，远超定期检查 40 轮阈值；本批文档动作需按 AGENTS §1.1 登记。
-- **实现思路**: ① 根 PROGRESS 只改头部：现状块指向 `docs/v0.11.0/PROGRESS.md`，门禁基线取该面板头部与 DEV-0566/0567 记录值并**注明来源**（预算内不重跑约 8 分钟全量 pytest）；原 v0.9.0 活跃段改标「〔沿革，非现状〕」保留原文不删，避免删历史；v0.8.9 满窗项按「2026-12-14 到期、未见判定记录」如实改写。② CHECK-0007 按五维度模板，检查范围 DEV-0554~0567（14 条逐条回 `DEV_LOG.md:7-176` 原文），每条结论给 `文件:行号` 或本轮实跑命令锚点；新发现一律取自本轮只读实查，不复述观察池。③ 本条目按 §1.1 全字段补齐（0560/0561 缺时间字段的同型问题已在 CHECK-0007 登记，历史条目不改）。
-- **核心变更**: 三件文档；根 PROGRESS 不再把 v0.9.0 当现状；CHECK_LOG 恢复定期检查链（0006→0007）。
-- **测试验证**（实测）:
-  - `sqlite3 -readonly backend/hotspot.db`：`mcp_tool_registry`=**21**（`dsh%`=0）· `schema_version` max=`160_intel_status_source` · `collection%` 表=**0** · `attention_events`=**0** · `advice_drafts`=**12**（MAX `2026-12-03`）· `v1_knowledge_adoptions`=**1**（仅 demo_user）· `settings` 无 `degraded` 键
-  - `.venv/bin/python3 scripts/generate_meta.py --check` → **OK**（jobs 58 / collectors 19 / routers 86 / services 156 / core_routers 76 / migrations 169 / mcp_tools 21）+ 版本一致性 7/7
-  - `grep -c '^## \[CHECK-' CHECK_LOG.md` = 6 → **7**；`grep -c '\[P[012]\]' CHECK_LOG.md` = 20 → **25**（Codex 复核回改：原记 26 系误计）
-  - `date '+%Y-%m-%d %H:%M'` = **2026-12-14 23:33**
-  - `git status --porcelain` 仅三件文档（+ split 产物）
-- **潜在风险**: ① 门禁数字沿用 `docs/v0.11.0/PROGRESS.md:4` 与 DEV-0566/0567 记录值而非本轮全量实跑，已在 PROGRESS 头部注明来源，勿当作新基线；② CHECK-0007 的活库数字是 2026-12-14 时点快照，下次重启后（迁移 161 应用、attention 起计）需复跑；③ split 脚本刷新 `DEV_LOG_INDEX.md` 后，`AGENTS.md:41` 的「21 条 / 118KB」口径仍与实际漂移，本轮按边界不动 AGENTS，已列 CHECK-0007 后续行动。

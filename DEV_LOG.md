@@ -1,9 +1,19 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0569_DEV-0569.md`](docs/devlog/archive-DEV-0569_DEV-0569.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0570_DEV-0570.md`](docs/devlog/archive-DEV-0570_DEV-0570.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0584] 2026-12-20 · pi 通道崩塌根因留痕（FR-2 证据闭合，零代码改动）
+
+- **时间**: 2026-12-20
+- **类型**: 审计留痕 + PRD 证据补注（零生产代码改动）
+- **关联文件**: `docs/audit/PI_CHANNEL_ROOT_CAUSE_2026-12-20.md`（新）、`docs/v0.11.0/V0.11.0_PRD.md`（FR-2 补注）、`DEV_LOG.md`
+- **问题描述**: v0.11.0 FR-2 需求句要求「诊断 pi 崩塌根因（凭据/配额/上游）」，仓内此前无结论落档。
+- **结论**: ① 直接触发 = pi 默认模型（`~/.pi/agent/settings.json` → `magpie` / `agnes/agnes-3.0-flash`）指向的旧 Agnes 端点 `https://apihub.agnes-ai.com/v1` 自 12-07 起不可用（会话原文 `lookup apihub.agnes-ai.com: no such host`；12-20 复测 DNS 可解析但 HTTPS 6s 无响应 `http=000`）；② 放大因素 = `config/llm.yaml` `providers.pi.models.*` 12-18 前全空串 → `gateway` 调 `run_pi_print(prompt, "")` 不传 `--model` → 所有 pi 调用固定撞同一死上游，pi 内部重试至 `timeout_seconds: 90` 被杀；③ 非凭据缺失（`auth.json` 空对象为 pi 设计，认证由 magpie 本地网关自管）、非配额、非代码回归。
+- **数字（活库只读复算）**: `pi` 全量 9226 / ok 7222；`timeout after 90s` 1808 次；`pi exit rc=143` 7 次；12-07 `ok=311/timeout90=183`；12-08 起 `ok=17/1630`（1.0%，仅 12-10 偶发 17 条）；最后一条 `pi timeout after 90s` = 12-18。
+- **修复状态（均前批已落地）**: `729b8869`（12-18 P0-4，`--model` 接线 + `pi.models.score = qwen-token-plan/qwen3.8-flash`）→ 12-18 后超时归零；`7120abbc`（12-19 D18）三云主链后 pi 降为兜底；12-19 09:03 magpie.app 重启（PID 18066）。12-20 复测：pi 默认模型 5.5s 返回 OK、`--model qwen-token-plan/qwen3.8-flash` 3.0s 返回 OK、magpie 直连 `agnes/agnes-3.0-flash` HTTP 200 / 1.1s。
+- **验证**: `docs/audit/PI_CHANNEL_ROOT_CAUSE_2026-12-20.md` §4 四组复算命令（按天错误分布 / 会话原文 / 配置 / 通道复测）；本批未改代码故未重跑全量测试。
 ## [DEV-0583] 2026-12-19 · LLM 三通道 D18 运行期加固 A/B/C（图像 URL/extras、u1.6-lite、429 限流退避与并发观测）
 
 - **时间**: 2026-12-19 10:55–13:05
@@ -243,19 +253,3 @@
   - `grep -ro 'raise InternalException(f"' backend --include=*.py | wc -l` = **56**（11 文件），`backend/api/*.py` = 9（全在 security.py）
 - **潜在风险**: ① F9 改造面从 9 处放大到 56 处，原 P2 工作量估算需按新口径重排；② 其余 55 处吞异常是否真吞业务异常未逐一动态验证，报告已标"潜在"而非"确证"；③ 本轮复核未跑全量 pytest（遵守只读约束，仅 collect-only），F5 全绿结论沿用 DEV-0570 批。
 - **流程留痕**: 本报告是 AGENTS §2/§F5"实现与验证分离"的正例——初版自查虽已抓出 225≠224 但改错方向（"183"把复测并入分桶），独立复核才收敛到双口径；连续 2 次复核各有有效发现，未触发"3 次零问题失效"条款。
-## [DEV-0570] 2026-12-16 · 修 test_intel_gate_service 三条时间炸弹 + npm audit 盲区补信号 + 后端依赖升级立项
-
-- **时间**: 2026-12-16 09:58–10:30（UTC 02:00–02:30）
-- **类型**: 测试修复 + CI 配置 + 立项文档（零生产代码改动、零依赖升级）
-- **关联文件**: `backend/tests/test_intel_gate_service.py`（三条用例时间来源相对化）、`.github/workflows/ci.yml`（frontend job「Dependency audit (npm)」步骤）、`docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md`（新，立项计划）、`reviews/dispatch/P0_TIMEBOMB_SCAN_2026-12-16.md`（新，同型用例扫描）
-- **问题描述**: ① 闸门守卫测试把 `2026-12-08` 硬编码为「今天」，而 `intel_gate_service.DEFAULT_WINDOW_HOURS = 168`（7 天）与 `LEASE_TIMEOUT = 10min` 均相对 `_utcnow()` 计算 —— 到 2026-12-16 该日期已出窗，`test_expired_lease_is_reclaimable` / `test_concurrent_gate_batch_is_skipped_not_duplicated` / `test_backlog_counts_out_of_window_pending` 三条变红（实测 3 failed / 13 passed）。② CI frontend job 的 `npm audit --omit=dev --audit-level=high || true` 在默认 registry 为 npmmirror（audit 端点 404）时静默通过，等于没有审计；官方源实测 4 条漏洞（2 moderate / 2 high）。
-- **实现思路**: ① 复用 DEV-0565「测试与墙钟解耦」手法：文件内新增 `_now_iso(minutes_ago)` helper，用 `datetime.now(timezone.utc) - timedelta(minutes=...)` 生成 UTC ISO 串；窗口内样本取 `-60min`，超窗样本取 `-40d`，过期租约取 `-60min`（> 10min 租约超时）。**只换时间来源，断言意图与断言值零改动**。② npm audit 步骤改为显式 `--registry=https://registry.npmjs.org` + 捕获 rc + 非 0 时 `::warning::` 回显摘要，保持非阻断（对齐 weekly pip-audit 报告模式惯例）；末条 `echo` 使步骤退码为 0，CI 不会因已知 4 条漏洞挂红。
-- **核心变更**: 测试文件 3 处 INSERT 的 4 个时间列全部相对化（`published_at`/`fetched_at`/`ingested_at`/`enrich_leased_at`）+ 1 个 helper；CI 单步骤改写（含注释说明 npmmirror 404 背景与 4 条已知漏洞去向）；新增依赖升级立项文档与扫描报告。
-- **测试验证**（实测）:
-  - `pytest backend/tests/test_intel_gate_service.py -q`：修复前 **3 failed / 13 passed** → 修复后 **16 passed in 1.48s**
-  - `pytest backend/tests/ -q`：**5238 passed, 5 skipped in 800.50s (0:13:20)**，exit 0
-  - `.venv/bin/pip-audit -r backend/requirements.lock --skip-editable` → **No known vulnerabilities found**
-  - `.venv/bin/pip-audit --skip-editable` → **5 包 / 87 条**（pillow 12.3.0×42、filelock 3.29.5×36、soupsieve 2.8.4×6、brotli 1.2.0×2、msgpack 1.2.1×1），全部经 Crawl4AI（optional，不在 lock）/ pre_commit 引入
-  - `cd frontend && npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` → **4 vulnerabilities (2 moderate, 2 high)**；本地模拟 CI 脚本逻辑 → `rc=1`，摘要正确提取为 `4 vulnerabilities (2 moderate, 2 high)`
-  - YAML 解析校验：`yaml.safe_load('.github/workflows/ci.yml')` 通过，frontend job 的 audit 步骤含官方源与 `::warning::`
-- **潜在风险**: ① 相对 now 的样本依赖墙钟单调前进；若系统时钟被回拨 >1h，「窗口内」样本可能落到未来（`>= cutoff` 仍成立，不影响断言）；② 三条用例的 40 天超窗样本与 `DEFAULT_WINDOW_HOURS` 耦合 —— 若未来把窗口改到 >960h，该用例会失效，需同步调偏移量；③ npm audit 仍为非阻断，4 条漏洞在依赖升级批落地前持续存在（react-router/browserslist 均为构建期或路由层，非服务端暴露面）；④ 全量后端漏洞（87 条）全部在 optional/dev 路径，CI 阻断门禁看不到，已列入 `DEP_UPGRADE_BATCH_2026-12-16.md` 处置。

@@ -1,9 +1,74 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0570_DEV-0570.md`](docs/devlog/archive-DEV-0570_DEV-0570.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0573_DEV-0573.md`](docs/devlog/archive-DEV-0573_DEV-0573.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0587] 2026-12-21 · 仓库健康体检复核（P0/P1/P2 收尾状态核对，零生产代码改动）
+
+- **时间**: 2026-12-21 07:40–08:15
+- **类型**: 只读体检 + 文档指针修正（零生产代码改动）
+- **关联模块**: `repo:health`, `devlog:archive`
+- **关联文件**: `DEV_LOG.md`（前置指针）、`docs/superpowers/plans/2026-12-18-p0-p1-p2-remediation.md`（状态核对，未改）
+- **问题描述**: Orca 重启后需确认 2026-12-18 P0/P1/P2 计划（47/52 步已勾选）与后续 D18 批次的真实收尾状态，并回答「依赖更新 / 失败测试 / lint 与类型检查 / 有风险的开放改动」四问。
+- **实现思路**: 全部以本机实跑取数，不用记忆；对 owner 专属项（降级注册签字、活库重启）只做状态核对不代签；对并发写入造成的文档破损（DEV-0586 重复条目、前置指针指向不存在的 `archive-DEV-0573`）只做最小修复。
+- **核心变更**:
+  - `DEV_LOG.md` 前置「历史条目见」指针从不存在 0573 改为真实的 `archive-DEV-0572_DEV-0572.md`（同时段并发会话重复写入的 DEV-0586 双份已由并发方收敛为 1 份，复核确认 14 条无重复）
+  - **操作事故留痕**：本会话早期误判 `frontend/package-lock.json` 的 69 行变动为「npm audit 副作用」并 `git checkout` 回退，随后核实其为并发会话 DEV-0586 的真实产物；已用同一条 `npm audit fix`（非 `--force`）恢复，diff 形状一致（+28/−41），`npm audit` 复现 10 条（6 moderate / 4 critical）、`--omit=dev` 0 条
+- **测试验证**（全部本轮实跑）:
+  - 后端全量：`.venv/bin/python -m pytest backend/tests/ -q -p no:cacheprovider` → **5,345 passed / 5 skipped**，561.88s，exit 0
+  - 前端：`npx tsc --noEmit` 0 错；`npx vitest run` → **131 files / 945 passed**；`npx vite build --logLevel error` rc=0（均在恢复后的 lock 上复跑）
+  - 门禁：`ruff check backend/ scripts/` All checks passed；`generate_meta --check` OK（jobs 58 / collectors 19 / routers 86 / services 158 / core_routers 76 / migrations 169 / mcp_tools 21）；`generate_agent_docs --check` OK；`harness_analyze --check` errors 0 / warnings 5（全在 baseline 豁免）
+  - 依赖：`pip-audit -r backend/requirements.lock` 0 漏洞；`-r backend/requirements-optional.txt` 0 漏洞；`npm audit --omit=dev --audit-level=high` 0 漏洞；`pip check` 仍 3 条旧元数据冲突（venv 内 crawl4ai 0.9.0 / pyopenssl 26.3.0，optional 文件已加 0.9.6 / 26.5.1 下限，属计划内「不动 venv」）
+  - 启动冒烟（隔离临时库 + `HOTSPOT_API_TOKEN` 探针值，端口 8126）：`/api/health` 200；`/api/observability/llm/health` 200；`/api/ops/runs` 200；`/api/knowledge/items` 200；`/api/cache/stats` 200；`/api/security/entities/NOPE-9999` **404**；`/api/knowledge/search` 200
+  - LLM 通道：`scripts/probe_llm_channels.py --all` → **3/3 可用**（pi 默认 1.88s、`qwen-token-plan/qwen3.8-flash` 1.23s / 1.49s），pi 默认模型已从 12-18 的 60s 超时恢复
+  - 活库只读：`schema_version` 末条 `161_collection_runs_refix`（12-15 已应用）、`collection_runs` 表存在且列结构对齐 041、`mcp_tool_registry` = 21；`llm_usage_log` 最后成功仍为 12-18（自 12-18 09:45 起无服务运行）、`attention_events` = 0
+  - 降级状态：`register_llm_degraded.py --status` → `available=true`、`usable_providers=[agnes,qiniu,sensenova,pi]`、`registered=null`（**是否注册仍待 owner 签字，未代签**）
+  - 体量：`DEV_LOG.md` 14 条 / 64KB；`DEV_LOG_INDEX.md` 36KB / 451 行（历史重复行 20 条为既有，未动）；`.mimosa/hook-state` 5.1M
+- **潜在风险**: ① 活库仍是 12-18 的旧进程数据，8000 端口无监听，P0-6（正常模式重启 + 观察一 tick + 确认 `llm_usage_log` 近 1 日 ok>0）仍需 owner 执行；② `pip check` 3 条旧冲突只在重装 venv 后才会归零；③ 并发会话在同一工作区写 `DEV_LOG` / lockfile，多次出现重复条目与指针错位，**多会话并行时应先确认归属再回退**（本次已踩）。
+## [DEV-0586] 2026-12-21 · 前端 dev 链依赖非破坏性修复（npm audit 17→10，仅 lock）
+
+- **时间**: 2026-12-21 07:57–08:05
+- **类型**: 依赖安全修复（devDependencies；零源码改动，`package.json` 逐字未变）
+- **关联模块**: `frontend:deps`, `ci:npm-audit`
+- **关联文件**: `frontend/package-lock.json`（唯一改动）、`docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md`（§2 处置依据，本批执行其第 1 类）
+- **问题描述**: DEV-0576 把生产依赖清零并转为 CI 阻断门后，devDependencies 仍有 17 条告警（5 critical / 5 high / 7 moderate），CI 只发 `::warning::` 无处置归属。其中 8 条可在补丁/次版本内修掉，剩余 10 条必须跨大版本（vite 5→8 / vitest 2→5）。
+- **实现思路**: 只跑 `npm audit fix`（**非** `--force`），仅重解析 `package-lock.json`，不触碰 `package.json` 里的版本声明，避免任何破坏性升级；`--force` 会让 vite/vitest 直接跨大版本，属独立立项，不做。
+- **核心变更**:
+  - `frontend/package-lock.json`: 69 行变动（+28 / −41），修掉 `cross-spawn`/`glob`/`nanoid`/`postcss`/`postcss-selector-parser`/`semver`/`source-map-js`/`ws` 等 8 个包，移除无引用 `cssesc`
+  - **零源码改动**：`git diff --quiet frontend/package.json` → 未改
+- **测试验证**（全部本轮实跑）:
+  - `npm audit --registry=https://registry.npmjs.org` → **10 vulnerabilities (6 moderate / 4 critical)**（修复前 17 = 7 moderate / 5 high / 5 critical；**high 已归零**）
+  - `npm audit --omit=dev` → **found 0 vulnerabilities**（生产依赖口径维持清零）
+  - `npx tsc --noEmit` → 0 错；`npx vitest run` → **131 files / 945 tests 全绿**；`npx vite build --logLevel error` → rc=0
+- **潜在风险**:
+  - ① 剩 10 条只能跨大版本修（vite 8 / vitest 5 / coverage 5），`fixAvailable` 全为 `isSemVerMajor`，已由 `docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md` §3 立项，**不在本批**；
+  - ② 部分包的 `resolved` 从 npmmirror 改指官方源（mirror 缺该版本），属预期副作用；
+  - ③ 本批未联网跑 `npm ci` 干净安装验证，回滚方式为 revert 该 lock 改动 + `npm ci`。
+## [DEV-0585] 2026-12-21 · P0-1 批次收尾：A6/A7 复核项闭合（全量实测 + CI 双证据，零生产代码改动）
+
+- **时间**: 2026-12-21 07:45–08:05
+- **类型**: 复核闭环登记（零代码改动；补 DEV-0575 批次遗留的两项「无法判定」）
+- **关联模块**: `process:release-gate`, `tests:full-suite`
+- **关联文件**: `reviews/B-P0P1P2-2026-12-18.md`（A6/A7 原判不成立/无法判定）、`reviews/B-P0P1P2-2026-12-19-r2.md`（A6 转成立）、`backend/tests/test_route_smoke.py`、`backend/services/security_entity_service.py`、`backend/tests/test_api_fullssweep_regressions.py`
+- **问题描述**: DEV-0575（3 个线上 5xx + 路由冒烟门禁）收口时，独立复核 A6 判「不成立」（计划要求拆 service 未拆）、A7 判「无法判定」（全量后端测试未由复核方独立跑）。两项若悬空，v0.11.0 发布门无法凭证据关闭。恢复会话后需以本机实测 + CI 记录把两项落地。
+- **实现思路**: 不重复已完成的修复，只做**证据补齐与状态核对**：① 核对 A6 的后续回改是否真的落地（`security_entity_service.py` 拆出 + `security.py` 行数收缩 + 豁免同步收紧 + 专用回归文件）；② 在本机以当前 HEAD 跑一次全量后端 pytest 取得独立数字；③ 取 CI 在 HEAD 上的 job 结论作为第二证据源；④ 顺带核实依赖三口径（lock / 全环境 / npm 生产）当前状态。
+- **核心变更**（无代码变更，仅实测与登记）:
+  - A6：`backend/services/security_entity_service.py`（23 行，`get_entity_or_404()` 把 404 抛在取数 `try` 之外）、`backend/api/security.py` 降为 **192 行**（原 198）、`test_api_layer_guard.py:45` 豁免 **198 → 192**（只降不升）、`backend/tests/test_api_fullssweep_regressions.py`（3 条 D1/D2/D3 回归）均已落地 → **A6 成立**
+  - A7：本机全量 `pytest backend/tests/ -q` → **5,345 passed / 5 skipped / 0 failed（546.13s）**；CI run `50696010522`（HEAD `a2bda736`）backend job `success` → **A7 成立**
+- **测试验证**（全部本轮实测）:
+  - 全量后端：`.venv/bin/python -m pytest backend/tests/ -q -p no:cacheprovider` → **5,345 passed / 5 skipped / 0 failed**，546.13s
+  - 定向：`test_route_smoke.py` 7 passed、`test_api_fullssweep_regressions.py` 3 passed、`test_feature_gates.py` + `test_api_layer_guard.py` 合并 60 passed
+  - 端点直测（TestClient）：`/api/cache/stats` → **200**；`/api/security/entities/NOPE-9999` → **404**；`/api/knowledge/search?q=安全` → **200**
+  - 门禁：`ruff check backend/ scripts/` All checks passed；`generate_meta --check` OK（services 158）；`generate_agent_docs --check` OK
+  - 前端：`tsc --noEmit` 0 错；`vitest run` **131 files / 945 tests passed**
+  - 依赖：`pip-audit -r requirements.lock` 0、`pip-audit`（全环境）0、`npm audit --omit=dev` 0
+  - CI：run `50696010522` 全 job success（backend / frontend / backend-core-only / e2e-smoke / agent-engine）
+- **潜在风险**:
+  - ① devDependencies 修复前 17 条，本批（DEV-0586）降到 **10 条（4 critical / 6 moderate，high 归零）**；剩余全部经 `vitest@2.1.9` / `vite@5.4.21` / `@vitest/coverage-v8` 传入，**仅影响本地构建与测试工具链，不进生产包**；修复需 `vite 5→8` + `vitest 2→5` 大版本迁移（`npm audit fix` 无法在不破版的前提下清除），属独立立项范围，未在本轮动；
+  - ② `/api/security/entities/{缺失}/related` 返回 **200 + 空图**而非 404（语义可议，非 5xx；本轮未改，避免扩大范围）；
+  - ③ `knowledge_sync.parse_frontmatter` 仍是「先剥引号再数字强转」，所以 `title: "123"` 仍被解析成 int —— DEV-0575 的兜底在调用侧（`_title_str`），解析器本体未改（16 个模块共用，改动面大）；
+  - ④ 本机 `llm-wiki-2.0/items/957e6ab21e3e.md` 已改 `title: "123"`，但该目录 gitignored，不入库。
 ## [DEV-0584] 2026-12-20 · pi 通道崩塌根因留痕（FR-2 证据闭合，零代码改动）
 
 - **时间**: 2026-12-20
@@ -198,58 +263,3 @@
   - pilot 教训：max_tokens=600 时推理模型 reasoning 耗 438 token 致正文截断误判 FAIL，提到 1500 后 U-R10 2/2 vs 0/2
   - 静态实测：install.py --check rc=0 全部已同步；generate_agent_docs.py --check rc=0；generate_meta.py --check rc=0；harness_analyze --check rc=0（errors 0）；~/.agents/skills 210 项；docs/AGENTS.md / docs/CLAUDE.md gortex 出现 25/24 处；127.0.0.1:5188 无监听
 - **潜在风险**: ①单探针只放一条规则进 system prompt，无工具无工作区，不能等同整份规则块同时注入的表现；②n=2 且 temperature 0.2，边际薄的 U-P2（2/2 vs 1/2）与 P-S5（1/2 vs 0/2）不足以单独定案；③无增量 ≠ 规则无用（弱模型/长上下文/压缩后可能兜底）；④19/100 由兜底模型作答；⑤未探针 8 / 33 单元；⑥规则文件未改，8 项精简提案待用户拍板。
-## [DEV-0573] 2026-12-17 · v0.11.0 PRD 开发进展复核 + 12 项机制消融实验（零生产代码改动）
-
-- **时间**: 2026-12-17
-- **类型**: 审计（PRD 进展盘点 + 反事实消融实验）
-- **关联文件**: `docs/audit/V0110_ABLATION_2026-12-17.md`（新）、`docs/audit/ablation_v0110_runner.py`（新，可复现实验脚本）、`reviews/B-V0110-ABLATION.md`（独立复核）
-- **问题描述**: 需要确认 v0.11.0 已开发功能是否真正必要，并复核最新 PRD 进展。12-16 三个提交均为依赖/审计，无新增 FR 代码；需判断哪些机制是承重件、哪些可简化。
-- **实现思路**: 按 deep-audit F1–F5 框架：①只读复核活库（`sqlite3 -readonly`）与 18 条 FR 状态；②在 `tempfile.mkdtemp()` 隔离库中对 12 项机制做「机制在 vs 机制被移除（monkeypatch）」反事实对照；③用定向守卫测试作为「机制在」锚点；④派无上下文只读 reviewer 独立复算。
-- **核心变更**:
-  - `docs/audit/V0110_ABLATION_2026-12-17.md`: 新增 F1–F5 审计报告 + 12 项消融矩阵（E1–E12）+ 行动清单 + 需求空白
-  - `docs/audit/ablation_v0110_runner.py`: 新增隔离实验脚本（9 个实验；E10–E12 为命令行单测，复现命令见报告）
-  - 零业务代码改动
-- **测试验证**:
-  - 消融脚本: `PYTHONPATH=. .venv/bin/python docs/audit/ablation_v0110_runner.py` → 9 项实验全部产出 with/without 对照，12 项机制均判定必需/必需但未激活
-  - 定向守卫: `pytest test_fr16_license.py test_fr11_bypass_guard.py test_fr8_read_surface.py test_fr9_writeback.py test_fr13_learning_loop.py test_fr14_silent_pass.py test_fr14_readonly_guard.py test_advice_trial_tier.py test_llm_degraded_mode.py test_fr18_mcp_tools.py test_fr12_advice_qa.py test_fr7_adoption_boost.py -q -p no:randomly` → **103 passed in 25.04s**
-  - 活库实测: `llm_usage_log` 12-12 起 pi 0/921、agnes 0/669；`attention_events`=0；`v1_runs`=9 全演练；`advice_drafts`=12（最新 12-03）；`intel_items` 最新 confirmed 12-10；`advice_auto_tick` 12-16 最新轮 `ok` 但 `candidates=0`
-  - FR-14 口径: 广义 `except-pass` 65 处，65/65 带原因 noqa；`ruff check --select S110 backend/` rc=0
-- **潜在风险**: ①未重跑全量 5,243 用例（沿用 DEV-0572 的 5,238 passed）；②消融为进程内 monkeypatch 反事实，非真实部署 A/B；③E10/E11/E12 为机制级验证（阈值/告警/扫描口径），未走完整 job 链路；④12-12 起 LLM 全断的上游根因未排查。
-## [DEV-0572] 2026-12-16 · 后端可选路径依赖清零（5 包）+ 前端 browserslist 安全升级 + react-router 大版本立项
-
-- **时间**: 2026-12-16 11:27–11:50
-- **类型**: 依赖升级 + 安全审计记录 + 立项文档（零生产代码改动，未改 `backend/*.py` / `backend/tests/*.py` / CI）
-- **关联文件**: `backend/requirements-optional.txt`（追加 5 条下限约束）、`frontend/package.json` + `frontend/package-lock.json`（browserslist `^4.28.4 → ^4.29.6`）、`docs/SECURITY_AUDIT.md`（新增 §3.5）、`docs/audit/FRONTEND_REACT_ROUTER_MAJOR_UPGRADE_PLAN_2026-12-16.md`（新，立项，不执行）、`docs/audit/FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md`（执行依据，本批入册）
-- **问题描述**: §3.4（DEV-0522）只清零了 **lock 口径**；lock 外的 optional 路径（crawl4ai 及其传递依赖 pillow/filelock/soupsieve/brotli/msgpack）长期未纳入审计视野。全环境口径 `.venv/bin/pip-audit --skip-editable` 实测 **records 87 / unique id 86 / 5 包**（pillow 42 / filelock 36 / soupsieve 6 / brotli 2→unique 1 / msgpack 1，跨包重复 id = 0）。前端 `browserslist ^4.28.4` 命中 `<=4.28.6` 的 2 条 high。
-- **实现思路**: 依 `FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md` 决定 1（三维判据：实际兼容性 + 爆炸半径 + 可回滚性，不以 semver 主版本号单独定级）。**soupsieve 目标版本由立项的 2.10.0 修正为 4.0.0**——实测 2.10.0 仍留 3 条（`CVE-2026-126190` fix=4.0.0；`126193`/`126191` fix=3.0.2），与清零目标互斥；bs4 声明 `soupsieve>=1.6.1` 无上界，4.0.0 兼容性由声明 + dry-run 无冲突共同保证。5 包均不在 lock，故以 `requirements-optional.txt` **下限约束**作为重装补偿控制（决定 4 第 5 条：不把 crawl4ai 纳入 lock，避免 CI 引入 playwright 浏览器依赖）。
-- **核心变更**:
-  - venv: pillow 13.0.0 / filelock 4.3.0 / soupsieve 4.0.0 / brotli 1.2.1 / msgpack 1.2.3（`pip install` 报 `Requirement already satisfied`——前一轮已装到位，本轮以实测审计确认生效）
-  - `backend/requirements-optional.txt`: 追加 `pillow>=13.0.0` / `filelock>=4.3.0` / `soupsieve>=4.0.0` / `brotli>=1.2.1` / `msgpack>=1.2.3`，每条带漏洞数与上游声明理由
-  - 前端: browserslist `^4.28.4 → ^4.29.6`（官方源实查最新），传递依赖 `baseline-browser-mapping` 2.10.41→2.11.44、`caniuse-lite` 1.0.30001800→1.0.30001834、`electron-to-chromium` 1.5.387→1.5.507、`node-releases` 2.0.50→2.0.69、`update-browserslist-db` 1.2.3→1.4.0。**lock 中 npm 顺带改写的 `version: 0.8.9 → 0.8.12`（与本次无关）已手工回退**；`git diff | grep -c npmmirror` = 0（无 registry URL 重写）
-- **测试验证**（全部本机实跑）:
-  - `.venv/bin/pip-audit -r backend/requirements.lock --skip-editable` → **No known vulnerabilities found**
-  - `.venv/bin/pip-audit --skip-editable` → **No known vulnerabilities found**（残余 0）
-  - `.venv/bin/ruff check backend/ scripts/` → All checks passed
-  - `import backend.main` → import ok；`import crawl4ai, bs4, PIL, soupsieve` → 0.9.0 / 4.15.0 / 13.0.0 / 4.0
-  - `.venv/bin/python3 -m pytest backend/tests/ -q` → **5238 passed / 5 skipped / 0 failed**，490.88s（0:08:10），与任务书基线 5238 一致
-  - `npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` → **2 vulnerabilities (1 moderate, 1 high)**，均为 react-router 家族（4 条 advisory：`GHSA-wrjc-x8rr-h8h6` / `GHSA-337j-9hxr-rhxg` / `GHSA-7m2v-44vx-v55w` / `GHSA-x8j4-g9rr-8j87`；修复版 7.18.3+，6.x 最新 6.30.6 仍在区间）
-  - `npx tsc --noEmit` → 0 错；`npx vitest run` → **130 files / 931 tests 全绿**，12.80s；`npx vite build --logLevel error` → exit 0
-- **潜在风险**: ① react-router 2 条在册未修（需跨大版本），已立项并写入「升 blocking 三条触发条件」；② crawl4ai 参与采集主路径（`crawl_config.yaml` `enabled: true`），pillow 若 import 期不兼容会经 `try/except ImportError` 静默降级 aiohttp——本轮已用 import 冒烟 + 全量 pytest 覆盖，但未跑真实采集冒烟；③ 5 包仍不在 lock，下限约束是唯一补偿控制，若有人绕过 `requirements-optional.txt` 手工装包仍可能回退。
-- **流程留痕**: 本批严格按 `FIRST_PRINCIPLES_DEP_DECISIONS_2026-12-16.md` 执行，未扩大范围（未升级 react-router、未改 CI、未改 lock）。任务书要求的「报告用 records 口径并同时标注 unique id 与包数」「门禁阈值 unique id = 0 且受影响包 = 0」已落入 §3.5 与立项文档 §5。
-## [DEV-0571] 2026-12-16 · API 全量实测报告的二次审计与修订（独立复核落地，零生产代码改动）
-
-- **时间**: 2026-12-16 10:37–11:05
-- **类型**: 审计复核（对 DEV-0570 前批交付的 `docs/audit/API_FULLSWEEP_2026-12-16.md` 做二次审计；只改审计文档，零生产代码）
-- **关联文件**: `docs/audit/API_FULLSWEEP_2026-12-16.md`（修订：§0 双口径、D4 计数、D3 机制、§4 补漏、新增 §6 复核记录）、`reviews/B-API-FULLSWEEP-RECHECK.md`（新，无上下文 reviewer 复核输出 125 行）
-- **问题描述**: 首轮 API 全量实测报告（224 GET 实测、3×500 缺陷）交付后按 F5 门禁派独立 reviewer 复核。核心缺陷 D1（`backend/api/cache.py:36` 调不存在的 `list_cache.size()`）/ D2（`backend/api/security.py` get_entity 吞 `NotFoundException` 成 500）/ D3（`backend/services/federation_service.py:342` `title.lower()` 遇 int 500）经独立实测全部复现成立；但报告本身两处失守：① §0 数字求和 225≠224（3 条客户端编码误报既标"已排除"又计入分桶，双重计数）；② D4 反模式计数"全仓 9 处"不实——9 处全部在 `security.py` 单文件，backend 全域实为 **56 处 / 11 文件**（repository 45 + services 2），F9 改造面低估约 6 倍。
-- **实现思路**: 派无上下文只读 reviewer（只给 token 接线 + 8 项断言清单 + 只读约束），逐条复算而非背书；本人再对 reviewer 的每条反检复验（其中"§4 漏 `/api/digests/latest`"一条经 results1.json 复核**证伪**——该路径有记录且 200，已如实记入 §4 注）。修订采用**双口径**呈现：请求层 224 次（模板归并后 206 个 GET operation）严格分桶 = 200:181 / 422:21 / 500:2 / 404:16 / status-0:4（超时 1 + 编码错 3），与证据文件逐行一致；缺陷层 = 3 个服务端 5xx（D3 系事后手工探针确证，不并入 224 分桶）。
-- **核心变更**: D3 机制精确化——非 pyyaml 解析，是 `backend/services/knowledge_sync.py` 自研 `_coerce_scalar`（:90 定义、:147/:156 调用）对数字标量 `int()` 强转；本批补测 `q=zzzznotaword`→500、纯空格 q→200，证明**任何非空查询必挂**（与查询内容无关，初判只说中文是低估）；确证的吞 NotFound 站点收敛为 1 处（`attention_events_api.py:64` 系正确 re-raise，初版误计入 3 处）；wiki 文件数 5147→5156（时间漂移，"仅 1 例脏 title"断言经 reviewer 用仓库真源复算不变）。
-- **测试验证**（实测，均 reviewer 复算 + 本方抽查双轨）:
-  - openapi 口径 348 paths / 398 operations / get210+post145+put14+delete15+patch14 —— 双方一致
-  - D1 连测 3/3 HTTP 500；`hasattr(list_cache,'size')=False`；`{**list_cache.stats()}` 展开正常（F1 可行）
-  - D2 NOPE-9999→500（message 逐字吻合）/ CVE-2024-0001→200；行号 try:65→raise:69→except:71→raise:73 逐行命中
-  - D3 双语义查询均 500；脏文件 frontmatter `title: 123`；全量 items 扫描非字符串 title 恰 1 例
-  - D5：`test_feature_gates.py:139` 仅 `!=404` + 硬编码 3 路径；`backend/tests/` 全目录 `grep "cache/stats"` 零命中（路由级零覆盖）；collect-only = 5243
-  - `grep -ro 'raise InternalException(f"' backend --include=*.py | wc -l` = **56**（11 文件），`backend/api/*.py` = 9（全在 security.py）
-- **潜在风险**: ① F9 改造面从 9 处放大到 56 处，原 P2 工作量估算需按新口径重排；② 其余 55 处吞异常是否真吞业务异常未逐一动态验证，报告已标"潜在"而非"确证"；③ 本轮复核未跑全量 pytest（遵守只读约束，仅 collect-only），F5 全绿结论沿用 DEV-0570 批。
-- **流程留痕**: 本报告是 AGENTS §2/§F5"实现与验证分离"的正例——初版自查虽已抓出 225≠224 但改错方向（"183"把复测并入分桶），独立复核才收敛到双口径；连续 2 次复核各有有效发现，未触发"3 次零问题失效"条款。

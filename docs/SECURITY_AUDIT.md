@@ -183,11 +183,52 @@ npx vite build --logLevel error       # rc=0
 **dev 链信号**（同批补回）: frontend job 增一步 `npm audit`（全树、官方源、报告模式）——
 实测 `17 vulnerabilities (7 moderate, 5 high, 5 critical)`，集中在 vitest/tinypool、ws、
 cross-spawn、minimatch 等测试/构建链。生产依赖仍为上一步的阻断门；dev 链按决定 3 归入
-「上游披露不可控」集合，只发 `::warning::`，避免新 CVE 直接挂红。修复需跨 vitest 5 /
-Vite 8 大版本，单独立项（见立项文档 §2.2 与 P2 计划 §「本轮未纳入」）。
+「上游披露不可控」集合，只发 `::warning::`，避免新 CVE 直接挂红。修复需跨 vitest / Vite
+大版本，单独立项（见立项文档 §2.2 与 P2 计划 §「本轮未纳入」）。
 
-**残余**: 上述 dev 链漏洞在立大版本项前持续存在；它们不在生产产物里，但会在开发者
-机器与 CI 上执行依赖代码，属「供应链执行面」风险而非「终端用户暴露面」。
+> **2026-12-24 更正**：当时写的「需跨 vitest 5 / Vite 8」经实测**过严**——跨到
+> `vitest 4.1.12 + Vite 7.3.8 + jsdom 31.3.0` 即可清零（Vitest 4.1.11 起已修 `<=4.1.10`；
+> jsdom 的 2 条 high 是 12-24 新披露、必须一并升）。已按此执行，见 §3.8。
+
+**残余**: 已于 2026-12-24 清零（§3.8）；后续由 frontend job 的全树 `npm audit` 报告步持续监测。
+
+## 3.8 dev 链全树清零 (2026-12-24, Vite 7 / Vitest 4 / jsdom 31, DEV-0594)
+
+**触发**: §3.7 的 dev 链 12 条（4 critical / 2 high / 6 moderate）持续敞口；2026-12-24 复查又
+新增 `jsdom`/`parse5` 两条 high（`jsdom 20.0.0–27.0.0`，修复版 `31.3.0`），说明「先顶着」在扩大。
+
+**处置**: 按 `docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md` §5 的 S1 一次到位：
+`vite 5.0.8→7.3.8`、`vitest 2.1.8→4.1.12`、`@vitest/coverage-v8 2.1.9→4.1.12`、
+`@vitejs/plugin-react 4.2.1→5.2.0`、`jsdom 25.0.1→31.3.0`、`@testing-library/jest-dom 6.6.3→6.9.1`。
+**不升 Vite 8 / Vitest 5**：实测清零不需要（Vite 8 是 Rolldown 构建器换代，会破坏 `manualChunks`
+对象形式；Vitest 5 无额外安全收益），少跨两个 major 即少两类迁移风险。
+
+**覆盖率门禁联动**: Vitest 4 起 `@vitest/coverage-v8` 改 AST remap 口径（与 istanbul 一致），
+旧口径的 57.05/76.39 阈值不可直接沿用。已用**同源码、换度量器**的对照证明这是口径换代而非覆盖率下降
+（vitest 2 + istanbul 即为 8,650 行 / 9,020 分支，与新 v8 逐项吻合），并按新口径重测基线为
+**lines 69.0 / statements 66.4 / functions 61.7 / branches 60.5**（余量 0.1–0.5pp 吸收 V8 跨 Node 计数差）。
+**新口径下被覆盖的分支与函数绝对数均上升**（5,368→5,474 / 1,018→2,070），门禁未放水。
+
+**实测**:
+
+```bash
+cd frontend
+npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org  # found 0 vulnerabilities
+npm audit --registry=https://registry.npmjs.org                                  # found 0 vulnerabilities (升级前 12)
+npx tsc --noEmit                                                                 # 0 错
+npx vitest run --coverage                      # 132 files / 946 tests 全绿; 69.14/66.60/62.23/60.68
+npx vite build --logLevel error                                                  # rc=0
+npx playwright test --grep @smoke                                                # 9/9 passed
+# CI 口径 Node 22.24.0 干净安装: npm ci → 946/946 全绿, audit 0/0, build rc=0
+```
+
+**同步修正的事实**: §3.7 写的「修复需跨 vitest 5 / Vite 8」过严，实际 `vitest 4.1.12 + vite 7.3.8
++ jsdom 31.3.0` 即清零；`docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md` §3.5 的
+「覆盖率塌缩归因未证实」已由同源码对照实测定性为**度量口径换代**。
+
+**回滚**: `git revert` 该 commit（`package.json` / `package-lock.json` / `vite.config.ts` / 6 个测试文件）+ `npm ci`。
+
+---
 
 ## 1. 工具链现状
 

@@ -252,7 +252,8 @@ jobs:
 
       - name: Run Vitest tests
         # D-1: coverage 入门禁 — 阈值在 vite.config.ts test.coverage.thresholds
-        # (基线 lines 57.05 / statements 57.05 / functions 57.42 / branches 76.39)
+        # (2026-12-24 DEV-0594 迁移到 vitest 4 新口径: lines 69.0 / statements 66.4 /
+        #  functions 61.7 / branches 60.5; 旧 57.05/76.39 属 v8 生成行口径, 不可比)
         run: npx vitest run --coverage
 
       - name: Vite build (smoke test)

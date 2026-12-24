@@ -11,7 +11,7 @@ const getConfig = {
   today_intaken: 3,
 };
 
-function stubFetch(patchSpy: ReturnType<typeof vi.fn>) {
+function stubFetch(patchSpy: (payload?: unknown) => void) {
   return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith('/api/settings/auto-intake') && init?.method === 'PATCH') {

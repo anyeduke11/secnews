@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 // Node >=22 在 globalThis 上预置了 localStorage 访问器 (--localstorage-file 未提供时
 // 取值为 undefined 并发 ExperimentalWarning), vitest jsdom 环境注入全局时会因该属性

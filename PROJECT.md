@@ -13,7 +13,7 @@
   1. 行动闭环: 资讯 → Signal → Case → Run → Artifact → Knowledge 的证据链落地 (人工回执 + pi 执行)
   2. 知识复利闭环: 采集 → wiki-first md 真源 → 学习/掌握 → 输出
   3. 安全领域纵深: MITRE ATT&CK / NVD CVE / 等保·关基·数安法 知识图谱
-- **技术栈**: Python FastAPI + SQLite (WAL+FTS5, HOT/WARM/COLD ATTACH) + APScheduler; React 18 + Vite 5 + TS + Tailwind 3; Fernet (PBKDF2); pytest / Vitest+jsdom
+- **技术栈**: Python FastAPI + SQLite (WAL+FTS5, HOT/WARM/COLD ATTACH) + APScheduler; React 18 + Vite 7 + TS + Tailwind 3; Fernet (PBKDF2); pytest / Vitest+jsdom
 
 ## 架构概览
 

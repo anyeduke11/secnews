@@ -83,6 +83,7 @@ describe('UnifiedSearchPage — wiki chunk 检索接线', () => {
     renderPage();
     const chip = screen.getByRole('button', { name: 'Wiki 正文' });
     fireEvent.click(chip);
-    expect(chip).toHaveStyle({ color: 'var(--accent)' });
+    // jsdom 31 的 cssstyle 不再解析 inline style 中的 var(), 断言声明文本本身
+    expect(chip.getAttribute('style') ?? '').toContain('var(--accent)');
   });
 });

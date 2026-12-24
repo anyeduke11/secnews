@@ -114,7 +114,7 @@ stdio 配置（粘到你的 AI Agent 配置）：
 | 路由器 | **85 个** FastAPI include_router | core 白名单 + 扩展域按 feature_gates 条件注册（10 gate） |
 | 业务服务 | **154 个** services 包 | 含 ai_hub / kl_pipeline / pi / wiki_fs / model_router / agent_bridge 等 |
 | MCP | fastapi-mcp | OpenAPI → MCP 自动转换 · 21 个工具 |
-| 前端 | React 18 + Vite 5 + TypeScript | 230+ 组件 · 类型安全 · 热重载 |
+| 前端 | React 18 + Vite 7 + TypeScript | 230+ 组件 · 类型安全 · 热重载 |
 | 图表 | echarts + recharts | 看板风格 |
 | 加密 | Fernet (PBKDF2 派生) | COLD 库 envelope 加密（`scripts/cold_db_crypto.py`） |
 

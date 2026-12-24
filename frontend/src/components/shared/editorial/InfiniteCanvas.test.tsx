@@ -8,6 +8,13 @@ function worldTransform(): string {
   return world?.style.transform ?? '';
 }
 
+/** jsdom 31 的 cssstyle 会省略零值并规范空格 (translate(0px,0px) → translate(0px)),
+ *  故按数值断言, 不依赖 CSS 序列化文本。 */
+function expectTranslate(x: number, y: number) {
+  const m = /translate\(\s*(-?[\d.]+)px(?:\s*,\s*(-?[\d.]+)px)?\s*\)/.exec(worldTransform());
+  expect([m ? Number(m[1]) : NaN, m && m[2] !== undefined ? Number(m[2]) : 0]).toEqual([x, y]);
+}
+
 /** jsdom 的 fireEvent.pointerDown 不携带 clientX (→ NaN), 用 MouseEvent 按
  *  pointer 类型名派发: React 按 type 字符串路由到 onPointerDown 等处理器 */
 function firePointer(el: Element, type: string, x: number, y: number) {
@@ -42,17 +49,17 @@ describe('InfiniteCanvas — 无限画布共享组件 (Phase 5)', () => {
     firePointer(viewport, 'pointerdown', 100, 100);
     firePointer(viewport, 'pointermove', 160, 140);
     firePointer(viewport, 'pointerup', 160, 140);
-    expect(worldTransform()).toContain('translate(60px,40px)');
+    expectTranslate(60, 40);
     // 重置按钮
     fireEvent.click(screen.getByRole('button', { name: '重置视图' }));
-    expect(worldTransform()).toContain('translate(0px,0px)');
+    expectTranslate(0, 0);
     // 平移后双击空白同样重置
     firePointer(viewport, 'pointerdown', 100, 100);
     firePointer(viewport, 'pointermove', 150, 150);
     firePointer(viewport, 'pointerup', 150, 150);
-    expect(worldTransform()).toContain('translate(50px,50px)');
+    expectTranslate(50, 50);
     fireEvent.doubleClick(viewport);
-    expect(worldTransform()).toContain('translate(0px,0px)');
+    expectTranslate(0, 0);
   });
 
   it('ctrl+滚轮以光标为锚缩放 (deltaY>0 缩小 / <0 放大)', () => {
@@ -89,7 +96,7 @@ describe('InfiniteCanvas — 无限画布共享组件 (Phase 5)', () => {
     const node = screen.getByText('节点A');
     firePointer(node, 'pointerdown', 100, 100);
     firePointer(node, 'pointermove', 300, 300);
-    expect(worldTransform()).toContain('translate(0px,0px)');
+    expectTranslate(0, 0);
   });
 
   it('useCanvasCoords: children 内消费坐标换算 (zoom 1.5625x 下 client 100/60 → 世界 64/38)', () => {

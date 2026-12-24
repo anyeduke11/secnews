@@ -67,8 +67,12 @@ export default defineConfig({
     // import 阶段报 "test.describe() called here" 假失败
     exclude: [...configDefaults.exclude, 'e2e/**'],
     // FRONTEND_REWRITE_V1_PLAN §7.2: B0 建基线, B1 起回填 thresholds。
-    // 下限 = B0 全局实测值 (lines 57.05 / statements 57.05 / functions 57.42 / branches 76.39),
-    // 任一批次不得把全局覆盖率压到基线以下。
+    // 2026-12-24 (DEV-0594) 迁移基线: vitest 2 → 4 换代时 @vitest/coverage-v8 改为
+    // AST remap 口径 (与 istanbul 一致), 旧 v8 的 lines 统计的是转换后生成行、branches
+    // 少计, 两套数字不可比 (详见 docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md §3.5)。
+    // 新基线 = 换代后在当前源码上的 v8 实测值 (CI 口径 Node 22: lines 69.14 / statements 66.57 /
+    // functions 62.17 / branches 60.62), 并留 0.1–0.5pp 余量吸收 V8 跨 Node 版本的计数差异
+    // (本机 Node 26 实测 branches 60.68, 差 0.06pp)。任一批次不得把全局覆盖率压到基线以下。
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
@@ -79,10 +83,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        lines: 57.05,
-        statements: 57.05,
-        functions: 57.42,
-        branches: 76.39,
+        lines: 69.0,
+        statements: 66.4,
+        functions: 61.7,
+        branches: 60.5,
       },
     },
   },

@@ -6,7 +6,7 @@
 
 ## 子树身份
 
-React 18 + TypeScript + Vite 5 + Tailwind 3 SPA(后端固定 127.0.0.1:8000,
+React 18 + TypeScript + Vite 7 + Tailwind 3 SPA(后端固定 127.0.0.1:8000,
 前端 dev 端口 `8898`,严格端口,启动命令见根 AGENTS.md)。
 
 | 子目录 | 角色 | 互斥命名 |

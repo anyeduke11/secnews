@@ -11,6 +11,7 @@ import { DegradedBanner } from './DegradedBanner';
 const HEALTH = '/api/observability/llm/health';
 
 function mockHealth(degraded: unknown, opts: { ok?: boolean } = {}) {
+  // Vitest 4+ 的 vi.fn 返回类型不再与 typeof fetch 结构兼容, 显式断言为 fetch
   return vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith(HEALTH)) {
@@ -20,7 +21,7 @@ function mockHealth(degraded: unknown, opts: { ok?: boolean } = {}) {
       });
     }
     return Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
-  }) as ReturnType<typeof vi.fn>;
+  }) as unknown as typeof fetch;
 }
 
 const ACTIVE_ALL_DOWN = {

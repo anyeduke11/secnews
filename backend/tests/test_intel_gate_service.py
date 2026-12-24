@@ -158,8 +158,8 @@ def test_save_gate_hides_on_reject_but_not_unhide_on_allow(temp_db):
     conn = get_connection()
     conn.execute(
         "INSERT INTO hotspots (id, title, source, url, category, published_at, "
-        "fetched_at, is_hidden) VALUES ('h1','t','s','https://a/1','tech',"
-        "'2026-12-08T00:00:00+00:00','2026-12-08T00:00:00+00:00',0)"
+        "fetched_at, is_hidden) VALUES ('h1','t','s','https://a/1','tech',?,?,0)",
+        (_now_iso(60), _now_iso(60)),
     )
     conn.commit()
 
@@ -257,8 +257,8 @@ def test_reset_item_clears_semantic_flags(temp_db):
     conn.execute(
         "INSERT INTO hotspots (id, title, source, url, category, published_at, "
         "fetched_at, is_hidden, quality_flags) VALUES ('r1','t','s','https://a/r1',"
-        "'tech','2026-12-08T00:00:00+00:00','2026-12-08T00:00:00+00:00',1,?)",
-        (json.dumps(["semantic_checked", "semantic_reject"]),),
+        "'tech',?,?,1,?)",
+        (_now_iso(60), _now_iso(60), json.dumps(["semantic_checked", "semantic_reject"])),
     )
     conn.commit()
 

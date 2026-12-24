@@ -128,7 +128,7 @@ DEV-0576（2026-12-18）把**生产依赖**清零后，把 `npm audit --omit=dev
 
 **为什么 `App.tsx` 从 13 行变 1 行**：新口径按**语句**记行，`App.tsx` 整个组件体是一个 `return (<Provider>…)` 语句，
 其范围跨 15–395 行也只记 1 条语句；同理 `messages.en-US.ts`（一个巨大对象字面量）从 360 行变 1 行。
-这是新口径的**粒度局限**（大字面量/单语句组件会被压缩成 1 行），不是丢覆盖。反证（同机、同源码、同一轮对照）：**被覆盖的分支数从 5,367 升到 5,465、函数数从 1,017 升到 2,063**，说明新口径反而**多识别**了分支与函数点位。
+这是新口径的**粒度局限**（大字面量/单语句组件会被压缩成 1 行），不是丢覆盖。反证（**同源码换度量器**，见上表）：旧源码 istanbul 已覆盖 branches **5,415** / functions **2,058**，新 v8 为 **5,465 / 2,063**（total 同为 9,016–9,020 / 3,326），被覆盖点位**上升**。注意：旧 v8 的 5,367/1,017 与 istanbul 计数规则不同，不可跨度量器直接相减。
 
 **已排除的因素**（逐项实跑）：Vite 版本、`@vitejs/plugin-react` 版本、`defineConfig` 导入来源、coverage provider（v8 与 istanbul 同结论）、pool（threads/forks 同结论）、Node 版本（Node 22.24 与 Node 26.4 同结论，差 0.06pp）。
 
@@ -157,13 +157,13 @@ DEV-0576（2026-12-18）把**生产依赖**清零后，把 `npm audit --omit=dev
 | 生产依赖审计（CI 阻断门） | `npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` | **found 0 vulnerabilities** |
 | 全树审计 | `npm audit --registry=https://registry.npmjs.org` | **found 0 vulnerabilities**（升级前 12：4 critical / 2 high / 6 moderate） |
 | 类型 | `npx tsc --noEmit` | **0 错** |
-| 单测 + 覆盖率门禁 | `npx vitest run --coverage` | **131 files / 945 tests 全绿**（提交态；主工作树当时为 132/946，多出的 1 个是并行批次未提交的 `advice.flow.contract.test.ts`，CI 亦为 131/945）；lines 69.09–69.14 / statements 66.50–66.60 / functions 62.02–62.23 / branches 60.58–60.68（阈值 68.9/66.3/61.7/60.4，全过） |
+| 单测 + 覆盖率门禁 | `npx vitest run --coverage` | **131 files / 945 tests 全绿**（提交态；主工作树当时为 132/946，多出的 1 个是并行批次未提交的 `advice.flow.contract.test.ts`，CI 亦为 131/945）；lines 69.09–69.14 / statements 66.47–66.60 / functions 61.85–62.23 / branches 60.58–60.68（阈值 68.9/66.3/61.7/60.4，全过） |
 | 构建 | `npx vite build --logLevel error` | **rc=0**；`vendor-echarts` 625,333 B（升级前 625,932）、`vendor-react` 181,539 B（升级前 181,595），**未增大** |
 | e2e 冒烟 | Playwright `--grep @smoke`（隔离端口 8899/8124，临时库） | **9/9 passed**（四菜单直达、移动抽屉、对比度 AA） |
 | 干净安装（CI 口径 Node 22.24.0） | `npm ci` → `tsc` → `vitest --coverage` → `vite build` | 240 包安装成功；**945/945 全绿**；audit 0/0；build rc=0 |
 
 **净效果**：dev 链漏洞 **12 → 0**；覆盖率门禁从「旧口径 57.05/76.39」迁移到「新口径 68.9/60.4」，
-**新口径下被覆盖的分支与函数绝对数均上升**（5,367→5,465 / 1,017→2,063），说明门禁没有放水，只是换了把尺子。
+**同源码换度量器对照下，被覆盖的分支/函数绝对数上升**（istanbul 5,415/2,058 → 新 v8 5,465/2,063），说明门禁没有放水，只是换了把尺子。
 
 ---
 

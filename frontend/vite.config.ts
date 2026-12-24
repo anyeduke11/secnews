@@ -70,10 +70,11 @@ export default defineConfig({
     // 2026-12-24 (DEV-0594) 迁移基线: vitest 2 → 4 换代时 @vitest/coverage-v8 改为
     // AST remap 口径 (与 istanbul 一致), 旧 v8 的 lines 统计的是转换后生成行、branches
     // 少计, 两套数字不可比 (详见 docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md §3.5)。
-    // 新基线 = 换代后在当前源码上的 v8 实测值 (提交态 fd281a3e 多轮实测区间:
-    // lines 69.09–69.14 / statements 66.50–66.60 / functions 62.02–62.23 / branches 60.58–60.68)。
-    // 阈值 = 实测下界 − 约 0.2pp: 同机多轮 + Node 22/26 对比的 V8 计数差实测 0.02–0.06pp,
-    // 不留余量会让门禁偶发假红。任一批次不得把全局覆盖率压到基线以下(只升不降)。
+    // 新基线 = 换代后在当前源码上的 v8 实测值 (提交态多轮实测区间:
+    // lines 69.09–69.14 / statements 66.47–66.60 / functions 61.85–62.23 / branches 60.58–60.68)。
+    // 阈值 = 实测下界 − 约 0.15–0.2pp。同机多轮实测到 functions 汇总差 6 个点 (0.17pp),
+    // 说明 coverage 汇总非完全确定性; 不留余量会让门禁偶发假红。
+    // 任一批次不得把全局覆盖率压到基线以下(只升不降)。
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],

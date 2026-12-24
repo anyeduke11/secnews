@@ -206,8 +206,8 @@ cross-spawn、minimatch 等测试/构建链。生产依赖仍为上一步的阻�
 **覆盖率门禁联动**: Vitest 4 起 `@vitest/coverage-v8` 改 AST remap 口径（与 istanbul 一致），
 旧口径的 57.05/76.39 阈值不可直接沿用。已用**同源码、换度量器**的对照证明这是口径换代而非覆盖率下降
 （vitest 2 + istanbul 即为 8,650 行 / 9,020 分支，与新 v8 逐项吻合），并按新口径重测基线为
-**lines 68.9 / statements 66.3 / functions 61.7 / branches 60.4**（= 实测下界 − 约 0.2pp；同机多轮与 Node 22/26 对比的 V8 计数差实测 0.02–0.06pp）。
-**新口径下被覆盖的分支与函数绝对数均上升**（同机对照：5,367→5,465 / 1,017→2,063），门禁未放水。
+**lines 68.9 / statements 66.3 / functions 61.7 / branches 60.4**（= 实测下界 − 约 0.15–0.2pp；同机多轮实测 functions 汇总差 6 个点 = 0.17pp，说明 coverage 汇总并非完全确定性，故必须留余量）。
+**同源码换度量器对照**：旧源码 istanbul 已覆盖 branches 5,415 / functions 2,058，新 v8 为 5,465 / 2,063（total 同为 9,016–9,020 / 3,326），**绝对被覆盖点位上升**，门禁未放水。（若拿旧 v8 的 5,367/1,017 直接比新 v8，会因两把尺子计数规则不同而夸大差异。）
 
 **实测**:
 
@@ -216,7 +216,7 @@ cd frontend
 npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org  # found 0 vulnerabilities
 npm audit --registry=https://registry.npmjs.org                                  # found 0 vulnerabilities (升级前 12)
 npx tsc --noEmit                                                                 # 0 错
-npx vitest run --coverage                      # 131 files / 945 tests 全绿; 69.09–69.14/66.50–66.60/62.02–62.23/60.58–60.68
+npx vitest run --coverage                      # 131 files / 945 tests 全绿; 69.09–69.14/66.47–66.60/61.85–62.23/60.58–60.68
 npx vite build --logLevel error                                                  # rc=0
 npx playwright test --grep @smoke                                                # 9/9 passed
 # CI 口径 Node 22.24.0 干净安装: npm ci → 945/945 全绿, audit 0/0, build rc=0

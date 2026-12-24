@@ -72,3 +72,22 @@ branches   实测 60.61  阈值 60.5   余量 0.11pp
 4. **Node 26 对照未跑**：文档称 Node 26 与 Node 22 差 0.06pp，本人仅在 Node 22.24.0 上验证。
 5. **istanbul 对照组**：在 `/tmp/hs-old` 用 `npm install --no-save @vitest/coverage-istanbul@2.1.9` 安装，未改其 lock（`--no-save`）；provider 经 CLI `--coverage.provider=istanbul` 覆盖，未改文件。
 6. 工作树 `generate_meta --check` 可能因他批未完成而红，按要求未计入本提交判定。
+
+---
+
+## 附：执行方回改确认（非复核者撰写，追加于 2026-12-24 13:37）
+
+> 本节由执行方在复核完成后追加，**不属于复核者的独立结论**；复核报告上文原文未改动。
+
+复核的 2 项观察已在后续提交 `27527829` 中采纳：
+
+1. **测试计数口径差（复核限制 1 / 断言 7a）**：文档与 `DEV_LOG` 的「132 files / 946 tests」已校准为提交态 **131 files / 945 tests**，并注明「主工作树当时多出并行批次未提交的 `advice.flow.contract.test.ts`」。涉及 `docs/SECURITY_AUDIT.md` §3.8、`docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md` §3.7/§5/§6。
+2. **阈值余量偏薄（专项「阈值余量核查」）**：`frontend/vite.config.ts` 阈值由 `69.0/66.4/61.7/60.5` 下调为 **`68.9/66.3/61.7/60.4`**（= 多轮实测下界 − 约 0.2pp），并改写注释说明余量依据。
+
+回改后的实测（同一隔离 checkout，Node 22.24.0）：**131 files / 945 tests 全绿**，主区间 Statements 66.47–66.50 / Branches 60.58–60.61 / Functions 61.85–62.02 / Lines 69.09，全部高于新阈值；`tsc --noEmit` rc=0；`vite build` rc=0（`vendor-echarts` 625,333 B / `vendor-react` 181,539 B，与复核值一致）。CI run `51512615175`（含新阈值）全 job 绿。
+
+**关于波动的如实说明**：连续 3 轮曾逐项完全一致（6,698 / 5,465 / 2,063 / 5,973），但本机另一次运行出现 **6,694 / 5,462 / 2,057**（statements 66.47%、branches 60.58%、functions 61.85%；lines 不变）。functions 差 6 个点（0.17pp），说明 coverage 汇总并非完全确定性 —— 这正是阈值需保留 ≥0.15pp 余量的实证依据；按新阈值 61.7 计，该低值仍有 0.15pp 余量通过。
+
+**补充口径说明（执行方，2026-12-24 13:42）**：本报告「专项：断言 4」里「branches covered 5,367→5,465、functions covered 1,017→2,063（上升）」是**跨度量器**相减（5,367/1,017 来自旧 v8，其计数规则与 istanbul/新 v8 不同），会**夸大**增幅。按**同源码换度量器**的严格对照：旧源码 istanbul 已覆盖 branches **5,415** / functions **2,058**，新 v8 为 **5,465 / 2,063**（total 同为 9,016–9,020 / 3,326），绝对点位**仍为上升**，但幅度远小于跨度量器相减的结果（branches +50 而非 +98；functions +5 而非 +1,046）。这不改变「换尺而非放水」的结论，但引用绝对数时应以 istanbul 对照为准。
+
+复核限制 2–4（tsc 未独立跑、e2e 未复现、Node 26 未跑）已由执行方在同 checkout 补跑 tsc（0 错）；e2e 9/9 由 CI `e2e-smoke` job 每次推送复跑通过；Node 26 对照仍仅有文档记录，未在本次补测。

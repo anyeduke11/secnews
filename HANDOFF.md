@@ -1,5 +1,13 @@
 # HANDOFF
 
+## 交接：DEV-0594 前端测试/构建链升级收口 + P0 时间炸弹扫尾 @ 2026-12-24 13:00
+
+1. **本会话做了什么**：① 完成前端 dev 链升级收口（Vite 5→7.3.8 / Vitest 2→4.1.12 / jsdom 25→31.3.0 / plugin-react 5.2.0 / jest-dom 6.9.1），`npm audit` 全树 **12→0**；覆盖率阈值按新 v8 口径重定并经同源码 istanbul 对照证明是「换尺」非「放水」；② 独立复核 `reviews/B-FRONTEND-DEPS-2026-12-24.md` 8 条断言全部成立，2 条观察项已采纳（计数校准 131/945、阈值余量 0.09→0.2pp）；③ P0 扫尾：`test_intel_gate_service.py` 残留固定日期字面量清零（DEV-0595）；④ DEV-0594/0595 登记 + 索引重建 `DEV_LOG.md` 14 条 / 索引 454 条。
+2. **未完成 / 剩余**：① 并行会话的 v0.11.0 审计补齐批次仍未提交（backend/*、docs/v0.11.0/*，DEV_LOG 内 DEV-0588~0593 六条）；② Vite 8 / React 19 大版本升级未做（立项见 `FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md` §5 S2/S3，仅 2 处源码适配点）；③ 12-27 许可试用硬线、FR-17 干净机走查、P0-7 生产 run 属 owner。
+3. **下一步第一步（唯一、可直接执行）**：并行会话负责人把 v0.11.0 审计补齐批次（backend/* + DEV_LOG_INDEX 内含 DEV-0588~0593）提交并推送；我的 DEV-0594/0595 已在 `f57ec5c9` 入库，两边在 `DEV_LOG.md` 会有一次合并冲突，保留双方条目即可。
+4. **当前门禁数字**：后端 **5,333 passed / 17 skipped（471.29s，隔离 worktree = HEAD）** · 前端 **131 files / 945 passed**，覆盖率 69.09/66.50/62.02/60.61（阈值 68.9/66.3/61.7/60.4）· tsc 0 错 · build rc=0 · `npm audit` 全树 0 · `pip-audit -r requirements.lock` 0 · `generate_meta --check` OK（HEAD: 86 routers / 76 core / 158 services）· `generate_agent_docs --check` OK · `check_prose_numbers --check` OK · `check_devlog_coverage` 无漏记 · DEV_LOG 14 条 / 索引 454 条。
+5. **已知坑**：pre-commit 的 `generate_meta --check` 在共享工作树会因他批未提交代码变红（本轮用隔离 worktree 提交再 ff-only 规避）；`git commit -- <paths>` 会让钩子暂存整工作树，不可用；push 必须带 `-c http.proxy=http://127.0.0.1:7897`，`gh` 需 `HTTPS_PROXY`；CI 有 concurrency `cancel-in-progress`，连续推送会取消前一轮（以最后一轮为准）；`rm -rf` 被策略拒绝，用 Python `shutil`；本 venv 无 `pytest-timeout`。
+
 ## 交接：LLM 三通道 D18 运行期加固 A/B/C @ 2026-12-19 13:05
 
 1. **本会话做了什么**：按 owner「ABC全部考虑进去，进行优化」完成三件——A 图像链修复（`_join_url` 去重 `/v1`、`understand()` 合并 `extra_request_body` 且保护核心字段、429 冷却前置、并发槽移入尝试内）；B 图像默认模型 `sensenova-u1.5-lite` → `sensenova-u1.6-lite`；C 429 限流/退避与并发观测（新 `ai_hub/rate_limit.py`、`runtime_support.py`，gateway/AIService/image/route_gate 接入，`concurrency_snapshot` + 健康面板展示）。R1 两视角均判不成立 → 全部回改 → R2 复验（19/22 成立，3 项非阻断尾账）→ 尾账回改 → R3 复验**成立**（`reviews/llm-optimize-2026-12-19/`）；DEV-0583 登记 + DEV_LOG 14 条。

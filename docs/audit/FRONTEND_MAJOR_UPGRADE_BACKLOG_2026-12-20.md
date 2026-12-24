@@ -128,7 +128,7 @@ DEV-0576（2026-12-18）把**生产依赖**清零后，把 `npm audit --omit=dev
 
 **为什么 `App.tsx` 从 13 行变 1 行**：新口径按**语句**记行，`App.tsx` 整个组件体是一个 `return (<Provider>…)` 语句，
 其范围跨 15–395 行也只记 1 条语句；同理 `messages.en-US.ts`（一个巨大对象字面量）从 360 行变 1 行。
-这是新口径的**粒度局限**（大字面量/单语句组件会被压缩成 1 行），不是丢覆盖。反证：**被覆盖的分支数从 5,368 升到 5,474、函数数从 1,018 升到 2,070**，说明新口径反而**多识别**了分支与函数点位。
+这是新口径的**粒度局限**（大字面量/单语句组件会被压缩成 1 行），不是丢覆盖。反证（同机、同源码、同一轮对照）：**被覆盖的分支数从 5,367 升到 5,465、函数数从 1,017 升到 2,063**，说明新口径反而**多识别**了分支与函数点位。
 
 **已排除的因素**（逐项实跑）：Vite 版本、`@vitejs/plugin-react` 版本、`defineConfig` 导入来源、coverage provider（v8 与 istanbul 同结论）、pool（threads/forks 同结论）、Node 版本（Node 22.24 与 Node 26.4 同结论，差 0.06pp）。
 
@@ -157,13 +157,13 @@ DEV-0576（2026-12-18）把**生产依赖**清零后，把 `npm audit --omit=dev
 | 生产依赖审计（CI 阻断门） | `npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` | **found 0 vulnerabilities** |
 | 全树审计 | `npm audit --registry=https://registry.npmjs.org` | **found 0 vulnerabilities**（升级前 12：4 critical / 2 high / 6 moderate） |
 | 类型 | `npx tsc --noEmit` | **0 错** |
-| 单测 + 覆盖率门禁 | `npx vitest run --coverage` | **132 files / 946 tests 全绿**；lines 69.14 / statements 66.60 / functions 62.23 / branches 60.68（新阈值 69.0/66.4/61.7/60.5，全过） |
+| 单测 + 覆盖率门禁 | `npx vitest run --coverage` | **131 files / 945 tests 全绿**（提交态；主工作树当时为 132/946，多出的 1 个是并行批次未提交的 `advice.flow.contract.test.ts`，CI 亦为 131/945）；lines 69.09–69.14 / statements 66.50–66.60 / functions 62.02–62.23 / branches 60.58–60.68（阈值 68.9/66.3/61.7/60.4，全过） |
 | 构建 | `npx vite build --logLevel error` | **rc=0**；`vendor-echarts` 625,333 B（升级前 625,932）、`vendor-react` 181,539 B（升级前 181,595），**未增大** |
 | e2e 冒烟 | Playwright `--grep @smoke`（隔离端口 8899/8124，临时库） | **9/9 passed**（四菜单直达、移动抽屉、对比度 AA） |
-| 干净安装（CI 口径 Node 22.24.0） | `npm ci` → `tsc` → `vitest --coverage` → `vite build` | 240 包安装成功；**946/946 全绿**；audit 0/0；build rc=0 |
+| 干净安装（CI 口径 Node 22.24.0） | `npm ci` → `tsc` → `vitest --coverage` → `vite build` | 240 包安装成功；**945/945 全绿**；audit 0/0；build rc=0 |
 
-**净效果**：dev 链漏洞 **12 → 0**；覆盖率门禁从「旧口径 57.05/76.39」迁移到「新口径 69.0/60.5」，
-**新口径下被覆盖的分支与函数绝对数均上升**（5,368→5,474 / 1,018→2,070），说明门禁没有放水，只是换了把尺子。
+**净效果**：dev 链漏洞 **12 → 0**；覆盖率门禁从「旧口径 57.05/76.39」迁移到「新口径 68.9/60.4」，
+**新口径下被覆盖的分支与函数绝对数均上升**（5,367→5,465 / 1,017→2,063），说明门禁没有放水，只是换了把尺子。
 
 ---
 
@@ -198,7 +198,7 @@ DEV-0576（2026-12-18）把**生产依赖**清零后，把 `npm audit --omit=dev
 
 - `jsdom@31.3.0`：`engines.node = ^22.22.2 || ^24.15 || >=26`。Node 22 线最新为 **v22.24.0**（nodejs.org/dist 实测）；CI `actions/setup-node` 的 `"22"` 解析到最新补丁，**实测通过**（§3.7 干净安装列）。
 - 行为差异**只有 2 处，且都是测试断言口径**，不是产品行为：① cssstyle 序列化省略零值/规范空格；② 不再解析 inline style 的 `var()`。修法见 §3.6-2，已落库。
-- 其余（`Storage` 语义、`matchMedia` 兜底）全量 946 测试未见回归。
+- 其余（`Storage` 语义、`matchMedia` 兜底）全量 945 测试未见回归。
 
 ### 4.5 React 18 → 19：源码面扫描结果（低风险，但不是零）
 
@@ -230,10 +230,10 @@ DEV-0576（2026-12-18）把**生产依赖**清零后，把 `npm audit --omit=dev
 
 | 步 | 内容 | 状态 / 出口验收 | 回滚 |
 |---|---|---|---|
-| **S1** | 测试修正与版本升级**同批**：Vitest 2→4.1.12 + Vite 5→7.3.8 + plugin-react 5.2.0 + jsdom 31.3.0 + jest-dom 6.9.1 + 覆盖率阈值按新口径重定（§3.5/§3.7） | ✅ **已完成 (DEV-0594)**：132 files / 946 tests 全绿；coverage 69.14/60.68；build rc=0；e2e 9/9；audit 0 | `git revert` + `npm ci` |
+| **S1** | 测试修正与版本升级**同批**：Vitest 2→4.1.12 + Vite 5→7.3.8 + plugin-react 5.2.0 + jsdom 31.3.0 + jest-dom 6.9.1 + 覆盖率阈值按新口径重定（§3.5/§3.7） | ✅ **已完成 (DEV-0594)**：131 files / 945 tests 全绿（提交态 = CI）；coverage 69.09–69.14 / 60.58–60.68；build rc=0；e2e 9/9；audit 0 | `git revert` + `npm ci` |
 | **S1b** | （原 S2/S5 合并）jsdom 25→31 的 2 处断言修正 | ✅ 已随 S1 一并完成（§3.6-2） | 同上 |
 | **S2** | Vite 8.4.x：`manualChunks` 对象形式 → `build.rolldownOptions.output.codeSplitting`；`@vitejs/plugin-react@6` | ⏳ **待做**。收益是构建性能（Rolldown），**不是安全**；无漏洞压力。出口：build rc=0、vendor chunk 拆分与体积不退化、e2e 四菜单 | 同上 |
-| **S3** | React 18→19 + `@types/react*` 19 | ⏳ **待做**。低破坏面：源码仅 `Stamp.tsx:28` 用 `React.FC`（可保留）+ `ErrorBoundary.test.tsx:7` 用全局 `JSX.Element`（需改 `React.JSX.Element`）；`ReactDOM.render`/`findDOMNode`/`string refs`/`createFactory` 零命中。出口：tsc 0 错 + 全量 946 + e2e 四菜单 | 同上 |
+| **S3** | React 18→19 + `@types/react*` 19 | ⏳ **待做**。低破坏面：源码仅 `Stamp.tsx:28` 用 `React.FC`（可保留）+ `ErrorBoundary.test.tsx:7` 用全局 `JSX.Element`（需改 `React.JSX.Element`）；`ReactDOM.render`/`findDOMNode`/`string refs`/`createFactory` 零命中。出口：tsc 0 错 + 全量 945 + e2e 四菜单 | 同上 |
 | **S4** | （可选）Vitest 4→5 | ⏳ 无必要。4.1.12 已清零，5.x 仅多跨一个 major；做与不做以 S2/S3 之后是否另有收益为准 | 同上 |
 
 > 为什么 S1 合成一步而不是原来拆 S1/S2/S3：实测「vite 7 + vitest 3」仍余 2 critical，拆步只会让中间态长期带洞；且 Vitest 4 不要求 Vite 8（peer 接受 `^6 || ^7 || ^8`），故**一次到位到 vite 7 + vitest 4** 是跨版本最少且漏洞清零的路径。
@@ -245,7 +245,7 @@ DEV-0576（2026-12-18）把**生产依赖**清零后，把 `npm audit --omit=dev
 ```bash
 cd frontend
 npx tsc --noEmit                                            # 0 错
-npx vitest run --coverage                                   # 132 files / 946 tests 全绿 + 覆盖率门禁
+npx vitest run --coverage                                   # 131 files / 945 tests 全绿 + 覆盖率门禁
 npx vite build --logLevel error                             # rc=0
 npm audit --omit=dev --audit-level=high \
   --registry=https://registry.npmjs.org                     # found 0 vulnerabilities（CI 阻断门）
@@ -254,7 +254,7 @@ npm audit --registry=https://registry.npmjs.org             # found 0 vulnerabil
 
 另需（CI 侧已有 job 覆盖）：`e2e-smoke` 四菜单直达路由通过。
 
-> 覆盖率阈值现为 **lines 69.0 / statements 66.4 / functions 61.7 / branches 60.5**（新口径，§3.7）。
+> 覆盖率阈值现为 **lines 68.9 / statements 66.3 / functions 61.7 / branches 60.4**（新口径，§3.7；= 实测下界 − 约 0.2pp 余量）。
 > 若后续再升 Node major 或 coverage 实现，须先在同一源码上重测基线，**不得直接沿用或下调**。
 
 ---

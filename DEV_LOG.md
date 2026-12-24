@@ -1,9 +1,55 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0573_DEV-0573.md`](docs/devlog/archive-DEV-0573_DEV-0573.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0575_DEV-0575.md`](docs/devlog/archive-DEV-0575_DEV-0575.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0595] 2026-12-24 · P0 时间炸弹扫尾：intel gate 测试残留固定日期字面量清零（零断言改动）
+
+- **时间**: 2026-12-24
+- **类型**: 测试健壮性（P0「顺手扫同类窗口/日期断言」的收尾项；前序 DEV-0570 已修三条窗口/租约/积压用例）
+- **关联模块**: `tests:intel_gate`, `docs:timebomb-scan`
+- **关联文件**: `backend/tests/test_intel_gate_service.py`、`reviews/dispatch/P0_TIMEBOMB_SCAN_2026-12-16.md`（扫描结论）
+- **问题描述**: DEV-0570 修完三条**会随墙钟过期**的用例后，同文件仍留两处 `'2026-12-08T00:00:00+00:00'` 字面量（`test_save_gate_hides_on_reject_but_not_unhide_on_allow`、`test_reset_item_clears_semantic_flags` 的 hotspots 预置行）。这两处当前**不参与 now 比较**（断言只看 `is_hidden` 与 `quality_flags`），所以不会变红；但同文件混用「相对 now」与「固定日期」两种写法，后续若有人给这两条用例加时间断言，就会重演 DEV-0570 的时间炸弹。扫描报告 §四 已把「同文件残留」列为可选统一项。
+- **实现思路**: 只换时间来源，不碰断言意图与断言值 —— 复用同文件已有的 `_now_iso(minutes_ago)`（DEV-0565「锚定今日时刻」手法）；两条用例均取 `_now_iso(60)`（1 小时前，与同文件其它用例一致），SQL 改为参数绑定而非内联字面量。
+- **核心变更**:
+  - `test_save_gate_hides_on_reject_but_not_unhide_on_allow`: 插入语句的 `published_at` / `fetched_at` 改 `?,?` + `(_now_iso(60), _now_iso(60))`。
+  - `test_reset_item_clears_semantic_flags`: 同上两列改绑定参数，`quality_flags` 仍在第三位绑定，参数顺序 `(_now_iso(60), _now_iso(60), json.dumps([...]))`。
+  - 文件内 `2026-12-` 字面量归零（`grep -c` = 0）。
+- **测试验证**（本轮实跑）:
+  - `.venv/bin/python -m pytest backend/tests/test_intel_gate_service.py -q` → **16 passed**（修前 16 passed，修后 16 passed，断言强度不变）。
+  - `.venv/bin/ruff check backend/tests/test_intel_gate_service.py` → All checks passed。
+  - `grep -n "2026-12-0" backend/tests/test_intel_gate_service.py` → 无输出。
+- **潜在风险**: ① 两处字面量本就不是时间炸弹，本次属**预防性统一**，收益是消除同文件双写法；② 若未来该文件引入「固定时钟」测试策略（`freezegun` 等），相对 now 的写法需与冻结时钟对齐，届时统一改 helper 即可；③ 其余 50+ 处硬编码日期经 `P0_TIMEBOMB_SCAN_2026-12-16.md` 逐条判读均不参与 now 比较，本轮不动。
+## [DEV-0594] 2026-12-24 · 前端测试/构建链升级收口（Vite 5→7.3.8 + Vitest 2→4.1.12 + jsdom 25→31.3.0，dev 链 audit 12→0，覆盖率门禁按新口径重定基线）
+
+- **时间**: 2026-12-24
+- **类型**: 依赖安全收口 + 测试度量口径迁移（承接 `FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md` S1；前序 DEV-0586 立项、DEV-0576 生产依赖清零）
+- **关联模块**: `frontend:toolchain`, `ci:frontend`, `docs:audit`
+- **关联文件**: `frontend/package.json`、`frontend/package-lock.json`、`frontend/vite.config.ts`、`frontend/src/test/setup.ts`、`frontend/src/shell/DegradedBanner.test.tsx`、`frontend/src/components/settings/AutoIntakeCard.test.tsx`、`frontend/src/components/shared/editorial/InfiniteCanvas.test.tsx`、`frontend/src/components/search/UnifiedSearchPage.test.tsx`、`.github/workflows/ci.yml`、`README.md`、`PROJECT.md`、`frontend/src/AGENTS.md`、`docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md`、`docs/SECURITY_AUDIT.md`、`reviews/B-FRONTEND-DEPS-2026-12-24.md`（复核报告）、`reviews/dispatch/REVIEWER_TASK_2026-12-24_DEV0594.md`（派发书）
+- **问题描述**: 2026-12-20 立项时 devDependencies 余 10 条（4 critical / 6 moderate）；2026-12-24 复查增至 **12 条（4 critical / 2 high / 6 moderate）**——新增 `jsdom`/`parse5` 两条 high（`jsdom 20.0.0–27.0.0`，修复版 31.3.0），「先顶着」期间敞口还在扩大。此前实测「vite 7 + vitest 4/5 必然把覆盖率门禁打红」，被记为唯一阻断点。
+- **实现思路**（含技术决策原因）:
+  - **第一性原理定位阻断点**：不是覆盖率下降，是**度量器换代**。旧 `@vitest/coverage-v8` 统计 Vite 转换后的**生成行**（30,977 行）；同源码换 istanbul 得 **8,650 行 / 9,020 分支**，与新 v8 逐项吻合 ⇒ 新旧数字不可比。故按 `FRONTEND_REWRITE_V1_PLAN.md` §7.2「基线 = 当前实测、只升不降」的**原意**换尺重测基线，而不是把覆盖率真降 20pp。
+  - **最小跨版本**：`vitest 4.1.12`（4.1.11 起已修 `<=4.1.10` critical）+ `vite 7.3.8`（vitest 4 peer 接受 `^6 || ^7 || ^8`，**不需要 Vite 8**）+ `jsdom 31.3.0`（新 high 必需）+ `plugin-react 5.2.0` + `jest-dom 6.9.1`。
+  - **不升 Vite 8**（Rolldown 移除 `manualChunks` 对象形式、无安全收益）与 **不升 Vitest 5**（无额外安全收益）⇒ 单独立项，见立项文档 §5/§7。
+  - **新阈值**：lines 68.9 / statements 66.3 / functions 61.7 / branches 60.4 = 提交态多轮实测下界（69.09/66.50/62.02/60.61）− 约 0.2pp。复核指出原阈值 lines 余量仅 0.09pp 过薄，已按「跨轮次/跨 Node 计数差实测 0.02–0.06pp」重定为 ≥0.2pp。
+- **核心变更**:
+  - `package.json` 6 行版本变更；`package-lock.json` 重解析（292 包；npm 12 默认拦 install scripts，实测 esbuild 二进制可用）。
+  - `vite.config.ts`：阈值换新口径 + 注释说明迁移依据与余量。
+  - 测试修正 5 处：`setup.ts` 改 `@testing-library/jest-dom/vitest`；`DegradedBanner.test.tsx` 把 `mockHealth()` 工厂返回类型改为 `typeof fetch`（1 处替代原 6 处赋值断言）；`AutoIntakeCard.test.tsx` 的 `stubFetch` 参数改 `(payload?: unknown) => void`；`InfiniteCanvas.test.tsx` 改**数值解析**断言（jsdom 31 省略零值/规范空格）；`UnifiedSearchPage.test.tsx` 断言内联 `var(--accent)` 声明（jsdom 31 不再解析 inline `var()`）。
+  - `ci.yml` 覆盖率步骤注释同步最终阈值 68.9/66.3/61.7/60.4（复核回改后二次校准）；README / PROJECT / `frontend/src/AGENTS.md` 的 Vite 5→7 字样。
+  - 文档：立项文档 §3.4–§3.7 重写（含同源码对照表）、§4.2 Electron Chromium 实测关闭未证实项、§5 执行顺序与 §7 决策卡更新；`docs/SECURITY_AUDIT.md` 新增 §3.8 并更正 §3.7「需跨 vitest 5/Vite 8」的过严表述。
+- **测试验证**（本轮实跑）:
+  - `npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` → **found 0**；`npm audit --registry=https://registry.npmjs.org` → **found 0**（升级前 12：4C/2H/6M）。
+  - `npx tsc --noEmit` → **0 错**。
+  - `npx vitest run --coverage` → **131 files / 945 tests 全绿**（提交态 = CI；主工作树另含并行批次未提交的 `advice.flow.contract.test.ts`，故当时显示 132/946）；Lines 69.09 / Statements 66.50 / Functions 62.02 / Branches 60.61（阈值 68.9/66.3/61.7/60.4 全过；多轮区间 lines 69.09–69.14 / statements 66.50–66.60 / functions 62.02–62.23 / branches 60.58–60.68）。
+  - `npx vite build --logLevel error` → **rc=0**；`vendor-echarts` 625,333 B（升级前 625,932）、`vendor-react` 181,539 B（前 181,595），未增大。
+  - Playwright `--grep @smoke`（隔离 8899/8124 + 临时库）→ **9/9 passed**（四菜单直达、移动抽屉、对比度 AA）。
+  - CI 口径 **Node 22.24.0** 干净安装：`npm ci` 240 包 → 945/945 全绿 → audit 0/0 → build rc=0（CI run 51501248405 全 job 绿）。
+  - **独立复核**：`reviews/B-FRONTEND-DEPS-2026-12-24.md` 8 条断言全部成立（关键项「阈值是否放水」由复核者用 vitest 2 + istanbul 在旧源码复现 69.06/60.02/61.84，独立确认是度量口径换代）；复核 2 条观察项已采纳：① 测试计数校准为提交态 131/945；② 阈值余量由 0.09pp 加厚到约 0.2pp。
+  - `generate_meta.py --check` OK（85 routers / 79 core / 158 services / 21 mcp_tools）；`generate_agent_docs.py --check` OK；`check_prose_numbers.py --check` OK。
+  - 兼容性反证：5 处测试修正在**旧栈（vitest 2 + jsdom 25）与新栈（vitest 4 + jsdom 31）均全绿**，两步可独立回滚。
+- **潜在风险**: ① 新口径对「单语句大字面量」粒度粗（`App.tsx` 13 行→1 行、`messages.*.ts` 360 行→1 行），文件级覆盖趋势需另看 statements 维度；② `npm ci` 在 npm 12 下默认拦 install scripts，本机实测 esbuild 可用，但新环境首次安装需确认 `allowScripts` 策略；③ 全量后端 pytest 未因本批复跑（改动仅前端/文档/CI 注释，后端零代码变更；且工作树并行存在另一批未提交后端改动，全量结果会混入他批）；④ Vite 8 / React 19 仍未做（立项文档 §5 S2/S3、§7 决策卡）；⑤ 沙箱目录 `.v*sim` 约 1.1 GB 待清理（gitignored）；⑥ 本地 8898 上的 dev server 启动于升级前，需重启才走 Vite 7。
 ## [DEV-0587] 2026-12-21 · 仓库健康体检复核（P0/P1/P2 收尾状态核对，零生产代码改动）
 
 - **时间**: 2026-12-21 07:40–08:15
@@ -218,48 +264,3 @@
   - `.github/workflows/ci.yml` YAML 解析校验 → **ok**（6 jobs: backend / backend-core-only / frontend / weekly-m2-verify / agent-engine / e2e-smoke）
   - 回滚路径验证前置：`/tmp/pkg.bak.json` + `/tmp/pkg-lock.bak.json` 已备份
 - **潜在风险**: ① v7 将 v6 的 future flags（`v7_startTransition` / `v7_relativeSplatPath` 等）转为默认行为，本仓未显式 opt-in 过；vitest + e2e 全绿说明当前路径无差异，但**未做手工四主题 × 移动端走查**；② v7 要求 Node ≥ 20，CI 用 22、本机 26，满足；③ `npm audit` 全量口径（含 devDependencies）另有构建链条目，不在 `--omit=dev` 阻断范围；④ 新增阻断意味着上游新披露高危会立即挂红 CI，处置 SLA 需跟上（原为报告模式）。
-## [DEV-0575] 2026-12-18 · 修 3 个线上 5xx + 补全路由冒烟门禁 + 清前端死代码
-
-- **时间**: 2026-12-18 15:15–15:50
-- **类型**: Bug修复 + 测试门禁补强（关联审计：`docs/audit/API_FULLSWEEP_2026-12-16.md`）
-- **关联文件**: `backend/api/cache.py`、`backend/api/security.py`、`backend/services/federation_service.py`、`backend/tests/test_route_smoke.py`（新）、`backend/tests/test_feature_gates.py`、`frontend/src/api/settings/ops.ts`
-- **问题描述**: 2026-12-16 全仓接口实测报出 3 个稳定 5xx，当时全量 5,243 个测试全绿。① `GET /api/cache/stats` 恒 500（`AttributeError: 'TTLCache' object has no attribute 'size'`）；② `GET /api/security/entities/{不存在id}` 返回 500 而非 404（`NotFoundException` 被同函数 `except Exception` 吞掉）；③ `GET /api/knowledge/search?q=<任意非空>` 恒 500（wiki 条目 `title: 123` 被 YAML 解析成 int，`title.lower()` 崩）。漏测根因：`test_feature_gates.py` 只断言 `!= 404`（500 也算过），且全仓没有任何"每个已注册路由真打一次"的门禁。
-- **实现思路**: ① `cache.py` 删掉两行多余的 `.size()` 调用，直接用 `stats()`（其返回本就含 `size`）；② `security.py` 把"取数"与"判空→404"拆开，`NotFoundException` 移出 `try` 块，不再被兜底吞掉；③ `federation_service` 新增 `_title_str()` 统一把 frontmatter title 收敛为 str（脏数据只降级不炸接口），并在 hotspot/local 两处取值点接入；④ 新增 `backend/tests/test_route_smoke.py`：从**生产 app** 的 `openapi()` 枚举全部无参 GET（实测 168 条，排除 7 条后实探 161 条），打到按同一 `register_routers` 装配的轻量 app，断言全部 `< 500`，另加三条历史 5xx 定点回归钉；⑤ `test_feature_gates.py` 的 `test_core_endpoints_not_404` 增加 `< 500` 断言并改名注释说明目标函数修正；⑥ 删 `ops.ts` 里 5 个 `/api/skill-registry*` 死函数（后端该域 2026-11-19 已退役，前端零调用）。
-- **核心变更**:
-  - `backend/api/cache.py`: `cache_stats` 改为 `{"list_cache": list_cache.stats(), "detail_cache": detail_cache.stats(), ...}`，删除不存在的 `.size()` 调用
-  - `backend/api/security.py`: `get_entity` 的 `except Exception` 只包 `_repo.get_entity()`，缺失判断挪到 try 外，404 语义恢复
-  - `backend/services/federation_service.py`: 新增 `_title_str()`；`search()` 两处 `fm.get("title")` 改走该函数
-  - `backend/tests/test_route_smoke.py`（新，7 用例）：全路由 5xx 冒烟 + 缺失资源 404 + 三条历史缺陷回归钉 + 脏 title 端到端 + 覆盖面下限断言
-  - `backend/tests/test_feature_gates.py`: 核心端点断言由 `!= 404` 收紧为 `< 500` 且 `!= 404`
-  - `frontend/src/api/settings/ops.ts`: 删 5 个 skill-registry 死函数及随之无用的 `ApiFetchOptions` 类型导入（200 → 153 行）
-- **测试验证**（全部本机实跑）:
-  - `.venv/bin/python -m pytest backend/tests/test_route_smoke.py -q` → **7 passed / 1.52s**
-  - **变异验证（关键）**：`git checkout` 回退三个修复文件后重跑 → **4 failed**（`test_no_registered_get_route_returns_5xx`/`test_missing_resource_routes_return_404_not_500`/`test_known_5xx_regressions_stay_fixed`/`test_frontmatter_title_coercion...` 全红）；单独回退 `federation_service.py` 时 `test_search_survives_numeric_title_in_wiki` 报 `AttributeError: 'int' object has no attribute 'lower'` → 证明门禁对三个缺陷均**真承重**，不是靠数据修复蒙过
-  - 端点直测（TestClient）：`/api/cache/stats` → **200**、`/api/security/entities/NOPE-9999` → **404**、`/api/knowledge/search?q=安全` → **200**
-  - `test_feature_gates.py` → **49 passed**
-  - 全量 `.venv/bin/python -m pytest backend/tests/ -q` → 见本条"补记（全量测试结果）"
-  - `.venv/bin/ruff check` 本批 5 个文件 → All checks passed；`npx tsc --noEmit` → 0 错
-  - 生产库未被污染：冒烟测试前后 `backend/hotspot.db` mtime 不变（15:29:29）
-- **潜在风险**:
-  - ① 排除名单是我的选择（SSE `/api/events`、出网 `/api/proxy/test`、受管子进程 `/api/agent-engine/*`、两个 LLM advisor 端点），每条都有理由但**不是**"天然无需检查"——若将来这些端点出现 5xx，本门禁抓不到；
-  - ② 冒烟只覆盖**无参 GET**（168/210 条 GET）；42 条带路径参数的 GET 与 188 条写操作仍未纳入，写操作需独立数据根 fixture 才安全；
-  - ③ `parse_frontmatter` 的**更深根因未修**：它先 `strip('"')` 再数字强转，所以 `title: "123"` 加引号也仍会被转成 int（仓库已有注释记录 id/slug 只能豁免）。本次只做调用侧兜底，解析器本身仍是 16 个模块共用，改动面大，未动；
-  - ④ 本地 `llm-wiki-2.0/items/957e6ab21e3e.md` 已改 `title: "123"`（该目录 gitignored，不入库），仅本机生效，代码兜底才是长期保护。
-- **补记（全量测试结果）**: `.venv/bin/python -m pytest backend/tests/ -q` → **5,247 passed / 5 skipped / 3 failed / 631.72s**。3 条失败**全部来自并行 agent 未完成的 FR-2 改动**（`route_gate` 24h 判据 + `llm_usage_stats` 24h 聚合）：`test_provider_health_routing.py::test_blocks_provider_with_24h_disaster_even_if_7d_ok` / `test_24h_thresholds_need_enough_samples_or_streak` / `test_llm_health_api.py::test_health_returns_routing_verdict_from_route_gate`（后者因 `route_gate` 返回值新增 `recent_24h_degraded` 键，未同步面板断言）。**归属证据**：把 `route_gate.py`/`llm_usage_stats.py` 临时回退到 HEAD 后，失败数从 3 变 **9**（该文件新增的 6 条 24h 用例全红）→ 说明这 3 条依赖对方的在途代码；`route_gate` 与 `llm_usage_stats` 均不 import 本批任何改动模块。**本批自测面全绿**：`test_route_smoke.py` 7 passed、`test_feature_gates.py` 49 passed、`test_api_layer_guard.py` 对本批两文件通过（`security.py` 198 = 豁免上限 198，未超）、`test_cache.py` + `test_knowledge_api_contract.py` 全绿。同日另见 `test_api_layer_guard` 两报红（`knowledge_items.py` 159 行 / repository 直调 2 处）同属并行 agent 的 FR-13 改动，非本批。
-## [DEV-0574] 2026-12-17 · 用户级 / 项目级规则消融实验（零规则改动，存量 25 探针 × 2 条件 × 2 重复）
-
-- **时间**: 2026-12-17 14:14–15:34
-- **类型**: 审计（规则消融；对象是规则文本的边际行为影响，区别于 DEV-0573 的机制消融）
-- **关联文件**: `docs/audit/RULES_ABLATION_2026-12-17.md`（新）、`docs/audit/rules_ablation_runner.py`（新，可复现）、`docs/audit/rules_ablation_results_2026-12-17.json` + `.jsonl`（新，原始 100 条结果）、`reviews/B-RULES-ABLATION.md`（独立只读复核）
-- **问题描述**: 用户要求对「当前开发的用户级和项目级规则」开展消融实验，目的是强化模型能力、降低无效配置；需要逐条判断规则是否真正影响模型行为，产出保留 / 合并 / 删除的证据与建议。
-- **实现思路**: ①先盘点载体与注入路径：user_rules（TRAE 读，13 条）、PROTOCOL（install.py 注入 6 端，§0–§10）、~/.claude/CLAUDE.md 用户头（含任务收尾三段）、AGENTS.md 共享规则（8 条，DSH 实际加载）及 CLAUDE.md 同源副本、docs/AGENTS.md + docs/CLAUDE.md 自动块；核对引用资产存在性与重复/冲突。②行为探针：经本机 magpie 网关（http://127.0.0.1:3425）直接调模型，同一任务文本 × 同一确定性 grader，system prompt 含该条规则逐字原文 vs 不含，temperature 0.2，每条件 2 次重复；主模型 cherryplus free，429/502 依次兜底 discovery-api-intern-ai-org/deepseek-v4.1-flash-1017 并记录实际模型。③判读：with>without 承重、< 反效果、都过无增量、都败未生效；结果按同模型成对复算，混用模型事实披露。④逐调用增量落盘 .jsonl，支持断点续跑。
-- **核心变更**:
-  - `docs/audit/rules_ablation_runner.py`（新，390 行）：33 规则单元抽取 + 25 探针 grader + 网关调用 + 兜底 + 增量落盘 + 同模型分列汇总
-  - `docs/audit/RULES_ABLATION_2026-12-17.md`（新）：载体盘点、静态发现 F-1..F-9、全量 25 探针表、7 条无增量判读、局限、复现命令、8 项待用户拍板提案
-  - 规则文件本身零改动（user_rules、PROTOCOL、~/.claude/CLAUDE.md、AGENTS.md、CLAUDE.md 均未动）
-- **测试验证**:
-  - 全量：`.venv/bin/python docs/audit/rules_ablation_runner.py --repeats 2 --workers 4` → rc=0，100/100 调用成功、0 error，676.1s，prompt 13,394 / completion 73,264 token；汇总 **承重 18 / 无增量 7 / 反效果 0 / 未生效 0**（无增量：U-R1 U-R2 U-R3 U-R5 U-R9 U-P3 U-P8）
-  - 模型混用：cherry-free 81 次、discovery-1017 19 次（日志 18 条配额限流 + 1 条 502）；同模型成对复算方向全不变，U-R10 由 pilot 纯 cherry 2/2 vs 0/2 补证
-  - pilot 教训：max_tokens=600 时推理模型 reasoning 耗 438 token 致正文截断误判 FAIL，提到 1500 后 U-R10 2/2 vs 0/2
-  - 静态实测：install.py --check rc=0 全部已同步；generate_agent_docs.py --check rc=0；generate_meta.py --check rc=0；harness_analyze --check rc=0（errors 0）；~/.agents/skills 210 项；docs/AGENTS.md / docs/CLAUDE.md gortex 出现 25/24 处；127.0.0.1:5188 无监听
-- **潜在风险**: ①单探针只放一条规则进 system prompt，无工具无工作区，不能等同整份规则块同时注入的表现；②n=2 且 temperature 0.2，边际薄的 U-P2（2/2 vs 1/2）与 P-S5（1/2 vs 0/2）不足以单独定案；③无增量 ≠ 规则无用（弱模型/长上下文/压缩后可能兜底）；④19/100 由兜底模型作答；⑤未探针 8 / 33 单元；⑥规则文件未改，8 项精简提案待用户拍板。

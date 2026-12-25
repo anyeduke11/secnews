@@ -140,11 +140,10 @@ jobs:
       - name: warm.X bare SQL reference check (v0.8.6 P1-8, F2-4 提前)
         run: python scripts/check_warm_refs.py
 
-      - name: llm-wiki-2.0 graph schema check (M3.5 Task13)
-        run: python scripts/check_graph_schema.py
-
-      - name: llm-wiki-2.0 retention health check (M3.5 Task13)
-        run: python scripts/check_retention_decay.py
+      # A3-1 (2026-12-24 自动化评审): 移除 check_graph_schema / check_retention_decay 两个
+      # 死门。它们断言的是 `llm-wiki-2.0/*.json` —— 该目录被 .gitignore 忽略, CI 干净
+      # checkout 无该文件, 两脚本走 "missing → SKIP: 通过" 路径 (假绿); 本地有残留运行
+      # 数据则必红 (噪声)。本地运维命令保留在 docs/RUNBOOK.md。见 docs/audit/AUTOMATION_REVIEW_2026-12-24.md。
 
   backend-core-only:
     runs-on: ubuntu-latest
@@ -262,6 +261,18 @@ jobs:
         env:
           CI: true
 
+      - name: Frontend dead modules (advisory)
+        # A1 (2026-12-24 自动化评审): 把 scripts/check_frontend_dead_modules.py 接入门禁,
+        # 报告从入口不可达的源文件 (本轮实测 359 源文件 / 348 可达 / 11 不可达, 含两个整模块)。
+        # advisory 口径 (continue-on-error): 发现即提示, 不阻断 —— 死代码需人工判断是否误报
+        # (动态 import / 测试专用 / 类型 barrel 等), 见 docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md。
+        continue-on-error: true
+        working-directory: ./
+        run: |
+          python scripts/check_frontend_dead_modules.py | tee /tmp/dead_modules.txt
+          N=$(grep -cE '^[[:space:]]+[A-Za-z]' /tmp/dead_modules.txt || true)
+          echo "::warning::前端不可达源文件 ${N} 个 (advisory, 见上方清单)"
+
   weekly-m2-verify:
     # v0.6 P0 清场第二批 commit 8: 周日定时跑 M2 终验三件套.
     # 不动 backend/frontend 主 job (避免常规 PR 拖慢),
@@ -317,6 +328,7 @@ jobs:
           "
           if [ "$AUDIT_RC" -ne 0 ]; then
             echo "::warning::pip-audit 发现漏洞 (rc=$AUDIT_RC) — 周日巡检报告模式, 请按上方清单升级/豁免"
+            echo "- ⚠ pip-audit (full env): rc=$AUDIT_RC — 见 step 日志漏洞清单" >> /tmp/weekly-summary.md
           fi
 
       - name: Optional path audit (weekly, requirements-optional.txt)
@@ -333,6 +345,7 @@ jobs:
           set -e
           if [ -z "$OPT_OUT" ]; then
             echo "::error::optional 路径 pip-audit 未产出 JSON (rc=$OPT_RC)"
+            echo "- ❌ optional 路径 pip-audit 未产出 JSON (rc=$OPT_RC)" >> /tmp/weekly-summary.md
             tail -n 50 /tmp/optional_audit.stderr
             exit 1
           fi
@@ -352,6 +365,7 @@ jobs:
           "
           if [ "$OPT_RC" -ne 0 ]; then
             echo "::warning::optional 路径 pip-audit 发现漏洞 (rc=$OPT_RC) — 检查 backend/requirements-optional.txt 下限约束"
+            echo "- ⚠ optional 路径 pip-audit: rc=$OPT_RC — 见 step 日志" >> /tmp/weekly-summary.md
           fi
 
       - name: HOT/WARM/COLD DB 体积巡检 (M2 终验)
@@ -363,6 +377,7 @@ jobs:
           echo "$SIZE_OUT"
           if [ "$SIZE_RC" -ne 0 ]; then
             echo "::warning::check_temp_db_sizes 退码 $SIZE_RC (报告为主, 不阻断)"
+            echo "- ⚠ check_temp_db_sizes: rc=$SIZE_RC — 见 step 日志" >> /tmp/weekly-summary.md
           fi
 
       - name: COLD db crypto verify (M2 终验)
@@ -375,10 +390,32 @@ jobs:
           # verify 在无 .enc 时退 1 (源码 main L130-132), 这是预期, 仅警告
           if [ "$CRYPTO_RC" -ne 0 ] && [ "$CRYPTO_RC" -ne 2 ]; then
             echo "::warning::cold_db_crypto verify 退码 $CRYPTO_RC"
+            echo "- ⚠ cold_db_crypto verify: rc=$CRYPTO_RC" >> /tmp/weekly-summary.md
           elif [ "$CRYPTO_RC" -eq 2 ]; then
             echo "::error::cold_db_crypto verify 退码 2 — quick_check 失败"
+            echo "- ❌ cold_db_crypto verify: rc=2 — quick_check 失败" >> /tmp/weekly-summary.md
             exit 2
           fi
+
+      - name: Weekly M2 summary (聚合报告面)
+        # A6 (2026-12-25 自动化评审): 报告模式的告警此前只发 ::warning:: — 无人看
+        # 即静默。各 step 把失败行聚合到 /tmp/weekly-summary.md; 本 step 在 job
+        # summary 顶部汇总 (always 执行)。不改「新 CVE 不硬阻断」口径。
+        if: always()
+        continue-on-error: true
+        run: |
+          set +e
+          {
+            echo "## Weekly M2 verify — 聚合摘要"
+            echo ""
+            if [ -s /tmp/weekly-summary.md ]; then
+              cat /tmp/weekly-summary.md
+            else
+              echo "✅ 报告模式检查无失败项"
+            fi
+            echo ""
+            echo "> 报告模式 (新 CVE 不硬阻断); 细节见各 step 日志。"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   agent-engine:
     # D-1 (v0.9.0 R3, FULLSITE_AUDIT §7 批次D): Pi 引擎控制面 typecheck + 测试
@@ -461,4 +498,3 @@ jobs:
           name: playwright-report
           path: frontend/playwright-report/
           retention-days: 7
-

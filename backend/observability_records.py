@@ -33,6 +33,26 @@ from backend.utils.time import now_iso as _now_iso
 
 log = logging.getLogger("hotspot.observability.records")
 
+# ── 写失败可见性 (A8, 2026-12-25) ────────────────────────────────
+# 本模块"所有写操作吞错, 永不阻塞主流程"的契约保留, 但**不再静默**:
+# 吞错从 log.debug (生产 INFO 基线不落盘) 升为 log.warning + 进程级计数。
+# 背景 (DEV-0593): ``start_job_run`` 的 INSERT 失败会 return None →
+# ``finish_job_run(None)`` 直接 return (只 UPDATE 不 INSERT) → 整轮 job
+# 无行; 「执行了但没记录」的漏记通道无法被发现。计数经
+# ``write_failures_snapshot()`` 暴露 (见 /api/observability/summary)。
+_WRITE_FAILURES: dict[str, int] = {}
+
+
+def _note_write_failure(where: str, error: Exception) -> None:
+    """记一次写失败: 计数 + WARNING 日志 (吞错不阻塞, 但从此可见)。"""
+    _WRITE_FAILURES[where] = _WRITE_FAILURES.get(where, 0) + 1
+    log.warning(f"{where} failed: {error}")
+
+
+def write_failures_snapshot() -> dict[str, int]:
+    """进程生命周期内的 observability 写失败计数 (按写点分桶; 只增不减)。"""
+    return dict(_WRITE_FAILURES)
+
 
 
 # ── job_runs ─────────────────────────────────────────────────────
@@ -55,7 +75,7 @@ def start_job_run(job_type: str, job_id: str, trace_id: str | None = None,
         )
         return cur.lastrowid
     except Exception as e:
-        log.debug(f"start_job_run failed: {e}")
+        _note_write_failure("start_job_run", e)
         return None
 
 
@@ -84,7 +104,7 @@ def finish_job_run(rowid: int, *, ok: bool, duration_ms: int,
         params.append(int(rowid))
         get_connection().execute(sql + " WHERE id = ?", params)
     except Exception as e:
-        log.debug(f"finish_job_run failed: {e}")
+        _note_write_failure("finish_job_run", e)
 
 
 def record_missed_job_run(job_type: str, job_id: str,
@@ -106,7 +126,7 @@ def record_missed_job_run(job_type: str, job_id: str,
         )
         return cur.lastrowid
     except Exception as e:
-        log.debug(f"record_missed_job_run failed: {e}")
+        _note_write_failure("record_missed_job_run", e)
         return None
 
 
@@ -130,7 +150,7 @@ def reconcile_interrupted_job_runs() -> int:
             log.warning(f"reconciled {n} interrupted job_runs -> failed")
         return n
     except Exception as e:
-        log.debug(f"reconcile_interrupted_job_runs failed: {e}")
+        _note_write_failure("reconcile_interrupted_job_runs", e)
         return 0
 
 
@@ -466,4 +486,5 @@ __all__ = [
     "start_agent_run",
     "start_job_run",
     "summarize_job_runs",
+    "write_failures_snapshot",
 ]

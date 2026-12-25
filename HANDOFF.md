@@ -1,5 +1,13 @@
 # HANDOFF
 
+## 交接：自动化 A1 收尾 + A5 告警守卫 + 全量复跑 @ 2026-12-25 21:57
+
+1. **本会话做了什么**：按 owner「A1 收尾、A5 创建、全量复跑」完成：① A1 在 `scripts/AGENTS.md` 登记 16 个本地运维/审计脚本（不删、不迁）；② A5 新增 `job_outguard.py`，连续 3 轮 ok 零产出写 `observability_alerts` + `audit_log`，挂到既有每小时阈值 job，并收紧为实际产出计数优先；③ 全量后端 pytest 复跑通过；独立复核 R1/R2 均成立。
+2. **未完成 / 剩余**：A8 ② 严格 hourly（需 owner 决定 misfire/coalesce 策略）；本轮自动化改动已提交，工作树仍含并行会话未提交改动。
+3. **下一步第一步（唯一、可直接执行）**：owner 审 `docs/superpowers/plans/2026-12-24-automation-remediation.md` 的 A8② 并决定是否调整调度策略。
+4. **当前门禁数字**：后端全量 **5429 passed / 5 skipped（508.90s）**；`test_job_outguard.py` 14 passed；定向 6 文件 106 passed；`generate_meta --check` OK（85 routers / 79 core / 158 services / 58 jobs / 19 collectors / 169 migrations / 21 mcp_tools）；ruff / `generate_agent_docs` / `check_prose_numbers` / `check_docstrings` / `check_warm_refs` / `check_ci_workflows` 全 OK；DEV_LOG 14 条（归档 `archive-DEV-0585_DEV-0585.md`）。
+5. **已知坑**：裸 python 打 API 冒烟会写活库（本轮已发生并回滚，见 DEV-0597「操作事故」）—— 跑测试务必 `.venv/bin/python3 -m pytest`（conftest 隔离）；`apply_patch` 只带「单上下文行 + 追加」的 hunk 会把内容落到文件尾，编辑时给足上下文块；`ruff --fix` 修 import 分组（`import re` 须独立 stdlib 组）。
+
 ## 交接：DEV-0594 前端测试/构建链升级收口 + P0 时间炸弹扫尾 @ 2026-12-24 13:00
 
 1. **本会话做了什么**：① 完成前端 dev 链升级收口（Vite 5→7.3.8 / Vitest 2→4.1.12 / jsdom 25→31.3.0 / plugin-react 5.2.0 / jest-dom 6.9.1），`npm audit` 全树 **12→0**；覆盖率阈值按新 v8 口径重定并经同源码 istanbul 对照证明是「换尺」非「放水」；② 独立复核 `reviews/B-FRONTEND-DEPS-2026-12-24.md`：10 行断言中 9 行成立、1 行「基本成立」、0 行不成立；2 条观察项已采纳（计数校准 131/945、阈值余量 0.09→0.2pp）；③ P0 扫尾：`test_intel_gate_service.py` 残留固定日期字面量清零（DEV-0595）；④ DEV-0594/0595 登记 + 索引重建 `DEV_LOG.md` 14 条 / 索引 454 条。

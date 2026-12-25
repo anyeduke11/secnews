@@ -8,6 +8,11 @@ Mirrors CI blocking steps (per .github/workflows/ci.yml backend job):
 For Tailwind config edits (frontend/tailwind.config.*): remind to restart `npm run dev`
 (per frontend/src/AGENTS.md "Tailwind 配置需重启 dev server").
 
+For route files (backend/api/*_api.py) and frontend API client files
+(frontend/src/api/*.ts) — A2 (2026-12-25): prompt the targeted route-smoke /
+cross-end contract tests. Prompt-only (no test run in the hook — stays
+sub-second) and warn-only (never blocks).
+
 All sub-checks are run as subprocesses with explicit timeout. Failures turn into advisory
 notes (additionalContext); we never block — per user choice.
 """
@@ -25,6 +30,9 @@ META_GLOB = re.compile(
     r"^backend/(scheduler/jobs\.py|api/__init__\.py|collectors/.*\.py|services/.*\.py)$"
 )
 TAILWIND_GLOB = re.compile(r"^frontend/(tailwind|postcss)\.config\.[jt]sx?$")
+# A2 (自动化评审 2026-12-24): 改到写端点路由 / 跨端契约文件 → 提示跑定向冒烟或契约测试
+API_ROOTER_GLOB = re.compile(r"^backend/api/.*_api\.py$")
+API_CONTRACT_GLOB = re.compile(r"^frontend/src/api/.*\.ts$")
 
 
 def _run(cmd: list[str], timeout: float) -> tuple[int, str]:
@@ -81,6 +89,20 @@ def check(payload: dict) -> list[str]:
         notes.append(
             "ℹ tailwind config changed — `npm run dev` does NOT hot-reload "
             "tailwind.config.*; restart dev server (frontend/src/AGENTS.md)"
+        )
+
+    if API_ROOTER_GLOB.match(rel):
+        notes.append(
+            "ℹ API route file changed — run targeted route smoke: "
+            f"{py} -m pytest backend/tests/test_route_smoke.py -q "
+            "(catches operation 5xx, incl. schema-driven valid-body smoke)"
+        )
+
+    if API_CONTRACT_GLOB.match(rel):
+        notes.append(
+            "ℹ frontend API client changed — run cross-end contract tests: "
+            "cd frontend && npx vitest run  (e.g. src/api/advice.flow.contract.test.ts) ; "
+            "backend side: backend/tests/test_approval_flow_contract.py"
         )
 
     return notes

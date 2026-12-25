@@ -1,5 +1,11 @@
 """v0.8.5 G2: demo 消费端点与后端路由注册一致性校验 (check_* 只读, 无副作用)。
 
+> **已退役 (2026-12-24, DEV-0592 / A3-2)**：本脚本检查的是 ``skill-registry`` /
+> ``codegarden`` / ``dsh`` 等**已于 2026-11 整体退役**的域, 其 EXPECTED 表未清,
+> 恒为 ``58/73 已注册`` 且永不通过, 属陈旧工具噪声。已从 ``scripts/`` 移至
+> ``scripts/retired/``, 不接入任何门禁。如需重建 v1 端点对齐守卫, 应基于当前
+> 存活路由重写 (见 docs/audit/AUTOMATION_REVIEW_2026-12-24.md)。
+
 事实源: docs/v0.8.5/V0.8.5_PLAN.md §6 (三层接口消费表) — 路由表漂移时以文档为准回改本表。
 机制: import backend.main:app 枚举 app.routes, 断言下方 METHOD+path 全部注册。
 路径模板匹配: {param} 段视为通配 (要求段数 + 字面段一致), 参数名不要求一致。

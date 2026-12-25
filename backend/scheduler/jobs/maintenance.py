@@ -15,6 +15,7 @@ import backend.scheduler.jobs as _jobs_pkg
 from backend.logging_config import logger
 from backend.repository.trend_repo import TrendRepository
 from backend.scheduler.jobs._runtime import instrument_job, job_done_event
+from backend.scheduler.jobs.job_outguard import scan_zero_output_alerts
 
 _logger = logger.bind(component="jobs")
 
@@ -111,7 +112,7 @@ def _intel_auto_confirm_conf() -> float:
         return _INTEL_AUTO_CONFIRM_DEFAULT
 
 
-async def intel_extraction_job() -> None:
+async def intel_extraction_job() -> dict:
     """资讯 → 情报草案提取 (每 1h, 10 条/批, 单条 ≤90s) — 推手链路第一段。
 
     仅消费近 2h 内属于四域且尚无情报草案的资讯。B2 / DEV-0446 起**不再因
@@ -121,7 +122,11 @@ async def intel_extraction_job() -> None:
 
     v0.8.12: 草案 confidence ≥ 门槛即 **自动 confirmed** (AI 自主决策, 无人工)。
     v0.9.0 A-6: 门槛提到 0.9, 0.6~0.9 留在 draft 人审, 切断「低置信自证」。
+
+    返回 metrics dict 落 ``job_runs.meta_json`` (``@instrument_job`` 写入): outcome 区分
+    ``no_candidates`` / ``queue_full`` / ``extracted``; 异常路径 ``errors=1`` → status=failed。
     """
+    metrics: dict = {"candidates": 0, "created": 0, "confirmed": 0, "outcome": "no_candidates"}
     try:
         from backend.services import intel_service
 
@@ -136,7 +141,8 @@ async def intel_extraction_job() -> None:
                     "请先跑 intel_backlog_sweep 或人工评审",
                     backlog, cap,
                 )
-                return
+                metrics.update(backlog=backlog, cap=cap, outcome="queue_full")
+                return metrics
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
         candidates = await asyncio.to_thread(
             intel_service.list_hotspot_candidates, since_iso=cutoff, limit=10
@@ -167,6 +173,12 @@ async def intel_extraction_job() -> None:
                     confirmed += 1
                 except Exception as e:  # 确认失败不阻断整批, 留 draft 待人工/下轮
                     _logger.warning("intel_extraction: 自动确认失败 {}: {}", item.get("id"), e)
+        metrics.update(
+            candidates=len(candidates),
+            created=created,
+            confirmed=confirmed,
+            outcome="extracted" if candidates else "no_candidates",
+        )
         if candidates:
             _logger.info(
                 f"intel_extraction: {created}/{len(candidates)} drafts created, "
@@ -174,6 +186,8 @@ async def intel_extraction_job() -> None:
             )
     except Exception as e:
         _logger.error(f"intel_extraction crashed: {e}")
+        metrics.update(outcome="crashed", errors=1)
+    return metrics
 
 
 # ── knowledge_intake (v0.9.0 V3-1, 每 1h) ──────────────────────────────────
@@ -189,14 +203,36 @@ def _knowledge_intake_batch() -> int:
         return _KNOWLEDGE_INTAKE_BATCH_DEFAULT
 
 
-async def knowledge_intake_job() -> None:
+def _classify_intake_outcome(stats: dict) -> str:
+    """把 ``run_publish_tick`` 统计归一为 outcome: crashed / idempotent / no_candidates /
+    published / generated (与 intel_extraction 的 outcome 同构)。"""
+    if stats.get("failed") or stats.get("errors"):
+        return "crashed"
+    if stats.get("idempotent"):
+        return "idempotent"
+    if not stats.get("candidates"):
+        return "no_candidates"
+    if stats.get("published"):
+        return "published"
+    return "generated"
+
+
+async def knowledge_intake_job() -> dict:
     """已确认情报 → 知识 draft → publish 落 wiki (每 1h) — K1 主线自动段。
 
     修复前 intel → knowledge 只有人工端点, 周增量恒 0 (PRD §4 V3 退出判据)。
     本 job 是「知识转化率」「周增量由 job 产生」的唯一自动推进点:
     core 无条件注册 (同 intel_extraction 先例), 不依赖 agent_engine gate —
     引擎不可用时服务层经 ai_hub 直调, 结果同源。
+
+    返回 metrics dict 落 ``job_runs.meta_json``: outcome 区分 ``no_candidates`` /
+    ``idempotent`` / ``generated`` / ``published`` / ``crashed``; 异常路径 errors=1 → failed。
     """
+    metrics: dict = {
+        "candidates": 0, "generated": 0, "published": 0, "idempotent": 0,
+        "skipped_no_kind": 0, "skipped_invalid": 0, "skipped_non_security": 0,
+        "failed": 0, "errors": 0, "outcome": "no_candidates",
+    }
     try:
         from backend.services import knowledge_intake_service
 
@@ -204,6 +240,21 @@ async def knowledge_intake_job() -> None:
         stats = await asyncio.to_thread(
             knowledge_intake_service.run_publish_tick, limit=batch
         )
+        # stats["errors"] 是 list[str] (服务层语义: 单条失败原因); 落 job_runs 时
+        # 归约成 int 计数, 让 @instrument_job 的 errors>0 → status=failed 生效。
+        error_list = list(stats.get("errors") or [])
+        metrics.update(
+            candidates=stats.get("candidates", 0),
+            generated=stats.get("generated", 0),
+            published=stats.get("published", 0),
+            idempotent=stats.get("idempotent", 0),
+            skipped_no_kind=stats.get("skipped_no_kind", 0),
+            skipped_invalid=stats.get("skipped_invalid", 0),
+            skipped_non_security=stats.get("skipped_non_security", 0),
+            failed=stats.get("failed", 0),
+            errors=len(error_list),
+        )
+        metrics["outcome"] = _classify_intake_outcome(stats)
         if stats["candidates"] or stats["failed"]:
             _logger.info(
                 "knowledge_intake: 候选 {} | 生成 {} | 发布 {} | 幂等 {} | "
@@ -211,10 +262,15 @@ async def knowledge_intake_job() -> None:
                 stats["candidates"], stats["generated"], stats["published"],
                 stats["idempotent"], stats["skipped_no_kind"],
                 stats["skipped_invalid"], stats["failed"],
-                f" | errors={stats['errors'][:5]}" if stats["errors"] else "",
+                f" | errors={error_list[:5]}" if error_list else "",
             )
     except Exception as e:
+        # 异常必须记 errors>0 —— @instrument_job 据此把 job_runs.status 置 failed,
+        # 避免「crashed 仍记 ok」重演旧全绿假象 (与 intel_extraction 同构)。
         _logger.error(f"knowledge_intake crashed: {e}")
+        metrics["outcome"] = "crashed"
+        metrics["errors"] = 1
+    return metrics
 
 
 # ── intel_backlog_sweep (v0.9.0 V1-4, 每 6h) ───────────────────────────────
@@ -1439,6 +1495,7 @@ async def observability_threshold_check_job() -> None:
             except Exception as e:
                 _logger.debug(f"await dispatch failed: {e}")
 
+        await asyncio.to_thread(scan_zero_output_alerts)  # A5: 供给型 job 连续零产出守卫
         _logger.info(
             f"observability_threshold_check_job: "
             f"errors={errors}/{total}={error_rate_pct:.2f}% p95={p95_latency_ms}ms "

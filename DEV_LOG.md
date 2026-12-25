@@ -1,8 +1,84 @@
-
+>
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0575_DEV-0575.md`](docs/devlog/archive-DEV-0575_DEV-0575.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0581_DEV-0581.md`](docs/devlog/archive-DEV-0581_DEV-0581.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
+
+## [DEV-0599] 2026-12-25 · 自动化 A1 收尾 + A5 连续零产出告警守卫 + 全量后端复跑
+
+- **时间**: 2026-12-25
+- **类型**: 自动化收尾（A1 本地工具注记）+ 运行事实告警（A5）+ 全量回归验证
+- **关联模块**: `scripts:inventory`, `jobs:zero-output`, `tests:full-suite`
+- **关联文件**: `scripts/AGENTS.md`、`docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`、`backend/scheduler/jobs/job_outguard.py`（新）、`backend/scheduler/jobs/maintenance.py`、`backend/tests/test_job_outguard.py`（新）
+- **问题描述**: 自动化计划剩两项需收口：① A1 的 16 个孤儿 `check_*` / `audit_*` 脚本虽已逐个判定用途，但缺少长期可发现的「本地工具、不入门禁」说明，容易被误删或重复盘点；② A5 仅让 3 个供给型 job 落 `meta_json`，尚无「连续 ok 但零产出 → 告警」的机械检测，供给枯竭仍会静默。
+- **实现思路**:
+  - **A1（按建议不删/不迁）**：在 `scripts/AGENTS.md` 增「本地运维 / 审计工具（不入门禁，A1 2026-12-25）」表，逐项写 16 个不入门禁脚本及原因；并列 6 个已接入门禁与 1 个已退役脚本作对照，保持 RUNBOOK 与脚本互引路径不变。
+  - **A5（告警面）**：新增 `job_outguard.py`，读 `job_runs` 最近 24h 的行，从最新往回数连续零产出；阈 3 轮（`advice_auto_tick` 30min / 两个供给 job 1h），遇非 `ok` 行、`meta_json` 缺/损坏/`crashed` → 断链不误报；达阈写 `observability_alerts`（`level=warn`、`metric=job.zero_output.<job_type>`、cooldown 6h）+ `audit_log`。挂到既有每小时 `observability_threshold_check_job` 末尾，不新增调度 job（jobs 计数仍 58）。
+  - **口径收紧**：零产出以实际计数（`created/confirmed`、`generated/published`、`generated/trial_generated`）为准；即使 `outcome` 声称 `extracted/generated`，实际计数为 0 仍判零产出，避免漏报。
+- **核心变更**:
+  - `scripts/AGENTS.md` / `AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md` / 计划文档：补 A1 收尾与 A5 告警守卫记录；计划「下一步」只剩 A8②（严格 hourly，待 owner）。
+  - `backend/scheduler/jobs/job_outguard.py`：新增 `JOB_OUTPUT_SPECS`、`_run_is_zero_output`、`detect_consecutive_zero`、`_insert_zero_output_alert`、`scan_zero_output_alerts`。
+  - `backend/scheduler/jobs/maintenance.py`：`observability_threshold_check_job` 末尾以 `asyncio.to_thread` 调用扫描（1598 行，低于 1599 守卫上限）。
+  - `backend/tests/test_job_outguard.py`：14 用例覆盖三 job 口径、连续零产出、单轮有产出断链、更早产出不清零、缺 meta/失败行不误报、最新失败行断链、outcome 标签不掩盖零计数、告警形状/审计/cooldown 去重、挂点。
+- **测试验证**（全部本轮实跑）:
+  - `.venv/bin/python3 -m pytest backend/tests/ -q` → **5429 passed, 5 skipped / 508.90s**
+  - `.venv/bin/python3 -m pytest backend/tests/test_job_outguard.py -q` → **14 passed**
+  - 定向 6 文件（outguard + observability integration/api + ops_runs + feature_gates + large_file_guard）→ **106 passed**
+  - `.venv/bin/ruff check`（3 个代码/测试文件）→ All checks passed
+  - 门禁：`generate_meta --check` OK（58 jobs / 19 collectors / 85 routers / 158 services / 79 core_routers / 169 migrations / 21 mcp_tools）；`generate_agent_docs --check`、`check_prose_numbers --check`、`check_docstrings`（369 模块）、`check_warm_refs`、`check_ci_workflows` 全 OK；`git diff --check` 通过
+- **潜在风险**: ① 告警是进程内阈值扫描写入 DB，需后端运行到每小时挂点才会触发（停机会先表现为 job_runs 缺行）；② cooldown 6h、连续阈 3 轮为固定常量，暂未提供配置项；③ 仅覆盖 3 个供给型 job，其他 job 未纳入；④ 告警直写 `observability_alerts`，前端 30s 轮询可见但未走统一 SSE/外部渠道发射；⑤ 独立只读复核 R1 成立，3 条可收紧项回改后 R2 复验成立（见 `reviews/B-automation4-2026-12-25.md`）；活库重启后的真实定时触发与前端渲染仍待部署后观察；⑥ 工作树含并行会话未提交改动，本轮验证以其为基线。
+
+## [DEV-0597] 2026-12-25 · 自动化 A4/A8/A2/A6/A7 落实（契约形状门 + 写失败可见性 + 钩子提示 + weekly 聚合 + 守卫化回路；附 live-DB 事故回滚）
+
+- **时间**: 2026-12-25
+- **类型**: 自动化补充落实（`docs/superpowers/plans/2026-12-24-automation-remediation.md` A4 / A8 / A2 / A6 / A7）
+- **关联模块**: `tests:route_smoke`, `observability:write_failures`, `hooks:post_edit_quality`, `ci:weekly`, `docs:runbook`
+- **关联文件**: `backend/tests/test_route_smoke.py`、`backend/observability_records.py`、`backend/api/observability_metrics_api.py`、`scripts/hooks/post_edit_quality.py`、`.github/workflows/ci.yml`、`docs/RUNBOOK.md`、新测 `backend/tests/test_observability_write_failures.py` / `test_post_edit_hook_feedback.py` / `test_weekly_summary_ci_guard.py`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`
+- **问题描述**: 自动化评审计划剩 A4/A8/A2/A6/A7 五项未做 —— ① route smoke 只发空 body（到不了处理函数，抓不到 F-01 型「模型缺字段→AttributeError→500」）且缺 schema 驱动的合法 body 覆盖；② A8 的 job_runs 漏记通道（`start_job_run` 吞错→None→`finish_job_run(None)` 不 INSERT）仍是静默；③ 改到 `backend/api/*_api.py` / `frontend/src/api/*.ts` 时没有定向冒烟/契约测试提示；④ weekly-m2-verify 的报告模式失败只发 `::warning::`（无人看即静默）；⑤ 审计 finding → 守卫的回路未入 RUNBOOK。
+- **实现思路**:
+  - **A4**: 按 `openapi()` requestBody schema 的 `required` 字段造「类型合法的最小 body」（`_smoke_val` 支持 default / enum / pattern 枚举取样 / string(minLength/maxLength) / integer minimum / boolean / array / object；`_smoke_url` 按 path 参数 schema 取类型值），新增 `test_valid_body_smoke_does_not_500`（含 2xx 下界 ok2xx ≥12） + `test_valid_body_smoke_coverage_guard`（≥60）。全量 operation 冒烟 381/395（缺口 14；coverage guard 断言缺口 == 14）与跨端契约 fixture（`test_approval_flow_contract.py` + `frontend/src/api/advice.flow.contract.test.ts`）已存在于工作树（DEV-0566），本轮补「真实最小 body」这一块 + 复核后的 pattern/path 补缺。
+  - **A8**: `observability_records._note_write_failure` 把吞错的 `log.debug` 升为 `log.warning` + 进程级计数（`_WRITE_FAILURES`，按写点分桶）；`write_failures_snapshot()` 经 `/api/observability/summary` 的 `write_failures` 块暴露。覆盖 job_runs 四写点（start / finish / missed / reconcile）。
+  - **A2**: `post_edit_quality` 加 `API_ROOTER_GLOB`（`^backend/api/.*_api\.py$`）→ 提示跑 `test_route_smoke.py`；`API_CONTRACT_GLOB`（`^frontend/src/api/.*\.ts$`）→ 提示跨端契约测试。warn-only、不在钩子里跑测试（秒级）。
+  - **A6**: weekly-m2-verify 4 个报告步把失败行写 `/tmp/weekly-summary.md`；新增 `if: always()` 的「Weekly M2 summary」步 → `$GITHUB_STEP_SUMMARY`。未改「新 CVE 不硬阻断」口径（报告模式保留）。
+  - **A7**: `docs/RUNBOOK.md` 新增「审计结论 → 守卫化回路」节（P0/P1 7 天内落「会失败的守卫」或登记「接受风险」）+ F-01 闭环样例（finding → DEV-0588 修 → `test_action_ops_generate_api.py` 3 用例，回退即失败）。
+- **核心变更**:
+  - `backend/tests/test_route_smoke.py`: +`_smoke_val` / `_pattern_sample` / `_path_param_value` / `_smoke_url` / `_minimal_valid_body` / `_valid_body_ops` + 2 tests; `test_operation_smoke_coverage_guard` 改「缺口 == 14」。
+  - `backend/observability_records.py`: +`_note_write_failure` / `write_failures_snapshot`；job_runs 四写点改用它。
+  - `backend/api/observability_metrics_api.py`: `/summary` 响应加 `write_failures`。
+  - `scripts/hooks/post_edit_quality.py`: +2 globs + 2 notes.
+  - `.github/workflows/ci.yml`: weekly 4 步喂 `/tmp/weekly-summary.md` + always summary 步。
+  - `docs/RUNBOOK.md`: +A7 节（含 F-01 样例）。
+  - 新增测试 3 文件（`test_observability_write_failures.py` 3 / `test_post_edit_hook_feedback.py` 3 / `test_weekly_summary_ci_guard.py` 3）。
+- **测试验证**（本轮实跑）:
+  - `.venv/bin/python -m pytest backend/tests/test_route_smoke.py backend/tests/test_observability_write_failures.py backend/tests/test_post_edit_hook_feedback.py backend/tests/test_weekly_summary_ci_guard.py -q` → **20 passed**。
+  - `-k "observability or route_smoke or hook or weekly or job_runs or job_metrics"` → **169 passed, 5251 deselected**。
+  - `hook_runner.py post-edit` 冒烟 → additionalContext 含 `test_route_smoke.py` 提示 1 条。
+  - `ruff check`（7 个触碰文件）→ All checks passed；`check_ci_workflows.py` → OK；
+  - `generate_meta --check` → OK（85 routers / 79 core / 158 services / 58 jobs / 19 collectors / 169 migrations / 21 mcp_tools）；`generate_agent_docs --check` / `check_prose_numbers --check` / `check_docstrings`（369 模块）/ `check_warm_refs`（0）→ 全 OK；`harness_analyze --check` rc=0。
+  - 冒烟计数实测：`_valid_body_ops()` = 67、`_all_smoke_ops()` = 381/395（14 排除）；valid-body 状态分布 20×2xx + 46×业务 4xx + 1×422（`match_kind` 自定义校验）→ 66/67 进业务层。
+  - A8 口径读数（活库只读）：12-24 `intel_extraction` 00–23 时 **24/24 整点有行**（22 ok + 2 failed）→ 频率正确（缺行=进程停机）；12-25 仅 1 行（00:47 时桶）。
+  - 独立只读复核 `reviews/B-automation3-2026-12-25.md` → 总判 **成立**（阻断 0）；5 条非阻断备注已补（见计划「🔎 独立复核」段）；补后 4 文件 pytest 复跑 20 passed；R2 复验 成立（①-1..5 闭合）。
+- **潜在风险**: ① 全量后端 pytest 未复跑（定向 169；本机 sandbox-exec 18 项既有环境限制）；② `write_failures` 是进程内计数（重启归零），不含持久化；③ A4 的 schema 填充只覆盖 top-level `required`（nested object 留 {} 可能得 422——仍是非 5xx）；④ 独立只读复核已做：`reviews/B-automation3-2026-12-25.md` 总判 成立（阻断 0），5 条非阻断备注已补；⑤ weekly summary 未在远端 runner 实跑（本地 check_ci_workflows 语义过）。
+- **操作事故（已回滚）**: 为跑 A4 原型，用裸 python（未走 pytest/conftest 隔离）打了 67 个 valid-body 请求 → 写入活库 `backend/hotspot.db`（15 个 2xx）与 `hotspot-warm.db`、`llm-wiki-2.0/items/{s.md,s-03c7c0ac.md}`、`knowledge/concepts/s.md`。已按时间窗（12:03）全表扫描并逐条回滚：settings 2（feature.mcp、collection.refresh_interval_seconds，audit 记 from:null）、v1_cases 1、annotations 1、sm2_reviews 1、review_log 1、wiki_events 3、v1_evidence_receipts 1、audit_log 5、api_events 7、kl_queue 1、warm knowledge_items 1；3 个 filesystem 文件已删。回滚前全量备份在 `/tmp/hotspot_incident_backup_2026-12-25.db` / `/tmp/hotspot-warm_incident_backup_2026-12-25.db`；重扫 `%2026-12-25T12:03%` 两库零命中 + `PRAGMA integrity_check` = ok。教训已入 `~/.ai-usage/PITFALLS.md`。
+
+## [DEV-0596] 2026-12-25 · 自动化 A5 扩面：knowledge_intake job 静默 ok 盲区修复（job_runs.meta_json 可观测）
+
+- **时间**: 2026-12-25
+- **类型**: 自动化可观测性修复（承接 `docs/audit/AUTOMATION_REVIEW_2026-12-24.md` + `docs/superpowers/plans/2026-12-24-automation-remediation.md` A5；实现侧，复核待派）
+- **关联模块**: `jobs:knowledge_intake`, `tests:knowledge_intake_job_metrics`
+- **关联文件**: `backend/scheduler/jobs/maintenance.py`、`backend/tests/test_knowledge_intake_job_metrics.py`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`
+- **问题描述**: 自动化评审 A5「job 产出守卫」要求把 intel_extraction 已落地的 `outcome` 范式扩到其它「供给/产出型」job。排查发现：`advice_auto_tick`（`advice_tick.run_tick_job`）与 `knowledge_review_due_job` 已返回 dict 无需改造；`knowledge_intake_job`（K1 主线：已确认情报→知识→wiki，唯一自动推进点）仍返回 `None` → `@instrument_job` 不写 `job_runs.meta_json`，知识供给枯竭时「ok=没东西可沉淀」与「ok=发布 N 条」完全不可区分（与 intel_extraction 同类盲区，且 K1 分子近 7 日仅 1 条）。
+- **实现思路**: 与 intel_extraction 同构 —— `knowledge_intake_job` 返回类型 `None → dict`；新增 `_classify_intake_outcome(stats)` 把服务层统计归约成 `no_candidates`/`idempotent`/`generated`/`published`/`crashed` 五态；异常路径返回 `errors=1` 让 `@instrument_job` 记 `status=failed`（堵住「crashed 仍记 ok」）。关键决策：`stats["errors"]` 是服务层 `list[str]`（单条失败原因），落 job_runs 时归约成 `int` 计数（`errors=len(list)`），否则 `@instrument_job` 的 `errors>0→failed` 分支不生效。零业务逻辑变更（候选选取 / AI 调用 / 发布 / 熔断均不动）。
+- **核心变更**:
+  - `maintenance.knowledge_intake_job`: 返回 `dict`；新增 `_classify_intake_outcome()` 分类助手；metrics 落 `candidates/generated/published/idempotent/skipped_*/failed/errors/outcome`。
+  - 新增 `test_knowledge_intake_job_metrics.py` 4 用例（no_candidates / published / idempotent / crash→errors>0）。
+- **测试验证**（本轮实跑）:
+  - `.venv/bin/python -m pytest backend/tests/test_knowledge_intake_job_metrics.py backend/tests/test_intel_extraction_job_metrics.py -q` → **8 passed**（新增 4 + intel 4）。
+  - `.venv/bin/python -m pytest backend/tests/test_knowledge_intake_service.py -q` → **8 passed**（服务层无回归）。
+  - `.venv/bin/python -m pytest backend/tests/ -k "scheduler or job_registration or instrument or feature_gates or maintenance" -q` → **132 passed, 5277 deselected**。
+  - `ruff check backend/scheduler/jobs/maintenance.py backend/tests/test_knowledge_intake_job_metrics.py` → All checks passed。
+  - `generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）。
+- **潜在风险**: ① 全量后端 pytest 未复跑（本轮定向 132 + 20 passed；本机 sandbox-exec 18 项为既有环境限制，非回归）；② 独立只读 reviewer 复核待派（结论未出前不宣称收口）；③ A5 三个供给型 job 现已全部可观测，但「连续零产出→告警」的守卫（检测面）尚未建，仅保证产出字段落库可见。
 
 ## [DEV-0595] 2026-12-24 · P0 时间炸弹扫尾：intel gate 测试残留固定日期字面量清零（零断言改动）
 
@@ -21,6 +97,7 @@
   - `.venv/bin/ruff check backend/tests/test_intel_gate_service.py` → All checks passed。
   - `grep -n "2026-12-0" backend/tests/test_intel_gate_service.py` → 无输出。
 - **潜在风险**: ① 两处字面量本就不是时间炸弹，本次属**预防性统一**，收益是消除同文件双写法；② 若未来该文件引入「固定时钟」测试策略（`freezegun` 等），相对 now 的写法需与冻结时钟对齐，届时统一改 helper 即可；③ 其余 50+ 处硬编码日期经 `P0_TIMEBOMB_SCAN_2026-12-16.md` 逐条判读均不参与 now 比较，本轮不动。
+
 ## [DEV-0594] 2026-12-24 · 前端测试/构建链升级收口（Vite 5→7.3.8 + Vitest 2→4.1.12 + jsdom 25→31.3.0，dev 链 audit 12→0，覆盖率门禁按新口径重定基线）
 
 - **时间**: 2026-12-24
@@ -50,6 +127,66 @@
   - `generate_meta.py --check` OK（提交态: 86 routers / 76 core / 158 services / 21 mcp_tools；工作树因并行批次未提交代码显示 85/79）；`generate_agent_docs.py --check` OK；`check_prose_numbers.py --check` OK。
   - 兼容性反证：5 处测试修正在**旧栈（vitest 2 + jsdom 25）与新栈（vitest 4 + jsdom 31）均全绿**，两步可独立回滚。
 - **潜在风险**: ① 新口径对「单语句大字面量」粒度粗（`App.tsx` 13 行→1 行、`messages.*.ts` 360 行→1 行），文件级覆盖趋势需另看 statements 维度；② `npm ci` 在 npm 12 下默认拦 install scripts，本机实测 esbuild 可用，但新环境首次安装需确认 `allowScripts` 策略；③ 全量后端 pytest 已在隔离 worktree（= 提交态 HEAD，剔除并行批次未提交改动）复跑：**5,333 passed / 17 skipped（471.29s）**；主工作树因并行批次存在未提交后端改动，其结果不可用于本批判定；④ Vite 8 / React 19 仍未做（立项文档 §5 S2/S3、§7 决策卡）；⑤ 沙箱目录 `.v*sim` 已于收口前清理（当前不存在）；⑥ 本地 8898 上的 dev server 启动于升级前，需重启才走 Vite 7。
+
+## [DEV-0593] 2026-12-24 · 自动化 A8：intel_extraction job_runs 覆盖缺口归因（诊断；非已证写入缺陷，登记待修）
+
+- **时间**: 2026-12-24（reviewer R2 纠错后修订）
+- **类型**: 诊断（reviewer 提出；只读 SQL + 源码归因，无代码变更）
+- **关联模块**: `jobs:intel_extraction`, `observability:job_runs`
+- **关联文件**: `docs/audit/AUTOMATION_REVIEW_2026-12-24.md`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`
+- **问题描述**: A8 疑「intel_extraction 名义 hourly 但 job_runs 仅 51 行」。实测（`mode=ro`，2026-12-16~24）：12-16/17/22/23/24 有 intel_extraction 记录；**12-18 共 64 行（37 条真实运行 `ok` + 27 条 `missed` 标记；intel_extraction 当日 0 条 `ok`，仅 1 条 `missed-intel_extraction-…`）**；12-19/20/21 为 0 行（全停机）。同窗口 `advice_auto_tick`/`knowledge_intake` 覆盖更高（102/51 行）。
+- **归因（分两层，证据强度不同）**:
+  - **已证**：① 12-19/20/21 后端整体停机（所有 job 无行），12-18 为部分在线（仅少数 job 跑了 37 次 ok；intel_extraction 当日 0 条 ok、仅 1 条 missed）；② 12-23 当天 `intel_extraction` 与 `knowledge_intake` 触发时刻集合相同（均在 `02:37/03:37/04:37/05:37/06:37` 各一次），说明两者同锚点、且当天并非每小时各跑（重启后 misfire 合并/降频）。
+  - **未证/存疑**：`start_job_run` 在 `observability_records.py` 中 `try/except` **吞错返回 `None`**（"所有写操作吞错, 永不阻塞主流程"），随后 `finish_job_run(None, …)` 直接 return 不 INSERT（只 UPDATE 不 INSERT）。因此存在「job 执行了但 start_job_run 写库失败 → job_runs 无行」的**漏记通道**。故「无行 = 未执行」**不成立**，「非写入缺陷」结论**证据不足**。
+- **核心变更**: 无代码变更。A8 状态改为「已部分归因：停机 + 重启后降频可解释大部分缺口；另有 start_job_run 吞错的潜在漏记通道待查，未证非缺陷」。
+- **测试验证**: 只读 SQL（`job_runs` per-day 总数 / 12-18 status 分布 37 ok + 27 missed / 12-18 intel_extraction ok=0·missed=1 / 12-19~21=0 / 12-23 两 job HH:MM 集合相同）+ 源码 `observability_records.start_job_run`（吞错 return None）与 `finish_job_run`（`if rowid is None: return`）。
+- **潜在风险 / 待办（A8 余项，需 owner 决定是否修）**: ① 若 `start_job_run` 写库失败即静默丢行，则所有 job 都可能有「执行但未记录」的盲区 —— 是否改为「写库失败至少落日志/降级计数」需评估；② 若要「严格每小时必跑」，需调 APScheduler misfire/coalesce 策略；③ 供给恢复仍依赖后端稳定在线（FR-2/FR-3 同源）。
+
+## [DEV-0592] 2026-12-24 · 自动化门禁卫生 A3（去死门 + 退役/修陈旧工具 + 接入前端死代码 advisory）
+
+- **时间**: 2026-12-24
+- **类型**: 自动化门禁卫生（按 `2026-12-24-automation-remediation.md` A3 / A1 落实，owner 批准「按建议」）
+- **关联模块**: `ci:backend`, `ci:frontend`, `scripts:devlog_coverage`, `scripts:retired`, `docs:runbook`
+- **关联文件**: `.github/workflows/ci.yml`、`scripts/check_devlog_coverage.py`、`scripts/retired/check_v1_endpoint_parity.py`（git mv）、`docs/RUNBOOK.md`、`docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md`
+- **问题描述**: 评审发现门禁自身卫生差 —— `check_graph_schema`/`check_retention_decay` 断言 gitignored 运行数据（CI 干净 checkout 走 missing→pass 死门、本地必红）；`check_v1_endpoint_parity` 检查已退役域恒不过；`check_devlog_coverage` 按最近 14 条误判 237 条历史提交为漏记；`check_frontend_dead_modules` 发现 11 个真实死模块却未入门禁。
+- **实现思路**（决策卡建议项）：
+  - 决策卡 2 → **B**：从 CI `backend` job 删除 2 个死门 step，本地运维命令移入 `docs/RUNBOOK.md`（新增「本地运维与审计工具（不入门禁）」节）。
+  - 决策卡 3 → A+B：`check_v1_endpoint_parity` `git mv` 到 `scripts/retired/`（docstring 加退役横幅）；`check_devlog_coverage` 改读 `DEV_LOG_INDEX.md` 全量索引，且「unlogged」仅计**晚于最近已登记提交**的引用。
+  - A1：`check_frontend_dead_modules` 接入 CI `frontend` job（advisory，`continue-on-error`），不进阻断。
+- **核心变更**:
+  - `ci.yml`：删除 `graph schema check` / `retention health check` 两 step；`frontend` job 增 `Frontend dead modules (advisory)` step。
+  - `check_devlog_coverage.py`：`_devlog_ids()` 合并主文件 + 索引；`_commits()` 带提交时间戳；unlogged 仅取 `ts > latest_logged_ts`，历史未登记降为 INFO。
+  - `scripts/retired/check_v1_endpoint_parity.py`：退役横幅 + 移出 `scripts/` 顶层。
+  - `docs/RUNBOOK.md`：登记 2 个移出 CI 的运维脚本 + 孤儿本地工具 + 退役 + advisory。
+  - `docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md`：16 孤儿处置表（新）。
+- **测试验证**（本轮实跑）:
+  - `.venv/bin/python3 scripts/check_ci_workflows.py` → `check-ci-workflows-ok (1 file(s))`（ci.yml 语义合法）
+  - `.venv/bin/python3 scripts/check_devlog_coverage.py` → `[FAIL] 提交未落台账 0`、`结论: 无台账漏记`（旧版为 237）；`DEV_LOG 条目 436`（读索引后）
+  - 负例：注入 `DEV-9999` 假提交（ts 晚于全部已登记）→ exit 1、FAIL 命中（守卫可失败）
+  - `check_frontend_dead_modules` 从仓库根运行 OK（11 不可达）；CI step shell 计数 `N=11` 实测吻合
+  - `ruff check scripts/check_devlog_coverage.py` → All checks passed
+  - `check_docstrings` / `check_warm_refs` / `generate_meta --check` / `generate_agent_docs --check` 均 OK（移除 2 个死门后其余门全绿）
+- **潜在风险**: ① CI 改动未在远端 runner 实跑（本地 `check_ci_workflows` 语义校验 + shell 逻辑本地复算通过）；② `check_devlog_coverage` 仍为孤儿（未入门禁），本轮只修口径未接入；③ advisory 前端死代码 11 个含两个整模块（`InboxScanner`/`WikiItemBrowser`）是否删需 owner 判；④ 全量后端 pytest 未复跑。
+
+## [DEV-0591] 2026-12-24 · 自动化任务综合评审 + intel_extraction 静默 ok 盲区修复（job_runs.meta_json 可观测）
+
+- **时间**: 2026-12-24
+- **类型**: 自动化任务评审 + 自动化可观测性修复（实现侧；复核待派）
+- **关联模块**: `automation:review`, `jobs:intel_extraction`, `tests:intel_extraction_job_metrics`
+- **关联文件**: `backend/scheduler/jobs/maintenance.py`、`backend/tests/test_intel_extraction_job_metrics.py`、`docs/audit/AUTOMATION_REVIEW_2026-12-24.md`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`、`reviews/B-automation-2026-12-24.md`
+- **问题描述**: 对仓库全部自动化任务（CI 门 / pre-commit / ZCode 钩子 / 审计与消融脚本 / 产品调度器 job）的产出做综合评审，发现三类系统性问题：①产品自动化「ok 但零产出」盲区 —— `intel_extraction` 12-22~24 窗口 job_runs 8 ok + 1 failed，但 `intel_items` 自 12-17 起零新增、所有 ok 轮 `job_runs.meta_json` 为空，导致「ok=没东西可做」与「ok=提取了 N 条」无法机械区分（正是审计 FR-3 供给盲区的运行期证据）；②机械门对运行事实/契约类缺陷不敏感 —— 审计 2026-12-22 的 P0 缺陷（actions/generate 500、许可绕过、审批一屏契约断裂、ai_hub pi fallback 未过出站）后端/前端全量均绿，route smoke 仅覆盖 161/398 无参 GET；③门本身卫生差 —— 23 个 `check_*/audit_*` 脚本仅 7 个接入门禁、16 个孤儿；`check_graph_schema`/`check_retention_decay` 断言的是 gitignored 运行数据（CI 走 missing→pass 路径，本地必红）；`check_v1_endpoint_parity`/`check_devlog_coverage` 为陈旧工具（前者检查已退役域、后者按 HEAD 14 条误判）。
+- **实现思路**: 评审结论与三部分计划写入 `docs/audit/AUTOMATION_REVIEW_2026-12-24.md` + 计划 `docs/superpowers/plans/2026-12-24-automation-remediation.md`；本轮只落实唯一零风险代码修复 —— 让 `intel_extraction_job` 返回 metrics dict（`@instrument_job` 已在 `_runtime.py:127` 支持 dict→meta_json，无行为变更），`outcome` 区分 `no_candidates`/`queue_full`/`extracted`/`crashed`。其余门禁卫生/自动化补充项列入计划待 owner 决策。
+- **核心变更**:
+  - `maintenance.intel_extraction_job`: 返回类型 `None → dict`；各退出路径落 `candidates/created/confirmed/outcome`（背压路径加 `backlog/cap`）；异常路径 `outcome='crashed'` + `errors=1`（使 `@instrument_job` 记 `status=failed`，避免外层吞异常后假 ok）。零业务逻辑变更（候选选取、AI 调用、自动确认门槛均不动）。
+  - 新增 `test_intel_extraction_job_metrics.py` 4 用例：无候选→`no_candidates`、有候选→`created/confirmed`+`extracted`、背压→`queue_full`、crash→`errors>0`。回退成 `return None` 必失败（已用 monkeypatch 负例验证）。
+- **测试验证**（本轮实跑）:
+  - `.venv/bin/python3 -m pytest backend/tests/test_intel_extraction_job_metrics.py -q` → **4 passed**
+  - 负例：monkeypatch 旧行为 `return None` → `AssertionError: job 必须返回 dict 才能落 job_runs.meta_json`（守卫可失败，非空断言）
+  - `.venv/bin/python3 -m pytest backend/tests/test_intel_service.py -q` → 17 passed（无回归）
+  - `ruff check backend/scheduler/jobs/maintenance.py backend/tests/test_intel_extraction_job_metrics.py` → All checks passed
+  - 评审侧门禁实测：`generate_meta --check` / `check_prose_numbers --check` / `generate_agent_docs --check` / `harness_analyze --check` 均 OK；`check_graph_schema` / `check_retention_decay` / `check_v1_endpoint_parity` / `check_devlog_coverage` 本地 FAIL（均为卫生问题，非本改动引入）
+- **潜在风险**: ① 全量后端 pytest 未在本轮复跑（本机 18 `sandbox-exec` env-fail 为既有环境限制，非回归）；② 新增的 `intel_extraction` 供给盲区守卫属「可观测性」层，不改变供给枯竭本身 —— 真正恢复 FR-3 分子需 FR-2 通道质量 + 候选供给（见审计 §6.2，非本轮范围）；③ 门禁卫生（孤儿脚本、死门、陈旧工具）只登记不修，待 owner 就计划中 A1/A3 选项拍板后再动，避免自作主张改 CI 口径。
+
 ## [DEV-0587] 2026-12-21 · 仓库健康体检复核（P0/P1/P2 收尾状态核对，零生产代码改动）
 
 - **时间**: 2026-12-21 07:40–08:15
@@ -72,6 +209,7 @@
   - 降级状态：`register_llm_degraded.py --status` → `available=true`、`usable_providers=[agnes,qiniu,sensenova,pi]`、`registered=null`（**是否注册仍待 owner 签字，未代签**）
   - 体量：`DEV_LOG.md` 14 条 / 64KB；`DEV_LOG_INDEX.md` 36KB / 451 行（历史重复行 20 条为既有，未动）；`.mimosa/hook-state` 5.1M
 - **潜在风险**: ① 活库仍是 12-18 的旧进程数据，8000 端口无监听，P0-6（正常模式重启 + 观察一 tick + 确认 `llm_usage_log` 近 1 日 ok>0）仍需 owner 执行；② `pip check` 3 条旧冲突只在重装 venv 后才会归零；③ 并发会话在同一工作区写 `DEV_LOG` / lockfile，多次出现重复条目与指针错位，**多会话并行时应先确认归属再回退**（本次已踩）。
+
 ## [DEV-0586] 2026-12-21 · 前端 dev 链依赖非破坏性修复（npm audit 17→10，仅 lock）
 
 - **时间**: 2026-12-21 07:57–08:05
@@ -91,6 +229,7 @@
   - ① 剩 10 条只能跨大版本修（vite 8 / vitest 5 / coverage 5），`fixAvailable` 全为 `isSemVerMajor`，已由 `docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md` §3 立项，**不在本批**；
   - ② 部分包的 `resolved` 从 npmmirror 改指官方源（mirror 缺该版本），属预期副作用；
   - ③ 本批未联网跑 `npm ci` 干净安装验证，回滚方式为 revert 该 lock 改动 + `npm ci`。
+
 ## [DEV-0585] 2026-12-21 · P0-1 批次收尾：A6/A7 复核项闭合（全量实测 + CI 双证据，零生产代码改动）
 
 - **时间**: 2026-12-21 07:45–08:05
@@ -115,6 +254,7 @@
   - ② `/api/security/entities/{缺失}/related` 返回 **200 + 空图**而非 404（语义可议，非 5xx；本轮未改，避免扩大范围）；
   - ③ `knowledge_sync.parse_frontmatter` 仍是「先剥引号再数字强转」，所以 `title: "123"` 仍被解析成 int —— DEV-0575 的兜底在调用侧（`_title_str`），解析器本体未改（16 个模块共用，改动面大）；
   - ④ 本机 `llm-wiki-2.0/items/957e6ab21e3e.md` 已改 `title: "123"`，但该目录 gitignored，不入库。
+
 ## [DEV-0584] 2026-12-20 · pi 通道崩塌根因留痕（FR-2 证据闭合，零代码改动）
 
 - **时间**: 2026-12-20
@@ -125,6 +265,7 @@
 - **数字（活库只读复算）**: `pi` 全量 9226 / ok 7222；`timeout after 90s` 1808 次；`pi exit rc=143` 7 次；12-07 `ok=311/timeout90=183`；12-08 起 `ok=17/1630`（1.0%，仅 12-10 偶发 17 条）；最后一条 `pi timeout after 90s` = 12-18。
 - **修复状态（均前批已落地）**: `729b8869`（12-18 P0-4，`--model` 接线 + `pi.models.score = qwen-token-plan/qwen3.8-flash`）→ 12-18 后超时归零；`7120abbc`（12-19 D18）三云主链后 pi 降为兜底；12-19 09:03 magpie.app 重启（PID 18066）。12-20 复测：pi 默认模型 5.5s 返回 OK、`--model qwen-token-plan/qwen3.8-flash` 3.0s 返回 OK、magpie 直连 `agnes/agnes-3.0-flash` HTTP 200 / 1.1s。
 - **验证**: `docs/audit/PI_CHANNEL_ROOT_CAUSE_2026-12-20.md` §4 四组复算命令（按天错误分布 / 会话原文 / 配置 / 通道复测）；本批未改代码故未重跑全量测试。
+
 ## [DEV-0583] 2026-12-19 · LLM 三通道 D18 运行期加固 A/B/C（图像 URL/extras、u1.6-lite、429 限流退避与并发观测）
 
 - **时间**: 2026-12-19 10:55–13:05
@@ -141,6 +282,7 @@
   - 真实探针（只记状态/结构）：`sensenova-u1.6-lite` 文生图 HTTP 200 / 15.93s / `data` 1 图 / b64_json 630,376 字符；同模型多模态 chat 两次 HTTP 503 `NO_AVAILABLE_POOL`（无法判定）；同 payload 用 `sensenova-6.8-flash` 返回 HTTP 429
 - **复核链终态**: R3 复验总体**成立**（`reviews/llm-optimize-2026-12-19/R3-复验.md`；T3/T9/S12 三项尾账均闭环，无阻断性缺陷）；R2 §5 已登记边界（deadline 夹逼、取消跳过记录、绝对 path、策略绝对值上限等）保留非阻断观察。
 - **潜在风险**: `u1.6-lite` 多模态 chat 仍 503 `NO_AVAILABLE_POOL`（仅文生图证实用）；活库 8000 服务需 owner 重启才加载新配置；429 冷却为单进程内存态（单 worker 架构下有效，重启即清）；真实生产 tick 的 429/退避表现仍需观察窗验证；三云 429 属于上游共享池/免费额度问题，退避只能缓解不能根治。
+
 ## [DEV-0582] 2026-12-19 · LLM 三通道主链（D18）+ 可审计评估基线 + 三轮回改
 
 - **时间**: 2026-12-19 08:30–10:50
@@ -157,110 +299,3 @@
   - 活库只读 URI 核对：baseline keys `[agnes,sensenova,qiniu]`；audit 3 行；7 日窗口基线前排除 871/871、4/4、0/0；基线后 0/0；pi 7d 1185/1185、24h 2/2；`llm_usage_log` 总数 23672；无 `llm_degraded_mode` 键；8000 无监听
   - 真实上游隔离临时 DB E2E（配置实测同轮）：score→agnes 750ms 8.5；gate_verdict→agnes 659ms；deep_read→sensenova-6.8-flash 577ms；evaluate_article→agnes 1454ms ok=true；gate_detect→agnes 595ms 0.0；`llm_degraded_mode` active=false / available=true / usable=[agnes,sensenova]
 - **潜在风险**: 活库 8000 服务需 owner 重启才加载新 `llm.yaml`（P0-6）；未执行 `register_llm_degraded.py`（owner 指令不降级、不代签）；SenseNova 共享池 429、qiniu 免费模型 429 未根治；图像通道 `sensenova-u1.5-lite` 不在 `/models`、`/v1/v1` 拼接与 `understand()` extras 未修；AIService 直调无 max_concurrent；`routing_writer` 最小 block 缺 extra/max_concurrent/timeout；env/kv 未声明模型回落 sensenova 与 pi/anthropic `provider_unsupported` 为已登记边界；`_auth_open_until` 冷却 600s 不随基线复位；跨进程基线 30s TTL/5m 窗口；`key_fingerprint` 为 sha256 截 16 hex。
-## [DEV-0581] 2026-12-19 · 复核回改轮：FR-12 持久化 qa 契约 / 健康面 24h / P0-1 拆分 / 24h 数字口径纠错
-
-- **时间**: 2026-12-19 00:00–00:45
-- **类型**: 复核回改（无上下文只读 reviewer 一轮 `reviews/B-P0P1P2-2026-12-18.md` 总结论**不成立** → 先修再复核 → 二轮 `reviews/B-P0P1P2-2026-12-19-r2.md`：A6/A28/A29/A34/A35 转成立；A12/A14/A32 仍属 owner 待办；§2 文档漂移已修）
-- **关联文件**: `backend/services/advice_qa_service.py`、`backend/tests/test_fr12_advice_qa.py`、`frontend/src/api/advice.ts`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.test.tsx`、`frontend/src/components/settings/ProviderHealthPanel.tsx`、`frontend/src/components/settings/ProviderHealthPanel.test.tsx`、`backend/services/security_entity_service.py`（新）、`backend/api/security.py`、`backend/tests/test_api_layer_guard.py`、`backend/tests/test_api_fullssweep_regressions.py`（新）、`docs/ARCHITECTURE.md`、`docs/audit/RULES_ABLATION_2026-12-17.md`、`DEV_LOG.md`、`HANDOFF.md`、`docs/v0.11.0/PROGRESS.md`、`docs/superpowers/plans/2026-12-18-p0-p1-p2-remediation.md`、`reviews/B-P0P1P2-2026-12-18.md`、`reviews/B-P0P1P2-2026-12-19-r2.md`（复核报告入册）
-- **问题描述**: 复核 35 条断言 = 成立 23 / 不成立 8（A6、A12、A14、A28、A29、A32、A34、A35）/ 无法判定 4（A7 全量、A11 探针外网、A16 npm audit、A21 pip dry-run，均因 reviewer 约束禁外网/禁全量）。可自闭环不成立项：**A34** FR-12 持久化 `body.qa` 缺 `ok` 键 → 前端刷新后 `qa.ok` 为 undefined 落入「AI 质检不可用：未知错误」分支，而测试 mock 了后端不存在的 `ok:true` 造成假绿；**A29** 健康面前端 `ProviderHealthPanel` 未消费 `stats_24h`/`recent_24h_degraded`，`REASON_LABEL` 缺 `24h`；**A6** P0-1 未按计划拆 `security.py`/未收缩豁免/缺 `test_api_fullssweep_regressions.py`；**A28** 活库「近 24h 0 ok / 357」口径错误（SQLite `datetime('now','-24 hours')` 与带 `T` 的 ISO 字符串混比）；**A35** DEV-0580 测试计数失实（后端实为 6 条、V1 卡片实为 2 用例）。A12（活库 pi ok=1）/A14（降级签字）/A32（attention_events>0）属 owner 待办（P0-6/P0-5 Step 3），不能自闭环。
-- **实现思路**: ① **A34 三方同修**：后端 `write_qa` 载荷补 `"ok": True, "error": None`（与即时响应同 schema），测试断言持久化 `qa["ok"] is True and qa["error"] is None`；前端 `AdviceQaResult.ok/error` 改可选，展示判定改 `qa.ok !== false && qa.verdict != null`（兼容旧持久化行）；刷新用例 fixture 改用后端真实持久化形状（无 `ok` 键），断言不出现 error 卡。② **A29** `ProviderHealthPanel` 加 `stats_24h`（含 `consecutive_failures`）/`recent_24h_degraded`/`REASON_LABEL['24h']`，渲染 `24h 成功率 · P95 · 连续失败` 行与 7 日并列 + 2 条测试。③ **A6 按计划拆分**：新 `security_entity_service.get_entity_or_404()`（404 在取数 try 之外），`api/security.py` 198→192 行，`_LINE_EXEMPTIONS["security.py"]` 198→192；按计划新增 `test_api_fullssweep_regressions.py`（D1/D2/D3 三测）；services 157→158，`generate_meta.py --fix` 同步 7 份文档。④ **A28** 按 UTC ISO 口径复算活库近 24h = 0 ok / 91（2026-12-19 00:05 查询），更正 DEV_LOG/计划/HANDOFF/PROGRESS。⑤ **A35 与文档漂移**：DEV-0580 计数改「后端 6 条（service 3 + attention API 1 + contract 2）/ 前端 V1 2 + QA 4」；索引数字 441/35,274 → 445/35,584（加入本条后 446 条 / 35,664 B）；计划 7.18.8→7.18.7、P0-2 验收表 DEV-0575→DEV-0577、P0-4 注释 env>yaml；RULES_ABLATION 历史命令行加改名注记。
-- **核心变更**: 见关联文件。二轮复核 §2 文档漂移修补：`docs/ARCHITECTURE.md:33` 图框 156→158（门禁槽位盲区，`generate_meta --check` 现仍绿）；计划 P2-2 结果改 35,664 B/446 条、P0-6 Step 4 SQL 改 UTC ISO 口径（`strftime('%Y-%m-%dT%H:%M:%S','now','-1 day')`）并补 `attention_events > 0` 复验、补查询时点；PROGRESS 时间戳/标题改 0575~0581；HANDOFF 体积 57→59KB；两处注释与实现对齐（健康面含 24h、qa 持久化键说明）；两个新文件补结尾换行。二轮补丁复核（`reviews/B-P0P1P2-2026-12-19-r2.md` §5）8/8 成立；§5.2 非阻断项修 4 条（pi 说明注释补 24h、P0-6 查询改只读 URI `file:$PWD/backend/hotspot.db?mode=ro`、HANDOFF 体积写字节数、DEV-0578 补查询时点）并把计划头部状态行改为 47/52；剩余「generate_meta 未覆盖 ARCHITECTURE 图框文本」与「A34 新持久化形状 reload 独立用例」留观察。
-- **测试验证**（全部本机实跑）:
-  - `.venv/bin/python -m pytest backend/tests/test_fr12_advice_qa.py backend/tests/test_api_fullssweep_regressions.py backend/tests/test_route_smoke.py backend/tests/test_api_layer_guard.py backend/tests/test_feature_gates.py -q` → **74 passed**
-  - `cd frontend && npx vitest run src/components/settings/ProviderHealthPanel.test.tsx src/components/sentinel/advice/AdviceQueuePanel.test.tsx` → **33 passed**（17 + 16）；`npx tsc --noEmit` → 0 错
-  - `python3 scripts/generate_meta.py --check` → OK（services **158**）· `generate_agent_docs.py --check` → OK · `.venv/bin/ruff check backend/ scripts/` → All checks passed
-  - 前端全量：`npx vitest run` → **131 files / 939 tests 全绿**（+2 条 24h 健康面板用例）；`npx tsc --noEmit` 0 错；`npx vite build --logLevel error` rc=0
-  - 全量后端 pytest（回改后复跑）：`.venv/bin/python -m pytest backend/tests/ -q -p no:cacheprovider` → **5,268 passed / 5 skipped / 543.20s**
-- **潜在风险**: ① 复核仍有 4 项「无法判定」依赖外网/全量（A7/A11/A16/A21），由 CI 或联网复核闭合；② A12/A14/A32 仍为 owner 待办（二轮复核仍判不成立，阻断运行态验收）；③ services 157→158 由本次拆分引入，7 文档已 `generate_meta --fix` 同步。
-## [DEV-0580] 2026-12-18 · FR-13 阅读回流接 v1 知识主表 + FR-12 研判队列 AI 质检入口
-
-- **时间**: 2026-12-18 22:00–23:55
-- **类型**: 功能修复（v0.11.0 遗留收尾：FR-13 阅读回流复活 + FR-12 角色质检前端消费）
-- **关联文件**: `backend/services/attention_events_service.py`、`backend/api/knowledge_items.py`、`backend/services/knowledge_item_view_service.py`（新）、`backend/tests/test_attention_events.py`、`backend/tests/test_attention_events_service.py`、`backend/tests/test_knowledge_api_contract.py`、`frontend/src/components/v1/V1PrototypeKnowledgeCard.tsx`、`frontend/src/components/v1/V1PrototypeKnowledgeCard.test.tsx`（新）、`frontend/src/api/advice.ts`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.test.tsx`
-- **问题描述**: ① **FR-13**：生产知识已迁到 `v1_knowledge` 主表、旧 `knowledge_items` 为 0 行。阅读事件写入前用 `knowledge_item_exists()` 检查父条目是否存在——只查旧表 → v1 条目的 view/dwell/favorite 事件被挡在门外（`attention_events` 恒 0 行，学习回路永远空转）；孤儿事件判定/清理也只关联旧表，会把全部 v1 事件当孤儿；深读接口 `GET /api/knowledge/items/{id}` 只查旧表 → v1 条目 404；v1 知识卡上没有深读入口。② **FR-12**：后端已有 advice 角色 × advisor-qa 质检端点（`POST /api/v1/advice/{id}/qa`，B5 已落），前端无入口。
-- **实现思路**: ① `attention_events_service`：`knowledge_item_exists()` 查旧表或 `v1_knowledge`（缺表按「无此来源」容错，旧测试库未迁移 102 不炸）；孤儿判定抽 `_orphan_where(conn)`（两表都不存在才判孤儿），`list_orphan_events` / `cleanup_orphan_events` 共用；`maybe_create_sm2_review` **仍只给旧表建复习卡**（`review_enrich` 尚未接 v1，给 v1 建卡会出无标题孤儿复习卡），v1 阅读事件照常写入 attention_events（回流主目标）。② 深读回退放 service 层（api 层禁直调 repository 且单文件 ≤150 行守卫）：新 `knowledge_item_view_service.get_v1_item_view()` 把 v1 行投影成旧 `KnowledgeItem` 形状（`content` 取 `v1_knowledge.body`，`content_tier` 按正文是否非空给 `full`/`stub`，缺表 `sqlite3.OperationalError` 返回 None）；`api/knowledge_items.get_item` 旧表查无后回退 v1。③ 前端 v1 知识卡加「深读」链接（`/knowledge/deep-read/{id}`，`data-testid=v1-knowledge-deep-read`）。④ `advice.ts` 加 `AdviceQaResult` / `qaAdvice()` / `body.qa`；`AdviceQueuePanel` 加「AI 质检」按钮（`data-testid=advice-qa`，`qaBusyId` 防重入）、行内结果卡（verdict 三态 `pass/needs_fix/reject` 中文映射、issues 列表、error 中文映射；失败不改草稿状态；刷新后回退 `body.qa` 展示）。
-- **核心变更**: 见关联文件；后端新增 6 条测试（`test_attention_events.py` 1 条 v1 事件 201 + `test_attention_events_service.py` 3 条 v1 存在/孤儿判定/SM-2 不建卡 + `test_knowledge_api_contract.py` 2 条回退契约），前端新增 `V1PrototypeKnowledgeCard.test.tsx` 2 用例 + `AdviceQueuePanel.test.tsx` 4 条 QA 用例（按钮/成功 verdict/失败降级/body.qa 回显；全量 937 = 931 + 4 + 2）。
-- **测试验证**（全部本机实跑）:
-  - **定向**：`.venv/bin/python -m pytest backend/tests/test_attention_events.py backend/tests/test_attention_events_service.py backend/tests/test_knowledge_api_contract.py -q` → **41 passed**
-  - 前端全量：`npx tsc --noEmit` → 0 错；`npx vitest run` → **131 files / 937 tests 全绿**；`npx vite build --logLevel error` → rc=0
-  - `test_api_layer_guard.py` → **4 passed**（`knowledge_items.py` 127 行 ≤150、service 层承载 repository 访问）
-  - **全量**：`.venv/bin/python -m pytest backend/tests/ -q -p no:cacheprovider` → **5,265 passed / 5 skipped / 598.84s**
-- **潜在风险**: ① SM-2 复习转化对 v1 条目仍未开（`review_enrich` 未接 v1），属已知缺口留待后续；② 深读前端页面是否按 id 命中回退路径只由契约测试覆盖，**未做真实浏览器走查**；③ 活库 `attention_events` 仍为 0 行（后端未重启，要等 FR-13 事件真正开始写入需 P0-6 重启）。
-## [DEV-0579] 2026-12-18 · FR-2 24h 灾难性失败判据：近期全断不再被 7 日均值掩盖 + 健康面并列展示
-
-- **时间**: 2026-12-18 16:00–23:55
-- **类型**: 功能修复（FR-2 降级模式增强；路由门禁 + 观测面）
-- **关联文件**: `backend/services/llm_usage_stats.py`、`backend/services/ai_hub/route_gate.py`、`backend/services/llm_degraded_mode.py`、`backend/services/observability_llm_health.py`、`backend/tests/test_provider_health_routing.py`、`backend/tests/test_llm_health_api.py`、`backend/tests/test_observability_llm_health.py`
-- **问题描述**: 12-08 后 LLM 供给崩塌（pi 成功率 9.3%），但既有门禁只看 7 日失败率与 5m 窗口：某 provider 只要过去 7 日累计仍 ≥20% 成功率就放行，近期连续 100% 失败要被拖到 7 天后才降级；健康面也只有 `stats_7d`，看不出「最近全断」。需要「近 24h 灾难性失败」判据：失败率 ≥80%（样本 ≥4）或连续失败 ≥5 次即排除（pi 同样适用），并在健康面与 7 日指标并列展示。
-- **实现思路**: `llm_usage_stats` 的 30s 缓存由单条扩为 `_CACHES = {"7d", "24h"}`，抽出 `_aggregate(hours, label)`；SQL 补 `id` 列并按 `occurred_at ASC, id ASC` 计算每 provider 的连续失败数 `consecutive_failures`；新增 `provider_stats_24h()` 与 `is_recently_unusable(agg, failure_rate=0.8, min_samples=4, consecutive_limit=5)`（常量 `RECENT_FAILURE_RATE` / `RECENT_MIN_SAMPLES` / `CONSECUTIVE_FAILURE_LIMIT` / `RECENT_WINDOW_HOURS=24`，样本不足不判）。`route_gate` 先算 24h 再算 7d，命中则 `reasons.append("24h")`；响应新增 `recent_24h_degraded` 键；异常兜底分支加 `_retry_recent_24h_degraded()`（失败即 False，绝不抛出）。`llm_degraded_mode.compute_live_state` 把「`routing.allowed` 但 24h 不可用」的 provider 从 usable 归入 unavailable（惰性 import 保持本模块零硬依赖，异常不改判）。`observability_llm_health.llm_health_snapshot` 每 provider 补 `stats_24h` 与 `routing.recent_24h_degraded`（取同一门禁判定，不另算）。
-- **核心变更**: 见关联文件；测试侧修 3 处在途失败：`test_blocks_provider_with_24h_disaster_even_if_7d_ok` 原数据 4/14=28.6% 违反自身「7d 不达标」前置 → 补 20 次 72h 前成功使 7d 4/24<20%；`test_24h_thresholds_need_enough_samples_or_streak` 两阶段原数据被 7d 规则先命中 → 补 72h 前成功压 7d 到 13% / 4.8%，使 `reasons` 恰为 `["24h"]`；`test_llm_health_api.py` routing 字段集合加 `recent_24h_degraded` 并逐字段断言。
-- **测试验证**（全部本机实跑）:
-  - `.venv/bin/python -m pytest backend/tests/test_provider_health_routing.py backend/tests/test_llm_health_api.py backend/tests/test_observability_llm_health.py -q -p no:randomly` → **47 passed**
-  - `.venv/bin/ruff check backend/ scripts/` → All checks passed（修 route_gate import 排序 + llm_usage_stats `__all__` RUF022 排序）
-  - **全量**：`.venv/bin/python -m pytest backend/tests/ -q -p no:cacheprovider` → **5,265 passed / 5 skipped / 598.84s**
-- **潜在风险**: ① 24h 判定直接读 `llm_usage_log` 实时表，若供应商突抖（4 次样本里 4 败）会快速排除 24h，恢复靠 24h 窗口滑出或样本重新转好——阈值可由常量调；② `consecutive_failures` 在 7d 聚合里也计算，订单按 `occurred_at ASC, id ASC` 依赖 `occurred_at` 统一格式（活库异常格式 0 行已核）；③ 活库 `llm_usage_log` 近 24h（UTC ISO 口径，2026-12-19 00:05 查询）0 ok / 91 条，重启后需观察 24h 判据是否按预期把 pi 等排除。
-## [DEV-0578] 2026-12-18 · P0/P1/P2 修复批次收尾（P0-3 版本守卫 + P0-4 pi --model 接线 + P0-5 通道快照 + P1-3 optional 下限 + P2-1/2/3/4）
-
-- **时间**: 2026-12-18 16:30–23:55
-- **类型**: 缺陷修复 + 门禁补强 + 文档/卫生整理（计划：`docs/superpowers/plans/2026-12-18-p0-p1-p2-remediation.md`）
-- **关联文件**: `scripts/generate_meta.py`、`backend/tests/test_version_header_guard.py`（新）、`AGENTS.md`（头部版本日期恢复）、`backend/services/llm_pi_service.py`、`config/llm.yaml`、`backend/tests/test_llm_pi_accounting.py`、`scripts/probe_llm_channels.py`（新）、`docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-18.md`（新）、`backend/requirements-optional.txt`、`frontend/src/components/settings/OpsRunsPanel.test.tsx`、`docs/audit/FIRST_PRINCIPLES_DEEP_READ_2026-12-15.md`、`~/.ai-usage/scripts/split_devlog.py`（仓外）、`DEV_LOG_INDEX.md`
-- **问题描述**: 2026-12-18 修复计划列 P0/P1/P2 共 12 任务 52 步，其中多项未落地：① P0-3 `generate_meta.py::check_agents_version` 找不到版本头时静默返回空列表 → 版本门禁空转，AGENTS.md 头部版本日期被删也不报错；② P0-4 旁路 `llm_pi_service.call()` 的 argv 未传 `--model`，pi 永远用 `~/.pi/agent/settings.json` 的默认模型（其上游 TCP 443 不可达 → 每次 60s 超时）；③ P0-5 无全通道健康快照存档；④ P1-3 `requirements-optional.txt` 缺 crawl4ai 0.9.6 真实依赖下限（crawl4ai 0.9.0 元数据要求旧 pillow/pyopenssl 与 lock 冲突）；⑤ P2-1 `OpsRunsPanel.test.tsx` 断言抢跑竞态；⑥ P2-2 `DEV_LOG_INDEX.md` 94,373 B 超 40KB 目标；⑦ P2-3 `FIRST_PRINCIPLES_DEEP_READ_2026-12-15.md:5` 指向已改名的 `docs/AGENTS.md`；⑧ P2-4 `.mimosa/hook-state` 378MB 含 13 个陈年 baseline（其中 3 份含 `.env` 明文副本）。
-- **实现思路**: 逐项按计划落地：① `check_agents_version` 匹配不到版本头改为返回错误（`validate_agents_version` 不再空转），新增 `test_version_header_guard.py` 用临时副本缺头/有头两用例钉住；恢复 AGENTS.md 头部版本日期。② `llm_pi_service` 新增 `_resolve_model()`（env `HOTSPOT_PI_MODEL` > `config/llm.yaml` `pi.models.score` > 空串；空串不下传保持旧行为；配置读失败降级旧行为），argv 在 prompt 前拼 `--model <model>`，usage 记录 `model=_resolve_model() or _BIN`；`config/llm.yaml` pi.models.score 填 `qwen-token-plan/qwen3.8-flash`（实测 stopReason=stop / 正文非空 / 2.07s 最快）。③ 新 `scripts/probe_llm_channels.py`（`--pi-models` / `--bypass` / `--all`，隔离临时 DB 不写活库，只输状态码/耗时，不喷提示词与密钥），实跑 `--all` 2/3 可用并存档 `docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-18.md`；`register_llm_degraded.py --status` 读出 `available=false / usable_providers=[] / registered=null`（**是否注册留 owner 签字，未代签**）。④ `requirements-optional.txt` 加 `crawl4ai>=0.9.6`、`pyOpenSSL>=26.5.1` 下限并写注释；`pip install --dry-run -r backend/requirements-optional.txt` 无冲突（解析到 crawl4ai-0.9.6 / pyOpenSSL-26.5.1 / nltk-3.10.4 / patchright-1.64.4 / playwright-1.66.1）。⑤ OpsRunsPanel 测试改用 `waitFor(() => screen.getByText('失败 1'))` 等数据态。⑥ 改 `~/.ai-usage/scripts/split_devlog.py` `build_index()` 为三列（编号/时间/标题，标题截 30 字）并重建索引：94,373 → **35,584 字节**（441 条时重建，加入 DEV-0577~0580 后 445 条）。⑦ 改指向根 `AGENTS.md`。⑧ 删除 13 个 7 天前 `*.baseline`（378M → 5.1M，当前会话状态保留）。
-- **核心变更**: 见关联文件；计划文件 47/52 步勾选（余 5 步为 owner 项：P0-5 Step 3 签字、P0-6 重启补跑 4 步）。
-- **测试验证**（全部本机实跑）:
-  - `python3 scripts/generate_agent_docs.py --check` → rc=0；`python3 scripts/generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 86 / services 157 / core_routers 76 / migrations 169 / mcp_tools 21，含版本头校验）
-  - `.venv/bin/ruff check backend/ scripts/` → All checks passed
-  - `.venv/bin/python -m pytest backend/tests/test_version_header_guard.py backend/tests/test_llm_pi_accounting.py -q` → **16 passed**
-  - 探针：`.venv/bin/python scripts/probe_llm_channels.py --all` → `(pi 默认)` 60.01s timeout FAIL；`qwen-token-plan/qwen3.8-flash` OK 1.77s / 2.35s；汇总 2/3 可用（前一快照 1.27s / 1.24s）
-  - `register_llm_degraded.py --status` → `{active:true, available:false, indeterminate:false, usable_providers:[], registered:null, checked_at:2026-12-18T15:43:39+00:00}`
-  - P1-3：`pip install --dry-run -r backend/requirements-optional.txt` → `Would install Crawl4AI-0.9.6 nltk-3.10.4 patchright-1.64.4 playwright-1.66.1 pyOpenSSL-26.5.1`（无冲突）；`pip-audit -r backend/requirements.lock` → 0 漏洞；`pip check` 仍列 3 条旧元数据冲突（crawl4ai 0.9.0 / pyopenssl 26.3.0，计划明言不动 venv，按计划「明确豁免并写理由」）
-  - P2-1：`npx vitest run src/components/settings/OpsRunsPanel.test.tsx` 连跑 **10 轮 → 10/10 绿（每轮 5 passed）**
-  - P2-2：`wc -c DEV_LOG_INDEX.md` → **35,584**；条目 445（主文件 14 + 归档 431）
-  - P2-4：`du -sh .mimosa/hook-state` → 378M → **5.1M**
-  - 前端全量：`npx tsc --noEmit` 0 错、`npx vitest run` 131 files / 937 tests 全绿、`npx vite build --logLevel error` rc=0
-  - **全量**：`.venv/bin/python -m pytest backend/tests/ -q -p no:cacheprovider` → **5,265 passed / 5 skipped / 598.84s**
-- **潜在风险**: ① P0-6（重启 + 观察一轮 tick + 确认 LLM 真实出文）与 P0-5 Step 3（降级注册签字）仍属 owner 动作，未执行前活库仍是 `llm_usage_log` 24h（UTC ISO 口径，2026-12-19 00:05 查询）0 ok / 91、`attention_events` 0 行、8000 端口无监听；② 探针 `--all` 的 `(pi 默认)` 通道 60s 超时是用户 pi 默认配置问题，本计划刻意未改 `~/.pi/agent/settings.json`；③ `pip check` 3 条旧冲突的豁免仅属「不动 venv」策略，升级主环境后应复核归零；④ `split_devlog.py` 修改在用户级目录（仓外），需与 `~/.ai-usage` 保持一致。
-## [DEV-0577] 2026-12-18 · 规则文件漂移处置 owner 选 C 落地（P0-2）：gortex 块改名 + Design Skills 精简 + 恢复「实现与验证分离」
-
-- **时间**: 2026-12-18 22:00–23:55（工作区改动成形于此前会话，本轮核对、验证并补登记）
-- **类型**: 规则/文档治理（零生产代码改动）
-- **关联文件**: `AGENTS.md`、`CLAUDE.md`（同源生成）、`docs/_AGENTS.gortex.md`、`docs/_CLAUDE.gortex.md`（由 `docs/AGENTS.md`、`docs/CLAUDE.md` 改名）、`docs/audit/RULES_ABLATION_2026-12-17.md`（§7.1 owner 裁决记录）、`scripts/AGENTS.md`、`backend/services/AGENTS.md`、`README.md`、`PROJECT.md`、`docs/ARCHITECTURE.md`
-- **问题描述**: 2026-12-17 规则消融实验（DEV-0574）检出静态问题：① `docs/AGENTS.md` / `docs/CLAUDE.md` 的 gortex 自动块被 DSH 当作 `docs/` 目录指令整段注入，但 DSH 技能目录里没有任何 `/gortex-*` 技能（纯占注入位）；② `AGENTS.md`「Available Design Skills」表文字写「15 个设计族技能」而同一段 Tier 枚举实数是 17（与 `ls .agents/skills` 一致），且 `.agents/skills/` 被 gitignore、对不读该目录的会话无效；③ 共享规则块被压成 8 条时删掉了「实现与验证分离」。P0-2 要求 owner 在选项 A/B/C 间裁决。
-- **实现思路**: owner 于 2026-12-18 选 **C**（见 `RULES_ABLATION_2026-12-17.md` §7.1）：保留 gortex 改名与 Design Skills 精简，**恢复第 2 条「实现与验证分离」**，共享块 9 条（8 + 恢复 1 条）——与用户级 PROTOCOL §4 形成「项目入口 + 用户级全文」两层，不删除任一处。未采纳的 P2（口径 3 处引用）/ P4（DEV_LOG 保留条数 50 vs 14 冲突）/ P6（7 条无增量规则压缩）/ P7（install.py 不加 user_rules）保持待拍板状态。
-- **核心变更**:
-  - `docs/AGENTS.md` → `docs/_AGENTS.gortex.md`；`docs/CLAUDE.md` → `docs/_CLAUDE.gortex.md`（内容保留，加 `_` 前缀避免目录指令自动加载）
-  - `AGENTS.md` 共享规则块恢复第 2 条「实现与验证分离」（9 条）；「Available Design Skills」17 行表压缩为一行指针
-  - `CLAUDE.md` 同名块由 `scripts/generate_agent_docs.py --fix` 重新生成（不手改），两文件规则差异 = 0
-  - 同步 `scripts/AGENTS.md`、`backend/services/AGENTS.md`、`README.md`、`PROJECT.md`、`docs/ARCHITECTURE.md` 的数字与 gortex 路径
-- **测试验证**（全部本机实跑）:
-  - `python3 scripts/generate_agent_docs.py --check` → `OK: AGENTS.md 与 CLAUDE.md 共享规则块一致`（rc=0）
-  - `python3 scripts/generate_meta.py --check` → OK（7/7 文档数字一致性、版本一致性均通过）
-  - 共享块实测 9 条（`grep` 核对 1–9）
-  - `.venv/bin/ruff check backend/ scripts/` → All checks passed
-- **潜在风险**: ① `docs/_AGENTS.gortex.md` 改名后 Cursor/Gortex MCP 是否仍扫描新文件名未经本机验证（Claude Code 不挂 Gortex MCP）；② 未采纳的 P2/P4/P6/P7 仍待 owner 拍板；③ 用户级 `~/.ai-usage/PROTOCOL.md` 与 `~/.trae-cn/user_rules` 本轮零改动。
-## [DEV-0576] 2026-12-18 · react-router-dom 升 7.18.7 清零前端生产依赖高危 + npm audit 转阻断
-
-- **时间**: 2026-12-18 16:00–16:20
-- **类型**: 依赖升级 + 安全门禁变更（跨大版本；零业务代码改动）
-- **关联文件**: `frontend/package.json`、`frontend/package-lock.json`、`.github/workflows/ci.yml`（frontend job 的 npm audit 步骤 + weekly job 的 optional 路径审计步骤）、`backend/requirements-optional.txt`（审计对象，未改动）、`docs/SECURITY_AUDIT.md`（新增 §3.6）、`docs/audit/FRONTEND_REACT_ROUTER_MAJOR_UPGRADE_PLAN_2026-12-16.md`（状态改为已执行）、`docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md`（修正 soupsieve 目标矛盾）
-- **问题描述**: §3.5（DEV-0572）升级 browserslist 后，前端 `npm audit --omit=dev --audit-level=high` 仍余 2 条：`react-router` high（4 条 advisory）+ `react-router-dom` moderate。实测 6.x 线最新 `6.30.6` 仍落在受影响区间 `6.0.0 - 7.18.2`，修复版从 `7.18.3` 起 —— **同 major 内无法清零**，属「已知但不修」状态，且使 npm audit 无法升阻断。
-- **实现思路**: 按立项文档 §2 选项 A 执行受控升级。前置核实三项（避免盲升）：① `peerDependencies` 实查 `react >= 18`，本仓 18.2.0 满足；② 本仓未使用 data router（`createBrowserRouter`/`RouterProvider`/`useLoaderData` 零命中）与 `json()`/`defer()`，故 v6→v7 的 loader/action 类破坏面不适用；③ 7.x 仍导出 `react-router-dom` 同名 API，96 条 import 无需改动。升级前备份 `package.json`/`package-lock.json` 到 `/tmp`，保证一条命令可回滚。
-- **核心变更**:
-  - `react-router-dom` `^6.23.0 → ^7.18.7`（官方源 `--registry=https://registry.npmjs.org`；`react-router-dom` 无 8.x）
-  - lock 变动仅 react-router 家族及传递依赖（78 行）；npmmirror 引用 177→174（减少的正是被替换的旧包），**无无关 registry 重写**
-  - CI `.github/workflows/ci.yml` 的 npm audit 由「捕获 rc + `::warning::` 报告模式」改为直接 `npm audit ...` 阻断；注释写明触发依据（决定 3 第 1 条：剩余 high+ = 0）
-  - frontend job 新增 `Dependency audit (npm, full tree, report-only)`：补回 devDependencies（vitest/tinypool、ws、cross-spawn 等测试/构建链）的漏洞信号。生产依赖保持上一步阻断，dev 链按决定 3 归入「上游披露不可控」集合用报告模式，避免新 CVE 直接挂红
-  - weekly job 新增 `Optional path audit`：`pip-audit -r backend/requirements-optional.txt --format json` 直接解析 optional 文件及其传递依赖，把 DEV-0572 的 5 条下限约束从注释承诺变成机械可验证；保持报告模式（有漏洞发 `::warning::`），JSON 解析失败则 `::error::` 阻断（防止审计静默失效）
-  - `docs/SECURITY_AUDIT.md` §3.6 插入位置修正：初版误插在 §3.5「前端 browserslist」段中间，割断了原文的回归表；已移到 §3.5 完整结束之后
-  - 修正 `DEP_UPGRADE_BATCH_2026-12-16.md` 内部矛盾：§2.1 与 §2.3 仍写 soupsieve 目标 2.10.0/排除 4.0.0，与 §1.2 及实际执行（4.0.0）不一致
-- **测试验证**（全部本机实跑）:
-  - `npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` → 修复前 **2 vulnerabilities (1 moderate, 1 high)**；修复后 **found 0 vulnerabilities**
-  - `npx tsc --noEmit` → **0 错**
-  - `npx vitest run` → **130 files / 935 tests 全绿**（16.55s）
-  - `npx vite build --logLevel error` → **rc=0**
-  - CI run `50253711964`（push `de2edb9c`）→ **backend / backend-core-only / frontend / agent-engine / e2e-smoke 全 success**；其中 e2e-smoke 以真实浏览器验证四菜单直达路由，覆盖 v7 运行时
-  - `Optional path audit` 本地按 CI 同款脚本实跑：**rc=0**、`optional packages: 96, vulnerable: 0, total: 0`（首次实现用 `2>&1` 致 JSON 被日志污染，已改为 stderr 落 `/tmp` 并加空输出保护）
-  - `Dependency audit (npm, full tree)` 本地按 CI 同款脚本实跑：`17 vulnerabilities (7 moderate, 5 high, 5 critical)`、`rc=1` → 步骤仍 rc=0 并发 `::warning::`（生产依赖口径同时复跑为 `found 0 vulnerabilities`）
-  - `.github/workflows/ci.yml` YAML 解析校验 → **ok**（6 jobs: backend / backend-core-only / frontend / weekly-m2-verify / agent-engine / e2e-smoke）
-  - 回滚路径验证前置：`/tmp/pkg.bak.json` + `/tmp/pkg-lock.bak.json` 已备份
-- **潜在风险**: ① v7 将 v6 的 future flags（`v7_startTransition` / `v7_relativeSplatPath` 等）转为默认行为，本仓未显式 opt-in 过；vitest + e2e 全绿说明当前路径无差异，但**未做手工四主题 × 移动端走查**；② v7 要求 Node ≥ 20，CI 用 22、本机 26，满足；③ `npm audit` 全量口径（含 devDependencies）另有构建链条目，不在 `--omit=dev` 阻断范围；④ 新增阻断意味着上游新披露高危会立即挂红 CI，处置 SLA 需跟上（原为报告模式）。

@@ -51,6 +51,36 @@ pytest/vitest 非 AST 口径仍人工),**绝不允许手改文档数字**。
   python scripts/check_devlog_coverage.py      # DEV_LOG ↔ git 提交差集 (退出 1 = 提交未落台账)
   python scripts/check_router_fragmentation.py # backend/api 碎化体检 (只报告, 恒 exit 0)
   ```
+
+### 本地运维 / 审计工具（不入门禁，A1 2026-12-25）
+
+以下 `check_*` / `audit_*` **不接入任何门禁**（CI / pre-commit / hooks / scheduler 均不打）——需活后端 /
+本机运行态 / 主动出网 / 人工判读，按需手动执行。处置依据 = `docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md`；
+**不要**因为「没入门禁」就把它们删掉或当死门。
+
+| 脚本 | 为什么不入门禁 |
+|---|---|
+| `check_endpoints.py` | 需活后端（本地 8000） |
+| `check_workstation_runtime.py` | 需本机运行态 / 端口探测 |
+| `check_source_fetch.py` | 主动出网（`--offline` 仅预检） |
+| `check_practice_domain_lexicon.py` | 词表评测，需人工判读 |
+| `check_router_fragmentation.py` | 碎化体检（与 `check_api_layer_guard` 有重叠，先观察；接入候选） |
+| `check_graph_schema.py` | 断言 `llm-wiki-2.0/*.json`（gitignored 运行数据）——CI 里是死门，本地有数据时才有意义 |
+| `check_retention_decay.py` | 同上（留存健康度） |
+| `check_devlog_coverage.py` | DEV_LOG↔git 对账（本地/手工；退出 1 = 提交未落台账） |
+| `audit_quality_gates.py` | 一次性审计工具（DB） |
+| `audit_zero_consumption_endpoints.py` | 零消费端点审计（DB） |
+| `audit_dead_source_triage.py` | 离线源诊断（已产出 `reports/`） |
+| `audit_interest_hit_rate.py` | 兴趣引擎周审计（周期人工） |
+| `audit_interest_recalibration.py` | 兴趣权重校判定（人工） |
+| `audit_network_paths.py` | 抓取网络路径清单（已产出 `reports/`） |
+| `audit_practice_domain_sample.py` | 实践域人评采样 |
+| `audit_source_value.py` | 源有用性排行（已产出 `reports/`） |
+
+已接入门禁的 `check_*`（作为对照）：`check_ci_workflows`（pre-commit）、`check_docstrings`（CI + hook）、
+`check_prose_numbers`（CI）、`check_warm_refs`（CI）、`check_temp_db_sizes`（CI weekly）、
+`check_frontend_dead_modules`（CI advisory）。已退役：`scripts/retired/check_v1_endpoint_parity.py`。
+
 - **前端产物验证脚本**(node, 非常驻):
   ```bash
   node scripts/verify_echarts_bundle.mjs   # 需先 frontend/ 内 vite build

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query
 
-from backend.observability_records import query_stage_spans
+from backend.observability_records import query_stage_spans, write_failures_snapshot
 from backend.services.observability_query_service import (
     ack_alert,
     query_active_alerts,
@@ -43,8 +43,14 @@ def get_summary():
     """最近 1h 概览: total / error_count / error_rate / p95_latency_ms.
 
     Dashboard 卡片用此 endpoint.
+    ``write_failures`` (A8, 2026-12-25): 进程生命周期内 observability 写失败
+    计数 (按写点分桶) — 此前 ``start_job_run`` 等吞错静默, job_runs 漏记不可见.
     """
-    return {**query_api_summary(hours=1), "as_of": _now_iso()}
+    return {
+        **query_api_summary(hours=1),
+        "write_failures": write_failures_snapshot(),
+        "as_of": _now_iso(),
+    }
 
 
 @metrics_router.get("/recent")

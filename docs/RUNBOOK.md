@@ -240,6 +240,36 @@ FROM dbstat GROUP BY name ORDER BY size_bytes DESC LIMIT 20;"
 cp backend/hotspot.db backend/hotspot.db.backup
 ```
 
+## 本地运维与审计工具（不入门禁）
+
+以下脚本**不在 CI / pre-commit 运行**（依赖活后端、主动出网、或只读运行数据），按需本地手动执行。
+分类依据见 `docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md`。
+
+```bash
+# ── 运行数据健康（2026-12-24 从 CI 移出，见 docs/audit/AUTOMATION_REVIEW_2026-12-24.md）──
+# 这两个脚本断言 llm-wiki-2.0/*.json（gitignored），干净 checkout 无该文件故在 CI 里是死门；
+# 本地有运行数据时才有意义。
+python scripts/check_graph_schema.py          # llm-wiki-2.0/graph.json schema
+python scripts/check_retention_decay.py       # retention 健康度 (注意: 与 decay job 口径见 §兴趣引擎周审计)
+
+# ── 需活后端（本地起 8000 后）──
+python scripts/check_endpoints.py             # 端点健康冒烟
+python scripts/check_workstation_runtime.py   # 工作台运行态 / 端口
+
+# ── 主动出网 / 抓取（勿在 CI 跑）──
+python scripts/check_source_fetch.py --offline   # 信源抓取可用性（--offline 不联网预检）
+
+# ── 一次性/周期审计（DB 只读）──
+python scripts/audit_zero_consumption_endpoints.py   # 零消费端点
+python scripts/audit_dead_source_triage.py           # 死源诊断 → reports/dead_source_triage.*
+python scripts/audit_network_paths.py                # 抓取网络路径 → reports/network_paths.*
+python scripts/audit_source_value.py                 # 源有用性排行 → reports/source_value.*
+python scripts/audit_quality_gates.py                # 质量门
+```
+
+- **已退役**：`scripts/retired/check_v1_endpoint_parity.py`（检查 skill-registry/codegarden/dsh 等已删域，恒不过；不接入门禁）。
+- **已接入门禁（advisory）**：`scripts/check_frontend_dead_modules.py`（前端不可达源文件，CI frontend job，仅告警不阻断）。
+
 ## 实践域词表周审计 (Workbench Focus P1, DEV-0179)
 
 每周一次（建议周一早上），对词表打标做人工抽检，防漂移:
@@ -405,3 +435,27 @@ cd frontend && npx tsc --noEmit
 ## CI
 
 `.github/workflows/ci.yml` — Python compile + pytest + tsc + vitest + vite build。
+
+## 审计结论 → 守卫化回路（A7, 2026-12-25）
+
+每一次审计 / 独立复核产出 finding 后，**P0 / P1 每条**必须在 7 天内落一条
+「会失败的守卫测试或门禁 step」，否则在审计报告里登记为「接受风险」（owner 签字）。
+
+- 守卫 = **能失败**的测试 / 门禁 step：把修复回退就必须红（负例实测，非空断言）。
+- P2 / P3 不强制立即守卫化（成本过高，可批量）；可留待办。
+- 落点：`backend/tests/test_*.py` / 前端 `*.test.tsx` / `.github/workflows/ci.yml` step。
+- 登记：审计报告 finding 表加 `守卫` 列（文件:行）或 `接受风险: <owner 日期>`；
+  两者皆无 → 该轮审计不算收口。结论只用三态：`成立` / `不成立（附复现命令）` / `无法判定`。
+
+### 闭环样例：F-01（审计 2026-12-22）
+
+| 步 | 内容 |
+|---|---|
+| finding | `docs/audit/HOTSPOT_FULL_REPO_DEEP_AUDIT_2026-12-22.md` F-01 — `POST /api/v1/actions/generate` 合法请求体必 500（`GenerateActionRequest` 缺 `submitted_by` 字段，处理函数却读 `req.submitted_by`） |
+| 修复 | DEV-0588：`GenerateActionRequest.submitted_by` 默认 `"user"`（向后兼容） |
+| 守卫 | `backend/tests/test_action_ops_generate_api.py` — 3 用例：带 submitted_by 透传 / 省略时缺省默认 / 非法 body 422 非 500 |
+| 会失败 | 回退（删 `submitted_by` 字段）→ `test_generate_forwards_submitted_by` 与 `test_generate_defaults_submitted_by_when_omitted` 失败（AttributeError → 500） |
+| 复现 | `.venv/bin/python -m pytest backend/tests/test_action_ops_generate_api.py -q` → 3 passed |
+
+复核员 / 审计员收尾动作：为每条 P0/P1 写 `守卫:`（文件路径）或 `接受风险: <owner 日期>`；
+无其一 → 该轮审计不算收口。

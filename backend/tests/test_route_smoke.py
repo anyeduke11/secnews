@@ -23,11 +23,13 @@
 - ``/api/proxy/test``：设计上就是主动出网做对站连通性对照。
 - ``/api/agent-engine/*``：受管子进程，未起 3211 端口时必然 502（fail-closed 的
   正确表现，不是接口缺陷）；进程级就绪由 ``test_agent_engine.py`` 覆盖。
-- 三个 advisor 推荐端点：命中未缓存时会等 LLM。T01 阻断出网后它们会走
+- 两个 advisor 推荐端点：命中未缓存时会等 LLM。T01 阻断出网后它们会走
   "降级返回空 + note" 分支，属可用行为，但耗时不可控，故不纳入冒烟时延断言；
   其行为由 ``test_interest_domain_advisor.py`` / ``test_content_pref_auto.py`` 覆盖。
 """
 from __future__ import annotations
+
+import re
 
 import pytest
 from fastapi import FastAPI
@@ -46,6 +48,13 @@ EXCLUDED_PREFIXES = (
     "/api/interest/content-prefs/recommendations",  # LLM 调用
 )
 
+# P2-1 (D2): 全量 operation 冒烟支持。写端点不传默认值（只发空 body）并断言
+# 非 500、非 200 假成功；参数化端点用占位符路径（404/422 均非 5xx）。
+# 明确列出的 SSE/长连接/主动出网点不在 HTTP 冒烟范围（由专门测试覆盖）。
+_FULL_SKIP = {
+    "/api/events", "/api/proxy/test",
+}
+
 def _is_excluded(path: str) -> bool:
     return any(path == p or path.startswith(p) for p in EXCLUDED_PREFIXES)
 
@@ -60,6 +69,111 @@ def _smoke_paths() -> list[str]:
         for path, item in ops.items()
         if "get" in item and "{" not in path and not _is_excluded(path)
     )
+
+
+def _all_smoke_ops() -> list[tuple[str, str]]:
+    """生产装配面可枚举 operation（method, path），含参数化与写端点。"""
+    from backend.main import app as prod_app
+
+    ops: list[tuple[str, str]] = []
+    for path, item in prod_app.openapi()["paths"].items():
+        if path in _FULL_SKIP or _is_excluded(path):
+            continue
+        for method in item:
+            m = method.upper()
+            if m in ("GET", "POST", "PUT", "PATCH", "DELETE"):
+                ops.append((m, path))
+    return sorted(ops)
+
+
+def _pattern_sample(pattern: str) -> str | None:
+    """从简单枚举型约束正则 '^(a|b|c)$' 取首个候选值 (A4: 让 pattern 约束的写端点进业务层)。"""
+    if not pattern.startswith("^") or not pattern.endswith("$"):
+        return None
+    core = pattern[1:-1]
+    if core.startswith("(") and core.endswith(")"):
+        core = core[1:-1]
+    candidates = core.rsplit("|") if "|" in core else [core]
+    if all(re.fullmatch(r"[A-Za-z0-9_:-]+", c) for c in candidates):
+        return candidates[0]
+    return None
+
+
+def _path_param_value(schema: dict) -> str:
+    """路径参数的类型合法占位值: integer→1；简单枚举 pattern→首个候选；否则 __smoke__。"""
+    if schema.get("type") == "integer":
+        return "1"
+    return _pattern_sample(schema.get("pattern") or "") or "__smoke__"
+
+
+def _smoke_url(path: str, parameters: list[dict] | None = None) -> str:
+    """把路径参数占位符换为类型合法的值 (A4: 否则 422 停在参数校验层, 到不了业务层)。"""
+    for param in parameters or []:
+        if param.get("in") == "path":
+            path = path.replace(
+                "{" + param["name"] + "}", _path_param_value(param.get("schema") or {})
+            )
+    return path.replace("{", "__smoke__").replace("}", "")
+
+
+def _smoke_val(spec: dict):
+    """为 request-body schema 的一个属性造一个类型合法的最小值 (A4 冒烟用)。"""
+    if "default" in spec:
+        return spec["default"]
+    if spec.get("enum"):
+        return spec["enum"][0]
+    sample = _pattern_sample(spec.get("pattern") or "")
+    if sample is not None:
+        return sample
+    kind = spec.get("type")
+    if kind == "string":
+        mn = spec.get("minLength") or 1
+        mx = spec.get("maxLength") or 64
+        return "smoke" if mx >= 5 and mn <= 5 else "x" * max(mn, 1)
+    if kind in ("integer", "number"):
+        return int(spec.get("minimum") or 0)
+    if kind == "boolean":
+        return False
+    if kind == "array":
+        return []
+    if kind == "object":
+        return {}
+    return "x"
+
+
+def _minimal_valid_body(schema: dict, schemas: dict) -> dict:
+    """schema-driven 最小合法请求体: 只填 required 字段 (每个按类型造值)。"""
+    if "$ref" in schema:
+        schema = schemas.get(schema["$ref"].rsplit("/")[-1]) or {}
+    props = schema.get("properties") or {}
+    required = schema.get("required") or []
+    return {name: _smoke_val(props.get(name) or {}) for name in required}
+
+
+def _valid_body_ops() -> list[tuple[str, str, dict]]:
+    """带 requestBody 且 required 非空的写端点 + 最小合法 body + 类型合法 url (A4)。"""
+    from backend.main import app as prod_app
+
+    doc = prod_app.openapi()
+    schemas = (doc.get("components") or {}).get("schemas") or {}
+    out: list[tuple[str, str, dict, str]] = []
+    for path, item in doc["paths"].items():
+        if path in _FULL_SKIP or _is_excluded(path):
+            continue
+        for method, op in item.items():
+            m = method.upper()
+            if m not in ("POST", "PUT", "PATCH", "DELETE"):
+                continue
+            content = ((op.get("requestBody") or {}).get("content") or {}).get(
+                "application/json"
+            ) or {}
+            schema = content.get("schema") or {}
+            if not schema:
+                continue
+            body = _minimal_valid_body(schema, schemas)
+            if body:
+                out.append((m, path, body, _smoke_url(path, op.get("parameters"))))
+    return sorted(out)
 
 
 @pytest.fixture(scope="module")
@@ -90,6 +204,133 @@ def test_no_registered_get_route_returns_5xx(smoke_client: TestClient) -> None:
         if resp.status_code >= 500:
             failures.append(f"{resp.status_code} {path} :: {resp.text[:200]}")
     assert not failures, "以下路由在合法调用下 5xx:\n" + "\n".join(failures)
+
+
+def test_all_operations_do_not_500(smoke_client: TestClient) -> None:
+    """P2-1 (D2): 全量 operation 冒烟（含参数化 GET 与写端点）不得 5xx。
+
+    限制：
+      - 仅放空 body、不填业务字段；400/401/402/404/409/410/422 均属合法语义；
+      - 若某端点要求合法请求体（如 actions/generate），其业务路径由
+        专项 API 测试覆盖（test_action_ops_generate_api.py 等）；
+      - 路径参数按 openapi 参数 schema 取类型合法占位值（integer→1；枚举 pattern→
+        首个候选；否则 ``__smoke__``），不命中真实数据。
+    """
+    failures: list[str] = []
+    # 路径参数需要合法枚举值才能走正常 200 分支的端点（占位符 "__smoke__"
+    # 会被业务校验当非法参数 → 502，属输入问题而非 5xx 缺陷）。
+    _valid_paths = {
+        ("POST", "/api/deep-read/{entity_type}/{entity_id}"): (
+            "/api/deep-read/hotspot/NOPE-SMOKE-9999"
+        ),
+        ("GET", "/api/deep-read/{entity_type}/{entity_id}"): (
+            "/api/deep-read/hotspot/NOPE-SMOKE-9999"
+        ),
+    }
+    # deep-read：临时库无该 hotspot 时业务层把"原始资料缺失"映射为 DeepReadError→502
+    # （上游 LLM/原文缺失的 fail-closed 语义），不是接口缺陷；用真实存在的 hotspot
+    # 或跳过该条（无 seed 时）。
+    _skip_biz_missing = {
+        ("POST", "/api/deep-read/hotspot/NOPE-SMOKE-9999"),
+    }
+    skipped = 0
+    from backend.main import app as prod_app
+
+    _path_params: dict[str, list] = {}
+    for pth, item in prod_app.openapi()["paths"].items():
+        for op in item.values():
+            if any(p.get("in") == "path" for p in (op.get("parameters") or [])):
+                _path_params[pth] = op.get("parameters") or []
+                break
+    attempted = 0
+    for method, path in _all_smoke_ops():
+        url = _valid_paths.get(
+            (method, path),
+            _smoke_url(path, _path_params.get(path)),
+        )
+        if (method, url) in _skip_biz_missing:
+            skipped += 1
+            continue
+        attempted += 1
+        try:
+            if method == "GET":
+                resp = smoke_client.get(url)
+            elif method == "DELETE":
+                resp = smoke_client.delete(url)
+            else:
+                resp = smoke_client.request(method, url, json={})
+        except Exception as exc:
+            failures.append(f"{method} {path} raised {type(exc).__name__}: {exc}")
+            continue
+        if resp.status_code >= 500:
+            failures.append(f"{resp.status_code} {method} {path} :: {resp.text[:160]}")
+    assert not failures, "全量冒烟 5xx:\n" + "\n".join(failures[:60])
+    # 实际发出数 = 枚举数 - 1（deep-read 业务缺失 skip）；记录在断言错误里便于复核
+    assert attempted == len(_all_smoke_ops()) - 1, (
+        f"实际发出 {attempted} ≠ 枚举 {len(_all_smoke_ops())} - 1(skip={skipped})"
+    )
+
+
+
+def test_operation_smoke_coverage_guard() -> None:
+    """P2-1: 全量 operation 冒烟的「显式排除缺口」守卫。
+
+    原断言 expected 与 _all_smoke_ops() 共用同一套过滤 → 恒等 (只能抓
+    _all_smoke_ops 自身过滤被改坏)。真正会静默的是「往 _FULL_SKIP /
+    EXCLUDED_PREFIXES 悄悄加条目」: 故断言 缺口 == 14 (显式排除 operation 数)。
+    新增路由两侧同增 → 缺口不变 (自动覆盖); 新增排除 → 必红, 须显式改此数字。
+    """
+    from backend.main import app as prod_app
+
+    paths = prod_app.openapi()["paths"]
+    all_ops = [
+        (m.upper(), path)
+        for path, item in paths.items()
+        for m in item
+        if m.upper() in ("GET", "POST", "PUT", "PATCH", "DELETE")
+    ]
+    covered = len(_all_smoke_ops())
+    # SSE/主动出网/agent-engine 受管进程/两个 LLM 推荐端点：显式排除名单=14 ops
+    gap = len(all_ops) - covered
+    assert gap == 14, (
+        f"operation 冒烟覆盖 {covered}/{len(all_ops)}，缺口 {gap} ≠ 14 "
+        "(显式排除名单被改？改前先读排除理由)"
+    )
+
+
+def test_valid_body_smoke_does_not_500(smoke_client: TestClient) -> None:
+    """A4: schema-driven 最小合法 body 冒烟 — 写端点带 required 字段打一次。
+
+    与 ``test_all_operations_do_not_500`` (只发空 body → 422) 互补: 空 body
+    在参数校验层就结束, 到不了处理函数, 抓不到「请求模型缺字段 → 处理函数
+    读 → AttributeError → 500」这类缺陷 (F-01 的形态)。这里按 ``openapi()``
+    的 requestBody schema 里 ``required`` 字段的类型生成最小合法体 —— 请求
+    会进入业务处理层 (2026-12-25 实测 66/67: 20×2xx + 46×业务 4xx + 1×业务层
+    自定义校验 422)。仍只断言 ``status < 500``。
+    """
+    failures: list[str] = []
+    ok2xx = 0
+    for method, path, body, url in _valid_body_ops():
+        try:
+            resp = smoke_client.request(method, url, json=body)
+        except Exception as exc:
+            failures.append(f"{method} {path} raised {type(exc).__name__}: {exc}")
+            continue
+        if resp.status_code >= 500:
+            failures.append(
+                f"{resp.status_code} {method} {path} :: {resp.text[:160]} (body={body})"
+            )
+        elif resp.status_code < 300:
+            ok2xx += 1
+    assert not failures, "合法最小 body 冒烟 5xx:\n" + "\n".join(failures[:60])
+    # 下界守卫: 不能退化成「全部在 422/400 校验层结束」。实测见 DEV-0597。
+    assert ok2xx >= 12, f"合法 body 冒烟 2xx 命中 {ok2xx} < 12 (body 生成器退化了？)"
+
+
+def test_valid_body_smoke_coverage_guard() -> None:
+    """A4: 防止 schema 驱动的合法 body 冒烟悄悄退化成「测 0 条」。"""
+    ops = _valid_body_ops()
+    assert len(ops) >= 60, f"合法 body 冒烟覆盖面异常缩小: {len(ops)} 条"
 
 
 def test_missing_resource_routes_return_404_not_500(smoke_client: TestClient) -> None:

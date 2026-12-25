@@ -39,6 +39,7 @@ class GenerateActionRequest(BaseModel):
     cve_id: str = Field(min_length=1, max_length=64)
     scope: str = Field(default="", max_length=2000)
     evidence_materials: list[dict[str, Any]] = Field(default_factory=list)
+    submitted_by: str = Field(default="user", max_length=64, description="操作人 (缺省 user)")
 
 
 class FinishActionRequest(BaseModel):

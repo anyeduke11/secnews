@@ -32,7 +32,12 @@ from datetime import datetime, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from apscheduler.events import EVENT_JOB_MISSED
+from apscheduler.events import (
+    EVENT_JOB_ERROR,
+    EVENT_JOB_EXECUTED,
+    EVENT_JOB_MAX_INSTANCES,
+    EVENT_JOB_MISSED,
+)
 from apscheduler.executors.asyncio import AsyncIOExecutor
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
@@ -42,6 +47,10 @@ from backend.extensions import is_extension_enabled
 from backend.logging_config import logger
 from backend.scheduler import jobs
 from backend.scheduler.job_registration import JobRegistrationMixin
+from backend.scheduler.strict_hourly import (
+    STRICT_HOURLY_JOB_IDS,
+    write_next_run,
+)
 
 _logger = logger.bind(component="scheduler")
 
@@ -66,6 +75,10 @@ def create_scheduler() -> AsyncIOScheduler:
       APScheduler 默认 grace 仅 1s, 58 个 job 曾只有 3 个显式覆盖,
       错过即静默丢弃。全量统一 900s: 延迟 <15min 的 run 补跑,
       超过的由 EVENT_MISSED listener 落 job_runs (status=missed)。
+    - A8② 例外: 两个供给型 hourly job (intel_extraction / knowledge_intake)
+      在注册处显式覆盖为 coalesce=False + misfire_grace_time=3600 +
+      max_instances=1: 1h 内的错过槽逐个补跑, 超出仍落 missed; 其他 job
+      继续继承上述 900s + coalesce=True 默认, 防止补跑风暴。
     """
     return AsyncIOScheduler(
         timezone="UTC",
@@ -183,10 +196,12 @@ class HotspotScheduler(JobRegistrationMixin):
         # job_runs 无记录。在 start 前统一换 func (modify_job 支持)。
         self._ensure_run_records()
 
+        # 监听器必须在 start() 前挂载: 重启时若有历史槽已到期, start 的
+        # wakeup 会立即触发补跑/错过事件, 不能漏掉首次持久化机会。
+        self._attach_listeners()
         self.scheduler.start()
         # v0.8.6 P0-5 (审计 E4): 超过 grace (900s) 的错过 run 不再静默丢弃 —
         # EVENT_MISSED → job_runs (status='missed'), 失败面板可查。
-        self.scheduler.add_listener(self._on_job_missed, EVENT_JOB_MISSED)
         self.logger.info(
             f"scheduler started, {len(self.scheduler.get_jobs())} jobs "
             f"(collect_all every {self._interval}s + post-ingest 链: "
@@ -196,6 +211,21 @@ class HotspotScheduler(JobRegistrationMixin):
         set_scheduler(self)
         # 启动后立即异步触发一次 collect_all
         asyncio.get_event_loop().create_task(self._run_initial())
+
+    def _attach_listeners(self) -> None:
+        """挂载错过/严格 hourly 状态监听器 (start 前调用, 测试可单独触发)。"""
+        self.scheduler.add_listener(self._on_job_missed, EVENT_JOB_MISSED)
+        self.scheduler.add_listener(
+            self._on_job_max_instances,
+            EVENT_JOB_MAX_INSTANCES,
+        )
+        self.scheduler.add_listener(
+            self._on_strict_hourly_state_changed,
+            EVENT_JOB_EXECUTED
+            | EVENT_JOB_ERROR
+            | EVENT_JOB_MISSED
+            | EVENT_JOB_MAX_INSTANCES,
+        )
 
     def _ensure_run_records(self) -> None:
         """P0-5 run record 统一: 每个 job 的 func 走 ensure_instrumented。
@@ -231,6 +261,42 @@ class HotspotScheduler(JobRegistrationMixin):
             )
         except Exception as e:  # pragma: no cover - 防御性兜底
             self.logger.warning(f"_on_job_missed record failed (ignored): {e}")
+
+    def _on_strict_hourly_state_changed(self, event) -> None:
+        """A8②: 严格 hourly job 的槽完成/失败/错过/并发跳过后, 持久化下一槽。"""
+        try:
+            job_id = str(getattr(event, "job_id", ""))
+            if job_id not in STRICT_HOURLY_JOB_IDS or self.scheduler is None:
+                return
+            job = self.scheduler.get_job(job_id)
+            next_run_time = getattr(job, "next_run_time", None)
+            if next_run_time is not None:
+                write_next_run(job_id, next_run_time)
+        except Exception as e:  # pragma: no cover - 防御性兜底
+            self.logger.warning(
+                f"_on_strict_hourly_state_changed failed (ignored): {e}"
+            )
+
+    def _on_job_max_instances(self, event) -> None:
+        """A8②: max_instances 跳过的严格 hourly 槽也落 missed, 不留观测空洞。"""
+        try:
+            job_id = str(getattr(event, "job_id", ""))
+            if job_id not in STRICT_HOURLY_JOB_IDS:
+                return
+            from backend.observability_records import record_missed_job_run
+
+            for scheduled in getattr(event, "scheduled_run_times", ()) or ():
+                record_missed_job_run(
+                    job_type=job_id,
+                    job_id=f"max-instances-{job_id}-{int(scheduled.timestamp())}",
+                    scheduled_run_time=scheduled.isoformat(),
+                    reason="max_instances: 上一轮仍在运行，本槽被跳过",
+                )
+            self.logger.warning(
+                f"strict hourly job skipped by max_instances (recorded): {job_id}"
+            )
+        except Exception as e:  # pragma: no cover - 防御性兜底
+            self.logger.warning(f"_on_job_max_instances failed (ignored): {e}")
 
     async def _run_initial(self) -> None:
         """启动后延迟 5s 执行首次采集"""

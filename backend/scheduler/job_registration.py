@@ -22,6 +22,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from backend.config import config
 from backend.scheduler import jobs
+from backend.scheduler.strict_hourly import effective_next_run_time
 
 SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")  # 与 scheduler.py 同值 (调度时区)
 
@@ -358,22 +359,37 @@ class JobRegistrationMixin:
         )
         # v0.8.10 P2 / B2 DEV-0446: 情报提取 (每 1h) — 推手链路第一段, core 无条件
         # 注册。gate 关时服务层走 ai_hub 可见降级 (R2), 不再随 agent_engine 停摆。
+        # A8②: 严格 hourly — 停机后 1h 内的错过槽仍补跑, 且不合并多个槽;
+        # 超出 1h 的旧槽仍由 EVENT_MISSED 落 missed, 不会形成无限补跑。
+        intel_extraction_next = effective_next_run_time("intel_extraction", _now_utc)
         self.scheduler.add_job(
             jobs.intel_extraction_job,
-            trigger=IntervalTrigger(hours=1, start_date=_now_utc),
+            trigger=IntervalTrigger(hours=1, start_date=intel_extraction_next),
+            next_run_time=intel_extraction_next,
             id="intel_extraction",
             name="intel extraction (every 1h)",
             replace_existing=True,
+            coalesce=False,
+            misfire_grace_time=3600,
+            max_instances=1,
         )
         # v0.9.0 V3-1: 知识沉淀 (每 1h) — 推手链路第二段, core 无条件注册。
         # 已确认情报 → v1_knowledge draft → publish 落 wiki; 修复前只有人工端点,
         # 周增量恒 0、转化率停在 0.06% (PRD §4 V3)。
+        # A8②: 与 intel_extraction 同口径的严格 hourly 策略。
+        knowledge_intake_next = effective_next_run_time(
+            "knowledge_intake", _now_utc
+        )
         self.scheduler.add_job(
             jobs.knowledge_intake_job,
-            trigger=IntervalTrigger(hours=1, start_date=_now_utc),
+            trigger=IntervalTrigger(hours=1, start_date=knowledge_intake_next),
+            next_run_time=knowledge_intake_next,
             id="knowledge_intake",
             name="knowledge intake: intel -> knowledge -> wiki (every 1h)",
             replace_existing=True,
+            coalesce=False,
+            misfire_grace_time=3600,
+            max_instances=1,
         )
 
     def _register_security_jobs(self, _now_utc: datetime) -> None:

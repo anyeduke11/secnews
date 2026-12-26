@@ -1,7 +1,9 @@
-"""v0.8.6 P0-5: E4 misfire 全量声明 + run record 统一 + /api/ops/runs。
+"""v0.8.6 P0-5: E4 misfire 声明 + run record 统一 + /api/ops/runs。
 
 - E4: create_scheduler job_defaults 全量 misfire_grace_time=900 (58 job
   统一继承, 不再 55 个裸奔默认 1s 静默丢弃)
+- A8②: intel_extraction / knowledge_intake 两个供给型 hourly job 显式覆盖为
+  coalesce=False + misfire_grace_time=3600; 其他 job 保持 900s/合并
 - run record 统一: ensure_instrumented 注册口幂等包装 + scheduler
   _ensure_run_records 对全部 job 换 func
 - 丢弃→记录: EVENT_MISSED listener → record_missed_job_run (status=missed)
@@ -60,21 +62,62 @@ def test_started_job_inherits_grace_900() -> None:
     asyncio.run(scenario())
 
 
-def test_no_per_job_misfire_override_in_scheduler_src() -> None:
-    """全量声明纪律: add_job 调用不得再出现 per-job misfire_grace_time
-    (统一走 job_defaults=900; per-job 值 <900 会重新打开 E4 缺口)。"""
+def test_misfire_overrides_are_limited_to_strict_hourly_jobs() -> None:
+    """A8② 策略边界: 只有两个供给型 hourly job 可覆盖 misfire/coalesce。
+
+    其他 add_job 继续继承 job_defaults=900s + coalesce=True; 若新增 per-job
+    覆盖却没有显式纳入本白名单, 该用例会拦住, 避免静默重开补跑风暴或 E4 缺口。
+    """
     import ast
     from pathlib import Path
 
-    src = Path(
-        __import__("backend.scheduler.scheduler", fromlist=["__file__"]).__file__
-    ).read_text(encoding="utf-8")
-    offenders = [
-        kw.arg
-        for node in ast.walk(ast.parse(src)) if isinstance(node, ast.Call)
-        for kw in node.keywords if kw.arg == "misfire_grace_time"
-    ]
-    assert offenders == [], f"scheduler.py 存在 per-job misfire 声明: {offenders}"
+    repo_root = Path(__file__).resolve().parents[2]
+    paths = sorted((repo_root / "backend/scheduler").rglob("*.py"))
+    policy_keys = ("coalesce", "misfire_grace_time", "max_instances")
+    overrides: dict[str, dict[str, object]] = {}
+    modify_offenders: list[tuple[str, str]] = []
+    for path in paths:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "add_job"
+            ):
+                kwargs = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+                policy = {
+                    key: ast.literal_eval(kwargs[key])
+                    for key in policy_keys
+                    if key in kwargs
+                }
+                if policy:
+                    job_id = ast.literal_eval(kwargs["id"])
+                    overrides[str(job_id)] = policy
+            elif (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "modify_job"
+            ):
+                kwargs = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+                for key in policy_keys:
+                    if key in kwargs:
+                        modify_offenders.append((path.name, key))
+
+    assert overrides == {
+        "intel_extraction": {
+            "coalesce": False,
+            "misfire_grace_time": 3600,
+            "max_instances": 1,
+        },
+        "knowledge_intake": {
+            "coalesce": False,
+            "misfire_grace_time": 3600,
+            "max_instances": 1,
+        },
+    }
+    assert modify_offenders == [], (
+        f"modify_job 不得绕过白名单修改调度策略: {modify_offenders}"
+    )
 
 
 # ---------------------------------------------------------------------------

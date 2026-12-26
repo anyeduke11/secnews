@@ -108,12 +108,14 @@ def finish_job_run(rowid: int, *, ok: bool, duration_ms: int,
 
 
 def record_missed_job_run(job_type: str, job_id: str,
-                          scheduled_run_time: str) -> int | None:
+                          scheduled_run_time: str,
+                          reason: str | None = None) -> int | None:
     """INSERT job_runs (status='missed') — v0.8.6 P0-5 / 审计 E4。
 
     APScheduler 错过 ``misfire_grace_time`` 的 run 此前被静默丢弃 (55/58
     job 无补跑无记录)。本函数由 scheduler 的 EVENT_MISSED listener 调用,
     把 "丢弃" 变成显式 outcome: started_at 记计划触发时间, error 说明原因。
+    ``reason`` 供 max_instances 等其它"本槽未执行"场景复用; 缺省保持旧文案。
     job_runs.status 无 CHECK 约束, 'missed' 直接可写 (无需迁移)。
     """
     try:
@@ -122,7 +124,9 @@ def record_missed_job_run(job_type: str, job_id: str,
             "(job_id, job_type, trace_id, started_at, status, error) "
             "VALUES (?, ?, NULL, ?, 'missed', ?)",
             (job_id, job_type, scheduled_run_time,
-             "misfire: 超过 misfire_grace_time 被调度器丢弃 (E4)"),
+             str(
+                 reason or "misfire: 超过 misfire_grace_time 被调度器丢弃 (E4)"
+             )[:500]),
         )
         return cur.lastrowid
     except Exception as e:

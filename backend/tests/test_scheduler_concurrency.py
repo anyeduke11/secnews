@@ -3,11 +3,14 @@
 测试意图 (Rule 9):
 - AsyncIOScheduler 应配置 AsyncIOExecutor (单线程异步, 天然限制并发)
 - 所有 job 应有 max_instances=1 (同 job 不重叠)
-- coalesce=True (错过的合并为一次)
+- 普通 job 继承 coalesce=True + 900s grace; A8② 两个严格 hourly job 例外
 - 这些限制防止 43 个 job 同时运行导致资源耗尽
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
+import pytest
 from apscheduler.executors.asyncio import AsyncIOExecutor
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
@@ -83,3 +86,31 @@ def test_start_uses_create_scheduler():
     defaults = scheduler._job_defaults
     assert defaults.get("max_instances") == 1
     assert defaults.get("coalesce") is True
+
+
+@pytest.mark.asyncio
+async def test_strict_hourly_jobs_override_only_their_misfire_policy():
+    """A8②: 两个供给型 hourly job 使用 1h grace + 不合并; 其他 job 保持全局策略。"""
+    from backend.scheduler.scheduler import HotspotScheduler, create_scheduler
+
+    sched = HotspotScheduler()
+    sched.scheduler = create_scheduler()
+    future = datetime.now(timezone.utc) + timedelta(hours=1)
+    sched._register_knowledge_jobs(future)
+    sched.scheduler.start()
+    try:
+        for job_id in ("intel_extraction", "knowledge_intake"):
+            job = sched.scheduler.get_job(job_id)
+            assert job is not None
+            assert job.trigger.interval == timedelta(hours=1)
+            assert job.coalesce is False
+            assert job.misfire_grace_time == 3600
+            assert job.max_instances == 1
+
+        ordinary = sched.scheduler.get_job("attention_aggregate")
+        assert ordinary is not None
+        assert ordinary.coalesce is True
+        assert ordinary.misfire_grace_time == 900
+        assert ordinary.max_instances == 1
+    finally:
+        sched.scheduler.shutdown(wait=False)

@@ -1,5 +1,13 @@
 # HANDOFF
 
+## 交接：A8② 严格 hourly 调度收口 @ 2026-12-26 09:35
+
+1. **本会话做了什么**：落实 A8②，仅 `intel_extraction` / `knowledge_intake` 使用 `coalesce=False`、`misfire_grace_time=3600`、`max_instances=1`；新增 `settings` 持久化 `next_run_time`、最多 24 槽恢复、超窗 `missed` 与 `max_instances` 漏记；AST 白名单守卫覆盖全部 scheduler 子模块；独立复核 R3 成立（阻断 0）。
+2. **未完成 / 剩余**：活库连续三轮真实 `job_runs`、A5 零产出告警与目标前端横幅未完成（Orca 重启在首个真实槽前终止进程）；本次仅本地提交、未 push；并行会话文件未纳入提交。
+3. **下一步第一步（唯一、可直接执行）**：让后端连续运行至少 4 小时，核对 `01:37/02:37/03:37Z` 的 job_runs 和约 `03:54Z` 的 zero-output 告警，再用 `/secnews/observability` 验证 `ActiveAlertsBanner`。
+4. **当前门禁数字**：隔离全量后端 **5382 passed / 17 skipped（446.94s）**；定向 5 文件 48 passed；ruff / `git diff --check` 通过；`generate_meta --check` OK（58 jobs / 19 collectors / 86 routers / 158 services / 76 core_routers / 169 migrations / 21 mcp_tools）；DEV_LOG 14 条 / 索引 461 条。
+5. **已知坑**：严格 hourly 为 at-least-once，业务侧须幂等；持久化写失败只告警；Orca 重启会终止 PTY 会话，长时活库观察需外部持久进程；当前共享工作树含并行会话改动，提交须用干净 worktree。
+
 ## 交接：自动化 A1 收尾 + A5 告警守卫 + 全量复跑 @ 2026-12-25 21:57
 
 1. **本会话做了什么**：按 owner「A1 收尾、A5 创建、全量复跑」完成：① A1 在 `scripts/AGENTS.md` 登记 16 个本地运维/审计脚本（不删、不迁）；② A5 新增 `job_outguard.py`，连续 3 轮 ok 零产出写 `observability_alerts` + `audit_log`，挂到既有每小时阈值 job，并收紧为实际产出计数优先；③ 全量后端 pytest 复跑通过；独立复核 R1/R2 均成立。

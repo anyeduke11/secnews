@@ -79,13 +79,24 @@
 - **附带教训（本轮实证）**：异常路径必须返回 `errors>0` 让 `@instrument_job` 记 `status=failed`，不能「吞异常 + 返回 dict」——否则 crashed 仍记 ok（旧全绿假象重演）。已在 `intel_extraction` 落地，扩面时沿用。
 - **不要**：不改 job 业务逻辑，只加可观测返回值 + 守卫。
 
-### A8 — job_runs 覆盖/漏记面核查（reviewer 提出）◐ 已部分归因（DEV-0593，无代码变更）
+### A8 — job_runs 覆盖/漏记面核查（reviewer 提出）✅ 已落实
 - **做什么**：`intel_extraction` 名义每小时一跑，但 `job_runs` 全表仅 51 行、12-22~24 窗口仅 10 行（8 ok + 1 failed + 1 未完成窗口）。核查是否「调度实际未按频率触发」或「job_runs 写入漏记」。
 - **验收**：给出 hourly job 实际触发频次 vs job_runs 行数差；若为漏记则定位并修，若为低频则确认调度配置意图。
 - **不要**：不在未定位根因前改调度频率。
 - **归因结果（已证部分）**：①12-19/20/21 后端整体停机（所有 job 0 行），12-18 仅部分在线（37 条真实 ok + 27 条 missed；intel_extraction 当日 0 条 ok、仅 1 条 missed）；②12-23 两 hourly job（intel_extraction/knowledge_intake）触发时刻集合相同（`02:37~06:37` 各 1 次），同锚点且当天非每小时各跑（重启后 misfire 合并/降频）。
 - **未证/存疑（reviewer R2 纠正）**：`start_job_run` 在 `observability_records.py` 吞错返回 `None`，`finish_job_run(None)` 不 INSERT → 存在「执行了但未记录」的漏记通道。故「无行=未执行」「非写入缺陷」**不成立**，需进一步排查，不能据此收口。
-- **遗留（需 owner 决定）**：①是否把 `start_job_run` 的静默吞错改为落日志/降级计数（否则所有 job 都可能漏记）；②是否要求严格 hourly（需调 misfire/coalesce）。本轮均未动。
+- **A8① 写失败可见性（2026-12-25，DEV-0597）**：`start_job_run` 等 4 个写入点的吞错不再静默 ——
+  `_note_write_failure` 升 `log.warning` + 进程级分桶计数，经 `/api/observability/summary`
+  的 `write_failures` 暴露；对应 3 个守卫测试通过。
+- **A8② 严格 hourly（2026-12-26，DEV-0602）**：仅 `intel_extraction` / `knowledge_intake`
+  覆盖为 `coalesce=False`、`misfire_grace_time=3600`、`max_instances=1`；其他 56 个 job
+  继续继承全局 `900s + coalesce=True`。新增 `strict_hourly.py` 持久化 `next_run_time`：
+  重启后 1h 内错过槽可补跑、超窗槽由 `EVENT_MISSED` 落 `missed`，长停机最多回放 24 槽；
+  执行完成/失败/错过/max_instances 后更新下一槽。AST 守卫扫描全部 `backend/scheduler/**/*.py`，
+  只允许两个白名单 job 覆盖策略，并禁止 `modify_job` 绕过。独立复核 R1 指出的“重启后
+  `IntervalTrigger` 仍跳未来”与“守卫未覆盖新模块/`modify_job`”均已回改；R2 指出的
+  `max_instances` 跳槽漏记已补为 `job_runs(status=missed)`。语义为 **at-least-once**：
+  运行中进程崩溃可能重跑同槽，业务侧须保持幂等；不承诺 exactly-once。
 
 ### A4 — 契约形状门扩面（契约形状信号）
 - **做什么**：① route smoke 扩至参数化写端点（用真实最小 body + 临时库，排除出网/受管进程类）；② 跨端响应形状守卫：对「后端返回嵌套 / 前端解包」的契约点（审批流等）建「真实响应 fixture」测试（沿用 F-06 修法）。
@@ -186,6 +197,9 @@
   `outcome=extracted/generated` 但 `created/generated=0` 时漏报。
   `backend/tests/test_job_outguard.py` 14 passed（含负例：一轮有产出/缺 meta/最新失败行 → 断链；并断言 audit_log 写入）。
 
-## 下一步（未做，待 owner / 继续）
+## 后续观察（非阻塞）
 
-- **A8 ②**：是否要求严格 hourly（需调 misfire/coalesce）—— 待 owner 决定（本轮只证频率正确）。
+- **A8② 活库 E2E（待观察）**：隔离测试已覆盖跨重启锚点、1h 内补跑、超窗 `missed`、
+  24 槽上限与 `max_instances`；活库重启后已持久化锚点（`2026-12-26T01:37:30Z`），
+  但进程在首个 01:37Z 槽前被 Orca 重启终止。连续三轮真实 `job_runs`、A5 告警与
+  目标前端横幅仍待后端连续运行至少 4 小时观察，不宣称已实测（详见 DEV-0602）。

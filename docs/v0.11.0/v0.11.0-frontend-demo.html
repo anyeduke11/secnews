@@ -280,32 +280,32 @@
 
     <div class="banner" id="aiBanner">
       <div class="ico">⚠</div>
-      <div class="t"><b>AI 通道降级（FR-2）</b>：12-10 单日 pi 9.3% · sensenova 47% · 其余 0%；pi 7 日口径 55.3%（未达 80% 门）。行链 AI 依赖项走静态兜底并已登记；不伪造成功率。
-        <small>降级矩阵：研判加工→部分降级 · 建议生成→走固定池 · 执行计划→人工手写兜底</small>
+      <div class="t"><b>AI 通道状态（FR-2 · 2026-12-26 实测）</b>：pi 固定窗口 98.8%（4,429/4,482）已达标；agnes 61.8%（1,249/2,022）低于 80% 门；工具回合网关仍 503（provider 白名单 ∩ 路由闸放行集 = 空集，已登记，未修复）。行链 AI 依赖项按实况降级并留痕；不伪造成功率。
+        <small>降级矩阵：研判加工→按可用通道 · 建议生成→走固定池兜底 · 执行计划→白名单外命令会被拦（见观察窗 §10.1）</small>
       </div>
       <button class="btn" id="recoverBtn">模拟通道恢复</button>
     </div>
 
     <div class="kpi-strip">
       <div class="kpi">
-        <div class="label">K1 知识转化率 <span>7 日</span></div>
-        <div class="val ok">7.53%</div>
-        <div class="sub">102 / 1,354 新增资讯 · 阈值 ≥1%</div>
+        <div class="label">K1 知识转化率 <span>7 日 · 2026-12-26 实测</span></div>
+        <div class="val bad">0.23%</div>
+        <div class="sub">2 / 874（D-04 主口径 published_at + quality≥60）· ingested_at 对照 0.16%（2/1,234）· 阈值 ≥1%</div>
       </div>
       <div class="kpi">
-        <div class="label">K2 生产 run <span>本版目标</span></div>
-        <div class="val bad" id="kpiK2">0</div>
-        <div class="sub" id="kpiK2sub">v1_runs 9 条全为演练产物 · 生产口径 trigger∈{system,user} ∧ idem 非 drill-*/v2-live-*</div>
+        <div class="label">K2 生产 run <span>2026-12-26 实测</span></div>
+        <div class="val warn" id="kpiK2">3</div>
+        <div class="sub" id="kpiK2sub">1 succeeded + 2 failed（trigger=user ∧ idem 非 drill-*/v2-live-*）· 三件套齐 1/3</div>
       </div>
       <div class="kpi">
-        <div class="label">K3 采用回执 <span>14 日</span></div>
-        <div class="val warn" id="kpiK3">0</div>
-        <div class="sub" id="kpiK3sub">adoption 仅 1 条 demo（demo_user）· 目标 ≥3 真实</div>
+        <div class="label">K3 采用回执 <span>t0_new 起 14 日 · 窗未满</span></div>
+        <div class="val warn" id="kpiK3">1</div>
+        <div class="sub" id="kpiK3sub">真实 adoption 1（decided_by=web）· attention_events 2 行 · 目标 ≥3 真实（not_evaluated）</div>
       </div>
       <div class="kpi">
-        <div class="label">AI 通道健康 <span>单日 / 7 日</span></div>
-        <div class="val bad" id="kpiAI" style="font-size:15px">pi 9.3%</div>
-        <div class="sub" id="kpiAIsub">单日 9.3% / 7 日 55.3% · 全 provider 低于 80% · 降级模式已激活</div>
+        <div class="label">AI 通道健康 <span>固定窗口 7 日</span></div>
+        <div class="val bad" id="kpiAI" style="font-size:15px">pi 98.8%</div>
+        <div class="sub" id="kpiAIsub">pi 98.8%（4,429/4,482）· agnes 61.8%（1,249/2,022）· 仅 pi ≥80% · 工具回合网关 503 未修复</div>
       </div>
     </div>
 
@@ -314,35 +314,35 @@
       <div class="card">
         <div class="top"><div class="num" id="c-review">4</div><span class="tag">待研判</span></div>
         <ul><li>intel_items draft 待确认</li><li>1 条自动确认（留痕可回退）</li></ul>
-        <div class="why">口径：intel_items.status='draft' 未过期 · 本卡为 demo 样例队列，生产实测 draft=42</div>
+        <div class="why">口径：intel_items.status='draft' 未过期 · 本卡为 demo 样例队列；2026-12-26 活库实测 draft=2（旧值 42 已过期）</div>
         <div class="next"><button class="btn" onclick="scrollToId('queueHead')">进入研判队列 ↓</button></div>
       </div>
       <div class="card">
         <div class="top"><div class="num" id="c-exec">0</div><span class="tag">待执行</span></div>
-        <ul><li>无已审批未 run 的 action</li><li>首条生产 run 待发起（下方 stepper）</li></ul>
-        <div class="why">诚实空态：显示「无已审批行动」，不显示绿色 0</div>
+        <ul><li>无已审批未 run 的 action</li><li>2026-12-26 已产出 3 条生产 run（1 succeeded / 2 failed）</li></ul>
+        <div class="why">诚实空态：显示「无已审批行动」，不显示绿色 0（本卡为 demo 样例态）</div>
         <div class="next"><button class="btn" onclick="scrollToId('stepperHead')">进入审批工作流 ↓</button></div>
       </div>
       <div class="card">
         <div class="top"><div class="num" id="c-reuse">16</div><span class="tag">待复用</span></div>
         <ul><li>review_at 到期知识 14 条</li><li>run 后可复用候选 2 条</li></ul>
-        <div class="why">口径：v1_knowledge.review_at ≤ 今天 · adoption 历史 1 条（demo）</div>
+        <div class="why">口径：v1_knowledge.review_at ≤ 今天 · adoption 历史 2 条（1 demo + 1 真实，2026-12-26 实测）</div>
         <div class="next"><button class="btn" onclick="scrollToId('k3ledger')">进入复用面板 ↓</button></div>
       </div>
     </div>
 
-    <h2>行链漏斗 <span class="hint">FR-3 · 断点 1：381 条建议被画像门禁 100% 阻断</span></h2>
+    <h2>行链漏斗 <span class="hint">FR-3 · 默认值 = 2026-12-26 活库实测（画像 4 active · 有效阻断 0/382 · advice_drafts 近 7 日 +9）；「模拟画像解锁」按钮演示 12-10 画像饥饿态，非实测</span></h2>
     <div class="funnel">
-      <div class="frow"><div class="fname">情报（总 541 · 确认 108）</div><div class="fbar"><i id="f1" style="width:100%"></i></div><div class="fnum">541<small>intel_items · confirmed 108</small></div></div>
-      <div class="frow blocked" id="frow-block"><div class="fname">画像门禁阻断</div><div class="fbar"><i id="f2" style="width:70%"></i></div><div class="fnum bad" id="f2n">381<small>no_relevant_profile · 100%</small></div></div>
-      <div class="frow"><div class="fname">建议草案</div><div class="fbar"><i id="f3" style="width:3%"></i></div><div class="fnum" id="f3n">12<small>advice_drafts · 停 12-03</small></div></div>
-      <div class="frow"><div class="fname">Case → Action</div><div class="fbar"><i id="f4" style="width:2%"></i></div><div class="fnum">10 → 10<small>全人工跳转</small></div></div>
-      <div class="frow blocked" id="frow-run"><div class="fname">生产 run</div><div class="fbar"><i id="f5" style="width:1%"></i></div><div class="fnum bad" id="f5n">0<small>生产口径 trigger∈{system,user} ∧ idem 非 drill-*/v2-live-* · 从未发生</small></div></div>
-      <div class="frow"><div class="fname">复用回执</div><div class="fbar"><i id="f6" style="width:1%"></i></div><div class="fnum" id="f6n">1<small>demo · 目标 ≥3 真实</small></div></div>
+      <div class="frow"><div class="fname">情报（总 551 · 确认 109）</div><div class="fbar"><i id="f1" style="width:100%"></i></div><div class="fnum">551<small>intel_items · confirmed 109（2026-12-26 实测）</small></div></div>
+      <div class="frow" id="frow-block"><div class="fname">画像门禁阻断</div><div class="fbar"><i id="f2" style="width:1%"></i></div><div class="fnum" id="f2n">0<small>有效阻断 · 382 条历史按 4 画像复评全部过期（2026-12-26 实测）</small></div></div>
+      <div class="frow"><div class="fname">建议草案</div><div class="fbar"><i id="f3" style="width:3%"></i></div><div class="fnum" id="f3n">21<small>advice_drafts · 近 7 日 +9（2026-12-26 实测）</small></div></div>
+      <div class="frow"><div class="fname">Case → Action</div><div class="fbar"><i id="f4" style="width:2%"></i></div><div class="fnum">10 → 10<small>全人工跳转 → 六步 stepper 已上线</small></div></div>
+      <div class="frow" id="frow-run"><div class="fname">生产 run</div><div class="fbar"><i id="f5" style="width:1%"></i></div><div class="fnum" id="f5n">3<small>生产口径 trigger∈{system,user} ∧ idem 非 drill-*/v2-live-* · 三件套齐 1/3（2026-12-26 实测）</small></div></div>
+      <div class="frow"><div class="fname">复用回执</div><div class="fbar"><i id="f6" style="width:1%"></i></div><div class="fnum" id="f6n">1<small>真实 adoption（decided_by=web）· 目标 ≥3 真实（窗未满）</small></div></div>
       <div class="funnel-ctl">
         <button class="btn primary" id="unlockBtn">模拟画像解锁（FR-3 三态化 + 预置画像包）</button>
         <button class="btn ghost" id="unlockReset">重置</button>
-        <span class="muted" id="unlockNote">当前：org_profiles = 1 · 门禁二态（阻断/放行）</span>
+        <span class="muted" id="unlockNote">当前（2026-12-26 实测）：org_profiles = 4 · 有效阻断 0/382；本区交互仍演示 12-10 的画像饥饿态</span>
       </div>
     </div>
 
@@ -393,11 +393,11 @@
       <div>
         <h2>知识沉淀与复用（K3 · 三态） <span class="hint">FR-7 · 采用 → boost → 次日排序</span></h2>
         <div class="ledger" id="k3ledger">
-          <div class="state none" id="k3StateNone">未落账：执行 tick 316 条 meta_json 全 NULL（与 advice_tick 同型缺陷）—— 本批 FR-6 修复</div>
+          <div class="state none" id="k3StateNone" style="display:none">未落账：执行 tick meta_json 全 NULL —— 2026-12-26 实测**已不成立**（今日 22/22 轮 meta 非空）</div>
           <div class="state no-boost" id="k3StateNo" style="display:none">无 boost：tick 已落账但 boost_applied=0（被抑制/键未命中）</div>
-          <div class="state ok" id="k3StateOk" style="display:none">正常：latest_boost_applied &gt; 0 · sum &gt; 0（7 日）</div>
+          <div class="state ok" id="k3StateOk">正常：advice_auto_tick 近 7 日 74/74 轮带 meta · boost_applied 累计 5（2026-12-26 实测）</div>
           <div class="bar"><i id="boostBar" style="width:0%"></i></div>
-          <div class="muted">adoption 历史：<b id="adoptCount">1 条</b>（demo_user，标注演示数据）· 真实采用 <b id="adoptReal">0</b> / 目标 3</div>
+          <div class="muted">adoption 历史：<b id="adoptCount">2 条</b>（1 条 demo_user 演示数据 + 1 条 2026-12-26 真实 web）· 真实采用 <b id="adoptReal">1</b> / 目标 3（窗未满 not_evaluated）</div>
           <div class="adopt-row">
             <button class="btn primary" onclick="adopt('adopted')">采用本次经验</button>
             <button class="btn" onclick="adopt('skipped')">跳过</button>
@@ -451,7 +451,7 @@
     </div>
 
     <div class="footnote">
-      本页为 v0.11.0 PRD 的可交互演示稿（非前端代码），数据为 2026-12-10 实测口径快照，交互所见即状态机。
+      本页为 v0.11.0 PRD 的可交互演示稿（非前端代码），KPI 卡数据为 2026-12-26 活库只读实测（口径见 PRD §7）；页面内按钮触发的状态翻转属交互演示（已标「模拟」），不是实测值。交互所见即状态机。
       设计依据：<code>docs/v0.11.0/V0.11.0_PRD.md</code>（draft.2）· <code>docs/v0.11.0/V0.11.0_PRODUCT_DESIGN.md</code>。
       视觉令牌对齐 <code>frontend/src/tokens/tokens.css</code>（light 默认 / dark 夜巡 / paper 编辑部）。壳纪律：NAV4 恒 4 入口、232px 侧栏、三态 token（frontend/src/AGENTS.md 硬规则 0）；demo 暂未实现 topbar 下的 <code>.sn-subtabs</code> 二级导航条（真实壳有）。
     </div>
@@ -463,9 +463,9 @@
     <div class="grid-2">
       <div class="card">
         <h3>K3 三态</h3>
-        <div class="state none" id="k3kNone">未落账：执行 tick meta_json 全 NULL</div>
+        <div class="state none" id="k3kNone" style="display:none">未落账：执行 tick meta_json 全 NULL（2026-12-26 实测已不成立）</div>
         <div class="state no-boost" id="k3kNo" style="display:none">无 boost：tick 落账但 boost_applied=0</div>
-        <div class="state ok" id="k3kOk" style="display:none">正常：boost_applied &gt; 0（7 日）</div>
+        <div class="state ok" id="k3kOk">正常：advice_auto_tick 74/74 轮带 meta · boost_applied 累计 5（2026-12-26 实测）</div>
         <div class="muted" style="margin-top:10px">KPI 口径：advice_auto_tick.meta_json.boost_applied（v0.10.0 FR-5 已修）；执行 tick 随 FR-6 修复。</div>
       </div>
       <div class="card">
@@ -477,25 +477,26 @@
       </div>
     </div>
 
-    <h2>死账处置队列 <span class="hint">FR-13/FR-14 · kl_dead_letters 319 条三月未动</span></h2>
+    <h2>死账处置队列 <span class="hint">FR-13/FR-14 · kl_dead_letters 319 条（2026-12-26 实测：resolved 319/319 = 100%）</span></h2>
     <div class="card">
-      <div class="dead-row"><div class="n">kl_dead_letters 存量<b id="deadCount">319</b> 条<small>最后写入 2026-09-13 · 重试 job 跑 316 次未消费</small></div>
+      <div class="dead-row"><div class="n">kl_dead_letters 存量<b id="deadCount">319</b> 条<small>2026-12-26 实测 resolved=319/319（FR-14 处置完成）；本区按钮为处置流程演示</small></div>
         <button class="btn" data-dead="retry">修复重试</button>
         <button class="btn warn" data-dead="annotate">标注原因</button>
         <button class="btn ghost" data-dead="retire">退役</button>
       </div>
-      <div class="progress" style="margin-top:12px"><i id="deadProgress" style="width:0%"></i></div>
-      <div class="muted">处置率目标 100%（修复 / 标注 / 退役三选一，逐条留痕）。</div>
+      <div class="progress" style="margin-top:12px"><i id="deadProgress" style="width:100%"></i></div>
+      <div class="muted">处置率目标 100%（修复 / 标注 / 退役三选一，逐条留痕）—— 活库已达成 100%。</div>
     </div>
 
     <h2>产出目录状态 <span class="hint">空产出目录逐个「恢复或退役」登记</span></h2>
     <div class="card">
       <table class="map">
         <tr><th>目录</th><th>现状</th><th>处置</th></tr>
-        <tr><td><code>llm-wiki-2.0/digest/</code></td><td class="bad">空目录（仅 .gitkeep）</td><td>产出首批日报 或 退役登记</td></tr>
-        <tr><td><code>llm-wiki-2.0/sources/</code></td><td class="bad">空目录</td><td>产出首批源清单 或 退役登记</td></tr>
-        <tr><td><code>llm-wiki-2.0/summaries/</code></td><td class="warn">停 W44（6 周）</td><td>恢复周报 job 或 退役登记</td></tr>
-        <tr><td><code>llm-wiki-2.0/items/</code></td><td class="ok">5,098 md 正常</td><td>—</td></tr>
+        <tr><td><code>llm-wiki-2.0/digest/</code></td><td class="bad">全仓零写入方</td><td><b>退役</b>（简报能力由 digests 表 + <code>/</code> 简报卡承接，见 FR13_OUTPUT_DIRS.md）</td></tr>
+        <tr><td><code>llm-wiki-2.0/sources/</code></td><td class="bad">全仓零写入方</td><td><b>退役</b>（同上）</td></tr>
+        <tr><td><code>llm-wiki-2.0/summaries/</code></td><td class="ok">恢复（W50 实测存在，weekly_maintenance 链活跃）</td><td>恢复</td></tr>
+        <tr><td><code>llm-wiki-2.0/feed/</code></td><td class="ok">恢复-正常（30 天沉降节奏，非断链）</td><td>恢复-正常</td></tr>
+        <tr><td><code>llm-wiki-2.0/items/</code></td><td class="ok">md 正常</td><td>—</td></tr>
       </table>
     </div>
     <div class="footnote">学习回路是 K3 的观测面：回流（attention）→ 复习（SM-2）→ 采用（adoption）→ boost → 次日排序。任一环为零，K3 都无法宣称「可观测」。</div>
@@ -633,15 +634,16 @@
     stepper: 0,            // 0..6，6=完成
     stepFailed: false,
     runs: 0,               // 生产 run 数
-    adopted: 0, realAdopted: 0, ledgerFixed: false,
+    adopted: 0, realAdopted: 0, ledgerFixed: false,   // 交互增量；页面静态初值 = 2026-12-26 实测（adoption 2 条 / 真实 1）
     loop: { triage: false, run: false, knowledge: false },
     alerts: [
-      { id: 1, lvl: 'c', msg: 'executor.boundary_violation：写路径越出 allowlist', sub: '2026-12-09 10:12 · drill 标记：待补（FR-9）', acked: false },
-      { id: 2, lvl: 'w', msg: 'pi 单日 9.3% / 7 日 55.3%（7 日未达 80% 门）', sub: '降级模式已激活 · 不参与默认路由', acked: false },
-      { id: 3, lvl: 'w', msg: 'run_auto_execute_tick 12-03~12-09 零新增（无已审批输入）', sub: '诚实空态，非故障', acked: false },
-      { id: 4, lvl: 'c', msg: 'advice_suppressions 381 条全量阻断（no_relevant_profile）', sub: '断点 1 · FR-3 处理', acked: false },
+      // demo 样例告警（交互演示）；2026-12-26 实测：critical 未 ack 0/205，逐条 triage 见 FR9_CRITICAL_TRIAGE_2026-12-26.md
+      { id: 1, lvl: 'c', msg: 'executor.boundary_violation：写路径越出 allowlist', sub: '2026-12-09 10:12 · drill 标记：待补（FR-9）· demo 样例', acked: false },
+      { id: 2, lvl: 'w', msg: '工具回合网关 503（provider 白名单 ∩ 路由闸放行集 = 空集）', sub: '2026-12-26 实测未修复 · 已登记观察窗 §6.3', acked: false },
+      { id: 3, lvl: 'w', msg: 'run_auto_execute_tick 12-03~12-09 零新增（无已审批输入）', sub: '诚实空态，非故障 · 历史样例', acked: false },
+      { id: 4, lvl: 'c', msg: 'advice_suppressions 382 条历史阻断（no_relevant_profile）', sub: '断点 1 · FR-3 已处理；2026-12-26 实测有效阻断 0', acked: true },
     ],
-    dead: 319,
+    dead: 0,   // 2026-12-26 实测 resolved 319/319；处置流程按钮仅演示
     attn: [],
     piRole: 'intel',
     fetchExpanded: false,
@@ -755,9 +757,10 @@
   });
 
   /* ═══════════ 行链漏斗 ═══════════ */
+  // 默认态 = 2026-12-26 活库实测；unlocked 态 = 画像解锁模拟（演示脚本，非实测）
   const FUNNEL = {
-    blocked: { f2: 70, f2n: '381<small>no_relevant_profile · 100%</small>', f3: 3, f3n: '12<small>advice_drafts · 停 12-03</small>' },
-    unlocked: { f2: 22, f2n: '120<small>trial 低相关标注 · 33%</small>', f3: 18, f3n: '86<small>advice_drafts · 周新增 22</small>' },
+    blocked: { f2: 1, f2n: '0<small>有效阻断 · 382 条历史按 4 画像复评全部过期（2026-12-26 实测）</small>', f3: 3, f3n: '21<small>advice_drafts · 近 7 日 +9（2026-12-26 实测）</small>' },
+    unlocked: { f2: 22, f2n: '120<small>模拟：trial 低相关标注 · 33%</small>', f3: 18, f3n: '86<small>模拟：advice_drafts · 周新增 22</small>' },
   };
   function renderFunnel() {
     const u = state.unlocked;
@@ -766,15 +769,15 @@
     $('#f2n').innerHTML = cfg.f2n;
     $('#f3').style.width = cfg.f3 + '%';
     $('#f3n').innerHTML = cfg.f3n;
-    $('#frow-block').classList.toggle('blocked', !u);
+    $('#frow-block').classList.toggle('blocked', u);
     $('#frow-run').classList.toggle('blocked', state.runs === 0);
     if (u) {
-      $('#f5n').innerHTML = (state.runs > 0 ? state.runs + '<small>生产 run · trigger=system ∧ idem 非演练</small>' : '0<small>待 stepper 发起</small>');
-      $('#f6n').innerHTML = (state.realAdopted > 0 ? (1 + state.realAdopted) + '<small>真实 adoption</small>' : '1<small>demo · 目标 ≥3 真实</small>');
+      $('#f5n').innerHTML = (state.runs > 0 ? (3 + state.runs) + '<small>模拟：生产 run 增量</small>' : '3<small>模拟解锁态</small>');
+      $('#f6n').innerHTML = (1 + state.realAdopted) + '<small>真实 adoption（实测起点 1）· 目标 ≥3 真实（窗未满）</small>';
     }
     $('#unlockNote').textContent = u
-      ? '已解锁：org_profiles = 3（预置包 2 + 用户 1）· 门禁三态（blocked/trial/allowed）'
-      : '当前：org_profiles = 1 · 门禁二态（阻断/放行）';
+      ? '模拟解锁：org_profiles 1→3 · 门禁三态（blocked/trial/allowed）· 非实测'
+      : '当前（2026-12-26 实测）：org_profiles = 4 · 有效阻断 0/382；本区交互仍演示 12-10 的画像饥饿态';
     recalcFunnelMini();
   }
   $('#unlockBtn').addEventListener('click', () => {
@@ -923,7 +926,7 @@
     $('#runArtifact').style.display = 'none';
     $('#kpiK2').textContent = '0';
     $('#kpiK2').className = 'val bad';
-    $('#kpiK2sub').textContent = 'v1_runs 9 条全为演练产物 · 生产口径 trigger∈{system,user} ∧ idem 非 drill-*/v2-live-*';
+    $('#kpiK2sub').textContent = '演示回退态（非当前实测）· 当前实测 3 条生产 run（1 succeeded + 2 failed）· 三件套齐 1/3';
     renderFunnel(); recalcLoop(); renderSteps();
     toast('回执已重置', 'warn');
   });
@@ -933,12 +936,12 @@
     if (state.license === 'expired') { toast('许可过期：复用写入属付费能力 · 前往设置激活', 'bad'); return; }
     if (kind === 'adopted') {
       state.adopted += 1; state.realAdopted += 1; state.loop.knowledge = true;
-      $('#adoptCount').textContent = (1 + state.adopted) + ' 条';
-      $('#adoptReal').textContent = state.realAdopted;
-      $('#boostBar').style.width = Math.min(100, state.realAdopted * 34) + '%';
-      $('#kpiK3').textContent = state.realAdopted;
-      $('#kpiK3').className = 'val ' + (state.realAdopted >= 3 ? 'ok' : 'warn');
-      $('#kpiK3sub').textContent = '真实采用 ' + state.realAdopted + ' / 目标 3 · case_id 必填 · decided_by=owner';
+      $('#adoptCount').textContent = (2 + state.adopted) + ' 条';
+      $('#adoptReal').textContent = (1 + state.realAdopted);
+      $('#boostBar').style.width = Math.min(100, (1 + state.realAdopted) * 34) + '%';
+      $('#kpiK3').textContent = (1 + state.realAdopted);
+      $('#kpiK3').className = 'val ' + ((1 + state.realAdopted) >= 3 ? 'ok' : 'warn');
+      $('#kpiK3sub').textContent = '真实采用 ' + (1 + state.realAdopted) + ' / 目标 3（实测起点 1）· case_id 必填 · decided_by=owner';
       if (state.ledgerFixed) { $('#k3StateNo').style.display = 'none'; $('#k3StateOk').style.display = ''; }
       renderFunnel(); recalcLoop();
       toast('采用已写入 v1_knowledge_adoptions · boost_applied +1 · 次日排序将变化 · 计入循环日', 'ok');
@@ -955,23 +958,24 @@
   }
   $('#fixLedgerBtn').addEventListener('click', () => {
     state.ledgerFixed = true;
-    $('#kpiK3').textContent = state.realAdopted > 0 ? String(state.realAdopted) : '0';
-    $('#kpiK3').className = 'val ' + (state.realAdopted > 0 ? 'ok' : 'warn');
-    $('#kpiK3sub').textContent = 'meta 已落账 · boost_applied=' + state.realAdopted + '（模拟 FR-6 修复后）';
+    const real = 1 + state.realAdopted;
+    $('#kpiK3').textContent = String(real);
+    $('#kpiK3').className = 'val ' + (real >= 3 ? 'ok' : 'warn');
+    $('#kpiK3sub').textContent = 'meta 已落账 · boost_applied 累计 5（近 7 日 74 轮）· 真实采用 ' + real + ' / 目标 3';
     $('#k3StateNone').style.display = 'none';
-    $('#k3StateNo').style.display = state.realAdopted > 0 ? 'none' : '';
-    $('#k3StateOk').style.display = state.realAdopted > 0 ? '' : 'none';
+    $('#k3StateNo').style.display = 'none';
+    $('#k3StateOk').style.display = '';
     syncK3KnowledgeView();
-    toast('FR-6 模拟：run_auto_execute_tick 已返回 result，meta_json 落账 · KPI 非 null', 'ok');
+    toast('FR-6 状态：run_auto_execute_tick meta 已落账（2026-12-26 实测 22/22 轮）· KPI 非 null', 'ok');
   });
   $('#resetLedgerBtn').addEventListener('click', () => {
     state.adopted = 0; state.realAdopted = 0; state.ledgerFixed = false; state.loop.knowledge = false;
-    $('#adoptCount').textContent = '1 条'; $('#adoptReal').textContent = '0'; $('#boostBar').style.width = '0%';
-    $('#kpiK3').textContent = '0'; $('#kpiK3').className = 'val warn';
-    $('#kpiK3sub').textContent = 'adoption 仅 1 条 demo（demo_user）· 目标 ≥3 真实';
-    $('#k3StateNone').style.display = ''; $('#k3StateNo').style.display = 'none'; $('#k3StateOk').style.display = 'none';
+    $('#adoptCount').textContent = '2 条'; $('#adoptReal').textContent = '1'; $('#boostBar').style.width = '0%';
+    $('#kpiK3').textContent = '1'; $('#kpiK3').className = 'val warn';
+    $('#kpiK3sub').textContent = '重置回 2026-12-26 实测初值：真实 adoption 1（decided_by=web）· 目标 ≥3（窗未满 not_evaluated）';
+    $('#k3StateNone').style.display = 'none'; $('#k3StateNo').style.display = 'none'; $('#k3StateOk').style.display = '';
     syncK3KnowledgeView(); renderFunnel(); recalcLoop();
-    toast('K3 ledger 已重置（回到未落账态）', 'warn');
+    toast('K3 ledger 已重置回 2026-12-26 实测初值', 'warn');
   });
 
   /* ═══════════ Pi 态势台 ═══════════ */
@@ -1063,7 +1067,7 @@
     toast('attention_events 回流已接线（模拟）：前端阅读动作 → 事件 → 聚合 job → 复习信号', 'ok');
   });
   $$('[data-dead]').forEach(b => b.addEventListener('click', () => {
-    if (state.dead <= 0) { toast('dead_letters 已全部处置', 'warn'); return; }
+    if (state.dead <= 0) { toast('kl_dead_letters 已 100% 处置（2026-12-26 实测 resolved 319/319）', 'ok'); return; }
     state.dead = Math.max(0, state.dead - 7);
     $('#deadCount').textContent = state.dead;
     $('#deadProgress').style.width = Math.round((319 - state.dead) / 319 * 100) + '%';
@@ -1139,7 +1143,7 @@
         '<p class="muted">完成后 org_profiles ≥3（新增预置 2 + 既有 1 → 门禁三态化解锁建议生成）。</p>';
     } },
     { t: '检测 AI 通道', body: function () {
-      const provs = [['pi', '单日 9.3% / 7 日 55.3%', 'bad'], ['sensenova', '单日 47% / 7 日 42.7%', 'warn'], ['agnes', '0%', 'bad'], ['ollama', '0%', 'bad']];
+      const provs = [['pi', '固定窗口 98.8%（4,429/4,482）', 'ok'], ['agnes', '61.8%（1,249/2,022）', 'warn'], ['sensenova', '0/1 无样本（not_evaluated）', 'warn'], ['qiniu', '0/1 无样本（not_evaluated）', 'warn']];
       return '<h4>AI 通道检测（FR-2）</h4><p>实时显示各 provider 7 日成功率；低于 80% 进入降级模式，不伪造数据。</p>' +
         '<div class="prov-list">' + provs.map(p =>
           '<div class="prov"><span>' + p[0] + '</span><span class="' + p[2] + '">' + p[1] + '</span></div>').join('') + '</div>' +

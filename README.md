@@ -192,8 +192,8 @@ A: 违反「简单胜过复杂」原则 — 单机单用户场景下 SQLite WAL 
 引入分布式组件会破坏「git clone 就能跑」的承诺。
 
 **Q: pi agent 怎么调用？**
-A: pi 执行 agent 经 `/api/agents/run` 调用（v0.8.10 P0-a 起 dsh 认知大脑已整体退役，
-生成路径收敛为 ai_hub 直调）。
+A: pi 执行 agent 走受管引擎 `/api/agent-engine/*`（v0.11.0 D-01=① 起旧 `/api/agents/*` 已 410 退役；
+v0.8.10 P0-a 起 dsh 认知大脑整体退役，生成路径收敛为 ai_hub 直调）。
 
 ## 贡献
 
@@ -220,7 +220,7 @@ A: pi 执行 agent 经 `/api/agents/run` 调用（v0.8.10 P0-a 起 dsh 认知大
 **SecNews** (codename `hotspot`) is a **single-user local workstation for AI + security practitioners**.
 The whole app is unified into the **NAV4 4-tab shell**:
 **Feed → Knowledge → Action → Settings**, with a persistent pipeline heartbeat bar.
-It exposes **21 MCP tools** (16 read + 7 write) to external AI Agents — Cursor, Claude Desktop, Trae, Claude Code — with zero modifications.
+It exposes **21 MCP tools** (14 read + 7 write) to external AI Agents — Cursor, Claude Desktop, Trae, Claude Code — with zero modifications.
 
 > One person · one machine · zero external services.
 

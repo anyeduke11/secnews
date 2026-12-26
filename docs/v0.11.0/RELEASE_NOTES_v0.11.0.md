@@ -33,18 +33,32 @@
 
 ## 诚实注记（与产品原则 9「商业诚实」一致）
 
-1. **AI 降级是一等状态**：LLM 供应崩塌（R1 风险）期间，全站降级横幅 + AI 输出 100% provider 标注；本说明不引用任何未经实测的成功率。
-2. **MCP 暴露面尾账（待 owner 裁决）**：默认配置下真实暴露 **16/21**（5 个 handler 端点随 `extensions.mcp` 调试门关闭），卡片与启动日志已如实化；「21 tools 全量默认暴露」在裁决前**不作为宣传口径**（决策卡见 `FR18_SPLIT_REVIEW.md` §6）。
+1. **AI 输出 100% 带 provider 标注；故障显式可见**（D-02/D18）：全站横幅只陈述各 provider 固定窗口实测成功率和失败原因，不虚构、不隐藏；原「AI 降级模式产品化」决策已按 D-02 撤销，保留的是诚实可见本身。**2026-12-26 固定窗口实测**：pi 98.82%（4,429/4,482）✅、agnes 61.77%（1,249/2,022）、其余 provider 样本 ≤6 记 `not_evaluated`；工具回合网关 503 未修复（「provider 白名单 ∩ 路由闸放行集 = 空集」，账本见 `reviews/v0.11.0-observation/t0-new-2026-12-26.md` §6.3）。本说明不引用任何未经实测的成功率。
+2. **MCP 默认暴露面已按 D-05=① 收口**：`mcp`/`mcp_adapters`/`mcp_agent_tools`/`mcp_phase5_tools` 4 个 router 升 core 后，默认 gate 下 **21/21 可解析**（2026-12-26 实测：逐个校验 `MCP_TOOLS` 的 `fastapi_path + method` 存在于默认 OpenAPI）；此前「默认 16/21」的表述已过时，卡片与启动差集告警保留为回归守卫。
 3. **数据边界**：「本地运行」≠「数据不出域」——采集/出站网络行为由 feature gates 与网关白名单决定，onboarding 第一步展示原文声明。
-4. **定价未定**（D16）：素材页 `PRICING_PAGE_DRAFT.html` 送审中，付费形态（买断或订阅）与价位均未拍板，本版验收只认「机制可用」不认收入。
+4. **定价未定**（D16）：素材页 `PRICING_PAGE_DRAFT.html` 送审中，付费形态（买断或订阅）与价位均未拍板，本版验收只认「机制可用」不认收入；素材中不写价位、不写未裁决权益。
 5. **DMG 未签名公证**：干净机双击会被 Gatekeeper 拦截，按豁免文档操作；正式发布（v1.0.0）前须补。
 
-## 工程数字（B5 收口时点实测）
+## KPI 实测（2026-12-26T06:20Z，活库只读；口径 = PRD §7）
 
-- 后端 **5,238 passed / 5 skipped** · 前端 **931 passed** / tsc 0 错 · 引擎测试 91
+| 指标 | 实测 | 判定 |
+|---|---|---|
+| K1 转化率（7 日，D-04 主口径） | **0.23%（2/874）**；`ingested_at` 对照 0.16%（2/1,234） | ❌ 阈值 ≥1%，供给近零 |
+| 溯源率 | **100%（109/109）** | ✅ |
+| K2 生产 run / 三件套齐 | **3 / 1**（全部 2026-12-26 产生；1 succeeded + 2 failed 留痕） | ⚠️ 首次发生 |
+| K3 真实 adoption / attention | **1**（`decided_by=web`）/ **2** 行 | ⚠️ 窗未满 `not_evaluated` |
+| critical 告警未 ack | **0/205** | ✅ |
+| 画像覆盖 / 许可 | active org_profiles **4** / `state=active` | ✅ |
+
+复跑：`.venv/bin/python3 scripts/audit_observation_snapshot.py`。
+
+## 工程数字（2026-12-26 实测，取代 B5 收口时点值）
+
+- 后端 **5,441 passed / 5 skipped / 0 failed（465.74s）** · 前端 **132 files / 946 passed** / tsc 0 错 · 引擎测试 91
 - 红线演练 v0810 4/4 + v0811 6/6（CI 无 `.env` 覆盖语境）；`drill_v090_v2` 本机 24/25，唯一 FAIL 系 owner `.env` 显式放开 `AGENT_ENGINE_TOOLS` 的环境覆盖（非代码回归，B2 SUMMARY 更正段）
-- 架构门禁 `generate_meta --check`：jobs 58 / collectors 19 / routers 86（core 76）/ services 156 / migrations 169（157 up + 12 down，含 161 活库 collection_runs 自愈）/ MCP tools 21
-- 复核链：B2-B5 每批派无上下文只读 reviewer（`reviews/`），B5 三视角 R1-R4 全回、判定成立带尾账
+- 架构门禁 `generate_meta --check`：jobs 58 / collectors 19 / routers 85（core 79）/ services 158 / migrations 169（157 up + 12 down，含 161 活库 collection_runs 自愈）/ MCP tools 21；默认 OpenAPI 346 paths / 395 operations
+- 旧时点值（B5 收口）：后端 5,238 passed / 前端 931 passed / routers 86（core 76）/ services 156——**已过时，勿引用**
+- 复核链：B2-B5 每批派无上下文只读 reviewer（`reviews/`），B5 三视角 R1-R4 全回、判定成立带尾账；2026-12-26 独立 spec 验收重跑见 `reviews/v0.11.0-spec-acceptance.md`
 
 ## 升级注意
 

@@ -1,9 +1,42 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0587_DEV-0587.md`](docs/devlog/archive-DEV-0587_DEV-0587.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0588_DEV-0588.md`](docs/devlog/archive-DEV-0588_DEV-0588.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0602] 2026-12-26 · v0.11.0 观察窗 t0_new 落盘 + 活库首个生产 run 闭环 + FR-9 存量清零与归因更正
+
+- **时间**: 2026-12-26
+- **类型**: 观察窗起点重设（文档）+ 活库真实业务动作（执行）+ 存量告警处置与归因更正（审计）
+- **关联模块**: `reviews:observation`, `docs:v0.11.0-progress`, `audit:fr9-triage`, `audit:suppression`, `scripts:observation-snapshot`, `live-db:hotspot`
+- **关联文件**: `reviews/v0.11.0-observation/t0-new-2026-12-26.md`（新）、`scripts/audit_observation_snapshot.py`（新）、`docs/audit/FR9_CRITICAL_TRIAGE_2026-12-26.md`（新）、`docs/audit/SUPPRESSION_ATTRIBUTION_2026-12-26.md`（新）、`docs/v0.11.0/PROGRESS.md`（+1 行）、`.gitignore`（+3 行）
+- **问题描述**: ① 原 `t0=2026-12-13` 的 14×24h 观察窗在数学上凑不满「≥10 个自然日有 human 动作」（实测窗内 human 动作日 0 天），按 PRD D-03/D-07 需记新起点并重开窗；② `observability_alerts` 有 136 条 critical 未 ack，既有处置文档 `FR9_CRITICAL_TRIAGE_2026-12-22.md` 把 `api.error_rate_pct` 判为「巡检噪声」但缺实测支撑；③ `advice_suppressions` 382 条全为 `no_relevant_profile`，需归因；④ P0 要活库走通首条完整生产 run 三件套。
+- **实现思路**:
+  - **t0_new 落盘**：按 +0800 自然日计循环日、按 UTC 24h 倍数算窗长，记 `t0_new=2026-12-26T00:00:00+08:00`（= `2026-12-25T16:00:00Z`）、窗止 `2027-01-09T00:00:00+08:00`（= `2027-01-08T16:00:00Z`）；给出 8 个每日必录字段的取数 SQL 与判据；配套只读快照脚本连接串固定 `file:<db>?mode=ro`，各表时间列显式映射（`hotspots.published_at` / `observability_alerts.fired_at` / `v1_knowledge_adoptions.adopted_at`）避免 `last_7d` 静默为 None。
+  - **生产 run**：先快照活库（`data/snapshots/`，已 gitignore），再经产品自带审批流六步 `/api/v1/advice/{id}/flow/advance` 做真实业务动作。前两条建议的 AI 起草计划分别撞上两个产品缺陷（见「潜在风险」），改用产品 D3 裁决③ 明确保留的人工手写计划路径（`POST /api/v1/runs/{id}/plan`，`source=manual`）完成，命令限 `python3 -c` 且给 `writable_paths=["out"]` 让 workspace 目录被预建。
+  - **FR-9 处置**：逐条用 `api_metrics_hourly` 按告警自身 `window_minutes` 重算归因，不套用旧文档结论；写逐条账本后 ack（`acked_by='fr9-triage-2026-12-26'`，`detail.triage` 写类别+证据），不删行，ack 前导出 136 行全字段快照。
+  - **suppression 归因**：按「同一情报是否被重复抑制」切分存量，边界落在 `2026-12-02T09:48`，与 `active_suppression()` 回读口合入 commit `37786415` 的时序对照。
+- **核心变更**:
+  - 新增 `reviews/v0.11.0-observation/t0-new-2026-12-26.md`：t0_new 与窗界、8 字段表、Day-1 开工/收尾双快照、三件套复合验收表、审计落点澄清、4 条候选改进。
+  - 新增 `scripts/audit_observation_snapshot.py`：只读快照（12 张表规模 + K1 D-04 主口径 + 生产 run 三件套 + 告警存量/新增分列 + 供给 job meta + 画像/adoption），支持 `--json-out/--md-out`。
+  - 新增 `docs/audit/FR9_CRITICAL_TRIAGE_2026-12-26.md`：136 条逐条账本 + 对 12-22 版「巡检噪声」结论的实测证伪 + 真实根因链（工具回合 provider 白名单 ∩ 路由闸放行集 = 空集）。
+  - 新增 `docs/audit/SUPPRESSION_ATTRIBUTION_2026-12-26.md`：382 条分两时期归因、当前 0 条阻断的只读复算、恢复实例、4 条可执行建议。
+  - `docs/v0.11.0/PROGRESS.md` 在 B6 段补 1 行 t0_new 决策记录（不改 PRD 条款原文）；`.gitignore` 增 `data/snapshots/`。
+- **测试验证**（本轮实跑，活库只读复算）:
+  - `python scripts/generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）
+  - `python scripts/generate_agent_docs.py --check`、`scripts/check_prose_numbers.py --check` → 均 OK
+  - `py_compile` + `ruff check scripts/audit_observation_snapshot.py` → OK / All checks passed
+  - critical 未 ack：**136 → 0**（快照 `data/fr9-triage/critical-unacked-snapshot-2026-12-26T044558Z.json`，136 行 / 60 KB；ack 前后逐 id 比对无漂移）
+  - `advice_drafts` 近 7 日：**0 → 9**（03:21Z `advice_auto_tick`，`provider=pi`）
+  - `v1_runs` 生产口径：**0 → 3**；三件套齐全 **1/3**（`run_6EIOIPMJBWV4QDLWGYFMAHJQDQ`：`trigger_source=user`、`inputs_json` 124 字节、`budget 8192/300`、`receipt_hash` 与 `content_hash` 同为 `49b9572…`、产物 1847 字节）
+  - `v1_knowledge_adoptions` 真实用户：**0 → 1**（`decided_by=web`）；`attention_events`：**0 → 2**（真实浏览器读 `/knowledge/deep-read/<id>` 产生 view+scroll）
+  - `advice_suppressions`：382 条，当前仍阻断 **0** 条（`active_suppression()` 逐条复评 52 条历史情报）
+- **潜在风险**:
+  - ① 三次生产 run 里 2 次失败，暴露 3 个产品缺陷（本轮不改业务逻辑，只在文档登记）：**计划生成器提示词引导白名单外命令**（`generator.py:40` 写「用 cat/ls/python」，执行体白名单只有 `pi/python/python3/node/npx`）；**`writable_paths=[]` 时 workspace 目录不创建**（`ensure_writable_dirs` 只建声明目录，执行时 cwd 不存在）；**run 失败后 action 卡在 `running` 无 retry 路径**（`_ACTION_ALLOWED_ACTIONS["failed"]` 的 `retry`/`revise` 无实现无 API）。
+  - ② 网关工具回合 503 未修复：`/api/agent-engine/v1/chat/completions` 7 日 754 请求全失败，根因是「工具回合 provider 白名单 ∩ 路由闸放行集 = 空集」，修复会动 `_try_order`/`_resolve_provider` 红线，需 owner 裁决。
+  - ③ 既有 `FR9_CRITICAL_TRIAGE_2026-12-22.md` 的「巡检噪声」结论已被证伪，本轮未改旧文档（避免动历史审计记录），新账本内已注明取代关系；建议后续在旧文档顶部加更正指针。
+  - ④ 本轮 ack 的是观察窗**起点之前**的存量；窗内新增 critical 需按新文档逐日单独统计，不得与存量混算。
+  - ⑤ 未打 `v0.11.0` tag、未 push；活库已真实写入（3 条 run、1 条 adoption、2 条 attention、136 条 ack），回滚依据为 `data/snapshots/hotspot-2026-12-26-pre-flow.db` 与两份 triage 快照。
 ## [DEV-0601] 2026-12-26 · 仓库健康治理剩余增强项开发需求说明书（独立复核 R2 成立）
 
 - **时间**: 2026-12-26
@@ -296,27 +329,3 @@
   - PRD 旧口径 Grep（`D17`/`≥5 天`/`desktop/main.js`/`25/25`/`82 routers`/`82 /`/`5089`/`D9-D17`）→ 0 命中
   - 只读复算（2026-12-23T01:58Z since）：published+quality≥60 = 708、ingested = 1080、knowledge 7d = 1 → 主值 0.14%、旧口径 0.09%
 - **潜在风险**: ① `scripts/drill_v3.py::conversion_rate_7d` 仍用 `ingested_at`（不在 P0-6 Files，已登记 P2-3 同步，未静默）；② PRD draft.5 落盘日期取实际系统日期 2026-12-23（计划写 2026-12-22），全文一致；③ 全量回归与独立 reviewer 复核属 P0-8 / D3。
-## [DEV-0588] 2026-12-23 · v0.11.0 Day1 P0 代码止血（P0-1/P0-2/P0-3 + controls_e2e 复跑）
-
-- **时间**: 2026-12-23（Day1；D0 T0-1/P0-4 见前轮）
-- **类型**: 审计补齐 P0 修复（F-01 / F-02 / F-03）
-- **关联模块**: `api:action_ops`, `license:gate`, `services:advice`, `services:approval_flow`, `api:agents(退役)`, `audit:controls_e2e`
-- **关联文件**: `backend/api/action_ops_api.py`、`backend/license/gate.py`、`backend/exceptions.py`、`backend/services/advice_service.py`、`backend/services/approval_flow_service.py`、`backend/api/agents_api.py`（删除）、`backend/api/_registry_extensions.py`、`backend/core/routers.py`、`backend/extensions/__init__.py`、`backend/main.py`、新测试 `backend/tests/test_action_ops_generate_api.py` / `test_agents_legacy_retired.py`、扩展 `backend/tests/test_fr16_license.py`、探针迁移 `test_feature_gates.py` / `test_p0_security.py` / `test_b4_auth_default.py`、`docs/audit/controls_e2e_results_2026-12-22.rerun.json`
-- **问题描述**: 2026-12-22 全仓深度审计判不通过，P0 三项：① `POST /api/v1/actions/generate` 必 500（`GenerateActionRequest` 无 `submitted_by` 而处理函数读取）；② 过期许可态下 `advice/adopt` 与 `flow/advance step=adopt` 绕过 `_LOCKED_PREFIXES` 建 Case；③ 旧 `/api/agents/*` 无条件注册、直调 `agent_bridge.run_agent_task` 绕过 engine gate/token/sandbox。
-- **实现思路**: 按计划 §G.0 已生效裁决执行：P0-1 只补模型字段并保缺省兼容；P0-2 把许可判定收进 gate.py 单一源（`LOCKED_MESSAGE` + `locked_extras` + `require_paid_domain`），中间件与服务层 402 信封同 9 键，**不**给 `/api/v1/advice` 整前缀上锁；P0-3 按 D-01=① 删路由面留服务层，走 `_RETIRED_PREFIXES` 410 垫片（先例 `/api/ops/kpi`）。
-- **核心变更**:
-  - P0-1: `GenerateActionRequest` 增 `submitted_by: str = Field(default="user", max_length=64)`；服务 `ActionService.create_with_ai` 原已有该参数，未改签名。
-  - P0-2: `exceptions.py` `HotspotException` 增可选 `extras`，全局 handler 透传给 `_err_response`；`license/gate.py` 增 `LOCKED_MESSAGE` / `locked_extras(domain)` / `require_paid_domain(domain)`（未强制或未锁定直接 return，否则抛 402），中间件改为复用同源文案与字段；`advice_service.adopt` 顶部（confirm 之前，domain=`cases`）与 `approval_flow_service.advance` 首行（解析/分派之前，domain=`approval_flow`）调用；`_LOCKED_PREFIXES` 保留 `/api/agents` 不动（与 D12 切分表 pin 测试一致）。
-  - P0-3: 删除 `backend/api/agents_api.py`；`_registry_extensions` 删两行无条件注册；`backend/main.py` `_RETIRED_PREFIXES` 加 `/api/agents`（detail / `code=E_GONE` / `deprecated_since=0.11.0` / `replacement=/api/agent-engine/sessions` / `sunset_date=0.11.0`）；**垫片缺陷修复**：`register_retired_endpoint_shims` 原默认参数 `_body: dict = body` 被 FastAPI 当请求体注入，POST 410 响应体被请求 JSON 覆盖 → 改工厂闭包生成无参 handler；`core/routers.py` 移除 `agents_api`；`agent_bridge` 服务保留（`execution_plan/enforcer.py` 仍有非路由调用）。
-  - 测试: 新 `test_action_ops_generate_api.py`（3）；新 `test_agents_legacy_retired.py`（5：GET 410 / 五键 / POST 410 `E_GONE` / OpenAPI 无 `/api/agents*` / 全 9 gate 开也不注册 + 模块不可导入）；`test_fr16_license.py` 追加 4 函数 9 用例（过期 adopt 402 + advice 仍 draft + `v1_cases` 行数不变；advance 六 step 全 402 零副作用；免费域 confirm/dismiss/qa/GET flow 200 且 `locked_rule("/api/v1/advice/{id}/adopt","POST") is None`；trial 透传 adopt 200 且 Case +1）；三处既有探针 `/api/agents/available` → `/api/hotspots`。
-  - 数字: `generate_meta --fix` 自动改写（routers 86→**85**、core_routers 76→**75**；services 158 / jobs 58 / collectors 19 / migrations 169 / mcp_tools 21 不变）。
-  - E2E（R-3 合规）: 先备份原件 `/tmp/controls_e2e_results_2026-12-22.audit.json`，复跑输出另存 `docs/audit/controls_e2e_results_2026-12-22.rerun.json`（原件内容保持不动）：`actions_generate_valid_body_500` 500→**400**（`E_VALIDATION`）、`expired_advice_adopt_bypass` 200→**402**、`expired_flow_advance_step_adopt_bypass` 200→**402**，其余控制项结果不变。
-- **测试验证**（本轮实跑）:
-  - `pytest backend/tests/test_action_ops_generate_api.py backend/tests/test_fr16_license.py backend/tests/test_agents_legacy_retired.py backend/tests/test_retired_endpoints_410.py backend/tests/test_core_routers_completeness.py` → 46 passed；`-k "action_ops or actions or case_detail"` → 10 passed
-  - `pytest backend/tests/test_action_ops_generate_api.py -q` → 3 passed
-  - `pytest backend/tests/test_fr16_license.py -q` → 29 passed；`-k "license or approval_flow or advice" -q` → 137 passed
-  - `pytest backend/tests/test_agents_legacy_retired.py backend/tests/test_retired_endpoints_410.py backend/tests/test_core_routers_completeness.py` → 14 passed
-  - `pytest backend/tests/ -k "agents or route_smoke or generate_meta"` → 51 passed；`test_feature_gates.py test_p0_security.py test_b4_auth_default.py` → 93 passed
-  - `python scripts/generate_meta.py --fix && --check` → OK；ruff 触碰文件 All checks passed；`generate_agent_docs.py --check` OK
-  - 全量后端/前端本轮未重跑（Day1 定向范围；P0-8 收口门禁在 D3 重跑全量）
-- **潜在风险**: ① 活实例（`127.0.0.1:8000`）仍运行旧进程代码，410/402 新行为需重启活实例后在活服务可见（当前由临时实例 e2e + pytest 证明）；② `/api/agents` 仍留在 `_LOCKED_PREFIXES`（过期态 POST 由中间件先行 402、GET/trial 态 410），若要移表须同步 D12 切分表与 pin 测试；③ `require_paid_domain` 每调用读 `license_service.get_status()`（本地 KV），开销可忽略但属新读点。

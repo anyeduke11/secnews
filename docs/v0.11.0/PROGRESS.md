@@ -6,7 +6,18 @@
 > 最新门禁（2026-12-23 v0.11.0 Day1 P0 止血，DEV-0588）：定向 pytest 全绿（action_ops_generate_api 3 · fr16_license 29 · license/advice/approval_flow 137 · agents_legacy_retired+retired_endpoints_410+core_routers 14 · agents/route_smoke/generate_meta 51 · feature_gates+p0_security+b4_auth_default 93）· `generate_meta --check` OK（routers **85** / core_routers **75** / services 158 / jobs 58 / migrations 169 / mcp_tools 21）· ruff 触碰文件 All checks passed · controls_e2e 复跑 500→400、两处许可绕过 200→402（原件已备份，结果另存 `.rerun.json`）· 全量后端/前端未在本轮重跑（最近全量见上一行 DEV-0583）。
 > 最新门禁（2026-12-23 v0.11.0 Day2 PRD draft.5 + K1 口径，DEV-0589）：`pytest -k "kernel_kpi or kpi"` → **20 passed** · ruff（`kernel_kpi_service.py` / `test_kernel_kpi.py`）All checks passed · `generate_meta --check` OK（85/75/158/58/19/169/21）· `generate_agent_docs.py --check` OK · PRD 旧口径 Grep（`D17`/`≥5 天`/`desktop/main.js`/`25/25`/`82 routers`/`5089`/`D9-D17`）= 0 · 活库只读复算 K1 主口径 1/708=0.14%（旧 ingested 1/1080=0.09%）· 全量后端/前端未在本轮重跑（P0-8 收口门禁在 D3）。
 > 最新门禁（2026-12-23/24 v0.11.0 P1/P2 审计补齐，实现侧自检）：定向 pytest **291 passed**（P1/P2 新测试 + 既有引擎/门控/路由冒烟）· 前端 **132 files / 946 passed**（新增 `advice.flow.contract.test.ts`）· tsc 0 错 · `generate_meta --check` OK（routers 85 / core_routers **79** / services 158 / jobs 58 / migrations 169 / mcp_tools 21）· `generate_agent_docs --check` OK · `check_prose_numbers --check` OK · ruff All checks passed · 全量后端未在本轮复跑（上次全量 5,327 passed / 18 env-fail `sandbox-exec` / 5 skipped）。
-> 最后更新：2026-12-23（Day2 收尾）
+> 最后更新：2026-12-26（R1 剃刀批次收口）
+
+## 最新完成（R1 剃刀批次「死面收口」，2026-12-26）
+
+> 依据 `docs/v0.11.0/RAZOR_2026-12-26.md` §4 范围 1–5，owner 四张决策卡全按建议（卡1=A/卡2=A/卡3=A/卡4=B）。本轮门禁实测：后端 **5,455 passed / 5 skipped（550.18s）** · 前端 **132 files / 946 passed** · tsc rc=0 · `generate_meta --check` OK（58 jobs / 19 collectors / **85 routers** / 158 services / 79 core_routers / 169 migrations / 21 mcp_tools，均不变）· `generate_agent_docs --check` OK · `check_prose_numbers --check` OK · OpenAPI **345 paths / 394 operations**（原 346/395）。
+
+- **范围1 旧 KL legacy 13 → 410 + 删实现**（决策卡 1=A）：`backend/retired_shims.py`（新，从 `main.py` 抽出退役前缀表 + 注册函数）新增 13 条前缀（旧 KL 9 + reports 2 + secnews 2），五键信封 `code=E_GONE`，replacement 按 `zero_consumption_disposition_2026-12-22.md` §1。删 `kl_pipeline_api.py` 9 handler（241→120 行）、`reports.py` daily/monthly、`secnews_dashboard_api.py` feed/knowledge。`test_zero_consumption_guard.py` 由「隐藏」断言改「410 五键」断言（13 条逐条 410）；`test_kl_path_traversal.py` 保留存储层白名单回归 + 端点 410 守卫。
+- **范围2 `/api/v1/signals` → 410**（决策卡 3 前半）：`v1_signals_api.py` 清空 handler（保留空 router 免 loader 改动），端点转 410；`scripts/t085_golden_walkthrough.py` S02 由「200+items」改「期望 410 E_GONE」；OpenAPI 395→394。底层 `signal_service`/`v1_evidence_service` 与两表保留（DROP 属数据批次 162，另批）。
+- **范围3 `_LOCKED_PREFIXES` 删 `/api/agents`**：`license/gate.py` 摘 `/api/agents`（已 410 不可写），`test_fr16_license.py` 钉值同步删除并加「`/api/agents` 写 = None」断言。
+- **范围4 `scripts/cleanup_session_keys.py`**（新，默认 dry-run / `--apply` 才写 / 按 `updated_at` 保留近 30 天 / 先备份 / 原子写）：`test_cleanup_session_keys.py` 5 用例。活库实测：638 键全部在 30 天窗内（最老 2026-12-02，23.8 天），dry-run **剪除 0** → 无需 apply。
+- **范围5 `audit_zero_consumption_endpoints.py` 修两类假阳性**（决策卡 4=B 前半）：① 常量基址模板 8 条（`${SOURCES_URL}/custom` 等，先提取 `const NAME='/api/...'` 再还原）；② 中段动态参数 1 条（`/api/recommend/{entity_type}/{entity_id}`）；并修脚本自污染（扫描时排除审计脚本自身）。strict 零消费 **74→65（−8 −1）**，`--no-fix` 可复现旧 74；非前端消费 9 条（MCP 7 + builtin_fetch 2）单列不计入前端消费。新快照 `docs/audit/zero_consumption_2026-12-26.json`。**口径变更单列，旧 74 与新 65 不混算**。
+- **决策卡 4=B 后半（「零消费数不得增加」CI 守卫）**：本轮**未落地**——该守卫须钉一个随前端/端点变动的绝对基线数字（脆弱基线），与「不加脆弱基线」条件冲突，登记为下批待办（详见 DEV 条目「未完成」）。
 
 ## 最新完成（Day4+ · P1/P2 审计补齐，2026-12-23 晚~24 凌晨）
 

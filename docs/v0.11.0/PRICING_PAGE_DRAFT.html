@@ -50,15 +50,15 @@
 <div class="wrap">
 
   <h1>hotspot<span class="pill">单机 · 本地数据</span></h1>
-  <p class="sub">为安全研究员打造的个人情报工作台：采集 19 路信源（安全/AI 为主）→
-  质量门禁 → LLM-Wiki 知识库 → 研判与行动链 → Pi 智能体执行。一台机器一份授权；付费形态（买断或订阅）待定。</p>
+  <p class="sub">为安全研究员打造的个人情报工作台：采集 19 路信源（安全 / AI / 科技为主）→
+  14 道质量门禁 → LLM-Wiki 知识库 → 研判与行动链 → Pi 智能体执行。一台机器一份授权；付费形态（买断或订阅）待定。</p>
 
   <div class="notice card" style="margin-top:24px">
     <strong>诚实声明（先读这段）</strong>
     <ul>
       <li>hotspot 是<strong>单机应用</strong>：所有数据存放在你自己的机器上，没有云端账号，我们不接触你的数据。</li>
-      <li>「本地运行 ≠ 数据不出域」：知识库与资讯留在本机，但<strong>AI 能力需要你自备 LLM API 凭据</strong>（Anthropic / OpenAI / 本地 ollama 等），调用时内容会发往所选供应商。不想外发？可以只开本地模型通道，或全程离线使用「知」的部分。</li>
-      <li>LLM 供应商故障时产品进入<strong>降级模式</strong>：界面明确标注哪些 AI 功能暂不可用，历史数据与规则链照常工作——我们不会让故障伪装成功。</li>
+      <li>「本地运行 ≠ 数据不出域」：知识库与资讯留在本机，但<strong>AI 能力需要你自备 LLM API 凭据</strong>（默认三云主链 Agnes / SenseNova / 七牛云，pi 子进程兜底；也支持 OpenAI 兼容服务与本地 ollama），调用时提示词与摘录会发往所选供应商。经 pi 子进程的出站会过本机网关的脱敏与 TLP 分级，并落<b>不含原文</b>的审计文件 <span class="mono">data/agent-engine/gateway-audit.jsonl</span>；直连三云 / OpenAI 兼容通道按你填的地址直发，不经该网关。不想外发？可以只开本地模型通道，或全程离线使用「知」的部分。</li>
+      <li>LLM 供应商故障时<strong>故障显式可见</strong>：界面按 provider 标注实测成功率与失败原因，并标明哪些 AI 功能暂不可用、哪些走固定池/静态兜底；历史数据与规则链照常工作——我们不会让故障伪装成功，也不虚构成功率（样本不足记「未评估」）。</li>
     </ul>
   </div>
 
@@ -72,8 +72,8 @@
       <div class="tier">FREE · 永久</div>
       <ul>
         <li>19 路信源采集 + 14 道质量门禁</li>
-        <li>知识库 / LLM-Wiki / SM-2 复习 / 语义搜索</li>
-        <li>研判队列：情报确认、建议生成（advice 域）、告警浏览</li>
+        <li>知识库 / LLM-Wiki / SM-2 复习 / 全文检索（FTS5）</li>
+        <li>研判队列：情报确认、建议生成（advice 域）、告警浏览<span class="pill" style="margin-left:6px">Copilot 起草与提案创建属付费面</span></li>
         <li>行动链<strong>只读浏览</strong>（历史 run / 回执可查）</li>
         <li>学习回路面板（阅读回流与复用统计）</li>
       </ul>
@@ -93,7 +93,7 @@
   <h2>能力对照</h2>
   <table>
     <tr><th>能力</th><th>免费</th><th>PRO</th></tr>
-    <tr><td>资讯采集 / 质量门禁 / 趋势</td><td class="y">✔</td><td class="y">✔</td></tr>
+    <tr><td>资讯采集 / 质量门禁 / 日报周报</td><td class="y">✔</td><td class="y">✔</td></tr>
     <tr><td>知识库 / Wiki / 复习 / 标注收藏</td><td class="y">✔</td><td class="y">✔</td></tr>
     <tr><td>研判队列（确认 / 建议 / 回退留痕，advice 域）</td><td class="y">✔</td><td class="y">✔</td></tr>
     <tr><td>情报流建议卡（Copilot draft-judgment，proposals 域）</td><td class="n">试用到期后锁定</td><td class="p">✔</td></tr>
@@ -107,13 +107,13 @@
   <h2>价格</h2>
   <div class="card">
     <p class="price">定价即将公布</p>
-    <p class="sub" style="margin:6px 0 0">正式版价格与付费形态（买断 / 订阅）将在首批试用窗口结束后由作者裁决公布（D16：本版只出素材与切分表，价位留观察窗；原则：不高于一次咨询时薪，升级内含）。你可以先在下方留下意向，发布时第一时间收到通知。</p>
+    <p class="sub" style="margin:6px 0 0">正式版价格与付费形态（买断 / 订阅）将在首批试用窗口结束后由作者裁决公布（D16：本版只出素材与切分表，价位留观察窗后定；不写未裁决的权益承诺）。你可以先在下方留下意向，发布时第一时间收到通知。</p>
   </div>
 
   <h2>意向登记</h2>
   <div class="card">
-    <p style="margin:0 0 4px">留个邮箱，定价与正式版发布时通知你（本页为静态素材：提交动作在正式版接入表单服务，当前版本请直接回信作者）。</p>
-    <form action="mailto:OWNER@example.invalid" method="post" enctype="text/plain">
+    <p style="margin:0 0 4px">留个邮箱，定价与正式版发布时通知你（本页为静态素材：提交动作在正式版接入表单服务；当前版本点击「登记意向」会调起你的邮件客户端，直接发给作者 GitHub 公开邮箱）。</p>
+    <form action="mailto:anyeduke11@users.noreply.github.com" method="post" enctype="text/plain">
       <input type="email" name="email" placeholder="you@example.com" aria-label="邮箱">
       <button type="submit">登记意向</button>
     </form>

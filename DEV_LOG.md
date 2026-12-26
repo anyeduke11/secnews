@@ -1,9 +1,43 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0588_DEV-0588.md`](docs/devlog/archive-DEV-0588_DEV-0588.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0589_DEV-0589.md`](docs/devlog/archive-DEV-0589_DEV-0589.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0603] 2026-12-26 · v0.11.0 对外口径校准（K1 0.12%→实测 0.23%）+ 定价素材刷新 + 剃刀化方案与决策卡
+
+- **时间**: 2026-12-26
+- **类型**: 对外文档口径校准（文档）+ 定价素材刷新（文档）+ 剃刀化方案（文档级，不含代码删除）
+- **关联模块**: `docs:v0.11.0-prd`, `docs:v0.11.0-design`, `docs:v0.11.0-demo`, `docs:v0.11.0-pricing`, `docs:v0.11.0-razor`, `readme`, `live-db:hotspot`
+- **关联文件**: `docs/v0.11.0/V0.11.0_PRD.md`（draft.7）、`docs/v0.11.0/V0.11.0_PRODUCT_DESIGN.md`、`docs/v0.11.0/v0.11.0-frontend-demo.html`、`docs/v0.11.0/RELEASE_NOTES_v0.11.0.md`、`docs/v0.11.0/PRICING_PAGE_DRAFT.html`、`docs/v0.11.0/FR18_SPLIT_REVIEW.md`、`docs/v0.11.0/RAZOR_2026-12-26.md`（新）、`README.md`
+- **问题描述**: ① 对外文档仍以 12-02/12-10 旧快照作为当前判定——PRD 摘要写「K1 已达标 7.53%」，与 2026-12-26 活库实测 0.23% 相反；RELEASE_NOTES 写 MCP「16/21」而 D-05=① 后默认已 21/21；② 定价素材（FR-18）声明段仍含 D-02 已撤销的「降级模式产品化」提法，且「脱敏/TLP 可在设置页审计查询」的覆盖范围未写清（实测脱敏只覆盖 pi 出站，三云直连不经网关）；③ 剃刀化缺按 2026-12-26 现状重做的复杂度盘点与 owner 决策卡。
+- **实现思路**:
+  - **不编造数字**：全部换为 `backend/hotspot.db` 只读（`mode=ro`）实测，每条写清实测时刻 + 口径 + 分子/分母 + 复跑命令；旧快照保留但逐条标注「旧快照，已被 2026-12-26 实测取代」。
+  - **定价素材按代码事实核对**：锁表逐条对 `license/gate.py::_LOCKED_PREFIXES`（9 前缀 + alerts 仅 POST）；试用天数对 `TRIAL_DAYS=14`；MCP 对 `MCP_TOOLS` 21 条 + 默认 gate 下 OpenAPI 21/21；onboarding 5 步对 `ONBOARDING_STEPS`；「双签 run」对 `run_ledger_service` 保留；「语义搜索」无 embedding 实现 → 改「全文检索（FTS5）」；「趋势」端点早已退役 → 改「日报周报」；类目分布实测 tech 占多 → 「安全 / AI / 科技为主」。
+  - **剃刀只出方案**：零消费审计 strict 74 条，核出 8 条常量基址假阳性 + 1 条中段动态假阳性 + 9 条非前端消费（MCP 7 / builtin_fetch 2）→ 真零消费 56 条；装饰表旧结论更正（`advice_suppressions`/`v1_materials`/`v1_evidence_receipts` 是活表，`v1_signals`/`v1_subjects` 停写 24 天+）。
+- **核心变更**:
+  - PRD 升 draft.7：§0 摘要四条、§1.1 架构与测试基线（5,441 passed / 132 files 946 passed / 346 paths 395 ops）、§1.2 三内核表、§1.5 标注历史快照、§1.6 MCP 21/21、§1.7 G1-G5 校准、§7 唯一表全表重写（每行带 SQL 口径与复跑命令）、FR-18 问题陈述标注「16/21 为 2026-12-13 时点」。
+  - 设计方案：新增 §1.0 事实底座（2026-12-26 实测 7 行）+ 「知链已达标」结论推翻；§9 按 D-02/D18 重写「AI 故障显式可见」，删「降级模式产品化」措辞。
+  - 演示原型：KPI 卡/漏斗/今日三件事/死账队列/告警/产出目录/onboarding 通道检测全部换实测值，按钮触发的状态翻转标注「模拟」；内嵌 JS 过 `node --check`。
+  - RELEASE_NOTES：诚实注记改 D-02/D18 口径 + pi 98.82% / agnes 61.77% 实测 + MCP 21/21；新增 KPI 实测表与复跑命令。
+  - README：MCP「16 read」→ 实测「14 read」；FAQ 的 `/api/agents/run` → `/api/agent-engine/*`（旧面 410）。
+  - 定价页：诚实声明三条按实况重写（pi 网关边界写清）；免费卡补「Copilot 起草与提案创建属付费面」；删「升级内含」等未裁决承诺；`mailto:` 改仓库已公开的 owner 邮箱；补 14 道门禁与 FTS5 措辞。
+  - FR18_SPLIT_REVIEW：§1 表按 2026-12-26 复跑重建 + 服务层兜底说明；§3 registry 实测 21 行、默认 gate 21/21；§6 N1 改「已由 D-05=① 解决，仅剩 owner 关单」；§5 送审清单刷新。
+  - 新增 `RAZOR_2026-12-26.md`：复杂度现况 12 行、零消费口径修正、逐部件去留表 11 组、4 张决策卡、R1 剃刀批次可数验收与「不要」。
+- **测试验证**（本轮实跑）:
+  - `python3 scripts/generate_meta.py --check` → OK（58/19/85/158/79/169/21）
+  - `python3 scripts/generate_agent_docs.py --check`、`scripts/check_prose_numbers.py --check`、`scripts/harness_analyze.py --check` → 均 OK（exit 0）
+  - `.venv/bin/python3 -m pytest backend/tests/test_zero_consumption_guard.py backend/tests/test_mcp_default_exposure.py backend/tests/test_fr18_mcp_tools.py backend/tests/test_fr16_license.py -q` → **45 passed**
+  - MCP 默认可解析复跑：`openapi paths=346 ops=395`，`resolvable 21/21 (read=14 write=7)`
+  - 活库只读：MCP registry **21 行全 enabled=1**；K1 **2/874=0.23%**（ingested 对照 2/1,234=0.16%）；溯源 **109/109**；生产 run **3**；adoption **1** 真实 + attention **2**；critical 未 ack **0/205**
+  - 零消费审计：strict **74/395**（12-22 为 80/398）；修正后真零消费 **56**
+  - 定价页 HTML 结构校验（`html.parser` 栈匹配）0 错误；敏感措辞（`OWNER@example.invalid` / `降级模式` / `升级内含` / `语义搜索` / `咨询时薪`）全部 0 命中
+- **潜在风险**:
+  - ① 活库数字随采集增长（hotspots 7 日 +1,218/日增量），文档内所有数字均带实测时刻，复跑须同时刻口径对比；
+  - ② 零消费审计的两类误差（常量基址、中段动态参数）尚未修工具，已在 RAZOR §1.1 登记并列入 R1；
+  - ③ 剃刀化未删任何代码（owner 未授权）；4 张决策卡等 owner 裁决后才可执行 R1；
+  - ④ 定价页 `mailto:` 使用 SECURITY.md 已公开的 GitHub 隐私邮箱，仍待 owner 在送审清单确认是否同意对外使用；
+  - ⑤ 未 push、未打 tag；观察记录/审计账本/reviewer 文件均未改动（只读引用）。
 ## [DEV-0602] 2026-12-26 · v0.11.0 观察窗 t0_new 落盘 + 活库首个生产 run 闭环 + FR-9 存量清零与归因更正
 
 - **时间**: 2026-12-26
@@ -309,23 +343,3 @@
   - `.venv/bin/python3 scripts/generate_meta.py --check` OK（85 routers / 79 core_routers / 158 services / 58 jobs / 19 collectors / 169 migrations / 21 mcp_tools）
   - `.venv/bin/python3 scripts/generate_agent_docs.py --check` OK；`scripts/check_prose_numbers.py --check` OK；`ruff check backend` All checks passed
 - **潜在风险**: ① 全量后端 pytest 未在本轮复跑（上次全量 5,327 passed / 18 env-fail `sandbox-exec` / 5 skipped，环境限制，非回归）；② 独立复核见 `reviews/B-v0110-P1.md` 与 `reviews/B-v0110-P1-r2.md`（#2 对象参数/#3 后端真实路由/#5a 默认不回填均复验成立；跨端 UI 点击整链、tuple/键名非常规参数、引擎取数 opt-in 运行语义为登记残留）；③ P2-2 的 36 个运维端点为保留清单、未转 CLI；④ FR-17 干净机、FR-12 非 intel 真实样本、P0-7 生产 run 需 owner；⑤ `outbound.prepare` 对 tuple/set/None 等非常规 arguments 已 fail-closed（source=`unsupported_tool_arguments`）。
-## [DEV-0589] 2026-12-23 · v0.11.0 Day2 PRD draft.5（硬伤 P1–P9）与 K1 口径统一（P0-5 / P0-6）
-
-- **时间**: 2026-12-23（Day2）
-- **类型**: 文档口径收口 + K1 分母口径修复（审计补齐 P0-5 / P0-6）
-- **关联模块**: `docs:prd`, `services:kernel_kpi`, `tests:kernel_kpi`, `audit:prd_alignment`
-- **关联文件**: `docs/v0.11.0/V0.11.0_PRD.md`、`backend/services/kernel_kpi_service.py`、`backend/tests/test_kernel_kpi.py`、`docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-22.md`、`docs/v0.11.0/PROGRESS.md`、`docs/superpowers/plans/2026-12-22-v0.11.0-audit-remediation.md`
-- **问题描述**: 2026-12-22 审计 §1.2 列 PRD draft.4 硬伤 P1–P9（D17/D18 并存、FR-4 三重门槛、FR-2 口径冲突与 pi 无 baseline、头部基线/tag 过时、§1.1 数字过时、drill 口径错误、无样本放行≠达成、FR-15 实现写错、K1 双口径）；且 `kernel_kpi_service.k1_conversion` 分母用 `ingested_at` 与 PRD `published_at` 不一致（1/1083=0.09% vs 1/766=0.13%）。
-- **实现思路**: 按 §G.0 已生效裁决（D-02/D-03/D-04）统一口径：PRD 只留 D18、观察窗门槛单一化、FR-2 固定窗口 per-provider + `not_evaluated`；K1 主值切 `published_at`+quality≥60，并保留 `ingested_at` 对照字段（D-04=①+③），返回字段向后兼容。
-- **核心变更**:
-  - PRD 升 `v0.11.0-draft.5`（2026-12-23）：P1–P9 全消解；§9 新增发布门三态表（pass/fail/not_evaluated，not_evaluated 单列不记通过）；F5 字段级口径补全（FR-3/5/6/7/9/10/11/16/18）；FR-5 端点纪律登记（不增端点 + `escalate` / 旧 `/api/agents/*` 410 退役）；附录 A 改 macOS 可用 `python3` 只读连接；附录 B 修订记录更新。
-  - `kernel_kpi_service.k1_conversion`: `denominator` = `hotspots WHERE published_at >= since AND COALESCE(quality_score,0) >= 60`；新增 `intel_rows_published`（同值）与 `intel_rows_ingested`（`ingested_at >= since` 对照）；`value/numerator/trace_rate/traced/intel_rows/source` 保留；模块 docstring 与 `source` 说明同步 D-04。
-  - 测试 `test_kernel_kpi.py`: 新 `_hotspot_window` helper；新增 `test_k1_denominator_is_published_at_with_quality_gate`（A published 内/ingested 外、B 反之、C quality=30、D quality=60 边界 → 主分母 2 / 旧口径 3；trace_rate 不受口径影响）与 `test_k1_zero_published_denominator_returns_none`（主分母 0 → `value=None`，`intel_rows_ingested=1` 可区分）；既有 `test_k1_conversion_and_traceability` 独立 SQL 改 D-04 口径。
-  - 审计留痕 §6：P1–P9 对照表、K1 只读复算与归因（供给枯竭为主 + 口径差为辅，trace 未坏）、代码联动表、未决事项与复验日期。
-- **测试验证**（本轮实跑）:
-  - `.venv/bin/python3 -m pytest backend/tests/ -k "kernel_kpi or kpi" --tb=short -q` → 20 passed, 5348 deselected
-  - `python3 scripts/generate_meta.py` → `{"jobs": 58, "collectors": 19, "routers": 85, "services": 158, "core_routers": 75, "migrations": 169, "mcp_tools": 21}`；`--check` OK；`generate_agent_docs.py --check` OK
-  - `ruff check backend/services/kernel_kpi_service.py backend/tests/test_kernel_kpi.py` → All checks passed
-  - PRD 旧口径 Grep（`D17`/`≥5 天`/`desktop/main.js`/`25/25`/`82 routers`/`82 /`/`5089`/`D9-D17`）→ 0 命中
-  - 只读复算（2026-12-23T01:58Z since）：published+quality≥60 = 708、ingested = 1080、knowledge 7d = 1 → 主值 0.14%、旧口径 0.09%
-- **潜在风险**: ① `scripts/drill_v3.py::conversion_rate_7d` 仍用 `ingested_at`（不在 P0-6 Files，已登记 P2-3 同步，未静默）；② PRD draft.5 落盘日期取实际系统日期 2026-12-23（计划写 2026-12-22），全文一致；③ 全量回归与独立 reviewer 复核属 P0-8 / D3。

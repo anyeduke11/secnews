@@ -4,22 +4,30 @@
 > （免费层能力=代码实测）；MCP 卡片组件测试 ≥2；配置导出与
 > mcp_integration.md 口径一致」。
 > **本文 + `PRICING_PAGE_DRAFT.html` 是送审对象；「评审通过」只能由 owner 给出，
-> 实现侧不自评。** 复核基线：HEAD=34ce78d5（R4 三视角复验 2026-12-13 全回，
-> N1 量化见 §6；R1-R3 基线 FR-14/18 commit）。
+> 实现侧不自评。** 复核基线（**2026-12-26 刷新**）：HEAD=01fbabde；`backend/hotspot.db`
+> 只读实测（`mode=ro`）+ 默认 gate 下 `backend.main.app.openapi()` 实测；R4 三视角
+> 历史结论（2026-12-13，HEAD=34ce78d5）保留用于对照，N1 状态见 §6。
 
 ## 1. 切分表 vs 代码锁定逻辑对照（D12=a+b）
 
 锁定真源：`backend/license/gate.py _LOCKED_PREFIXES`（expired 态生效；GET 一律
 放行；`paid_locked()` 实时判定，P95 口径见 DEV-0551）。
 
-| 能力（设计方案 §6.3） | 表内声明 | 代码实测（2026-12-13） | 一致性 |
+| 能力（设计方案 §6.3） | 表内声明 | 代码实测（2026-12-26 复跑） | 一致性 |
 |---|---|---|---|
-| 资讯采集/质量门禁/研判队列 | 免费✅ | `/api/refresh* /api/intel* /api/v1/advice*` 写面不在锁表（实测前缀：advice 路由 = `/api/v1/advice`，采集触发 = `/api/refresh`；`/api/collect*` 不存在） | ✅ 一致 |
+| 资讯采集/质量门禁/研判队列 | 免费✅ | `/api/refresh* /api/intel* /api/v1/advice*` 写面不在锁表（`locked_rule` 实测均 None；advice 路由 = `/api/v1/advice`，采集触发 = `/api/refresh`；`/api/collect*` 不存在） | ✅ 一致 |
 | 知识库/LLM-Wiki/复习 | 免费✅ | `/api/knowledge* /api/annotations /api/wiki/*` 不在锁表 | ⚠ 见边界① |
-| 行动链（审批/run/回执） | 免费=只读浏览 | `cases/actions/runs/proposals/artifacts` 写锁、GET 通 | ⚠ 见边界② |
-| Pi agent 执行体 | 免费❌ | `/api/agents /api/agent-engine` 写锁 | ⚠ 见边界③ |
-| MCP 21 tools | 免费❌ | `/api/mcp` 写锁 + SSE 挂载期判定（main.py） | ⚠ 见边界④ |
+| 行动链（审批/run/回执） | 免费=只读浏览 | `cases/actions/runs/proposals/artifacts` 写锁、GET 通（`GET /api/proposals` → None） | ⚠ 见边界② |
+| Pi agent 执行体 | 免费❌ | `/api/agents /api/agent-engine` 写锁（`/api/agents` 另由 410 垫片整体退役，见 §6 N1 附注） | ⚠ 见边界③ |
+| MCP 21 tools | 免费❌ | `/api/mcp` 写锁 + SSE 挂载期判定（`main.py:125` `paid_locked()` 时不挂载） | ⚠ 见边界④ |
 | 告警闭环 ack | 免费=浏览 | `/api/observability/alerts` 仅 POST 锁 | ✅ 一致 |
+
+> **服务层兜底（F-02，2026-12-26 复核）**：`require_paid_domain` 有两处调用——
+> `advice_service.adopt`（域=`cases`）与 `approval_flow_service.advance`
+> （域=`approval_flow`）。这两条是免费域前缀内的付费动作，靠服务层先判后动，
+> 与上表「行动链免费=只读」一致。定价页免费层「建议生成」指 `advice/generate*`、
+> `confirm`、`dismiss`（不锁），而 `adopt`（升格立项）属付费面——已按此在
+> 定价页免费卡加注「Copilot 起草与提案创建属付费面」（R3-P4 处置）。
 
 ## 2. 待 owner 裁决边界（4 项，含观察池 N-2 复验）
 
@@ -56,89 +64,94 @@
 
 - 清单：GET **/api/settings/mcp/tools**（ungated 读面，R2-P1-1 回改——原
   /api/mcp/tools 属 extensions.mcp 调试门默认 false，设置卡 404 断链）。
-  registry 现状：**活库实测仍 23 行（含 dsh_analyze/dsh_session，2026-12-13
-  复跑确认）**；seed prune 收敛 21 要等下次**非锁定态**后端启动才执行
-  （main.py:126 `not paid_locked()` 分支，expired 态不 seed/prune——R3-P2
-  登记观察）；收敛语义由 test_seed_prunes_stale_on_startup 钉，空表读面
-  回退代码清单（note 如实声明）。
+  registry 现状（**2026-12-26 活库只读实测：21 行，全部 enabled=1，无 dsh_\* 残留**）：
+  R3-P2 登记的 23 行已随一次非锁定态重启按 seed prune 收敛（许可 `state=active`
+  非锁定，`main.py:125` `not paid_locked()` 分支已执行）。
+- 默认 gate 可解析率（**2026-12-26 复跑：21/21**，read 14 + write 7）：
+  构造 `backend.main.app.openapi()` 逐条校验 `MCP_TOOLS` 的 `fastapi_path+method`
+  → 全部存在；`test_mcp_default_exposure.py` 2 passed、`test_fr18_mcp_tools.py`
+  10 passed。D-05=①（4 个 MCP router 升 core）已使「16/21」成为历史。
 - 启停：每行 role=switch → `PUT /api/settings/mcp/tools/{name}/enabled`；
   registry 持久化，**暴露面重启后生效**（与全局 toggle 同时序语义，UI toast
   注明）；新测试 2 用例（成功 PUT+乐观更新 / 失败回滚+提示）。
 - 配置导出：`build_mcp_config_payload`（stdio 含服务端推导 cwd + sse url）—
   与 `docs/mcp_integration.md` 口径抽查一致（§4 复跑）。
 
-## 4. 复跑命令
+## 4. 复跑命令（2026-12-26 实测版本）
 
 ```bash
-# 锁表实测（本文 §1 数据源）
+# 锁表实测（本文 §1 数据源；2026-12-26 复跑输出 9 前缀 + alerts 仅 POST）
 .venv/bin/python3 - <<'PY'
-from backend.license.gate import _LOCKED_PREFIXES
+from backend.license.gate import _LOCKED_PREFIXES, locked_rule
 for p, ms in _LOCKED_PREFIXES.items(): print(p, sorted(ms))
+print("GET /api/proposals:", locked_rule("/api/proposals", "GET"))
 PY
-# MCP registry 与清单一致 + 过滤 fail-open
-.venv/bin/python3 -m pytest backend/tests/test_fr18_mcp_tools.py -q   # 10 passed
-cd frontend && npx vitest run src/components/settings/MCPSettingsCard.test.tsx  # 13 passed
-# 导出 vs mcp_integration.md 对照（注意: 活库 seed 未收敛前 config 口径为 23,
-# 收敛 21 需一次非锁定态重启 — R3-P2; 对照应在重启收敛后复跑一次）
+# MCP 默认可解析率（D-05=①；2026-12-26 实测 21/21，paths 346 / ops 395）
+.venv/bin/python3 - <<'PY'
+from backend.main import app
+from backend.api.mcp_types import MCP_TOOLS
+paths = app.openapi()["paths"]
+ok = sum(1 for t in MCP_TOOLS
+         if t["fastapi_path"] in paths and t["method"].lower() in paths[t["fastapi_path"]])
+print(f"resolvable {ok}/{len(MCP_TOOLS)}")
+PY
+# 活库 registry 收敛（只读；2026-12-26 实测 21 行全 enabled=1）
+sqlite3 "file:backend/hotspot.db?mode=ro" \
+  "select count(*), sum(enabled) from mcp_tool_registry;"
+# 守卫测试（2026-12-26 复跑：10 + 2 + 29 passed）
+.venv/bin/python3 -m pytest backend/tests/test_fr18_mcp_tools.py -q
+.venv/bin/python3 -m pytest backend/tests/test_mcp_default_exposure.py -q
+.venv/bin/python3 -m pytest backend/tests/test_fr16_license.py -q
+# 前端 MCP 卡片
+cd frontend && npx vitest run src/components/settings/MCPSettingsCard.test.tsx
+# 导出 vs mcp_integration.md 对照（registry 已收敛 21 后复跑）
 curl -s localhost:8000/api/settings/mcp/config | python3 -m json.tool
 grep -n "mcpServers\|backend.mcp_stdio_main\|/mcp/sse" docs/mcp_integration.md | head
 ```
 
-## 5. owner 过审清单（送审时逐项打勾）
+## 5. 定价素材送审清单（owner 过审用 · 2026-12-26 送审版，逐项打勾）
 
-- [ ] §1 表定稿（边界①-④裁决结果写回后）
-- [ ] 定价区间占位符处理（D16=观察窗后定价——本版素材留「即将公布」还是内部参考价）
-- [ ] 诚实声明文案（本地运行≠数据不出域原文 + AI 降级模式 R1 如实）
-- [ ] 意向收集形态（纯 mailto / 本地表单落 advice_suppressions 类留痕 / 外链）
-- [ ] 与 onboarding（FR-15）/设置页许可卡（FR-16）话术一致性
-- [ ] §6 N1 决策卡（默认门 MCP 暴露 16/21——解绑 or 豁免+如实）
+- [ ] §1 表定稿（**边界①-④仍待裁决**，见 §2；裁决结果写回后本表才可定稿）
+- [ ] 价位形态（D16=观察窗后定价）：素材已留「定价即将公布」+「买断 / 订阅待裁决」，
+      未写任何价位与权益承诺（N3 已删「升级内含」）
+- [ ] 诚实声明文案：① 单机事实 ②「本地运行 ≠ 数据不出域」原文保留并补「pi 网关
+      脱敏 / TLP 只覆盖 pi 出站，三云直连不经网关」实测边界 ③「故障显式可见」
+      按 D-02/D18 措辞（已删「降级模式产品化」提法）
+- [ ] 意向收集形态：当前 `mailto:` 指向仓库已有 owner 公开邮箱
+      `anyeduke11@users.noreply.github.com`（SECURITY.md 已公开），**是否同意对外
+      使用请 owner 确认**；如换表单服务需另接
+- [ ] 与 onboarding（FR-15，5 步）/设置页许可卡（FR-16，三态 + 激活码）话术一致性
+- [x] ~~§6 N1 决策卡（默认门 MCP 暴露 16/21）~~ → **已由 D-05=① 解决**，
+      2026-12-26 复测 21/21，仅剩 owner 关单
 
-## 6. R4 复验残余（N1 决策卡 + 注记落点）
+## 6. N1 决策卡状态与 R4 其余注记落点
 
-R4 三视角（`reviews/v0.11.0-b5/R4-*.md`）判定：数据面全修复、诚实面通过（附注）、
-api 面通过带一条 P1 尾账 N1。N1 复现命令与实测（`resolvable: 16/21`）见
-R4-api-chain.md §2。
+### N1：MCP 默认门暴露缺 5 工具 —— **代码侧已由 D-05=① 解决（2026-12-23 落地，2026-12-26 复测）**
 
-### N1 决策卡：MCP 默认门暴露缺 5 工具
+历史事实（2026-12-13 记录，保留对照）：MCP server 本体（`feature.mcp`）默认开，但其
+handler 依赖路由——`mcp_adapters`（get_personal_profile / add_favorite）与
+`mcp_phase5_tools.kl_router`（kl_enqueue/status/retry）——随 `extensions.mcp`
+（默认关）不注册；fastapi-mcp 对解析不到的 op id 静默丢弃 → 默认暴露面 16/21。
 
-事实：MCP server 本体（`feature.mcp`）默认开，但其 handler 依赖路由——
-`mcp_adapters`（get_personal_profile / add_favorite）与 `mcp_phase5_tools.kl_router`
-（kl_enqueue/status/retry）——随 `extensions.mcp`（默认关，契约「只控 /api/mcp/*
-调试路由」`mcp_config.py:55`）不注册；fastapi-mcp 对解析不到的 op id **静默丢弃**
-→ 默认暴露面 16/21，而 ungated 卡片宣称 21 全启用。
+R4 建议 (b)（启动期差集 `logger.warning` + 守卫用例）已落地；随后 **D-05=①**
+被 owner 采纳（PRD §10.2 draft.6）：4 个 MCP router（`mcp` / `mcp_adapters` /
+`mcp_agent_tools` / `mcp_phase5_tools`）升为无条件 core（`core_routers` 79），
+`extensions.mcp` 降为纯兼容键。
 
-已落地（本 commit）：R4-api 建议 (b)——`enabled_operation_ids(..., app=)` 启动期
-差集 `logger.warning`（`mcp_registry_service.py`），守卫用例 ×2（gate 关态命中
-5/21 / 全开态零告警）；静默丢弃变响，测试对 gate-off 态不再失明。
-
-- **选项 A**：handler 路由解绑 extensions.mcp（复核者建议 a，语义最正确）
-  - 做法：mcp_adapters + kl_router 注册移入 core 无条件段（CORE_ROUTERS +2、
-    EXTENSION_ROUTERS["mcp"] -2、`test_core_routers_completeness` 双向镜像同步、
-    `generate_meta --fix` core_routers 76→78；routers 总数 86 不变）。
-  - 收益：出厂默认 21/21 如实；契约文字不再自相矛盾；付费卖点数字与卡片一致。
-  - 代价/风险：常开 HTTP 面 +2 路由 5 端点（/api/profile、/api/favorites/by-hotspot、
-    /api/mcp/kl_*）；kl_* 前缀在 /api/mcp/* 之下，须把契约改写为「调试面=mcp.router
-    一族，handler 另论」，前缀语义仍含混（迁 /api/kl-tools/* 则改已导出外部 agent
-    配置与 fastapi_path 声明，动面更大）。
-- **选项 B**：显式豁免 + 如实显示（最小改动）
-  - 做法：注册不动；卡片/文档标注「默认 16，开 extensions.mcp 后 21」；启动差集
-    告警已保不无声；决策台账登记为已知边界行为。
-  - 收益：零 HTTP 面扩张；文案一处改完。
-  - 代价/风险：FR-18「21 tools 可配可导出」的卖点数字仅在调试门开后成立；
-    §1 表「MCP 21 tools」行须同步改口径。
-- **建议**：A（不动前缀，仅改写契约文字）——handler 是 MCP 本体依赖而非调试面，
-  常开代价为 5 个本机回环端点，与既有 core 面同级。owner 若拒绝常开面扩张则取 B，
-  并须同步改 §1 表与卡片文案。
+**2026-12-26 复测（本文 §3 + §4 命令）**：默认 gate 下 21/21 可解析（14 read + 7 write），
+活库 registry 21 行无残留；`test_mcp_default_exposure.py` 2 passed。
+**N1 结论：代码侧已关闭，剩 owner 关单动作**（决策台账 §10.2 已记 D-05=①）。
 
 ### R4 其余注记落点
 
 - **N2**（R4-api N2 与 R4-honesty N2 合并）：未收敛窗卡片渲染 dsh_* 2 行、点击
-  必 404——并入 PROGRESS 观察池⑤（非锁定态重启 seed prune 自愈），一行加固可选
-  （读面按 MCP_TOOLS 名集过滤），不单立条目。
-- **N3**：`PRICING_PAGE_DRAFT.html:110`「升级内含」原则句 = 未裁决付费权益写成
-  承诺 → 并入 §5 过审清单第 2 项（D16 定稿时一并处理）。
-- **N4**：「以安全/AI 为主」严口径约五五开——不构成不实；对外物料若收紧改
-  「安全/AI/科技为主」（观察池，非阻断）。
+  必 404——**2026-12-26 实测已自愈**（registry 21 行无 dsh_*），观察池⑤按此关闭。
+  备份加固（读面按 MCP_TOOLS 名集过滤）仍可选，不单立条目。
+- **N3**：`PRICING_PAGE_DRAFT.html`「升级内含」原则句 = 未裁决付费权益写成
+  承诺 → **2026-12-26 已删**（价格段改为「价位留观察窗后定；不写未裁决的权益承诺」）。
+- **N4**：「以安全/AI 为主」严口径约五五开——不构成不实；2026-12-26 按近 30 日
+  活库类目分布（tech 2,739 / ai 1,318 / paper 1,132 / security 467 / github 384）
+  把对外措辞改为「安全 / AI / 科技为主」（定价页 sub 行已改）。
 - **N5**：`PUT /api/settings/mcp/enabled` 与 `/mcp/tools/{name}/enabled` 不在
   `_LOCKED_PREFIXES`（expired 可翻转 MCP 启停配置）→ 并入边界④裁决记录：④裁 a
-  （stdio 加 paid_locked）则自动无害；裁 b 则本面须同时入锁表。
+  （stdio 加 paid_locked）则自动无害；裁 b 则本面须同时入锁表。**状态：仍待 owner 裁决。**

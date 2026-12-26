@@ -28,6 +28,7 @@ from backend.config.llm_schema import (
     ProviderRetry,
 )
 from backend.services.ai_hub import gateway as gw
+from backend.services.ai_hub import gateway_calls, gateway_stream
 from backend.services.ai_hub import rate_limit as rl
 from backend.services.ai_hub import service as svc_mod
 from backend.services.ai_hub.provider_health import get_provider_health
@@ -715,7 +716,7 @@ def test_gateway_call_openai_retries_429_then_succeeds(monkeypatch) -> None:
             return responses.pop(0)
 
     monkeypatch.setattr(gw.httpx, "AsyncClient", _FakeClient)
-    monkeypatch.setattr(gw, "check_credential_egress", lambda url: url)
+    monkeypatch.setattr(gateway_calls, "check_credential_egress", lambda url: url)
     monkeypatch.setattr(gw.LLMService, "_get_api_key", staticmethod(lambda env, provider=None: "test-key"))
 
     svc = gw.LLMService()
@@ -761,7 +762,7 @@ def test_gateway_call_provider_chat_retries_429_then_succeeds(monkeypatch) -> No
             return responses.pop(0)
 
     monkeypatch.setattr(gw.httpx, "AsyncClient", _FakeClient)
-    monkeypatch.setattr(gw, "check_credential_egress", lambda url: url)
+    monkeypatch.setattr(gateway_calls, "check_credential_egress", lambda url: url)
     monkeypatch.setattr(gw.LLMService, "_get_api_key", staticmethod(lambda env, provider=None: "test-key"))
 
     svc = gw.LLMService()
@@ -798,7 +799,7 @@ def test_gateway_no_retry_config_counts_429_without_cooldown(monkeypatch) -> Non
             return _Resp(429, headers={"Retry-After": "5"})
 
     monkeypatch.setattr(gw.httpx, "AsyncClient", _FakeClient)
-    monkeypatch.setattr(gw, "check_credential_egress", lambda url: url)
+    monkeypatch.setattr(gateway_calls, "check_credential_egress", lambda url: url)
     monkeypatch.setattr(gw.LLMService, "_get_api_key", staticmethod(lambda env, provider=None: "test-key"))
 
     svc = gw.LLMService()
@@ -822,7 +823,7 @@ def test_gateway_provider_key_resolves_config_name_without_provider_name(monkeyp
         cost_alert=CostAlert(), rate_limits=RateLimits(),
     )
     monkeypatch.setattr(gw, "load_llm_config", lambda _path=None: lcfg)
-    monkeypatch.setattr(gw, "check_credential_egress", lambda url: url)
+    monkeypatch.setattr(gateway_calls, "check_credential_egress", lambda url: url)
     monkeypatch.setattr(gw.LLMService, "_get_api_key", staticmethod(lambda env, provider=None: "k"))
 
     class _FakeClient:
@@ -881,7 +882,7 @@ def test_gateway_stream_success_clears_prior_cooldown(monkeypatch) -> None:
             return _StreamResp()
 
     monkeypatch.setattr(gw.httpx, "AsyncClient", _FakeClient)
-    monkeypatch.setattr(gw, "check_credential_egress", lambda url: url)
+    monkeypatch.setattr(gateway_stream, "check_credential_egress", lambda url: url)
     monkeypatch.setattr(gw.LLMService, "_get_api_key", staticmethod(lambda env, provider=None: "k"))
     monkeypatch.setattr(gw.LLMService, "_provider_allowed", lambda self, p: True)
 
@@ -906,7 +907,7 @@ def test_gateway_chat_cancel_event_during_retry_returns_cancelled(monkeypatch) -
         cost_alert=CostAlert(), rate_limits=RateLimits(),
     )
     monkeypatch.setattr(gw, "load_llm_config", lambda _path=None: lcfg)
-    monkeypatch.setattr(gw, "check_credential_egress", lambda url: url)
+    monkeypatch.setattr(gateway_calls, "check_credential_egress", lambda url: url)
     monkeypatch.setattr(gw.LLMService, "_get_api_key", staticmethod(lambda env, provider=None: "k"))
     monkeypatch.setattr(gw.LLMService, "_provider_allowed", lambda self, p: True)
 
@@ -977,7 +978,7 @@ def test_gateway_stream_429_records_cooldown(monkeypatch) -> None:
             return _StreamResp()
 
     monkeypatch.setattr(gw.httpx, "AsyncClient", _FakeClient)
-    monkeypatch.setattr(gw, "check_credential_egress", lambda url: url)
+    monkeypatch.setattr(gateway_stream, "check_credential_egress", lambda url: url)
     monkeypatch.setattr(gw.LLMService, "_get_api_key", staticmethod(lambda env, provider=None: "test-key"))
 
     async def run():

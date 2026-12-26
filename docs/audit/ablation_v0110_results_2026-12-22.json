@@ -1,0 +1,152 @@
+[
+  {
+    "id": "E1",
+    "title": "FR-16 许可过期锁定 + 时钟回拨防御",
+    "with": {
+      "expired_POST_cases": 402,
+      "rollback_2d_future_max_seen_state": "expired",
+      "rollback_reason": "clock_rollback"
+    },
+    "without": {
+      "no_middleware_expired_POST_cases": 200,
+      "no_rollback_guard_state": "trial"
+    },
+    "verdict": "必需",
+    "note": "无中间件则到期后付费面写请求 200 放行；无回拨守卫则改时钟可续用试用"
+  },
+  {
+    "id": "E2",
+    "title": "FR-11 Pi 旁路等效出站（凭据 RED 拒发）",
+    "with": {
+      "blocked": true,
+      "error": "PiUnavailable",
+      "spawned": 0,
+      "audit_lines": 1
+    },
+    "without": {
+      "blocked": false,
+      "spawned": 1,
+      "secret_in_argv": true
+    },
+    "verdict": "必需",
+    "note": "去掉等效检查后凭据原文进入 spawn argv，直接外泄"
+  },
+  {
+    "id": "E3",
+    "title": "FR-10 TLP 自动 RED 与 GREEN 误报降级",
+    "with": {
+      "credential_auto_tlp": {
+        "blocked": true,
+        "source": "auto_red_credentials"
+      },
+      "declared_green_with_email": [
+        "AMBER",
+        "declared_green_downgraded"
+      ]
+    },
+    "without": {
+      "legacy_default_tlp": {
+        "blocked": false,
+        "tlp": "AMBER",
+        "sent_content": "__PII_BEARER_TOKEN_1__"
+      },
+      "legacy_declared_green": [
+        "GREEN",
+        "explicit"
+      ]
+    },
+    "verdict": "必需",
+    "note": "旧默认恒 AMBER 会放行含凭据请求（虽然已令牌化，但按策略应拒发且不留出站记录）"
+  },
+  {
+    "id": "E4",
+    "title": "FR-9 写回白名单默认关 + 路径注入双校验",
+    "with": {
+      "enabled_when_env_unset": false,
+      "bad_id_result": "WriteOpError",
+      "ops_count": 3
+    },
+    "without": {
+      "enabled_if_default_on": true,
+      "unchecked_path": "/api/observability/alerts/../../admin/delete/ack"
+    },
+    "verdict": "必需",
+    "note": "默认开会把写工具无条件下发给 agent；去掉校验可路径穿越到任意 POST 端点"
+  },
+  {
+    "id": "E5",
+    "title": "FR-8 读取面 GET-only + 静态路径白名单",
+    "with": {
+      "registered_endpoints": 11,
+      "bad_registrations": {
+        "POST": "RegistryError",
+        "dynamic": "RegistryError",
+        "relative": "RegistryError"
+      }
+    },
+    "without": {
+      "without_checks": "POST/动态路径/相对路径均可进入 builtin_fetch 白名单"
+    },
+    "verdict": "必需",
+    "note": "去掉断言后 agent 可登记写方法或任意路径，破坏只读 fail-closed"
+  },
+  {
+    "id": "E6",
+    "title": "FR-3 画像相关性三态（trial 区间不静默丢弃）",
+    "with": {
+      "created": 3,
+      "low_relevance_flags": [
+        1,
+        1,
+        1
+      ]
+    },
+    "without": {
+      "created_without_trial": 0
+    },
+    "verdict": "必需（条件性）",
+    "note": "4 个画像仍可能命中 trial 区间；无 trial 时 0.3~0.5 命中全部被阻断，回到 381 条全阻断的老路"
+  },
+  {
+    "id": "E7",
+    "title": "FR-13 阅读行为事件回流接线",
+    "with": {
+      "before": 0,
+      "record_ok": true,
+      "after": 1
+    },
+    "without": {
+      "without_wiring_total_events": 0
+    },
+    "verdict": "必需（当前未激活）",
+    "note": "面板/学习回路的唯一数据源；活库 attention_events=0，说明接线已写但前端尚未产生事件"
+  },
+  {
+    "id": "E8",
+    "title": "FR-2 AI 降级模式状态机（实时判定 + owner 注册豁免）",
+    "with": {
+      "all_down_available": false,
+      "any_up_available": true,
+      "registered_active_even_when_available": true,
+      "registered_present": true
+    },
+    "without": {
+      "without_registration_path_active": false
+    },
+    "verdict": "机制必需（运行未启用）",
+    "note": "活库 settings 无 llm_degraded_mode 且 pi 仍被判 usable → 当前 active=False，FR-2 阻断未解"
+  },
+  {
+    "id": "E9",
+    "title": "FR-15→FR-3 画像供给链（无画像则建议全阻断）",
+    "with": {
+      "profiles_in_live_db": 4,
+      "preset_profiles": 2
+    },
+    "without": {
+      "created_with_0_profiles": 0
+    },
+    "verdict": "必需（有预置包兜底后，onboarding 是补充不是唯一供给）",
+    "note": "live 已有 2 条预置 + 2 条用户画像；onboarding 的边际必要性在首启画像选择，不在避免零画像"
+  }
+]

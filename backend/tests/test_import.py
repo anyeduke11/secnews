@@ -42,6 +42,7 @@ def isolated_import(monkeypatch: pytest.MonkeyPatch, tmp_path):
     # 1. 隔离 DB
     test_db = tmp_path / "test.db"
     monkeypatch.setattr(config, "db_path", test_db)
+    db.close_db()
     db.init_db()
 
     # 2. 复制源文件到 tmp_path（如果源文件存在）

@@ -708,6 +708,10 @@ def adopt(
       - 重复调用幂等: 已 confirmed 跳过 confirm, escalate 复用既有 Case 不再造第二个;
       - dismissed 不可采纳 → 409。
     """
+    # F-02 服务层兜底: 先判后确认 (过期态 402, advice 状态不变、不建 Case)
+    from backend.license.gate import require_paid_domain
+
+    require_paid_domain("cases")
     advice_repo = repo or AdviceRepository()
     row = advice_repo.get(advice_id)
     if row is None:

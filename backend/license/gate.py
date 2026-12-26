@@ -22,8 +22,16 @@ from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from backend.exceptions import HotspotException
 from backend.license import license_service
 from backend.version import APP_VERSION as API_VERSION
+
+# 过期 402 文案 (中间件与服务层共用单一源)
+LOCKED_MESSAGE = (
+    "14 天全功能试用已结束或许可失效 — 该功能属付费能力"
+    " (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 "
+    "的许可卡输入激活码, 或查看购买说明。"
+)
 
 # 写方法集 (SAFE 之外全锁 — OPTIONS 留给 CORS preflight 直通)
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -53,6 +61,30 @@ def locked_rule(path: str, method: str) -> str | None:
     return None
 
 
+def locked_extras(domain: str) -> dict:
+    """402 信封附加字段 (中间件与服务层共用, 勿两套)。"""
+    status = license_service.get_status()
+    return {
+        "locked_domain": domain,
+        "license_state": status["state"],
+        "reason": status.get("reason"),
+    }
+
+
+def require_paid_domain(domain: str) -> None:
+    """服务层付费域兜底 (F-02): 过期态抛 HotspotException(402), 同源同信封。
+
+    中间件只锁前缀, 免费域前缀内的付费动作 (advice/adopt、flow/advance) 需在
+    服务入口先判后动, 避免先写后排。
+    """
+    if not license_service.enforce_enabled() or not license_service.paid_locked():
+        return
+    raise HotspotException(
+        "license_expired", LOCKED_MESSAGE, http_status=402,
+        extras=locked_extras(domain),
+    )
+
+
 class LicenseGateMiddleware(BaseHTTPMiddleware):
     """expired 且未走逃生阀时拦截付费面写请求 → 402。"""
 
@@ -62,7 +94,6 @@ class LicenseGateMiddleware(BaseHTTPMiddleware):
         hit = locked_rule(request.url.path, request.method.upper())
         if hit is None or not license_service.paid_locked():
             return await call_next(request)
-        status = license_service.get_status()
         tid = getattr(request.state, "trace_id", None) or uuid.uuid4().hex
         return JSONResponse(
             status_code=402,
@@ -70,15 +101,9 @@ class LicenseGateMiddleware(BaseHTTPMiddleware):
                 "code": "license_expired",
                 "error_code": "license_expired",
                 "retryable": False,
-                "message": (
-                    "14 天全功能试用已结束或许可失效 — 该功能属付费能力"
-                    " (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 "
-                    "的许可卡输入激活码, 或查看购买说明。"
-                ),
+                "message": LOCKED_MESSAGE,
                 "trace_id": tid,
                 "version": API_VERSION,
-                "locked_domain": hit,
-                "license_state": status["state"],
-                "reason": status.get("reason"),
+                **locked_extras(hit),
             },
         )

@@ -226,6 +226,17 @@ export interface FlowState {
   steps: FlowStep[];
 }
 
+/** 后端 POST /{id}/flow/advance 的真实形状：{version, step, ok, artifact, detail, flow:{...}}。 */
+export interface AdvanceFlowResult {
+  version: string;
+  step: FlowStepKey;
+  ok: boolean;
+  artifact: { type: string; id: string } | null;
+  detail: string;
+  flow: FlowState;
+}
+
+/** 兼容解包后供组件使用的扁平静态形状（由 AdvanceFlowResult 派生）。 */
 export interface AdvanceFlowResponse extends FlowState {
   step: FlowStepKey;
   ok: boolean;
@@ -239,7 +250,16 @@ export function getAdviceFlow(id: string): Promise<FlowState> {
 }
 
 /** 执行一步决策闸; 业务拒绝 4xx {step, reason}, LLM 降级按原语义 (424/503)。 */
-export function advanceAdviceFlow(id: string, step: FlowStepKey): Promise<AdvanceFlowResponse> {
-  return postJSON<AdvanceFlowResponse>(
+export async function advanceAdviceFlow(id: string, step: FlowStepKey): Promise<AdvanceFlowResponse> {
+  const raw = await postJSON<AdvanceFlowResult>(
     `/api/v1/advice/${encodeURIComponent(id)}/flow/advance`, { step });
+  // 真实响应把六步状态放在 flow 下；兼容旧扁平形状以防半升级期间读错。
+  const state = raw.flow ?? (raw as unknown as FlowState);
+  return {
+    ...state,
+    step: raw.step,
+    ok: raw.ok,
+    artifact: raw.artifact,
+    detail: raw.detail,
+  };
 }

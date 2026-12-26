@@ -22,6 +22,7 @@ from backend.services.maintenance_service import archive_quality_logs, cleanup_q
 def temp_db(monkeypatch, tmp_path):
     test_db = tmp_path / "quality_archive.db"
     monkeypatch.setattr(config, "db_path", test_db)
+    db.close_db()
     db.init_db()
     yield test_db
     db.close_db()

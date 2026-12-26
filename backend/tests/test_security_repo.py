@@ -16,6 +16,7 @@ from backend.repository.security_repo import SecurityRepository
 def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path):
     test_db = tmp_path / "test_security.db"
     monkeypatch.setattr(config, "db_path", test_db)
+    db.close_db()
     db.init_db()
     yield test_db
     db.close_db()

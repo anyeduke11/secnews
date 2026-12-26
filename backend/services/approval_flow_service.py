@@ -193,6 +193,10 @@ def flow_state(advice_id: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------- #
 def advance(advice_id: str, step: str, *, operator: str = "web") -> dict[str, Any]:
     """执行一步决策闸; 返回 {step, ok, artifact, detail}。前置未满足抛 ApprovalFlowError。"""
+    # F-02 服务层兜底: 过期态任何 step 入口即 402, 零副作用 (在解析/分派之前)
+    from backend.license.gate import require_paid_domain
+
+    require_paid_domain("approval_flow")
     if step not in STEP_KEYS:
         raise ApprovalFlowError(step, f"未知步骤: {step}", status=400)
     n = STEP_KEYS.index(step) + 1

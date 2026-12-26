@@ -1,0 +1,207 @@
+{
+  "default_ops": 397,
+  "default_gates": {
+    "mcp": false,
+    "security_graph": true,
+    "secnews": true,
+    "info_filter": true,
+    "interest_engine": true,
+    "semantic_filter": true,
+    "ai_classify": true,
+    "pipeline_ner": true,
+    "agent_engine": true
+  },
+  "gates": [
+    {
+      "gate": "mcp",
+      "default": false,
+      "ablation": true,
+      "default_ops": 397,
+      "toggled_ops": 409,
+      "delta_ops": 12,
+      "removed_from_default": [],
+      "added_vs_default": [
+        "GET /api/mcp/kl/status",
+        "GET /api/mcp/status",
+        "GET /api/mcp/tools",
+        "GET /api/profile",
+        "POST /api/cubox/sync",
+        "POST /api/extract/auto",
+        "POST /api/favorites/by-hotspot",
+        "POST /api/mcp/kl/enqueue",
+        "POST /api/mcp/kl/retry",
+        "POST /api/mcp/phase8/enrich-concept",
+        "POST /api/mcp/phase8/link-items",
+        "POST /api/mcp/phase8/score-item"
+      ],
+      "extension_routers": [
+        "mcp",
+        "mcp_adapters",
+        "mcp_agent_tools",
+        "mcp_phase5_tools"
+      ],
+      "extension_jobs": []
+    },
+    {
+      "gate": "security_graph",
+      "default": true,
+      "ablation": false,
+      "default_ops": 397,
+      "toggled_ops": 397,
+      "delta_ops": 0,
+      "removed_from_default": [],
+      "added_vs_default": [],
+      "extension_routers": [],
+      "extension_jobs": [
+        "mitre_sync",
+        "cve_sync_to_security",
+        "mp2_extract"
+      ]
+    },
+    {
+      "gate": "secnews",
+      "default": true,
+      "ablation": false,
+      "default_ops": 397,
+      "toggled_ops": 378,
+      "delta_ops": -19,
+      "removed_from_default": [
+        "GET /api/kl/concepts",
+        "GET /api/kl/graph",
+        "GET /api/kl/inbox/list",
+        "GET /api/kl/items/{item_id}",
+        "GET /api/kl/liveness",
+        "GET /api/kl/pipeline/stats",
+        "GET /api/kl/quarantine/list",
+        "GET /api/secnews/feed",
+        "GET /api/secnews/knowledge",
+        "GET /api/secnews/pipeline",
+        "GET /api/secnews/stats",
+        "POST /api/kl/import/bookmarks",
+        "POST /api/kl/import/url",
+        "POST /api/kl/inbox/scan",
+        "POST /api/kl/liveness/sweep",
+        "POST /api/kl/pipeline/advance",
+        "POST /api/kl/pipeline/drain",
+        "POST /api/kl/pipeline/retry",
+        "PUT /api/kl/items/{item_id}"
+      ],
+      "added_vs_default": [],
+      "extension_routers": [
+        "kl_pipeline_api",
+        "secnews_dashboard_api"
+      ],
+      "extension_jobs": [
+        "kl_pipeline_heartbeat",
+        "secnews_liveness_sweep"
+      ]
+    },
+    {
+      "gate": "info_filter",
+      "default": true,
+      "ablation": false,
+      "default_ops": 397,
+      "toggled_ops": 391,
+      "delta_ops": -6,
+      "removed_from_default": [
+        "DELETE /api/info-filter/rules/{rule_id}",
+        "GET /api/info-filter/gate",
+        "GET /api/info-filter/rules",
+        "PATCH /api/info-filter/rules/{rule_id}",
+        "POST /api/info-filter/preview",
+        "POST /api/info-filter/rules"
+      ],
+      "added_vs_default": [],
+      "extension_routers": [
+        "info_filter_api"
+      ],
+      "extension_jobs": []
+    },
+    {
+      "gate": "interest_engine",
+      "default": true,
+      "ablation": false,
+      "default_ops": 397,
+      "toggled_ops": 390,
+      "delta_ops": -7,
+      "removed_from_default": [
+        "DELETE /api/interest/reactions/{item_id}",
+        "GET /api/interest/content-prefs/recommendations",
+        "GET /api/interest/domains/recommendations",
+        "GET /api/interest/reactions",
+        "GET /api/interest/weights",
+        "POST /api/interest/reset",
+        "POST /api/interest/signals"
+      ],
+      "added_vs_default": [],
+      "extension_routers": [
+        "interest_api"
+      ],
+      "extension_jobs": []
+    },
+    {
+      "gate": "semantic_filter",
+      "default": true,
+      "ablation": false,
+      "default_ops": 397,
+      "toggled_ops": 397,
+      "delta_ops": 0,
+      "removed_from_default": [],
+      "added_vs_default": [],
+      "extension_routers": [],
+      "extension_jobs": []
+    },
+    {
+      "gate": "ai_classify",
+      "default": true,
+      "ablation": false,
+      "default_ops": 397,
+      "toggled_ops": 397,
+      "delta_ops": 0,
+      "removed_from_default": [],
+      "added_vs_default": [],
+      "extension_routers": [],
+      "extension_jobs": []
+    },
+    {
+      "gate": "pipeline_ner",
+      "default": true,
+      "ablation": false,
+      "default_ops": 397,
+      "toggled_ops": 397,
+      "delta_ops": 0,
+      "removed_from_default": [],
+      "added_vs_default": [],
+      "extension_routers": [],
+      "extension_jobs": []
+    },
+    {
+      "gate": "agent_engine",
+      "default": true,
+      "ablation": false,
+      "default_ops": 397,
+      "toggled_ops": 387,
+      "delta_ops": -10,
+      "removed_from_default": [
+        "DELETE /api/agent-engine/sessions/{session_id}",
+        "GET /api/agent-engine/health",
+        "GET /api/agent-engine/sessions",
+        "GET /api/agent-engine/sessions/{session_id}",
+        "GET /api/agent-engine/status",
+        "POST /api/agent-engine/sessions",
+        "POST /api/agent-engine/sessions/{session_id}/prompt",
+        "POST /api/agent-engine/start",
+        "POST /api/agent-engine/stop",
+        "POST /api/agent-engine/v1/chat/completions"
+      ],
+      "added_vs_default": [],
+      "extension_routers": [
+        "agent_engine_api",
+        "agent_engine_gateway_api"
+      ],
+      "extension_jobs": [
+        "run_auto_execute_tick"
+      ]
+    }
+  ]
+}

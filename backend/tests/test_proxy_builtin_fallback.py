@@ -638,23 +638,18 @@ async def test_github_collector_proxy_first_skips_direct_timeout(builtin_env, mo
 # httpx 没接 proxy_bridge, 前端就会告诉用户「模型调用也走代理」而实际没走 ——
 # 声明与实际漂移。此测试按文件扫源码, 新增出站调用漏接即失败。
 
-_AI_HUB_EGRESS_FILES = (
-    "gateway.py",
-    "service.py",
-    "image_service.py",
-    "pool.py",
-)
-
-
 def test_ai_hub_egress_all_go_through_proxy_bridge():
-    """ai_hub 的每个出站 httpx 调用都必须带 proxy=_proxy_for(...)。"""
+    """ai_hub 下所有出站 httpx 调用都必须带 proxy=_proxy_for(...)。"""
     import re
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / "services" / "ai_hub"
     offenders: list[str] = []
-    for name in _AI_HUB_EGRESS_FILES:
-        src = (root / name).read_text(encoding="utf-8")
+    for path in sorted(root.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        name = path.relative_to(root).as_posix()
+        src = path.read_text(encoding="utf-8")
         # Client 构造可能跨行: 从结构起点吞到首个右括号
         for match in re.finditer(r"httpx\.(?:AsyncClient|Client|get)\(", src):
             tail = src[match.start(): match.start() + 320]

@@ -55,10 +55,8 @@ _EXTENSION_NAMES = (
 # 域已整体删除 (owner 裁决真·全删), 对应 gate/router/job 登记同步移除。
 EXTENSION_ROUTERS: dict[str, list[str]] = {
     "mcp": [
-        "mcp",                  # MCP 调试端点 (/api/mcp/*)
-        "mcp_adapters",         # MCP 适配端点 (/api/profile, /api/cubox/sync, ...)
-        "mcp_agent_tools",      # 4 个 Agent 侧写 tool
-        "mcp_phase5_tools",     # Phase 5 扩展 tool (kl_router; dsh_router 随 A5 退役)
+        # v0.11.0 P1-6 (F-11/FR-18): MCP 调试/适配/工具路由改为无条件 core；
+        # mcp gate 仅保留为兼容键（勿删，历史 TOML/env 引用需可解析）。
     ],
     "secnews": [                  # 安全看板 (KL 管线 + Feed + Dashboard)
         "kl_pipeline_api",
@@ -66,7 +64,7 @@ EXTENSION_ROUTERS: dict[str, list[str]] = {
         # feedback_api 已于 v0.9.0 V4-4 删除 (feedback_events 前端零调用, 死接口回收)
     ],
     # crm 块已随 CRM 域整体删除 (migration 116); dsh 块随 A5 退役
-    # (agents_api 功能上属 pi/agent_bridge 面, 已改无条件注册)
+    # (agents_api 已于 v0.11.0 P0-3 退役 — D-01=①, 410 垫片)
     "info_filter": [              # v0.8 P1 独立资讯筛选门禁
         "info_filter_api",        #   /api/info-filter/* (CRUD + preview + gate)
     ],

@@ -1,0 +1,116 @@
+{
+  "baselines": {
+    "agnes": {
+      "since": "2026-12-19T01:31:16.459012+00:00",
+      "recorded_at": "2026-12-19T01:31:16.459012+00:00",
+      "provider": "agnes",
+      "reason": "owner 2026-12-19 三通道凭据轮换（Agnes/SenseNova/七牛），旧失败统计属旧配置与旧凭据",
+      "basis": "docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-19.md",
+      "key_fingerprint": "9db764e6d639b466",
+      "config_fingerprint": "c19693cb0e04ac03",
+      "base_url": "https://api.agnes-ai.cn/v1",
+      "models": {
+        "score": "agnes-3.0-flash",
+        "tag": "agnes-3.0-flash",
+        "ner": "agnes-3.0-flash",
+        "summary": "agnes-3.0-flash",
+        "chunk_summary": "agnes-3.0-flash",
+        "image": ""
+      }
+    },
+    "sensenova": {
+      "since": "2026-12-19T01:31:16.463954+00:00",
+      "recorded_at": "2026-12-19T01:31:16.463954+00:00",
+      "provider": "sensenova",
+      "reason": "owner 2026-12-19 三通道凭据轮换（Agnes/SenseNova/七牛），旧失败统计属旧配置与旧凭据",
+      "basis": "docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-19.md",
+      "key_fingerprint": "a9ed9d219eff6039",
+      "config_fingerprint": "2459f9f732a1221e",
+      "base_url": "https://token.sensenova.cn/v1",
+      "models": {
+        "score": "sensenova-6.8-flash-lite",
+        "tag": "sensenova-6.8-flash-lite",
+        "ner": "sensenova-6.8-flash-lite",
+        "summary": "sensenova-6.8-flash",
+        "chunk_summary": "sensenova-6.8-flash-lite",
+        "image": "sensenova-u1.5-lite"
+      }
+    },
+    "qiniu": {
+      "since": "2026-12-19T01:31:16.464110+00:00",
+      "recorded_at": "2026-12-19T01:31:16.464110+00:00",
+      "provider": "qiniu",
+      "reason": "owner 2026-12-19 三通道凭据轮换（Agnes/SenseNova/七牛），旧失败统计属旧配置与旧凭据",
+      "basis": "docs/audit/LLM_CHANNEL_SNAPSHOT_2026-12-19.md",
+      "key_fingerprint": "a3dc9c852d21ffb7",
+      "config_fingerprint": "85546a27b3bc8ad7",
+      "base_url": "https://api.qnaigc.com/v1",
+      "models": {
+        "score": "qiniu/conatus-free",
+        "tag": "qiniu/conatus-free",
+        "ner": "qiniu/conatus-free",
+        "summary": "qiniu/conatus-free",
+        "chunk_summary": "qiniu/conatus-free",
+        "image": ""
+      }
+    }
+  },
+  "stats_7d": {
+    "agnes": {
+      "total": 501,
+      "failures": 305,
+      "success_rate": 0.3912,
+      "baseline_at": "2026-12-19T01:31:16.459012+00:00",
+      "excluded_pre_baseline_total": 425,
+      "excluded_pre_baseline_failures": 425
+    },
+    "ollama": {
+      "total": 4,
+      "failures": 4,
+      "success_rate": 0.0,
+      "baseline_at": null,
+      "excluded_pre_baseline_total": null,
+      "excluded_pre_baseline_failures": null
+    },
+    "openai": {
+      "total": 4,
+      "failures": 4,
+      "success_rate": 0.0,
+      "baseline_at": null,
+      "excluded_pre_baseline_total": null,
+      "excluded_pre_baseline_failures": null
+    },
+    "pi": {
+      "total": 1253,
+      "failures": 527,
+      "success_rate": 0.5794,
+      "baseline_at": null,
+      "excluded_pre_baseline_total": null,
+      "excluded_pre_baseline_failures": null
+    },
+    "qiniu": {
+      "total": 1,
+      "failures": 1,
+      "success_rate": 0.0,
+      "baseline_at": "2026-12-19T01:31:16.464110+00:00",
+      "excluded_pre_baseline_total": 0,
+      "excluded_pre_baseline_failures": 0
+    },
+    "qwen": {
+      "total": 4,
+      "failures": 4,
+      "success_rate": 0.0,
+      "baseline_at": null,
+      "excluded_pre_baseline_total": null,
+      "excluded_pre_baseline_failures": null
+    },
+    "sensenova": {
+      "total": 1,
+      "failures": 1,
+      "success_rate": 0.0,
+      "baseline_at": "2026-12-19T01:31:16.463954+00:00",
+      "excluded_pre_baseline_total": 4,
+      "excluded_pre_baseline_failures": 4
+    }
+  }
+}

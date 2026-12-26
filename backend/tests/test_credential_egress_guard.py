@@ -270,7 +270,7 @@ def test_scanner_is_not_blind_to_known_paths():
     pool 探测 1。
     """
     expected = {
-        "gateway.py": {"_call_provider_chat", "_call_openai", "_call_anthropic"},
+        "gateway_calls.py": {"_call_provider_chat", "_call_openai", "_call_anthropic"},
         "image_service.py": {"generate", "understand"},
         "service.py": {"_call_sensenova_eval", "_call_sensenova_detect"},
         "pool.py": {"probe_platform"},

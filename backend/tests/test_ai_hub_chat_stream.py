@@ -19,6 +19,7 @@ import pytest
 from backend.config.llm_schema import ProviderConfig, ProviderModels
 from backend.repository.db import get_connection
 from backend.services.ai_hub import gateway as gw
+from backend.services.ai_hub import gateway_stream
 from backend.services.ai_hub.gateway import LLMService, _parse_stream_line
 
 
@@ -99,7 +100,7 @@ class TestHttpStream:
             "data: [DONE]",
         ]
         monkeypatch.setattr(gw.httpx, "AsyncClient", _FakeAsyncClient)
-        monkeypatch.setattr(gw, "check_credential_egress", lambda url: "api.example.com")
+        monkeypatch.setattr(gateway_stream, "check_credential_egress", lambda url: "api.example.com")
         cfg = _provider("openai_compatible", base_url="https://api.example.com/v1")
         parts = [
             d async for d in LLMService()._iter_http_chat_stream(
@@ -177,7 +178,7 @@ class TestToolPassthrough:
     async def test_stream_payload_carries_tools(self, monkeypatch):
         _FakeAsyncClient.lines = ["data: [DONE]"]
         monkeypatch.setattr(gw.httpx, "AsyncClient", _FakeAsyncClient)
-        monkeypatch.setattr(gw, "check_credential_egress", lambda url: "api.example.com")
+        monkeypatch.setattr(gateway_stream, "check_credential_egress", lambda url: "api.example.com")
         cfg = _provider("openai_compatible", base_url="https://api.example.com/v1")
         tools = [{"type": "function", "function": {"name": "search", "parameters": {}}}]
         _ = [d async for d in LLMService()._iter_http_chat_stream(
@@ -197,7 +198,7 @@ class TestToolPassthrough:
             "data: [DONE]",
         ]
         monkeypatch.setattr(gw.httpx, "AsyncClient", _FakeAsyncClient)
-        monkeypatch.setattr(gw, "check_credential_egress", lambda url: "api.example.com")
+        monkeypatch.setattr(gateway_stream, "check_credential_egress", lambda url: "api.example.com")
         svc = _service_with(monkeypatch, {"a": "openai_compatible"})
         monkeypatch.setattr(svc._config.providers["a"], "base_url",
                             "https://api.example.com/v1")

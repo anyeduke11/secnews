@@ -129,12 +129,11 @@ def test_token_middleware_on_real_app(monkeypatch: pytest.MonkeyPatch, temp_db):
     # TestClient 默认 Host=testserver, 经 HOTSPOT_TRUSTED_HOSTS 显式追加
     monkeypatch.setenv("HOTSPOT_TRUSTED_HOSTS", "testserver")
     with TestClient(app) as client:
-        # /api/* 受保护 (dsh 控制面已退役, 改用 agents 可用性面板)
-        assert client.get("/api/agents/available").status_code == 401
+        # /api/* 受保护 (v0.11.0 P0-3: /api/agents 已退役, 改用 /api/hotspots 探针)
+        assert client.get("/api/hotspots").status_code == 401
         assert (
-            client.get(
-                "/api/agents/available", headers={"X-Hotspot-Token": "real-token"}
-            ).status_code
+            client.get("/api/hotspots", headers={"X-Hotspot-Token": "real-token"})
+            .status_code
             == 200
         )
         # 豁免 + 非 /api/ 直通

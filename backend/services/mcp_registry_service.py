@@ -36,6 +36,21 @@ def enabled_operation_ids(
     return kept
 
 
+def mcp_exposure_snapshot(
+    tool_names: Sequence[str], operation_ids: Sequence[str], app
+) -> dict[str, object]:
+    """P1-6 守卫快照：声明数 / 注册面可解析数 / registry 过滤后数。"""
+    kept = _filter_enabled_ids(tool_names, operation_ids)
+    registered = _registered_operation_ids(app)
+    resolvable = [i for i in kept if i in registered]
+    missing = sorted(i for i in kept if i not in registered)
+    return {
+        "declared": len(tool_names),
+        "resolvable": len(resolvable),
+        "missing": missing,
+    }
+
+
 def _registered_operation_ids(app) -> set[str]:
     """从 app OpenAPI 提取全部已注册 operationId (路由注册面实况)。"""
     registered: set[str] = set()

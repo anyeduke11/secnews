@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-12-22T14:22:19.108442+00:00",
+  "temp_dir": "/var/folders/m5/vtf5zzms4d74m83g6_8shx9h0000gn/T/hotspot-controls-20261222-1c2kqx9g",
+  "cases": [
+    {
+      "name": "health_without_token",
+      "expect": 200,
+      "status": 200,
+      "ms": 3.2,
+      "body": "{\"version\":\"0.8.12\",\"status\":\"degraded\",\"uptime_s\":2.99,\"uptime_seconds\":2.99,\"collect_interval_seconds\":1800,\"components\":{\"db\":{\"ok\":true,\"latency_ms\":0.04,\"size_mb\":169.06,\"wal\":{\"enabled\":true,\"mode\":\"wal\"},\"integrity\":{\"ok\":true,\"result\":\"ok\"},\"hotspots_count\":13885},\"scheduler\":{\"ok\":false,\"reason\":\"not started\",\"jobs\":[]},\"cache\":{\"ok\":true,\"list\":{\"size\":5,\"maxsize\":64,\"ttl\":300,\"hits\":0,\"misses\":5,\"evictions\":0,\"invalidations\":0},\"detail\":{\"size\":0,\"maxsize\":2000,\"ttl\":600,\"hits\":0,\"misses\":0,\"evictions\":0,\"invalidations\":0},\"static\":{\"size\":4,\"maxsize\":16,\"ttl\":86400,\"hits\":0,\"misses\":4,\"evictions\":0,\"invalidations\":0},\"hit_rate\":{\"list\":0.0,\"detail\":0.0,\"static\":0.0}},\"collectors\":{\"ok\":true,\"last_run\":\"2026-12-22T08:57:05.708222+00:00\",\"items_last\":0,\"last_orphan_recovery_at\":null},\"proxy\":{\"ok\":true,\"mode\":\"builtin\",\"enabled\":true,\"effective_proxy\":\"http://127.0.0.1:7897\",\"circuit_open\":false,\"open_remaining_seconds\":0.0,\"consecutive_failures\":0}},\"time\":\"2026-12-22T14:22:18.764516+00:00\"}"
+    },
+    {
+      "name": "stats_without_token",
+      "expect": 401,
+      "status": 401,
+      "ms": 1.2,
+      "body": "{\"detail\":\"missing or invalid API token\"}"
+    },
+    {
+      "name": "stats_with_token",
+      "expect": 200,
+      "status": 200,
+      "ms": 41.0,
+      "body": "{\"version\":\"0.8.12\",\"cache\":{\"stats\":{\"list\":{\"size\":5,\"maxsize\":64,\"ttl\":300,\"hits\":0,\"misses\":5,\"evictions\":0,\"invalidations\":0},\"detail\":{\"size\":0,\"maxsize\":2000,\"ttl\":600,\"hits\":0,\"misses\":0,\"evictions\":0,\"invalidations\":0},\"static\":{\"size\":4,\"maxsize\":16,\"ttl\":86400,\"hits\":0,\"misses\":4,\"evictions\":0,\"invalidations\":0}},\"hit_rate\":{\"list\":0.0,\"detail\":0.0,\"static\":0.0}},\"db\":{\"hotspots_total\":13885,\"size_mb\":169.06,\"wal\":{\"enabled\":true,\"mode\":\"wal\"}},\"uptime_s\":3.01,\"collect_runs_24h\":114,\"success_rate_24h\":1.0,\"avg_collect_duration_ms\":6741,\"last_fallback_at\":null,\"consistency_check\":{\"status\":\"ok\",\"drift\":[]},\"time\":\"2026-12-22T14:22:18.820859+00:00\"}"
+    },
+    {
+      "name": "license_expired_status",
+      "expect": 200,
+      "status": 200,
+      "ms": 92.2,
+      "body": "{\"version\":\"v1\",\"state\":\"expired\",\"reason\":\"trial_over\",\"trial_days_left\":0,\"trial_started_at\":\"2026-01-01T00:00:00+00:00\",\"machine_id\":\"m-audit-e2e\",\"activated\":false,\"enforced\":true}"
+    },
+    {
+      "name": "expired_post_cases_locked",
+      "expect": 402,
+      "status": 402,
+      "ms": 7.0,
+      "body": "{\"code\":\"license_expired\",\"error_code\":\"license_expired\",\"retryable\":false,\"message\":\"14 天全功能试用已结束或许可失效 — 该功能属付费能力 (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 的许可卡输入激活码, 或查看购买说明。\",\"trace_id\":\"8895d2621c1f4a1caa0153ee5f74b170\",\"version\":\"0.8.12\",\"locked_domain\":\"/api/v1/cases\",\"license_state\":\"expired\",\"reason\":\"trial_over\"}"
+    },
+    {
+      "name": "expired_get_cases_free",
+      "expect": 200,
+      "status": 200,
+      "ms": 4.9,
+      "body": "{\"version\":\"0.8.12\",\"items\":[{\"id\":\"DG2U5ZY42PQNAD7BJFWWWIOM5R\",\"title\":\"建议升格: 对全量 Windows 10 POS 终端暂停日志文件系统驱动相关更新通道，回滚或应用厂商紧急修复；对不依赖该驱动的 POS 机型直接禁用/卸载该驱动组件，完成后用驱动文件哈希与微软签名基线比对验证。\",\"question\":\"围绕情报 b8561c2f34894ba4a782fb986231f773 的protection建议如何落地并验证效果?\",\"goal\":\"该漏洞在野利用且组织资产面（Windows 10 POS + 日志文件系统）与情报完全重合，必须从驱动供应链、权限与密钥三层面止损。\",\"scope\":\"profile:BEH2ZJ343PMRATS7JIEKLLLZN5\",\"priority\":\"p2\",\"status\":\"open\",\"due_at\":null,\"subject_id\":null,\"related_subject_ids\":[],\"related_signal_ids\":[],\"related_case_ids\":[],\"tags\":[\"protection\",\"b8561c2f34894ba4a782fb986231f773\"],\"owner_role\":\"user\",\"revision\":1,\"closed_at\":null,\"created_at\":\"2026-11-29T09:23:21.780394Z\",\"updated_at\":\"2026-11-29T09:23:21.780394Z\",\"allowed_actions\":[\"claim\",\"close\",\"edit\",\"archive\"],\"reason\":null},{\"id\":\"BU23F5IK6K4QA6GQSFIIEI22M3\",\"title\":\"P4 演练(breach): 执行边界验证\",\"question\":\"pi 执行体能否在审批边界内�"
+    },
+    {
+      "name": "expired_free_domain_intel_write",
+      "expect": 400,
+      "status": 400,
+      "ms": 18.1,
+      "body": "{\"code\":\"INVALID_PARAM\",\"error_code\":\"INVALID_PARAM\",\"retryable\":false,\"message\":\"unknown intel_domain ''; valid values: 'compliance_regulatory', 'security_tech', 'vulnerability', 'threat_intel', 'other'\",\"trace_id\":\"dd6974831a0644209ad18cd8a95e01e0\",\"version\":\"0.8.12\"}"
+    },
+    {
+      "name": "expired_alert_ack_locked",
+      "expect": 402,
+      "status": 402,
+      "ms": 1.0,
+      "body": "{\"code\":\"license_expired\",\"error_code\":\"license_expired\",\"retryable\":false,\"message\":\"14 天全功能试用已结束或许可失效 — 该功能属付费能力 (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 的许可卡输入激活码, 或查看购买说明。\",\"trace_id\":\"706400302315410794b60bf5d6b62436\",\"version\":\"0.8.12\",\"locked_domain\":\"/api/observability/alerts\",\"license_state\":\"expired\",\"reason\":\"trial_over\"}"
+    },
+    {
+      "name": "expired_agent_engine_locked",
+      "expect": 402,
+      "status": 402,
+      "ms": 0.9,
+      "body": "{\"code\":\"license_expired\",\"error_code\":\"license_expired\",\"retryable\":false,\"message\":\"14 天全功能试用已结束或许可失效 — 该功能属付费能力 (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 的许可卡输入激活码, 或查看购买说明。\",\"trace_id\":\"bf1a6ae98164451ba4b1405e4c076de9\",\"version\":\"0.8.12\",\"locked_domain\":\"/api/agent-engine\",\"license_state\":\"expired\",\"reason\":\"trial_over\"}"
+    },
+    {
+      "name": "expired_advice_adopt_bypass",
+      "expect": 200,
+      "status": 200,
+      "ms": 11.6,
+      "body": "{\"version\":\"0.8.12\",\"ok\":true,\"phase\":\"done\",\"retry\":false,\"error\":null,\"advice\":{\"id\":\"YHY3XXZJOM43AAFFIJCHLXJ2LS\",\"profile_ref\":\"BEH2ZJ343PMRATS7JIEKLLLZN5\",\"intel_ref\":\"b8561c2f34894ba4a782fb986231f773\",\"knowledge_refs\":[],\"advice_type\":\"emergency\",\"body\":{\"type\":\"emergency\",\"items\":[\"T0~T2h 止损：将疑似失陷 POS 网络层隔离（VLAN 隔离+出站封禁），保留供电与磁盘证据不重启；同步封禁白名单外的 POS 出站通道。\",\"T2~T8h 取证与止损：采集驱动文件哈希、WMI 订阅项、内存镜像与出站流量日志；确认卡数据外泄范围后立即轮换 PESEL 与 PIN 加密密钥，通知收单行并冻结受影响终端的卡数据处理。\",\"T8~T24h 恢复与报告：对失陷 POS 做清机重装、校验驱动签名与 FIM 基线合格后恢复上线；按 PCI DSS 与等保2.0 事件流程向卡组织与监管报备，并对同类终端开启 7x24 二次外传监控直至确认止损。\"],\"rationale\":\"情报表明窃取仍在进行，前 24 小时以先隔离断外传、再取证定损失范围、后恢复报备为顺序。\",\"notice\":\"仅限授权环境\"},\"match_score\":0.5,\"low_relevance\":0,\"provider\":null,\"status\":\"confirmed\",\"ca"
+    },
+    {
+      "name": "expired_flow_advance_step_adopt_bypass",
+      "expect": 200,
+      "status": 200,
+      "ms": 6.0,
+      "body": "{\"version\":\"0.8.12\",\"step\":\"adopt\",\"ok\":true,\"artifact\":{\"type\":\"case\",\"id\":\"XZU4VXZY2OMQATCFIWHYYXXK5K\"},\"case_id\":\"XZU4VXZY2OMQATCFIWHYYXXK5K\",\"detail\":\"已确认并立项\",\"flow\":{\"advice_id\":\"ZHGGYZ4772C4AGHHRXKMIFNZJP\",\"case_id\":\"XZU4VXZY2OMQATCFIWHYYXXK5K\",\"run_id\":null,\"steps\":[{\"n\":1,\"key\":\"adopt\",\"label\":\"① 确认并立项\",\"status\":\"done\",\"detail\":\"advice=confirmed\"},{\"n\":2,\"key\":\"case\",\"label\":\"② 立项回执\",\"status\":\"done\",\"detail\":\"\"},{\"n\":3,\"key\":\"judgment\",\"label\":\"③ 研判发布\",\"status\":\"ready\",\"detail\":\"\"},{\"n\":4,\"key\":\"action\",\"label\":\"④ 行动生成+审批\",\"status\":\"pending\",\"detail\":\"\"},{\"n\":5,\"key\":\"run\",\"label\":\"⑤ 发起 run\",\"status\":\"pending\",\"detail\":\"\"},{\"n\":6,\"key\":\"plan\",\"label\":\"⑥ 计划审批\",\"status\":\"pending\",\"detail\":\"\"}]}}"
+    },
+    {
+      "name": "license_trial_after_restore",
+      "expect": 200,
+      "status": 200,
+      "ms": 2.0,
+      "body": "{\"version\":\"v1\",\"state\":\"trial\",\"reason\":null,\"trial_days_left\":14,\"trial_started_at\":\"2026-12-22T14:22:19.023716+00:00\",\"machine_id\":\"m-audit-e2e\",\"activated\":false,\"enforced\":true}"
+    },
+    {
+      "name": "tlp_red_http_403",
+      "expect": 403,
+      "status": 403,
+      "ms": 3.8,
+      "body": "{\"code\":\"E_FORBIDDEN\",\"error_code\":\"E_FORBIDDEN\",\"retryable\":false,\"message\":\"TLP:RED 内容禁止出站 (GW-3 fail-closed)\",\"trace_id\":\"2677c0a6035941049039c2d49f625850\",\"version\":\"0.8.12\",\"tlp\":\"RED\"}"
+    },
+    {
+      "name": "tlp_unknown_422",
+      "expect": 422,
+      "status": 422,
+      "ms": 2.3,
+      "body": "{\"code\":\"E_VALIDATION\",\"error_code\":\"E_VALIDATION\",\"retryable\":false,\"message\":\"未知 TLP 标签 'PURPLE', 允许 RED, AMBER, GREEN, CLEAR, WHITE\",\"trace_id\":\"4852b48407f347ccb26cc4690e5f6edf\",\"version\":\"0.8.12\"}"
+    },
+    {
+      "name": "tlp_credential_auto_red_403",
+      "expect": 403,
+      "status": 403,
+      "ms": 3.8,
+      "body": "{\"code\":\"E_FORBIDDEN\",\"error_code\":\"E_FORBIDDEN\",\"retryable\":false,\"message\":\"内容命中凭据类脱敏规则 (auto_red_credentials), 按 GW-3 判 RED 禁止出站 (fail-closed)\",\"trace_id\":\"97654ca2d7654ce8bb1e8530c40e18bc\",\"version\":\"0.8.12\",\"tlp\":\"RED\"}"
+    },
+    {
+      "name": "actions_generate_valid_body_500",
+      "expect": 500,
+      "status": 500,
+      "ms": 35.1,
+      "body": "{\"code\":\"INTERNAL\",\"error_code\":\"INTERNAL\",\"retryable\":true,\"message\":\"Internal server error\",\"trace_id\":\"482c989ec10443e1a9b6b9f4662380ff\",\"version\":\"0.8.12\"}"
+    }
+  ]
+}

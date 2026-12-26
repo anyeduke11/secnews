@@ -55,7 +55,7 @@ class TestRunPiPrint:
         monkeypatch.setattr(subprocess, "run", fake_run)
         out = run_pi_print("提示词", "", 60)
         assert out == "ok"
-        assert captured["cmd"] == ["pi", "-p", "--mode", "json"]
+        assert captured["cmd"] == ["pi", "-p", "--no-tools", "--mode", "json"]
 
     def test_model_passed(self, monkeypatch):
         captured = {}
@@ -66,7 +66,7 @@ class TestRunPiPrint:
 
         monkeypatch.setattr(subprocess, "run", fake_run)
         run_pi_print("p", "claude-sonnet-4-5", 30)
-        assert captured["cmd"] == ["pi", "-p", "--mode", "json", "--model", "claude-sonnet-4-5"]
+        assert captured["cmd"] == ["pi", "-p", "--no-tools", "--mode", "json", "--model", "claude-sonnet-4-5"]
 
     def test_nonzero_exit_raises(self, monkeypatch):
         monkeypatch.setattr(
@@ -129,10 +129,19 @@ def _pi_cfg():
     )
 
 
+@pytest.fixture(autouse=True)
+def _pi_audit_tmp(monkeypatch, tmp_path):
+    """pi fallback 审计写入临时文件，避免触碰生产数据目录。"""
+    monkeypatch.setenv("AGENT_ENGINE_AUDIT_LOG", str(tmp_path / "pi-audit.jsonl"))
+    import backend.services.ai_hub.outbound as hub_outbound
+    monkeypatch.setattr(hub_outbound, "profile_tlp_preference", lambda *a, **k: None)
+    yield
+
+
 def test_gateway_call_provider_pi(monkeypatch):
     calls = {}
 
-    def fake_run_pi_print(prompt, model, timeout_seconds):
+    def fake_run_pi_print(prompt, model, timeout_seconds, **kw):
         calls.update(prompt=prompt, model=model, timeout_seconds=timeout_seconds)
         return "pi 回答"
 
@@ -148,7 +157,7 @@ def test_gateway_call_provider_pi(monkeypatch):
 
 def test_gateway_call_provider_pi_error_propagates(monkeypatch):
     """pi 失败必须上抛 — _call_provider 异常路径记健康窗口后抛给 fallback 循环。"""
-    def fake_fail(prompt, model, timeout_seconds):
+    def fake_fail(prompt, model, timeout_seconds, **kw):
         raise RuntimeError("pi exit rc=1: boom")
 
     monkeypatch.setattr(
@@ -206,7 +215,7 @@ def test_gateway_chat_pi_branch(monkeypatch):
     """chat pi 分支: 序列化 prompt 经 run_pi_print 下传 (2026-09-27 pi 主力化)。"""
     calls = {}
 
-    def fake_run_pi_print(prompt, model, timeout_seconds):
+    def fake_run_pi_print(prompt, model, timeout_seconds, **kw):
         calls.update(prompt=prompt, model=model, timeout_seconds=timeout_seconds)
         return "pi chat 回答"
 
@@ -222,7 +231,7 @@ def test_gateway_chat_pi_branch(monkeypatch):
 def test_gateway_chat_pi_error_propagates(monkeypatch):
     """pi chat 失败必须上抛 — 异常路径记健康窗口后抛给 fallback 循环。"""
 
-    def fake_fail(prompt, model, timeout_seconds):
+    def fake_fail(prompt, model, timeout_seconds, **kw):
         raise RuntimeError("pi exit rc=1: auth expired")
 
     monkeypatch.setattr("backend.services.ai_hub.pi_transport.run_pi_print", fake_fail)

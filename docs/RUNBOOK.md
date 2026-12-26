@@ -57,6 +57,13 @@ env `HOTSPOT_API_TOKEN` 决定：
 `desktop/main.js` 内嵌后端 env + 反代、`agent-engine` builtin_fetch / 出站网关、
 `scripts/` 运维脚本（`scripts/common/api_token.py::auth_headers()`）。
 
+> **v0.11.0 P1-7（F-10）受管引擎最小权限变更**：`backend/agent_engine/supervisor.py::_env`
+> 改为 allowlist，默认**不再**把后端全权 admin token（`HOTSPOT_API_TOKEN` /
+> `resolve_api_token()`）注入受管子进程；引擎自身只拿到 `AGENT_ENGINE_TOKEN`。
+> 若开启 `AGENT_ENGINE_TOOLS` 让引擎 `builtin_fetch`/回写访问后端回环 API，需要显式
+> opt-in（高风险，会把 admin bearer 暴露给子进程）：
+> `AGENT_ENGINE_INJECT_BACKEND_TOKEN=1 python run.py`；未设置时调用受鉴权端点会 401（预期）。
+
 手工 curl 示例：
 
 ```bash

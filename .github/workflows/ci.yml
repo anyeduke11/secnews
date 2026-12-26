@@ -118,6 +118,9 @@ jobs:
       - name: Metadata consistency check
         run: python scripts/generate_meta.py --check
 
+      - name: Prose architecture numbers check (README/PROJECT)
+        run: python scripts/check_prose_numbers.py --check
+
       - name: Agent docs single-source check
         # 技术原则六: AGENTS.md 为 master, CLAUDE.md 共享规则块由其生成, 差异即失败
         run: python scripts/generate_agent_docs.py --check

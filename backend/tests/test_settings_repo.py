@@ -16,6 +16,7 @@ from backend.repository.settings_repo import SettingsRepository
 def temp_db(monkeypatch: pytest.MonkeyPatch, tmp_path):
     test_db = tmp_path / "test.db"
     monkeypatch.setattr(config, "db_path", test_db)
+    db.close_db()
     db.init_db()
     yield test_db
     db.close_db()

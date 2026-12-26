@@ -25,7 +25,7 @@ def _get_dashboard():
     return build_dashboard()
 
 
-@router.get("/feed")
+@router.get("/feed", deprecated=True, include_in_schema=False)
 async def secnews_feed(
     category: str = Query("", description="Filter by category"),
     keyword: str = Query("", description="Search keyword"),
@@ -50,7 +50,7 @@ async def secnews_pipeline() -> dict:
     return await asyncio.to_thread(lambda: _get_dashboard().get_pipeline_stats())
 
 
-@router.get("/knowledge")
+@router.get("/knowledge", deprecated=True, include_in_schema=False)
 async def secnews_knowledge() -> dict:
     """Knowledge base statistics."""
     return await asyncio.to_thread(lambda: _get_dashboard().get_knowledge_stats())

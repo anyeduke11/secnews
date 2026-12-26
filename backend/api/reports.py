@@ -27,7 +27,7 @@ router = APIRouter(prefix="/api/reports", tags=["reports"])
 _service = HotspotService()
 
 
-@router.get("/daily")
+@router.get("/daily", deprecated=True, include_in_schema=False)
 async def daily_report():
     """日报: 当日热点 + 分类汇总统计。
 
@@ -48,7 +48,7 @@ async def daily_overview():
     return await asyncio.to_thread(generate_daily_overview)
 
 
-@router.get("/monthly")
+@router.get("/monthly", deprecated=True, include_in_schema=False)
 async def monthly_report():
     """月报: 近 30 天热点 + 分类汇总统计。
 

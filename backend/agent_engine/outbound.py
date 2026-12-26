@@ -211,38 +211,65 @@ def _credential_names(rules: tuple[Rule, ...]) -> frozenset[str]:
 
 
 def resolve_level(
-    explicit: str | None, kinds: tuple[str, ...], rules: tuple[Rule, ...]
+    explicit: str | None,
+    kinds: tuple[str, ...],
+    rules: tuple[Rule, ...],
+    tlp_preference: str | None = None,
 ) -> tuple[str, str]:
     """FR-10 分级来源实接 → (level, tlp_source)。
 
-    ``explicit`` 为已归一化标签或 None (请求未带)。判定序:
-    explicit 非 None → 即结果; GREEN 声明命中内部类别则降 AMBER (防错报)。
-    None → 凭据类命中自动 RED 拒发; 否则 AMBER 默认。
+    ``explicit`` 为已归一化标签或 None (请求未带)；``tlp_preference`` 为
+    profile 偏好（未归一化）。判定序（v0.11.0 P1-5）:
+    1. 凭据类命中 → 强制 RED（任何偏好/显式都不可降级）；
+    2. explicit 与 preference 同时存在 → 取更严级别（RED 最严，WHITE 最宽）；
+    3. 只有其一 → 取该值（GREEN 声明命中内部类别仍降 AMBER）；
+    4. 都没有 → 默认 AMBER。
     """
     hit = set(kinds)
-    if explicit is not None:
-        if explicit == "GREEN":
-            internal = {r.name for r in rules if r.rehydrate} & hit
-            if internal:
-                return "AMBER", "declared_green_downgraded"
-            return "GREEN", "declared_green_verified"
-        return explicit, "explicit"
     if _credential_names(rules) & hit:
         return "RED", "auto_red_credentials"
-    return TLP_DEFAULT, "default"
+    pref = normalize_tlp(tlp_preference) if tlp_preference and tlp_preference.strip() else None
+    level = explicit
+    source = "explicit" if explicit is not None else "default"
+    if level is not None and pref is not None:
+        level = _stricter(level, pref)
+        source = "explicit+profile" if level == explicit else "profile"
+    elif level is None and pref is not None:
+        level, source = pref, "profile"
+    if level is None:
+        return TLP_DEFAULT, "default"
+    if level == "GREEN":
+        internal = {r.name for r in rules if r.rehydrate} & hit
+        if internal:
+            return "AMBER", "declared_green_downgraded"
+        return "GREEN", "declared_green_verified" if source in ("explicit", "default", "profile") else source
+    return level, source
 
 
-def prepare(messages: list[dict[str, Any]], tlp: str | None) -> PreparedOutbound:
+def _stricter(a: str, b: str) -> str:
+    """取更严的 TLP 级别（RED 最严 → WHITE 最宽）。"""
+    order = {name: i for i, name in enumerate(TLP_LEVELS)}
+    return a if order.get(a, 2) <= order.get(b, 2) else b
+
+
+def prepare(
+    messages: list[dict[str, Any]],
+    tlp: str | None,
+    *,
+    tlp_preference: str | None = None,
+) -> PreparedOutbound:
     """GW-2/GW-3 出站前处理。RED → OutboundBlocked; 未知标签/规则损坏 → ValueError。
 
     FR-10: 未标注不再恒 AMBER —— 先令牌化取 kinds, 再按 resolve_level 定级;
     凭据类命中自动 RED 拒发, 显式 GREEN 声明按内部命中情况校正。
     """
     level_in = normalize_tlp(tlp) if tlp is not None and tlp.strip() else None
-    if level_in == "RED":  # 显式 RED 无需令牌化即拒 (不调 ai_hub)
+    pref = normalize_tlp(tlp_preference) if tlp_preference and tlp_preference.strip() else None
+    if level_in == "RED" or pref == "RED":  # 显式/偏好 RED 无需令牌化即拒
         raise OutboundBlocked(
             "TLP:RED 内容禁止出站 (GW-3 fail-closed)",
-            source="explicit", prompt_sha256=prompt_fingerprint(messages))
+            source="explicit" if level_in == "RED" else "profile",
+            prompt_sha256=prompt_fingerprint(messages))
     rules = load_rules()
     counters: dict[str, int] = {}
     mapping: dict[str, str] = {}
@@ -251,9 +278,43 @@ def prepare(messages: list[dict[str, Any]], tlp: str | None) -> PreparedOutbound
     total = 0
     for msg in messages:
         swapped, hits = _tokenize_content(msg.get("content"), rules, counters, mapping, kinds)
-        tokenized.append({**msg, "content": swapped})
+        new_msg = {**msg, "content": swapped}
+        calls = msg.get("tool_calls")
+        if isinstance(calls, list):
+            new_calls: list[Any] = []
+            for call in calls:
+                if not isinstance(call, dict):
+                    new_calls.append(call)
+                    continue
+                fn = call.get("function")
+                if not isinstance(fn, dict):
+                    new_calls.append(call)
+                    continue
+                raw_args = fn.get("arguments")
+                if isinstance(raw_args, str):
+                    swapped_args, arg_hits = _tokenize_text(
+                        raw_args, rules, counters, mapping, kinds
+                    )
+                    hits += arg_hits
+                    new_calls.append({**call, "function": {**fn, "arguments": swapped_args}})
+                elif isinstance(raw_args, (dict, list)):
+                    # B-v0110-P1：OpenAI 兼容结构可用对象承载 arguments；
+                    # 透明脱敏每个字符串并保持 JSON 结构（键名不动）。
+                    swapped_obj, arg_hits = _tokenize_json_value(
+                        raw_args, rules, counters, mapping, kinds
+                    )
+                    hits += arg_hits
+                    new_calls.append({**call, "function": {**fn, "arguments": swapped_obj}})
+                else:
+                    # 非常规/未知 arguments 形态 fail-closed：不可安全脱敏则不猜，拒发。
+                    raise OutboundBlocked(
+                        "tool_calls[].function.arguments 类型不受支持，按 GW-3 fail-closed 拒发",
+                        source="unsupported_tool_arguments",
+                    )
+            new_msg["tool_calls"] = new_calls
+        tokenized.append(new_msg)
         total += hits
-    level, source = resolve_level(level_in, tuple(kinds), rules)
+    level, source = resolve_level(level_in, tuple(kinds), rules, tlp_preference=pref)
     if level == "RED":
         raise OutboundBlocked(
             f"内容命中凭据类脱敏规则 ({source}), 按 GW-3 判 RED 禁止出站 (fail-closed)",
@@ -274,6 +335,35 @@ def rehydrate(text: str, mapping: dict[str, str]) -> str:
     for token, original in sorted(mapping.items(), key=lambda kv: len(kv[0]), reverse=True):
         text = text.replace(token, original)
     return text
+
+
+def _tokenize_json_value(
+    value: Any,
+    rules: tuple[Rule, ...],
+    counters: dict[str, int],
+    mapping: dict[str, str],
+    kinds: list[str],
+) -> tuple[Any, int]:
+    """对 tool_calls 结构参数做递归字符串脱敏（dict 键名保持不变）。"""
+    if isinstance(value, str):
+        return _tokenize_text(value, rules, counters, mapping, kinds)
+    if isinstance(value, list):
+        total = 0
+        out_list: list[Any] = []
+        for item in value:
+            swapped, hits = _tokenize_json_value(item, rules, counters, mapping, kinds)
+            out_list.append(swapped)
+            total += hits
+        return out_list, total
+    if isinstance(value, dict):
+        total = 0
+        out_dict: dict[Any, Any] = {}
+        for key, item in value.items():
+            swapped, hits = _tokenize_json_value(item, rules, counters, mapping, kinds)
+            out_dict[key] = swapped
+            total += hits
+        return out_dict, total
+    return value, 0
 
 
 def _audit_path() -> Path:

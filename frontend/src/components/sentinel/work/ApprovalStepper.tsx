@@ -58,7 +58,9 @@ export function ApprovalStepper() {
     setError(null);
     try {
       const res = await advanceAdviceFlow(adviceId, step);
-      setFlow(res);
+      // 兼容两种形状：api 层解包后的扁平 FlowState，以及真实后端的 {flow:{steps}}。
+      const next = (res as { flow?: FlowState }).flow ?? res;
+      setFlow(next);
       setReceipt(`步骤回执: ${res.detail || step} ✓`);
     } catch (e) {
       setError(`本步失败: ${errText(e)} — 可重试`);

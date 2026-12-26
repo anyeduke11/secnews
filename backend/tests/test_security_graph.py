@@ -17,6 +17,8 @@ from backend.security.graph import _ATTACK_RE, _CVE_RE, SecurityGraphEngine
 def temp_db(monkeypatch, tmp_path):
     test_db = tmp_path / "test_security_graph.db"
     monkeypatch.setattr(config, "db_path", test_db)
+    # 线程本地缓存连接指向上一库 (会话根) 时, 先关再建, 否则 init_db 复用旧连接
+    db.close_db()
     db.init_db()
     yield test_db
     db.close_db()

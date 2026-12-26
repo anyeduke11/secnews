@@ -25,6 +25,7 @@ from backend.repository.knowledge_repo import knowledge_repo
 def temp_db(monkeypatch, tmp_path):
     test_db = tmp_path / "knowledge_oneway.db"
     monkeypatch.setattr(config, "db_path", test_db)
+    db.close_db()
     db.init_db()
     yield test_db
     db.close_db()

@@ -140,12 +140,12 @@ class TestCrossBoundaryMatrix:
 
 class TestLegitimateChannels:
     def test_header_channel_read(self, live_client: TestClient):
-        r = live_client.get("/api/agents/available", headers=auth())
+        r = live_client.get("/api/hotspots", headers=auth())
         assert r.status_code == 200
 
     def test_bearer_channel_read(self, live_client: TestClient):
         r = live_client.get(
-            "/api/agents/available", headers={"Authorization": f"Bearer {TOKEN}"}
+            "/api/hotspots", headers={"Authorization": f"Bearer {TOKEN}"}
         )
         assert r.status_code == 200
 
@@ -308,12 +308,15 @@ class TestEngineCredentialChain:
         monkeypatch.setenv("HOTSPOT_API_TOKEN", "")
         assert agentdir._gateway_api_key() == agentdir.API_KEY_PLACEHOLDER
 
-    def test_supervisor_env_injects_resolved_token(self, monkeypatch: pytest.MonkeyPatch):
+    def test_supervisor_env_injects_resolved_token_only_when_opted_in(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
         from types import SimpleNamespace
 
         from backend.agent_engine.supervisor import _env
 
         monkeypatch.setenv("HOTSPOT_API_TOKEN", "sup-tok")
+        monkeypatch.delenv("AGENT_ENGINE_INJECT_BACKEND_TOKEN", raising=False)
         cfg = SimpleNamespace(
             token="engine-token",
             port=9,
@@ -324,5 +327,8 @@ class TestEngineCredentialChain:
             audit_log="/l",
             tool_policy_path="/p",
         )
-        env = _env(cfg)
-        assert env["HOTSPOT_API_TOKEN"] == "sup-tok"
+        # P1-7: 默认不透传后端全权 token（即使宿主 env 已设置）
+        assert "HOTSPOT_API_TOKEN" not in _env(cfg)
+        # 显式 opt-in 才回填解析后的 token
+        monkeypatch.setenv("AGENT_ENGINE_INJECT_BACKEND_TOKEN", "1")
+        assert _env(cfg)["HOTSPOT_API_TOKEN"] == "sup-tok"

@@ -1,9 +1,10 @@
 """D7 / W-6 (v0.9.0 R2): 工作台 KPI 三内核 — 与 drill_v3.py / run_receipt_stats 同源可复跑。
 
-口径（PRD §1.2 三内核 / 审计 W-6）:
-- **K1 知识转化率**: 近 N 日 `v1_knowledge.created_at` 增量 ÷ `hotspots.ingested_at` 增量
-  （= `scripts/drill_v3.py` 的 `conversion_rate_7d` 口径）；附**溯源率**
-  （intel 来源知识的 `evidence_refs_json` 可解析且 `material_id` 均存在于 `v1_materials`，
+口径（PRD §1.2 三内核 / 审计 W-6 / D-04）:
+- **K1 知识转化率**: 近 N 日 `v1_knowledge.created_at` 增量 ÷ `hotspots` 增量
+  （主口径 D-04：`published_at >= since AND COALESCE(quality_score, 0) >= 60`；
+  同时返回 `intel_rows_ingested` = `ingested_at >= since` 旧口径对照，仅作对照不参与主值）；
+  附**溯源率**（intel 来源知识的 `evidence_refs_json` 可解析且 `material_id` 均存在于 `v1_materials`，
   = drill 的 `traceability` 口径）。
 - **K2 回执率**: 直接复用 `kpi_service.run_receipt_stats(N)`
   （auto_run_7d / receipt_rate / queued_over_24h — 与退出条件同源）。
@@ -39,10 +40,14 @@ def _evidence_material_ids(raw: str | None) -> list[str]:
 
 
 def k1_conversion(days: int = DEFAULT_DAYS) -> dict[str, Any]:
-    """K1 转化率 + 溯源率（drill_v3.py 两条 check 同源）。"""
+    """K1 转化率 + 溯源率（D-04 主口径 published_at + quality_score>=60；drill_v3.py 溯源同源）。"""
     since = _since(days)
     conn = get_connection()
-    hotspots_7d = int(conn.execute(
+    published_7d = int(conn.execute(
+        "SELECT COUNT(*) FROM hotspots WHERE published_at >= ? AND COALESCE(quality_score, 0) >= 60",
+        (since,),
+    ).fetchone()[0])
+    ingested_7d = int(conn.execute(
         "SELECT COUNT(*) FROM hotspots WHERE ingested_at >= ?", (since,)
     ).fetchone()[0])
     new_7d = int(conn.execute(
@@ -60,13 +65,18 @@ def k1_conversion(days: int = DEFAULT_DAYS) -> dict[str, Any]:
             traced += 1
     n_intel = len(rows)
     return {
-        "value": round(new_7d / hotspots_7d, 4) if hotspots_7d else None,
+        "value": round(new_7d / published_7d, 4) if published_7d else None,
         "numerator": new_7d,
-        "denominator": hotspots_7d,
+        "denominator": published_7d,
+        "intel_rows_published": published_7d,
+        "intel_rows_ingested": ingested_7d,
         "trace_rate": round(traced / n_intel, 4) if n_intel else None,
         "traced": traced,
         "intel_rows": n_intel,
-        "source": "scripts/drill_v3.py conversion_rate_7d / traceability",
+        "source": (
+            "D-04: hotspots.published_at(quality_score>=60) / v1_knowledge.created_at; "
+            "intel_rows_ingested = ingested_at 旧口径对照; traceability 同 scripts/drill_v3.py"
+        ),
     }
 
 

@@ -23,10 +23,12 @@ from backend.version import APP_VERSION as API_VERSION
 class HotspotException(Exception):
     """所有业务异常的基类。"""
 
-    def __init__(self, code: str, message: str, http_status: int = 500):
+    def __init__(self, code: str, message: str, http_status: int = 500,
+                 extras: dict | None = None):
         self.code = code
         self.message = message
         self.http_status = http_status
+        self.extras = extras
         super().__init__(message)
 
 
@@ -143,7 +145,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             exc.message,
         )
         return _err_response(
-            request, code=exc.code, message=exc.message, status=exc.http_status
+            request, code=exc.code, message=exc.message, status=exc.http_status,
+            extras=exc.extras,
         )
 
     @app.exception_handler(StarletteHTTPException)

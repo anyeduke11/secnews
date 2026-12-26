@@ -75,9 +75,9 @@ _EXEMPT_TABLES: dict[str, str] = {
     # 安全图谱域 (ATT&CK 加载器)
     "attack_cwe_map": "services/attack_loader.py",
     "attack_techniques": "services/attack_loader.py",
-    # attention_events: P1-2 扩面补登宿主 scheduler/jobs/maintenance.py (TTL 清理)
+    # attention_events: P1-2 扩面补登宿主 scheduler/jobs/housekeeping.py (TTL 清理)
     "attention_events": (
-        "services/attention_events_service.py, scheduler/jobs/maintenance.py"
+        "services/attention_events_service.py, scheduler/jobs/housekeeping.py"
     ),
     # 审计 / worker 协调 (P1-2: 修正宿主标注失真 — audit_log 真实宿主还
     # 包括 backend 根 observability_records.py, 此前只列了 services 侧)
@@ -106,9 +106,9 @@ _EXEMPT_TABLES: dict[str, str] = {
     "llm_usage_log": "services/ai_hub/usage.py",
     # agent_loop
     "loop_checkpoints": "services/agent_loop/checkpoint.py",
-    # 观测域 (P1-2 扩面补登宿主 scheduler/jobs/maintenance.py)
+    # 观测域 (P1-2 扩面补登宿主 scheduler/jobs/observability.py)
     "observability_alerts": (
-        "services/observability_query_service.py, scheduler/jobs/maintenance.py"
+        "services/observability_query_service.py, scheduler/jobs/observability.py"
     ),
     # planning 域
     "planning_action_log": "services/planning_service.py",
@@ -152,10 +152,10 @@ _EXEMPT_TABLES: dict[str, str] = {
     # collectors 质量钩子的拒绝日志
     "quality_rejection_log": "collectors/quality_hook.py",
     # FTS5 维护 (INSERT INTO x(x) VALUES('rebuild') 是 FTS5 命令语法, 非业务行写入)
-    "wiki_items_fts": "scheduler/jobs/maintenance.py, wiki_fs/store.py",
+    "wiki_items_fts": "scheduler/jobs/housekeeping.py, wiki_fs/store.py",
     "hotspots_trigram_fts": "secnews_dashboard.py",
-    # 定时聚合表 (scheduler/jobs/maintenance.py 每小时 rollup)
-    "api_metrics_hourly": "scheduler/jobs/maintenance.py",
+    # 定时聚合表 (scheduler/jobs/observability.py 每小时 rollup)
+    "api_metrics_hourly": "scheduler/jobs/observability.py",
     # 已知误报登记: quality/jobs.py 的日志字符串 "update item quality failed"
     # 被行首锚定正则识别为 `UPDATE item`; 非真实写表。登记以免守卫误报,
     # 收敛正则后从清单删除。
@@ -184,7 +184,7 @@ _DYNAMIC_SQL_FILES: dict[str, str] = {
     # P1-2 扩面新增: 同款参数化 TTL 清理 f"DELETE FROM {table} WHERE {col} < ?"
     # (表/列对来自本文件常量表: attention_events/audit_log/api_events/…,
     # 无静态表名字面量); 收敛到统一 retention repo 时删除本豁免。
-    "scheduler/jobs/maintenance.py": (
+    "scheduler/jobs/observability.py": (
         "表名参数化 TTL DELETE (attention_events/audit_log/api_events 等), "
         "无静态表名字面量"
     ),

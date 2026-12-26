@@ -78,7 +78,7 @@ def import_url(req: ImportUrlRequest) -> dict:
     return result
 
 
-@router.post("/import/bookmarks")
+@router.post("/import/bookmarks", deprecated=True, include_in_schema=False)
 def import_bookmarks(req: ImportBookmarksRequest) -> dict:
     """Import Netscape bookmark HTML."""
     wiki_fs = _get_wiki_fs()
@@ -131,7 +131,7 @@ async def pipeline_stats() -> dict:
     )
 
 
-@router.get("/liveness")
+@router.get("/liveness", deprecated=True, include_in_schema=False)
 async def liveness_stats() -> dict:
     """书签存活三态分布 (md frontmatter 口径, 30s TTL 缓存 + to_thread)。"""
     import asyncio
@@ -157,14 +157,14 @@ async def liveness_sweep() -> dict:
     return stats
 
 
-@router.post("/pipeline/drain")
+@router.post("/pipeline/drain", deprecated=True, include_in_schema=False)
 def drain_pipeline() -> dict:
     """Manually consume due pipeline tasks."""
     pipeline = _get_pipeline()
     return pipeline.drain_due()
 
 
-@router.post("/pipeline/advance")
+@router.post("/pipeline/advance", deprecated=True, include_in_schema=False)
 def advance_item(req: AdvanceRequest) -> dict:
     """Advance a single item to its next stage."""
     pipeline = _get_pipeline()
@@ -175,7 +175,7 @@ def advance_item(req: AdvanceRequest) -> dict:
         raise HTTPException(status_code=404, detail={"message": str(exc)})
 
 
-@router.post("/pipeline/retry")
+@router.post("/pipeline/retry", deprecated=True, include_in_schema=False)
 def retry_errors(req: RetryRequest) -> dict:
     """Retry error tasks (optionally filtered by wiki_id)."""
     pipeline = _get_pipeline()
@@ -183,7 +183,7 @@ def retry_errors(req: RetryRequest) -> dict:
     return {"retried": count}
 
 
-@router.get("/items/{item_id}")
+@router.get("/items/{item_id}", deprecated=True, include_in_schema=False)
 def get_item(item_id: str) -> dict:
     """Get a wiki item's frontmatter + body."""
     wiki_fs = _get_wiki_fs()
@@ -197,7 +197,7 @@ def get_item(item_id: str) -> dict:
     return doc
 
 
-@router.put("/items/{item_id}")
+@router.put("/items/{item_id}", deprecated=True, include_in_schema=False)
 def update_item(item_id: str, req: UpdateItemRequest) -> dict:
     """Update a wiki item's frontmatter (one-way projection)."""
     wiki_fs = _get_wiki_fs()
@@ -218,7 +218,7 @@ def update_item(item_id: str, req: UpdateItemRequest) -> dict:
     return {"status": "ok"}
 
 
-@router.get("/concepts")
+@router.get("/concepts", deprecated=True, include_in_schema=False)
 def list_concepts() -> dict:
     """List all concept cards."""
     wiki_fs = _get_wiki_fs()
@@ -226,7 +226,7 @@ def list_concepts() -> dict:
     return {"concepts": concepts, "total": len(concepts)}
 
 
-@router.get("/graph")
+@router.get("/graph", deprecated=True, include_in_schema=False)
 def get_graph() -> dict:
     """Return knowledge graph edges."""
     import json

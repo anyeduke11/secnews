@@ -3,7 +3,7 @@
 # 用于将"一时兴起的功能"降级为插拔扩展，不伤害核心管道
 
 [extensions]
-mcp        = false      # 只控制 /api/mcp/* 调试路由 (v0.8.1 Day 0 演练后回关)。
+mcp        = true      # 只控制 /api/mcp/* 调试路由 (v0.8.1 Day 0 演练后回关)。
                         # MCP server 本体 (/mcp/sse + stdio + 21 tools) 由 is_mcp_enabled()
                         # 读 config.feature_mcp (env/.env 可覆盖, 默认 true) — 双开关契约
                         # 见 mcp_config.is_mcp_enabled docstring; 启动日志同时打印两态。

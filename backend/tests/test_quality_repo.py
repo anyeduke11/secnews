@@ -34,6 +34,7 @@ from backend.repository.quality_repo import (
 def temp_db(monkeypatch, tmp_path):
     test_db = tmp_path / "quality.db"
     monkeypatch.setattr(config, "db_path", test_db)
+    db.close_db()
     db.init_db()
     yield test_db
     db.close_db()

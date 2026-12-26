@@ -1,0 +1,432 @@
+{
+  "match_mode": "strict",
+  "endpoints_total": 398,
+  "consumed": 318,
+  "zero_consumption": 80,
+  "zero_by_module": {
+    "sources": 17,
+    "observability": 10,
+    "kl": 9,
+    "knowledge": 9,
+    "agent-engine": 6,
+    "security": 6,
+    "wiki": 3,
+    "agents": 2,
+    "attention": 2,
+    "quality": 2,
+    "reports": 2,
+    "secnews": 2,
+    "root": 1,
+    "cache": 1,
+    "content": 1,
+    "cve": 1,
+    "export": 1,
+    "history": 1,
+    "intel": 1,
+    "maintenance": 1,
+    "recommend": 1,
+    "v1": 1
+  },
+  "zero_endpoints": [
+    {
+      "path": "/api/agent-engine/sessions",
+      "method": "GET",
+      "module": "agent-engine"
+    },
+    {
+      "path": "/api/agent-engine/sessions",
+      "method": "POST",
+      "module": "agent-engine"
+    },
+    {
+      "path": "/api/agent-engine/sessions/{session_id}",
+      "method": "DELETE",
+      "module": "agent-engine"
+    },
+    {
+      "path": "/api/agent-engine/sessions/{session_id}",
+      "method": "GET",
+      "module": "agent-engine"
+    },
+    {
+      "path": "/api/agent-engine/sessions/{session_id}/prompt",
+      "method": "POST",
+      "module": "agent-engine"
+    },
+    {
+      "path": "/api/agent-engine/stop",
+      "method": "POST",
+      "module": "agent-engine"
+    },
+    {
+      "path": "/api/agents/available",
+      "method": "GET",
+      "module": "agents"
+    },
+    {
+      "path": "/api/agents/run",
+      "method": "POST",
+      "module": "agents"
+    },
+    {
+      "path": "/api/attention/orphans",
+      "method": "GET",
+      "module": "attention"
+    },
+    {
+      "path": "/api/attention/orphans/cleanup",
+      "method": "POST",
+      "module": "attention"
+    },
+    {
+      "path": "/api/cache/stats",
+      "method": "GET",
+      "module": "cache"
+    },
+    {
+      "path": "/api/content/templates",
+      "method": "GET",
+      "module": "content"
+    },
+    {
+      "path": "/api/cve/attack-data/load",
+      "method": "POST",
+      "module": "cve"
+    },
+    {
+      "path": "/api/export/rebuild",
+      "method": "POST",
+      "module": "export"
+    },
+    {
+      "path": "/api/history/archive",
+      "method": "POST",
+      "module": "history"
+    },
+    {
+      "path": "/api/intel/detail",
+      "method": "GET",
+      "module": "intel"
+    },
+    {
+      "path": "/api/kl/concepts",
+      "method": "GET",
+      "module": "kl"
+    },
+    {
+      "path": "/api/kl/graph",
+      "method": "GET",
+      "module": "kl"
+    },
+    {
+      "path": "/api/kl/import/bookmarks",
+      "method": "POST",
+      "module": "kl"
+    },
+    {
+      "path": "/api/kl/items/{item_id}",
+      "method": "GET",
+      "module": "kl"
+    },
+    {
+      "path": "/api/kl/items/{item_id}",
+      "method": "PUT",
+      "module": "kl"
+    },
+    {
+      "path": "/api/kl/liveness",
+      "method": "GET",
+      "module": "kl"
+    },
+    {
+      "path": "/api/kl/pipeline/advance",
+      "method": "POST",
+      "module": "kl"
+    },
+    {
+      "path": "/api/kl/pipeline/drain",
+      "method": "POST",
+      "module": "kl"
+    },
+    {
+      "path": "/api/kl/pipeline/retry",
+      "method": "POST",
+      "module": "kl"
+    },
+    {
+      "path": "/api/knowledge/obsidian/watchdog/start",
+      "method": "POST",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/knowledge/obsidian/watchdog/status",
+      "method": "GET",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/knowledge/obsidian/watchdog/stop",
+      "method": "POST",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/knowledge/progress/sync",
+      "method": "POST",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/knowledge/progress/{concept_slug}",
+      "method": "GET",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/knowledge/progress/{concept_slug}",
+      "method": "PATCH",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/knowledge/projection/rebuild",
+      "method": "POST",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/knowledge/summaries",
+      "method": "GET",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/knowledge/summaries/weekly",
+      "method": "POST",
+      "module": "knowledge"
+    },
+    {
+      "path": "/api/maintenance/orphans",
+      "method": "GET",
+      "module": "maintenance"
+    },
+    {
+      "path": "/api/observability/channels",
+      "method": "GET",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/channels",
+      "method": "PUT",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/channels/test",
+      "method": "POST",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/deliveries",
+      "method": "GET",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/llm-usage",
+      "method": "GET",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/llm/health/{provider}/reset",
+      "method": "POST",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/sampling",
+      "method": "GET",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/sampling",
+      "method": "PUT",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/timeseries",
+      "method": "GET",
+      "module": "observability"
+    },
+    {
+      "path": "/api/observability/trace/{trace_id}",
+      "method": "GET",
+      "module": "observability"
+    },
+    {
+      "path": "/api/quality/logs",
+      "method": "GET",
+      "module": "quality"
+    },
+    {
+      "path": "/api/quality/rejection-stats",
+      "method": "GET",
+      "module": "quality"
+    },
+    {
+      "path": "/api/recommend/{entity_type}/{entity_id}",
+      "method": "GET",
+      "module": "recommend"
+    },
+    {
+      "path": "/api/reports/daily",
+      "method": "GET",
+      "module": "reports"
+    },
+    {
+      "path": "/api/reports/monthly",
+      "method": "GET",
+      "module": "reports"
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "module": "root"
+    },
+    {
+      "path": "/api/secnews/feed",
+      "method": "GET",
+      "module": "secnews"
+    },
+    {
+      "path": "/api/secnews/knowledge",
+      "method": "GET",
+      "module": "secnews"
+    },
+    {
+      "path": "/api/security/enrich",
+      "method": "POST",
+      "module": "security"
+    },
+    {
+      "path": "/api/security/mitre/cache",
+      "method": "GET",
+      "module": "security"
+    },
+    {
+      "path": "/api/security/mitre/sync",
+      "method": "POST",
+      "module": "security"
+    },
+    {
+      "path": "/api/security/terminology/normalize",
+      "method": "POST",
+      "module": "security"
+    },
+    {
+      "path": "/api/security/terminology/search",
+      "method": "GET",
+      "module": "security"
+    },
+    {
+      "path": "/api/security/terminology/suggest",
+      "method": "GET",
+      "module": "security"
+    },
+    {
+      "path": "/api/sources/alerts",
+      "method": "GET",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/custom",
+      "method": "GET",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/custom",
+      "method": "POST",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/custom/{sid}",
+      "method": "DELETE",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/custom/{sid}/probe",
+      "method": "POST",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/custom/{sid}/toggle",
+      "method": "POST",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/health/by-source/{category}/{source_name}",
+      "method": "GET",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/health/by-source/{category}/{source_name}/dead",
+      "method": "POST",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/health/by-source/{category}/{source_name}/reset",
+      "method": "POST",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/health/trend",
+      "method": "GET",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/health/trend/{source}",
+      "method": "GET",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/health/v2",
+      "method": "GET",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/stats",
+      "method": "GET",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/system",
+      "method": "GET",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/system/{sid}",
+      "method": "DELETE",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/system/{sid}",
+      "method": "PATCH",
+      "module": "sources"
+    },
+    {
+      "path": "/api/sources/{source_id}/probe",
+      "method": "POST",
+      "module": "sources"
+    },
+    {
+      "path": "/api/v1/run-receipts",
+      "method": "GET",
+      "module": "v1"
+    },
+    {
+      "path": "/api/wiki/graph",
+      "method": "GET",
+      "module": "wiki"
+    },
+    {
+      "path": "/api/wiki/trace",
+      "method": "POST",
+      "module": "wiki"
+    },
+    {
+      "path": "/api/wiki/write",
+      "method": "POST",
+      "module": "wiki"
+    }
+  ]
+}

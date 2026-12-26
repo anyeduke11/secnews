@@ -635,6 +635,19 @@ _RETIRED_PREFIXES: tuple[tuple[str, dict], ...] = (
             "sunset_date": "0.9.0",
         },
     ),
+    (
+        "/api/agents",
+        {
+            "detail": (
+                "旧 pi agent 旁路 API 已于 v0.11.0 退役 (F-03 / D-01=①); "
+                "旧接口绕过 agent_engine 网关/gate/token, 执行统一走受管引擎"
+            ),
+            "code": "E_GONE",
+            "deprecated_since": "0.11.0",
+            "replacement": "/api/agent-engine/sessions",
+            "sunset_date": "0.11.0",
+        },
+    ),
 )
 
 
@@ -643,13 +656,19 @@ def register_retired_endpoint_shims(app: FastAPI) -> None:
     methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
     for prefix, body in _RETIRED_PREFIXES:
-        def _retired(rest: str = "", _body: dict = body):
-            return JSONResponse(status_code=410, content=_body)
+        def _make(body: dict):
+            # 用工厂闭包而非默认参数: 避免 FastAPI 把 _body 解析成请求体参数
+            # (否则 POST 时响应体被请求 JSON 覆盖, 丢失五键迁移说明)
+            def _retired(rest: str = ""):
+                return JSONResponse(status_code=410, content=body)
 
-        app.api_route(prefix, methods=methods, include_in_schema=False)(_retired)
+            return _retired
+
+        handler = _make(body)
+        app.api_route(prefix, methods=methods, include_in_schema=False)(handler)
         app.api_route(
             f"{prefix}/{{rest:path}}", methods=methods, include_in_schema=False
-        )(_retired)
+        )(handler)
 
 
 register_retired_endpoint_shims(app)

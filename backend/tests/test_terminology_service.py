@@ -14,6 +14,7 @@ from backend.services.terminology_service import TerminologyService
 def temp_db(monkeypatch, tmp_path):
     test_db = tmp_path / "test_terminology.db"
     monkeypatch.setattr(config, "db_path", test_db)
+    db.close_db()
     db.init_db()
     yield test_db
     db.close_db()

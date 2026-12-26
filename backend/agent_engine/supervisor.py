@@ -41,7 +41,18 @@ def _spawn_command(cfg: EngineConfig) -> list[str]:
 
 
 def _env(cfg: EngineConfig) -> dict[str, str]:
-    env = dict(os.environ)
+    # v0.11.0 P1-7 (F-10): 子进程 env 最小化 — 只透传启动必需的宿主变量，
+    # 不透传 provider key / 后端全权 token；受管引擎需要的 AGENT_ENGINE_* 显式注入。
+    _allow_prefixes = (
+        "PATH", "HOME", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL", "LC_CTYPE",
+        "LC_MESSAGES", "USER", "LOGNAME", "SHELL", "PWD", "TERM",
+        "NODE_OPTIONS", "NODE_PATH",
+    )
+    env = {k: v for k, v in os.environ.items() if k in _allow_prefixes}
+    # 受管引擎自身显式配置（AGENT_ENGINE_*）原样透传（非凭据，除下面重新注入的 token）
+    for k, v in os.environ.items():
+        if k.startswith("AGENT_ENGINE_") and k != "AGENT_ENGINE_TOKEN":
+            env[k] = v
     env["AGENT_ENGINE_TOKEN"] = cfg.token
     env["AGENT_ENGINE_PORT"] = str(cfg.port)
     env["AGENT_ENGINE_SESSIONS_DIR"] = str(cfg.sessions_dir)
@@ -66,7 +77,11 @@ def _env(cfg: EngineConfig) -> dict[str, str]:
     # 供引擎 builtin_fetch 附带 Bearer — 默认启用态取数不断链
     from backend.api.api_token import resolve_api_token
 
-    env["HOTSPOT_API_TOKEN"] = resolve_api_token()
+    # v0.11.0 P1-7 (B-v0110-P1 #5a): 白名单模式下不再回填后端全权 admin token；
+    # 受管引擎只走本机网关 (AGENT_ENGINE_TOKEN)，需要 token 时由部署显式注入
+    # 环境变量（若已显式给出且不在 allowlist 中，不会自动透传）。
+    if os.environ.get("AGENT_ENGINE_INJECT_BACKEND_TOKEN") == "1":
+        env["HOTSPOT_API_TOKEN"] = resolve_api_token()
     return env
 
 

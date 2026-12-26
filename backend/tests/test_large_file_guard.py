@@ -23,8 +23,6 @@ LARGE_FILE_BASELINE: dict[str, int] = {
     # P0-3 本批目标 (拆分完成后下调/删除登记)
     # prompts.py 已拆为 ai_hub/prompts/ 包 (各模块均 < MAX_LINES), 登记已删除
     # 存量债 (本批不拆, 仅锁"不增长"; 拆分需单独批次 + owner 裁决)
-    "backend/services/ai_hub/gateway.py": 1375,
-    "backend/scheduler/jobs/maintenance.py": 1599,
     "backend/repository/hotspot_repo.py": 1578,
     # DEV-0534: 微信通道退役删掉 wechat/sogou 两条抓取路径 (1043 → 817)。
     # 降基线到 818 留 1 行余量; 拆到 ≤800 时应删除本条登记。

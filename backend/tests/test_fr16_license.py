@@ -281,3 +281,116 @@ def test_issue_cli_contract_matches_service(temp_db, clock, monkeypatch, tmp_pat
     payload = ls.verify_blob(blob)
     assert payload["machine_id"] == "m-testmachine" and payload["product"] == "hotspot"
     assert ls.activate(blob)["state"] == "active"
+
+
+# ---------- P0-2 (F-02): 服务层付费域兜底 (免费域前缀内的付费动作) ----------
+
+def _seed_draft_advice(tag: str) -> str:
+    """在 trial 态种一条 draft advice 并返回其 id (tag 唯一化锚点防止撞键)。"""
+    from backend.services import advice_service, intel_service, org_profile_service
+
+    org_profile_service.create_profile(
+        name="某银行", industry="金融", tech_stack=["nginx 1.25"],
+        compliance_obligations=["等保2.0"],
+    )
+    item = intel_service.create_manual(
+        intel_domain="vulnerability", anchor_hotspot_id=f"h-p02-{tag}",
+        payload={"summary": "nginx 1.25 存在高危缺陷", "title": "nginx 高危缺陷通报"},
+    )
+    intel_service.confirm(item["id"], source="human")
+    created = advice_service.generate_for_intel(
+        item["id"],
+        ai_caller=lambda p: (
+            '{"protection": {"items": ["升级 nginx"], "rationale": "受影响版本"}}'
+        ),
+    )
+    return created[0]["id"]
+
+
+def _advice_client() -> TestClient:
+    from backend.api import advice_api, advice_qa_api, approval_flow_api
+    from backend.exceptions import register_exception_handlers
+
+    app = FastAPI()
+    app.include_router(advice_api.router)
+    app.include_router(advice_qa_api.router)
+    app.include_router(approval_flow_api.router)
+    register_exception_handlers(app)
+    return TestClient(app)
+
+
+def _case_count() -> int:
+    from backend.repository.db import get_connection
+
+    return get_connection().execute("SELECT COUNT(*) FROM v1_cases").fetchone()[0]
+
+
+def _advice_status(advice_id: str) -> str:
+    from backend.repository.advice_repo import AdviceRepository
+
+    return AdviceRepository().get(advice_id)["status"]
+
+
+def test_service_gate_adopt_402_no_side_effects(temp_db, monkeypatch):
+    """过期态 adopt: 先判后确认 → 402 同信封, advice 仍 draft, 零 Case。"""
+    aid = _seed_draft_advice("adopt")
+    before = _case_count()
+    _expired(monkeypatch)
+
+    r = _advice_client().post(f"/api/v1/advice/{aid}/adopt")
+    assert r.status_code == 402
+    body = r.json()
+    assert body["code"] == "license_expired"
+    assert body["error_code"] == "license_expired"
+    assert body["retryable"] is False and "激活码" in body["message"]
+    assert body["locked_domain"] == "cases" and body["license_state"] == "expired"
+    assert _advice_status(aid) == "draft"
+    assert _case_count() == before
+
+
+@pytest.mark.parametrize("step", ["adopt", "case", "judgment", "action", "run", "plan"])
+def test_service_gate_flow_advance_402_zero_side_effects(temp_db, monkeypatch, step):
+    """过期态 flow/advance 任意 step: 入口即 402, 零副作用。"""
+    aid = _seed_draft_advice(f"flow-{step}")
+    before = _case_count()
+    _expired(monkeypatch)
+
+    r = _advice_client().post(
+        f"/api/v1/advice/{aid}/flow/advance", json={"step": step}
+    )
+    assert r.status_code == 402
+    assert r.json()["code"] == "license_expired"
+    assert r.json()["locked_domain"] == "approval_flow"
+    assert _case_count() == before
+    assert _advice_status(aid) == "draft"
+
+
+def test_service_gate_free_domains_still_open(temp_db, monkeypatch):
+    """过期态免费域 (confirm/dismiss/qa/GET flow) 不受服务层兜底影响。"""
+    from backend.services import advice_qa_service
+
+    aid_confirm = _seed_draft_advice("free-confirm")
+    aid_dismiss = _seed_draft_advice("free-dismiss")
+    _expired(monkeypatch)
+    monkeypatch.setattr(
+        advice_qa_service, "qa_draft", lambda _aid: {"ok": True, "stub": True}
+    )
+    c = _advice_client()
+    assert c.post(f"/api/v1/advice/{aid_confirm}/confirm").status_code == 200
+    assert c.post(
+        f"/api/v1/advice/{aid_dismiss}/dismiss", json={"reason": "过期态仍可关闭"}
+    ).status_code == 200
+    assert c.post(f"/api/v1/advice/{aid_confirm}/qa").status_code == 200
+    assert c.get(f"/api/v1/advice/{aid_confirm}/flow").status_code == 200
+    # 中间件切分表不锁 advice 前缀 (防误锁免费域)
+    assert locked_rule(f"/api/v1/advice/{aid_confirm}/adopt", "POST") is None
+
+
+def test_service_gate_trial_passthrough(temp_db):
+    """trial 态 (未锁定) adopt 原行为不变: 200 + 真实建 Case。"""
+    aid = _seed_draft_advice("trial")
+    before = _case_count()
+    r = _advice_client().post(f"/api/v1/advice/{aid}/adopt")
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is True
+    assert _case_count() == before + 1

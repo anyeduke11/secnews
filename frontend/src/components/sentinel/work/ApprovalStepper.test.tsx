@@ -45,6 +45,7 @@ describe('ApprovalStepper', () => {
   it('点①: POST advance → 用响应刷新六步, 回执可见, 进度 1/6', async () => {
     mockFetches(mkFlow(['ready', 'pending', 'pending', 'pending', 'pending', 'pending']));
     const after = mkFlow(['done', 'ready', 'pending', 'pending', 'pending', 'pending']);
+    // apiAdvice 层已把真实 {flow:{steps}} 解包为平铺 FlowState；mock 保持解包后形状
     vi.mocked(advanceAdviceFlow).mockResolvedValue({ ...after, step: 'adopt', ok: true, detail: '已确认并立项', artifact: { type: 'case', id: 'CASE-1' } });
     render(<ApprovalStepper />);
     await waitFor(() => expect(screen.getByTestId('approval-advance-adopt')).toBeInTheDocument());

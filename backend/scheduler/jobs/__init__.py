@@ -15,7 +15,9 @@ via :func:`set_service`; this avoids a module-level import cycle between
 - ``security``   MITRE / 安全富化 / CVE / 实体概念同步
 - ``knowledge``  分类 / 抽取 / 草稿 / chunk / wiki 归档
 - ``digest``     简报 / 快照 / 周报 / 编译 / SOUL / SM-2
-- ``maintenance``趋势重建 / 备份 / FTS / 衰减 / 各类清理
+- ``maintenance``趋势重建 / 推手链路 / 计划自动执行 (重新导出下方两个模块)
+- ``housekeeping`` 清理 / 遥测窗口 / 衰减 / 统计回收
+- ``observability`` 观测表 TTL / 小时聚合 / 阈值告警 / ack SLA
 
 契约保证：本 ``__init__`` 重导出全部公开名，``from backend.scheduler.jobs
 import X``、``jobs.X`` 与 ``patch("backend.scheduler.jobs.X")`` 行为与拆分前

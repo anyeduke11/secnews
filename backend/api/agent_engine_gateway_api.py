@@ -33,8 +33,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
-from backend.agent_engine import outbound
-from backend.agent_engine.streaming import stream_response
+from backend.agent_engine import outbound, streaming, tlp_profile
 from backend.version import APP_VERSION
 
 router = APIRouter(prefix="/api/agent-engine/v1", tags=["agent-engine-gateway"])
@@ -78,7 +77,7 @@ async def chat_completions(req: ChatCompletionRequest) -> dict[str, Any] | Strea
         "tools": len(req.tools) if req.tools else 0,
     }
     try:
-        prepared = outbound.prepare(req.messages, req.tlp)
+        prepared = outbound.prepare(req.messages, req.tlp, tlp_preference=tlp_profile.profile_tlp_preference())
     except outbound.OutboundBlocked as exc:
         # FR-10: 拒发请求同样落审计 (ok=False, tlp=RED + 定级来源),
         # 使「审计 tlp 字段覆盖率 100%」含被拒路径 —— 越界尝试必须可查。
@@ -103,7 +102,7 @@ async def chat_completions(req: ChatCompletionRequest) -> dict[str, Any] | Strea
     model = req.model or f"hotspot-{APP_VERSION}"
     if req.stream:
         # C5 真逐 token / C6 tool_calls 增量; 开流前失败 504/503
-        return await stream_response(
+        return await streaming.stream_response(
             llm_service, prepared, cid=cid, created=created, model=model,
             max_tokens=max_tokens, temperature=req.temperature, audit=audit,
             tools=req.tools, tool_choice=req.tool_choice,

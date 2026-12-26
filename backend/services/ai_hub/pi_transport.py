@@ -51,13 +51,21 @@ def parse_pi_jsonl_events(stdout: str) -> str | None:
     return last_json_text
 
 
-def run_pi_print(prompt: str, model: str, timeout_seconds: int = 60) -> str:
-    """同步执行 `pi -p --mode json [--model M]`, prompt 走 stdin, 返回最终文本。
+def run_pi_print(
+    prompt: str, model: str, timeout_seconds: int = 60, *, no_tools: bool = True
+) -> str:
+    """同步执行 `pi -p --no-tools --mode json [--model M]`, prompt 走 stdin。
 
     任何失败 (非零退出 / stopReason=error / 空流 / 超时) 都抛异常 —
     gateway._call_provider 的健康窗口 / 熔断记账依赖异常路径。
+
+    v0.11.0 P1-1 (F-04): 默认 `--no-tools` 使 pi 纯文本通道与受管引擎
+    的工具白名单 fail-closed 语义一致；`no_tools=False` 仅作显式逃生口。
     """
-    cmd = ["pi", "-p", "--mode", "json"]
+    cmd = ["pi", "-p"]
+    if no_tools:
+        cmd.append("--no-tools")
+    cmd += ["--mode", "json"]
     if model:
         cmd += ["--model", model]
     try:

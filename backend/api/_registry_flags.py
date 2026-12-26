@@ -28,16 +28,20 @@ def register_flags(app: FastAPI) -> None:
         digests,  # v1.7 Phase 4: 简报
         extract,  # v1.7 Phase 1: 标签自动提取
         knowledge_imported,  # v1.8 Phase 8: 资讯收藏聚合视图
-        mcp,  # v1.7 Phase 7: MCP 调试端点 (/api/mcp/*)
-        mcp_adapters,  # v1.7 Phase 7: MCP 适配端点
-        mcp_agent_tools,  # v1.8: 4 个 Agent 侧写 tool
         recommend,  # v1.7 Phase 4: 上下文推荐
         reviews,  # v1.7 Phase 2: SM-2 间隔复习 + migration 120 管理面
         reviews_manage,
         search,  # v1.7 Phase 3: 统一跨层搜索
         tags,  # v1.7 Phase 1: 标签管理
     )
-    from backend.extensions import is_extension_enabled
+
+    # v0.11.0 P1-6 (F-11/FR-18): MCP 调试/适配/kl 工具路由改为无条件注册，
+    # 与 MCP server 本体 (config.feature_mcp) 共用同一份 21-tool 清单；
+    # 关闭 feature_mcp 时 server 不挂载，但 OpenAPI 解析面仍为 21/21。
+    from backend.api import mcp as mcp_api
+    from backend.api import mcp_adapters as mcp_adapters_api
+    from backend.api import mcp_agent_tools as mcp_agent_tools_api
+    from backend.api import mcp_phase5_tools as mcp_phase5_tools_api
 
     # D-6 (DEV-0516): 原 config.feature_tag/auto_extract/review/annotation 开关
     # 转无条件 (core 路由不挂字段开关)
@@ -63,15 +67,11 @@ def register_flags(app: FastAPI) -> None:
     # watchdog/collect job 直接调 catchup_service.enqueue_catchup, 不受影响
     # v1.8 Phase 8: 资讯收藏聚合视图
     app.include_router(knowledge_imported.router, tags=["knowledge-imported"])
-    # v1.7 Phase 7: MCP server routers (v0.4.3: 由 feature_gates 控制)
-    if is_extension_enabled("mcp"):
-        app.include_router(mcp.router, tags=["mcp"])
-        app.include_router(mcp_adapters.router, tags=["mcp-adapters"])
-        # v1.8 Phase 8: 4 个新 MCP tool (副作用模式)
-        app.include_router(mcp_agent_tools.router, tags=["mcp-agent-tools"])
-        # v0.6 Phase 5 commit 3: MCP tool 扩展 (kl_*; dsh_* 随 2026-11-21 A5 退役)
-        from backend.api import mcp_phase5_tools
-        app.include_router(mcp_phase5_tools.kl_router, tags=["mcp-kl-tools"])
+    # MCP routers 无条件注册（P1-6）；server 本体仍由 config.feature_mcp 控制。
+    app.include_router(mcp_api.router, tags=["mcp"])
+    app.include_router(mcp_adapters_api.router, tags=["mcp-adapters"])
+    app.include_router(mcp_agent_tools_api.router, tags=["mcp-agent-tools"])
+    app.include_router(mcp_phase5_tools_api.kl_router, tags=["mcp-kl-tools"])
     # C-5 第二批 (v0.9.0): kl_metrics_api / kl_rollback_api 退役 (零消费)
     # Phase 13: 复利仪表盘 API
     app.include_router(kl_compounding_api.router, tags=["kl-compounding"])

@@ -3,7 +3,48 @@
 > 依据 `docs/v0.11.0/V0.11.0_GOAL.md` §3 与 `V0.11.0_PLAN.md` §10 维护。
 > 基线不可退（B6 E2E 裁决批，2026-12-13 DEV-0566）：后端 5,238 passed / 5 skipped · 前端 931 passed · tsc 0 错 · `generate_meta --check` OK（routers 86 / services 156 / jobs 58 / migrations 169）· drill 4/4+6/6。
 > 最新门禁（2026-12-19 LLM 三通道 D18 运行期加固 A/B/C + R2 尾账回改 + R3 复验成立，DEV-0583）：后端 **5,345 passed / 5 skipped（535.20s）** · 前端 **131 files / 945 passed** · tsc 0 错 · build rc=0 · `generate_meta --check` OK（services 158 / migrations 169）· ruff All checks passed · 定向 10 文件 111 passed · DEV_LOG 14 条（68,365 B）· 索引 448 条（35,820 B）。
-> 最后更新：2026-12-19 13:05
+> 最新门禁（2026-12-23 v0.11.0 Day1 P0 止血，DEV-0588）：定向 pytest 全绿（action_ops_generate_api 3 · fr16_license 29 · license/advice/approval_flow 137 · agents_legacy_retired+retired_endpoints_410+core_routers 14 · agents/route_smoke/generate_meta 51 · feature_gates+p0_security+b4_auth_default 93）· `generate_meta --check` OK（routers **85** / core_routers **75** / services 158 / jobs 58 / migrations 169 / mcp_tools 21）· ruff 触碰文件 All checks passed · controls_e2e 复跑 500→400、两处许可绕过 200→402（原件已备份，结果另存 `.rerun.json`）· 全量后端/前端未在本轮重跑（最近全量见上一行 DEV-0583）。
+> 最新门禁（2026-12-23 v0.11.0 Day2 PRD draft.5 + K1 口径，DEV-0589）：`pytest -k "kernel_kpi or kpi"` → **20 passed** · ruff（`kernel_kpi_service.py` / `test_kernel_kpi.py`）All checks passed · `generate_meta --check` OK（85/75/158/58/19/169/21）· `generate_agent_docs.py --check` OK · PRD 旧口径 Grep（`D17`/`≥5 天`/`desktop/main.js`/`25/25`/`82 routers`/`5089`/`D9-D17`）= 0 · 活库只读复算 K1 主口径 1/708=0.14%（旧 ingested 1/1080=0.09%）· 全量后端/前端未在本轮重跑（P0-8 收口门禁在 D3）。
+> 最新门禁（2026-12-23/24 v0.11.0 P1/P2 审计补齐，实现侧自检）：定向 pytest **291 passed**（P1/P2 新测试 + 既有引擎/门控/路由冒烟）· 前端 **132 files / 946 passed**（新增 `advice.flow.contract.test.ts`）· tsc 0 错 · `generate_meta --check` OK（routers 85 / core_routers **79** / services 158 / jobs 58 / migrations 169 / mcp_tools 21）· `generate_agent_docs --check` OK · `check_prose_numbers --check` OK · ruff All checks passed · 全量后端未在本轮复跑（上次全量 5,327 passed / 18 env-fail `sandbox-exec` / 5 skipped）。
+> 最后更新：2026-12-23（Day2 收尾）
+
+## 最新完成（Day4+ · P1/P2 审计补齐，2026-12-23 晚~24 凌晨）
+
+- **P1-1（F-04）**：ai_hub pi fallback 统一经 `backend/services/ai_hub/outbound.py` → `agent_engine.outbound.prepare`（GW-2 脱敏/GW-3 RED），prompt 回显 rehydrate，审计落 `ai_hub.pi_outbound`（仅指纹/类别）；`pi_transport.run_pi_print` 默认 `--no-tools`。新 `test_ai_hub_pi_fallback_outbound.py` 6 用例 + `test_pi_transport.py` 更新。红线函数 `_try_order`/`_resolve_provider` 未改。
+- **P1-2（F-05）**：`outbound.prepare` 对 `tool_calls[].function.arguments` 做同一脱敏/凭据 RED；新增 `test_outbound_contract.py` 3 用例。
+- **P1-3（F-06）**：前端 `advice.ts` 将真实 `{flow:{steps}}` 解包为平铺 FlowState；`ApprovalStepper` 兼容 `res.flow ?? res`；新增 `advice.flow.contract.test.ts` 真实嵌套响应 fixture；前端全量 132 files / 946 passed。
+- **P1-4（FR-9）**：`docs/audit/FR9_CRITICAL_TRIAGE_2026-12-22.md` 完成 107 条未 ack critical 的处置（105 `api.error_rate_pct` + 2 `api.p95_latency_ms` 登记 E1 巡检噪声；不写活库）。
+- **P1-5（FR-10）**：`agent_engine/tlp_profile.py` 读 `org_profiles.tlp_preference`；`outbound.resolve_level/prepare` 支持 profile 偏好（凭据强制 RED，explicit 与 profile 取更严）；agent-engine gateway API 接入；10 用例。
+- **P1-6（FR-18）**：`mcp` gate 默认 true；`mcp`/`mcp_adapters`/`mcp_agent_tools`/`mcp_phase5_tools` 4 router 升 core（`_registry_flags.py` + `core/routers.py`，core_routers 75→79）；默认 OpenAPI 21/21 MCP tool 可解析；`test_mcp_default_exposure.py` + `test_mcp_tool_operation_resolution.py`（default/all-on/mcp=false/core-only 四组合 21/21）守卫。注：`extensions.mcp=false` 仅影响 server 兼容键/本体，core 路由仍 21/21（已写入 PRD FR-18 draft.6 注）。
+- **P1-7（F-10）**：`supervisor._env` 改 allowlist，剥离 `*_API_KEY`/`HOTSPOT_API_TOKEN`；`test_agent_engine_env_allowlist.py` + 引擎套件全绿。
+- **P2-1**：`test_route_smoke.py` 扩至全量 operations（`_all_smoke_ops` 395 个，排除 14 ops：SSE/主动出网/agent-engine 受管进程/两个 LLM 推荐），9 用例全绿。
+- **P2-2**：13 个零消费旧版同义端点（KL 9 / reports 2 / secnews 2）从 OpenAPI 隐藏（`include_in_schema=False` + deprecated，实现保留兼容）；登记 `docs/audit/zero_consumption_disposition_2026-12-22.md`；`test_zero_consumption_guard.py` 4 用例。
+- **P2-3**：`scripts/check_prose_numbers.py --check`（README/PROJECT 架构数字与 `generate_meta.collect()` 一致）；CI 增加 step；README/PROJECT 已修正 158 services/79 core/9 gate。
+- **文档**：PRD draft.6、`PRD_ALIGNMENT_AUDIT_2026-12-22.md` §7、本文件；`generate_meta --fix` 后 `--check` OK。
+- **独立复核**：`reviews/B-v0110-P0.md`（13 成立 / 1 不成立，文件数口径已在本批修正）、`reviews/B-v0110-P1.md`（初版：2 对象参数/3 跨端证明/5a admin token 等）与 `reviews/B-v0110-P1-r2.md`（回改复验：#2/#3 后端真实路由/#5a 成立；跨端 UI 点击、tuple/键名边界、内置取数 opt-in 运行语义登记为残留/需文档）。
+
+## 最新完成（Day2 · PRD draft.5 硬伤 P1–P9 + K1 口径统一，2026-12-23）
+
+- **P0-5（PRD draft.5）**：`V0.11.0_PRD.md` 升 `v0.11.0-draft.5`（2026-12-23）。P1 只留 D18（原降级模式决策撤销、编号不复用，D-02）；P2 FR-4/§8/§9 统一「t0 起 14×24h 且 ≥10 个自然日有 human 动作；窗口未满不得判通过」+ `t0_new` 重开窗（D-03）；P3 FR-2 固定窗口 `[起,止]` per-provider、分母 total>0、无样本 `not_evaluated` 不记通过、pi 不手动手套 baseline（D-02）；P4 头部基线 `HEAD 6cdaf612` + §1.1 tag 陈述；P5 §1.1 数字用 `generate_meta` 实跑（85/58/19/158/169、core 75、mcp 21、表 114）+ 测试口径（5,350 collected / 18 env-fail 归因）；P6 drill 实物口径（`drill_v090_v2.py` 25 项 + `drill_v0810_t3.py` 4/4 + `drill_v0811_t3.py` 6/6）；P7 §9 发布门三态表（pass/fail/not_evaluated）；P8 FR-15 改纯前端 `localStorage` 覆盖层、`desktop/` 零改动；P9 K1 口径按 D-04；F5 字段级口径补全（FR-3/5/6/7/9/10/11/16/18）；FR-5 端点纪律登记；附录 A 改 macOS 可用 Python 只读写法。
+- **P0-6（K1）**：`backend/services/kernel_kpi_service.py::k1_conversion` 主分母切 D-04（`published_at >= since AND COALESCE(quality_score,0) >= 60`），新增对照字段 `intel_rows_published`（= denominator）与 `intel_rows_ingested`（`ingested_at >= since`，不参与主值），旧返回字段保持兼容；`backend/tests/test_kernel_kpi.py` 加 2 用例（窗口两侧 fixture + quality 30/60 边界 → 主分母 2 / 旧口径 3，回退必失败、trace_rate 不受口径影响；空主分母 → `value=None` 不除零）。
+- **K1 归因（只读 SQL，2026-12-23）**：不是数据丢失、trace 未坏；主因知识与情报供给近零（`v1_knowledge` 7 日仅 1 条，前 107 条集中 12-04~12-07；`intel_items` 12-17 后零新增、7 日内 5 条全 draft 0 confirmed；相关 job 均 ok）；分母口径差仅使 1080→708，两种比值均 ≪1%。见审计 `PRD_ALIGNMENT_AUDIT_2026-12-22.md` §6.2。
+- **审计留痕**：`docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-22.md` §6（P1–P9 对照表 / K1 归因 / 代码联动 / 未决事项与复验日期）。
+- 已知残留：`scripts/drill_v3.py::conversion_rate_7d` 仍用 `ingested_at`（不在 P0-6 Files，登记 P2-3 同步）；独立 reviewer 复核属 P0-8 / D3。
+
+## 最新完成（Day1 · P0-1/P0-2/P0-3 代码止血 + controls_e2e 复跑，2026-12-23）
+
+- **P0-1（F-01）**：`GenerateActionRequest` 补 `submitted_by: str = "user"`；`POST /api/v1/actions/generate` 不再 500（复跑为 400 `E_VALIDATION` 业务校验态）；新 `backend/tests/test_action_ops_generate_api.py` 3 用例（带/省略字段均 200 且服务收到 `submitted_by`；非法 body 422）。
+- **P0-2（F-02）**：`backend/license/gate.py` 新增 `require_paid_domain(domain)`（复用 `enforce_enabled()`+`paid_locked()`，抛 `HotspotException("license_expired", 402, extras=locked_extras)`，信封与中间件同源 9 键）；`advice_service.adopt` 顶部（confirm 之前、try/except 之外，domain=`cases`）与 `approval_flow_service.advance` 入口（解析/分派之前，domain=`approval_flow`）调用；`HotspotException` 增可选 `extras`。**未**把 `/api/v1/advice` 整前缀加进 `_LOCKED_PREFIXES`（免费域 confirm/dismiss/qa/GET flow 仍 200）。`test_fr16_license.py` 追加 4 测试 / 9 用例。
+- **P0-3（F-03，D-01=①）**：删除 `backend/api/agents_api.py` 与 `_registry_extensions` 无条件注册；`backend/main.py` `_RETIRED_PREFIXES` 追加 `/api/agents` 410 垫片（五键，`code=E_GONE`，replacement `/api/agent-engine/sessions`），并修垫片 POST 响应体被请求 JSON 覆盖的缺陷（工厂闭包替代默认参数）；`core/routers.py` 移除 `agents_api`；`agent_bridge` 服务保留（enforcer 非路由调用）；新 `backend/tests/test_agents_legacy_retired.py` 5 用例。
+- **controls_e2e 复跑（R-3 合规）**：原件备份 `/tmp/controls_e2e_results_2026-12-22.audit.json`，复跑输出另存 `docs/audit/controls_e2e_results_2026-12-22.rerun.json`，原件内容不动；`expired_advice_adopt_bypass` 200→**402**、`expired_flow_advance_step_adopt_bypass` 200→**402**、`actions_generate_valid_body_500` 500→**400**，其余控制项不变。
+- **generate_meta**：`--fix` 改写（routers 86→**85**、core_routers 76→**75**），`--check` OK。
+- 备注：活实例（8000）仍为旧进程代码，未重启；新行为由临时实例 e2e + pytest 证明。
+
+## 最新完成（D0 · T0-1 裁决落盘 + P0-4 owner 许可激活，2026-12-23）
+
+- T0-1：D-01 ~ D-07 按建议生效落盘 —— `V0.11.0_PRD.md` 新增 §10.3 裁决表 + 附录 B「draft.5（进行中）」；审计留痕 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-22.md` 新建；补齐计划 §G.0 落盘 checkbox 勾选。
+- P0-4（D-06）：owner 授权执行 `POST /api/license/activate`（响应 `activated=true` `enforced=true`）；重启活实例后 `GET /api/license` 返回 `state=active` / `activated=true` / `enforced=true`；只读 SQL 确认 `settings['license.v1']` 已写入激活记录（不打印密钥）。12-27 trial 到期硬截止解除。
+- 启动日志记录：`mcp exposure gap: 5/21 op ids 未注册`（属 P1-6 / D-05 处理范围，未在本批改动）。
 
 ## 批次状态
 
@@ -15,7 +56,7 @@
 | B3 复用+首印象 | ✅ 代码面收口 | 六 commit 链：四组代码 + `86fc9979`（CI 失败回改）+ `694db791`/`edcfe077`（R1/R2轮 回改）；复核链三报告 + SUMMARY 判定**成立**（`reviews/v0.11.0-b3/`）；CI @edcfe077 全 job success；后端 5,146 / 前端 912 / drill 4/4+6/6；观察窗项（FR-7 真实 adoption ≥3、FR-15 干净机走查）留 B6 两层制 |
 | B4 商业载体 | ✅ 收口成立（2026-12-13） | FR-16 许可三态 + FR-9 写回/告警闭环 + FR-17 降级文档三件；复核链 R1/R2→回改 d1dda426→复验 R3（F-I 首判不成立→重做 8b338791→复验成立，四缺陷终态全成立）；后端 5,183/5skip · 前端 920 · 引擎 91 · drill 4/4+6/6 · CI @8b338791 success · `reviews/v0.11.0-b4/SUMMARY.md`；残留待 owner 见 SUMMARY（keygen 12-27 硬步骤等） |
 | B5 收敛与可见 | ✅ 收口成立（带尾账，2026-12-13） | 六 FR ✅（FR-10/11/12/13/14/18，DEV-0556~0559 + 9f8dc458/2d0b5e65，CI @e6863248 success）；三视角复核 R1/R2/R3 已回（`reviews/v0.11.0-b5/`）：R1 数据迁移（down 六维互逆独立复算成立，F1 errors 死字段等 8 项）、R2 api 链路（fail-open 四态/纪律成立，P1-1 清单读面 gated 断链等 6 项）、R3 商业诚实（切分表-代码一致成立，买断写成已定/活库 23 行时态等 4+低项）；回改全部落地（DEV-0562，errors 契约接通 / ungated 清单端点+三态徽章 / 配对守卫抓出 2 处真实路径声明漂移 / 素材买断→待定）；**R4 三视角复验全回**（data 全修复 / api 通过带 P1 尾账 N1 / honesty 通过附注 N2-N5）→ N1 启动差集告警+双向守卫（DEV-0563 `15a0b8d0`）+ 决策卡待 owner（FR18_SPLIT_REVIEW.md §6）→ CI flake 修复（DEV-0565 `44138f17` success 终门）；终量 **5,234/931**；`reviews/v0.11.0-b5/SUMMARY.md` 判定**成立（带尾账）** |
-| B6 发布收口 | 🟡 已启动（硬步骤①完成） | **FR-16 keygen 正式密钥对入册 + 自签发 365 天 pro 激活码**（DEV-0564：私钥 `~/.hotspot-license/` 0600 离线、公钥常量替换、`-k license` 20 passed、blob 离线验签 OK；**活实例激活待重启走查**——12-27 到期前须完成）；余：观察窗复核、v0.11.0 tag、发布门 |
+| B6 发布收口 | 🟡 已启动（硬步骤①完成；硬步骤②许可激活 2026-12-23 落库并重启核验 `state=active`） | **FR-16 keygen 正式密钥对入册 + 自签发 365 天 pro 激活码**（DEV-0564：私钥 `~/.hotspot-license/` 0600 离线、公钥常量替换、`-k license` 20 passed、blob 离线验签 OK；**活实例激活 2026-12-23 已落库并重启核验 active**，见 T0-1 + P0-4）；余：观察窗复核、v0.11.0 tag、发布门 |
 
 ## 最新完成（LLM 三通道主链 D18 运行期加固 A/B/C，2026-12-19 DEV-0583）
 

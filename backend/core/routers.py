@@ -58,6 +58,8 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "wiki_tools", "observability_router",
     # v0.8.6 P0-5: 统一 run record 查询 (基础设施, 无条件注册)
     "ops_runs_api",
+    # v0.11.0 P1-6 (F-11/FR-18): MCP 调试/适配/kl 工具路由 unconditional（21/21）
+    "mcp", "mcp_adapters", "mcp_agent_tools", "mcp_phase5_tools",
     # C-5 第二批 (v0.9.0): "kpi_api" 随零消费退役移出白名单
     # ungated 基础设施 (gate 管理面自身不受 gate 限制; P0-8 补登记)
     "mcp_settings_api", "settings_flags_api",
@@ -90,9 +92,8 @@ CORE_ROUTERS: frozenset[str] = frozenset({
     "workbench_kpi_api",  # v0.8.12 B4.1: 工作台 KPI 面板 K1~K5 日粒度 (无条件注册)
     "event_technique_api", "event_types_api",
     "cubox_import_api", "auto_intake_api",
-    # v0.8.10 P0-a: agents_api (pi/agent_bridge 执行层可用性面板) 随 dsh 退役
-    # 改无条件注册 — 功能上属 pi 面而非 dsh 面
-    "agents_api",
+    # v0.11.0 P0-3 (F-03 / D-01=①): agents_api 已退役并从注册面移除
+    # (410 垫片见 backend/main.py::_RETIRED_PREFIXES)
     # D-6 (DEV-0516): 原 CONDITIONAL_ROUTERS 8 项转无条件注册 (config.feature_*
     # 字段开关整体删除, 见 _registry_flags.py)
     "tags", "extract", "reviews", "reviews_manage", "annotations",

@@ -19,10 +19,9 @@ def register_extensions(app: FastAPI) -> None:
         from backend.api import kl_pipeline_api, secnews_dashboard_api
         app.include_router(kl_pipeline_api.router, tags=["kl-pipeline"])
         app.include_router(secnews_dashboard_api.router, tags=["secnews"])
-    # dsh 桥接层已整体退役 (v0.8.10 P0-a, 2026-11-21 A5);
-    # agents_api 功能上属 pi/agent_bridge 面 — 改无条件注册
-    from backend.api import agents_api
-    app.include_router(agents_api.router, tags=["agents"])
+    # v0.11.0 P0-3 (F-03 / D-01=①): 旧 /api/agents/* 旁路 API 已退役 —
+    # 删除 agents_api 无条件注册 (旧接口绕过 agent_engine 网关/gate/token);
+    # 410 垫片见 backend/main.py::_RETIRED_PREFIXES
     # v0.8 P1 info_filter: 独立资讯筛选门禁
     if is_extension_enabled("info_filter"):
         from backend.api import info_filter_api

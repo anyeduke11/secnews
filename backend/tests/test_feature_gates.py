@@ -30,7 +30,7 @@ ALL_ON = dict.fromkeys(ALL_OFF, True)
 # 代表性子路径 (从 ALL_OFF 构建中实测存在)
 CORE_PATHS = [
     "/api/health",
-    "/api/agents/available",
+    # /api/agents 已于 v0.11.0 P0-3 退役 (410 垫片, 见 test_agents_legacy_retired.py)
     "/api/knowledge/items",
     "/api/search",
     "/api/hotspots",
@@ -54,12 +54,9 @@ CORE_PATHS = [
 ]
 
 EXTENSION_PATHS = {
-    "mcp": [
-        "/api/mcp/status",
-        "/api/mcp/tools",
-        "/api/profile",
-        "/api/cubox/sync",
-    ],
+    # v0.11.0 P1-6 (F-11/FR-18): MCP 调试/适配/工具路由改为无条件 core，
+    # 21/21 tool 始终可解析；server 本体仍由 config.feature_mcp 控制。
+    "mcp": [],
     # tech_stack 域已随 C-5 第二批 (v0.9.0) 整体退役 (路由删除 + gate 键移除)
     "secnews": [
         "/api/kl/pipeline/stats",
@@ -285,7 +282,8 @@ class TestExtensionsModule:
             # C-5 第二批 v0.9.0 整体退役)
             assert is_extension_enabled("security_graph") is True
             assert is_extension_enabled("secnews") is True
-            assert is_extension_enabled("mcp") is False
+            # v0.11.0 P1-6 (D-05=①): mcp gate 默认开，MCP 21/21 可解析。
+            assert is_extension_enabled("mcp") is True
         finally:
             reset_gates()
 

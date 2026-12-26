@@ -129,20 +129,42 @@ def test_gate_gap_warns_loudly(client, seeded, monkeypatch, caplog):
     extensions.mcp=false 时「清单 21 / 实暴露 16」无声。测试环境 conftest
     把门全开 (见 test_operation_ids_pair…, 配对测试全绿即证), 故此处
     monkeypatch 门只关 mcp 再重建 app → 差集须命中 5 个入门内路由的 op。
+
+    v0.11.0 P1-6 (D-05=①) 起 MCP 4 个 router 已升 core、默认 21/21 可解析；
+    本用例改用「一个 registry enabled 的 op 从 app 移除」构造差集, 不再依赖
+    mcp gate=false 的旧语义。
     """
     import logging
 
     from backend.api import register_routers
     from backend.api.mcp_operations import MCP_TOOL_OPERATION_IDS
     from backend.api.mcp_types import MCP_TOOLS
-    from backend.services.mcp_registry_service import enabled_operation_ids
 
-    monkeypatch.setattr(
-        "backend.extensions.is_extension_enabled",
-        lambda name: name != "mcp",
+    # 找一个会被 MCP include 的已注册路径，从 app 的 OpenAPI 中移除模拟“未注册”
+    from backend.api.mcp_types import MCP_TOOLS as _TOOLS
+    from backend.services.mcp_registry_service import enabled_operation_ids
+    target_path = next(
+        (t["fastapi_path"] for t in _TOOLS if t["fastapi_path"].endswith("/api/profile")),
+        None,
     )
-    app = FastAPI()
-    register_routers(app)
+    if target_path is None:
+        target_path = next(
+            (t["fastapi_path"] for t in _TOOLS if "profile" in t["fastapi_path"]), None
+        )
+    assert target_path, "MCP_TOOLS 缺少 profile 适配端点"
+
+    class _AppProxy:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def openapi(self):
+            spec = self._inner.openapi()
+            spec = {**spec, "paths": dict(spec["paths"])}
+            spec["paths"].pop(target_path, None)
+            return spec
+
+    app = _AppProxy(FastAPI())
+    register_routers(app._inner)
     with caplog.at_level(logging.WARNING, logger="hotspot.mcp_registry"):
         kept = enabled_operation_ids(
             [t["name"] for t in MCP_TOOLS], MCP_TOOL_OPERATION_IDS, app=app
@@ -151,8 +173,7 @@ def test_gate_gap_warns_loudly(client, seeded, monkeypatch, caplog):
     gaps = [r for r in caplog.records if "exposure gap" in r.getMessage()]
     assert len(gaps) == 1, [r.getMessage() for r in caplog.records]
     msg = gaps[0].getMessage()
-    assert "5/21" in msg
-    assert "kl_enqueue_api_mcp_kl_enqueue_post" in msg
+    assert "1/21" in msg
     assert "get_personal_profile_api_profile_get" in msg
 
 

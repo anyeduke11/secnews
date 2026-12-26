@@ -219,9 +219,11 @@ def test_locked_rule_table_pinning():
     W = ("POST", "PUT", "PATCH", "DELETE")
     for p in ("/api/v1/cases", "/api/v1/actions", "/api/v1/runs",
               "/api/proposals", "/api/v1/artifacts",
-              "/api/agents", "/api/agent-engine", "/api/mcp"):
+              "/api/agent-engine", "/api/mcp"):
         for m in W:
             assert locked_rule(p, m) == p, (p, m)
+    # v0.11.0 R1: 旧 /api/agents 已转 410 垫片 (不再可写), 前缀锁同步摘除。
+    assert locked_rule("/api/agents", "POST") is None
     assert locked_rule("/api/observability/alerts/9/ack", "POST") == "/api/observability/alerts"
     assert locked_rule("/api/observability/alerts/active", "GET") is None
     assert locked_rule("/api/intel/items/1/confirm", "POST") is None

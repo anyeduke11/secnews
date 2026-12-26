@@ -99,15 +99,13 @@ class Walker:
         except ConnectionError as e:
             return self._finish_env(str(e))
 
-        # S2 受管信号 (空数组合法 — B1 未贯通属预期, spec §6.1)
-        s = self.add("S02", "GET /api/v1/signals?days=7&limit=50 — 受管信号")
-        code, body = self._req("GET", "/api/v1/signals?days=7&limit=50")
-        if code == 200 and isinstance(body.get("items"), list):
-            n = len(body["items"])
-            s.ok(f"200, items={n} ({'B1 未贯通, 空供给' if n == 0 else '有真实供给'})", count=n)
-            self.signals = body["items"]
+        # S2 受管信号 (v0.11.0 R1 剃刀批次: 端点已退役为 410 五键信封 — 退役可区分)
+        s = self.add("S02", "GET /api/v1/signals — 已退役, 期望 410")
+        code, body = self._req("GET", "/api/v1/signals")
+        if code == 410 and body.get("code") == "E_GONE":
+            s.ok(f"410 E_GONE, replacement={body.get('replacement')}")
         else:
-            s.fail(f"期望 200+items[], 实得 {code}: {str(body)[:120]}")
+            s.fail(f"期望 410+E_GONE, 实得 {code}: {str(body)[:120]}")
 
         # S3 评审 fixture case (spec §9: 评审 fixture, 不计业务闭环)
         s = self.add("S03", "POST /api/v1/cases — 评审 fixture 立项")

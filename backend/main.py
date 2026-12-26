@@ -19,7 +19,6 @@ from datetime import timezone
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
 
 from backend.api import register_routers
 from backend.api.mcp_config import (
@@ -39,6 +38,10 @@ from backend.logging_config import logger
 from backend.logging_config import setup as setup_logging
 from backend.observability import log_event, set_start_time
 from backend.repository.db import close_db, init_db
+from backend.retired_shims import (  # noqa: F401 — _RETIRED_PREFIXES re-export 兼容既有 import
+    _RETIRED_PREFIXES,
+    register_retired_endpoint_shims,
+)
 from backend.scheduler.jobs import set_service
 from backend.scheduler.scheduler import HotspotScheduler, get_scheduler
 from backend.services.collection_service import CollectionService
@@ -503,174 +506,10 @@ async def root():
     }
 
 
-# v0.8.8 R-13 (PRD §4.13 P1-18) + C-5 (v0.9.0 R2): 死接口退役统一 410 垫片 —
-# B 档兼容, 观察一版后于 v0.9.0 收口。口径: 「已退役」必须可与「从未存在」
-# 区分 (410 ≠ 404), 响应体恒定五键: detail / code / deprecated_since /
-# replacement / sunset_date。不经 include_router, 故 generate_meta 的 router
-# 计数不受影响。匹配顺序: 真实路由先于垫片 (register_routers 在前) — 存活
-# 端点 (/api/alerts/v2/unread-count) 不会被前缀垫片吞掉。
-_RETIRED_PREFIXES: tuple[tuple[str, dict], ...] = (
-    (
-        "/api/todos",
-        {
-            "detail": "todos 域已于 v0.8.8 退役",
-            "code": "E_GONE",
-            "deprecated_since": "0.8.8",
-            "replacement": "/action",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/commands",
-        {
-            "detail": "对话式命令栏 (M4) 已于 v0.9.0 退役",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "/",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/alerts",
-        {
-            "detail": "告警规则/实例 API (v1) 已于 v0.9.0 退役; 告警评估由调度器自动执行",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "/api/alerts/v2/unread-count",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/catchup",
-        {
-            "detail": "追抓手动 API 已于 v0.9.0 退役; 自动追抓由调度器 watchdog 执行",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "scheduler: catchup watchdog",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/dsh/legacy",
-        {
-            "detail": "legacy 数据迁移 API 已于 v0.9.0 退役; 迁移能力保留在 service 层与 job",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": None,
-            "sunset_date": "0.9.0",
-        },
-    ),
-    # C-5 第二批 (v0.9.0): 零消费 15 端点 / 6 路由退役, 7 条前缀按共享前缀
-    # 冲突裁剪 — /api/kl/metrics 吞 counters/stage-counts 子路径;
-    # /api/kl/health 与 /api/kl/rollback 分列 (互不吞并, 亦不吞 kl_* 存活路由);
-    # /api/ops/kpi 不可写 /api/ops (ops_runs_api /api/ops/runs 存活);
-    # /api/knowledge/classify 不吞 /api/knowledge 存活面。
-    (
-        "/api/tech-stack",
-        {
-            "detail": "技术栈管理 API 已于 v0.9.0 退役 (零消费 + tech_stack 扩展域整体退役)",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": None,
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/image",
-        {
-            "detail": "图片生成/图理解 HTTP 端点已于 v0.9.0 退役 (零消费); 能力保留在 ai_hub 服务层供内部链路调用",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "internal: services/ai_hub.image_service",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/kl/metrics",
-        {
-            "detail": "KL 触发器指标 HTTP 端点已于 v0.9.0 退役 (零消费); 指标仍由进程内单例采集",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "internal: backend/metrics/kl_metrics",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/kl/health",
-        {
-            "detail": "KL 管线健康检查端点已于 v0.9.0 退役 (零消费); 健康检查统一走 /api/health",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "/api/health",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/kl/rollback",
-        {
-            "detail": "KL 回滚 HTTP 端点已于 v0.9.0 退役 (零消费); 回滚能力保留在 T5Trigger 服务层",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "internal: services/triggers.T5Trigger.rollback",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/knowledge/classify",
-        {
-            "detail": "知识分类 HTTP 端点已于 v0.9.0 退役 (零消费); 分类由管线 job 自动执行",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "job: knowledge_classify_job",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/ops/kpi",
-        {
-            "detail": "新口径 KPI HTTP 端点已于 v0.9.0 退役 (零消费); KPI 计算保留在 kpi_service 供内部消费",
-            "code": "E_GONE",
-            "deprecated_since": "0.9.0",
-            "replacement": "internal: services/kpi_service",
-            "sunset_date": "0.9.0",
-        },
-    ),
-    (
-        "/api/agents",
-        {
-            "detail": (
-                "旧 pi agent 旁路 API 已于 v0.11.0 退役 (F-03 / D-01=①); "
-                "旧接口绕过 agent_engine 网关/gate/token, 执行统一走受管引擎"
-            ),
-            "code": "E_GONE",
-            "deprecated_since": "0.11.0",
-            "replacement": "/api/agent-engine/sessions",
-            "sunset_date": "0.11.0",
-        },
-    ),
-)
-
-
-def register_retired_endpoint_shims(app: FastAPI) -> None:
-    """注册已退役端点的 410 Gone 垫片 (统一五键迁移说明)。"""
-    methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
-
-    for prefix, body in _RETIRED_PREFIXES:
-        def _make(body: dict):
-            # 用工厂闭包而非默认参数: 避免 FastAPI 把 _body 解析成请求体参数
-            # (否则 POST 时响应体被请求 JSON 覆盖, 丢失五键迁移说明)
-            def _retired(rest: str = ""):
-                return JSONResponse(status_code=410, content=body)
-
-            return _retired
-
-        handler = _make(body)
-        app.api_route(prefix, methods=methods, include_in_schema=False)(handler)
-        app.api_route(
-            f"{prefix}/{{rest:path}}", methods=methods, include_in_schema=False
-        )(handler)
-
-
+# v0.8.8 R-13 + C-5 + v0.11.0 R1: 死接口退役统一 410 垫片 —— 数据表与注册函数已
+# 抽到 backend/retired_shims.py (R1 剃刀批次, main.py 减重; 顶部 import re-export
+# 兼容既有 `from backend.main import _RETIRED_PREFIXES / register_retired_endpoint_shims`)。
+# 匹配顺序: 真实路由先于垫片 (register_routers 在上方先调用) — 存活端点不被前缀垫片吞掉。
 register_retired_endpoint_shims(app)
 
 

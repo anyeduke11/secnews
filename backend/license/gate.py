@@ -8,7 +8,7 @@ P95 远低于 100ms), 无缓存失效问题。
 锁定面 (与 PRODUCT_DESIGN §6.3 切分表逐行对齐, 测试钉值):
 - 行动链 审批/run/回执: /api/v1/cases /api/v1/actions /api/v1/runs
   /api/proposals (提案审批→双签 Run) /api/v1/artifacts (回执登记与校验)
-- Pi agent 执行体:      /api/agents /api/agent-engine
+- Pi agent 执行体:      /api/agent-engine (旧 /api/agents 已于 v0.11.0 R1 转 410, 无需锁)
 - MCP debug 路由:       /api/mcp  (SSE 装配层在 main.py 判定, 过期不挂载)
 - 告警闭环 ack:         /api/observability/alerts 的 POST (浏览 GET 免费)
 「研判队列」按切分表属免费域 — intel/advice 写面不锁 (口径登记 DEV-0551,
@@ -44,7 +44,6 @@ _LOCKED_PREFIXES: dict[str, frozenset[str]] = {
     # 域 = 提案审批→双签 Run (M1 账本), artifacts = 回执登记/verify/accept/reject
     "/api/proposals": _WRITE_METHODS,
     "/api/v1/artifacts": _WRITE_METHODS,
-    "/api/agents": _WRITE_METHODS,
     "/api/agent-engine": _WRITE_METHODS,
     "/api/mcp": _WRITE_METHODS,
     "/api/observability/alerts": frozenset({"POST"}),

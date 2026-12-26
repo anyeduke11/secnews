@@ -2,6 +2,10 @@
 
 解耦前 RoutePage 的日报和月报共享 /api/hotspots?time_range=1d/30d，
 现拆为独立 API，每个返回报告专用的结构化数据。
+
+v0.11.0 R1 剃刀批次 (决策卡 1=A): 旧 `GET /api/reports/daily|monthly` 直读
+handler 已删除, 对应路径转 410 五键信封 (见 ``backend/main._RETIRED_PREFIXES``,
+replacement 指向 `.../overview`); 存活面为 `*/overview|available`。
 """
 
 from __future__ import annotations
@@ -13,7 +17,6 @@ from fastapi import APIRouter, Query
 from backend.services.daily_report_overview_service import (
     generate_daily_overview,
 )
-from backend.services.hotspot_service import HotspotService
 from backend.services.monthly_report_service import (
     generate_monthly_overview,
     list_available_months,
@@ -24,43 +27,12 @@ from backend.services.weekly_report_overview_service import (
 )
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
-_service = HotspotService()
-
-
-@router.get("/daily", deprecated=True, include_in_schema=False)
-async def daily_report():
-    """日报: 当日热点 + 分类汇总统计。
-
-    返回结构与 /api/hotspots?time_range=1d 一致，但明确为报告场景定制。
-    """
-    result = await asyncio.to_thread(
-        _service.list_hotspots,
-        category="all",
-        time_range="24h",
-        limit=200,
-    )
-    return result
 
 
 @router.get("/daily/overview")
 async def daily_overview():
     """日报概览: 今日主线条 + 热点分析 + 分类看点 + 其他资讯."""
     return await asyncio.to_thread(generate_daily_overview)
-
-
-@router.get("/monthly", deprecated=True, include_in_schema=False)
-async def monthly_report():
-    """月报: 近 30 天热点 + 分类汇总统计。
-
-    返回结构与 /api/hotspots?time_range=30d 一致，但明确为报告场景定制。
-    """
-    result = await asyncio.to_thread(
-        _service.list_hotspots,
-        category="all",
-        time_range="30d",
-        limit=500,
-    )
-    return result
 
 
 @router.get("/monthly/overview")

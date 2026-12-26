@@ -25,7 +25,8 @@ LINE_LIMIT = 150
 
 # 存量超限豁免清单 (实测行数 @ 2026-12-06 D-4 收口重基线, 供单调收缩跟踪) —
 # 新文件禁止加入; 旧清单 27 条中 codegarden/skills/sync/secrets 域文件已随四域
-# 删除 (2026-11-19) 或拆分而消失, 本次整体按当前实测重基线为 16 条。
+# 删除 (2026-11-19) 或拆分而消失; v0.11.0 R1 剃刀批次后 kl_pipeline_api.py 降至
+# 120 行达标移出, 现清单为 15 条。
 # 收缩到 0 后本守卫的行数检查转为无条件生效。
 _LINE_EXEMPTIONS: dict[str, int] = {
     "action_api.py": 204,
@@ -35,7 +36,8 @@ _LINE_EXEMPTIONS: dict[str, int] = {
     "history.py": 163,
     "info_filter_api.py": 158,
     "judgment_api.py": 164,
-    "kl_pipeline_api.py": 241,
+    # kl_pipeline_api.py: v0.11.0 R1 剃刀批次删 9 个 legacy handler 后 241→120 行,
+    # 已达标 ≤150 → 移出豁免清单 (单调收缩)。
     "mcp_adapters.py": 233,
     "mcp_config.py": 177,
     "mcp_types.py": 247,

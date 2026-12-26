@@ -1,34 +1,28 @@
-"""T15 v1_signals API 端到端测试 (2 个)."""
+"""v0.11.0 R1: `/api/v1/signals` 退役为 410 五键信封守卫 (决策卡 3 前半).
+
+原 T15 端点已于 R1 剃刀批次转 410 (v1_signals 停写 24 天+, 前端零调用);
+本测试改断「退役可区分」: 生产 app 对 `/api/v1/signals` 及其子路径返回 410 +
+五键信封, replacement 指 `/api/hotspots`。
+"""
 from __future__ import annotations
 
-import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.api.v1_signals_api import router as v1_signals_router
+from backend.main import app
+
+_KEYS = {"detail", "code", "deprecated_since", "replacement", "sunset_date"}
 
 
-@pytest.fixture()
-def client(temp_db):
-    app = FastAPI()
-    app.include_router(v1_signals_router)
-    return TestClient(app)
-
-
-def test_list_signals_returns_200_with_empty_items(client) -> None:
-    """v1_signals 表空 → 200 + items=[] + total=0 (T15 §通过证据第 1 点 '待办数字可追到实际对象')."""
+def test_signals_endpoint_returns_410_gone() -> None:
+    client = TestClient(app)
     r = client.get("/api/v1/signals")
-    assert r.status_code == 200
+    assert r.status_code == 410
     body = r.json()
-    assert body["items"] == []
-    assert body["total"] == 0
-    assert body["days"] == 7  # 默认 7
+    assert set(body) == _KEYS
+    assert body["code"] == "E_GONE"
+    assert body["replacement"] == "/api/hotspots"
+    assert body["deprecated_since"] == "0.11.0"
 
 
-def test_list_signals_with_query_params(client) -> None:
-    """?days=30&limit=5 → 参数透传."""
-    r = client.get("/api/v1/signals?days=30&limit=5")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["days"] == 30
-    assert isinstance(body["items"], list)
+def test_signals_endpoint_absent_from_openapi() -> None:
+    assert "/api/v1/signals" not in app.openapi()["paths"]

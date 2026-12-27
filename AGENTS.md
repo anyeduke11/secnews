@@ -1,6 +1,6 @@
 # SecNews Knowledge Dashboard — 安全从业者 AI 助手的平台看板层
 
-> **当前状态 (2026-12-18, v0.8.12)**：现行规则核心见下；版本号与进度见 `PROGRESS.md`，历史状态 / 裁决沿革见 [`docs/AGENTS_HISTORY.md`](docs/AGENTS_HISTORY.md)。
+> **当前状态 (2026-12-28, v0.11.0)**：现行规则核心见下；版本号与进度见 `PROGRESS.md`，历史状态 / 裁决沿革见 [`docs/AGENTS_HISTORY.md`](docs/AGENTS_HISTORY.md)。
 
 <!-- SHARED-RULES:START -->
 ## 现行核心规则

@@ -1,9 +1,38 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0591_DEV-0591.md`](docs/devlog/archive-DEV-0591_DEV-0591.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0592_DEV-0592.md`](docs/devlog/archive-DEV-0592_DEV-0592.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0606] 2026-12-27 · v0.11.0 卡 A：不需要工具的引擎会话按会话声明 tools=[]（intel 提取 / advice 质检零工具，绕开工具回合 provider 互斥）
+
+- **时间**: 2026-12-27
+- **类型**: 根因修复（引擎按会话工具装配 + 后端调用面声明零工具 + 回归测试）
+- **关联模块**: `agent-engine:src`, `agent-engine:tests`, `backend:agent_engine`, `backend:services`, `backend:tests`
+- **关联文件**: `agent-engine/src/runtime.ts`（`CreateSessionInput/CreatedSession.tools`、纯函数 `resolveSessionTools`）、`agent-engine/src/server.ts`（`POST /v1/sessions` 解析 `tools`、`asStringArray`、201 响应回显 `tools`）、`agent-engine/tests/sessionTools.test.ts`（新，9 用例）、`agent-engine/tests/server.test.ts`（+2 用例）、`backend/agent_engine/client.py`（`create_session/use_session` 增 `tools`）、`backend/agent_engine/sessions.py`（`resolve_session` 增 `tools` 透传）、`backend/services/intel_service.py`（命名会话 + 匿名退化会话传 `tools=[]`）、`backend/services/advice_qa_service.py`（质检会话传 `tools=[]`）、`backend/tests/test_agent_engine_b1.py` / `test_intel_service.py` / `test_pusher_chain_e2e.py` / `test_fr12_advice_qa.py`
+- **问题描述**: 根因链（`docs/v0.11.0/ROOT_CAUSE_AND_CANDIDATE_REVIEW_2026-12-27.md` §1.1）：引擎会话默认装配 `AGENT_ENGINE_TOOLS` 8 个工具；带 `tools` 键的回合只能经 `openai/openai_compatible/ollama` 类型 provider（`gateway_stream.py:111`），而这些 provider 全在 route_gate 7 天失败率排除集内 → 503 → 会话 `status=error` → `extract_payload` 判 None → `intel_extraction` 长期 0 产出。网关审计 3,786 条工具回合失败 vs 270 条成功，无工具回合 5 条成功。
+- **实现思路**:
+  - **方向（A2）**：不碰 `gateway_stream.py` 白名单 / route_gate 排除规则 / `_try_order` / `_resolve_provider`，也不放行任何 provider（A1 已被实测否掉：被排除 provider 全 0% 成功）。只让「纯文本提取/质检」这类不需要工具的会话不装工具。
+  - **装配点**：引擎侧 `SdkAgentRuntime.createSession` 原本把 `this.options.tools`（引擎级白名单）直接传给 `createAgentSession({tools})`。新增按会话参数 `tools?: string[]`：`undefined` = 沿用引擎级白名单（旧调用不变）；`[]` = 零工具；子集 = 收窄；**超出引擎级白名单 → HttpError 400**（先于任何资源创建，不静默放宽 fail-closed 白名单）。
+  - **SDK 语义（探针实测）**：`tools: []` 时 pi SDK 发往网关的请求体**不含 `tools` 键** → ai_hub 走无工具流式通道（pi 类型可用、route_gate 放行）；续接带工具声明的旧转录 + `tools: []` 时 SDK 发 `toolsRemoved` 且请求体同样无 `tools`。因此无需改建会话后的动态工具开关，也无需迁移转录。
+  - **后端**：`AgentEngineClient.create_session(..., tools=None)` 仅在 `tools is not None` 时写入请求体（旧请求体逐字节不变，`test_legacy_create_session_body_unchanged` 守住）；`use_session(tools=None)` → `resolve_session(tools=None)` → `create_session(..., tools=tools)`。调用面 `intel_service`（`use_session` 与匿名 `create_session` 两路）与 `advice_qa_service` 传 `tools=[]`；`agent_engine_api` 通用建会话接口不变（省略 = 引擎级白名单）。live 复用不重建会话，工具装配沿用该会话建立时的结果。
+  - **未改**：gateway 白名单、route_gate、provider 选择、`_try_order`、`_resolve_provider`、业务表、迁移、任何安全校验。
+- **核心变更**:
+  - `runtime.ts`：`resolveSessionTools(engineTools, requested)` 纯函数（undefined 原样 / 去重保序子集 / 越权 400）+ `createSession` 顶部求值 `allowed`，`customTools` 与 `tools` 均按 `allowed` 过滤，返回 `tools: session.getActiveToolNames()`。
+  - `server.ts`：`POST /v1/sessions` 接受可选 `tools`（字符串数组，允许 `[]`；非数组 / 空白 / 非字符串 → 400），201 响应回显本会话实际工具。
+  - `client.py` / `sessions.py`：`tools` 可选参数，None 不进请求体。
+  - `intel_service.py:203/217`、`advice_qa_service.py:152`：`tools=[]`。
+  - 测试桩同步接受 `tools=None` 并记录：`FakeClient`（intel）、`FakeEngineClient`（pusher e2e）、`StubClient`（fr12）、`_StubClient`（b1）。
+- **测试验证**（本轮实跑）:
+  - 引擎（红）：`sessionTools.test.ts` 初版 9/9 失败（`resolveSessionTools` 未导出）；补全后 `npx vitest run` → **102 passed / 8 files**（基线 91 / 7 files；+9 sessionTools +2 server）；`npx tsc --noEmit -p tsconfig.test.json` rc=0；`pnpm build` rc=0（`dist/runtime.js`、`dist/server.js` 已重编，dist 不入库）。
+  - 后端（红）：修复前 `pytest test_agent_engine_b1.py test_intel_service.py test_pusher_chain_e2e.py test_fr12_advice_qa.py` → **7 failed / 61 passed**；修复后 → **169 passed**（含 test_agent_engine / v2_boundary 子集）。
+  - 后端全量 `.venv/bin/python3 -m pytest backend/tests -q` → **5464 passed / 5 skipped / 0 failed**（469.95s；基线 5460/5，+4 新用例：b1 三 + intel 一）。
+  - 门禁：`generate_meta.py --check` OK（58/19/85/158/79/169/21）· `generate_agent_docs.py --check` OK · `check_prose_numbers.py --check` OK · ruff 改文件 All checks passed。
+  - 进程：后端 pid 68696 / 引擎 pid 68780 存活未动（health 正常）；**活引擎仍是旧 dist，需 coordinator 重启后生效**。
+- **潜在风险**:
+  - ① 生效需重启：旧进程内存里已有 23 个会话（旧工具装配）；重启后 `session-keys.json` 里的 intel 会话走 resume + `tools=[]`，SDK 会自动发 `toolsRemoved`（sessionTools.test.ts 用例 3 已实证请求体无 `tools`）。
+  - ② `tools: []` 只解决「工具回合 provider 互斥」这一环；pi 无工具通道能否产出合格 payload 仍需 1 条真实候选实测（根因文档 §卡 A 的诚实声明），本轮未触网验证。
+  - ③ 未 push / 未打 tag / 未重启后端（按任务边界，由 coordinator 负责）。
 ## [DEV-0605] 2026-12-27 · 观察窗 Day-2 处置：新增 critical 归因/ack（22 条）+ knowledge_intake 连败修复（LLM 输出缺开引号对象键容错）
 
 - **时间**: 2026-12-27
@@ -335,28 +364,3 @@
 - **核心变更**: 无代码变更。A8 状态改为「已部分归因：停机 + 重启后降频可解释大部分缺口；另有 start_job_run 吞错的潜在漏记通道待查，未证非缺陷」。
 - **测试验证**: 只读 SQL（`job_runs` per-day 总数 / 12-18 status 分布 37 ok + 27 missed / 12-18 intel_extraction ok=0·missed=1 / 12-19~21=0 / 12-23 两 job HH:MM 集合相同）+ 源码 `observability_records.start_job_run`（吞错 return None）与 `finish_job_run`（`if rowid is None: return`）。
 - **潜在风险 / 待办（A8 余项，需 owner 决定是否修）**: ① 若 `start_job_run` 写库失败即静默丢行，则所有 job 都可能有「执行但未记录」的盲区 —— 是否改为「写库失败至少落日志/降级计数」需评估；② 若要「严格每小时必跑」，需调 APScheduler misfire/coalesce 策略；③ 供给恢复仍依赖后端稳定在线（FR-2/FR-3 同源）。
-## [DEV-0592] 2026-12-24 · 自动化门禁卫生 A3（去死门 + 退役/修陈旧工具 + 接入前端死代码 advisory）
-
-- **时间**: 2026-12-24
-- **类型**: 自动化门禁卫生（按 `2026-12-24-automation-remediation.md` A3 / A1 落实，owner 批准「按建议」）
-- **关联模块**: `ci:backend`, `ci:frontend`, `scripts:devlog_coverage`, `scripts:retired`, `docs:runbook`
-- **关联文件**: `.github/workflows/ci.yml`、`scripts/check_devlog_coverage.py`、`scripts/retired/check_v1_endpoint_parity.py`（git mv）、`docs/RUNBOOK.md`、`docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md`
-- **问题描述**: 评审发现门禁自身卫生差 —— `check_graph_schema`/`check_retention_decay` 断言 gitignored 运行数据（CI 干净 checkout 走 missing→pass 死门、本地必红）；`check_v1_endpoint_parity` 检查已退役域恒不过；`check_devlog_coverage` 按最近 14 条误判 237 条历史提交为漏记；`check_frontend_dead_modules` 发现 11 个真实死模块却未入门禁。
-- **实现思路**（决策卡建议项）：
-  - 决策卡 2 → **B**：从 CI `backend` job 删除 2 个死门 step，本地运维命令移入 `docs/RUNBOOK.md`（新增「本地运维与审计工具（不入门禁）」节）。
-  - 决策卡 3 → A+B：`check_v1_endpoint_parity` `git mv` 到 `scripts/retired/`（docstring 加退役横幅）；`check_devlog_coverage` 改读 `DEV_LOG_INDEX.md` 全量索引，且「unlogged」仅计**晚于最近已登记提交**的引用。
-  - A1：`check_frontend_dead_modules` 接入 CI `frontend` job（advisory，`continue-on-error`），不进阻断。
-- **核心变更**:
-  - `ci.yml`：删除 `graph schema check` / `retention health check` 两 step；`frontend` job 增 `Frontend dead modules (advisory)` step。
-  - `check_devlog_coverage.py`：`_devlog_ids()` 合并主文件 + 索引；`_commits()` 带提交时间戳；unlogged 仅取 `ts > latest_logged_ts`，历史未登记降为 INFO。
-  - `scripts/retired/check_v1_endpoint_parity.py`：退役横幅 + 移出 `scripts/` 顶层。
-  - `docs/RUNBOOK.md`：登记 2 个移出 CI 的运维脚本 + 孤儿本地工具 + 退役 + advisory。
-  - `docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md`：16 孤儿处置表（新）。
-- **测试验证**（本轮实跑）:
-  - `.venv/bin/python3 scripts/check_ci_workflows.py` → `check-ci-workflows-ok (1 file(s))`（ci.yml 语义合法）
-  - `.venv/bin/python3 scripts/check_devlog_coverage.py` → `[FAIL] 提交未落台账 0`、`结论: 无台账漏记`（旧版为 237）；`DEV_LOG 条目 436`（读索引后）
-  - 负例：注入 `DEV-9999` 假提交（ts 晚于全部已登记）→ exit 1、FAIL 命中（守卫可失败）
-  - `check_frontend_dead_modules` 从仓库根运行 OK（11 不可达）；CI step shell 计数 `N=11` 实测吻合
-  - `ruff check scripts/check_devlog_coverage.py` → All checks passed
-  - `check_docstrings` / `check_warm_refs` / `generate_meta --check` / `generate_agent_docs --check` 均 OK（移除 2 个死门后其余门全绿）
-- **潜在风险**: ① CI 改动未在远端 runner 实跑（本地 `check_ci_workflows` 语义校验 + shell 逻辑本地复算通过）；② `check_devlog_coverage` 仍为孤儿（未入门禁），本轮只修口径未接入；③ advisory 前端死代码 11 个含两个整模块（`InboxScanner`/`WikiItemBrowser`）是否删需 owner 判；④ 全量后端 pytest 未复跑。

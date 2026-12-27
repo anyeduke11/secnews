@@ -59,9 +59,9 @@ class StubClient:
         self.raise_engine_error = raise_engine_error
         self.closed = False
 
-    def use_session(self, key, role, *, skill=None):
+    def use_session(self, key, role, *, skill=None, tools=None):
         from backend.agent_engine.client import EngineClientError
-        self.calls.append(("use_session", key, role, skill))
+        self.calls.append(("use_session", key, role, skill, tools))
         if self.raise_engine_error:
             raise EngineClientError("down")
         return {"session_id": "s-1", "session_file": "", "mode": "create", "key": key}
@@ -108,7 +108,7 @@ def test_qa_success_writes_trace(repo: AdviceRepository):
         }, ensure_ascii=False)),
     ])
     out = _run_qa(repo, client)
-    assert client.calls[0] == ("use_session", f"advice:{ADVICE_ID}", "advice", "advisor-qa")
+    assert client.calls[0] == ("use_session", f"advice:{ADVICE_ID}", "advice", "advisor-qa", [])
     assert out["ok"] is True and out["verdict"] == "needs_fix"
     assert out["session_key"] == f"advice:{ADVICE_ID}" and out["mode"] == "create"
     qa = _body_qa(repo)

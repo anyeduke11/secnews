@@ -27,18 +27,21 @@ class FakeClient:
         self.roles: list[str] = []
         self.keys: list[str] = []
         self.skills: list[str] = []
+        self.tools: list[object] = []
         self.prompts: list[tuple[str, str]] = []
         self.closed = False
 
-    def create_session(self, role: str) -> dict:
+    def create_session(self, role: str, *, tools=None) -> dict:
         self.roles.append(role)
+        self.tools.append(tools)
         return {"id": "s1"}
 
-    def use_session(self, key, role, *, skill=None, system_prompt=None) -> dict:
+    def use_session(self, key, role, *, skill=None, system_prompt=None, tools=None) -> dict:
         """v26 命名会话桩: 只记参数, 不起真索引。"""
         self.roles.append(role)
         self.keys.append(key)
         self.skills.append(skill or "")
+        self.tools.append(tools)
         return {"session_id": "s1", "mode": "create", "key": key}
 
     def send_prompt(self, session_id: str, prompt: str) -> None:
@@ -94,6 +97,7 @@ def test_extract_success_persists_cleaned_draft(repo) -> None:
     assert item["payload"]["cve_ids"] == ["CVE-2024-6387"]
     assert any("CVE" in r for r in item["match_reasons"])
     assert client.roles == ["intel"]
+    assert client.tools == [[]]  # v0.11.0 卡 A: 纯文本提取会话不装配工具
     # 幂等: 同一锚点再提取直接跳过, 不再调引擎
     again = intel_service.create_draft_from_hotspot(
         _hotspot(), repo=repo, client=client, sleep=_no_sleep, max_polls=3
@@ -382,7 +386,7 @@ def test_engine_error_falls_back_visibly_to_ai_hub(repo, monkeypatch) -> None:
     monkeypatch.setattr(extensions, "is_extension_enabled", lambda _name: True)
 
     class _BoomClient(FakeClient):
-        def create_session(self, role: str) -> dict:
+        def create_session(self, role: str, **_kw) -> dict:
             raise EngineClientError("engine unreachable")
 
         def use_session(self, key, role, **_kw) -> dict:
@@ -400,3 +404,18 @@ def test_engine_error_falls_back_visibly_to_ai_hub(repo, monkeypatch) -> None:
 
     assert item is not None
     assert calls.get("intel_extraction") == 1
+
+
+def test_anonymous_session_also_gets_no_tools(monkeypatch) -> None:
+    """退化匿名会话 (hotspot 无 id) 同样声明 tools=[] (v0.11.0 卡 A)。"""
+    monkeypatch.setattr(extensions, "is_extension_enabled", lambda _name: True)
+    client = FakeClient(status="idle", text='{"summary": "x", "confidence": 0.5}')
+
+    out = intel_service._engine_extract(
+        {"title": "t", "summary": "s"}, "vulnerability",
+        client=client, sleep=_no_sleep, max_polls=2,
+    )
+
+    assert out == {"summary": "x", "confidence": 0.5}
+    assert client.roles == ["intel"]
+    assert client.tools == [[]]

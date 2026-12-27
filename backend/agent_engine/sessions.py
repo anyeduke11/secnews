@@ -140,11 +140,15 @@ def resolve_session(
     skill: str | None = None,
     system_prompt: str | None = None,
     cfg: EngineConfig | None = None,
+    tools: list[str] | None = None,
 ) -> dict[str, object]:
     """按 ``session_key`` 取可用会话, 返回 ``{session_id, session_file, mode, key}``。
 
     ``skill`` 命中后端 skill 文档时, 正文 (叠加 ``AE_SYSTEM_PREFIX``) 随 systemPrompt 注入;
     已有 live/resume 会话同样接受新提示词 (提示词是会话级装配, 不参与上下文续接语义)。
+
+    ``tools`` (v0.11.0 卡 A) 随 create/resume 的建会话请求下发 (``[]`` = 该会话零工具);
+    live 复用不重建会话, 工具装配沿用该会话建立时的结果。
     """
     if not key.strip():
         raise ValueError("session_key 不能为空")
@@ -160,7 +164,7 @@ def resolve_session(
     if entry and entry.session_file and not resume_file:
         log.info("session_key=%s 的 JSONL 未落盘 (无历史回合), 按新建处理", key)
 
-    created = client.create_session(role, session_file=resume_file, system_prompt=prompt)
+    created = client.create_session(role, session_file=resume_file, system_prompt=prompt, tools=tools)
     session_id = str(created.get("id") or "")
     session_file = str(created.get("sessionFile") or "")
     idx.put(SessionEntry(key=key, role=role, session_id=session_id,

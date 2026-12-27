@@ -60,10 +60,16 @@ async function handle(deps: ServerDeps, req: IncomingMessage, res: ServerRespons
       // session: 既有 JSONL 路径 → 续接上下文; systemPrompt: 后端组装的前缀 + skill 正文
       const sessionFile = input.session === undefined ? undefined : asNonEmptyString(input.session, "session");
       const systemPrompt = input.systemPrompt === undefined ? undefined : asSystemPrompt(input.systemPrompt);
-      const created = await runtime.createSession({ role, cwd, sessionFile, systemPrompt });
+      // v0.11.0 卡 A: 按会话工具装配 (省略 = 引擎级白名单; [] = 零工具; 越权由 runtime 400)
+      const tools = input.tools === undefined ? undefined : asStringArray(input.tools, "tools");
+      const created = await runtime.createSession({ role, cwd, sessionFile, systemPrompt, tools });
       const record = store.create({ id: created.id, role });
       store.setSessionFile(created.id, created.sessionFile);
-      sendJson(res, 201, { ...sessionView(record), resumed: created.resumed });
+      sendJson(res, 201, {
+        ...sessionView(record),
+        resumed: created.resumed,
+        ...(created.tools ? { tools: created.tools } : {}),
+      });
       return;
     }
     if (req.method === "GET") {
@@ -170,6 +176,14 @@ function asNonEmptyString(value: unknown, field: string): string {
     throw new HttpError(400, `${field} must be a non-empty string`);
   }
   return value;
+}
+
+/** 字符串数组字段 (允许空数组); 非数组或含非字符串项 → 400 (不静默丢弃) */
+function asStringArray(value: unknown, field: string): string[] {
+  if (!Array.isArray(value)) {
+    throw new HttpError(400, `${field} must be an array of strings`);
+  }
+  return value.map((item, index) => asNonEmptyString(item, `${field}[${index}]`));
 }
 
 function asSystemPrompt(value: unknown): string {

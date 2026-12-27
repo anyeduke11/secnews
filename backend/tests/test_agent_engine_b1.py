@@ -249,8 +249,8 @@ class _StubClient:
             return {"id": sid}
         raise EngineClientError("not found", status_code=404)
 
-    def create_session(self, role, *, session_file=None, system_prompt=None):
-        self.created.append((role, session_file, system_prompt))
+    def create_session(self, role, *, session_file=None, system_prompt=None, tools=None):
+        self.created.append((role, session_file, system_prompt, tools))
         return {"id": "new-1", "sessionFile": self.create_file}
 
     def delete_session(self, sid):
@@ -270,8 +270,22 @@ class TestResolveSession:
         client = _StubClient()
         out = resolve_session(client, "case-1", "analyst", index=index, system_prompt="P")
         assert out["mode"] == MODE_CREATE and out["session_id"] == "new-1"
-        assert client.created == [("analyst", None, "P")]  # 无历史 → 不带 session 文件
+        assert client.created == [("analyst", None, "P", None)]  # 无历史 → 不带 session 文件
         assert index.get("case-1").session_file == "/tmp/s.jsonl"
+
+    def test_tools_narrowing_forwarded_to_create_and_resume(self, tmp_path, index):
+        """按会话工具装配 (v0.11.0 卡 A): tools=[] 原样下发到引擎 (新建与续接皆然)。"""
+        client = _StubClient()
+        resolve_session(client, "intel:1", "intel", index=index, tools=[])
+        assert client.created == [("intel", None, None, [])]
+
+        f = tmp_path / "old.jsonl"
+        f.write_text('{"type":"session"}\n', encoding="utf-8")
+        index.put(SessionEntry("intel:2", "intel", "s-dead", str(f), 1.0))
+        client2 = _StubClient(create_file=str(f))
+        out = resolve_session(client2, "intel:2", "intel", index=index, tools=[])
+        assert out["mode"] == MODE_RESUME
+        assert client2.created == [("intel", str(f), None, [])]
 
     def test_live_hit_skips_creation(self, index):
         index.put(SessionEntry("case-1", "analyst", "s-live", "/tmp/s.jsonl", 1.0))
@@ -332,6 +346,20 @@ class TestClientPayload:
         out = c.use_session("case-9", "analyst", system_prompt="P")
         assert out["key"] == "case-9" and out["mode"] == MODE_CREATE
         assert idx.get("case-9").role == "analyst"
+
+    def test_create_session_tools_passthrough(self):
+        """tools=[] 原样进请求体 (空列表不是缺省 — 必须显式下发才零工具)。"""
+        c, calls = self.client()
+        c.create_session("intel", tools=[])
+        assert calls[0][2] == {"role": "intel", "tools": []}
+
+    def test_use_session_forwards_tools(self, monkeypatch, tmp_path):
+        """use_session(tools=[]) → resolve_session → POST /v1/sessions 带 tools: []。"""
+        c, calls = self.client()
+        idx = SessionKeyIndex(tmp_path / "k.json")
+        monkeypatch.setattr("backend.agent_engine.sessions.index_for", lambda cfg=None: idx)
+        c.use_session("intel:h1", "intel", tools=[])
+        assert calls[0][2] == {"role": "intel", "tools": []}
 
 
 # -------------------------------------------------------------------- supervisor

@@ -21,7 +21,12 @@ class FakeRuntime implements AgentRuntime {
     const id = `fake-${this.counter}-${input.role}`;
     // 对齐生产语义: SessionManager.create 即确定 JSONL 路径, 创建即返回 (文件尚未落盘)
     // 续接语义: sessionFile 命中既有 JSONL 时沿用该文件, resumed=true
-    return { id, sessionFile: input.sessionFile ?? this.fileOf(id), resumed: Boolean(input.sessionFile) };
+    return {
+      id,
+      sessionFile: input.sessionFile ?? this.fileOf(id),
+      resumed: Boolean(input.sessionFile),
+      tools: input.tools ?? ["read", "bash"],
+    };
   }
 
   private fileOf(id: string): string {
@@ -310,6 +315,40 @@ describe("会话端点", () => {
       body: JSON.stringify({ role: "analyst", systemPrompt: "x".repeat(32_001) }),
     });
     expect(huge.status).toBe(400);
+  });
+
+  it("tools 透传: 省略不带字段 (旧语义), [] 原样下发, 响应回显本会话工具", async () => {
+    const { base, runtime } = await startHarness();
+    const legacy = await call(base, "/v1/sessions", {
+      method: "POST",
+      headers: auth({ "content-type": "application/json" }),
+      body: JSON.stringify({ role: "analyst" }),
+    });
+    expect(legacy.status).toBe(201);
+    expect(runtime.inputs[0].tools).toBeUndefined();
+    expect(legacy.body.tools).toEqual(["read", "bash"]);
+
+    const off = await call(base, "/v1/sessions", {
+      method: "POST",
+      headers: auth({ "content-type": "application/json" }),
+      body: JSON.stringify({ role: "intel", tools: [] }),
+    });
+    expect(off.status).toBe(201);
+    expect(runtime.inputs[1].tools).toEqual([]);
+    expect(off.body.tools).toEqual([]);
+  });
+
+  it("tools 形状非法 (非数组 / 含空白或非字符串项) → 400", async () => {
+    const { base, runtime } = await startHarness();
+    for (const bad of ["read", [""], ["   "], [1], [null]]) {
+      const res = await call(base, "/v1/sessions", {
+        method: "POST",
+        headers: auth({ "content-type": "application/json" }),
+        body: JSON.stringify({ role: "intel", tools: bad }),
+      });
+      expect(res.status).toBe(400);
+    }
+    expect(runtime.inputs).toHaveLength(0);
   });
 });
 

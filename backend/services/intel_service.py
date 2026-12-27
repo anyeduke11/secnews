@@ -200,7 +200,8 @@ def _engine_extract(
         anchor = str(hotspot.get("id") or "").strip()
         template = load_skill_template(domain)
         if anchor:
-            created = client.use_session(f"intel:{anchor}", "intel", skill=domain)
+            # v0.11.0 卡 A: 纯文本提取不需要工具 → 会话声明 tools=[] (零工具, 走无工具通道)
+            created = client.use_session(f"intel:{anchor}", "intel", skill=domain, tools=[])
             session_id = str(created.get("session_id") or "")
             # 注入去重取舍: skill 正文命中 → 它已在 systemPrompt 里, 用户消息只放数据;
             # skill 未命中 (load_skill → None, 例如 md 缺失) → systemPrompt 里没有口径,
@@ -214,7 +215,7 @@ def _engine_extract(
             # 退化路径 (调用方没给 id): 不记 key 的匿名会话, 语义与 v0.8.11 一致 ——
             # 宁可丢会话连续性, 也不用一个编造的 key 污染索引。
             logger.warning("hotspot 无 id, 退化匿名会话 (不落 session key 索引)")
-            created = client.create_session("intel")
+            created = client.create_session("intel", tools=[])
             session_id = created["id"]
             prompt = _build_prompt(template, hotspot)
         client.send_prompt(session_id, prompt)

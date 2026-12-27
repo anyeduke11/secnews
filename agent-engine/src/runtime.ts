@@ -24,6 +24,11 @@ export interface CreateSessionInput {
   sessionFile?: string;
   /** 后端组装的系统提示词 (AE_SYSTEM_PREFIX + skill 正文), 追加在 role 提示之后 */
   systemPrompt?: string;
+  /**
+   * 按会话收窄工具白名单 (v0.11.0 卡 A): 必须是引擎级 `tools` 的子集; 越权 → 400。
+   * 省略 = 沿用引擎级白名单 (旧调用语义不变); `[]` = 本会话零工具 (纯文本提取等场景)。
+   */
+  tools?: string[];
 }
 
 export interface CreatedSession {
@@ -31,6 +36,8 @@ export interface CreatedSession {
   sessionFile?: string;
   /** true = 续接既有 JSONL; false = 新建 */
   resumed: boolean;
+  /** 本会话实际装配的工具名 (引擎级白名单按会话收窄后的结果) */
+  tools?: string[];
 }
 
 /**
@@ -76,6 +83,31 @@ export function roleSystemPrompt(role: string): string {
   return `当前会话角色为「${role}」。请始终以该角色身份作答，保持简洁、可执行。`;
 }
 
+/**
+ * 按会话工具装配 (v0.11.0 卡 A): 会话声明的 tools 只能**收窄**引擎级白名单。
+ *
+ * - `requested === undefined` → 原样返回引擎级白名单 (旧调用语义不变);
+ * - `requested` 含引擎级白名单以外的名字 → 400 (不静默放宽: 会话不能借参数绕过
+ *   `AGENT_ENGINE_TOOLS` 的 fail-closed 白名单);
+ * - 返回去重保序后的子集; `[]` = 本会话零工具 (SDK `tools: []` → 请求体不含 tools,
+ *   走 ai_hub 无工具通道)。
+ */
+export function resolveSessionTools(
+  engineTools: readonly string[],
+  requested: readonly string[] | undefined,
+): string[] {
+  if (requested === undefined) return [...engineTools];
+  const allowed = new Set(engineTools);
+  const unknown = [...new Set(requested)].filter((name) => !allowed.has(name));
+  if (unknown.length > 0) {
+    throw new HttpError(
+      400,
+      `session tools not allowed by engine whitelist: ${unknown.join(", ")}`,
+    );
+  }
+  return [...new Set(requested)];
+}
+
 export interface SdkAgentRuntimeOptions {
   sessionsDir: string;
   /** pi agentDir (models.json / settings.json / auth.json); D1=a: 模型经本机出站网关 */
@@ -94,6 +126,8 @@ export class SdkAgentRuntime implements AgentRuntime {
   constructor(private readonly options: SdkAgentRuntimeOptions) {}
 
   async createSession(input: CreateSessionInput): Promise<CreatedSession> {
+    // v0.11.0 卡 A: 按会话工具装配 — 会话只能收窄引擎级白名单 (越权 400, 先于任何资源创建)
+    const allowed = resolveSessionTools(this.options.tools ?? [], input.tools);
     const policy = this.options.toolPolicy;
     // B1/§0 隐患①: 会话 cwd 由策略锚定 (缺省 = repoRoot), 越界或落在源码树 → 400
     const cwd = policy ? sessionCwdOr400(policy, input.cwd) : (input.cwd?.trim() ? input.cwd : process.cwd());
@@ -125,7 +159,6 @@ export class SdkAgentRuntime implements AgentRuntime {
       sessionManager.appendCustomEntry("hotspot.session", { role: input.role });
     }
 
-    const allowed = this.options.tools ?? [];
     const customTools = (this.options.customTools ?? []).filter((t) => allowed.includes(t.name));
     const { session } = await createAgentSession({
       cwd,
@@ -140,7 +173,13 @@ export class SdkAgentRuntime implements AgentRuntime {
     // guard 的审计需要 sessionId, 而它只在会话建好后已知; ctx 按引用注入故此处赋值即刻生效
     guardCtx.sessionId = session.sessionId;
     this.sessions.set(session.sessionId, session);
-    return { id: session.sessionId, sessionFile: this.getSessionFile(session.sessionId), resumed };
+    return {
+      id: session.sessionId,
+      sessionFile: this.getSessionFile(session.sessionId),
+      resumed,
+      // 本会话实际激活 (向模型声明) 的工具名 — 已按引擎级白名单 ∩ 已注册工具求交
+      tools: session.getActiveToolNames(),
+    };
   }
 
   async prompt(sessionId: string, text: string, onEvent: (event: RuntimeEvent) => void): Promise<void> {

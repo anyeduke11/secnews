@@ -42,14 +42,17 @@ class FakeEngineClient:
     def __init__(self, text: str) -> None:
         self.text = text
         self.roles: list[str] = []
+        self.tools: list[object] = []
 
-    def create_session(self, role: str) -> dict:
+    def create_session(self, role: str, *, tools=None) -> dict:
         self.roles.append(role)
+        self.tools.append(tools)
         return {"id": "s-e2e"}
 
-    def use_session(self, key, role, *, skill=None, system_prompt=None) -> dict:
+    def use_session(self, key, role, *, skill=None, system_prompt=None, tools=None) -> dict:
         """v26 命名会话桩 (intel_service 生产路径改走 use_session)。"""
         self.roles.append(role)
+        self.tools.append(tools)
         return {"session_id": "s-e2e", "mode": "create", "key": key}
 
     def send_prompt(self, session_id: str, prompt: str) -> None:
@@ -144,6 +147,7 @@ async def test_full_chain_engine_path(temp_db, monkeypatch) -> None:
     advice = await _run_pusher_chain()
 
     assert client.roles == ["intel"]
+    assert client.tools == [[]]  # v0.11.0 卡 A: 情报提取会话不装配工具
     assert [r["advice_type"] for r in advice] == _ADVICE_TYPES
     assert {r["status"] for r in advice} == {"draft"}
     assert advice[0]["intel_ref"]  # 建议回链到情报条目

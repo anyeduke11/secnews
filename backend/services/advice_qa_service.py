@@ -149,7 +149,7 @@ def qa_draft(
             result["error"] = "engine_unavailable"
             return result
     try:
-        created = engine.use_session(session_key, "advice", skill=ADVICE_QA_SKILL)
+        created = engine.use_session(session_key, "advice", skill=ADVICE_QA_SKILL, tools=[])
         session_id = str(created.get("session_id") or "")
         result["mode"] = created.get("mode")
         engine.send_prompt(session_id, _build_qa_data_block(draft))

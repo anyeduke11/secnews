@@ -90,12 +90,16 @@ class AgentEngineClient:
         session_file: str | None = None,
         system_prompt: str | None = None,
         cwd: str | None = None,
+        tools: list[str] | None = None,
     ) -> dict[str, Any]:
         """建会话。``session_file`` = 既有 JSONL 路径 → 引擎续接上下文 (多轮/崩溃重建);
         ``system_prompt`` = 后端组装的前缀+skill 正文。两者缺省即不发送 (旧调用语义不变)。
 
         ``cwd`` 缺省取客户端的 ``session_cwd`` (= 仓库根); 引擎侧再按 B1 校验,
         落在 backend/ 或 agent-engine/ 源码树内会被 400 拒绝。
+
+        ``tools`` (v0.11.0 卡 A) = 按会话收窄工具装配: 省略即沿用引擎级白名单 (旧语义);
+        ``[]`` = 本会话零工具 (纯文本提取/质检等不需要工具的会话)。仅显式给出才进请求体。
         """
         body: dict[str, Any] = {"role": role}
         effective_cwd = cwd or self._session_cwd
@@ -105,6 +109,8 @@ class AgentEngineClient:
             body["session"] = session_file
         if system_prompt:
             body["systemPrompt"] = system_prompt
+        if tools is not None:
+            body["tools"] = tools
         return self._request("POST", "/v1/sessions", body)
 
     def list_sessions(self) -> dict[str, Any]:
@@ -128,11 +134,15 @@ class AgentEngineClient:
         *,
         skill: str | None = None,
         system_prompt: str | None = None,
+        tools: list[str] | None = None,
     ) -> dict[str, Any]:
-        """按 ``session_key`` 取会话: live 复用 → resume 续接 → create 新建。"""
+        """按 ``session_key`` 取会话: live 复用 → resume 续接 → create 新建。
+
+        ``tools`` 透传 ``resolve_session`` (仅 create/resume 重建时进引擎请求体; 见 create_session)。
+        """
         from .sessions import resolve_session  # 延迟导入: sessions 依赖本模块
 
-        return resolve_session(self, key, role, skill=skill, system_prompt=system_prompt)
+        return resolve_session(self, key, role, skill=skill, system_prompt=system_prompt, tools=tools)
 
 
 def client_from_config(cfg: EngineConfig | None = None) -> AgentEngineClient:

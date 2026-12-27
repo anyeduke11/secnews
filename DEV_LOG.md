@@ -4,28 +4,28 @@
 > 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0591_DEV-0591.md`](docs/devlog/archive-DEV-0591_DEV-0591.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
-## [DEV-0605] 2026-12-27 · 观察窗 Day-2 处置：新增 critical 归因/ack（21 条）+ knowledge_intake 连败修复（LLM 输出缺开引号对象键容错）
+## [DEV-0605] 2026-12-27 · 观察窗 Day-2 处置：新增 critical 归因/ack（22 条）+ knowledge_intake 连败修复（LLM 输出缺开引号对象键容错）
 
 - **时间**: 2026-12-27
 - **类型**: 观察窗处置（告警 ack 留痕 + 解析器容错修复 + 回归测试）
 - **关联模块**: `backend:services`, `backend:tests`, `docs:audit`, `live-db:hotspot`
-- **关联文件**: `backend/services/knowledge_intake_service.py`（`_repair_loose_json` 补缺开引号对象键修复）、`backend/tests/test_knowledge_intake_tick.py`（+4 用例）、`backend/tests/test_knowledge_intake_service.py`（+1 用例）、`backend/tests/fixtures/knowledge_intake_bare_key_2026_12_27.json`（新，真实失败样本回灌）、`docs/audit/FR9_CRITICAL_TRIAGE_2026-12-27.md`（新，21 条逐条账本）
-- **问题描述**: ① 观察窗 Day-2 新增 critical 未 ack 20 条（`api.error_rate_pct`，id 1132…1195，ack 期间 05:37:46Z 又触发 id 1197 共 21 条）；② `knowledge_intake` 自 2026-12-26T10:37Z 起连续 20 次 failed：唯一候选 intel `e057f407…` 输出 JSON 在 char 1751 处解析失败（`Expecting property name enclosed in double quotes`）→ 重试 3 次耗尽 → fail-open None → 每小时重跑同一候选。
+- **关联文件**: `backend/services/knowledge_intake_service.py`（`_repair_loose_json` 补缺开引号对象键修复）、`backend/tests/test_knowledge_intake_tick.py`（+4 用例）、`backend/tests/test_knowledge_intake_service.py`（+1 用例）、`backend/tests/fixtures/knowledge_intake_bare_key_2026_12_27.json`（新，真实失败样本回灌）、`docs/audit/FR9_CRITICAL_TRIAGE_2026-12-27.md`（新，22 条逐条账本）
+- **问题描述**: ① 观察窗 Day-2 新增 critical 未 ack 20 条（`api.error_rate_pct`，id 1132…1195；ack 期间 05:37:46Z / 06:37:46Z 又各触发 id 1197 / 1200，共 22 条）；② `knowledge_intake` 自 2026-12-26T10:37Z 起连续 20 次 failed：唯一候选 intel `e057f407…` 输出 JSON 在 char 1751 处解析失败（`Expecting property name enclosed in double quotes`）→ 重试 3 次耗尽 → fail-open None → 每小时重跑同一候选。
 - **实现思路**:
-  - **B1 归因口径**：改用告警产生器同源数据 `api_events`（滚动 60min `occurred_at > fired_at-60min`，`observability_threshold_check_job._api_summary` 原样取数），逐条**精确复现**告警 value（含 1136 的 5/9=55.56%）；`api_metrics_hourly` 整小时桶口径对不上滚动窗（且 2 条桶未 flush），作废。21 条全部归 A 类（网关工具回合无可用 provider，根因链引用 12-26 账本 §4.1），不删行，ack 前两次快照留底。
+  - **B1 归因口径**：改用告警产生器同源数据 `api_events`（滚动 60min `occurred_at > fired_at-60min`，`observability_threshold_check_job._api_summary` 原样取数），逐条**精确复现**告警 value（含 1136 的 5/9=55.56%）；`api_metrics_hourly` 整小时桶口径对不上滚动窗（且 2 条桶未 flush），作废。22 条全部归 A 类（网关工具回合无可用 provider，根因链引用 12-26 账本 §4.1），不删行，ack 前三次快照留底。
   - **B2 根因**（逐环有实证）：① `workspace/ai-failures/ai-failures-2026-12-26/27.jsonl` 20 条记录 raw **逐字节相同**（sha256 `fe483769087c`，1881 字符）——模型把对象键 `"evidence_refs"` 的开引号漏掉，输出 `],evidence_refs":[`（char 1751 即 `e`），`json.loads` 报 `Expecting property name`；② 该响应被 `llm_cache` 键 `knowledge_intake:5614c41750902aac`（TTL 86400s，2026-12-26T10:37:47Z 写入）缓存，之后 3 次重试与每小时重跑全是缓存回放（`llm_usage_log` 仅 1 次真实调用，后续 job 耗时 18–49ms）→ 24h 内必然复现同一失败。
   - **B2 修复（最小）**：`_repair_loose_json` 增加「字符串外 `ident"` 后接 `:` → 补开引号 `"ident"`」判定（仅字符串外触发，不改字符串内容）；原有直引号/裸控制字符修复保留；截断/残缺输出仍返回 None（fail-open 不变）。**不动** ai_hub 缓存语义、不改 `intel_items` 状态、不加「拒绝非安全」业务规则。
   - **未修的**：`llm_cache` 缓存了坏响应属 ai_hub 范围（缓存/路由红线），本轮不动；修复即时生效：缓存里那份坏响应可被新的 `_parse_output` 直接解析，无需清缓存。
 - **核心变更**:
   - `knowledge_intake_service.py::_repair_loose_json` 改为游标扫描（可补多字符），新增 `_BARE_KEY_RE`；`_parse_output` 链路不变（`parse_knowledge_publish_response` → `_extract_json_object` → `_repair_loose_json`）。
   - 新增测试 5：真实 fixture 回灌、裸键样本、截断仍拒、字符串内容不被改、`generate_from_intel` 端到端产 draft 且溯源仍强制指向 material。
-  - 活库 ack：21 条 `acked=1`、`acked_by='fr9-triage-2026-12-27'`，`detail.triage` 含 A 类 + `api_events` 窗口实测；两次快照 `data/fr9-triage/critical-unacked-snapshot-2026-12-27T052421Z.json`（20 行）/ `…T055703Z.json`（1 行）；账本 `docs/audit/FR9_CRITICAL_TRIAGE_2026-12-27.md`。
+  - 活库 ack：22 条 `acked=1`、`acked_by='fr9-triage-2026-12-27'`，`detail.triage` 含 A 类 + `api_events` 窗口实测；三次快照 `data/fr9-triage/critical-unacked-snapshot-2026-12-27T052421Z.json`（20 行）/ `…T055703Z.json`（1 行）/ `…T064005Z.json`（1 行）；账本 `docs/audit/FR9_CRITICAL_TRIAGE_2026-12-27.md`。
 - **测试验证**（本轮实跑）:
   - 修复前红：新增用例中 `test_parse_output_repairs_bare_object_key_missing_opening_quote`、`test_parse_output_repairs_real_2026_12_27_failure_fixture` 失败（`Expecting property name ... char 1751`）；用 HEAD 旧 `_repair_loose_json` 对同 raw 复跑仍 ValueError，新实现解析出 6 字段。
   - 修复后：`pytest test_knowledge_intake_tick.py test_knowledge_intake_service.py test_knowledge_prompt.py` → **35 passed**；含 job_metrics + job_outguard 子集 **53 passed**。
   - 后端全量 `.venv/bin/python3 -m pytest backend/tests/` → **5,460 passed / 5 skipped / 0 failed**（464.77s；基线 5,455 + 5 新增）。
   - 门禁：`generate_meta.py --check` OK（58/19/85/158/79/169/21）· `generate_agent_docs.py --check` OK · `check_prose_numbers.py --check` OK · ruff 改文件全过；`wc -l knowledge_intake_service.py` 532（<800）。
-  - B1 实测：ack 后 `level='critical' AND acked=0` = **0**；`acked_by='fr9-triage-2026-12-27'` = **21**；最早 fired（1132，2026-12-26T09:00:22Z）→ ack（05:26:02Z）**20.43h < 24h**；新增 1197 间隔 21.4min。
+  - B1 实测：ack 后 `level='critical' AND acked=0` = **0**；`acked_by='fr9-triage-2026-12-27'` = **22**；最早 fired（1132，2026-12-26T09:00:22Z）→ ack（05:26:02Z）**20.43h < 24h**；新增 1197 间隔 21.4min、1200 间隔 2.4min。
 - **潜在风险**:
   - ① 根因（工具回合 503）未修，`api.error_rate_pct` critical 仍每小时产生（红线，owner 决策）；
   - ② `llm_cache` 仍可能缓存坏响应 24h（本轮只让解析器能救这一例；若坏的是别的形态仍会失败）——观察池；

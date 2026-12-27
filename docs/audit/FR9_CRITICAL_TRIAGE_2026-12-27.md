@@ -7,29 +7,30 @@
 
 ## 1. 批次分布（实测）
 
-- 批次条数：**21**（全部 `api.error_rate_pct`，无其他 metric）
-- id：**1132…1195** 共 20 条 + **1197** 1 条（ack 期间 05:37:46Z 新触发，一并处置，见 §5）
-- 时间范围（`fired_at`）：`2026-12-26T09:00:22Z` → `2026-12-27T05:37:46Z`
+- 批次条数：**22**（全部 `api.error_rate_pct`，无其他 metric）
+- id：**1132…1195** 共 20 条 + **1197**（ack 期间 05:37:46Z 新触发）+ **1200**（06:37:46Z 再触发），逐步并入，见 §5
+- 时间范围（`fired_at`）：`2026-12-26T09:00:22Z` → `2026-12-27T06:37:46Z`
 - 全部 `window_minutes=60`、`threshold=15.0`
 
 | metric | 条数 |
 |---|---|
-| `api.error_rate_pct` | 21 |
+| `api.error_rate_pct` | 22 |
 
 按自然日（UTC）：
 
 | 日期 | 条数 |
 |---|---|
 | 2026-12-26 | 15 |
-| 2026-12-27 | 6 |
+| 2026-12-27 | 7 |
 
 ## 2. 快照（可回滚）
 
-ack 前已导出全字段原值（两次导出，因 ack 期间新增 1 条）：
+ack 前已导出全字段原值（三次导出，因 ack 期间每小时仍在新增 1 条）：
 
 ```
 data/fr9-triage/critical-unacked-snapshot-2026-12-27T052421Z.json   # 首批 20 行（id 1132…1195）/ 约 7.6 KB
 data/fr9-triage/critical-unacked-snapshot-2026-12-27T055703Z.json   # 新增 1 行（id 1197）/ 约 0.5 KB
+data/fr9-triage/critical-unacked-snapshot-2026-12-27T064005Z.json   # 新增 1 行（id 1200）/ 约 0.5 KB
 ```
 
 回滚方式：按快照 `rows[].{id,acked,acked_at,acked_by,detail}` 逐行 UPDATE 还原（与 12-26 账本 §2 同款语义）。
@@ -40,16 +41,16 @@ data/fr9-triage/critical-unacked-snapshot-2026-12-27T055703Z.json   # 新增 1 �
 
 > 口径说明：最初曾用 `api_metrics_hourly` 整小时桶重算，发现两处（1132/1195）因小时桶未 flush 得 0/0、其余与告警值有算术出入（整点分桶 vs 滚动窗）；改用产生器同源的 `api_events` 滚动窗后全部精确复现。下表为最终口径（`api_events`），`detail.triage.evidence` 也已按此订正。
 
-本批 21 条全部归为：
+本批 22 条全部归为：
 
-- **A. 网关工具回合无可用 provider（真实 5xx）** —— 21 条
+- **A. 网关工具回合无可用 provider（真实 5xx）** —— 22 条
 
 根因链逐跳见 `FR9_CRITICAL_TRIAGE_2026-12-26.md` §4.1（工具回合网关仅放行 openai/openai_compatible/ollama 类 provider，而这些被 route_gate 按 7 日失败率排除 → 无可用 provider → fail-closed 回 503；该小时只有引擎流量，`error_rate_pct=100%` → critical）。**本账本不重复推导，仅引用。**
 
 ## 4. 逐条账本
 
 处置统一为：`acked=1`、`acked_at`=处置时刻、`acked_by='fr9-triage-2026-12-27'`、`detail.triage` 写入类别与依据。**不删行。**
-首批 20 条（id 1132…1195）`acked_at=2026-12-27T05:26:02Z`；新增 id 1197 `acked_at=2026-12-27T05:59:09Z`。
+首批 20 条（id 1132…1195）`acked_at=2026-12-27T05:26:02Z`；新增 id 1197 `acked_at=2026-12-27T05:59:09Z`；新增 id 1200 `acked_at=2026-12-27T06:40:09Z`。
 
 | id | fired_at | 告警值 | 窗口实测（`api_events` 滚动 60min：引擎失败/总，其他端点失败/总） | 类别 |
 |---|---|---|---|---|
@@ -74,6 +75,7 @@ data/fr9-triage/critical-unacked-snapshot-2026-12-27T055703Z.json   # 新增 1 �
 | 1193 | 2026-12-27T03:37:46 | 100.00 | 25/25，0/0 | A. |
 | 1195 | 2026-12-27T04:37:46 | 100.00 | 40/40，0/0 | A. |
 | 1197 | 2026-12-27T05:37:46 | 100.00 | 39/39，0/0 | A. |
+| 1200 | 2026-12-27T06:37:46 | 100.00 | 4/4，0/0 | A. |
 
 > 类别代号：A=网关工具回合无可用 provider（真实 5xx）；B=P95 延迟；C=执行体边界拦截（12-26 账本定义）。本批无 B/C。
 
@@ -82,10 +84,11 @@ data/fr9-triage/critical-unacked-snapshot-2026-12-27T055703Z.json   # 新增 1 �
 - 首批 20 条（id 1132…1195）处置时刻：`2026-12-27T05:26:02Z`
   - 最早一条 id 1132，`fired_at=2026-12-26T09:00:22Z` → **最早→ack 间隔 20.43 小时（< 24h ✓）**
   - 最新一条（首批）id 1195，`fired_at=2026-12-27T04:37:46Z` → 0.81 小时
-- **ack 期间新增 id 1197**（`fired_at=2026-12-27T05:37:46Z`，05:37 触发）：快照另导出、`acked_at=2026-12-27T05:59:09Z` → 间隔 21.4 分钟（< 24h ✓）
-- **本批 21 条最早→ack 间隔（按各自 `acked_at` 计）最大 20.43 小时（< 24h ✓）**
+- **ack 期间新增 id 1197**（`fired_at=2026-12-27T05:37:46Z`）：快照另导出、`acked_at=2026-12-27T05:59:09Z` → 间隔 21.4 分钟（< 24h ✓）
+- **ack 期间新增 id 1200**（`fired_at=2026-12-27T06:37:46Z`）：快照另导出、`acked_at=2026-12-27T06:40:09Z` → 间隔 2.4 分钟（< 24h ✓）
+- **本批 22 条最早→ack 间隔（按各自 `acked_at` 计）最大 20.43 小时（< 24h ✓）**
 
-ack 后复算 `level='critical' AND acked=0` = **0**；本批 `acked_by='fr9-triage-2026-12-27'` = **21**。未为凑「100%」改动任何 `fired_at` 或补旧时间戳。
+ack 后复算 `level='critical' AND acked=0` = **0**；本批 `acked_by='fr9-triage-2026-12-27'` = **22**。未为凑「100%」改动任何 `fired_at` 或补旧时间戳。
 
 ## 6. 与观察窗口径的关系
 
@@ -93,7 +96,7 @@ ack 后复算 `level='critical' AND acked=0` = **0**；本批 `acked_by='fr9-tri
 
 ## 7. 根因未修，告警仍在产生
 
-这批 ack 不改变根因：`api.error_rate_pct` critical 仍在每小时产生（工具回合 503 旧根因，`api_events` 引擎端点错误）。根因修复落在 ai_hub 红线（`route_gate` 阈值 / `_try_order` / `_resolve_provider`），属 owner 级决策，见 `FR9_CRITICAL_TRIAGE_2026-12-26.md` §5，本轮不动。ack 期间 05:37 已再次触发 id 1197 即为佐证；后续每小时新增 critical 按下一批同类账本处置。
+这批 ack 不改变根因：`api.error_rate_pct` critical 仍在每小时产生（工具回合 503 旧根因，`api_events` 引擎端点错误）。根因修复落在 ai_hub 红线（`route_gate` 阈值 / `_try_order` / `_resolve_provider`），属 owner 级决策，见 `FR9_CRITICAL_TRIAGE_2026-12-26.md` §5，本轮不动。ack 期间 05:37 / 06:37 已再次触发 id 1197 / 1200 即为佐证；后续每小时新增 critical 按下一批同类账本处置。
 
 ## 8. 复现命令
 

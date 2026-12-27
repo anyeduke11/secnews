@@ -1,9 +1,35 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0590_DEV-0590.md`](docs/devlog/archive-DEV-0590_DEV-0590.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0591_DEV-0591.md`](docs/devlog/archive-DEV-0591_DEV-0591.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0605] 2026-12-27 · 观察窗 Day-2 处置：新增 critical 归因/ack（21 条）+ knowledge_intake 连败修复（LLM 输出缺开引号对象键容错）
+
+- **时间**: 2026-12-27
+- **类型**: 观察窗处置（告警 ack 留痕 + 解析器容错修复 + 回归测试）
+- **关联模块**: `backend:services`, `backend:tests`, `docs:audit`, `live-db:hotspot`
+- **关联文件**: `backend/services/knowledge_intake_service.py`（`_repair_loose_json` 补缺开引号对象键修复）、`backend/tests/test_knowledge_intake_tick.py`（+4 用例）、`backend/tests/test_knowledge_intake_service.py`（+1 用例）、`backend/tests/fixtures/knowledge_intake_bare_key_2026_12_27.json`（新，真实失败样本回灌）、`docs/audit/FR9_CRITICAL_TRIAGE_2026-12-27.md`（新，21 条逐条账本）
+- **问题描述**: ① 观察窗 Day-2 新增 critical 未 ack 20 条（`api.error_rate_pct`，id 1132…1195，ack 期间 05:37:46Z 又触发 id 1197 共 21 条）；② `knowledge_intake` 自 2026-12-26T10:37Z 起连续 20 次 failed：唯一候选 intel `e057f407…` 输出 JSON 在 char 1751 处解析失败（`Expecting property name enclosed in double quotes`）→ 重试 3 次耗尽 → fail-open None → 每小时重跑同一候选。
+- **实现思路**:
+  - **B1 归因口径**：改用告警产生器同源数据 `api_events`（滚动 60min `occurred_at > fired_at-60min`，`observability_threshold_check_job._api_summary` 原样取数），逐条**精确复现**告警 value（含 1136 的 5/9=55.56%）；`api_metrics_hourly` 整小时桶口径对不上滚动窗（且 2 条桶未 flush），作废。21 条全部归 A 类（网关工具回合无可用 provider，根因链引用 12-26 账本 §4.1），不删行，ack 前两次快照留底。
+  - **B2 根因**（逐环有实证）：① `workspace/ai-failures/ai-failures-2026-12-26/27.jsonl` 20 条记录 raw **逐字节相同**（sha256 `fe483769087c`，1881 字符）——模型把对象键 `"evidence_refs"` 的开引号漏掉，输出 `],evidence_refs":[`（char 1751 即 `e`），`json.loads` 报 `Expecting property name`；② 该响应被 `llm_cache` 键 `knowledge_intake:5614c41750902aac`（TTL 86400s，2026-12-26T10:37:47Z 写入）缓存，之后 3 次重试与每小时重跑全是缓存回放（`llm_usage_log` 仅 1 次真实调用，后续 job 耗时 18–49ms）→ 24h 内必然复现同一失败。
+  - **B2 修复（最小）**：`_repair_loose_json` 增加「字符串外 `ident"` 后接 `:` → 补开引号 `"ident"`」判定（仅字符串外触发，不改字符串内容）；原有直引号/裸控制字符修复保留；截断/残缺输出仍返回 None（fail-open 不变）。**不动** ai_hub 缓存语义、不改 `intel_items` 状态、不加「拒绝非安全」业务规则。
+  - **未修的**：`llm_cache` 缓存了坏响应属 ai_hub 范围（缓存/路由红线），本轮不动；修复即时生效：缓存里那份坏响应可被新的 `_parse_output` 直接解析，无需清缓存。
+- **核心变更**:
+  - `knowledge_intake_service.py::_repair_loose_json` 改为游标扫描（可补多字符），新增 `_BARE_KEY_RE`；`_parse_output` 链路不变（`parse_knowledge_publish_response` → `_extract_json_object` → `_repair_loose_json`）。
+  - 新增测试 5：真实 fixture 回灌、裸键样本、截断仍拒、字符串内容不被改、`generate_from_intel` 端到端产 draft 且溯源仍强制指向 material。
+  - 活库 ack：21 条 `acked=1`、`acked_by='fr9-triage-2026-12-27'`，`detail.triage` 含 A 类 + `api_events` 窗口实测；两次快照 `data/fr9-triage/critical-unacked-snapshot-2026-12-27T052421Z.json`（20 行）/ `…T055703Z.json`（1 行）；账本 `docs/audit/FR9_CRITICAL_TRIAGE_2026-12-27.md`。
+- **测试验证**（本轮实跑）:
+  - 修复前红：新增用例中 `test_parse_output_repairs_bare_object_key_missing_opening_quote`、`test_parse_output_repairs_real_2026_12_27_failure_fixture` 失败（`Expecting property name ... char 1751`）；用 HEAD 旧 `_repair_loose_json` 对同 raw 复跑仍 ValueError，新实现解析出 6 字段。
+  - 修复后：`pytest test_knowledge_intake_tick.py test_knowledge_intake_service.py test_knowledge_prompt.py` → **35 passed**；含 job_metrics + job_outguard 子集 **53 passed**。
+  - 后端全量 `.venv/bin/python3 -m pytest backend/tests/` → **5,460 passed / 5 skipped / 0 failed**（464.77s；基线 5,455 + 5 新增）。
+  - 门禁：`generate_meta.py --check` OK（58/19/85/158/79/169/21）· `generate_agent_docs.py --check` OK · `check_prose_numbers.py --check` OK · ruff 改文件全过；`wc -l knowledge_intake_service.py` 532（<800）。
+  - B1 实测：ack 后 `level='critical' AND acked=0` = **0**；`acked_by='fr9-triage-2026-12-27'` = **21**；最早 fired（1132，2026-12-26T09:00:22Z）→ ack（05:26:02Z）**20.43h < 24h**；新增 1197 间隔 21.4min。
+- **潜在风险**:
+  - ① 根因（工具回合 503）未修，`api.error_rate_pct` critical 仍每小时产生（红线，owner 决策）；
+  - ② `llm_cache` 仍可能缓存坏响应 24h（本轮只让解析器能救这一例；若坏的是别的形态仍会失败）——观察池；
+  - ③ 未重启后端（活进程为旧代码），修复需 coordinator 重启后生效；未 push / 未打 tag。
 ## [DEV-0604] 2026-12-26 · v0.11.0 R1 剃刀批次「死面收口」（旧 KL legacy 13 + /api/v1/signals 转 410、删实现、session-keys 清理脚本、零消费审计修两类假阳性）
 
 - **时间**: 2026-12-26
@@ -334,21 +360,3 @@
   - `ruff check scripts/check_devlog_coverage.py` → All checks passed
   - `check_docstrings` / `check_warm_refs` / `generate_meta --check` / `generate_agent_docs --check` 均 OK（移除 2 个死门后其余门全绿）
 - **潜在风险**: ① CI 改动未在远端 runner 实跑（本地 `check_ci_workflows` 语义校验 + shell 逻辑本地复算通过）；② `check_devlog_coverage` 仍为孤儿（未入门禁），本轮只修口径未接入；③ advisory 前端死代码 11 个含两个整模块（`InboxScanner`/`WikiItemBrowser`）是否删需 owner 判；④ 全量后端 pytest 未复跑。
-## [DEV-0591] 2026-12-24 · 自动化任务综合评审 + intel_extraction 静默 ok 盲区修复（job_runs.meta_json 可观测）
-
-- **时间**: 2026-12-24
-- **类型**: 自动化任务评审 + 自动化可观测性修复（实现侧；复核待派）
-- **关联模块**: `automation:review`, `jobs:intel_extraction`, `tests:intel_extraction_job_metrics`
-- **关联文件**: `backend/scheduler/jobs/maintenance.py`、`backend/tests/test_intel_extraction_job_metrics.py`、`docs/audit/AUTOMATION_REVIEW_2026-12-24.md`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`、`reviews/B-automation-2026-12-24.md`
-- **问题描述**: 对仓库全部自动化任务（CI 门 / pre-commit / ZCode 钩子 / 审计与消融脚本 / 产品调度器 job）的产出做综合评审，发现三类系统性问题：①产品自动化「ok 但零产出」盲区 —— `intel_extraction` 12-22~24 窗口 job_runs 8 ok + 1 failed，但 `intel_items` 自 12-17 起零新增、所有 ok 轮 `job_runs.meta_json` 为空，导致「ok=没东西可做」与「ok=提取了 N 条」无法机械区分（正是审计 FR-3 供给盲区的运行期证据）；②机械门对运行事实/契约类缺陷不敏感 —— 审计 2026-12-22 的 P0 缺陷（actions/generate 500、许可绕过、审批一屏契约断裂、ai_hub pi fallback 未过出站）后端/前端全量均绿，route smoke 仅覆盖 161/398 无参 GET；③门本身卫生差 —— 23 个 `check_*/audit_*` 脚本仅 7 个接入门禁、16 个孤儿；`check_graph_schema`/`check_retention_decay` 断言的是 gitignored 运行数据（CI 走 missing→pass 路径，本地必红）；`check_v1_endpoint_parity`/`check_devlog_coverage` 为陈旧工具（前者检查已退役域、后者按 HEAD 14 条误判）。
-- **实现思路**: 评审结论与三部分计划写入 `docs/audit/AUTOMATION_REVIEW_2026-12-24.md` + 计划 `docs/superpowers/plans/2026-12-24-automation-remediation.md`；本轮只落实唯一零风险代码修复 —— 让 `intel_extraction_job` 返回 metrics dict（`@instrument_job` 已在 `_runtime.py:127` 支持 dict→meta_json，无行为变更），`outcome` 区分 `no_candidates`/`queue_full`/`extracted`/`crashed`。其余门禁卫生/自动化补充项列入计划待 owner 决策。
-- **核心变更**:
-  - `maintenance.intel_extraction_job`: 返回类型 `None → dict`；各退出路径落 `candidates/created/confirmed/outcome`（背压路径加 `backlog/cap`）；异常路径 `outcome='crashed'` + `errors=1`（使 `@instrument_job` 记 `status=failed`，避免外层吞异常后假 ok）。零业务逻辑变更（候选选取、AI 调用、自动确认门槛均不动）。
-  - 新增 `test_intel_extraction_job_metrics.py` 4 用例：无候选→`no_candidates`、有候选→`created/confirmed`+`extracted`、背压→`queue_full`、crash→`errors>0`。回退成 `return None` 必失败（已用 monkeypatch 负例验证）。
-- **测试验证**（本轮实跑）:
-  - `.venv/bin/python3 -m pytest backend/tests/test_intel_extraction_job_metrics.py -q` → **4 passed**
-  - 负例：monkeypatch 旧行为 `return None` → `AssertionError: job 必须返回 dict 才能落 job_runs.meta_json`（守卫可失败，非空断言）
-  - `.venv/bin/python3 -m pytest backend/tests/test_intel_service.py -q` → 17 passed（无回归）
-  - `ruff check backend/scheduler/jobs/maintenance.py backend/tests/test_intel_extraction_job_metrics.py` → All checks passed
-  - 评审侧门禁实测：`generate_meta --check` / `check_prose_numbers --check` / `generate_agent_docs --check` / `harness_analyze --check` 均 OK；`check_graph_schema` / `check_retention_decay` / `check_v1_endpoint_parity` / `check_devlog_coverage` 本地 FAIL（均为卫生问题，非本改动引入）
-- **潜在风险**: ① 全量后端 pytest 未在本轮复跑（本机 18 `sandbox-exec` env-fail 为既有环境限制，非回归）；② 新增的 `intel_extraction` 供给盲区守卫属「可观测性」层，不改变供给枯竭本身 —— 真正恢复 FR-3 分子需 FR-2 通道质量 + 候选供给（见审计 §6.2，非本轮范围）；③ 门禁卫生（孤儿脚本、死门、陈旧工具）只登记不修，待 owner 就计划中 A1/A3 选项拍板后再动，避免自作主张改 CI 口径。

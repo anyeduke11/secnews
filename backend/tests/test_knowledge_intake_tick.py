@@ -171,6 +171,63 @@ def test_parse_output_repairs_unescaped_quotes_and_newlines():
     assert obj["evidence_refs"][0]["material_id"] == "intel_i1"
 
 
+def test_parse_output_repairs_bare_object_key_missing_opening_quote():
+    """2026-12-27 实测失败样本 (intel e057f407): 对象键缺开引号 `],evidence_refs":[`。
+
+    原报错 `Expecting property name enclosed in double quotes: line 1 column 1752
+    (char 1751)`。修复须补回开引号, 修复结果仍过 parse_knowledge_publish_response
+    全字段校验 (title/body/prerequisites/counter_examples/evidence_refs/review_at)。
+    """
+    raw = (
+        '{"title":"版本更新的非漏洞判定","body":"## 要点\\n\\n- 功能更新, 不含漏洞信息",'
+        '"prerequisites":["理解 OTA 与安全公告关系"],'
+        '"counter_examples":["仅凭单一来源判定"],'
+        'evidence_refs":[{"material_id":"intel_i1","hash":"system"}],'
+        '"review_at":"2027-03-26T12:00:00+08:00"}'
+    )
+    obj = svc._parse_output(raw)
+    assert obj["evidence_refs"] == [{"material_id": "intel_i1", "hash": "system"}]
+    assert obj["review_at"] == "2027-03-26T12:00:00+08:00"
+    assert obj["prerequisites"] == ["理解 OTA 与安全公告关系"]
+
+
+def test_parse_output_repairs_real_2026_12_27_failure_fixture():
+    """回灌真实失败样本 (workspace/ai-failures 原件): 修复后应解析出完整 6 字段。"""
+    import json as _json
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures" / "knowledge_intake_bare_key_2026_12_27.json"
+    raw = _json.loads(fixture.read_text(encoding="utf-8"))["raw"]
+    obj = svc._parse_output(raw)
+    assert set(obj) >= {"title", "body", "prerequisites", "counter_examples",
+                        "evidence_refs", "review_at"}
+    assert obj["evidence_refs"][0]["material_id"] == "intel_e057f40714ec411b843cf42f248f343b"
+    assert len(obj["prerequisites"]) == 4
+    assert len(obj["counter_examples"]) == 4
+
+
+def test_parse_output_still_rejects_truncated_json():
+    """兜底修复不得把『真截断/真残缺』的输出当作可解析 (fail-open 仍须报错)。"""
+    raw = (
+        '{"title":"x","body":"y","prerequisites":["a"],"counter_examples":[],'
+        '"evidence_refs":[{"material_id":"intel_i1","hash":"'
+    )
+    with pytest.raises(ValueError):
+        svc._parse_output(raw)
+
+
+def test_repair_bare_key_does_not_touch_string_content():
+    """字符串内容里出现 identifier+引号 形态时, 裸键补引号逻辑不得改写它。"""
+    raw = (
+        '{"title":"t","body":"示例 foo"bar 说明文字","prerequisites":["a"],'
+        '"counter_examples":[],"evidence_refs":[{"material_id":"i"}],'
+        '"review_at":"2027-01-01"}'
+    )
+    obj = svc._parse_output(raw)
+    assert 'foo"bar' in obj["body"]
+    assert obj["evidence_refs"][0]["material_id"] == "i"
+
+
 class _FakeHotspot:
     def __init__(self, category):
         self.category = category

@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -171,13 +172,23 @@ _MAX_ATTEMPTS = 3
 _CTRL_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t", "\b": "\\b", "\f": "\\f"}
 
 
-def _repair_loose_json(raw: str) -> dict[str, Any] | None:
-    """修复模型输出里的未转义直引号 / 裸控制字符后重试解析。
+# 2026-12-27 实测失败样本 (intel e057f407): 模型把对象键的开引号漏掉, 输出
+# `],evidence_refs":[` 而不是 `],"evidence_refs":[` → json 报
+# `Expecting property name enclosed in double quotes ... (char 1751)`。
+# 判定: 字符串外出现标识符, 其后紧跟 `"` 且再往后首个非空白字符是 `:` → 视为
+# 缺开引号的对象键, 补成 `"<ident>"` 再续。仅在字符串外触发, 不改字符串内容。
+_BARE_KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
-    失败样本 (`workspace/ai-failures/`) 实测: body 写了
-    ``"企业破产 → 资产剥离 → 数据批量转让"`` 这类中英混排直引号, 未做 JSON
-    转义 → ``Expecting ',' delimiter``。判定规则: 字符串内遇到 ``"`` 时,
-    若其后首个非空白字符是 ``, : } ]`` 则视为闭合引号, 否则视为内容引号转义。
+
+def _repair_loose_json(raw: str) -> dict[str, Any] | None:
+    """修复模型输出里的未转义直引号 / 裸控制字符 / 缺开引号的对象键后重试解析。
+
+    失败样本 (`workspace/ai-failures/`) 实测两类:
+    ① body 写了 ``"企业破产 → 资产剥离 → 数据批量转让"`` 这类中英混排直引号,
+    未做 JSON 转义 → ``Expecting ',' delimiter``;
+    ② 对象键缺开引号 ``],evidence_refs":[`` → ``Expecting property name``。
+    判定规则: 字符串内遇到 ``"`` 时, 若其后首个非空白字符是 ``, : } ]`` 则视为
+    闭合引号, 否则视为内容引号转义; 字符串外 ``ident"`` 后接 ``:`` 则补开引号。
     """
     s = (raw or "").strip()
     if "{" not in s:
@@ -186,19 +197,36 @@ def _repair_loose_json(raw: str) -> dict[str, Any] | None:
     out: list[str] = []
     in_str = False
     escaped = False
-    for i, ch in enumerate(s):
+    i = 0
+    n = len(s)
+    while i < n:
+        ch = s[i]
         if not in_str:
+            m = _BARE_KEY_RE.match(s, i)
+            if m is not None:
+                j = m.end()
+                if j < n and s[j] == '"':
+                    k = j + 1
+                    while k < n and s[k] in " \t\r\n":
+                        k += 1
+                    if k < n and s[k] == ":":
+                        out.append('"' + m.group(0) + '"')
+                        i = j + 1  # 跳过已补的开引号+标识符+原有闭引号, 从 ':' 续走
+                        continue
             out.append(ch)
             if ch == '"':
                 in_str = True
+            i += 1
             continue
         if escaped:
             out.append(ch)
             escaped = False
+            i += 1
             continue
         if ch == "\\":
             out.append(ch)
             escaped = True
+            i += 1
             continue
         if ch == '"':
             nxt = next((c for c in s[i + 1:] if not c.isspace()), "")
@@ -207,13 +235,17 @@ def _repair_loose_json(raw: str) -> dict[str, Any] | None:
                 in_str = False
             else:
                 out.append('\\"')
+            i += 1
             continue
         if ch in _CTRL_ESCAPES:
             out.append(_CTRL_ESCAPES[ch])
+            i += 1
             continue
         if ord(ch) < 0x20:
+            i += 1
             continue
         out.append(ch)
+        i += 1
     try:
         obj = json.loads("".join(out))
     except ValueError:

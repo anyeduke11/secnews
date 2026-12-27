@@ -137,6 +137,28 @@ def test_fail_open_on_invalid_payload(intel_repo) -> None:
     assert V1KnowledgeRepository().list_intake_drafts() == []
 
 
+def test_generate_succeeds_on_bare_key_malformed_response(intel_repo) -> None:
+    """2026-12-27 实测：AI 输出对象键缺开引号 (`],evidence_refs":[`) → 修复后仍能产 draft。"""
+    _insert_intel(intel_repo)
+    malformed = (
+        '{"title":"功能更新的非漏洞判定","body":"## 要点\\n\\n- 功能更新, 不含漏洞信息",'
+        '"prerequisites":["理解 OTA 与安全公告的关系"],'
+        '"counter_examples":["仅凭单一媒体来源判定"],'
+        'evidence_refs":[{"material_id":"model-fake","hash":"system"}],'
+        '"review_at":"2027-03-26T12:00:00+08:00"}'
+    )
+    result = intake.generate_from_intel(
+        "i1", ai_caller=lambda _p: malformed, intel_repo=intel_repo
+    )
+    assert result is not None and result["idempotent"] is False
+    k = result["knowledge"]
+    assert k["status"] == "draft"
+    # 溯源不采信模型: 仍强制指向本条情报的 material (模型自报 hash='system' 被覆盖)
+    assert k["evidence_refs"][0]["material_id"] == "intel_i1"
+    assert k["evidence_refs"][0]["hash"] != "system"
+    assert k["review_at"] == "2027-03-26T12:00:00+08:00"
+
+
 def test_candidates_suggest_kind_and_skip_generated(intel_repo) -> None:
     _insert_intel(intel_repo, iid="i1", domain="threat_intel")
     _insert_intel(intel_repo, iid="i2", domain="compliance_regulatory", status="draft")

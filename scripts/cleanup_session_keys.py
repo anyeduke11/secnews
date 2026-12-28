@@ -10,6 +10,9 @@
 - **默认 dry-run** — 只打印将删除/保留的键数与前若干样例, 不写盘;
 - ``--apply`` 才真正写回; 写前先在**同目录**生成带时间戳的 ``.bak`` 备份;
 - 写回走原子替换 (临时文件 + ``os.replace``, 0600), 与 ``SessionKeyIndex.put`` 同款;
+- 并发安全 (2026-12-28): 写回前重读最新索引, 只移除快照判定为 stale 且
+  **此刻仍 stale** 的键 — 期间后端 ``SessionKeyIndex.put`` 写入的新键不被
+  旧快照覆盖掉 (清理脚本与活后端并行, intel 会话索引是热表);
 - 路径经 ``index_for().path`` 解析, 尊重 ``AGENT_ENGINE_SESSION_INDEX`` env 覆盖。
 
 时钟: ``updated_at`` 是 Unix epoch 秒 (float)。判定用 ``now - days*86400`` 为下界,
@@ -78,6 +81,19 @@ def _write_atomic(path: Path, table: dict[str, dict]) -> None:
         raise
 
 
+def _pruned(table: dict[str, dict], drop_keys: list[str], cutoff: float) -> dict[str, dict]:
+    """从**最新**表里移除快照判定为 stale 的键 (此刻仍 stale 才删, 其余原样保留)。
+
+    并发安全核心: 入参表是写前重读的, 期间 ``SessionKeyIndex.put`` 新写入的
+    键不在 drop_keys 里 → 保留。
+    """
+    keep = dict(table)
+    for key in drop_keys:
+        if key in keep and _is_stale(keep[key], cutoff):
+            del keep[key]
+    return keep
+
+
 def plan(path: Path, days: int, now: float | None = None) -> dict:
     """计算清理方案 (纯函数, 不写盘): {total, keep, drop, drop_keys, cutoff, path}。"""
     now = time.time() if now is None else now
@@ -97,16 +113,21 @@ def plan(path: Path, days: int, now: float | None = None) -> dict:
 
 
 def apply_cleanup(path: Path, days: int, now: float | None = None) -> dict:
-    """执行清理: 先备份原文件为 ``<name>.<ts>.bak``, 再原子写回保留集。"""
+    """执行清理: 先备份原文件为 ``<name>.<ts>.bak``, 再原子写回保留集。
+
+    并发安全: 快照 ``plan`` 只决定「候选剪除键」; 写回前重读最新表, 只删
+    仍 stale 的候选键 — 期间 ``SessionKeyIndex.put`` 追加的会话索引不丢。
+    """
     result = plan(path, days, now)
-    table = _load(path)
-    keep = {k: table[k] for k in result["keep_keys"]}
     backup = None
     if result["drop"] > 0:
         ts = time.strftime("%Y%m%d-%H%M%S")
         backup = path.with_name(f"{path.name}.{ts}.bak")
-        backup.write_text(json.dumps(table, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        _write_atomic(path, keep)
+        backup.write_text(
+            json.dumps(_load(path), ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        _write_atomic(path, _pruned(_load(path), result["drop_keys"], result["cutoff"]))
     result["backup"] = str(backup) if backup else None
     result["written"] = result["drop"] > 0
     return result

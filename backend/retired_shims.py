@@ -10,6 +10,11 @@ detail / code / deprecated_since / replacement / sunset_date。不经
 ``include_router``, 故 generate_meta 的 router 计数不受影响。匹配顺序:
 真实路由先于垫片 (register_routers 在 main 中先调用) — 存活端点
 (如 /api/alerts/v2/unread-count) 不会被前缀垫片吞掉。
+
+v0.11.0 P2 (2026-12-28) 405 修正: 活端点**方法错** (如 POST
+/api/reports/daily/overview) 原本会被前缀垫片接成 410 — 语义错 (端点还活着,
+只是方法不允许; 应 405 + Allow)。注册时快照 app.openapi() 活端点表; 垫片
+命中时若该路径有活路由 → 返 405 + Allow (列出允许方法), 否则 410。
 """
 from __future__ import annotations
 
@@ -21,6 +26,9 @@ from fastapi.responses import JSONResponse
 # + /api/v1/signals, replacement 按 docs/audit/zero_consumption_disposition_2026-12-22.md §1。
 # 前缀选最具体值, 靠「真实路由先于垫片」注册序保证不吞存活面
 # (reports/daily|monthly/overview、secnews/stats、kl/pipeline/stats 等仍活)。
+_METHOD_KEYS = ("get", "post", "put", "patch", "delete", "head", "options")
+
+
 _RETIRED_PREFIXES: tuple[tuple[str, dict], ...] = (
     (
         "/api/todos",
@@ -298,20 +306,72 @@ _RETIRED_PREFIXES: tuple[tuple[str, dict], ...] = (
 )
 
 
+def _live_endpoint_table(app: FastAPI) -> list[tuple[list[str], tuple[str, ...]]]:
+    """活端点快照: [(路径段列表, 允许方法元组)] — 来自 app.openapi()。
+
+    ``app.openapi()`` 不含 410 垫片自身 (include_in_schema=False) ⇒ 恰为真路由。
+    快照失败退空表 ⇒ 垫片退化纯 410 (不因快照失败打断启动)。
+    """
+    out: list[tuple[list[str], tuple[str, ...]]] = []
+    try:
+        paths = (app.openapi() or {}).get("paths") or {}
+    except Exception:
+        return out
+    for tpl, ops in paths.items():
+        if not isinstance(ops, dict):
+            continue
+        methods = tuple(sorted(
+            str(m).upper() for m in ops if str(m).lower() in _METHOD_KEYS
+        ))
+        segs = [s for s in str(tpl).strip("/").split("/") if s]
+        if methods and segs:
+            out.append((segs, methods))
+    return out
+
+
+def _live_methods_for_path(path: str, table: list[tuple[list[str], tuple[str, ...]]]) -> tuple[str, ...]:
+    """请求路径命中活端点模板 → 该端点允许的方法; 无命中 → ()。"""
+    segs = [s for s in path.strip("/").split("/") if s]
+    if not segs:
+        return ()
+    for tpl_segs, methods in table:
+        if len(tpl_segs) != len(segs):
+            continue
+        if all(
+            (t.startswith("{") and t.endswith("}")) or t == s
+            for t, s in zip(tpl_segs, segs, strict=True)
+        ):
+            return methods
+    return ()
+
+
 def register_retired_endpoint_shims(app: FastAPI) -> None:
     """注册已退役端点的 410 Gone 垫片 (统一五键迁移说明)。"""
     methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+    live = _live_endpoint_table(app)
 
     for prefix, body in _RETIRED_PREFIXES:
-        def _make(body: dict):
+        def _make(prefix: str, body: dict, live: list):
             # 用工厂闭包而非默认参数: 避免 FastAPI 把 _body 解析成请求体参数
             # (否则 POST 时响应体被请求 JSON 覆盖, 丢失五键迁移说明)
             def _retired(rest: str = ""):
+                path = f"{prefix}/{rest.lstrip('/')}" if rest else prefix
+                allowed = _live_methods_for_path(path, live)
+                if allowed:
+                    # 活端点方法错 → 405 + Allow (不把「还活着的端点」说成 410)
+                    return JSONResponse(
+                        status_code=405,
+                        headers={"Allow": ", ".join(allowed)},
+                        content={
+                            "detail": "Method Not Allowed",
+                            "allow": list(allowed),
+                        },
+                    )
                 return JSONResponse(status_code=410, content=body)
 
             return _retired
 
-        handler = _make(body)
+        handler = _make(prefix, body, live)
         app.api_route(prefix, methods=methods, include_in_schema=False)(handler)
         app.api_route(
             f"{prefix}/{{rest:path}}", methods=methods, include_in_schema=False

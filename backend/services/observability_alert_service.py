@@ -28,6 +28,102 @@ _log = logger.bind(component="observability_alert")
 DEFAULT_WINDOW_MINUTES = 10080  # 7d (v0.7 默认)
 DEFAULT_COOLDOWN_MINUTES = 1440  # 1d (v0.7 默认)
 
+# ── 告警 ack 规则 (v0.11.0 P2 2026-12-28) — 未 ack 数有界, 不再累积 ──────
+# ① 同作用域未 ack 只保留最新一条 —— 新告警落库前, 旧未 ack 行自动标
+#    acked=1 (`acked_by='auto:superseded'`), 不删行 (追溯链保留);
+#    作用域 = (metric, level, detail._dedupe_key):
+#    - 无 _dedupe_key 的指标型: 同 (metric, level) 一组 (api.error_rate_pct 等);
+#    - 有 _dedupe_key 的: 同源同 key 一组 (workflow-sla per tracked_ref 重复触发
+#      合并); 不同 key 各自独立 (executor.boundary_violation 跨 run 各自可见)。
+# ② warn 未 ack 超 7 天自动 ack (`acked_by='auto:warn_ageout'`)
+#    — v0.10.0 PRD「warn 7 天未 ack 汇总」口径。
+# ③ critical 不因龄自动 ack (留给人工 ack 与 24h SLA escalation)。
+WARN_ACK_AGE_DAYS = 7
+ACKED_BY_SUPERSEDED = "auto:superseded"
+ACKED_BY_WARN_AGE_OUT = "auto:warn_ageout"
+
+
+def _dedupe_key_of(detail_raw: str | None) -> str | None:
+    """行 detail 的 ``_dedupe_key`` (无 → None)。"""
+    if not detail_raw:
+        return None
+    try:
+        detail = json.loads(detail_raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(detail, dict):
+        return None
+    key = detail.get("_dedupe_key")
+    return str(key) if key is not None else None
+
+
+def supsede_stale_unacked(
+    conn: Any, *, metric: str, level: str, now_iso: str,
+    dedupe_key: str | None = None,
+) -> list[int]:
+    """规则①: 新告警落库前, 同作用域旧未 ack 行 → acked 顶替 (不删行)。
+
+    作用域 = 同 (metric, level, dedupe_key): 新行 ``dedupe_key=None`` 时顶替
+    无 ``_dedupe_key`` 的指标型行; 有 ``dedupe_key`` 时只顶替同 ``_dedupe_key``
+    的行 (同事件源重复触发合并, 不同事件源互不顶替)。
+    返回被顶替的行 id 列表 (不删行)。
+    """
+    ids: list[int] = []
+    rows = conn.execute(
+        "SELECT id, detail FROM observability_alerts "
+        "WHERE metric = ? AND level = ? AND COALESCE(acked, 0) = 0",
+        (metric, level),
+    ).fetchall()
+    for row in rows:
+        if _dedupe_key_of(row["detail"]) != dedupe_key:
+            continue
+        conn.execute(
+            "UPDATE observability_alerts SET acked = 1, acked_at = ?, acked_by = ? "
+            "WHERE id = ?",
+            (now_iso, ACKED_BY_SUPERSEDED, row["id"]),
+        )
+        ids.append(int(row["id"]))
+    return ids
+
+
+def ack_stale_warn(conn: Any, *, now_iso: str, cutoff_iso: str) -> int:
+    """规则②: warn 未 ack 且 fired_at 早于 cutoff → 自动 ack. 返回行数。"""
+    cur = conn.execute(
+        "UPDATE observability_alerts SET acked = 1, acked_at = ?, acked_by = ? "
+        "WHERE level = 'warn' AND COALESCE(acked, 0) = 0 AND fired_at <= ?",
+        (now_iso, ACKED_BY_WARN_AGE_OUT, cutoff_iso),
+    )
+    return int(cur.rowcount)
+
+
+def apply_ack_rules_sweep(
+    conn: Any, *, now_iso: str, warn_cutoff_iso: str
+) -> dict[str, int]:
+    """把 ack 规则套到存量 (周期/一次性): 每组留最新未 ack + warn 超龄 ack。
+
+    组 = (metric, level, detail._dedupe_key).
+    幂等: 扫完再跑一遍 → supreseded=0 / warn_ageout=0。
+    """
+    supreseded = 0
+    rows = conn.execute(
+        "SELECT id, metric, level, detail FROM observability_alerts "
+        "WHERE COALESCE(acked, 0) = 0 ORDER BY fired_at DESC, id DESC"
+    ).fetchall()
+    kept: set[tuple[str, str, str | None]] = set()
+    for row in rows:
+        group = (str(row["metric"]), str(row["level"]), _dedupe_key_of(row["detail"]))
+        if group not in kept:
+            kept.add(group)  # 最新一条留未 ack (当前事实)
+            continue
+        conn.execute(
+            "UPDATE observability_alerts SET acked = 1, acked_at = ?, acked_by = ? "
+            "WHERE id = ?",
+            (now_iso, ACKED_BY_SUPERSEDED, row["id"]),
+        )
+        supreseded += 1
+    warn_acked = ack_stale_warn(conn, now_iso=now_iso, cutoff_iso=warn_cutoff_iso)
+    return {"superseded": supreseded, "warn_ageout": warn_acked}
+
 
 def _fire_alert_row(
     *,
@@ -68,6 +164,14 @@ def _fire_alert_row(
         suppressed = prev.get("_dedupe_key") == dedupe_key
     if suppressed:
         return None
+    # 规则①: 同作用域旧未 ack 告警顶替 (新事实取代旧事实, 不删行)
+    try:
+        supsede_stale_unacked(
+            conn, metric=metric, level=level, now_iso=now.isoformat(),
+            dedupe_key=dedupe_key,
+        )
+    except Exception as e:
+        _log.warning(f"supersede alerts failed ({metric}/{level}): {e}")
     payload = dict(detail or {})
     if dedupe_key is not None:
         payload["_dedupe_key"] = dedupe_key
@@ -207,4 +311,13 @@ def fire_alert_sync(
     return asyncio.run(fire_alert(**kwargs))
 
 
-__all__ = ["fire_alert", "fire_alert_sync"]
+__all__ = [
+    "ACKED_BY_SUPERSEDED",
+    "ACKED_BY_WARN_AGE_OUT",
+    "WARN_ACK_AGE_DAYS",
+    "ack_stale_warn",
+    "apply_ack_rules_sweep",
+    "fire_alert",
+    "fire_alert_sync",
+    "supsede_stale_unacked",
+]

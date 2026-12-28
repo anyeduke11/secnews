@@ -94,6 +94,24 @@ class TestRetiredShims:
         assert r.status_code == 200
         assert "count" in r.json()
 
+    def test_wrong_method_on_live_endpoint_returns_405_not_410(self, client):
+        """活端点错方法 = 405 + Allow, 不得被前缀垫片接成 410 (2026-12-28)."""
+        live = [
+            ("POST", "/api/alerts/v2/unread-count", "GET"),   # live GET, 错方法 POST
+            ("POST", "/api/reports/daily/overview", "GET"),
+            ("POST", "/api/reports/monthly/overview", "GET"),
+            ("POST", "/api/reports/monthly/available", "GET"),
+            ("GET", "/api/kl/liveness/sweep", "POST"),        # live POST, 错方法 GET
+        ]
+        for method, path, allow in live:
+            r = client.request(method, path)
+            assert r.status_code == 405, (
+                f"{method} {path} 应 405 (活端点错方法), 实得 {r.status_code}"
+            )
+            headers = r.headers
+            allow_hdr = headers.get("allow") or headers.get("Allow") or ""
+            assert allow in allow_hdr, f"{path} Allow 头缺 {allow}: {headers}"
+
     def test_retired_paths_absent_from_production_openapi(self):
         """生产 app 装配面 (非裸 FastAPI) 不含退役路径 — 防「测试绿而线上复活」。"""
         from backend.main import app as main_app

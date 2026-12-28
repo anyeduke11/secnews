@@ -232,32 +232,38 @@ def test_locked_rule_table_pinning():
     # 读面直通 (免费=只读浏览) + 建议起草域不锁 (研判免费口径, DEV-0551)
     assert locked_rule("/api/v1/artifacts", "GET") is None
     assert locked_rule("/api/proposals/1/approve", "POST") == "/api/proposals"
-    # v0.11.0 P1 修复: MCP 写工具直打的 4 个前缀纳入锁表; 只读类 POST 仍免费
-    for p in ("/api/favorites", "/api/annotations",
-              "/api/knowledge/items", "/api/wiki/write"):
+    # v0.11.0 P1 修复: MCP 写工具直打的 3 个前缀纳入锁表; 只读类 POST 仍免费
+    for p in ("/api/favorites", "/api/annotations", "/api/knowledge/items"):
         for m in W:
             assert locked_rule(p, m) == p, (p, m)
+    # FR18 边界① owner 裁定 a (2026-12-28): 知识库写免费 → /api/wiki/write 解锁
+    assert locked_rule("/api/wiki/write", "POST") is None
     assert locked_rule("/api/wiki/search", "POST") is None
     assert locked_rule("/api/wiki/trace", "POST") is None
 
 
 # MCP_TOOLS 里 category=read 但走 POST 的只读工具 (不吃付费墙; 显式豁免锁死)
 _MCP_READ_POST_EXEMPT = {"wiki_search", "db_trace"}
+# FR18 边界① owner 裁定 a (2026-12-28): 知识库写免费 — MCP 卖接入方式不是能力；
+# wiki_write 是写工具但 HTTP 面 /api/wiki/write 不锁 (显式免费写豁免，与只读名单分开)
+_MCP_FREE_WRITE_EXEMPT = {"wiki_write"}
 
 
 def test_mcp_non_get_tools_locked_or_exempt():
     """MCP_TOOLS 里所有非 GET 工具: 必须命中锁表, 或在只读豁免名单内 (钉死名单)。
 
     v0.11.0 P1 修复 (2026-12-28 自动审查 item 11): 此前 /api/mcp 只锁 MCP debug
-    路由, add_favorite / remove_favorite / add_annotation / update_knowledge_item /
-    wiki_write 5 个写工具直打业务路由可绕付费墙。
+    路由, add_favorite / remove_favorite / add_annotation / update_knowledge_item
+    4 个写工具直打业务路由可绕付费墙; wiki_write 按 FR18 边界① owner 裁定 a
+    属免费写豁免 (知识库写免费)。
     """
     from backend.api.mcp_types import MCP_TOOLS
 
     non_get = [t for t in MCP_TOOLS if t["method"] != "GET"]
+    _exempt = _MCP_READ_POST_EXEMPT | _MCP_FREE_WRITE_EXEMPT
     unlocked = [
         t["name"] for t in non_get
-        if t["name"] not in _MCP_READ_POST_EXEMPT
+        if t["name"] not in _exempt
         and locked_rule(t["fastapi_path"], t["method"]) is None
     ]
     assert unlocked == [], f"MCP 非 GET 工具可绕锁: {unlocked}"
@@ -270,6 +276,16 @@ def test_mcp_non_get_tools_locked_or_exempt():
         t["name"] for t in non_get if t["category"] == "read"
     }
     assert actual_read_post == _MCP_READ_POST_EXEMPT
+    # 免费写豁免 (owner 裁定 a): 只许 wiki_write，且其路由确实未锁
+    for name in _MCP_FREE_WRITE_EXEMPT:
+        assert name in by_name, f"免费写豁免里的工具不在 MCP_TOOLS: {name}"
+        assert by_name[name]["category"] == "write", f"{name} 是只读工具, 该进只读名单"
+        assert locked_rule(by_name[name]["fastapi_path"], by_name[name]["method"]) is None
+    actual_unlocked_write = {
+        t["name"] for t in non_get
+        if t["category"] == "write" and locked_rule(t["fastapi_path"], t["method"]) is None
+    }
+    assert actual_unlocked_write == _MCP_FREE_WRITE_EXEMPT
 
 
 def test_gate_mounted_in_production_app():

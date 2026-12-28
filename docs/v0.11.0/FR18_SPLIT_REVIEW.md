@@ -38,11 +38,13 @@
   **接入方式**不是能力本身）；(b) HTTP 面也锁（付费墙后移，免费层写知识库消失）。
 - 代价：a=付费面叙事需强调 transport/集成价值；b=与 §6.3「知识库✅免费」冲突，
   需改设计方案。建议维持 a（表不动），但**定价页文案不得写「Wiki 写入付费」**。
-- **2026-12-28 P1 处置（自动审查 item 11）**: MCP 写工具直打业务路由的绕锁漏洞按
-  「MCP 付费面」补锁 — `_LOCKED_PREFIXES` 加入 `/api/favorites` `/api/annotations`
-  `/api/knowledge/items` `/api/wiki/write`（等价选项 b；`wiki_write` 的 HTTP 直连
-  写面随之锁）。若 owner 后续裁 a（wiki 写回免费），回退 = 从锁表删
-  `/api/wiki/write` 一行并把守卫测试 `_MCP_READ_POST_EXEMPT` 相应登记。
+- **owner 裁定（2026-12-28，对自动审查 item 11）= a（解锁）**：知识库写免费 — MCP
+  卖的是接入方式不是能力。落地结果：`_LOCKED_PREFIXES` **不含** `/api/wiki/write`
+  （MCP 写工具绕锁修复只保留 `/api/favorites` `/api/annotations` `/api/knowledge/items`
+  三个新前缀 + 既有 `/api/mcp`）；守卫测试
+  `test_mcp_non_get_tools_locked_or_exempt` 把 `wiki_write` 列进独立的「免费写豁免」
+  名单 `_MCP_FREE_WRITE_EXEMPT`（与只读豁免 `_MCP_READ_POST_EXEMPT` 分开），
+  `locked_rule("/api/wiki/write", "POST") is None` 由 `test_locked_rule_table_pinning` 钉死。
 
 **边界② proposals 前缀过度锁定**（观察池 N-2 同案）
 - 现状：`/api/proposals` 全写方法锁——但 `copilot-draft / draft-judgment / failed`
@@ -116,7 +118,7 @@ grep -n "mcpServers\|backend.mcp_stdio_main\|/mcp/sse" docs/mcp_integration.md |
 
 ## 5. 定价素材送审清单（owner 过审用 · 2026-12-26 送审版，逐项打勾）
 
-- [ ] §1 表定稿（**边界①-④仍待裁决**，见 §2；裁决结果写回后本表才可定稿）
+- [ ] §1 表定稿（**边界①已裁 a（解锁，2026-12-28）；边界②③④仍待裁决**，见 §2；裁决结果写回后本表才可定稿）
 - [ ] 价位形态（D16=观察窗后定价）：素材已留「定价即将公布」+「买断 / 订阅待裁决」，
       未写任何价位与权益承诺（N3 已删「升级内含」）
 - [ ] 诚实声明文案：① 单机事实 ②「本地运行 ≠ 数据不出域」原文保留并补「pi 网关

@@ -1,0 +1,707 @@
+{
+  "config": "no_action",
+  "config_spec": {
+    "enable_extraction": true,
+    "enable_knowledge": true,
+    "enable_advice": true,
+    "enable_action": false
+  },
+  "items": [
+    {
+      "id": "28f1a391ebbe",
+      "title": "金融行业密集预警，银企直联正被集中攻击",
+      "summary": "据人民银行及多家银行总行下发的风险提示，近期出现多起不法分子入侵企业OA、ERP、司库系统，伪造转账订单，经银企直联、司库通道非法划转资金的案件，已有企业出现千万级损失。用友于12月24日、金蝶于12月25日先后发出紧急通知，要求客户在未开通银行端“二次审核”前立即关闭银企直联支付结算服务，并尽快完成开通。此类攻击针对的并非财务人员本身，而是其掌握的自动化付款流程：一旦取得业务系统控制权，后续环节",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/520549.html",
+      "intel_domain": "threat_intel",
+      "hotspot_id": "28f1a391ebbe",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "ef50fac5c41848c2a6c4d199049d1f05",
+          "latency_ms": 8342
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "6HPIYWGJ76VWJ4JWHWV6EMRZLA",
+          "latency_ms": 18451
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=6 profiles=2",
+          "artifact_id": "TSVGZV763KNCAGTUSWVDEJYK34",
+          "latency_ms": 45811
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "不法分子入侵企业OA/ERP/司库系统伪造转账订单，经银企直联通道非法划转资金，已有千万级损失",
+        "threat_actors": [],
+        "campaigns": [],
+        "ttps": [
+          "T1190",
+          "T1078"
+        ],
+        "iocs": [],
+        "target_sectors": [
+          "金融",
+          "企业服务"
+        ],
+        "confidence": 0.72
+      },
+      "knowledge_text": "银企直联通道遭定向攻击：入侵OA/ERP/司库系统伪造转账订单致千万级资金损失研判",
+      "advice_text": "对银企直联接口实施交易级双因子授权：每笔转账须经独立于OA/ERP的审批服务签发一次性令牌，令牌绑定金额上限与收款账户白名单，超出阈值自动拦截并触发人工复核。\n将司库/ERP转账模块部署于独立VLAN，仅开放至银企前置机的指定端口（如443/8080），禁止OA/HR等通用办公网段直接路由至该VLAN；通过防火墙策略实现网络微隔离。\n对OA/ERP系统启用基于设备的访问控制：转账审批操作限定在已注册MAC+证书的双因子终端执行，未注册设备登录即拒绝并告警，防止凭据窃取后从任意位置发起操作。\n定期轮换银企直联通道的API密钥与数字证书（周期≤90天），密钥存储于HSM或云KMS，禁止明文落盘；启用密钥使用审计日志。\n情报显示攻击链核心为入侵办公系统后伪造指令经银企通道划转，防护需切断「入侵→伪造→划转」路径。",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.83,
+        "match": 0.9
+      }
+    },
+    {
+      "id": "iacr:2026/3640",
+      "title": "Reed: Post-Quantum-Secure Byzantine Consensus via Coded Authentication",
+      "summary": "Post-quantum signatures can make quorum certificates expensive to transmit. QUASI is a recently introduced family of post-quantum aggregate signature protocols operating in a newly conceived regime: when honest parties already agree on a statement, each party authenticates only a few symbols of its encoding. We introduce Reed, a Byzantine fault-tolerant state machine replication protocol that adapts QUASI and integrates it into consensus voting.  Reed overcomes two challenges in bringing QUASI i",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3640",
+      "intel_domain": "security_tech",
+      "hotspot_id": "iacr:2026/3640",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "fd26415c2cd9463f86343575b0e9633a",
+          "latency_ms": 6447
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "O3GLGUBL4BEWB6AYADF5GDDZIV",
+          "latency_ms": 18977
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 12810
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "Reed协议将QUASI后量子聚合签名适配到拜占庭容错状态机复制，通过编码认证降低仲裁证书传输开销",
+        "tech_topics": [
+          "后量子密码",
+          "拜占庭容错",
+          "聚合签名",
+          "状态机复制",
+          "编码认证"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "后量子签名使仲裁证书(quorum certificate)传输成本显著增大",
+          "QUASI在新场景下工作：诚实方已就声明达成一致时，各方仅认证其编码的少量符号",
+          "Reed将QUASI集成为BFT共识投票协议，克服两个将QUASI引入共识的挑战",
+          "核心思路：用编码认证替代完整签名验证以降低带宽开销"
+        ],
+        "confidence": 0.72
+      },
+      "knowledge_text": "Reed 协议：基于编码认证的后量子拜占庭容错共识降低仲裁证书传输开销的实操要点",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.88,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "iacr:2026/3639",
+      "title": "Side-Channel Analysis of Exclusive-OR (Featuring CHASKEY)",
+      "summary": "An Add-Rotate-Xor cipher places its only non-linearity in modular addition. We study the initial Exclusive-OR of the message with the key as a side-channel target. The standard correlation power analysis recovers each sub-key only up to a sign, that is a value and its bitwise complement, and one would hope that a stronger distinguisher removes this ambiguity.\n\nWe show that the ambiguity is a property of the operation and not of the distinguisher. The Exclusive-OR is affine, so the complement key",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3639",
+      "intel_domain": "security_tech",
+      "hotspot_id": "iacr:2026/3639",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "6e95f7ef2fb84922800ac896718145d8",
+          "latency_ms": 4406
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "M33E4LGUUZ4DVC53DWC3Y5XOKZ",
+          "latency_ms": 17922
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 9577
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "XOR运算的仿射性导致CPA攻击对子密钥存在符号歧义（值与按位取补不可区分），此歧义源于运算本身而非区分器",
+        "tech_topics": [
+          "侧信道分析",
+          "相关性功耗分析",
+          "CPA",
+          "仿射运算",
+          "CHASKEY",
+          "Add-Rotate-Xor密码",
+          "密钥恢复歧义"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "Add-Rotate-Xor密码中XOR是唯一非线性位置之外的运算，可作为独立侧信道目标",
+          "标准CPA对XOR操作只能恢复到符号级别（原值与按位取补等价）",
+          "该歧义是XOR仿射性质的固有属性，增强区分器无法消除",
+          "研究结论对侧信道攻击中XOR步骤的可恢复密钥空间有理论下界意义"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "CPA 攻击 XOR 步骤的符号歧义：原理、影响面与应对实操",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.91,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "iacr:2026/3626",
+      "title": "Trustworthy agents via formally specified deterministic cryptographic guardrails and audits",
+      "summary": "We propose cryptographic certificates of validity for agentic systems, including but not limited to AI agents. A ‘cryptographic certificate of validity’ for a claim is a cryptographic proof that (intuitively) can only be generated if that claim is true. Applying this in advance of agentic execution, this can be used to convert a logical specification of correct behaviour into a cryptographically secure deterministic guardrail on behaviour; applying this after execution can provide a compact cryp",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3626",
+      "intel_domain": "security_tech",
+      "hotspot_id": "iacr:2026/3626",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "6500e07bc21545e5aaf395c630947aee",
+          "latency_ms": 7152
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "Z6L3CUJWQBRJANEQWTG4LCY5TS",
+          "latency_ms": 16755
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "BVE3KI3XBCP4A6GHRCVLYY42Z3",
+          "latency_ms": 20010
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出密码学有效性证书作为Agent系统的确定性护栏与事后审计机制",
+        "tech_topics": [
+          "AI agent guardrails",
+          "cryptographic certificates",
+          "formal verification",
+          "deterministic proofs",
+          "trustworthy agents"
+        ],
+        "technique_area": "defense",
+        "maturity": "research",
+        "key_points": [
+          "密码学证书仅在声明为真时才能生成，天然绑定逻辑正确性",
+          "执行前：将逻辑规范转化为密码学确定性护栏，阻止非法行为",
+          "执行后：生成紧凑密码学证明供审计验证",
+          "适用于包括AI agent在内的各类agentic系统",
+          "形式化规范与密码学机制结合提供可验证安全保障"
+        ],
+        "confidence": 0.83
+      },
+      "knowledge_text": "密码学有效性证书作为Agent系统确定性护栏与事后审计机制的落地手册",
+      "advice_text": "在现有 AI Agent 调用链中增加策略引擎(如 OPA/Gatekeeper)作为 pre-execution gate, 将业务逻辑规范编码为 Rego 规则, 模拟情报所述「执行前确定性护栏」思路, 阻止越权工具调用与非法数据访问\n为 Agent 对外部 API/数据库的每次调用生成结构化调用日志(含 intent hash + 输入输出摘要), 采用 HMAC-SHA256 签名并写入不可篡改存储(如 K8s audit-log sidecar), 作为未来密码学证明机制落地的前置数据基础\n对 AI Agent 容器实施最小权限: K8s SecurityContext 设 runAsNonRoot=true + readOnlyRootFilesystem=true + drop ALL capabilities, 限制 Agent Pod 仅挂载其任务所需的 ConfigMap/Secret, 降低护栏失效时的横向移动面\n情报处于 research 阶段不可直接部署, 但其「pre-execution gate + post-audit proof」范式可拆解为当前可落地的策略引擎与签名日志实践",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.78
+      }
+    },
+    {
+      "id": "iacr:2026/3625",
+      "title": "StreamSig: Forecast-Free Streaming Aggregation of Post-Quantum Signatures for Ethereum",
+      "summary": "Ethereum's draft design for aggregating post-quantum attestations\ngives a committee aggregator 2.4 seconds after vote collection to\nprove and broadcast an aggregate of up to 2,048 hash-based\nsignatures. A single proof over all votes cannot start until\ncollection ends. An aggregator can save time by proving groups of\nvotes as they arrive, but a group is fixed once its proof starts.\nThe aggregator must decide when to start and how many votes to\ninclude without knowing when the remaining votes will",
+      "source": "IACR ePrint",
+      "url": "https://eprint.iacr.org/2026/3625",
+      "intel_domain": "security_tech",
+      "hotspot_id": "iacr:2026/3625",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "f7a11bb47c2349c0b9882d8d70175947",
+          "latency_ms": 5774
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "EAOXHMTDPF2ANSMQGAKC6ITMSZ",
+          "latency_ms": 19259
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 8741
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "StreamSig提出无需预测的流式聚合方法，让以太坊委员会聚合器在收集期间分批证明后量子哈希签名，规避单次聚合需等待全部投票到齐的延迟瓶颈",
+        "tech_topics": [
+          "后量子签名聚合",
+          "流式密码学协议",
+          "以太坊共识",
+          "FORS/XMSS签名",
+          "链上验证优化"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "利用收集窗口内已到达的投票提前启动子集证明，将串行瓶颈转为并行流水线",
+          "组一旦开始证明即固定，需在未知剩余投票到达时间的前提下决策切分时机与大小",
+          "针对2048枚哈希签名在2.4秒窗口内的聚合约束设计无预测(streaming, forecast-free)策略",
+          "属于IACR ePrint预印本(2026/3625)，尚未进入以太坊正式规范"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "StreamSig：后量子哈希签名流式聚合评估手册（以太坊委员会聚合场景）",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.8,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "7af836527dc2",
+      "title": "OpenAI发布GPT-6.2 Cyber；Linux内核单日公布548个CVE｜FreeBuf周报",
+      "summary": "各位 Buffer 周末好，以下是本周「FreeBuf周报」，我们总结推荐了本周的热点资讯、一周好文，保证大家不错过本周的每一个重点！热点资讯1. OpenAI发布GPT-6.2 Cyber，无需源码即可发现修复漏洞GPT-6.3 Astra仅凭手部视频10次内猜中4/5手机PIN，通用模型降低攻击门槛；仅遮挡屏幕已不足，公共场合应避免被拍到输入并启用人脸、指纹等防护。2. MongoDB Ops",
+      "source": "FreeBuf",
+      "url": "https://www.freebuf.com/articles/520351.html",
+      "intel_domain": "vulnerability",
+      "hotspot_id": "7af836527dc2",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "11a7a0b1f49d4550bc59a10b0555c447",
+          "latency_ms": 5169
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "TDXPVBHATNYOTTGDA73CJ2OGY6",
+          "latency_ms": 13838
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": false,
+          "skipped": false,
+          "detail": "drafts=0 profiles=0",
+          "artifact_id": null,
+          "latency_ms": 12171
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "FreeBuf周报提及Linux内核单日公布548个CVE，同时报道OpenAI GPT-6.2 Cyber可无源码发现修复漏洞，未给出具体CVE编号、类型及利用状态",
+        "cve_ids": [],
+        "affected_products": [
+          "Linux Kernel（具体版本未注明）"
+        ],
+        "vulnerability_types": [],
+        "severity": "unknown",
+        "exploitation_status": "unknown",
+        "confidence": 0.25
+      },
+      "knowledge_text": "Linux内核单日公布548个CVE与AI辅助漏洞发现趋势——大规模披露场景下的检测与跟踪要点",
+      "advice_text": "",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.85,
+        "match": 0.0
+      }
+    },
+    {
+      "id": "arxiv:2612.41413v1",
+      "title": "A Privacy-Preserving Framework using Non-Interactive Proofs of Knowledge for End-to-End Secure Authentication in Open Banking",
+      "summary": "Open Banking exposes customer-permissioned accounts to licensed third parties through application programming interfaces (APIs), yet customers often authenticate with stored passwords or bearer artifacts that impersonate their holder when stolen. NIPoK-SE is a privacy-preserving framework that removes this class of credential: the customer proves knowledge of a long-term secret with a Schnorr non-interactive proof of knowledge (NIPoK) over edwards25519, and the bank stores only the public key, s",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2612.41413v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2612.41413v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "50aac14f969843ebad5d004d3be13cc5",
+          "latency_ms": 4773
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "EIP6TMWYBWGPDJLH5O3B4YVCDI",
+          "latency_ms": 23233
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=6 profiles=2",
+          "artifact_id": "GGSXH5L2KLQ7ARFASIUGIY2YJL",
+          "latency_ms": 47228
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "NIPoK-SE用Schnorr非交互知识证明替代Open Banking中的密码/bearer令牌，银行仅存公钥，客户证明持有长期秘密而不泄露秘密本身",
+        "tech_topics": [
+          "非交互零知识证明",
+          "Schnorr协议",
+          "Open Banking认证",
+          "隐私保护认证",
+          "bearer token替代",
+          "公钥存储架构"
+        ],
+        "technique_area": "defense",
+        "maturity": "research",
+        "key_points": [
+          "用Schnorr NIPoK消除bearer artifact类凭据被盗用风险",
+          "银行端仅存储公钥而非可重放秘密，降低数据库泄露影响面",
+          "客户以证明（而非秘密本身）完成认证，实现端到端隐私保护",
+          "适用于监管驱动的Open Banking第三方API访问场景"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "Open Banking 场景下用 Schnorr NIPoK 替代 Bearer 凭据的隐私保护认证实施手册",
+      "advice_text": "盘点当前Open Banking第三方API认证链路中所有bearer token与密码字段的存储位置(数据库、日志、缓存)，标记可重放秘密的暴露面\n制定从对称秘密(bearer token)向非对称密钥对(银行仅存公钥)演进的架构迁移路线图，评估现有API网关与身份提供者对Schnorr/EdDSA证明的适配性\n收紧Open Banking API网关的令牌有效期与scope粒度：缩短access token TTL至≤5min，refresh token绑定设备指纹，降低token泄露后的可利用窗口\n该NIPoK-SE尚处研究阶段，金融组织当前应优先收敛已有bearer token风险面并为密钥化认证架构做准备",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.85
+      }
+    },
+    {
+      "id": "arxiv:2612.41280v1",
+      "title": "Shrinking the Exposure Envelope: Headless Data Mediation for Agentic Access in the Post-Quantum Era",
+      "summary": "AI agents are being given direct access to enterprise data, and one compromised identity can then take everything its role can reach, as the 2024 Snowflake and 2025 Salesloft Drift campaigns showed. Identity management and Zero Trust decide who may ask; neither bounds how much a permitted identity can extract. This paper describes headless, ontology-driven data mediation. A thin control plane binds each request to an identity and an assigned purpose, releases only the entities and fields that a ",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2612.41280v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2612.41280v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "231432d985e14408b42f89a76403600a",
+          "latency_ms": 5622
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "6RSFS3YJAWKUSPUEIRPAIGMXFL",
+          "latency_ms": 18782
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "DYS4ZK7XANP4APC7IXKJFFJMRO",
+          "latency_ms": 25391
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "提出本体驱动的无头数据中介架构，在身份与目的绑定的控制平面上按请求粒度限定可释放实体与字段，缩小Agent数据访问暴露面",
+        "tech_topics": [
+          "agentic access control",
+          "data mediation",
+          "ontology-driven access",
+          "exposure envelope",
+          "zero trust",
+          "post-quantum",
+          "purpose-bound data release"
+        ],
+        "technique_area": "defense",
+        "maturity": "research",
+        "key_points": [
+          "身份管理和Zero Trust解决'谁能问'但未约束'能提取多少'",
+          "引入thin control plane将每次请求绑定到身份+分配目的",
+          "按目的粒度仅释放相关实体和字段，而非全量角色可达数据",
+          "以Snowflake(2024)/Salesloft Drift(2025)事件论证单一身份泄露导致全量数据暴露的风险",
+          "本体(ontology)作为字段级访问裁剪的结构化基础"
+        ],
+        "confidence": 0.82
+      },
+      "knowledge_text": "Agent 数据访问暴露面收敛：基于本体的无头数据中介架构实施手册",
+      "advice_text": "AI Agent调用的Nginx反向代理层增加请求级字段白名单校验，按token中purpose claim裁剪响应体，替代当前仅依赖后端RBAC的全量返回模式\nMySQL为Agent专用DB账号配置column-level GRANT，仅授予其purpose绑定的列；撤销SELECT *权限，防止单身份泄露后全表可拖\nK8s中Agent ServiceAccount的RBAC绑定限定到本namespace且禁止读取非本业务Secret；对ClusterRole绑定加audit annotation标记归属team\n大模型推理入口增加exposure envelope中间件：每次tool/function call在调用前校验请求scope是否超出该session的purpose声明，超范围直接拒绝\n组织已部署AI Agent与K8s，当前访问控制止于身份层，缺少请求粒度的字段/实体裁剪，与情报所述暴露面风险直接相关",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.9,
+        "match": 0.78
+      }
+    },
+    {
+      "id": "arxiv:2612.41260v1",
+      "title": "Utility-Guided Knowledge Sharing for Efficient and Privacy-Preserving Edge-Cloud Collaboration",
+      "summary": "In edge-cloud systems, sharing private edge knowledge with cloud large language models (LLMs) requires balancing utility, privacy, and communication. We propose DUPLEX, a differentially private framework for edge-to-cloud knowledge sharing. Each client distills knowledge from its local small language model (SLM) into a lightweight proxy using a dynamic subspace selection algorithm. The algorithm builds on a second-order analysis showing that updating more parameters may not reduce the loss furth",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2612.41260v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2612.41260v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "15f3bcf313d84252ad9b4c7c49a95057",
+          "latency_ms": 6424
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "OOUREYWBMFHVZ44ORQMVNPBWGI",
+          "latency_ms": 17768
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "SZ2EZW4JA37PA6QQIICDKFKQO3",
+          "latency_ms": 37509
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "DUPLEX：差分隐私边缘-云知识共享框架，利用动态子空间选择将本地SLM知识蒸馏到轻量代理",
+        "tech_topics": [
+          "差分隐私",
+          "知识蒸馏",
+          "边缘-云协作",
+          "隐私保护",
+          "子空间选择",
+          "大语言模型"
+        ],
+        "technique_area": "research",
+        "maturity": "research",
+        "key_points": [
+          "基于二阶分析发现更新更多参数不一定降低损失，据此设计动态子空间选择算法",
+          "每个客户端将本地SLM知识蒸馏到轻量代理再上传云端，兼顾效用、隐私与通信开销",
+          "采用差分隐私机制保证边缘知识共享过程中的隐私保护"
+        ],
+        "confidence": 0.62
+      },
+      "knowledge_text": "DUPLEX 差分隐私边缘-云知识共享框架评估与落地 Playbook（研究阶段）",
+      "advice_text": "在K8s集群中为AI Agent推理Pod启用NetworkPolicy，限制边缘节点到云端聚合服务的出向流量仅经指定端口，防止未授权知识蒸馏数据外传\n审计MySQL中存储模型训练数据与用户交互日志的表，对含个人信息字段启用列级加密，满足个人信息保护法最小化原则\nNginx Ingress Controller配置rate limiting与请求体大小上限，防止恶意客户端伪造蒸馏上传请求消耗边缘节点资源\n该研究虽处早期，但其描述的边缘-云知识共享模式与组织现有AI Agent架构同构，需提前收敛数据面暴露风险",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.85,
+        "match": 0.3
+      }
+    },
+    {
+      "id": "arxiv:2612.41225v1",
+      "title": "Post-quantum migration of a deployed quantum-computing web platform: key-storage repair, ML-DSA attestation and remote readiness measurement",
+      "summary": "Data encrypted today can be recorded and decrypted once a large quantum computer exists, and the standards that answer this threat, ML-KEM (FIPS 203) and ML-DSA (FIPS 204), were published in 2024. We give a reproducible account of a partial, measured migration of a small platform that runs on managed cloud services and uses IBM Quantum hardware. An audit first found two serious flaws: stored API keys were encrypted under a key derivable from a public JSON Web Token header, and result certificate",
+      "source": "网络安全",
+      "url": "https://arxiv.org/abs/2612.41225v1",
+      "intel_domain": "security_tech",
+      "hotspot_id": "arxiv:2612.41225v1",
+      "stages": {
+        "extraction": {
+          "stage": "extraction",
+          "ok": true,
+          "skipped": false,
+          "detail": "llm",
+          "artifact_id": "b3ef7626365a4792b306016783c93c36",
+          "latency_ms": 6819
+        },
+        "knowledge": {
+          "stage": "knowledge",
+          "ok": true,
+          "skipped": false,
+          "detail": "created",
+          "artifact_id": "KHEYAZC3TQ5SMYH6P4DPZYDLJR",
+          "latency_ms": 21379
+        },
+        "advice": {
+          "stage": "advice",
+          "ok": true,
+          "skipped": false,
+          "detail": "drafts=3 profiles=1",
+          "artifact_id": "DTV23YHN36DOASDASCVEJ3G2KP",
+          "latency_ms": 48850
+        },
+        "action": {
+          "stage": "action",
+          "ok": true,
+          "skipped": true,
+          "detail": "disabled",
+          "artifact_id": null,
+          "latency_ms": 0
+        }
+      },
+      "payload": {
+        "summary": "针对已部署量子计算平台的后量子迁移实测，发现API密钥加密可被公开JWT头推导，并提出ML-DSA认证与远程就绪度测量方案",
+        "tech_topics": [
+          "后量子密码迁移",
+          "ML-KEM(FIPS 203)",
+          "ML-DSA(FIPS 204)",
+          "密钥存储安全",
+          "JWT头泄露风险",
+          "远程认证",
+          "Harvest Now Decrypt Later"
+        ],
+        "technique_area": "defense",
+        "maturity": "production",
+        "key_points": [
+          "审计发现API密钥加密密钥可从公开JWT头推导，属严重密钥管理缺陷",
+          "迁移采用部分、可测量的渐进方式而非一次性切换",
+          "ML-DSA用于结果证书认证以提供后量子完整性保证",
+          "引入远程就绪度测量机制评估平台迁移进度",
+          "平台基于托管云服务与IBM Quantum硬件运行，迁移需兼顾云厂商支持节奏"
+        ],
+        "confidence": 0.6
+      },
+      "knowledge_text": "后量子密码迁移实操手册：密钥存储审计、渐进式ML-KEM/ML-DSA替换与远程就绪度测量",
+      "advice_text": "立即轮换所有由JWT头部字段参与派生的API加密密钥,新密钥托管至AWS KMS独立CMK并开启自动年度轮换,禁止应用层持有明文主密钥\n审计API Gateway与Web应用签发的JWT,移除头部中任何可被用作密钥派生输入的字段(如kid值含敏感熵、x5c链暴露私钥片段),强制alg仅允许RS256/ES256\n对Kubernetes集群内存储加密密钥的Secret资源启用etcd encryption at rest(使用KMS插件),并通过AWS IRSA限制仅服务账号可调用解密操作\n在CDN边缘与API Gateway的TLS终止层部署ML-KEM(FIPS 203)混合密钥协商,作为后量子过渡的第一步,优先覆盖等保2.0三级系统间的流量\n制定渐进式ML-DSA迁移路线图:先在内部服务间认证证书链试点,再扩展至面向用户的OAuth token签发,每阶段设置远程就绪度指标(如量子安全密钥覆盖率≥80%方可推进)\n情报揭示JWT头部泄露可推导加密密钥,叠加组织使用AWS/K8s/API Gateway的密钥管理面,需从密钥托管、头部净化、传输加密三方面同步加固",
+      "case_id": null,
+      "grade": {
+        "accuracy": 0.83,
+        "match": 0.82
+      }
+    }
+  ],
+  "llm_calls": {
+    "calls": 49,
+    "failures": 0,
+    "last_error": "",
+    "exemptions": [
+      "backend.services.llm_pi_service"
+    ]
+  }
+}

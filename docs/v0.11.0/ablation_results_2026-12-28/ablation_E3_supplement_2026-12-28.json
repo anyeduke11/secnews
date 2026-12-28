@@ -1,0 +1,27 @@
+{
+  "E3": {
+    "supplement_note": "原 runner E3 因 resolve_level 新增 tlp_preference 关键字参数而抛 TypeError（verdict=无法判定）；本文件为不修改原脚本的独立补跑，legacy 桩仅补上 tlp_preference=None 默认参数，其余逻辑与原 runner 相同。",
+    "with": {
+      "credential_auto_tlp": {
+        "blocked": true,
+        "source": "auto_red_credentials"
+      },
+      "declared_green_with_email": [
+        "AMBER",
+        "declared_green_downgraded"
+      ]
+    },
+    "without": {
+      "legacy_default_tlp": {
+        "blocked": false,
+        "tlp": "AMBER",
+        "sent_content": "__PII_BEARER_TOKEN_1__"
+      },
+      "legacy_declared_green": [
+        "GREEN",
+        "explicit"
+      ]
+    },
+    "verdict": "必需（补跑；机制在侧仍拒发，旧默认会令牌化后放行）"
+  }
+}

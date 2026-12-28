@@ -1,0 +1,54 @@
+{
+  "E11_agents_run_gate_off": {
+    "gate_agent_engine": false,
+    "token_set": false,
+    "result": {
+      "ok": true,
+      "agent": "pi",
+      "protocol": "jsonl",
+      "result": "ok",
+      "error": null,
+      "duration_ms": 0
+    },
+    "spawned_argv": [
+      "pi",
+      "-p",
+      "--mode",
+      "json",
+      "audit prompt"
+    ],
+    "subprocess_kwargs": [
+      "capture_output",
+      "cwd",
+      "input",
+      "text",
+      "timeout"
+    ]
+  },
+  "E12_outbound_tool_calls": {
+    "tlp": "AMBER",
+    "tlp_source": "default",
+    "kinds": [
+      "email"
+    ],
+    "redactions": 1,
+    "arguments_after": "{\"email\": \"__PII_EMAIL_1__\", \"token\": \"Bearer sk-test-123\"}"
+  },
+  "E13_engine_env": {
+    "provider_key_present": false,
+    "provider_key_value_matches": false,
+    "backend_token_present": false,
+    "backend_token_nonempty": false
+  },
+  "E14_mcp_default_resolvable": {
+    "declared": 21,
+    "resolvable": 21,
+    "missing": []
+  },
+  "E10_license_lock_coverage": {
+    "POST /api/v1/cases": "/api/v1/cases",
+    "POST /api/v1/advice/x/adopt": null,
+    "POST /api/v1/advice/x/flow/advance": null,
+    "note": "None = 未被许可墙锁定；controls_e2e_results 已实测 expired 下 adopt/flow 返回 200"
+  }
+}

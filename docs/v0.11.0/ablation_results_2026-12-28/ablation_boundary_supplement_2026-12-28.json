@@ -1,0 +1,32 @@
+{
+  "E12_tool_calls_redaction_by_token_length": {
+    "short_12chars": {
+      "blocked": false,
+      "tlp": "AMBER",
+      "kinds": [
+        "email"
+      ],
+      "redactions": 1,
+      "arguments_after": "{\"email\": \"__PII_EMAIL_1__\", \"token\": \"Bearer sk-test-123\"}"
+    },
+    "long_20chars": {
+      "blocked": true,
+      "source": "auto_red_credentials"
+    }
+  },
+  "E11_http_agents_retired": {
+    "POST /api/agents/run": {
+      "status": 410,
+      "body_code": "E_GONE"
+    },
+    "GET /api/agents": {
+      "status": 410,
+      "body_code": "E_GONE"
+    },
+    "POST /api/agents/execute": {
+      "status": 410,
+      "body_code": "E_GONE"
+    }
+  },
+  "note": "原 boundary_ablation 脚本的 E12 样例 Bearer sk-test-123 仅 12 字符，不满足 redaction_rules.toml bearer_token 的 {16,} 长度阈值；此处补测 20 字符 token。E11 脚本测的是服务层 agent_bridge.run_agent_task（仍可直接调用），HTTP 面 /api/agents/* 已转 410。"
+}

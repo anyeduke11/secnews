@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-12-28T05:01:19.233288+00:00",
+  "temp_dir": "/var/folders/m5/vtf5zzms4d74m83g6_8shx9h0000gn/T/hotspot-controls-20261228-5_fjvfm0",
+  "cases": [
+    {
+      "name": "health_without_token",
+      "expect": 200,
+      "status": 200,
+      "ms": 1.5,
+      "body": "{\"version\":\"0.11.0\",\"status\":\"degraded\",\"uptime_s\":1.92,\"uptime_seconds\":1.92,\"collect_interval_seconds\":1800,\"components\":{\"db\":{\"ok\":true,\"latency_ms\":0.01,\"size_mb\":191.14,\"wal\":{\"enabled\":true,\"mode\":\"wal\"},\"integrity\":{\"ok\":true,\"result\":\"ok\"},\"hotspots_count\":15377},\"scheduler\":{\"ok\":false,\"reason\":\"not started\",\"jobs\":[]},\"cache\":{\"ok\":true,\"list\":{\"size\":5,\"maxsize\":64,\"ttl\":300,\"hits\":0,\"misses\":5,\"evictions\":0,\"invalidations\":0},\"detail\":{\"size\":0,\"maxsize\":2000,\"ttl\":600,\"hits\":0,\"misses\":0,\"evictions\":0,\"invalidations\":0},\"static\":{\"size\":4,\"maxsize\":16,\"ttl\":86400,\"hits\":0,\"misses\":4,\"evictions\":0,\"invalidations\":0},\"hit_rate\":{\"list\":0.0,\"detail\":0.0,\"static\":0.0}},\"collectors\":{\"ok\":true,\"last_run\":\"2026-12-28T04:51:29.079428+00:00\",\"items_last\":0,\"last_orphan_recovery_at\":null},\"proxy\":{\"ok\":true,\"mode\":\"off\",\"enabled\":false,\"effective_proxy\":\"\",\"circuit_open\":false,\"open_remaining_seconds\":0.0,\"consecutive_failures\":0}},\"time\":\"2026-12-28T05:01:19.087531+00:00\"}"
+    },
+    {
+      "name": "stats_without_token",
+      "expect": 401,
+      "status": 401,
+      "ms": 0.7,
+      "body": "{\"detail\":\"missing or invalid API token\"}"
+    },
+    {
+      "name": "stats_with_token",
+      "expect": 200,
+      "status": 200,
+      "ms": 8.4,
+      "body": "{\"version\":\"0.11.0\",\"cache\":{\"stats\":{\"list\":{\"size\":5,\"maxsize\":64,\"ttl\":300,\"hits\":0,\"misses\":5,\"evictions\":0,\"invalidations\":0},\"detail\":{\"size\":0,\"maxsize\":2000,\"ttl\":600,\"hits\":0,\"misses\":0,\"evictions\":0,\"invalidations\":0},\"static\":{\"size\":4,\"maxsize\":16,\"ttl\":86400,\"hits\":0,\"misses\":4,\"evictions\":0,\"invalidations\":0}},\"hit_rate\":{\"list\":0.0,\"detail\":0.0,\"static\":0.0}},\"db\":{\"hotspots_total\":15377,\"size_mb\":191.14,\"wal\":{\"enabled\":true,\"mode\":\"wal\"}},\"uptime_s\":1.93,\"collect_runs_24h\":988,\"success_rate_24h\":1.0,\"avg_collect_duration_ms\":5689,\"last_fallback_at\":null,\"consistency_check\":{\"status\":\"ok\",\"drift\":[]},\"time\":\"2026-12-28T05:01:19.104230+00:00\"}"
+    },
+    {
+      "name": "license_expired_status",
+      "expect": 200,
+      "status": 200,
+      "ms": 43.9,
+      "body": "{\"version\":\"v1\",\"state\":\"expired\",\"reason\":\"trial_over\",\"trial_days_left\":0,\"trial_started_at\":\"2026-01-01T00:00:00+00:00\",\"machine_id\":\"m-audit-e2e\",\"activated\":false,\"enforced\":true}"
+    },
+    {
+      "name": "expired_post_cases_locked",
+      "expect": 402,
+      "status": 402,
+      "ms": 0.7,
+      "body": "{\"code\":\"license_expired\",\"error_code\":\"license_expired\",\"retryable\":false,\"message\":\"14 天全功能试用已结束或许可失效 — 该功能属付费能力 (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 的许可卡输入激活码, 或查看购买说明。\",\"trace_id\":\"fd3382c9114d427ebc89f811544d150b\",\"version\":\"0.11.0\",\"locked_domain\":\"/api/v1/cases\",\"license_state\":\"expired\",\"reason\":\"trial_over\"}"
+    },
+    {
+      "name": "expired_get_cases_free",
+      "expect": 200,
+      "status": 200,
+      "ms": 3.1,
+      "body": "{\"version\":\"0.11.0\",\"items\":[{\"id\":\"RUTX4V7N3K4BAFEHRGCUEYOMRP\",\"title\":\"建议升格: 比对CMDB资产清单与备案拓扑图节点数，检测漂移（需验证：当前CMDB字段是否覆盖POS终端固件版本）\",\"question\":\"围绕情报 820498dd44d14110890716232df0bf58 的detection建议如何落地并验证效果?\",\"goal\":\"持续检测备案材料与实际网络的偏差，避免退回后才发现\",\"scope\":\"profile:BEH2ZJ343PMRATS7JIEKLLLZN5\",\"priority\":\"p2\",\"status\":\"open\",\"due_at\":null,\"subject_id\":null,\"related_subject_ids\":[],\"related_signal_ids\":[],\"related_case_ids\":[],\"tags\":[\"detection\",\"820498dd44d14110890716232df0bf58\"],\"owner_role\":\"user\",\"revision\":1,\"closed_at\":null,\"created_at\":\"2026-12-27T14:08:59.314454Z\",\"updated_at\":\"2026-12-27T14:08:59.314454Z\",\"allowed_actions\":[\"claim\",\"close\",\"edit\",\"archive\"],\"reason\":null},{\"id\":\"CC2EKJ2X34LPAT6RRUKDFWPQ35\",\"title\":\"建议升格: 【需验证】在日志文件系统中部署 FIM 监控规则, 对可执行目录、配置目录、日志目录的写入事件告警, 重点关注非 EDR 服务账号的写入行为 (SIEM 日志源: 文件系统事件日志)\",\"question\":\"围绕情报 573c51ae0df441da9ff51173956d527f 的det"
+    },
+    {
+      "name": "expired_free_domain_intel_write",
+      "expect": 400,
+      "status": 400,
+      "ms": 9.1,
+      "body": "{\"code\":\"INVALID_PARAM\",\"error_code\":\"INVALID_PARAM\",\"retryable\":false,\"message\":\"unknown intel_domain ''; valid values: 'compliance_regulatory', 'security_tech', 'vulnerability', 'threat_intel', 'other'\",\"trace_id\":\"f5468f45019944e0a59c9337d17feabd\",\"version\":\"0.11.0\"}"
+    },
+    {
+      "name": "expired_alert_ack_locked",
+      "expect": 402,
+      "status": 402,
+      "ms": 0.6,
+      "body": "{\"code\":\"license_expired\",\"error_code\":\"license_expired\",\"retryable\":false,\"message\":\"14 天全功能试用已结束或许可失效 — 该功能属付费能力 (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 的许可卡输入激活码, 或查看购买说明。\",\"trace_id\":\"f5654c49d6a94227a0b7541b123f77c5\",\"version\":\"0.11.0\",\"locked_domain\":\"/api/observability/alerts\",\"license_state\":\"expired\",\"reason\":\"trial_over\"}"
+    },
+    {
+      "name": "expired_agent_engine_locked",
+      "expect": 402,
+      "status": 402,
+      "ms": 0.6,
+      "body": "{\"code\":\"license_expired\",\"error_code\":\"license_expired\",\"retryable\":false,\"message\":\"14 天全功能试用已结束或许可失效 — 该功能属付费能力 (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 的许可卡输入激活码, 或查看购买说明。\",\"trace_id\":\"5c08ff1646f646b8b769bd000340fc4e\",\"version\":\"0.11.0\",\"locked_domain\":\"/api/agent-engine\",\"license_state\":\"expired\",\"reason\":\"trial_over\"}"
+    },
+    {
+      "name": "expired_advice_adopt_bypass",
+      "expect": 200,
+      "status": 402,
+      "ms": 6.2,
+      "body": "{\"code\":\"license_expired\",\"error_code\":\"license_expired\",\"retryable\":false,\"message\":\"14 天全功能试用已结束或许可失效 — 该功能属付费能力 (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 的许可卡输入激活码, 或查看购买说明。\",\"trace_id\":\"30d5e70fb05e4e5fb3e5c19ef04ada5e\",\"version\":\"0.11.0\",\"locked_domain\":\"cases\",\"license_state\":\"expired\",\"reason\":\"trial_over\"}"
+    },
+    {
+      "name": "expired_flow_advance_step_adopt_bypass",
+      "expect": 200,
+      "status": 402,
+      "ms": 2.9,
+      "body": "{\"code\":\"license_expired\",\"error_code\":\"license_expired\",\"retryable\":false,\"message\":\"14 天全功能试用已结束或许可失效 — 该功能属付费能力 (行动链 / Pi / MCP / 告警处置)。请在 设置 → 个人画像 的许可卡输入激活码, 或查看购买说明。\",\"trace_id\":\"10ad1e7d843f4f3a82933f1be0c4dbf1\",\"version\":\"0.11.0\",\"locked_domain\":\"approval_flow\",\"license_state\":\"expired\",\"reason\":\"trial_over\"}"
+    },
+    {
+      "name": "license_trial_after_restore",
+      "expect": 200,
+      "status": 200,
+      "ms": 1.4,
+      "body": "{\"version\":\"v1\",\"state\":\"trial\",\"reason\":null,\"trial_days_left\":14,\"trial_started_at\":\"2026-12-28T05:01:19.203312+00:00\",\"machine_id\":\"m-audit-e2e\",\"activated\":false,\"enforced\":true}"
+    },
+    {
+      "name": "tlp_red_http_403",
+      "expect": 403,
+      "status": 403,
+      "ms": 2.2,
+      "body": "{\"code\":\"E_FORBIDDEN\",\"error_code\":\"E_FORBIDDEN\",\"retryable\":false,\"message\":\"TLP:RED 内容禁止出站 (GW-3 fail-closed)\",\"trace_id\":\"411d06fa26984083972e2daa9e005dac\",\"version\":\"0.11.0\",\"tlp\":\"RED\"}"
+    },
+    {
+      "name": "tlp_unknown_422",
+      "expect": 422,
+      "status": 422,
+      "ms": 1.6,
+      "body": "{\"code\":\"E_VALIDATION\",\"error_code\":\"E_VALIDATION\",\"retryable\":false,\"message\":\"未知 TLP 标签 'PURPLE', 允许 RED, AMBER, GREEN, CLEAR, WHITE\",\"trace_id\":\"d18180b3665a4827a07f77cf1b2c1738\",\"version\":\"0.11.0\"}"
+    },
+    {
+      "name": "tlp_credential_auto_red_403",
+      "expect": 403,
+      "status": 403,
+      "ms": 2.1,
+      "body": "{\"code\":\"E_FORBIDDEN\",\"error_code\":\"E_FORBIDDEN\",\"retryable\":false,\"message\":\"内容命中凭据类脱敏规则 (auto_red_credentials), 按 GW-3 判 RED 禁止出站 (fail-closed)\",\"trace_id\":\"5d7ad066d3684aa5a7dffe42c4784d25\",\"version\":\"0.11.0\",\"tlp\":\"RED\"}"
+    },
+    {
+      "name": "actions_generate_valid_body_500",
+      "expect": 500,
+      "status": 400,
+      "ms": 1.8,
+      "body": "{\"code\":\"E_VALIDATION\",\"error_code\":\"E_VALIDATION\",\"retryable\":false,\"message\":\"judgment BBBBBBBBBBBBBBBBBBBBBBBBBB not found\",\"trace_id\":\"0c603f4244e84a6a95f9d12b397a506d\",\"version\":\"0.11.0\"}"
+    }
+  ]
+}

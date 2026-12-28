@@ -64,6 +64,15 @@ env `HOTSPOT_API_TOKEN` 决定：
 > opt-in（高风险，会把 admin bearer 暴露给子进程）：
 > `AGENT_ENGINE_INJECT_BACKEND_TOKEN=1 python run.py`；未设置时调用受鉴权端点会 401（预期）。
 
+> **v0.11.0 P1 修复（2026-12-28 自动审查 item 11）**：默认启用引擎取数不再全 401。
+> `supervisor._env` 总会注入 `AGENT_ENGINE_FETCH_TOKEN` — 由后端 token 经 sha256
+> 派生（`api_token.resolve_fetch_token()`）的 scope 受限只读令牌：
+> `TokenAuthMiddleware` 只放行「GET + `builtin_fetch` 白名单内 11 个静态路径」，
+> 写方法/越界路径仍 401（实测：fetch token GET `/api/hotspots` 200、
+> GET `/api/profile` 401、POST `/api/annotations` 401）。admin token 仍只在显式
+> `AGENT_ENGINE_INJECT_BACKEND_TOKEN=1` 时注入（FR-9 `builtin_act` 写回仍需它）。
+> 引擎侧 `config.ts::backendToken` 优先 admin token（若 opt-in），否则用 fetch token。
+
 手工 curl 示例：
 
 ```bash

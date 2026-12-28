@@ -228,6 +228,38 @@ npx playwright test --grep @smoke                                               
 
 **回滚**: `git revert` 该 commit（`package.json` / `package-lock.json` / `vite.config.ts` / 6 个测试文件）+ `npm ci`。
 
+## 3.9 optional 路径新 CVE 处置：pillow 13.0.0 CVE-2026-137940（无修复版，受控 ignore）
+
+**触发**: 2026-12-28 自动审查 item 11 — weekly-m2-verify 的 optional 路径配套审计
+（`pip-audit -r backend/requirements-optional.txt`）由绿转红：`pillow 13.0.0` 命中
+`CVE-2026-137940`（ImageMath 整数除/模 `INT32_MIN / -1` 溢出崩溃）。
+
+**外部事实实查（2026-12-28）**:
+
+- `pip index versions pillow` → `LATEST 13.0.0`（无更高版本，`pillow>=13.0.1` dry-run
+  解析失败：`No matching distribution found`）；
+- `pip-audit -r backend/requirements-optional.txt -f json`（PyPI 与 OSV 两路）→ 该条
+  `fix_versions: []`（无修复版登记）。
+
+**结论**: **无修复版可升**（原口径「升级到修复版」不适用），改走**单条受控豁免**：
+`weekly-m2-verify` optional 审计 step 显式 `--ignore-vuln CVE-2026-137940`（不是静默
+放行 — ID 在册、注释给出复核依据），`requirements-optional.txt` 行 19 上方同步注释。
+风险论证：`crawl4ai 0.9.7` 不 import PIL（`rg "PIL|Image" crawl4ai` 零命中），本仓
+生产代码零 PIL/ImageMath 调用（仅一次性 `scripts/spike_sensenova_p1_p7.py` 用 Image，
+不触 ImageMath 除模），`pillow` 在外围 optional 路径而非 lock。
+
+**实测**:
+
+```bash
+.venv/bin/python3 -m pip_audit -r backend/requirements-optional.txt --format json \
+  --ignore-vuln CVE-2026-137940
+# → "No known vulnerabilities found, 1 ignored" / rc=0
+```
+
+**回滚/跟踪**: 上游出修复版（>13.0.0）后抬 `pillow>=<fix>` 并删两处 ignore；
+若 owner 不接受风险接受 → 改在 `.github/workflows/ci.yml` optional step 去掉
+`--ignore-vuln` 即恢复红（单行可逆）。
+
 ---
 
 ## 1. 工具链现状

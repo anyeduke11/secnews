@@ -13,6 +13,7 @@ env 每请求读取, 便于测试 monkeypatch 与运行期热切换; 默认态 t
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 import threading
@@ -24,6 +25,8 @@ API_TOKEN_HEADER = "X-Hotspot-Token"
 API_TOKEN_ENV = "HOTSPOT_API_TOKEN"
 API_TOKEN_FILE = "api_token"
 API_TOKEN_EXEMPT_PATHS = ["/api/health"]
+#: 引擎 builtin_fetch 取数只读凭据 (supervisor 注入子进程的 env 键名)
+ENGINE_FETCH_TOKEN_ENV = "AGENT_ENGINE_FETCH_TOKEN"
 
 # 默认启用态的进程内缓存 (env 显式设定不走此处, 保持每请求可热切换)
 _cached_default_token: str | None = None
@@ -88,10 +91,27 @@ def resolve_api_token() -> str:
     return raw.strip()
 
 
+def resolve_fetch_token() -> str:
+    """引擎 builtin_fetch 取数只读凭据 (v0.11.0 P1 修复, 2026-12-28).
+
+    由后端 token 经 sha256 标签域派生 — 引擎拿到它无法反推 admin token; 后端
+    TokenAuthMiddleware 只放行「GET + builtin_fetch 白名单路径」, 写请求/越界
+    路径仍 401. 后端鉴权关闭态 (token == "") 返回 "" (引擎不带 Bearer).
+    """
+    admin = resolve_api_token()
+    if not admin:
+        return ""
+    return hashlib.sha256(
+        f"hotspot-engine-fetch-v1:{admin}".encode()
+    ).hexdigest()
+
+
 __all__ = [
     "API_TOKEN_ENV",
     "API_TOKEN_EXEMPT_PATHS",
     "API_TOKEN_FILE",
     "API_TOKEN_HEADER",
+    "ENGINE_FETCH_TOKEN_ENV",
     "resolve_api_token",
+    "resolve_fetch_token",
 ]

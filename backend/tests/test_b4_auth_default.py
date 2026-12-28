@@ -332,3 +332,61 @@ class TestEngineCredentialChain:
         # 显式 opt-in 才回填解析后的 token
         monkeypatch.setenv("AGENT_ENGINE_INJECT_BACKEND_TOKEN", "1")
         assert _env(cfg)["HOTSPOT_API_TOKEN"] == "sup-tok"
+
+
+# ===========================================================================
+# v0.11.0 P1 修复: 引擎 builtin_fetch 取数凭据 (只读 scope) — 默认不再全 401
+# ===========================================================================
+
+
+class TestEngineFetchTokenScope:
+    def test_fetch_token_allows_whitelisted_get_only(self, live_client: TestClient):
+        from backend.agent_engine.tools_registry import registry
+        from backend.api.api_token import resolve_fetch_token
+
+        fetch = resolve_fetch_token()
+        assert fetch and fetch != TOKEN
+        whitelist = {e.path for e in registry() if e.method == "GET"}
+        assert "/api/hotspots" in whitelist
+        # builtin_fetch 形态 = GET 白名单路径 + Bearer fetch token → 放行 (非 401)
+        r = live_client.get(
+            "/api/hotspots", headers={"Authorization": f"Bearer {fetch}"}
+        )
+        assert r.status_code == 200, (r.status_code, r.text[:120])
+        # 白名单外 GET → 401
+        r = live_client.get(
+            "/api/profile", headers={"Authorization": f"Bearer {fetch}"}
+        )
+        assert r.status_code == 401
+        # 写方法 → 401 (只读 scope)
+        r = live_client.post(
+            "/api/annotations", json={},
+            headers={"Authorization": f"Bearer {fetch}"},
+        )
+        assert r.status_code == 401
+
+    def test_fetch_token_survives_supervisor_env_to_app(
+        self, live_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ):
+        from types import SimpleNamespace
+
+        from backend.agent_engine.supervisor import _env
+
+        monkeypatch.delenv("AGENT_ENGINE_INJECT_BACKEND_TOKEN", raising=False)
+        cfg = SimpleNamespace(
+            token="engine-token",
+            port=9,
+            sessions_dir="/s",
+            agent_dir="/a",
+            tool_registry_path="/r",
+            backend_base_url="http://127.0.0.1:8000",
+            audit_log="/l",
+            tool_policy_path="/p",
+        )
+        env = _env(cfg)
+        assert "HOTSPOT_API_TOKEN" not in env
+        tok = env["AGENT_ENGINE_FETCH_TOKEN"]
+        r = live_client.get(
+            "/api/hotspots", headers={"Authorization": f"Bearer {tok}"}
+        )
+        assert r.status_code == 200, (r.status_code, r.text[:120])

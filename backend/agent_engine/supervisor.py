@@ -73,13 +73,20 @@ def _env(cfg: EngineConfig) -> dict[str, str]:
         env.pop(WRITEBACK_ENV, None)
     # T3 ① fail-closed: 后端默认不向引擎放行任何工具; 需要时由 operator 显式设白名单覆盖
     env.setdefault("AGENT_ENGINE_TOOLS", "none")
-    # v0.9.0 B-4 (DEV-0518): 注入已解析后端 token (三态在此统一解析一次),
-    # 供引擎 builtin_fetch 附带 Bearer — 默认启用态取数不断链
-    from backend.api.api_token import resolve_api_token
+    # v0.9.0 B-4 (DEV-0518): 已解析后端 token (三态在此统一解析一次)。
+    # v0.11.0 P1 修复 (2026-12-28 自动审查 item 11): builtin_fetch 取数凭据 =
+    # scope 受限只读令牌 (由后端 token 派生; TokenAuthMiddleware 只放行 GET +
+    # builtin_fetch 白名单路径) — P1-7 后默认不注 admin token 导致重启后全 401,
+    # 现改注只读令牌, 不再依赖 admin opt-in。
+    from backend.api.api_token import (
+        ENGINE_FETCH_TOKEN_ENV,
+        resolve_api_token,
+        resolve_fetch_token,
+    )
 
+    env[ENGINE_FETCH_TOKEN_ENV] = resolve_fetch_token()
     # v0.11.0 P1-7 (B-v0110-P1 #5a): 白名单模式下不再回填后端全权 admin token；
-    # 受管引擎只走本机网关 (AGENT_ENGINE_TOKEN)，需要 token 时由部署显式注入
-    # 环境变量（若已显式给出且不在 allowlist 中，不会自动透传）。
+    # 显式 opt-in 才回填 (builtin_act 写回等需要; 高风险, 见 RUNBOOK)。
     if os.environ.get("AGENT_ENGINE_INJECT_BACKEND_TOKEN") == "1":
         env["HOTSPOT_API_TOKEN"] = resolve_api_token()
     return env

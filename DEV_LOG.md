@@ -1,9 +1,50 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0592_DEV-0592.md`](docs/devlog/archive-DEV-0592_DEV-0592.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0594_DEV-0594.md`](docs/devlog/archive-DEV-0594_DEV-0594.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0608] 2026-12-28 · FR18 边界① owner 裁定 a：回退 `/api/wiki/write` 付费锁（知识库写免费）
+
+- **时间**: 2026-12-28
+- **类型**: 口径裁定落地（回退 1 个锁前缀 + 守卫测试拆出免费写豁免）
+- **关联模块**: `backend:license`, `backend:tests`, `docs:v0.11.0`
+- **关联文件**: `backend/license/gate.py`、`backend/tests/test_fr16_license.py`、`docs/v0.11.0/FR18_SPLIT_REVIEW.md`
+- **问题描述**: owner 对自动审查 item 11 的 FR18 边界①（`POST /api/wiki/write` 域归属）答「解锁」= 选项 a：知识库写免费，MCP 卖的是接入方式不是能力 → 回退 DEV-0607 加的 `/api/wiki/write` 锁（其余 3 个新锁保留）。
+- **实现思路**: HTTP 与 MCP 同路由，边界① 只能靠锁/不锁整条前缀决定；按 owner 裁定 a 摘除该前缀，守卫测试把「免费写豁免」与「只读类 POST 豁免」分成两张名单（避免把写工具混进只读名单）。
+- **核心变更**: `gate.py` 摘除 `/api/wiki/write`，注释与 docstring 改记裁定 a（保留 `/api/favorites` `/api/annotations` `/api/knowledge/items` + 既有 `/api/mcp`）；`test_locked_rule_table_pinning` 去掉 wiki 前缀循环 + 加 `assert locked_rule("/api/wiki/write", "POST") is None`；`test_mcp_non_get_tools_locked_or_exempt` 新增 `_MCP_FREE_WRITE_EXEMPT = {"wiki_write"}`（断言 category=write、路由未锁、`actual_unlocked_write == _MCP_FREE_WRITE_EXEMPT`）；`FR18_SPLIT_REVIEW.md` §2 边界① 记 owner 裁定 a。
+- **测试验证**（本轮实跑）: `.venv/bin/ruff check backend/license/gate.py backend/tests/test_fr16_license.py` → All checks passed；`.venv/bin/python3 -m pytest backend/tests/test_fr16_license.py --tb=short -q` → **30 passed in 4.35s**。
+- **潜在风险**: 按裁定 a，`wiki_write` 的 MCP 路径对 expired 同样可写知识库（出售的是接入方式）；定价页文案不得写「Wiki 写入付费」。未 push（按任务边界）。
+## [DEV-0607] 2026-12-28 · P1 批次：MCP 写面绕付费锁 + 引擎取数只读凭据 + optional 新 CVE 受控豁免
+
+- **时间**: 2026-12-28
+- **类型**: 安全修复（付费边界 / 引擎凭据 / 依赖 CVE 处置）+ 守卫测试
+- **关联模块**: `backend:license`, `backend:api`, `backend:agent_engine`, `agent-engine:src`, `backend:tests`, `docs:SECURITY_AUDIT`, `.github:workflows`
+- **关联文件**: `backend/license/gate.py`、`backend/api/api_token.py`、`backend/api/token_auth_middleware.py`、`backend/agent_engine/supervisor.py`、`agent-engine/src/config.ts`、`agent-engine/tests/config.test.ts`、`backend/tests/test_fr16_license.py`、`backend/tests/test_agent_engine_env_allowlist.py`、`backend/tests/test_b4_auth_default.py`、`backend/requirements-optional.txt`、`.github/workflows/ci.yml`、`docs/RUNBOOK.md`、`docs/SECURITY_AUDIT.md`（§3.9）、`docs/v0.11.0/FR18_SPLIT_REVIEW.md`
+- **问题描述**: 2026-12-28 自动任务审查 item 11 三条 P1：① 付费锁 `_LOCKED_PREFIXES` 只锁 `/api/mcp`，MCP 写工具直打 `/api/favorites` `/api/annotations` `/api/knowledge/items` `/api/wiki/write` → 5 个写工具可绕 expired 付费墙（另 2 个 `/api/mcp/kl/*` 早已锁）；② P1-7 env allowlist 默认不注 `HOTSPOT_API_TOKEN`，而 `AGENT_ENGINE_TOOLS` 含 `builtin_fetch` → 重启后 11 个取数端点全 401；③ `requirements-optional.txt` 的 `pillow>=13.0.0` 命中 CVE-2026-137940，weekly-m2-verify optional pip-audit 红。
+- **实现思路**:
+  - ① 付费锁 = 中间件锁表补 4 前缀（与 D12 切分表「行域」对齐）；MCP 只读类 POST（wiki_search/db_trace）不锁，守卫测试锁死豁免名单。
+  - ② 凭据方案 = **由后端 token 派生 scope 受限只读令牌**（`resolve_fetch_token()` = sha256 标签域派生，引擎拿到无法反推 admin）；`TokenAuthMiddleware` 只放行 GET + `builtin_fetch` 白名单内 11 个静态路径；`supervisor._env` 默认总注入 `AGENT_ENGINE_FETCH_TOKEN`（admin token 仍只在 `AGENT_ENGINE_INJECT_BACKEND_TOKEN=1` opt-in 时注入，builtin_act 写回仍需它）；引擎 `config.ts` backendToken 优先 admin（opt-in）否则 fetch token。
+  - ③ 外部事实实查：PyPI 最新=13.0.0，`pillow>=13.0.1` 解析失败，OSV/PyPI advisory `fix_versions=[]` → **无修复版可升**；crawl4ai 0.9.7 不 import PIL、本仓生产代码零 PIL/ImageMath → 单条 `--ignore-vuln CVE-2026-137940` + 注释/SECURITY_AUDIT §3.9 留痕（非静默；上游出修复版后替换）。
+- **核心变更**:
+  - `gate.py` 锁表 +4 前缀（`/api/favorites` `/api/annotations` `/api/knowledge/items` `/api/wiki/write`）；
+  - `api_token.py` +`ENGINE_FETCH_TOKEN_ENV` / `resolve_fetch_token()`；`token_auth_middleware.py` 双凭据（admin 全权 / fetch 只读 scope）；
+  - `supervisor.py` `_env` 注 fetch token；`config.ts` backendToken fallback；
+  - 守卫测试：`test_fr16_license.py::test_mcp_non_get_tools_locked_or_exempt` + 表钉值；`test_b4_auth_default.py::TestEngineFetchTokenScope`（白名单 GET 200 / 越界 GET 401 / 写 401 / superviser→app 链路）；`test_agent_engine_env_allowlist.py` 断言 fetch token 注入且 ≠ admin；`config.test.ts` 凭据优先级。
+  - `ci.yml` optional audit 步骤 +`--ignore-vuln CVE-2026-137940`；`requirements-optional.txt` 注释。
+- **测试验证**（本轮实跑）:
+  - 定向 11 文件：`.venv/bin/python3 -m pytest backend/tests/test_fr16_license.py ... test_agent_engine.py --tb=short -q` → **242 passed**；
+  - optional 审计：`python3 -m pip_audit -r backend/requirements-optional.txt --format json --ignore-vuln CVE-2026-137940` → `No known vulnerabilities found, 1 ignored` / **rc=0**；
+  - 活 HTTP 实测（worktree uvicorn 8019 + 隔离 db，`HOTSPOT_API_TOKEN` 设定）：无凭据 GET `/api/hotspots` → **401**；fetch Bearer GET `/api/hotspots` → **200**（builtin_fetch 形态非 401）；fetch GET `/api/profile`（越界）→ 401；fetch POST `/api/annotations` → 401；admin Bearer GET `/api/profile` → 200；
+  - agent-engine：`npx vitest run` → **103 passed (8 files)**；`npx tsc --noEmit -p tsconfig.test.json` → rc=0；
+  - 门禁：ruff backend/ All checks passed；`check_ci_workflows` OK；`check_docstrings` OK；`generate_meta --check` OK（58/19/85/158/79/169/21）；`generate_agent_docs --check` OK；
+  - 全量（worktree 干净 checkout，与 p2-fix 全量并行跑）：`python3 -m pytest backend/tests/ --tb=short -q` → **5461 passed / 12 skipped / 0 failed**（995.32s）。对账：基线 5464/5 + 本批 4 新 pytest 用例 = 5468 预期通过；worktree 干净 checkout 多跳 7 条（缺 gitignored 的 llm-wiki 语料 / backend/hotspot.db / dev_data/seed.json / cache_data.json；文件存在时本应通过）→ 5461 + 7 = 5468 吻合，零 failed。
+- **潜在风险**:
+  - ① 锁 `/api/wiki/write` = FR18_SPLIT_REVIEW 边界① 选项 b；若 owner 裁 a（wiki 写回免费）回退 = 删该前缀一行 + 守卫豁免登记（已在 FR18_SPLIT_REVIEW §2 留痕）；
+  - ② fetch token 由 admin token 派生（同源数据）：能读 `data/api_token` 的本机用户仍可推出两者；且 `agentDir/models.json` 的 apiKey 仍物化 admin token（D1=a/DEV-0518 既有设计，P1-7 未覆盖它，本批未动）→ 引擎侧仍持 admin 凭据；真降权需后续把出站网关换成独立短期/受限凭据；
+  - ③ builtin_act（FR-9 写回）仍依赖 opt-in admin token；默认 fetch-only 下写回端 401（与原默认无 token 同样 fail-closed）；
+  - ④ CVE-2026-137940 为风险接受（无修复版），上游出修复版后须抬下限并删 ignore；
+  - ⑤ 活进程生效需重启后端（引擎自动装配另需 agent-engine dist build）。
 ## [DEV-0606] 2026-12-27 · v0.11.0 卡 A：不需要工具的引擎会话按会话声明 tools=[]（intel 提取 / advice 质检零工具，绕开工具回合 provider 互斥）
 
 - **时间**: 2026-12-27
@@ -322,45 +363,3 @@
   - `.venv/bin/ruff check backend/tests/test_intel_gate_service.py` → All checks passed。
   - `grep -n "2026-12-0" backend/tests/test_intel_gate_service.py` → 无输出。
 - **潜在风险**: ① 两处字面量本就不是时间炸弹，本次属**预防性统一**，收益是消除同文件双写法；② 若未来该文件引入「固定时钟」测试策略（`freezegun` 等），相对 now 的写法需与冻结时钟对齐，届时统一改 helper 即可；③ 其余 50+ 处硬编码日期经 `P0_TIMEBOMB_SCAN_2026-12-16.md` 逐条判读均不参与 now 比较，本轮不动。
-## [DEV-0594] 2026-12-24 · 前端测试/构建链升级收口（Vite 5→7.3.8 + Vitest 2→4.1.12 + jsdom 25→31.3.0，dev 链 audit 12→0，覆盖率门禁按新口径重定基线）
-
-- **时间**: 2026-12-24
-- **类型**: 依赖安全收口 + 测试度量口径迁移（承接 `FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md` S1；前序 DEV-0586 立项、DEV-0576 生产依赖清零）
-- **关联模块**: `frontend:toolchain`, `ci:frontend`, `docs:audit`
-- **关联文件**: `frontend/package.json`、`frontend/package-lock.json`、`frontend/vite.config.ts`、`frontend/src/test/setup.ts`、`frontend/src/shell/DegradedBanner.test.tsx`、`frontend/src/components/settings/AutoIntakeCard.test.tsx`、`frontend/src/components/shared/editorial/InfiniteCanvas.test.tsx`、`frontend/src/components/search/UnifiedSearchPage.test.tsx`、`.github/workflows/ci.yml`、`README.md`、`PROJECT.md`、`frontend/src/AGENTS.md`、`docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md`、`docs/SECURITY_AUDIT.md`、`reviews/B-FRONTEND-DEPS-2026-12-24.md`（复核报告）、`reviews/dispatch/REVIEWER_TASK_2026-12-24_DEV0594.md`（派发书）
-- **问题描述**: 2026-12-20 立项时 devDependencies 余 10 条（4 critical / 6 moderate）；2026-12-24 复查增至 **12 条（4 critical / 2 high / 6 moderate）**——新增 `jsdom`/`parse5` 两条 high（`jsdom 20.0.0–27.0.0`，修复版 31.3.0），「先顶着」期间敞口还在扩大。此前实测「vite 7 + vitest 4/5 必然把覆盖率门禁打红」，被记为唯一阻断点。
-- **实现思路**（含技术决策原因）:
-  - **第一性原理定位阻断点**：不是覆盖率下降，是**度量器换代**。旧 `@vitest/coverage-v8` 统计 Vite 转换后的**生成行**（30,977 行）；同源码换 istanbul 得 **8,650 行 / 9,020 分支**，与新 v8 逐项吻合 ⇒ 新旧数字不可比。故按 `FRONTEND_REWRITE_V1_PLAN.md` §7.2「基线 = 当前实测、只升不降」的**原意**换尺重测基线，而不是把覆盖率真降 20pp。
-  - **最小跨版本**：`vitest 4.1.12`（4.1.11 起已修 `<=4.1.10` critical）+ `vite 7.3.8`（vitest 4 peer 接受 `^6 || ^7 || ^8`，**不需要 Vite 8**）+ `jsdom 31.3.0`（新 high 必需）+ `plugin-react 5.2.0` + `jest-dom 6.9.1`。
-  - **不升 Vite 8**（Rolldown 移除 `manualChunks` 对象形式、无安全收益）与 **不升 Vitest 5**（无额外安全收益）⇒ 单独立项，见立项文档 §5/§7。
-  - **新阈值**：lines 68.9 / statements 66.3 / functions 61.7 / branches 60.4 = 提交态多轮实测下界（69.09/66.50/62.02/60.61）− 约 0.2pp。复核指出原阈值 lines 余量仅 0.09pp 过薄；同机多轮复测到 functions 汇总差 6 个点（0.17pp），故按「实测下界 − 0.15～0.2pp」重定。
-- **核心变更**:
-  - `package.json` 6 行版本变更；`package-lock.json` 重解析（292 包；npm 12 默认拦 install scripts，实测 esbuild 二进制可用）。
-  - `vite.config.ts`：阈值换新口径 + 注释说明迁移依据与余量。
-  - 测试修正 5 处：`setup.ts` 改 `@testing-library/jest-dom/vitest`；`DegradedBanner.test.tsx` 把 `mockHealth()` 工厂返回类型改为 `typeof fetch`（1 处替代原 6 处赋值断言）；`AutoIntakeCard.test.tsx` 的 `stubFetch` 参数改 `(payload?: unknown) => void`；`InfiniteCanvas.test.tsx` 改**数值解析**断言（jsdom 31 省略零值/规范空格）；`UnifiedSearchPage.test.tsx` 断言内联 `var(--accent)` 声明（jsdom 31 不再解析 inline `var()`）。
-  - `ci.yml` 覆盖率步骤注释同步最终阈值 68.9/66.3/61.7/60.4（复核回改后二次校准）；README / PROJECT / `frontend/src/AGENTS.md` 的 Vite 5→7 字样。
-  - 文档：立项文档 §3.4–§3.7 重写（含同源码对照表）、§4.2 Electron Chromium 实测关闭未证实项、§5 执行顺序与 §7 决策卡更新；`docs/SECURITY_AUDIT.md` 新增 §3.8 并更正 §3.7「需跨 vitest 5/Vite 8」的过严表述。
-- **测试验证**（本轮实跑）:
-  - `npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` → **found 0**；`npm audit --registry=https://registry.npmjs.org` → **found 0**（升级前 12：4C/2H/6M）。
-  - `npx tsc --noEmit` → **0 错**。
-  - `npx vitest run --coverage` → **131 files / 945 tests 全绿**（提交态 = CI；主工作树另含并行批次未提交的 `advice.flow.contract.test.ts`，故当时显示 132/946）；Lines 69.09 / Statements 66.50 / Functions 62.02 / Branches 60.61（阈值 68.9/66.3/61.7/60.4 全过；多轮区间 lines 69.09–69.14 / statements 66.47–66.60 / functions 61.85–62.23 / branches 60.58–60.68）。
-  - `npx vite build --logLevel error` → **rc=0**；`vendor-echarts` 625,333 B（升级前 625,932）、`vendor-react` 181,539 B（前 181,595），未增大。
-  - Playwright `--grep @smoke`（隔离 8899/8124 + 临时库）→ **9/9 passed**（四菜单直达、移动抽屉、对比度 AA）。
-  - CI 口径 **Node 22.24.0** 干净安装：`npm ci` 240 包 → 945/945 全绿 → audit 0/0 → build rc=0（CI run 51501248405 全 job 绿）。
-  - **独立复核**：`reviews/B-FRONTEND-DEPS-2026-12-24.md` 共 10 行断言 —— 9 行「成立」，1 行（7a 文档数字）「基本成立，1 处口径差异」，无「不成立」（关键项 4「阈值是否放水」由复核者用 vitest 2 + istanbul 在旧源码独立复现 69.06/60.02/61.84，确认是度量口径换代）；复核提出的 2 项已采纳：① 文档测试计数校准为提交态 131/945（132/946 含并行批次未提交文件）；② 阈值余量由 lines 0.09pp 加厚到约 0.2pp。
-  - `generate_meta.py --check` OK（提交态: 86 routers / 76 core / 158 services / 21 mcp_tools；工作树因并行批次未提交代码显示 85/79）；`generate_agent_docs.py --check` OK；`check_prose_numbers.py --check` OK。
-  - 兼容性反证：5 处测试修正在**旧栈（vitest 2 + jsdom 25）与新栈（vitest 4 + jsdom 31）均全绿**，两步可独立回滚。
-- **潜在风险**: ① 新口径对「单语句大字面量」粒度粗（`App.tsx` 13 行→1 行、`messages.*.ts` 360 行→1 行），文件级覆盖趋势需另看 statements 维度；② `npm ci` 在 npm 12 下默认拦 install scripts，本机实测 esbuild 可用，但新环境首次安装需确认 `allowScripts` 策略；③ 全量后端 pytest 已在隔离 worktree（= 提交态 HEAD，剔除并行批次未提交改动）复跑：**5,333 passed / 17 skipped（471.29s）**；主工作树因并行批次存在未提交后端改动，其结果不可用于本批判定；④ Vite 8 / React 19 仍未做（立项文档 §5 S2/S3、§7 决策卡）；⑤ 沙箱目录 `.v*sim` 已于收口前清理（当前不存在）；⑥ 本地 8898 上的 dev server 启动于升级前，需重启才走 Vite 7。
-## [DEV-0593] 2026-12-24 · 自动化 A8：intel_extraction job_runs 覆盖缺口归因（诊断；非已证写入缺陷，登记待修）
-
-- **时间**: 2026-12-24（reviewer R2 纠错后修订）
-- **类型**: 诊断（reviewer 提出；只读 SQL + 源码归因，无代码变更）
-- **关联模块**: `jobs:intel_extraction`, `observability:job_runs`
-- **关联文件**: `docs/audit/AUTOMATION_REVIEW_2026-12-24.md`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`
-- **问题描述**: A8 疑「intel_extraction 名义 hourly 但 job_runs 仅 51 行」。实测（`mode=ro`，2026-12-16~24）：12-16/17/22/23/24 有 intel_extraction 记录；**12-18 共 64 行（37 条真实运行 `ok` + 27 条 `missed` 标记；intel_extraction 当日 0 条 `ok`，仅 1 条 `missed-intel_extraction-…`）**；12-19/20/21 为 0 行（全停机）。同窗口 `advice_auto_tick`/`knowledge_intake` 覆盖更高（102/51 行）。
-- **归因（分两层，证据强度不同）**:
-  - **已证**：① 12-19/20/21 后端整体停机（所有 job 无行），12-18 为部分在线（仅少数 job 跑了 37 次 ok；intel_extraction 当日 0 条 ok、仅 1 条 missed）；② 12-23 当天 `intel_extraction` 与 `knowledge_intake` 触发时刻集合相同（均在 `02:37/03:37/04:37/05:37/06:37` 各一次），说明两者同锚点、且当天并非每小时各跑（重启后 misfire 合并/降频）。
-  - **未证/存疑**：`start_job_run` 在 `observability_records.py` 中 `try/except` **吞错返回 `None`**（"所有写操作吞错, 永不阻塞主流程"），随后 `finish_job_run(None, …)` 直接 return 不 INSERT（只 UPDATE 不 INSERT）。因此存在「job 执行了但 start_job_run 写库失败 → job_runs 无行」的**漏记通道**。故「无行 = 未执行」**不成立**，「非写入缺陷」结论**证据不足**。
-- **核心变更**: 无代码变更。A8 状态改为「已部分归因：停机 + 重启后降频可解释大部分缺口；另有 start_job_run 吞错的潜在漏记通道待查，未证非缺陷」。
-- **测试验证**: 只读 SQL（`job_runs` per-day 总数 / 12-18 status 分布 37 ok + 27 missed / 12-18 intel_extraction ok=0·missed=1 / 12-19~21=0 / 12-23 两 job HH:MM 集合相同）+ 源码 `observability_records.start_job_run`（吞错 return None）与 `finish_job_run`（`if rowid is None: return`）。
-- **潜在风险 / 待办（A8 余项，需 owner 决定是否修）**: ① 若 `start_job_run` 写库失败即静默丢行，则所有 job 都可能有「执行但未记录」的盲区 —— 是否改为「写库失败至少落日志/降级计数」需评估；② 若要「严格每小时必跑」，需调 APScheduler misfire/coalesce 策略；③ 供给恢复仍依赖后端稳定在线（FR-2/FR-3 同源）。

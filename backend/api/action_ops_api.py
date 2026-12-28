@@ -13,6 +13,7 @@ _action_to_dict 经函数级惰性 import (防 action_api ↔ 本文件模块级
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException
@@ -55,7 +56,10 @@ async def generate_action(req: GenerateActionRequest = Body(...)) -> dict[str, A
     """AI 调 inspection-materials 落 planned action (ai_hub 确定性协调器)."""
     svc = ActionService()
     try:
-        result = svc.create_with_ai(
+        # create_with_ai → _call_ai 内 asyncio.run: 须在工作线程跑 (不支持在运行中
+        # 事件循环内调用 asyncio.run) — 路由层 to_thread, 不改 service 语义。
+        result = await asyncio.to_thread(
+            svc.create_with_ai,
             case_id=req.case_id, judgment_id=req.judgment_id, title=req.title,
             subject_name=req.subject_name, cve_id=req.cve_id, scope=req.scope,
             evidence_materials=req.evidence_materials, submitted_by=req.submitted_by,

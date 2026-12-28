@@ -1,9 +1,36 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0595_DEV-0595.md`](docs/devlog/archive-DEV-0595_DEV-0595.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0596_DEV-0596.md`](docs/devlog/archive-DEV-0596_DEV-0596.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0610] 2026-12-28 · v0.11.0 接口缺陷修复：favorites/by-hotspot 500 + actions/generate 400（asyncio.run 事件循环）
+
+- **时间**: 2026-12-28
+- **类型**: 接口缺陷修复 ×2（HttpUrl 绑定 / 事件循环）+ 缺测补齐（真路径不 stub）+ 守卫回钉
+- **关联模块**: `backend:api`, `backend:tests`
+- **关联文件**: `backend/api/mcp_adapters.py`、`backend/api/action_ops_api.py`、`backend/tests/test_mcp_write_tools.py`、`backend/tests/test_action_ops_generate_api.py`、`backend/tests/test_route_smoke.py`
+- **问题描述**: 2026-12-28 全量接口审计（`docs/v0.11.0/API_TESTS_2026-12-28.md` §4.2/§4.3/§10 候选 1、3）两处真实缺陷：① `POST /api/favorites/by-hotspot` 有真实 hotspot_id → 500 `Error binding parameter 5: type 'HttpUrl' is not supported`（`mcp_adapters.py:198` 把 `HotspotItem.url` 的 `HttpUrl` 对象直接交给 SQLite）；② `POST /api/v1/actions/generate` 合法 body → 400 `asyncio.run() cannot be called from a running event loop`（`async def` 路由同步调 `create_with_ai` → `action_service.py:191` 的 `asyncio.run`）。既有 3 条 generate 测试 stub 了 `create_with_ai` 未覆盖真路径；route_smoke 占位符 `hotspot_id='smoke'` 走 404 分支掩盖 500。
+- **实现思路**:
+  - ① 用 `HotspotItem.url_str()`（`backend/domain/models.py:97-99`，即 `str(self.url)`）替换 `item.url or ""`；只改该处，不动其它端点 / repo。
+  - ② 沿用仓库既有 `to_thread` 惯例（`v1_knowledge_write_api.py:119-120`、`action_api.py`）：路由层 `await asyncio.to_thread(svc.create_with_ai, ...)`，**不改** `action_service._call_ai` 的 `asyncio.run` 语义（sync 路径契约、单测注入 `_ai_caller`）。`finish_action` 不涉及 AI / `asyncio.run`（纯同步 DB 状态机），检查后确认无同类问题、未改。
+  - 测试: ① `test_mcp_write_tools.py` 加 2 条（真实 id → 200 `created=True` + favorites 行校验；重复 → 200 `created=False`；不存在 → 404 且不写行，原用例同文件）；② `test_action_ops_generate_api.py` 加 1 条**不 stub `create_with_ai`** 的真路径用例（临时库插 published judgment + monkeypatch `ai_service.generate_text` 异步 fake 返回合法 inspection-materials JSON）；③ 守卫（候选 1 二选一取「`test_route_smoke.py` 的 `test_known_5xx_regressions_stay_fixed` 加回钉」）：临时库/会话根造真实 hotspot 行 → `POST /api/favorites/by-hotspot` 200 + `created=True` + `created_via='mcp'`，finally 清理；未改 `_valid_body_ops` 枚举逻辑。
+- **核心变更**:
+  - `mcp_adapters.py:198`: `url=item.url or ""` → `url=item.url_str()`。
+  - `action_ops_api.py`: +`import asyncio`；`generate_action` 的 `svc.create_with_ai(...)` → `await asyncio.to_thread(svc.create_with_ai, ...)`。
+  - `test_mcp_write_tools.py`: +2 用例；`test_action_ops_generate_api.py`: +1 用例；`test_route_smoke.py`: 在 `test_known_5xx_regressions_stay_fixed` 加 by-hotspot 真实 id 回钉（含清理）。
+- **测试验证**（本轮实跑）:
+  - 修复前红: `pytest test_action_ops_generate_api.py::test_generate_real_path_no_event_loop_400 test_mcp_write_tools.py::test_add_favorite_by_hotspot_real_id_created_then_idempotent -q` → **2 failed**（400 `asyncio.run() cannot be called from a running event loop`；500 `Error binding parameter 5: type 'HttpUrl' is not supported`），定向三文件 3 failed / 21 passed。
+  - 修复后: 三文件定向 `pytest backend/tests/test_action_ops_generate_api.py backend/tests/test_mcp_write_tools.py backend/tests/test_route_smoke.py -q` → **24 passed**。
+  - 扩展相关 9 文件（action_service / action_ops_generate / mcp_write_tools / mcp_default_exposure / mcp_tool_operation_resolution / run_receipt / async_sqlite_guard / api_layer_guard / route_smoke）→ **61 passed**。
+  - 全量 `.venv/bin/python3 -m pytest backend/tests -q` → **5496 passed / 5 skipped / 0 failed**（540.64s；收集 5501 = 本轮 +3 新用例 + 前序 commit 增量，见汇报对账）。
+  - 三门禁 `generate_meta.py --check` OK（58 jobs / 19 collectors / 85 routers / 158 services / 79 core_routers / 169 migrations / 21 mcp_tools）· `generate_agent_docs.py --check` OK · `check_prose_numbers.py --check` OK；`ruff check` 改文件 All checks passed；`git diff --check` OK。
+- **潜在风险**:
+  - ① `HotspotItem.url_str()` 对 `item.url` 为 None 不安全（字段必填 `HttpUrl`，`get_by_id` 构造成立即非空才走该分支；原 `or ""` 对 HttpUrl 本就不生效）。
+  - ② `to_thread` 后 `create_with_ai`（含 `_call_ai`→ai_hub LLM 调用）在工作线程跑：LLM 超时受原有 90s/provider 超时约束；DB 连接为 thread-local，工作线程独立连接（WAL）无共享冲突。
+  - ③ `finish_action` 未改：其路径无 `asyncio.run`（状态机纯同步），非同类缺陷。
+  - ④ 候选 1 的「`_valid_body_ops` id 类字段从临时库取真实 id」泛化未做（范围外/后续候选），本轮仅按 by-hotspot 专项 + route_smoke 回钉覆盖。
+  - ⑤ 活后端仍是旧代码（98ca5ea5），未重启；修复需下次重启部署后生效。
 ## [DEV-0609] 2026-12-28 · P2 批次 C：告警 ack 规则（未 ack 535→29）+ 410 错方法 405 + mcp 兼容键隐藏 + 3 处缺测补上
 
 - **时间**: 2026-12-28
@@ -359,21 +386,3 @@
   - 独立只读复核 `reviews/B-automation3-2026-12-25.md` → 总判 **成立**（阻断 0）；5 条非阻断备注已补（见计划「🔎 独立复核」段）；补后 4 文件 pytest 复跑 20 passed；R2 复验 成立（①-1..5 闭合）。
 - **潜在风险**: ① 全量后端 pytest 未复跑（定向 169；本机 sandbox-exec 18 项既有环境限制）；② `write_failures` 是进程内计数（重启归零），不含持久化；③ A4 的 schema 填充只覆盖 top-level `required`（nested object 留 {} 可能得 422——仍是非 5xx）；④ 独立只读复核已做：`reviews/B-automation3-2026-12-25.md` 总判 成立（阻断 0），5 条非阻断备注已补；⑤ weekly summary 未在远端 runner 实跑（本地 check_ci_workflows 语义过）。
 - **操作事故（已回滚）**: 为跑 A4 原型，用裸 python（未走 pytest/conftest 隔离）打了 67 个 valid-body 请求 → 写入活库 `backend/hotspot.db`（15 个 2xx）与 `hotspot-warm.db`、`llm-wiki-2.0/items/{s.md,s-03c7c0ac.md}`、`knowledge/concepts/s.md`。已按时间窗（12:03）全表扫描并逐条回滚：settings 2（feature.mcp、collection.refresh_interval_seconds，audit 记 from:null）、v1_cases 1、annotations 1、sm2_reviews 1、review_log 1、wiki_events 3、v1_evidence_receipts 1、audit_log 5、api_events 7、kl_queue 1、warm knowledge_items 1；3 个 filesystem 文件已删。回滚前全量备份在 `/tmp/hotspot_incident_backup_2026-12-25.db` / `/tmp/hotspot-warm_incident_backup_2026-12-25.db`；重扫 `%2026-12-25T12:03%` 两库零命中 + `PRAGMA integrity_check` = ok。教训已入 `~/.ai-usage/PITFALLS.md`。
-## [DEV-0596] 2026-12-25 · 自动化 A5 扩面：knowledge_intake job 静默 ok 盲区修复（job_runs.meta_json 可观测）
-
-- **时间**: 2026-12-25
-- **类型**: 自动化可观测性修复（承接 `docs/audit/AUTOMATION_REVIEW_2026-12-24.md` + `docs/superpowers/plans/2026-12-24-automation-remediation.md` A5；实现侧，复核待派）
-- **关联模块**: `jobs:knowledge_intake`, `tests:knowledge_intake_job_metrics`
-- **关联文件**: `backend/scheduler/jobs/maintenance.py`、`backend/tests/test_knowledge_intake_job_metrics.py`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`
-- **问题描述**: 自动化评审 A5「job 产出守卫」要求把 intel_extraction 已落地的 `outcome` 范式扩到其它「供给/产出型」job。排查发现：`advice_auto_tick`（`advice_tick.run_tick_job`）与 `knowledge_review_due_job` 已返回 dict 无需改造；`knowledge_intake_job`（K1 主线：已确认情报→知识→wiki，唯一自动推进点）仍返回 `None` → `@instrument_job` 不写 `job_runs.meta_json`，知识供给枯竭时「ok=没东西可沉淀」与「ok=发布 N 条」完全不可区分（与 intel_extraction 同类盲区，且 K1 分子近 7 日仅 1 条）。
-- **实现思路**: 与 intel_extraction 同构 —— `knowledge_intake_job` 返回类型 `None → dict`；新增 `_classify_intake_outcome(stats)` 把服务层统计归约成 `no_candidates`/`idempotent`/`generated`/`published`/`crashed` 五态；异常路径返回 `errors=1` 让 `@instrument_job` 记 `status=failed`（堵住「crashed 仍记 ok」）。关键决策：`stats["errors"]` 是服务层 `list[str]`（单条失败原因），落 job_runs 时归约成 `int` 计数（`errors=len(list)`），否则 `@instrument_job` 的 `errors>0→failed` 分支不生效。零业务逻辑变更（候选选取 / AI 调用 / 发布 / 熔断均不动）。
-- **核心变更**:
-  - `maintenance.knowledge_intake_job`: 返回 `dict`；新增 `_classify_intake_outcome()` 分类助手；metrics 落 `candidates/generated/published/idempotent/skipped_*/failed/errors/outcome`。
-  - 新增 `test_knowledge_intake_job_metrics.py` 4 用例（no_candidates / published / idempotent / crash→errors>0）。
-- **测试验证**（本轮实跑）:
-  - `.venv/bin/python -m pytest backend/tests/test_knowledge_intake_job_metrics.py backend/tests/test_intel_extraction_job_metrics.py -q` → **8 passed**（新增 4 + intel 4）。
-  - `.venv/bin/python -m pytest backend/tests/test_knowledge_intake_service.py -q` → **8 passed**（服务层无回归）。
-  - `.venv/bin/python -m pytest backend/tests/ -k "scheduler or job_registration or instrument or feature_gates or maintenance" -q` → **132 passed, 5277 deselected**。
-  - `ruff check backend/scheduler/jobs/maintenance.py backend/tests/test_knowledge_intake_job_metrics.py` → All checks passed。
-  - `generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）。
-- **潜在风险**: ① 全量后端 pytest 未复跑（本轮定向 132 + 20 passed；本机 sandbox-exec 18 项为既有环境限制，非回归）；② 独立只读 reviewer 复核待派（结论未出前不宣称收口）；③ A5 三个供给型 job 现已全部可观测，但「连续零产出→告警」的守卫（检测面）尚未建，仅保证产出字段落库可见。

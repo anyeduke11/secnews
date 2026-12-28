@@ -349,7 +349,7 @@ def test_missing_resource_routes_return_404_not_500(smoke_client: TestClient) ->
 
 
 def test_known_5xx_regressions_stay_fixed(smoke_client: TestClient) -> None:
-    """三条历史 5xx 的定点回归钉 (API_FULLSWEEP D1/D2/D3)。"""
+    """历史 5xx 的定点回归钉 (API_FULLSWEEP D1/D2/D3 + 2026-12-28 by-hotspot)。"""
     # 对照组: 不存在路径必须是 404（证明上面的 404 断言有区分力）
     assert smoke_client.get("/api/not-a-real-route").status_code == 404
 
@@ -366,6 +366,33 @@ def test_known_5xx_regressions_stay_fixed(smoke_client: TestClient) -> None:
     search = smoke_client.get("/api/knowledge/search", params={"q": "安全"})
     assert search.status_code == 200, search.text[:200]
     assert "results" in search.json()
+
+    # 2026-12-28 审计 §4.2: 真实 hotspot_id 走写入路径 —— 修复前 HttpUrl 对象
+    # 直接绑定 SQLite → 500；占位符 'smoke' 走 404 分支掩盖了该缺陷。
+    from backend.repository import db
+
+    hid = "smoke-by-hotspot-1"
+    now = "2026-12-28T00:00:00+00:00"
+    conn = db.get_connection()
+    conn.execute("DELETE FROM favorites WHERE hotspot_id = ?", (hid,))
+    conn.execute(
+        "INSERT OR REPLACE INTO hotspots "
+        "(id, title, summary, source, url, category, published_at, score, "
+        "fetched_at, is_fallback, quality_score, quality_flags, url_check_status, ingested_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (hid, "smoke by-hotspot", "summary", "smoke",
+         "https://example.com/smoke-by-hotspot-1", "ai", now, 50.0, now, 0, 80,
+         "[]", "pending", now),
+    )
+    fav = smoke_client.post("/api/favorites/by-hotspot", json={"hotspot_id": hid})
+    try:
+        assert fav.status_code == 200, fav.text[:200]
+        assert fav.json()["created"] is True
+        assert fav.json()["created_via"] == "mcp"
+    finally:
+        # 会话根库跨文件共享: 清掉临时行, 不给后续用例留脏数据
+        conn.execute("DELETE FROM favorites WHERE hotspot_id = ?", (hid,))
+        conn.execute("DELETE FROM hotspots WHERE id = ?", (hid,))
 
 
 def test_frontmatter_title_coercion_survives_non_string_yaml() -> None:

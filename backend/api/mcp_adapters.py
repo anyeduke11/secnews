@@ -195,7 +195,7 @@ async def add_favorite_by_hotspot(req: AddFavoriteByHotspotRequest):
             category=cat,
             title=item.title or "",
             source=item.source or "",
-            url=item.url or "",
+            url=item.url_str(),  # HttpUrl → str (SQLite 不接收 HttpUrl 对象)
             created_via="mcp",
         )
         result = {

@@ -150,3 +150,43 @@ def test_cubox_sync_optional(client, temp_db):
 
 # C-5 (v0.9.0 R2): create_alert_rule 用例随 alerts v1 HTTP 面退役删除 —
 # POST /api/alerts/rules 现由 410 垫片承接 (见 test_retired_endpoints_410.py)。
+
+
+def test_add_favorite_by_hotspot_real_id_created_then_idempotent(client, temp_db):
+    """POST /api/favorites/by-hotspot 真实 hotspot_id → 200; 重复 → created=False.
+
+    2026-12-28 审计 §4.2: HttpUrl 对象直接绑定 SQLite 抛 ProgrammingError → 500。
+    """
+    _insert_hotspot("h-by-1", "热点收藏")
+    res = client.post("/api/favorites/by-hotspot", json={"hotspot_id": "h-by-1"})
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["success"] is True
+    assert data["created"] is True
+    assert data["hotspot_id"] == "h-by-1"
+    assert data["created_via"] == "mcp"
+    conn = db.get_connection()
+    row = conn.execute(
+        "SELECT url, title, source, created_via FROM favorites WHERE hotspot_id = ?",
+        ("h-by-1",),
+    ).fetchone()
+    assert row is not None
+    assert row["url"] == "https://example.com/h-by-1"
+    assert row["title"] == "热点收藏"
+    assert row["source"] == "test"
+    assert row["created_via"] == "mcp"
+    # 重复调用: 幂等, created=False
+    res2 = client.post("/api/favorites/by-hotspot", json={"hotspot_id": "h-by-1"})
+    assert res2.status_code == 200, res2.text
+    assert res2.json()["created"] is False
+
+
+def test_add_favorite_by_hotspot_missing_is_404(client, temp_db):
+    """不存在的 hotspot_id → 404 (不写 favorites)。"""
+    res = client.post("/api/favorites/by-hotspot", json={"hotspot_id": "no-such-hotspot"})
+    assert res.status_code == 404
+    conn = db.get_connection()
+    row = conn.execute(
+        "SELECT 1 FROM favorites WHERE hotspot_id = ?", ("no-such-hotspot",)
+    ).fetchone()
+    assert row is None

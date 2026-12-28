@@ -38,6 +38,11 @@
   **接入方式**不是能力本身）；(b) HTTP 面也锁（付费墙后移，免费层写知识库消失）。
 - 代价：a=付费面叙事需强调 transport/集成价值；b=与 §6.3「知识库✅免费」冲突，
   需改设计方案。建议维持 a（表不动），但**定价页文案不得写「Wiki 写入付费」**。
+- **2026-12-28 P1 处置（自动审查 item 11）**: MCP 写工具直打业务路由的绕锁漏洞按
+  「MCP 付费面」补锁 — `_LOCKED_PREFIXES` 加入 `/api/favorites` `/api/annotations`
+  `/api/knowledge/items` `/api/wiki/write`（等价选项 b；`wiki_write` 的 HTTP 直连
+  写面随之锁）。若 owner 后续裁 a（wiki 写回免费），回退 = 从锁表删
+  `/api/wiki/write` 一行并把守卫测试 `_MCP_READ_POST_EXEMPT` 相应登记。
 
 **边界② proposals 前缀过度锁定**（观察池 N-2 同案）
 - 现状：`/api/proposals` 全写方法锁——但 `copilot-draft / draft-judgment / failed`

@@ -10,6 +10,8 @@ P95 远低于 100ms), 无缓存失效问题。
   /api/proposals (提案审批→双签 Run) /api/v1/artifacts (回执登记与校验)
 - Pi agent 执行体:      /api/agent-engine (旧 /api/agents 已于 v0.11.0 R1 转 410, 无需锁)
 - MCP debug 路由:       /api/mcp  (SSE 装配层在 main.py 判定, 过期不挂载)
+- MCP 21 tools 写面:    /api/favorites /api/annotations /api/knowledge/items
+  /api/wiki/write 的写方法 (与 /api/mcp 合集覆盖 7 个写工具; 2026-12-28 P1 修复)
 - 告警闭环 ack:         /api/observability/alerts 的 POST (浏览 GET 免费)
 「研判队列」按切分表属免费域 — intel/advice 写面不锁 (口径登记 DEV-0551,
 FR-18 定价页素材须与此一致)。
@@ -46,6 +48,12 @@ _LOCKED_PREFIXES: dict[str, frozenset[str]] = {
     "/api/v1/artifacts": _WRITE_METHODS,
     "/api/agent-engine": _WRITE_METHODS,
     "/api/mcp": _WRITE_METHODS,
+    # v0.11.0 P1 修复 (2026-12-28 自动审查 item 11): MCP 写工具直打到这些业务
+    # 路由, 只锁 /api/mcp 时 5 个写工具可绕付费墙 → 按切分表「行域」补锁。
+    "/api/favorites": _WRITE_METHODS,
+    "/api/annotations": _WRITE_METHODS,
+    "/api/knowledge/items": _WRITE_METHODS,
+    "/api/wiki/write": _WRITE_METHODS,
     "/api/observability/alerts": frozenset({"POST"}),
 }
 

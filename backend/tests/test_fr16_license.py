@@ -232,6 +232,44 @@ def test_locked_rule_table_pinning():
     # 读面直通 (免费=只读浏览) + 建议起草域不锁 (研判免费口径, DEV-0551)
     assert locked_rule("/api/v1/artifacts", "GET") is None
     assert locked_rule("/api/proposals/1/approve", "POST") == "/api/proposals"
+    # v0.11.0 P1 修复: MCP 写工具直打的 4 个前缀纳入锁表; 只读类 POST 仍免费
+    for p in ("/api/favorites", "/api/annotations",
+              "/api/knowledge/items", "/api/wiki/write"):
+        for m in W:
+            assert locked_rule(p, m) == p, (p, m)
+    assert locked_rule("/api/wiki/search", "POST") is None
+    assert locked_rule("/api/wiki/trace", "POST") is None
+
+
+# MCP_TOOLS 里 category=read 但走 POST 的只读工具 (不吃付费墙; 显式豁免锁死)
+_MCP_READ_POST_EXEMPT = {"wiki_search", "db_trace"}
+
+
+def test_mcp_non_get_tools_locked_or_exempt():
+    """MCP_TOOLS 里所有非 GET 工具: 必须命中锁表, 或在只读豁免名单内 (钉死名单)。
+
+    v0.11.0 P1 修复 (2026-12-28 自动审查 item 11): 此前 /api/mcp 只锁 MCP debug
+    路由, add_favorite / remove_favorite / add_annotation / update_knowledge_item /
+    wiki_write 5 个写工具直打业务路由可绕付费墙。
+    """
+    from backend.api.mcp_types import MCP_TOOLS
+
+    non_get = [t for t in MCP_TOOLS if t["method"] != "GET"]
+    unlocked = [
+        t["name"] for t in non_get
+        if t["name"] not in _MCP_READ_POST_EXEMPT
+        and locked_rule(t["fastapi_path"], t["method"]) is None
+    ]
+    assert unlocked == [], f"MCP 非 GET 工具可绕锁: {unlocked}"
+    # 豁免名单只许放行「只读类 POST」, 写工具永不得进名单 (防名单静默扩大)
+    by_name = {t["name"]: t for t in MCP_TOOLS}
+    for name in _MCP_READ_POST_EXEMPT:
+        assert name in by_name, f"豁免名单里的工具不在 MCP_TOOLS: {name}"
+        assert by_name[name]["category"] == "read", f"{name} 是写工具, 不得豁免"
+    actual_read_post = {
+        t["name"] for t in non_get if t["category"] == "read"
+    }
+    assert actual_read_post == _MCP_READ_POST_EXEMPT
 
 
 def test_gate_mounted_in_production_app():

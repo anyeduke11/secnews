@@ -341,9 +341,14 @@ jobs:
         # 没有任何机械校验。这里用 pip-audit -r 直接解析该文件 (会自动解析传递依赖),
         # 使 requirements-optional.txt 的下限约束从"注释承诺"变成可验证门禁。
         # 保持报告模式 (与上方 weekly 审计一致), 发现漏洞发 ::warning::。
+        # 2026-12-28 P1 修复: CVE-2026-137940 (pillow 13.0.0) 实查无修复版
+        # (PyPI 最新 13.0.0 / advisory fix_versions=[]) → 显式单条 ignore 使
+        # optional 审计转绿 (rc=0), 理由见 SECURITY_AUDIT.md §3.9 与
+        # requirements-optional.txt 注释; 非静默放行 (ID 在册可审).
         run: |
           set +e
-          OPT_OUT=$(python -m pip_audit -r backend/requirements-optional.txt --format json 2>/tmp/optional_audit.stderr)
+          OPT_OUT=$(python -m pip_audit -r backend/requirements-optional.txt --format json \
+            --ignore-vuln CVE-2026-137940 2>/tmp/optional_audit.stderr)
           OPT_RC=$?
           set -e
           if [ -z "$OPT_OUT" ]; then

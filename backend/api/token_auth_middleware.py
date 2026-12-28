@@ -26,6 +26,7 @@ from backend.api.api_token import (
     API_TOKEN_EXEMPT_PATHS,
     API_TOKEN_HEADER,
     resolve_api_token,
+    resolve_fetch_token,
 )
 from backend.observability import log_event
 
@@ -36,6 +37,13 @@ from backend.observability import log_event
 # FastAPI StaticFiles 挂载, 前缀集合固定)。
 _PUBLIC_PATH_PREFIXES = ("/assets/", "/static/")
 _PUBLIC_PATHS = frozenset({"/", "/favicon.ico", "/favicon.svg"})
+
+
+def _fetch_scoped_paths() -> frozenset[str]:
+    """builtin_fetch 端点白名单的静态路径集 (fetch token 只许 GET 这些路径)."""
+    from backend.agent_engine.tools_registry import registry
+
+    return frozenset(e.path for e in registry() if e.method == "GET")
 
 
 class TokenAuthMiddleware(BaseHTTPMiddleware):
@@ -85,6 +93,17 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
             supplied.encode("utf-8"), expected.encode("utf-8")
         ):
             return await call_next(request)
+        # v0.11.0 P1 修复: 引擎取数只读凭据 (scope = GET + builtin_fetch 白名单)
+        if supplied and request.method.upper() == "GET":
+            fetch_expected = resolve_fetch_token()
+            if (
+                fetch_expected
+                and path in _fetch_scoped_paths()
+                and secrets.compare_digest(
+                    supplied.encode("utf-8"), fetch_expected.encode("utf-8")
+                )
+            ):
+                return await call_next(request)
         log_event(
             "api_auth_rejected",
             method=request.method,

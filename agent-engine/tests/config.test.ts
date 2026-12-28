@@ -81,4 +81,19 @@ describe("配置加载", () => {
     expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest", AGENT_ENGINE_TOOLS: "none" }).tools).toEqual([]);
     expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest", AGENT_ENGINE_TOOLS: " , " }).tools).toEqual([]);
   });
+
+  it("取数凭据: 默认用只读 fetch token; 显式 opt-in 的 admin token 优先", () => {
+    const fetchOnly = loadConfig({
+      AGENT_ENGINE_TOKEN: "devtest",
+      AGENT_ENGINE_FETCH_TOKEN: "fetch-tok",
+    });
+    expect(fetchOnly.backendToken).toBe("fetch-tok");
+    const both = loadConfig({
+      AGENT_ENGINE_TOKEN: "devtest",
+      AGENT_ENGINE_FETCH_TOKEN: "fetch-tok",
+      HOTSPOT_API_TOKEN: "admin-tok",
+    });
+    expect(both.backendToken).toBe("admin-tok");
+    expect(loadConfig({ AGENT_ENGINE_TOKEN: "devtest" }).backendToken).toBe("");
+  });
 });

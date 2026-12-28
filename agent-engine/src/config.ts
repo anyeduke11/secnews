@@ -123,9 +123,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EngineConfig {
     tools,
     toolRegistryPath: (env.AGENT_ENGINE_TOOL_REGISTRY ?? "").trim() || defaultToolRegistryPath(agentDir),
     backendBaseUrl: (env.AGENT_ENGINE_BACKEND_BASE_URL ?? "").trim() || DEFAULT_BACKEND_BASE_URL,
-    // B-4 (DEV-0518): 后端默认 token 启用后, builtin_fetch 须带 Bearer 才能取数;
-    // supervisor._env 注入的是后端 resolve_api_token() 已解析值, 引擎不自行生成。
-    backendToken: (env.HOTSPOT_API_TOKEN ?? "").trim(),
+    // B-4 (DEV-0518): 后端默认 token 启用后, builtin_fetch 须带 Bearer 才能取数。
+    // v0.11.0 P1: supervisor 默认注入 scope 受限的只读 fetch token
+    // (AGENT_ENGINE_FETCH_TOKEN); 显式 opt-in 的 admin token (HOTSPOT_API_TOKEN)
+    // 优先 — builtin_act 写回仍需它。
+    backendToken:
+      (env.HOTSPOT_API_TOKEN ?? "").trim() || (env.AGENT_ENGINE_FETCH_TOKEN ?? "").trim(),
     auditLogPath: (env.AGENT_ENGINE_AUDIT_LOG ?? "").trim() || defaultAuditLog(),
     // B1~B4 策略文件 (缺失时 loadToolPolicy 回落 fail-closed, 见 toolguard.ts)
     toolPolicyPath: (env.AGENT_ENGINE_TOOL_POLICY ?? "").trim() || defaultToolPolicyPath(agentDir),

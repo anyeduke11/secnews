@@ -116,6 +116,11 @@ JOB_TO_EXTENSION: dict[str, str] = {
 # 实测爆炸半径 0: 当前 9 个扩展名全部在 TOML 中显式声明。
 _DEFAULT_GATES: dict[str, bool] = dict.fromkeys(_EXTENSION_NAMES, False)
 
+# 纯兼容键 (v0.11.0 P1-6 后 P2 收口): 已被升 core 无条件注册的扩展
+# (MCP 4 router), 仅因历史 TOML/env 仍需解析而保留; 不是真实可控开关
+# — 不在 /api/settings/feature-gates 列表展示 (空转开关误导用户)。
+_COMPAT_GATE_NAMES: frozenset[str] = frozenset({"mcp"})
+
 _GATES_CACHE: dict[str, bool] | None = None
 _GATES_MTIME_NS: int | None = None
 _GATES_CHECKED_AT: float = 0.0
@@ -211,6 +216,11 @@ def extension_names() -> list[str]:
     return list(_EXTENSION_NAMES)
 
 
+def visible_extension_names() -> list[str]:
+    """展示面 gate 名 (排除纯兼容键 — 它们不再是真实开关)。"""
+    return [name for name in _EXTENSION_NAMES if name not in _COMPAT_GATE_NAMES]
+
+
 def toml_explicit_keys() -> set[str]:
     """feature_gates.toml 中显式声明过的扩展键集合 (source=toml 判定用)。"""
     try:
@@ -294,6 +304,7 @@ __all__ = [
     "EXTENSION_JOBS",
     "EXTENSION_ROUTERS",
     "JOB_TO_EXTENSION",
+    "_COMPAT_GATE_NAMES",
     "env_overrides",
     "extension_names",
     "get_enabled_extensions",
@@ -303,4 +314,5 @@ __all__ = [
     "reset_gates",
     "set_toml_gate",
     "toml_explicit_keys",
+    "visible_extension_names",
 ]

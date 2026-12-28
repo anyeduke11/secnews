@@ -36,12 +36,19 @@ class TestFeatureGates:
         r = client.get("/api/settings/feature-gates")
         assert r.status_code == 200
         items = r.json()["items"]
-        # 9 gate (v0.8.10 P0-a: dsh 键随 A5 裁决退役; P0-b B2: agent_engine 新增;
-        # v0.9.0 C-5 第二批: tech_stack 扩展域整体退役)
-        assert len(items) == 9
-        item = next(i for i in items if i["name"] == "mcp")
+        # 8 展示 gate: 9 键里 mcp 是纯兼容键 (MCP 路由已升 core) → 不展示
+        assert len(items) == 8
+        assert "mcp" not in {i["name"] for i in items}
+        item = next(i for i in items if i["name"] == "secnews")
         assert item["source"] in ("default", "toml", "env")
         assert item["effective_scope"] in ("runtime", "startup")
+
+    def test_mcp_compat_key_still_parseable_but_hidden(self, client):
+        """兼容键语义: 不展示在列表, 但扩展名仍可解析 (旧 TOML/env 引用可解)。"""
+        import backend.extensions as ext
+
+        assert "mcp" in ext.extension_names()
+        assert "mcp" not in ext.visible_extension_names()
 
     def test_put_unknown_gate_404(self, client):
         r = client.put("/api/settings/feature-gates/nope", json={"enabled": True})

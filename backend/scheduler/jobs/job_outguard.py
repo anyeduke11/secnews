@@ -127,6 +127,10 @@ def _insert_zero_output_alert(job_type: str, det: dict) -> int | None:
     ).fetchone()
     if existing and existing["cooldown_until"] > now.isoformat():
         return None
+    # v0.11.0 P2 ack 规则①: 同 (metric, level) 旧未 ack 顶替 (不删行)
+    from backend.services.observability_alert_service import supsede_stale_unacked
+
+    supsede_stale_unacked(conn, metric=metric, level="warn", now_iso=now.isoformat())
     conn.execute(
         "INSERT INTO observability_alerts "
         "(level, metric, value, threshold, window_minutes, detail, "

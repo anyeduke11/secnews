@@ -19,6 +19,7 @@ Bearer <apiKey>`` 即可通行, 引擎零 TS 改动; 显式关闭态 (env="") �
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -75,11 +76,17 @@ def settings_payload() -> dict[str, Any]:
 
 
 def _write_if_changed(path: Path, payload: dict[str, Any]) -> Path:
-    """幂等写入: 内容一致不重写, 避免每次启动都改 mtime。"""
+    """幂等写入: 内容一致不重写 (mtime 幂等); 物化文件恒 0600。
+
+    0600 是 agentDir 产物纪律 (models.json 含回环 apiKey): 既有文件可能是旧
+    umask (0644) 建的 — 幂等短路分支也要纠正权限, 否则旧盘权限永远漂着。
+    """
     text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     if path.is_file() and path.read_text(encoding="utf-8") == text:
+        os.chmod(path, 0o600)
         return path
     path.write_text(text, encoding="utf-8")
+    os.chmod(path, 0o600)
     return path
 
 

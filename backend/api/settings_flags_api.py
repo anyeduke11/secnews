@@ -2,7 +2,8 @@
 
 路由清单
 --------
-- ``GET /api/settings/feature-gates``        9 gate 全量 (name/enabled/source/effective_scope)
+- ``GET /api/settings/feature-gates``        8 gate 展示 (name/enabled/source/effective_scope;
+  ``mcp`` 是纯兼容键, 不展示 — P1-6 后 MCP 路由已升 core 无条件注册)
 - ``PUT /api/settings/feature-gates/{name}`` 写 TOML + audit_log; env 覆盖时 409
 
 source 语义: default=白名单默认 / toml=TOML 显式 / env=HOTSPOT_FEATURE_GATES 覆盖 (TOML 写入无效)。
@@ -39,7 +40,7 @@ def _list_gates() -> dict:
     overrides = ext.env_overrides()  # {"extensions": {...}} 或 {}
     env_keys = set((overrides.get("extensions") or {}).keys())
     items = []
-    for name in ext.extension_names():
+    for name in ext.visible_extension_names():
         enabled = ext.is_extension_enabled(name)
         source = "env" if name in env_keys else (
             "toml" if name in ext.toml_explicit_keys() else "default"

@@ -130,6 +130,30 @@ class TestAgentDir:
         ensure_agent_dir(cfg)
         assert target.stat().st_mtime_ns == before
 
+    def test_models_json_mode_is_0600(self, tmp_path):
+        """models.json 含回环 apiKey — 物化文件必须 0600 (同 tools-registry 纪律)。"""
+        from backend.agent_engine.agentdir import ensure_agent_dir
+
+        cfg = self._cfg(tmp_path)
+        ensure_agent_dir(cfg)
+        target = cfg.agent_dir / "models.json"
+        assert (target.stat().st_mode & 0o777) == 0o600
+
+    def test_stale_wide_mode_is_corrected_without_rewrite(self, tmp_path):
+        """旧盘 0644 的 models.json 同内容也要纠回 0600 (幂等短路不放过权限)。"""
+        import os
+
+        from backend.agent_engine.agentdir import ensure_agent_dir
+
+        cfg = self._cfg(tmp_path)
+        ensure_agent_dir(cfg)
+        target = cfg.agent_dir / "models.json"
+        os.chmod(target, 0o644)
+        before = target.stat().st_mtime_ns
+        ensure_agent_dir(cfg)
+        assert (target.stat().st_mode & 0o777) == 0o600
+        assert target.stat().st_mtime_ns == before  # 内容未变, 不重写
+
 
 # ------------------------------------------------------------------ supervisor
 class _FakeProc:

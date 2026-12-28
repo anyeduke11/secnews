@@ -267,6 +267,12 @@ async def observability_threshold_check_job() -> None:
             ).fetchone()
             if existing and existing["cooldown_until"] > now.isoformat():
                 return None  # cooldown 期间跳过
+            # v0.11.0 P2 ack 规则①: 同 (metric, level) 旧未 ack 顶替 (不删行)
+            from backend.services.observability_alert_service import supsede_stale_unacked
+
+            supsede_stale_unacked(
+                conn, metric=breach.metric, level=breach.level, now_iso=now.isoformat()
+            )
             conn.execute(
                 "INSERT INTO observability_alerts "
                 "(level, metric, value, threshold, window_minutes, detail, "
@@ -360,8 +366,10 @@ ALERT_ACK_SLA_HOURS = 24
 
 
 async def alert_ack_sla_job() -> None:
-    """critical 且未 ack 超过 24h 的告警: 逐条走 dispatch 升级提醒 + 审计留痕。
+    """告警 ack 周期任务: ack 规则扫存量 + critical 24h 未 ack 升级提醒。
 
+    - v0.11.0 P2 ack 规则扫: 同 (metric, level) 只留最新指标型未 ack +
+      warn 未 ack 超 7 天自动 ack (见 ``observability_alert_service``)。
     - 防刷屏: 升级时间戳写进行 detail JSON (`escalated_at`), 同一条每 24h 最多
       升级一次; ack 后自然出局 (acked=0 才扫)。
     - 时间比较同格式纪律 (DEV-0550 R1 P3-1 教训): 两侧都用 Python isoformat,
@@ -381,6 +389,22 @@ async def alert_ack_sla_job() -> None:
             from backend.repository.db import get_connection
 
             conn = get_connection()
+            # v0.11.0 P2 ack 规则: 存量顶替 + warn 超龄 (幂等, 周期扫防累积)
+            try:
+                from backend.services.observability_alert_service import (
+                    WARN_ACK_AGE_DAYS,
+                    apply_ack_rules_sweep,
+                )
+
+                swee_p = apply_ack_rules_sweep(
+                    conn,
+                    now_iso=now.isoformat(),
+                    warn_cutoff_iso=(now - timedelta(days=WARN_ACK_AGE_DAYS)).isoformat(),
+                )
+                if swee_p.get("superseded") or swee_p.get("warn_ageout"):
+                    _logger.info(f"alert_ack_sla_job: ack rules sweep={swee_p}")
+            except Exception as e:
+                _logger.warning(f"alert_ack_sla_job ack rules sweep failed: {e}")
             rows = conn.execute(
                 "SELECT id, metric, value, threshold, window_minutes, detail, fired_at "
                 "FROM observability_alerts "

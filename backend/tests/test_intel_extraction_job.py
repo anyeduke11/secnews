@@ -82,8 +82,23 @@ async def test_intel_extraction_job_single_failure_does_not_abort_batch(monkeypa
 
 
 @pytest.mark.asyncio
-async def test_intel_extraction_job_rejected_anchor_not_auto_confirmed(monkeypatch) -> None:
-    """Item #26: 闸门 rejected 锚点即使 conf ≥ 0.9 也不 auto confirm; allowed 照常。"""
+async def test_intel_extraction_job_rejected_anchor_not_auto_confirmed(
+    temp_db, monkeypatch
+) -> None:
+    """Item #26/#34: 闸门 rejected 锚点即使 conf ≥ 0.9 也不 auto confirm; allowed 照常。"""
+    from backend.repository import db
+
+    conn = db.get_connection()
+    for hid, gate in (("h-rej", "rejected"), ("h-ok", "allowed")):
+        conn.execute(
+            "INSERT INTO hotspots (id, title, source, url, category, published_at, "
+            "fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (hid, "t", "s", f"https://example.com/{hid}", "security",
+             "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
+             "2026-01-01T00:00:00+00:00", "vulnerability", gate),
+        )
+    conn.commit()
+
     monkeypatch.setattr(maintenance, "_intel_auto_confirm_conf", lambda: 0.9)
     monkeypatch.setattr(maintenance, "_intel_draft_queue_cap", lambda: 0)
     confirmed: list[str] = []
@@ -111,6 +126,107 @@ async def test_intel_extraction_job_rejected_anchor_not_auto_confirmed(monkeypat
     assert confirmed == ["i-h-ok"]
     assert result["created"] == 2
     assert result["confirmed"] == 1
+
+
+@pytest.mark.asyncio
+async def test_intel_extraction_job_pending_error_unknown_not_auto_confirmed(
+    temp_db, monkeypatch
+) -> None:
+    """Item #34: 仅 allowed 可自动确认; pending/error/未知/缺失快照状态全部拒绝。"""
+    from backend.repository import db
+
+    conn = db.get_connection()
+    for hid, gate in (
+        ("h-allowed", "allowed"),
+        ("h-pending", "pending"),
+        ("h-error", "error"),
+        ("h-unknown", "weird"),
+        ("h-empty", ""),
+    ):
+        conn.execute(
+            "INSERT INTO hotspots (id, title, source, url, category, published_at, "
+            "fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (hid, "t", "s", f"https://example.com/{hid}", "security",
+             "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
+             "2026-01-01T00:00:00+00:00", "vulnerability", gate),
+        )
+    conn.commit()
+
+    monkeypatch.setattr(maintenance, "_intel_auto_confirm_conf", lambda: 0.9)
+    monkeypatch.setattr(maintenance, "_intel_draft_queue_cap", lambda: 0)
+    confirmed: list[str] = []
+    monkeypatch.setattr(
+        intel_service,
+        "list_hotspot_candidates",
+        lambda **_kw: [
+            {"id": "h-allowed", "gate_status": "allowed"},
+            {"id": "h-pending", "gate_status": "pending"},
+            {"id": "h-error", "gate_status": "error"},
+            {"id": "h-unknown", "gate_status": "weird"},
+            {"id": "h-empty", "gate_status": ""},
+            {"id": "h-missing-key"},
+        ],
+    )
+    monkeypatch.setattr(
+        intel_service,
+        "create_draft_from_hotspot",
+        lambda hotspot, **_kw: {"id": f"i-{hotspot['id']}", "confidence": 0.95},
+    )
+    monkeypatch.setattr(
+        intel_service,
+        "confirm",
+        lambda item_id, **_kw: confirmed.append(item_id),
+    )
+
+    result = await maintenance.intel_extraction_job()
+
+    assert confirmed == ["i-h-allowed"]
+    assert result["created"] == 6
+    assert result["confirmed"] == 1
+
+
+@pytest.mark.asyncio
+async def test_intel_extraction_job_gate_read_failure_fails_closed(
+    temp_db, monkeypatch
+) -> None:
+    """Item #34: 确认前读库异常必须 fail-closed (不确认) 并记 warning 日志。"""
+    from backend.logging_config import logger as loguru_logger
+    from backend.repository import db
+
+    conn = db.get_connection()
+    conn.execute("DROP TABLE hotspots")
+    conn.commit()
+
+    monkeypatch.setattr(maintenance, "_intel_auto_confirm_conf", lambda: 0.9)
+    monkeypatch.setattr(maintenance, "_intel_draft_queue_cap", lambda: 0)
+    confirmed: list[str] = []
+    monkeypatch.setattr(
+        intel_service,
+        "list_hotspot_candidates",
+        lambda **_kw: [{"id": "h-ok", "gate_status": "allowed"}],
+    )
+    monkeypatch.setattr(
+        intel_service,
+        "create_draft_from_hotspot",
+        lambda hotspot, **_kw: {"id": "i-h-ok", "confidence": 0.95},
+    )
+    monkeypatch.setattr(
+        intel_service,
+        "confirm",
+        lambda item_id, **_kw: confirmed.append(item_id),
+    )
+
+    messages: list[str] = []
+    handler_id = loguru_logger.add(messages.append, level="WARNING", format="{message}")
+    try:
+        result = await maintenance.intel_extraction_job()
+    finally:
+        loguru_logger.remove(handler_id)
+
+    assert confirmed == []
+    assert result["created"] == 1
+    assert result["confirmed"] == 0
+    assert any("fail-closed" in m and "h-ok" in m for m in messages)
 
 
 @pytest.mark.asyncio

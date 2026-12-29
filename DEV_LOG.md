@@ -1,9 +1,37 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0597_DEV-0597.md`](docs/devlog/archive-DEV-0597_DEV-0597.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0598_DEV-0598.md`](docs/devlog/archive-DEV-0598_DEV-0598.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0612] 2026-12-30 · Item #34 每日变更回顾 P1：准入闸门由「排除 rejected」收紧为「仅 allowed」+ 读库 fail-closed
+
+- **时间**: 2026-12-30
+- **类型**: 准入闸门缺陷修复 + 读库 fail-closed + 缺测补齐
+- **关联模块**: `backend:intel_repo`, `backend:scheduler`, `backend:tests`
+- **关联文件**: `backend/repository/intel_repo.py`、`backend/scheduler/jobs/maintenance.py`、`backend/tests/test_intel_service.py`、`backend/tests/test_intel_extraction_job.py`、`backend/tests/test_intel_extraction_job_metrics.py`、`backend/tests/test_advice_auto_tick.py`、`backend/tests/test_intel_api.py`
+- **问题描述**: 候选查询 `list_hotspot_candidates` 仅 `gate_status != 'rejected'`、自动确认前守卫 `_intel_anchor_gate_rejected` 仅判 `== 'rejected'`，两条准入路径均放行 `pending`/`error`（以及未知/缺失状态），且守卫读库异常 fail-open。隔离库实测：`pending`/`error` 锚点均进入候选并被提取 job 与 backlog sweep 自动确认（`source='auto'`）。
+- **实现思路**:
+  - 准入语义收紧为「白名单」：仅 `gate_status='allowed'` 可进入候选、可自动确认；`pending`/`error`/`rejected`/未知/缺失一律拒绝。
+  - 候选查询改 `h.gate_status = 'allowed'`；确认前守卫改为 `_intel_anchor_gate_allowed`：候选快照带 `gate_status` 时必须为 `allowed`，随后仍新鲜读库双查，库中行缺失或状态非 `allowed` 均拒绝；读库异常记 warning 并返回 False（fail-closed，不自动确认）。
+  - `intel_extraction_job` 与 `_run_intel_backlog_sweep` 两处消费点统一改用该守卫；无锚点的人工 draft 维持原语义（不走锚点闸门）。
+- **核心变更**:
+  - `backend/repository/intel_repo.py:88-106`: `list_hotspot_candidates` 由 `!= 'rejected'` 改为 `= 'allowed'`。
+  - `backend/scheduler/jobs/maintenance.py:97-122`: `_intel_anchor_gate_rejected` → `_intel_anchor_gate_allowed`（白名单 + 读库失败 fail-closed + warning 日志）。
+  - `backend/scheduler/jobs/maintenance.py:194-202, 401-412`: 提取 job 与 backlog sweep 改用 `not _intel_anchor_gate_allowed(...)` 跳过自动确认。
+  - 测试: `test_intel_service.py` 候选白名单（pending/error/rejected/未知/空串仅 allowed 入）；`test_intel_extraction_job.py` 新增 pending/error/未知/缺失拒绝 + 读库失败 fail-closed（含日志断言）；`test_advice_auto_tick.py` 新增 sweep 白名单 + 读库失败 fail-closed；`test_intel_api.py` 对照组补 allowed 锚点行；`test_intel_extraction_job_metrics.py` 补 allowed 锚点行。旧测试 `test_list_hotspot_candidates_filters_domain_and_anchored` 与 `test_extracted_metrics_recorded` 此前依赖「默认 pending/无锚点行也放行」的旧契约，按新契约补 `gate_status='allowed'` 数据后保留。
+- **测试验证**（本轮实跑，`/Users/duke/Documents/hotspot/.venv/bin/python3`）:
+  - 改前复现: 隔离库脚本实测候选返回 `[('h-allowed','allowed'),('h-pending','pending'),('h-error','error')]`；守卫对 pending/error/缺失行/读库异常均返回 False（放行）；提取 job 与 backlog sweep 均把 pending/error 自动确认为 `('confirmed','auto')`。
+  - 改前基线: 同 5 文件定向 `pytest backend/tests/test_intel_service.py backend/tests/test_intel_extraction_job.py backend/tests/test_intel_extraction_job_metrics.py backend/tests/test_advice_auto_tick.py backend/tests/test_intel_gate_service.py -q` → **73 passed**。
+  - 改后: 同命令 → **77 passed**（+4 新用例）。
+  - 相邻回归: `pytest backend/tests/test_intel_api.py backend/tests/test_intel_confirm_source_guard.py backend/tests/test_intel_domain.py backend/tests/test_intel_domain_golden.py backend/tests/test_intel_domain_retag.py backend/tests/test_hotspot_repo.py backend/tests/test_fr14_migration_down.py backend/tests/test_fr14_readonly_guard.py backend/tests/test_fr14_silent_pass.py -q` → **95 passed**。
+  - `ruff check` 改文件 → All checks passed；`git diff --check` → 无输出。
+  - 活库只读盘点（`mode=ro`）: rejected 锚点却 confirmed 共 7 条（近 7 日 5 条，2026-12-23 起）；ID 与明细见本轮交付报告，未改活库。
+- **潜在风险**:
+  - 存量 7 条违规 confirmed 仍留在活库，待 owner 授权后清理（建议回退为 draft 或按人工口径归档），本轮未动生产数据。
+  - 自动确认口径收紧后，`pending`/`error` 锚点的存量 draft 不会被 sweep 自动确认，需等 gate 重试判定为 `allowed` 后下轮 sweep 才会推进（预期行为）。
+  - 无锚点（`anchor_hotspot_id` 为空）的人工 draft 不经过锚点闸门，仍可按既有 `status_source` 规则被 sweep 处理；如要求所有自动确认都必须有 allowed 锚点，需另行裁决。
+  - 活后端未重启，新代码需下次部署加载后生效。
 ## [DEV-0611] 2026-12-29 · crawl4ai 启动失败分支泄漏修复 + 启动失败退避 + 测试
 
 - **时间**: 2026-12-29
@@ -354,29 +382,3 @@
   - `.venv/bin/ruff check`（3 个代码/测试文件）→ All checks passed
   - 门禁：`generate_meta --check` OK（58 jobs / 19 collectors / 85 routers / 158 services / 79 core_routers / 169 migrations / 21 mcp_tools）；`generate_agent_docs --check`、`check_prose_numbers --check`、`check_docstrings`（369 模块）、`check_warm_refs`、`check_ci_workflows` 全 OK；`git diff --check` 通过
 - **潜在风险**: ① 告警是进程内阈值扫描写入 DB，需后端运行到每小时挂点才会触发（停机会先表现为 job_runs 缺行）；② cooldown 6h、连续阈 3 轮为固定常量，暂未提供配置项；③ 仅覆盖 3 个供给型 job，其他 job 未纳入；④ 告警直写 `observability_alerts`，前端 30s 轮询可见但未走统一 SSE/外部渠道发射；⑤ 独立只读复核 R1 成立，3 条可收紧项回改后 R2 复验成立（见 `reviews/B-automation4-2026-12-25.md`）；活库重启后的真实定时触发与前端渲染仍待部署后观察；⑥ 工作树含并行会话未提交改动，本轮验证以其为基线。
-## [DEV-0598] 2026-12-25 · 健康体检回改：P1-7 过时测试对齐 + gateway 拆回 1375 守卫内 + security_graph 顺序 flake 根因修复（+ maintenance 守卫回压）
-
-- **时间**: 2026-12-25
-- **类型**: 测试修复 + 拆分回改 + flake 根因修复（修复全量后端测试 3 个 failed；承接 DEV-0590 / DEV-0596）
-- **关联模块**: `agent_engine:supervisor-env`, `ai_hub:pi-outbound`, `tests:security_graph`, `jobs:maintenance`
-- **关联文件**: `backend/tests/test_b4_auth_default.py`、`backend/services/ai_hub/gateway.py`、`backend/services/ai_hub/outbound.py`、`backend/tests/test_security_graph.py`、`backend/scheduler/jobs/maintenance.py`
-- **问题描述**: 全量后端测试 3 failed —— ① `test_supervisor_env_injects_resolved_token` 仍断言旧行为（自动回填 `HOTSPOT_API_TOKEN`），而 DEV-0590 P1-7 已把 `supervisor._env` 改白名单、默认不回填（仅 `AGENT_ENGINE_INJECT_BACKEND_TOKEN=1` opt-in）；② `test_large_file_guard` 报 `gateway.py` 1401 行 > 登记上限 1375（DEV-0590 的 `_call_pi_print` 直接写进 gateway）；③ `test_build_graph_empty_returns_stats` 顺序相关 flake：全量跑读到 `techniques == 867`（与脏会话根库同值），单独跑 / 整文件跑通过。修完 ② 后守卫又报 `maintenance.py` 1615 > 1599（DEV-0596 新增 metrics 代码 + docstring 净 +74 行）。
-- **实现思路**:
-  - ① 按 P1-7 契约改测试：默认 `"HOTSPOT_API_TOKEN" not in _env(cfg)`，`AGENT_ENGINE_INJECT_BACKEND_TOKEN=1` 时才等于解析后的 `sup-tok`（未改生产代码）。
-  - ② `gateway.py` 瘦身回守卫内：把 `_call_pi_print` 的编排（prepare → compile → `run_pi_print` → 审计 → rehydrate）移入 `ai_hub/outbound.py::call_pi_print`；`LLMService._call_pi_print` 仅 7 行委托（保留测试对 `LLMService()._call_pi_print(...)` 的调用面）；chat 分支去掉 `serialize_messages_to_prompt` 局部 import（outbound 缺省即用）；`outbound.py` 内 `run_pi_print` 仍**函数内**惰性 import，保住 `monkeypatch.setattr(pi_transport, "run_pi_print")` 测试缝；删 gateway 不再使用的 `import asyncio`。行为不变：prepare 仍在 try 之外、`PiOutboundBlocked` 在 spawn 前上抛、失败先 `record_result(ok=False)` 再 raise、`--no-tools` 默认仍在 `pi_transport.run_pi_print`。
-  - ③ `test_security_graph.py` 本地 `temp_db` fixture 切 `config.db_path` 后**未先 `db.close_db()`** → `get_connection()` 线程本地缓存连接仍指向会话根库（被别的测试灌了 867 条 technique）→ `init_db()` / 查询全读旧库。补 `db.close_db()`（与 conftest 的 `temp_db` 同构）。探针验证：先往会话根写 1 条 technique → 未修时 `assert 1 == 0` 复现；修后 11 passed。
-  - ④ `maintenance.py` 回到 1599 内：仅压缩 DEV-0596 新增的 docstring 行（不改一行可执行代码），1615 → 1596。
-- **核心变更**:
-  - `backend/tests/test_b4_auth_default.py`: `test_supervisor_env_injects_resolved_token` → `..._only_when_opted_in`（默认不注入 + opt-in 注入双断言）。
-  - `backend/services/ai_hub/outbound.py`: 新增 `call_pi_print(...)`（`__all__` 登记）。
-  - `backend/services/ai_hub/gateway.py`: `_call_pi_print` 改薄委托；chat 分支删局部 import；删 `import asyncio`（1370 行）。
-  - `backend/tests/test_security_graph.py`: 本地 `temp_db` fixture 加 `db.close_db()`。
-  - `backend/scheduler/jobs/maintenance.py`: 3 处 docstring 压缩（1596 行；零行为改动）。
-- **测试验证**（本轮实跑）:
-  - 全量后端：`.venv/bin/python -m pytest backend/tests/ --tb=short -q` → **5415 passed, 5 skipped / 491.15s**（3 项修完终态；修 flake 前为 5414 passed / 1 failed）。
-  - 定向 8 文件（large_file_guard + knowledge_intake_job_metrics + intel_extraction_job_metrics + b4_auth_default + agent_engine_env_allowlist + ai_hub_pi_fallback_outbound + pi_transport + outbound_contract）→ **71 passed**。
-  - `-k "ai_hub or gateway or pi_transport or tlp_profile or outbound or llm_"` → **434 passed, 4986 deselected**。
-  - 红→绿探针（临时文件，已删）：会话根写 1 条 technique 后，未修 `test_build_graph_empty_returns_stats` → `assert 1 == 0` FAIL；修后 11 passed。
-  - `ruff check`（5 个触碰文件）→ All checks passed；`generate_meta --check` → OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）；`generate_agent_docs --check` / `check_prose_numbers --check` → OK。
-  - 行数：`gateway.py` 1401 → **1370**（cap 1375）；`maintenance.py` 1615 → **1596**（cap 1599）。
-- **潜在风险**: ① `LLMService._call_pi_print` 删了从未被传的 `provider_name` kwarg（私有方法、无调用方）；② 另有 **11 个测试文件**自带的 `temp_db` fixture 同样未先 `db.close_db()`（同 ③ 的顺序串库风险，本批未动）；③ 工作树含并行会话未提交改动（DEV-0596/0597），本轮验证以其为基线；④ 独立只读复核已做：`reviews/B-healthfix-2026-12-25.md` 总判 成立（C1–C6 全成立，阻断项 0）。

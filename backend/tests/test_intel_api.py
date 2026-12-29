@@ -149,6 +149,19 @@ def test_reverted_rows_protected_from_backlog_sweep(temp_db) -> None:
     intel_service.confirm(hi["id"], source="auto")
     intel_service.revert_auto(hi["id"])  # 人工回退 → draft + human
 
+    # Item #34: 自动确认要求锚点 gate_status='allowed' (读库 fail-closed)
+    from backend.repository import db
+
+    conn = db.get_connection()
+    conn.execute(
+        "INSERT INTO hotspots (id, title, source, url, category, published_at, "
+        "fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        ("hsweep2", "t", "s", "https://example.com/hsweep2", "security",
+         "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
+         "2026-01-01T00:00:00+00:00", "vulnerability", "allowed"),
+    )
+    conn.commit()
+
     # 对照组: 另一条高置信 draft (source NULL 存量) 应被 sweep 自动确认
     other = intel_service.create_manual(
         intel_domain="vulnerability", anchor_hotspot_id="hsweep2",

@@ -35,7 +35,20 @@ async def test_no_candidates_returns_metrics_not_none(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_extracted_metrics_recorded(monkeypatch):
+async def test_extracted_metrics_recorded(temp_db, monkeypatch):
+    from backend.repository import db
+
+    conn = db.get_connection()
+    for hid in ("h1", "h2"):
+        conn.execute(
+            "INSERT INTO hotspots (id, title, source, url, category, published_at, "
+            "fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (hid, "t", "s", f"https://example.com/{hid}", "security",
+             "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
+             "2026-01-01T00:00:00+00:00", "vulnerability", "allowed"),
+        )
+    conn.commit()
+
     monkeypatch.setattr(maintenance, "_intel_auto_confirm_conf", lambda: 0.9)
     monkeypatch.setattr(maintenance, "_intel_draft_queue_cap", lambda: 0)
 
@@ -44,7 +57,10 @@ async def test_extracted_metrics_recorded(monkeypatch):
     monkeypatch.setattr(
         intel_service,
         "list_hotspot_candidates",
-        lambda **_: [{"id": "h1"}, {"id": "h2"}],
+        lambda **_: [
+            {"id": "h1", "gate_status": "allowed"},
+            {"id": "h2", "gate_status": "allowed"},
+        ],
     )
     monkeypatch.setattr(
         intel_service,

@@ -94,15 +94,17 @@ def _intel_draft_count() -> int:
         return 0
 
 
-def _intel_anchor_gate_rejected(hotspot: dict) -> bool:
-    """Item #26 gate 硬闸: 锚点是否被准入闸门判 rejected。
+def _intel_anchor_gate_allowed(hotspot: dict) -> bool:
+    """Item #34 gate 硬闸: 锚点准入状态是否明确为 ``allowed``。
 
     双查: 候选行自带 ``gate_status`` (list_hotspot_candidates 快照) + 新鲜读库
     (提取轮询最长 90s/条、整批 >10min, 期间 intel_gate_job 每 10min 可能把该条
-    从 pending 改判 rejected)。读库失败 fail-open (仅告警, 不误拦合法确认)。
+    从 pending 改判 rejected, 或从 pending 改判 allowed)。任一来源非 ``allowed``
+    (pending / error / rejected / 未知 / 缺失) 一律拒绝; 读库失败 fail-closed
+    (仅告警, 不自动确认)。
     """
-    if str(hotspot.get("gate_status") or "") == "rejected":
-        return True
+    if "gate_status" in hotspot and str(hotspot.get("gate_status") or "") != "allowed":
+        return False
     hid = str(hotspot.get("id") or "")
     if not hid:
         return False
@@ -113,9 +115,12 @@ def _intel_anchor_gate_rejected(hotspot: dict) -> bool:
             "SELECT gate_status FROM hotspots WHERE id = ?", (hid,)
         ).fetchone()
     except Exception as exc:
-        _logger.warning("intel_extraction: 读锚点 gate_status 失败 {}: {}", hid, exc)
+        _logger.warning(
+            "intel_extraction: 读锚点 gate_status 失败 {}, fail-closed 不自动确认: {}",
+            hid, exc,
+        )
         return False
-    return row is not None and str(row["gate_status"] or "") == "rejected"
+    return row is not None and str(row["gate_status"] or "") == "allowed"
 
 
 def _intel_auto_confirm_conf() -> float:
@@ -143,10 +148,10 @@ async def intel_extraction_job() -> dict:
 
     v0.8.12: 草案 confidence ≥ 门槛即 **自动 confirmed** (AI 自主决策, 无人工)。
     v0.9.0 A-6: 门槛提到 0.9, 0.6~0.9 留在 draft 人审, 切断「低置信自证」。
-    v0.11.0 Item #26: 准入闸门 ``gate_status='rejected'`` 的锚点不 auto confirm
-    (上游 ``list_hotspot_candidates`` 已过滤 rejected, 此处再设 gate 硬闸兜底:
-    候选快照 + 确认前新鲜读库双查, 即使 confidence ≥ 门槛也不自动确认,
-    草案留 draft 待人工评审)。
+    v0.11.0 Item #34: 仅准入闸门 ``gate_status='allowed'`` 的锚点可 auto confirm
+    (上游 ``list_hotspot_candidates`` 已只放行 allowed, 此处再设 gate 硬闸兜底:
+    候选快照 + 确认前新鲜读库双查, pending/error/rejected/未知/读库失败一律
+    不自动确认, 草案留 draft 待人工评审)。
 
     返回 metrics dict 落 ``job_runs.meta_json`` (``@instrument_job`` 写入): outcome 区分
     ``no_candidates`` / ``queue_full`` / ``extracted``; 异常路径 ``errors=1`` → status=failed。
@@ -191,12 +196,12 @@ async def intel_extraction_job() -> dict:
                 conf = float(item.get("confidence") or 0.0)
             except (TypeError, ValueError):
                 conf = 0.0
-            if await asyncio.to_thread(_intel_anchor_gate_rejected, hotspot):
-                # Item #26 gate 硬闸: 闸门已判 rejected 的锚点, 即使 conf ≥ 门槛也
-                # 不自动确认 (草案留 draft, 由人审处置); 上游候选查询已过滤, 此处兜底。
+            if not await asyncio.to_thread(_intel_anchor_gate_allowed, hotspot):
+                # Item #34 gate 硬闸: 准入状态非 allowed (或读库失败) 的锚点,
+                # 即使 conf ≥ 门槛也不自动确认 (草案留 draft, 由人审处置)。
                 _logger.info(
-                    "intel_extraction: 锚点 {} gate_status=rejected, 跳过自动确认 (conf={})",
-                    hotspot.get("id"), conf,
+                    "intel_extraction: 锚点 {} gate_status={!r} 非 allowed, 跳过自动确认 (conf={})",
+                    hotspot.get("id"), hotspot.get("gate_status"), conf,
                 )
             elif conf >= auto_conf:
                 try:
@@ -342,7 +347,7 @@ def _run_intel_backlog_sweep() -> dict:
     (a) ``confidence ≥ θ`` 的**历史** draft → ``confirm``: 补齐
         ``intel_extraction_job`` 只在「建草案时」判一次自动确认的缺口 ——
         θ 之前调低过、或建草案时 LLM 降级导致低分的历史草案, 此前永不推进。
-        Item #26 gate 硬闸: 锚点 ``gate_status='rejected'`` 的 draft 即使
+        Item #34 gate 硬闸: 锚点 ``gate_status != 'allowed'`` 的 draft 即使
         ``confidence ≥ θ`` 也不自动确认, 保留 draft 待人工 (覆盖存量 draft);
         与 ``intel_extraction_job`` 同口径, 防止提取侧留 draft 后 6h 内被本
         sweep 以 ``source='auto'`` 确认, 使 gate 硬闸形同虚设。
@@ -398,12 +403,12 @@ def _run_intel_backlog_sweep() -> dict:
         try:
             if conf >= auto_conf:
                 anchor_id = str(it.get("anchor_hotspot_id") or "")
-                if anchor_id and _intel_anchor_gate_rejected({"id": anchor_id}):
-                    # Item #26 gate 硬闸: rejected 锚点的 draft 即使 conf ≥ θ 也不
-                    # auto confirm, 保留 draft 待人工 (与 intel_extraction_job 同口径;
-                    # 同时覆盖存量 rejected 锚点 draft)。
+                if anchor_id and not _intel_anchor_gate_allowed({"id": anchor_id}):
+                    # Item #34 gate 硬闸: 准入状态非 allowed (或读库失败) 的锚点 draft
+                    # 即使 conf ≥ θ 也不 auto confirm, 保留 draft 待人工 (与
+                    # intel_extraction_job 同口径; 同时覆盖存量非 allowed 锚点 draft)。
                     _logger.info(
-                        "intel_backlog_sweep: {} 锚点 {} gate_status=rejected, "
+                        "intel_backlog_sweep: {} 锚点 {} gate_status 非 allowed, "
                         "跳过自动确认 (conf={})",
                         intel_id, anchor_id, conf,
                     )

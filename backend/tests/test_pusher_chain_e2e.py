@@ -78,9 +78,10 @@ def _setup_chain(hid: str = "h-e2e") -> None:
     conn = db.get_connection()
     conn.execute(
         "INSERT INTO hotspots (id, title, summary, source, url, category, published_at,"
-        " fetched_at, ingested_at, intel_domain) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        " fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         (hid, "nginx 未授权访问缺陷", "nginx 1.25 高危缺陷", "test",
-         f"https://example.com/{hid}", "security", now, now, now, "vulnerability"),
+         f"https://example.com/{hid}", "security", now, now, now, "vulnerability",
+         "allowed"),
     )
     conn.commit()
     org_profile_service.create_profile(

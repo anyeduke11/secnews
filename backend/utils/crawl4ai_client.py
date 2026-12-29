@@ -187,9 +187,65 @@ def is_available() -> bool:
 _client: AsyncWebCrawler | None = None  # type: ignore[type-arg]
 _client_lock = asyncio.Lock()
 
+# 启动失败退避 — Chromium 缺失等环境问题下,每次 get_client() 重试都会让
+# Playwright 拉起一个新的 driver 进程 (start() 失败前已部分启动), 每轮
+# 采集再重试一次就会持续泄漏。连续启动失败后暂停重试一段冷却时间,
+# 避免每轮采集都重新拉起; 成功启动或显式 close 后清零。
+_INIT_FAIL_BACKOFF_BASE_SECONDS = 300
+_INIT_FAIL_BACKOFF_CAP_SECONDS = 1800
+_init_fail_streak = 0
+_init_fail_until = 0.0  # monotonic ts, 在此期间 get_client() 直接返回 None
+
+
+def _init_backoff_active(now: float) -> bool:
+    """当前是否处于启动失败冷却期。"""
+    return now < _init_fail_until
+
+
+def _record_init_failure(now: float) -> float:
+    """记录一次启动失败, 返回新的冷却截止时间。"""
+    global _init_fail_streak, _init_fail_until
+    _init_fail_streak += 1
+    delay = min(
+        _INIT_FAIL_BACKOFF_BASE_SECONDS * (2 ** (_init_fail_streak - 1)),
+        _INIT_FAIL_BACKOFF_CAP_SECONDS,
+    )
+    _init_fail_until = now + delay
+    return _init_fail_until
+
+
+def _reset_init_failure() -> None:
+    """启动成功 / 显式关闭后清零启动失败账本。"""
+    global _init_fail_streak, _init_fail_until
+    _init_fail_streak = 0
+    _init_fail_until = 0.0
+
+
+async def _cleanup_failed_client(client: AsyncWebCrawler | None) -> None:  # type: ignore[type-arg]
+    """尽力关闭启动失败的 crawler, 任何清理异常只记日志、不抛出。
+
+    ``start()`` 可能已拉起 Playwright driver 后才抛错 (如浏览器可执行文件
+    缺失), 不 close 会把 driver 进程留在父进程上。
+    """
+    if client is None:
+        return
+    close = getattr(client, "close", None)
+    if close is None:
+        return
+    try:
+        await close()
+    except Exception as e:
+        logger.warning(
+            f"crawl4ai failed-client close failed: "
+            f"{type(e).__name__}: {str(e)[:100]}"
+        )
+
 
 async def get_client() -> AsyncWebCrawler | None:  # type: ignore[type-arg]
     """获取 AsyncWebCrawler 单例,首次调用时启动 Playwright。
+
+    连续启动失败时进入指数退避冷却期,冷却期内直接返回 None (不重新
+    构造 crawler, 也不再拉起 Playwright driver)。
 
     Returns
     -------
@@ -200,22 +256,32 @@ async def get_client() -> AsyncWebCrawler | None:  # type: ignore[type-arg]
         return None
     if _client is not None:
         return _client
+    if _init_backoff_active(time.monotonic()):
+        return None
     async with _client_lock:
         # double-check (避免并发首次调用重复创建)
-        if _client is None:
-                try:
-                    # Phase 30: 真实 Mac/Chrome 130 UA, 通过 CrawlerRunConfig 设置
-                    # (BrowserConfig enable_stealth / user_agent_mode 跟 crawl4ai 0.9
-                    # 兼容性有问题, 暂时用纯 CrawlerRunConfig 真实 UA 方案)
-                    _client = AsyncWebCrawler()  # type: ignore[call-arg]
-                    await _client.start()
-                    logger.info("crawl4ai AsyncWebCrawler started (real UA via CrawlerRunConfig)")
-                except Exception as e:
-                    logger.warning(
-                        f"crawl4ai client init failed: "
-                        f"{type(e).__name__}: {str(e)[:100]}"
-                    )
-                    _client = None
+        if _client is not None:
+            return _client
+        if _init_backoff_active(time.monotonic()):
+            return None
+        try:
+            # Phase 30: 真实 Mac/Chrome 130 UA, 通过 CrawlerRunConfig 设置
+            # (BrowserConfig enable_stealth / user_agent_mode 跟 crawl4ai 0.9
+            # 兼容性有问题, 暂时用纯 CrawlerRunConfig 真实 UA 方案)
+            _client = AsyncWebCrawler()  # type: ignore[call-arg]
+            await _client.start()
+            _reset_init_failure()
+            logger.info("crawl4ai AsyncWebCrawler started (real UA via CrawlerRunConfig)")
+        except Exception as e:
+            logger.warning(
+                f"crawl4ai client init failed: "
+                f"{type(e).__name__}: {str(e)[:100]}"
+            )
+            # 先摘掉单例再清理, 确保清理期间不会把半启动实例当可用返回;
+            # 清理失败只记日志, 原始启动异常仍按原语义降级为 None。
+            failed_client, _client = _client, None
+            _record_init_failure(time.monotonic())
+            await _cleanup_failed_client(failed_client)
         return _client
 
 
@@ -223,6 +289,7 @@ async def close_client() -> None:
     """关闭全局单例 (FastAPI shutdown / 测试 teardown)。"""
     global _client
     if _client is None:
+        _reset_init_failure()
         return
     try:
         await _client.close()
@@ -230,6 +297,7 @@ async def close_client() -> None:
         logger.warning(f"crawl4ai client close failed: {e}")
     finally:
         _client = None
+        _reset_init_failure()
 
 
 # ----------------------------------------------------------------------

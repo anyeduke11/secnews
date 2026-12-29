@@ -1,9 +1,35 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0596_DEV-0596.md`](docs/devlog/archive-DEV-0596_DEV-0596.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0597_DEV-0597.md`](docs/devlog/archive-DEV-0597_DEV-0597.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0611] 2026-12-29 · crawl4ai 启动失败分支泄漏修复 + 启动失败退避 + 测试
+
+- **时间**: 2026-12-29
+- **类型**: 资源泄漏根因修复 + 防复发退避 + 缺测补齐
+- **关联模块**: `backend:utils`, `backend:tests`
+- **关联文件**: `backend/utils/crawl4ai_client.py`、`backend/tests/test_crawl4ai_client.py`
+- **问题描述**: `get_client()` 在 `await _client.start()` 抛异常时（当前实测为 Playwright 找不到 Chromium 可执行文件 `ms-playwright/chromium-12`）只置 `_client = None`，未 `close()` 已部分启动的 crawler；Playwright driver（`playwright/driver/node ... run-driver`）留在父进程上，每次采集重试再泄漏一个。活后端 17393 已累计 68 个残留 driver（本轮改前实测）。
+- **实现思路**:
+  - 失败分支先把半启动实例从模块单例摘掉，再尽力 `await close()`；清理异常单独 `try/except` 只记 warning，不掩盖原始启动异常，返回值仍为 `None`（保持原降级语义）。
+  - 加启动失败退避账本：连续失败按 300→600→1200→1800 秒（封顶）冷却，冷却期内 `get_client()` 直接返回 `None`、不构造/不 `start()`；启动成功或 `close_client()` 显式收尾后清零。直接复用本模块既有 timeout 退避的「进程内状态 + monotonic 截止」模式，不新增依赖与配置项。
+  - 测试沿现有 pytest + monkeypatch 风格（不真起浏览器），并在 autouse 夹具里复位退避状态防串扰。
+- **核心变更**:
+  - `backend/utils/crawl4ai_client.py:194-242`: 新增退避常量/账本、`_init_backoff_active` / `_record_init_failure` / `_reset_init_failure` / `_cleanup_failed_client`。
+  - `backend/utils/crawl4ai_client.py:244-286`: `get_client()` 冷却期早退（锁外 + 锁内双检）；失败分支摘单例 + 记账 + 清理；成功分支清零。
+  - `backend/utils/crawl4ai_client.py:288-301`: `close_client()` 收尾时清零退避账本。
+  - `backend/tests/test_crawl4ai_client.py:326-414`: 新增 5 条（start 失败→close 被调且 `_client is None`；close 也失败不抛；连续失败冷却期内不反复 start、冷却后重试；退避指数增长封顶；reset 清零）。
+- **测试验证**（本轮实跑，`/Users/duke/Documents/hotspot/.venv/bin/python3`，只读引用解释器）:
+  - 改前基线: `pytest backend/tests/test_crawl4ai_client.py backend/tests/test_crawl4ai_lifespan.py backend/tests/test_crawl4ai_parser.py -q` → **44 passed**（13.23s）。
+  - 改后: 同命令 → **49 passed**（10.17s）。
+  - 相邻采集测试: `pytest backend/tests/test_github_collector.py backend/tests/test_proxy_builtin_fallback.py backend/tests/test_collectors.py -q` → **79 passed**（7.88s）。
+  - `ruff check backend/utils/crawl4ai_client.py backend/tests/test_crawl4ai_client.py` → All checks passed。
+  - 只读快照: `ps -eo pid,ppid,etime,command | grep 'playwright/driver' | grep -v grep | wc -l` 改前 68、改后 68（未杀进程、未重启后端；旧残留仍在，新代码在冷却期内不再新增启动，待后端重启加载新代码后生效）。
+- **潜在风险**:
+  - 活后端仍跑旧代码，需重启才生效；重启后旧 68 个 driver 才会随父进程清理。
+  - 冷却为进程内内存态，重启即重新给机会（与既有 timeout 退避语义一致）；若环境在冷却期内修好，最多等一个冷却窗口（首轮 300s）。
+  - `close()` 若自身 hang 住会延长本次 `get_client()` 等待，未加超时保护（属增量边界，未纳入本轮）。
 ## [DEV-0610] 2026-12-28 · v0.11.0 接口缺陷修复：favorites/by-hotspot 500 + actions/generate 400（asyncio.run 事件循环）
 
 - **时间**: 2026-12-28
@@ -354,35 +380,3 @@
   - `ruff check`（5 个触碰文件）→ All checks passed；`generate_meta --check` → OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）；`generate_agent_docs --check` / `check_prose_numbers --check` → OK。
   - 行数：`gateway.py` 1401 → **1370**（cap 1375）；`maintenance.py` 1615 → **1596**（cap 1599）。
 - **潜在风险**: ① `LLMService._call_pi_print` 删了从未被传的 `provider_name` kwarg（私有方法、无调用方）；② 另有 **11 个测试文件**自带的 `temp_db` fixture 同样未先 `db.close_db()`（同 ③ 的顺序串库风险，本批未动）；③ 工作树含并行会话未提交改动（DEV-0596/0597），本轮验证以其为基线；④ 独立只读复核已做：`reviews/B-healthfix-2026-12-25.md` 总判 成立（C1–C6 全成立，阻断项 0）。
-## [DEV-0597] 2026-12-25 · 自动化 A4/A8/A2/A6/A7 落实（契约形状门 + 写失败可见性 + 钩子提示 + weekly 聚合 + 守卫化回路；附 live-DB 事故回滚）
-
-- **时间**: 2026-12-25
-- **类型**: 自动化补充落实（`docs/superpowers/plans/2026-12-24-automation-remediation.md` A4 / A8 / A2 / A6 / A7）
-- **关联模块**: `tests:route_smoke`, `observability:write_failures`, `hooks:post_edit_quality`, `ci:weekly`, `docs:runbook`
-- **关联文件**: `backend/tests/test_route_smoke.py`、`backend/observability_records.py`、`backend/api/observability_metrics_api.py`、`scripts/hooks/post_edit_quality.py`、`.github/workflows/ci.yml`、`docs/RUNBOOK.md`、新测 `backend/tests/test_observability_write_failures.py` / `test_post_edit_hook_feedback.py` / `test_weekly_summary_ci_guard.py`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`
-- **问题描述**: 自动化评审计划剩 A4/A8/A2/A6/A7 五项未做 —— ① route smoke 只发空 body（到不了处理函数，抓不到 F-01 型「模型缺字段→AttributeError→500」）且缺 schema 驱动的合法 body 覆盖；② A8 的 job_runs 漏记通道（`start_job_run` 吞错→None→`finish_job_run(None)` 不 INSERT）仍是静默；③ 改到 `backend/api/*_api.py` / `frontend/src/api/*.ts` 时没有定向冒烟/契约测试提示；④ weekly-m2-verify 的报告模式失败只发 `::warning::`（无人看即静默）；⑤ 审计 finding → 守卫的回路未入 RUNBOOK。
-- **实现思路**:
-  - **A4**: 按 `openapi()` requestBody schema 的 `required` 字段造「类型合法的最小 body」（`_smoke_val` 支持 default / enum / pattern 枚举取样 / string(minLength/maxLength) / integer minimum / boolean / array / object；`_smoke_url` 按 path 参数 schema 取类型值），新增 `test_valid_body_smoke_does_not_500`（含 2xx 下界 ok2xx ≥12） + `test_valid_body_smoke_coverage_guard`（≥60）。全量 operation 冒烟 381/395（缺口 14；coverage guard 断言缺口 == 14）与跨端契约 fixture（`test_approval_flow_contract.py` + `frontend/src/api/advice.flow.contract.test.ts`）已存在于工作树（DEV-0566），本轮补「真实最小 body」这一块 + 复核后的 pattern/path 补缺。
-  - **A8**: `observability_records._note_write_failure` 把吞错的 `log.debug` 升为 `log.warning` + 进程级计数（`_WRITE_FAILURES`，按写点分桶）；`write_failures_snapshot()` 经 `/api/observability/summary` 的 `write_failures` 块暴露。覆盖 job_runs 四写点（start / finish / missed / reconcile）。
-  - **A2**: `post_edit_quality` 加 `API_ROOTER_GLOB`（`^backend/api/.*_api\.py$`）→ 提示跑 `test_route_smoke.py`；`API_CONTRACT_GLOB`（`^frontend/src/api/.*\.ts$`）→ 提示跨端契约测试。warn-only、不在钩子里跑测试（秒级）。
-  - **A6**: weekly-m2-verify 4 个报告步把失败行写 `/tmp/weekly-summary.md`；新增 `if: always()` 的「Weekly M2 summary」步 → `$GITHUB_STEP_SUMMARY`。未改「新 CVE 不硬阻断」口径（报告模式保留）。
-  - **A7**: `docs/RUNBOOK.md` 新增「审计结论 → 守卫化回路」节（P0/P1 7 天内落「会失败的守卫」或登记「接受风险」）+ F-01 闭环样例（finding → DEV-0588 修 → `test_action_ops_generate_api.py` 3 用例，回退即失败）。
-- **核心变更**:
-  - `backend/tests/test_route_smoke.py`: +`_smoke_val` / `_pattern_sample` / `_path_param_value` / `_smoke_url` / `_minimal_valid_body` / `_valid_body_ops` + 2 tests; `test_operation_smoke_coverage_guard` 改「缺口 == 14」。
-  - `backend/observability_records.py`: +`_note_write_failure` / `write_failures_snapshot`；job_runs 四写点改用它。
-  - `backend/api/observability_metrics_api.py`: `/summary` 响应加 `write_failures`。
-  - `scripts/hooks/post_edit_quality.py`: +2 globs + 2 notes.
-  - `.github/workflows/ci.yml`: weekly 4 步喂 `/tmp/weekly-summary.md` + always summary 步。
-  - `docs/RUNBOOK.md`: +A7 节（含 F-01 样例）。
-  - 新增测试 3 文件（`test_observability_write_failures.py` 3 / `test_post_edit_hook_feedback.py` 3 / `test_weekly_summary_ci_guard.py` 3）。
-- **测试验证**（本轮实跑）:
-  - `.venv/bin/python -m pytest backend/tests/test_route_smoke.py backend/tests/test_observability_write_failures.py backend/tests/test_post_edit_hook_feedback.py backend/tests/test_weekly_summary_ci_guard.py -q` → **20 passed**。
-  - `-k "observability or route_smoke or hook or weekly or job_runs or job_metrics"` → **169 passed, 5251 deselected**。
-  - `hook_runner.py post-edit` 冒烟 → additionalContext 含 `test_route_smoke.py` 提示 1 条。
-  - `ruff check`（7 个触碰文件）→ All checks passed；`check_ci_workflows.py` → OK；
-  - `generate_meta --check` → OK（85 routers / 79 core / 158 services / 58 jobs / 19 collectors / 169 migrations / 21 mcp_tools）；`generate_agent_docs --check` / `check_prose_numbers --check` / `check_docstrings`（369 模块）/ `check_warm_refs`（0）→ 全 OK；`harness_analyze --check` rc=0。
-  - 冒烟计数实测：`_valid_body_ops()` = 67、`_all_smoke_ops()` = 381/395（14 排除）；valid-body 状态分布 20×2xx + 46×业务 4xx + 1×422（`match_kind` 自定义校验）→ 66/67 进业务层。
-  - A8 口径读数（活库只读）：12-24 `intel_extraction` 00–23 时 **24/24 整点有行**（22 ok + 2 failed）→ 频率正确（缺行=进程停机）；12-25 仅 1 行（00:47 时桶）。
-  - 独立只读复核 `reviews/B-automation3-2026-12-25.md` → 总判 **成立**（阻断 0）；5 条非阻断备注已补（见计划「🔎 独立复核」段）；补后 4 文件 pytest 复跑 20 passed；R2 复验 成立（①-1..5 闭合）。
-- **潜在风险**: ① 全量后端 pytest 未复跑（定向 169；本机 sandbox-exec 18 项既有环境限制）；② `write_failures` 是进程内计数（重启归零），不含持久化；③ A4 的 schema 填充只覆盖 top-level `required`（nested object 留 {} 可能得 422——仍是非 5xx）；④ 独立只读复核已做：`reviews/B-automation3-2026-12-25.md` 总判 成立（阻断 0），5 条非阻断备注已补；⑤ weekly summary 未在远端 runner 实跑（本地 check_ci_workflows 语义过）。
-- **操作事故（已回滚）**: 为跑 A4 原型，用裸 python（未走 pytest/conftest 隔离）打了 67 个 valid-body 请求 → 写入活库 `backend/hotspot.db`（15 个 2xx）与 `hotspot-warm.db`、`llm-wiki-2.0/items/{s.md,s-03c7c0ac.md}`、`knowledge/concepts/s.md`。已按时间窗（12:03）全表扫描并逐条回滚：settings 2（feature.mcp、collection.refresh_interval_seconds，audit 记 from:null）、v1_cases 1、annotations 1、sm2_reviews 1、review_log 1、wiki_events 3、v1_evidence_receipts 1、audit_log 5、api_events 7、kl_queue 1、warm knowledge_items 1；3 个 filesystem 文件已删。回滚前全量备份在 `/tmp/hotspot_incident_backup_2026-12-25.db` / `/tmp/hotspot-warm_incident_backup_2026-12-25.db`；重扫 `%2026-12-25T12:03%` 两库零命中 + `PRAGMA integrity_check` = ok。教训已入 `~/.ai-usage/PITFALLS.md`。

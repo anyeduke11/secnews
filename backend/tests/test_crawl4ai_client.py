@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -72,12 +73,14 @@ def _isolated_config(tmp_path, monkeypatch):
     from backend.utils.concurrency import reset_concurrency
 
     crawl4ai_client._client = None
+    crawl4ai_client._reset_init_failure()
     reset_concurrency()
     cfg = tmp_path / "crawl_config.yaml"
     cfg.write_text("crawl4ai:\n  enabled: false\n")
     monkeypatch.setattr(crawl4ai_client, "_config_path", cfg)
     yield
     crawl4ai_client._client = None
+    crawl4ai_client._reset_init_failure()
     reset_concurrency()
 
 
@@ -317,6 +320,96 @@ async def test_get_client_returns_none_on_init_failure(monkeypatch):
          patch.object(crawl4ai_client, "AsyncWebCrawler", fake_class):
         result = await crawl4ai_client.get_client()
         assert result is None
+
+
+@pytest.mark.asyncio
+async def test_get_client_start_failure_closes_partial_client(monkeypatch):
+    """start() 抛异常 → 清理 close() 已部分启动的实例, 且 _client 回到 None。"""
+    _write_config(True)
+    fake_instance = MagicMock()
+    fake_instance.start = AsyncMock(side_effect=RuntimeError("Executable doesn't exist"))
+    fake_instance.close = AsyncMock()
+
+    fake_class = MagicMock(return_value=fake_instance)
+    with patch.object(crawl4ai_client, "HAS_CRAWL4AI", True), \
+         patch.object(crawl4ai_client, "AsyncWebCrawler", fake_class):
+        result = await crawl4ai_client.get_client()
+
+    assert result is None
+    assert crawl4ai_client._client is None
+    assert fake_instance.close.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_get_client_start_failure_close_error_is_swallowed(monkeypatch):
+    """清理 close() 也失败 → 只记日志不抛, 原始异常仍降级为 None。"""
+    _write_config(True)
+    fake_instance = MagicMock()
+    fake_instance.start = AsyncMock(side_effect=RuntimeError("launch failed"))
+    fake_instance.close = AsyncMock(side_effect=RuntimeError("close failed"))
+
+    fake_class = MagicMock(return_value=fake_instance)
+    with patch.object(crawl4ai_client, "HAS_CRAWL4AI", True), \
+         patch.object(crawl4ai_client, "AsyncWebCrawler", fake_class):
+        result = await crawl4ai_client.get_client()
+
+    assert result is None
+    assert crawl4ai_client._client is None
+    assert fake_instance.close.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_get_client_backs_off_after_consecutive_start_failures(monkeypatch):
+    """连续启动失败 → 冷却期内不再构造/启动 crawler; 冷却结束后才重试。"""
+    _write_config(True)
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(
+        crawl4ai_client, "time", SimpleNamespace(monotonic=lambda: clock["now"])
+    )
+
+    fake_instance = MagicMock()
+    fake_instance.start = AsyncMock(side_effect=RuntimeError("Executable doesn't exist"))
+    fake_instance.close = AsyncMock()
+    fake_class = MagicMock(return_value=fake_instance)
+
+    with patch.object(crawl4ai_client, "HAS_CRAWL4AI", True), \
+         patch.object(crawl4ai_client, "AsyncWebCrawler", fake_class):
+        # 第一次失败进入冷却期
+        assert await crawl4ai_client.get_client() is None
+        assert fake_class.call_count == 1
+
+        # 冷却期内连续调用不再反复拉起
+        for _ in range(5):
+            assert await crawl4ai_client.get_client() is None
+        assert fake_class.call_count == 1
+        assert fake_instance.start.call_count == 1
+
+        # 冷却结束后才重新尝试
+        clock["now"] += crawl4ai_client._INIT_FAIL_BACKOFF_BASE_SECONDS + 1
+        assert await crawl4ai_client.get_client() is None
+        assert fake_class.call_count == 2
+        assert fake_instance.start.call_count == 2
+        assert fake_instance.close.call_count == 2
+
+
+def test_init_failure_backoff_grows_and_caps():
+    """连续启动失败 300→600→1200→1800(封顶)。"""
+    now = 1000.0
+    delays = []
+    for _ in range(5):
+        until = crawl4ai_client._record_init_failure(now)
+        delays.append(until - now)
+    assert delays == [300, 600, 1200, 1800, 1800]
+
+
+def test_reset_init_failure_clears_streak():
+    """启动成功后重置换, 下次失败从 BASE 重新起步。"""
+    now = 1000.0
+    crawl4ai_client._record_init_failure(now)
+    crawl4ai_client._record_init_failure(now)
+    crawl4ai_client._reset_init_failure()
+    assert crawl4ai_client._init_backoff_active(now) is False
+    assert crawl4ai_client._record_init_failure(now) == pytest.approx(now + 300)
 
 
 @pytest.mark.asyncio
@@ -642,13 +735,18 @@ __all__ = [
     "test_fetch_html_timeout_defaults_from_yaml",
     "test_fetch_html_timeout_records_backoff",
     "test_fetch_html_timeout_returns_none",
+    "test_get_client_backs_off_after_consecutive_start_failures",
     "test_get_client_returns_none_on_init_failure",
     "test_get_client_returns_none_when_unavailable",
     "test_get_client_singleton",
+    "test_get_client_start_failure_close_error_is_swallowed",
+    "test_get_client_start_failure_closes_partial_client",
+    "test_init_failure_backoff_grows_and_caps",
     "test_is_available_false_when_config_file_missing",
     "test_is_available_false_when_yaml_disabled",
     "test_is_available_false_when_yaml_enabled_but_no_module",
     "test_is_available_true_when_yaml_enabled_and_module_installed",
+    "test_reset_init_failure_clears_streak",
     "test_semaphore_size_default_when_invalid",
     "test_semaphore_size_from_yaml",
 ]

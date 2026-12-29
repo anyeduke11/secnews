@@ -46,6 +46,9 @@ class Endpoint:
 
 
 _REGISTRY: dict[str, Endpoint] = {}
+# 每次登记/清空 +1 —— 供 TokenAuthMiddleware 缓存取数白名单时判断是否失效
+# (Item 27: 不能每请求重建白名单, 也不能在 registry 变更后继续用旧缓存)。
+_REGISTRY_GENERATION = 0
 
 
 def add_endpoint(
@@ -65,12 +68,24 @@ def add_endpoint(
         raise RegistryError(f"端点必须是静态绝对路径, 收到 {path!r} ({id})")
     ep = Endpoint(id=id.strip(), method="GET", path=path, description=description, params=tuple(params))
     _REGISTRY[ep.id] = ep
+    _bump_generation()
     return ep
 
 
 def reset() -> None:
     """清空白名单 (封工具: 引擎装载到空表 → 拒绝一切取数)。"""
     _REGISTRY.clear()
+    _bump_generation()
+
+
+def _bump_generation() -> None:
+    global _REGISTRY_GENERATION
+    _REGISTRY_GENERATION += 1
+
+
+def registry_generation() -> int:
+    """白名单内容版本号 (登记/清空即变); 缓存方据此失效。"""
+    return _REGISTRY_GENERATION
 
 
 def registry() -> tuple[Endpoint, ...]:
@@ -196,6 +211,7 @@ __all__ = [
     "endpoint_ids",
     "read_registry",
     "registry",
+    "registry_generation",
     "registry_payload",
     "reset",
     "write_registry",

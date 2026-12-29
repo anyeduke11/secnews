@@ -387,6 +387,7 @@ async def alert_ack_sla_job() -> None:
         def _escalate_marked() -> list[dict]:
             """同步段: 扫描 + 逐条打标 (escalated_at 防刷屏), 返回待投递行。"""
             from backend.repository.db import get_connection
+            from backend.services.observability_alert_service import CHAIN_STARTED_KEY
 
             conn = get_connection()
             # v0.11.0 P2 ack 规则: 存量顶替 + warn 超龄 (幂等, 周期扫防累积)
@@ -408,9 +409,8 @@ async def alert_ack_sla_job() -> None:
             rows = conn.execute(
                 "SELECT id, metric, value, threshold, window_minutes, detail, fired_at "
                 "FROM observability_alerts "
-                "WHERE level = 'critical' AND acked = 0 AND fired_at <= ? "
+                "WHERE level = 'critical' AND acked = 0 "
                 "ORDER BY fired_at",
-                (cutoff,),
             ).fetchall()
             marked: list[dict] = []
             for r in rows:
@@ -420,6 +420,11 @@ async def alert_ack_sla_job() -> None:
                     detail = {}
                 if not isinstance(detail, dict):
                     detail = {}
+                # Item 27: 按「critical 连续未 ack 多久」判定, 起点优先取顶替
+                # 链最早时刻 (高频重发每次都刷新 fired_at, 但链起点不变)。
+                started = str(detail.get(CHAIN_STARTED_KEY) or r["fired_at"] or "")
+                if not started or started > cutoff:
+                    continue  # 该 critical 链未满 24h
                 last = str(detail.get("escalated_at") or "")
                 if last and last > cutoff:
                     continue  # 24h 内已升级过, 不刷屏 (同 isoformat 格式比较)
@@ -434,8 +439,12 @@ async def alert_ack_sla_job() -> None:
                 try:
                     record_audit(
                         actor="system", action="alert.escalation",
-                        target=r["metric"], status="critical",
-                        detail=f"alert #{r['id']} unacked > {ALERT_ACK_SLA_HOURS}h",
+                        target=r["metric"],
+                        detail={
+                            "status": "critical",
+                            "alert_id": int(r["id"]),
+                            "message": f"alert #{r['id']} unacked > {ALERT_ACK_SLA_HOURS}h",
+                        },
                     )
                 except Exception as e:
                     _logger.debug(f"alert_ack_sla_job record_audit failed: {e}")

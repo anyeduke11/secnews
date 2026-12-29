@@ -1,9 +1,42 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0597_DEV-0597.md`](docs/devlog/archive-DEV-0597_DEV-0597.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0598_DEV-0598.md`](docs/devlog/archive-DEV-0598_DEV-0598.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0612] 2026-12-30 · Item 27：ack sweep 遮蔽 24h escalation 根因修复 + fetch token 白名单缓存 + 路径模板垫片边界测试
+
+- **时间**: 2026-12-30
+- **类型**: 根因修复（告警 SLA 闭环）+ 性能修复（每请求重建白名单）+ 缺测补齐 + 相邻审计缺陷修复
+- **关联模块**: `backend:observability_alert_service`、`backend:scheduler.jobs`、`backend:api.token_auth_middleware`、`backend:agent_engine.tools_registry`、`backend:tests`
+- **关联文件**: `backend/services/observability_alert_service.py`、`backend/scheduler/jobs/observability.py`、`backend/api/token_auth_middleware.py`、`backend/agent_engine/tools_registry.py`、`backend/tests/test_alert_sweep_escalation_e2e.py`、`backend/tests/test_token_fetch_scope_cache.py`、`backend/tests/test_write_ops_path_template_shim.py`
+- **问题描述**: ① `alert_ack_sla_job` 先跑 `apply_ack_rules_sweep`（同 metric/level 只留最新未 ack），再查 `acked=0 AND fired_at <= now-24h` 的 critical 升级；高频 critical 每次重发都会把上一条顶替成 `auto:superseded`（fire-time 规则①同样顶替），旧行在满 24h 前就被扫掉 → FR-9「critical 24h 未 ack 升级」永不触发。复现：30h 前旧 critical + 1h 前新 critical，跑 job 后旧行 `acked_by=auto:superseded`、整组无 `escalated_at`。② `token_auth_middleware._fetch_scoped_paths()` 在每次带 token 的 GET 里重建 frozenset 并排序 registry。③ 升级时 `record_audit(..., status=...)` 传了 `record_audit` 不接受的 `status` 关键字 → TypeError 被吞，审计从未落库（相邻缺陷，同 job 内顺带修复）。
+- **实现思路**:
+  - 不删除 sweep 的降噪目标：仍「每组只留最新一条未 ack」。关键是把「本组最早未 ack 时刻」沿 detail 的 `_chain_started_at` 带到留下的新行（顶替时取 min），并把 `escalated_at`/`escalation` 取 max 一并带过去（防刷屏）；升级判定改为按链起点 `detail._chain_started_at or fired_at` 是否 ≤ now-24h，而不是按行的 `fired_at`。人工 ack 后链自然断（只对未 ack 行做顶替/合并）。
+  - fire-time（`_fire_alert_row`）与 sweep（`apply_ack_rules_sweep`）两条顶替路径都做链合并；`supsede_stale_unacked` 返回签名不变（向后兼容既有调用/测试）。
+  - 白名单缓存以 `tools_registry` 新增的 `registry_generation()` 版本号为键：登记/清空即失效，不跨配置泄漏；`reset_fetch_scope_cache()` 供测试隔离。
+  - 路径模板垫片（`write_ops_registry.render_path` / `add_write_op` / `read_write_ops`，TS 镜像 `agent-engine/src/writeback.ts::renderPath`）经核对已符合 Item 描述，不新增功能，只补边界测试。
+- **核心变更**:
+  - `backend/services/observability_alert_service.py:47` 新增 `CHAIN_STARTED_KEY`；`:75-96` `_merge_chain`；`:109-125` `_supersede_scope`（返回被顶替 id + critical 链 carry）；`:128-133` `supsede_stale_unacked` 委托之；`:155-200` `apply_ack_rules_sweep` 顶替时合并链并回写留下行 detail；`:202+` `_fire_alert_row` 把 carry 写入新行 detail。
+  - `backend/scheduler/jobs/observability.py:390` 导入 `CHAIN_STARTED_KEY`；`:421-431` 升级查询去掉 SQL `fired_at <= cutoff`，改按链起点判定；`:440-449` `record_audit` 改传 `detail` dict（含 status/alert_id/message），审计可落库。
+  - `backend/api/token_auth_middleware.py:45-72` 新增 `_fetch_scope_cache` + `reset_fetch_scope_cache`，`_fetch_scoped_paths()` 按 registry 版本号缓存；`:126` 调用点不变。
+  - `backend/agent_engine/tools_registry.py:51` `_REGISTRY_GENERATION`；`:81-88` `_bump_generation` / `registry_generation`（`add_endpoint`/`reset` 各 +1）。
+  - 新增 `backend/tests/test_alert_sweep_escalation_e2e.py`（7 条：未满 24h 不遮蔽 / 满 24h 升级+审计 / 高频顶替链 / 多次重发 / 24h 内不重复升级 / 人工 ack 断链 / 单条新鲜不升）；`backend/tests/test_token_fetch_scope_cache.py`（7 条：缓存命中只建一次 / registry 变更失效 / reset / fetch token 轮换 / admin token 轮换 / 无效空 token 拒 / 缓存不含 token）；`backend/tests/test_write_ops_path_template_shim.py`（9 条：启用禁用 / 替换成功 / 缺变量 / 静态拒 id / 注入值 / 非法模板登记拒 / 读回过滤 / 缺失损坏文件）。
+- **测试验证**（本轮实跑，解释器 `/Users/duke/Documents/hotspot/.venv/bin/python`）:
+  - 改前基线：`pytest backend/tests/test_alert_ack_rules.py backend/tests/test_fr9_writeback.py backend/tests/test_b4_auth_default.py -q` → **53 passed**（18.15s）。
+  - 复现（修复前）：`python /tmp/repro_item27.py` → `old_id=1 (30h ago, unacked) -> {'acked': 1, 'acked_by': 'auto:superseded', 'detail': {}}`，`group_escalated_any=False`，`REPRODUCED`。修复后同脚本 → `new_id detail={'..._chain_started_at': ..., 'escalated_at': ...}`，`FIXED`。
+  - 新 e2e 测试对旧代码：`pytest backend/tests/test_alert_sweep_escalation_e2e.py -q` → **4 failed / 3 passed**（修复前）；修复后同命令 → **7 passed**。
+  - 改后定向 8 文件（`test_alert_ack_rules` / `test_alert_sweep_escalation_e2e` / `test_fr9_writeback` / `test_b4_auth_default` / `test_p0_security` / `test_agent_engine_b1` / `test_token_fetch_scope_cache` / `test_write_ops_path_template_shim`）→ **130 passed**（27.57s）。
+  - 相邻回归 9 文件（agent_engine / env_allowlist / v2_boundary / api_observability / observability / observability_integration / observability_thresholds / observability_write_failures / scheduler）→ **170 passed**（18.54s）。
+  - 架构/异步/出站/元数据守卫 4 文件（api_layer_guard / async_sqlite_guard / job_outguard / generate_meta）→ **47 passed**（6.64s）。
+  - `ruff check` 全部改/新增文件 → All checks passed；`git diff --check` → 无输出（OK）；`generate_meta.py --check` → OK（58 jobs / 19 collectors / 85 routers / 158 services / 79 core_routers / 169 migrations / 21 mcp_tools）。
+  - 未运行：agent-engine TS vitest（工作区无 `node_modules`，未安装依赖）。
+- **潜在风险**:
+  - critical 组仍按规则①只留最新未 ack 一行，链起点存在 detail JSON（`_chain_started_at`）；若旧代码/外部脚本直接写 detail 未带该键，按 `fired_at` 兜底，行为与旧逻辑一致。
+  - 升级判定改为先取全部未 ack critical 再在 Python 过滤（行数极少，可接受）；若未来 critical 未 ack 量级变大需回索引。
+  - `record_audit` 修复仅让审计真正落库；`audit_log` 审计内容格式（detail dict）为新增口径，未回填历史。
+  - 白名单缓存为进程内单例，按 `registry_generation()` 失效；若外部直接改 `_REGISTRY` 字典绕过 `add_endpoint`/`reset` 则缓存不会失效（生产路径无此写法）。
+  - 活后端未重启，改动待部署后生效；PRD FR-9 第 202 行「① 同作用域只留最新」与「③ critical 不因龄 ack」表述未改（本次实现用链起点兼容两者，未动 PRD，建议后续在 PRD 补一句链起点口径）。
 ## [DEV-0611] 2026-12-29 · crawl4ai 启动失败分支泄漏修复 + 启动失败退避 + 测试
 
 - **时间**: 2026-12-29
@@ -354,29 +387,3 @@
   - `.venv/bin/ruff check`（3 个代码/测试文件）→ All checks passed
   - 门禁：`generate_meta --check` OK（58 jobs / 19 collectors / 85 routers / 158 services / 79 core_routers / 169 migrations / 21 mcp_tools）；`generate_agent_docs --check`、`check_prose_numbers --check`、`check_docstrings`（369 模块）、`check_warm_refs`、`check_ci_workflows` 全 OK；`git diff --check` 通过
 - **潜在风险**: ① 告警是进程内阈值扫描写入 DB，需后端运行到每小时挂点才会触发（停机会先表现为 job_runs 缺行）；② cooldown 6h、连续阈 3 轮为固定常量，暂未提供配置项；③ 仅覆盖 3 个供给型 job，其他 job 未纳入；④ 告警直写 `observability_alerts`，前端 30s 轮询可见但未走统一 SSE/外部渠道发射；⑤ 独立只读复核 R1 成立，3 条可收紧项回改后 R2 复验成立（见 `reviews/B-automation4-2026-12-25.md`）；活库重启后的真实定时触发与前端渲染仍待部署后观察；⑥ 工作树含并行会话未提交改动，本轮验证以其为基线。
-## [DEV-0598] 2026-12-25 · 健康体检回改：P1-7 过时测试对齐 + gateway 拆回 1375 守卫内 + security_graph 顺序 flake 根因修复（+ maintenance 守卫回压）
-
-- **时间**: 2026-12-25
-- **类型**: 测试修复 + 拆分回改 + flake 根因修复（修复全量后端测试 3 个 failed；承接 DEV-0590 / DEV-0596）
-- **关联模块**: `agent_engine:supervisor-env`, `ai_hub:pi-outbound`, `tests:security_graph`, `jobs:maintenance`
-- **关联文件**: `backend/tests/test_b4_auth_default.py`、`backend/services/ai_hub/gateway.py`、`backend/services/ai_hub/outbound.py`、`backend/tests/test_security_graph.py`、`backend/scheduler/jobs/maintenance.py`
-- **问题描述**: 全量后端测试 3 failed —— ① `test_supervisor_env_injects_resolved_token` 仍断言旧行为（自动回填 `HOTSPOT_API_TOKEN`），而 DEV-0590 P1-7 已把 `supervisor._env` 改白名单、默认不回填（仅 `AGENT_ENGINE_INJECT_BACKEND_TOKEN=1` opt-in）；② `test_large_file_guard` 报 `gateway.py` 1401 行 > 登记上限 1375（DEV-0590 的 `_call_pi_print` 直接写进 gateway）；③ `test_build_graph_empty_returns_stats` 顺序相关 flake：全量跑读到 `techniques == 867`（与脏会话根库同值），单独跑 / 整文件跑通过。修完 ② 后守卫又报 `maintenance.py` 1615 > 1599（DEV-0596 新增 metrics 代码 + docstring 净 +74 行）。
-- **实现思路**:
-  - ① 按 P1-7 契约改测试：默认 `"HOTSPOT_API_TOKEN" not in _env(cfg)`，`AGENT_ENGINE_INJECT_BACKEND_TOKEN=1` 时才等于解析后的 `sup-tok`（未改生产代码）。
-  - ② `gateway.py` 瘦身回守卫内：把 `_call_pi_print` 的编排（prepare → compile → `run_pi_print` → 审计 → rehydrate）移入 `ai_hub/outbound.py::call_pi_print`；`LLMService._call_pi_print` 仅 7 行委托（保留测试对 `LLMService()._call_pi_print(...)` 的调用面）；chat 分支去掉 `serialize_messages_to_prompt` 局部 import（outbound 缺省即用）；`outbound.py` 内 `run_pi_print` 仍**函数内**惰性 import，保住 `monkeypatch.setattr(pi_transport, "run_pi_print")` 测试缝；删 gateway 不再使用的 `import asyncio`。行为不变：prepare 仍在 try 之外、`PiOutboundBlocked` 在 spawn 前上抛、失败先 `record_result(ok=False)` 再 raise、`--no-tools` 默认仍在 `pi_transport.run_pi_print`。
-  - ③ `test_security_graph.py` 本地 `temp_db` fixture 切 `config.db_path` 后**未先 `db.close_db()`** → `get_connection()` 线程本地缓存连接仍指向会话根库（被别的测试灌了 867 条 technique）→ `init_db()` / 查询全读旧库。补 `db.close_db()`（与 conftest 的 `temp_db` 同构）。探针验证：先往会话根写 1 条 technique → 未修时 `assert 1 == 0` 复现；修后 11 passed。
-  - ④ `maintenance.py` 回到 1599 内：仅压缩 DEV-0596 新增的 docstring 行（不改一行可执行代码），1615 → 1596。
-- **核心变更**:
-  - `backend/tests/test_b4_auth_default.py`: `test_supervisor_env_injects_resolved_token` → `..._only_when_opted_in`（默认不注入 + opt-in 注入双断言）。
-  - `backend/services/ai_hub/outbound.py`: 新增 `call_pi_print(...)`（`__all__` 登记）。
-  - `backend/services/ai_hub/gateway.py`: `_call_pi_print` 改薄委托；chat 分支删局部 import；删 `import asyncio`（1370 行）。
-  - `backend/tests/test_security_graph.py`: 本地 `temp_db` fixture 加 `db.close_db()`。
-  - `backend/scheduler/jobs/maintenance.py`: 3 处 docstring 压缩（1596 行；零行为改动）。
-- **测试验证**（本轮实跑）:
-  - 全量后端：`.venv/bin/python -m pytest backend/tests/ --tb=short -q` → **5415 passed, 5 skipped / 491.15s**（3 项修完终态；修 flake 前为 5414 passed / 1 failed）。
-  - 定向 8 文件（large_file_guard + knowledge_intake_job_metrics + intel_extraction_job_metrics + b4_auth_default + agent_engine_env_allowlist + ai_hub_pi_fallback_outbound + pi_transport + outbound_contract）→ **71 passed**。
-  - `-k "ai_hub or gateway or pi_transport or tlp_profile or outbound or llm_"` → **434 passed, 4986 deselected**。
-  - 红→绿探针（临时文件，已删）：会话根写 1 条 technique 后，未修 `test_build_graph_empty_returns_stats` → `assert 1 == 0` FAIL；修后 11 passed。
-  - `ruff check`（5 个触碰文件）→ All checks passed；`generate_meta --check` → OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）；`generate_agent_docs --check` / `check_prose_numbers --check` → OK。
-  - 行数：`gateway.py` 1401 → **1370**（cap 1375）；`maintenance.py` 1615 → **1596**（cap 1599）。
-- **潜在风险**: ① `LLMService._call_pi_print` 删了从未被传的 `provider_name` kwarg（私有方法、无调用方）；② 另有 **11 个测试文件**自带的 `temp_db` fixture 同样未先 `db.close_db()`（同 ③ 的顺序串库风险，本批未动）；③ 工作树含并行会话未提交改动（DEV-0596/0597），本轮验证以其为基线；④ 独立只读复核已做：`reviews/B-healthfix-2026-12-25.md` 总判 成立（C1–C6 全成立，阻断项 0）。

@@ -41,6 +41,10 @@ DEFAULT_COOLDOWN_MINUTES = 1440  # 1d (v0.7 默认)
 WARN_ACK_AGE_DAYS = 7
 ACKED_BY_SUPERSEDED = "auto:superseded"
 ACKED_BY_WARN_AGE_OUT = "auto:warn_ageout"
+# Item 27: critical 顶替时把「本组最早未 ack 时刻」沿 detail 带到留下的新行,
+# 使 24h escalation 按「critical 连续未 ack 多久」判定, 不再被高频重发顶替成
+# 永远新鲜的一行 (否则 sweep 在 24h 前就把旧 critical 遮蔽掉)。
+CHAIN_STARTED_KEY = "_chain_started_at"
 
 
 def _dedupe_key_of(detail_raw: str | None) -> str | None:
@@ -57,6 +61,70 @@ def _dedupe_key_of(detail_raw: str | None) -> str | None:
     return str(key) if key is not None else None
 
 
+def _detail_of(detail_raw: str | None) -> dict[str, Any]:
+    """detail JSON → dict (损坏/非对象 → 空 dict)。"""
+    if not detail_raw:
+        return {}
+    try:
+        detail = json.loads(detail_raw)
+    except (TypeError, ValueError):
+        return {}
+    return detail if isinstance(detail, dict) else {}
+
+
+def _merge_chain(
+    kept: dict[str, Any], old_detail: dict[str, Any], old_fired_at: str | None
+) -> bool:
+    """把被顶替 critical 的链起点 (min) / 升级戳 (max) 并入留下的行, 就地修改。
+
+    升级戳取最新: 防止「升级过一次又被高频顶替」后每小时重复升级。
+    """
+    dirty = False
+    start = str(old_detail.get(CHAIN_STARTED_KEY) or old_fired_at or "")
+    current = str(kept.get(CHAIN_STARTED_KEY) or "")
+    if start and (not current or start < current):
+        kept[CHAIN_STARTED_KEY] = start
+        dirty = True
+    last = old_detail.get("escalated_at")
+    if last and str(last) > str(kept.get("escalated_at") or ""):
+        kept["escalated_at"] = str(last)
+        if old_detail.get("escalation"):
+            kept["escalation"] = str(old_detail["escalation"])
+        dirty = True
+    return dirty
+
+
+def _scope_unacked_rows(
+    conn: Any, *, metric: str, level: str, dedupe_key: str | None
+) -> list[Any]:
+    """同作用域 (metric, level, dedupe_key) 的未 ack 行 (带 fired_at, 供链起点)。"""
+    rows = conn.execute(
+        "SELECT id, detail, fired_at FROM observability_alerts "
+        "WHERE metric = ? AND level = ? AND COALESCE(acked, 0) = 0",
+        (metric, level),
+    ).fetchall()
+    return [r for r in rows if _dedupe_key_of(r["detail"]) == dedupe_key]
+
+
+def _supersede_scope(
+    conn: Any, *, metric: str, level: str, now_iso: str,
+    dedupe_key: str | None = None,
+) -> tuple[list[int], dict[str, Any]]:
+    """规则①作用域顶替: 返回 (被顶替行 id 列表, critical 链元数据 carry)。"""
+    ids: list[int] = []
+    carry: dict[str, Any] = {}
+    for row in _scope_unacked_rows(conn, metric=metric, level=level, dedupe_key=dedupe_key):
+        if level == "critical":
+            _merge_chain(carry, _detail_of(row["detail"]), row["fired_at"])
+        conn.execute(
+            "UPDATE observability_alerts SET acked = 1, acked_at = ?, acked_by = ? "
+            "WHERE id = ?",
+            (now_iso, ACKED_BY_SUPERSEDED, row["id"]),
+        )
+        ids.append(int(row["id"]))
+    return ids, carry
+
+
 def supsede_stale_unacked(
     conn: Any, *, metric: str, level: str, now_iso: str,
     dedupe_key: str | None = None,
@@ -68,21 +136,9 @@ def supsede_stale_unacked(
     的行 (同事件源重复触发合并, 不同事件源互不顶替)。
     返回被顶替的行 id 列表 (不删行)。
     """
-    ids: list[int] = []
-    rows = conn.execute(
-        "SELECT id, detail FROM observability_alerts "
-        "WHERE metric = ? AND level = ? AND COALESCE(acked, 0) = 0",
-        (metric, level),
-    ).fetchall()
-    for row in rows:
-        if _dedupe_key_of(row["detail"]) != dedupe_key:
-            continue
-        conn.execute(
-            "UPDATE observability_alerts SET acked = 1, acked_at = ?, acked_by = ? "
-            "WHERE id = ?",
-            (now_iso, ACKED_BY_SUPERSEDED, row["id"]),
-        )
-        ids.append(int(row["id"]))
+    ids, _ = _supersede_scope(
+        conn, metric=metric, level=level, now_iso=now_iso, dedupe_key=dedupe_key
+    )
     return ids
 
 
@@ -102,25 +158,43 @@ def apply_ack_rules_sweep(
     """把 ack 规则套到存量 (周期/一次性): 每组留最新未 ack + warn 超龄 ack。
 
     组 = (metric, level, detail._dedupe_key).
+    critical 组顶替时会把「本组最早未 ack 时刻」并入留下的新行 (见
+    ``CHAIN_STARTED_KEY``) —— 留最新一条的降噪语义不变, 但 24h escalation
+    仍能看到该组已连续未 ack 多久。
     幂等: 扫完再跑一遍 → supreseded=0 / warn_ageout=0。
     """
     supreseded = 0
     rows = conn.execute(
-        "SELECT id, metric, level, detail FROM observability_alerts "
+        "SELECT id, metric, level, detail, fired_at FROM observability_alerts "
         "WHERE COALESCE(acked, 0) = 0 ORDER BY fired_at DESC, id DESC"
     ).fetchall()
-    kept: set[tuple[str, str, str | None]] = set()
+    # group → 留下的行 {id, detail, fired_at, dirty}
+    kept: dict[tuple[str, str, str | None], dict[str, Any]] = {}
     for row in rows:
         group = (str(row["metric"]), str(row["level"]), _dedupe_key_of(row["detail"]))
         if group not in kept:
-            kept.add(group)  # 最新一条留未 ack (当前事实)
+            kept[group] = {
+                "id": int(row["id"]),
+                "detail": _detail_of(row["detail"]),
+                "fired_at": row["fired_at"],
+                "dirty": False,
+            }
             continue
+        if str(row["level"]) == "critical":
+            if _merge_chain(kept[group]["detail"], _detail_of(row["detail"]), row["fired_at"]):
+                kept[group]["dirty"] = True
         conn.execute(
             "UPDATE observability_alerts SET acked = 1, acked_at = ?, acked_by = ? "
             "WHERE id = ?",
             (now_iso, ACKED_BY_SUPERSEDED, row["id"]),
         )
         supreseded += 1
+    for entry in kept.values():
+        if entry["dirty"]:
+            conn.execute(
+                "UPDATE observability_alerts SET detail = ? WHERE id = ?",
+                (json.dumps(entry["detail"], ensure_ascii=False), entry["id"]),
+            )
     warn_acked = ack_stale_warn(conn, now_iso=now_iso, cutoff_iso=warn_cutoff_iso)
     return {"superseded": supreseded, "warn_ageout": warn_acked}
 
@@ -164,9 +238,12 @@ def _fire_alert_row(
         suppressed = prev.get("_dedupe_key") == dedupe_key
     if suppressed:
         return None
-    # 规则①: 同作用域旧未 ack 告警顶替 (新事实取代旧事实, 不删行)
+    # 规则①: 同作用域旧未 ack 告警顶替 (新事实取代旧事实, 不删行)。
+    # critical 顶替时把链起点 / 升级戳带到新行 (Item 27: 高频重发不得遮蔽
+    # 24h escalation)。
+    carry: dict[str, Any] = {}
     try:
-        supsede_stale_unacked(
+        _, carry = _supersede_scope(
             conn, metric=metric, level=level, now_iso=now.isoformat(),
             dedupe_key=dedupe_key,
         )
@@ -175,6 +252,8 @@ def _fire_alert_row(
     payload = dict(detail or {})
     if dedupe_key is not None:
         payload["_dedupe_key"] = dedupe_key
+    if level == "critical":
+        payload.update(carry)
     conn.execute(
         "INSERT INTO observability_alerts "
         "(level, metric, value, threshold, window_minutes, detail, "
@@ -314,6 +393,7 @@ def fire_alert_sync(
 __all__ = [
     "ACKED_BY_SUPERSEDED",
     "ACKED_BY_WARN_AGE_OUT",
+    "CHAIN_STARTED_KEY",
     "WARN_ACK_AGE_DAYS",
     "ack_stale_warn",
     "apply_ack_rules_sweep",

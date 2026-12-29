@@ -318,6 +318,35 @@ def test_list_hotspot_candidates_filters_domain_and_anchored(temp_db) -> None:
     assert intel_service.list_hotspot_candidates(since_iso="2000-01-01T00:00:00+00:00") == []
 
 
+def test_list_hotspot_candidates_excludes_gate_rejected(temp_db) -> None:
+    """Item #26: 闸门判 rejected 的锚点不进入候选; allowed/pending/error 仍可进。"""
+    conn = db.get_connection()
+    for hid, gate in (
+        ("h-allowed", "allowed"),
+        ("h-pending", "pending"),
+        ("h-error", "error"),
+        ("h-rejected", "rejected"),
+    ):
+        conn.execute(
+            "INSERT INTO hotspots (id, title, source, url, category, published_at, "
+            "fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (hid, "t", "s", f"https://example.com/{hid}", "security",
+             "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
+             "2026-01-01T00:00:00+00:00", "vulnerability", gate),
+        )
+    conn.commit()
+
+    candidates = intel_service.list_hotspot_candidates(
+        since_iso="2000-01-01T00:00:00+00:00", limit=10
+    )
+
+    ids = {c["id"] for c in candidates}
+    assert "h-rejected" not in ids
+    assert ids == {"h-allowed", "h-pending", "h-error"}
+    # 候选带出 gate_status, 供自动确认前 gate 硬闸判定
+    assert all(c["gate_status"] != "rejected" for c in candidates)
+
+
 # ---------------------------------------------------------------------------
 # B2 / R2 路由: 引擎优先 (gate 开) vs ai_hub 可见降级 (gate 关)
 # ---------------------------------------------------------------------------

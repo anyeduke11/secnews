@@ -79,3 +79,78 @@ async def test_intel_extraction_job_single_failure_does_not_abort_batch(monkeypa
     await maintenance.intel_extraction_job()
 
     assert seen == ["ok1", "bad", "ok2"]
+
+
+@pytest.mark.asyncio
+async def test_intel_extraction_job_rejected_anchor_not_auto_confirmed(monkeypatch) -> None:
+    """Item #26: 闸门 rejected 锚点即使 conf ≥ 0.9 也不 auto confirm; allowed 照常。"""
+    monkeypatch.setattr(maintenance, "_intel_auto_confirm_conf", lambda: 0.9)
+    monkeypatch.setattr(maintenance, "_intel_draft_queue_cap", lambda: 0)
+    confirmed: list[str] = []
+    monkeypatch.setattr(
+        intel_service,
+        "list_hotspot_candidates",
+        lambda **_kw: [
+            {"id": "h-rej", "gate_status": "rejected"},
+            {"id": "h-ok", "gate_status": "allowed"},
+        ],
+    )
+    monkeypatch.setattr(
+        intel_service,
+        "create_draft_from_hotspot",
+        lambda hotspot, **_kw: {"id": f"i-{hotspot['id']}", "confidence": 0.95},
+    )
+    monkeypatch.setattr(
+        intel_service,
+        "confirm",
+        lambda item_id, **_kw: confirmed.append(item_id),
+    )
+
+    result = await maintenance.intel_extraction_job()
+
+    assert confirmed == ["i-h-ok"]
+    assert result["created"] == 2
+    assert result["confirmed"] == 1
+
+
+@pytest.mark.asyncio
+async def test_intel_extraction_job_gate_flipped_to_rejected_mid_batch_not_confirmed(
+    temp_db, monkeypatch
+) -> None:
+    """Item #26 竞态: 候选快照 pending, 确认前库里已被 gate 改判 rejected → 不确认。"""
+    from backend.repository import db
+
+    conn = db.get_connection()
+    conn.execute(
+        "INSERT INTO hotspots (id, title, source, url, category, published_at, "
+        "fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        ("h-race", "t", "s", "https://example.com/race", "security",
+         "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
+         "2026-01-01T00:00:00+00:00", "vulnerability", "rejected"),
+    )
+    conn.commit()
+
+    monkeypatch.setattr(maintenance, "_intel_auto_confirm_conf", lambda: 0.9)
+    monkeypatch.setattr(maintenance, "_intel_draft_queue_cap", lambda: 0)
+    confirmed: list[str] = []
+    monkeypatch.setattr(
+        intel_service,
+        "list_hotspot_candidates",
+        lambda **_kw: [{"id": "h-race", "gate_status": "pending"}],  # 快照过期
+    )
+    monkeypatch.setattr(
+        intel_service,
+        "create_draft_from_hotspot",
+        lambda hotspot, **_kw: {"id": "i-race", "confidence": 0.95},
+    )
+    monkeypatch.setattr(
+        intel_service,
+        "confirm",
+        lambda item_id, **_kw: confirmed.append(item_id),
+    )
+
+    result = await maintenance.intel_extraction_job()
+
+    assert confirmed == []
+    assert result["created"] == 1
+    assert result["confirmed"] == 0

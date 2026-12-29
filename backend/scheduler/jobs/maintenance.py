@@ -94,6 +94,30 @@ def _intel_draft_count() -> int:
         return 0
 
 
+def _intel_anchor_gate_rejected(hotspot: dict) -> bool:
+    """Item #26 gate 硬闸: 锚点是否被准入闸门判 rejected。
+
+    双查: 候选行自带 ``gate_status`` (list_hotspot_candidates 快照) + 新鲜读库
+    (提取轮询最长 90s/条、整批 >10min, 期间 intel_gate_job 每 10min 可能把该条
+    从 pending 改判 rejected)。读库失败 fail-open (仅告警, 不误拦合法确认)。
+    """
+    if str(hotspot.get("gate_status") or "") == "rejected":
+        return True
+    hid = str(hotspot.get("id") or "")
+    if not hid:
+        return False
+    try:
+        from backend.repository.db import get_connection
+
+        row = get_connection().execute(
+            "SELECT gate_status FROM hotspots WHERE id = ?", (hid,)
+        ).fetchone()
+    except Exception as exc:
+        _logger.warning("intel_extraction: 读锚点 gate_status 失败 {}: {}", hid, exc)
+        return False
+    return row is not None and str(row["gate_status"] or "") == "rejected"
+
+
 def _intel_auto_confirm_conf() -> float:
     """AI 自动确认情报的 confidence 门槛 (env 覆盖, 默认 0.9)。
 
@@ -119,6 +143,10 @@ async def intel_extraction_job() -> dict:
 
     v0.8.12: 草案 confidence ≥ 门槛即 **自动 confirmed** (AI 自主决策, 无人工)。
     v0.9.0 A-6: 门槛提到 0.9, 0.6~0.9 留在 draft 人审, 切断「低置信自证」。
+    v0.11.0 Item #26: 准入闸门 ``gate_status='rejected'`` 的锚点不 auto confirm
+    (上游 ``list_hotspot_candidates`` 已过滤 rejected, 此处再设 gate 硬闸兜底:
+    候选快照 + 确认前新鲜读库双查, 即使 confidence ≥ 门槛也不自动确认,
+    草案留 draft 待人工评审)。
 
     返回 metrics dict 落 ``job_runs.meta_json`` (``@instrument_job`` 写入): outcome 区分
     ``no_candidates`` / ``queue_full`` / ``extracted``; 异常路径 ``errors=1`` → status=failed。
@@ -163,7 +191,14 @@ async def intel_extraction_job() -> dict:
                 conf = float(item.get("confidence") or 0.0)
             except (TypeError, ValueError):
                 conf = 0.0
-            if conf >= auto_conf:
+            if await asyncio.to_thread(_intel_anchor_gate_rejected, hotspot):
+                # Item #26 gate 硬闸: 闸门已判 rejected 的锚点, 即使 conf ≥ 门槛也
+                # 不自动确认 (草案留 draft, 由人审处置); 上游候选查询已过滤, 此处兜底。
+                _logger.info(
+                    "intel_extraction: 锚点 {} gate_status=rejected, 跳过自动确认 (conf={})",
+                    hotspot.get("id"), conf,
+                )
+            elif conf >= auto_conf:
                 try:
                     await asyncio.to_thread(
                         intel_service.confirm, item["id"], source="auto")

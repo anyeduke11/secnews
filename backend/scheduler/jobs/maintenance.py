@@ -342,6 +342,10 @@ def _run_intel_backlog_sweep() -> dict:
     (a) ``confidence ≥ θ`` 的**历史** draft → ``confirm``: 补齐
         ``intel_extraction_job`` 只在「建草案时」判一次自动确认的缺口 ——
         θ 之前调低过、或建草案时 LLM 降级导致低分的历史草案, 此前永不推进。
+        Item #26 gate 硬闸: 锚点 ``gate_status='rejected'`` 的 draft 即使
+        ``confidence ≥ θ`` 也不自动确认, 保留 draft 待人工 (覆盖存量 draft);
+        与 ``intel_extraction_job`` 同口径, 防止提取侧留 draft 后 6h 内被本
+        sweep 以 ``source='auto'`` 确认, 使 gate 硬闸形同虚设。
     (b) ``created_at`` 早于 N 天且 ``confidence < θ`` 的 draft → ``archive``:
         出队但**不**记 dislike、**不**计入人工驳回 (``intel_service.archive``
         docstring 说明三点差异)。选 archived 而非 rejected 是刻意决策:
@@ -393,6 +397,17 @@ def _run_intel_backlog_sweep() -> dict:
             conf = 0.0
         try:
             if conf >= auto_conf:
+                anchor_id = str(it.get("anchor_hotspot_id") or "")
+                if anchor_id and _intel_anchor_gate_rejected({"id": anchor_id}):
+                    # Item #26 gate 硬闸: rejected 锚点的 draft 即使 conf ≥ θ 也不
+                    # auto confirm, 保留 draft 待人工 (与 intel_extraction_job 同口径;
+                    # 同时覆盖存量 rejected 锚点 draft)。
+                    _logger.info(
+                        "intel_backlog_sweep: {} 锚点 {} gate_status=rejected, "
+                        "跳过自动确认 (conf={})",
+                        intel_id, anchor_id, conf,
+                    )
+                    continue
                 intel_service.confirm(intel_id, source="auto")
                 confirmed += 1
                 continue

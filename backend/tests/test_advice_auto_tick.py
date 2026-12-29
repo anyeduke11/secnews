@@ -385,6 +385,43 @@ def test_run_intel_backlog_sweep_confirms_and_expires(temp_db, monkeypatch) -> N
     assert result["backlog_rate"] == pytest.approx(0.25)
 
 
+def test_run_intel_backlog_sweep_gate_rejected_anchor_not_auto_confirmed(
+    temp_db, monkeypatch
+) -> None:
+    """Item #26: gate rejected 锚点的 draft 即使 conf>=θ 也不 auto confirm (留 draft);
+    allowed 锚点照常确认 (回归)。覆盖 6h sweep 旁路 (存量 draft 同口径)。"""
+    from backend.repository import db
+
+    monkeypatch.setenv("HOTSPOT_INTEL_DRAFT_QUEUE_CAP", "0")
+    conn = db.get_connection()
+    for hid, gate in (("h-sweep-rej", "rejected"), ("h-sweep-ok", "allowed")):
+        conn.execute(
+            "INSERT INTO hotspots (id, title, source, url, category, published_at, "
+            "fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (hid, "t", "s", f"https://example.com/{hid}", "security",
+             "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
+             "2026-01-01T00:00:00+00:00", "vulnerability", gate),
+        )
+    conn.commit()
+
+    rejected = intel_service.create_manual(
+        intel_domain="vulnerability", anchor_hotspot_id="h-sweep-rej",
+        payload={"summary": "rejected 锚点"}, confidence=0.95,
+    )
+    allowed = intel_service.create_manual(
+        intel_domain="vulnerability", anchor_hotspot_id="h-sweep-ok",
+        payload={"summary": "allowed 锚点"}, confidence=0.95,
+    )
+
+    result = maintenance._run_intel_backlog_sweep()
+
+    assert result["confirmed"] == 1
+    rej_row = intel_service.get_item(rejected["id"])
+    assert (rej_row["status"], rej_row["status_source"]) == ("draft", None)
+    ok_row = intel_service.get_item(allowed["id"])
+    assert (ok_row["status"], ok_row["status_source"]) == ("confirmed", "auto")
+
+
 @pytest.mark.asyncio
 async def test_intel_backlog_sweep_job_swallows_crash(temp_db, monkeypatch) -> None:
     def _crash():

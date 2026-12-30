@@ -16,6 +16,7 @@ token 三态解析在 ``backend.api.api_token`` (裁决 D1=A, FULLSITE_AUDIT_202
 from __future__ import annotations
 
 import secrets
+import threading
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
@@ -38,12 +39,36 @@ from backend.observability import log_event
 _PUBLIC_PATH_PREFIXES = ("/assets/", "/static/")
 _PUBLIC_PATHS = frozenset({"/", "/favicon.ico", "/favicon.svg"})
 
+# Item 27: 取数白名单缓存 (版本号, 路径集)。此前每次带 token 的 GET 都调
+# ``_fetch_scoped_paths()`` 重建 frozenset + 排序 registry → 每请求一次无谓分配。
+# 缓存以 registry 版本号为键: 登记/清空白名单即失效, 不跨配置泄漏。
+_fetch_scope_cache: tuple[int, frozenset[str]] | None = None
+_fetch_scope_lock = threading.Lock()
+
 
 def _fetch_scoped_paths() -> frozenset[str]:
     """builtin_fetch 端点白名单的静态路径集 (fetch token 只许 GET 这些路径)."""
-    from backend.agent_engine.tools_registry import registry
+    global _fetch_scope_cache
+    from backend.agent_engine import tools_registry as reg
 
-    return frozenset(e.path for e in registry() if e.method == "GET")
+    generation = reg.registry_generation()
+    cached = _fetch_scope_cache
+    if cached is not None and cached[0] == generation:
+        return cached[1]
+    with _fetch_scope_lock:
+        cached = _fetch_scope_cache
+        if cached is not None and cached[0] == generation:
+            return cached[1]
+        scope = frozenset(e.path for e in reg.registry() if e.method == "GET")
+        _fetch_scope_cache = (generation, scope)
+        return scope
+
+
+def reset_fetch_scope_cache() -> None:
+    """清掉取数白名单缓存 (测试隔离用; 生产路径靠 registry 版本号自动失效)。"""
+    global _fetch_scope_cache
+    with _fetch_scope_lock:
+        _fetch_scope_cache = None
 
 
 class TokenAuthMiddleware(BaseHTTPMiddleware):
@@ -115,4 +140,4 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
         )
 
 
-__all__ = ["TokenAuthMiddleware"]
+__all__ = ["TokenAuthMiddleware", "reset_fetch_scope_cache"]

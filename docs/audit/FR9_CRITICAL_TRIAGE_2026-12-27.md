@@ -1,5 +1,6 @@
 # FR-9 critical 告警逐条处置账本（2026-12-27 · 观察窗 Day-2 新增批次）
 
+> **时点说明（2026-12-29 复核）**：本账本记录的是 2026-12-27T06:40Z 时点的处置结果；此后新增 critical 见逐日观察记录。截至 2026-12-29T09:58Z，`level='critical' AND acked=0` = **2/259**（`api.error_rate_pct` 1 + `api.p95_latency_ms` 1；24h 前未 ack 0；近 24h 新增 critical 8 条中 6 条已 auto:superseded、2 条未 ack），最新见 `reviews/v0.11.0-observation/day-04-2026-12-29.md`。
 > 目的：对 `observability_alerts` 中**观察窗起点之后新增**的 `level='critical' AND acked=0` 每条告警给出可追溯处置。
 > 数据口径：只读 `backend/hotspot.db`；ack 仅写 `acked`/`acked_at`/`acked_by`/`detail.triage`，不删行。
 > **本文件不改动、不取代** `FR9_CRITICAL_TRIAGE_2026-12-26.md`；归因方法、根因链引用该账本 §3、§4.1。
@@ -88,7 +89,7 @@ data/fr9-triage/critical-unacked-snapshot-2026-12-27T064005Z.json   # 新增 1 �
 - **ack 期间新增 id 1200**（`fired_at=2026-12-27T06:37:46Z`）：快照另导出、`acked_at=2026-12-27T06:40:09Z` → 间隔 2.4 分钟（< 24h ✓）
 - **本批 22 条最早→ack 间隔（按各自 `acked_at` 计）最大 20.43 小时（< 24h ✓）**
 
-ack 后复算 `level='critical' AND acked=0` = **0**；本批 `acked_by='fr9-triage-2026-12-27'` = **22**。未为凑「100%」改动任何 `fired_at` 或补旧时间戳。
+ack 后复算 `level='critical' AND acked=0` = **0**（2026-12-27T06:40Z 时点值）；本批 `acked_by='fr9-triage-2026-12-27'` = **22**。未为凑「100%」改动任何 `fired_at` 或补旧时间戳。
 
 ## 6. 与观察窗口径的关系
 

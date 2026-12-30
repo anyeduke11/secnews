@@ -6,7 +6,8 @@
 > 最新门禁（2026-12-23 v0.11.0 Day1 P0 止血，DEV-0588）：定向 pytest 全绿（action_ops_generate_api 3 · fr16_license 29 · license/advice/approval_flow 137 · agents_legacy_retired+retired_endpoints_410+core_routers 14 · agents/route_smoke/generate_meta 51 · feature_gates+p0_security+b4_auth_default 93）· `generate_meta --check` OK（routers **85** / core_routers **75** / services 158 / jobs 58 / migrations 169 / mcp_tools 21）· ruff 触碰文件 All checks passed · controls_e2e 复跑 500→400、两处许可绕过 200→402（原件已备份，结果另存 `.rerun.json`）· 全量后端/前端未在本轮重跑（最近全量见上一行 DEV-0583）。
 > 最新门禁（2026-12-23 v0.11.0 Day2 PRD draft.5 + K1 口径，DEV-0589）：`pytest -k "kernel_kpi or kpi"` → **20 passed** · ruff（`kernel_kpi_service.py` / `test_kernel_kpi.py`）All checks passed · `generate_meta --check` OK（85/75/158/58/19/169/21）· `generate_agent_docs.py --check` OK · PRD 旧口径 Grep（`D17`/`≥5 天`/`desktop/main.js`/`25/25`/`82 routers`/`5089`/`D9-D17`）= 0 · 活库只读复算 K1 主口径 1/708=0.14%（旧 ingested 1/1080=0.09%）· 全量后端/前端未在本轮重跑（P0-8 收口门禁在 D3）。
 > 最新门禁（2026-12-23/24 v0.11.0 P1/P2 审计补齐，实现侧自检）：定向 pytest **291 passed**（P1/P2 新测试 + 既有引擎/门控/路由冒烟）· 前端 **132 files / 946 passed**（新增 `advice.flow.contract.test.ts`）· tsc 0 错 · `generate_meta --check` OK（routers 85 / core_routers **79** / services 158 / jobs 58 / migrations 169 / mcp_tools 21）· `generate_agent_docs --check` OK · `check_prose_numbers --check` OK · ruff All checks passed · 全量后端未在本轮复跑（上次全量 5,327 passed / 18 env-fail `sandbox-exec` / 5 skipped）。
-> 最后更新：2026-12-26（R1 剃刀批次收口）
+> 最新门禁（2026-12-29 v0.11.0 接口缺陷修复 + Item #26 gate 硬闸收口）：后端 **5,485 passed / 17 skipped / 0 failed** · 前端 **132 files / 946 passed** · tsc 0 错 · 三门禁 OK（58/19/85/158/79/169/21）· OpenAPI 345 paths / 394 operations
+> 最后更新：2026-12-29（v0.11.0 接口缺陷修复 + Item #26 gate 硬闸收口；对外口径文档刷新同日）
 
 ## 最新完成（R1 剃刀批次「死面收口」，2026-12-26）
 

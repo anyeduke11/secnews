@@ -422,6 +422,78 @@ def test_run_intel_backlog_sweep_gate_rejected_anchor_not_auto_confirmed(
     assert (ok_row["status"], ok_row["status_source"]) == ("confirmed", "auto")
 
 
+def test_run_intel_backlog_sweep_only_confirms_gate_allowed(temp_db, monkeypatch) -> None:
+    """Item #34: 仅 allowed 锚点 draft 可 auto confirm; pending/error/未知/缺失全拒。"""
+    from backend.repository import db
+
+    monkeypatch.setenv("HOTSPOT_INTEL_DRAFT_QUEUE_CAP", "0")
+    conn = db.get_connection()
+    for hid, gate in (
+        ("h-sweep-allowed", "allowed"),
+        ("h-sweep-pending", "pending"),
+        ("h-sweep-error", "error"),
+        ("h-sweep-unknown", "weird"),
+    ):
+        conn.execute(
+            "INSERT INTO hotspots (id, title, source, url, category, published_at, "
+            "fetched_at, ingested_at, intel_domain, gate_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (hid, "t", "s", f"https://example.com/{hid}", "security",
+             "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
+             "2026-01-01T00:00:00+00:00", "vulnerability", gate),
+        )
+    conn.commit()
+
+    items = {
+        hid: intel_service.create_manual(
+            intel_domain="vulnerability", anchor_hotspot_id=hid,
+            payload={"summary": hid}, confidence=0.95,
+        )["id"]
+        for hid in (
+            "h-sweep-allowed", "h-sweep-pending", "h-sweep-error",
+            "h-sweep-unknown", "h-sweep-missing",
+        )
+    }
+
+    result = maintenance._run_intel_backlog_sweep()
+
+    assert result["confirmed"] == 1
+    for hid, item_id in items.items():
+        row = intel_service.get_item(item_id)
+        if hid == "h-sweep-allowed":
+            assert (row["status"], row["status_source"]) == ("confirmed", "auto")
+        else:
+            assert (row["status"], row["status_source"]) == ("draft", None)
+
+
+def test_run_intel_backlog_sweep_gate_read_failure_fails_closed(
+    temp_db, monkeypatch
+) -> None:
+    """Item #34: sweep 读锚点 gate_status 失败必须 fail-closed (不确认) + warning。"""
+    from backend.logging_config import logger as loguru_logger
+    from backend.repository import db
+
+    monkeypatch.setenv("HOTSPOT_INTEL_DRAFT_QUEUE_CAP", "0")
+    item = intel_service.create_manual(
+        intel_domain="vulnerability", anchor_hotspot_id="h-sweep-ok",
+        payload={"summary": "x"}, confidence=0.95,
+    )
+    conn = db.get_connection()
+    conn.execute("DROP TABLE hotspots")
+    conn.commit()
+
+    messages: list[str] = []
+    handler_id = loguru_logger.add(messages.append, level="WARNING", format="{message}")
+    try:
+        result = maintenance._run_intel_backlog_sweep()
+    finally:
+        loguru_logger.remove(handler_id)
+
+    assert result["confirmed"] == 0
+    row = intel_service.get_item(item["id"])
+    assert (row["status"], row["status_source"]) == ("draft", None)
+    assert any("fail-closed" in m and "h-sweep-ok" in m for m in messages)
+
+
 @pytest.mark.asyncio
 async def test_intel_backlog_sweep_job_swallows_crash(temp_db, monkeypatch) -> None:
     def _crash():

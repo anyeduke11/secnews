@@ -297,15 +297,16 @@ def test_not_found_and_list_counts(temp_db) -> None:
 
 
 def test_list_hotspot_candidates_filters_domain_and_anchored(temp_db) -> None:
-    """候选 = 四域 + 未被锚定 + 窗口内; other/已锚定 均排除。"""
+    """候选 = 四域 + 闸门 allowed + 未被锚定 + 窗口内; other/已锚定 均排除。"""
     conn = db.get_connection()
     for hid, domain in (("h-vuln", "vulnerability"), ("h-other", "other")):
         conn.execute(
             "INSERT INTO hotspots (id, title, source, url, category, published_at, "
-            "fetched_at, ingested_at, intel_domain) VALUES (?,?,?,?,?,?,?,?,?)",
+            "fetched_at, ingested_at, intel_domain, gate_status) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
             (hid, "t", "s", "https://example.com", "security",
              "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00",
-             "2026-01-01T00:00:00+00:00", domain),
+             "2026-01-01T00:00:00+00:00", domain, "allowed"),
         )
     conn.commit()
 
@@ -318,14 +319,16 @@ def test_list_hotspot_candidates_filters_domain_and_anchored(temp_db) -> None:
     assert intel_service.list_hotspot_candidates(since_iso="2000-01-01T00:00:00+00:00") == []
 
 
-def test_list_hotspot_candidates_excludes_gate_rejected(temp_db) -> None:
-    """Item #26: 闸门判 rejected 的锚点不进入候选; allowed/pending/error 仍可进。"""
+def test_list_hotspot_candidates_only_allows_gate_allowed(temp_db) -> None:
+    """Item #34: 仅 gate_status='allowed' 进入候选; pending/error/rejected/未知全拒。"""
     conn = db.get_connection()
     for hid, gate in (
         ("h-allowed", "allowed"),
         ("h-pending", "pending"),
         ("h-error", "error"),
         ("h-rejected", "rejected"),
+        ("h-unknown", "weird"),
+        ("h-empty", ""),
     ):
         conn.execute(
             "INSERT INTO hotspots (id, title, source, url, category, published_at, "
@@ -340,11 +343,9 @@ def test_list_hotspot_candidates_excludes_gate_rejected(temp_db) -> None:
         since_iso="2000-01-01T00:00:00+00:00", limit=10
     )
 
-    ids = {c["id"] for c in candidates}
-    assert "h-rejected" not in ids
-    assert ids == {"h-allowed", "h-pending", "h-error"}
+    assert {c["id"] for c in candidates} == {"h-allowed"}
     # 候选带出 gate_status, 供自动确认前 gate 硬闸判定
-    assert all(c["gate_status"] != "rejected" for c in candidates)
+    assert all(c["gate_status"] == "allowed" for c in candidates)
 
 
 # ---------------------------------------------------------------------------

@@ -86,17 +86,18 @@ class IntelRepository:
         ).fetchall()
 
     def list_hotspot_candidates(self, since_iso: str, limit: int) -> list[sqlite3.Row]:
-        """近窗口内属于四域、闸门未拒且尚无情报草案的资讯 (提取 job 输入)。
+        """近窗口内属于四域、闸门放行且尚无情报草案的资讯 (提取 job 输入)。
 
-        v0.11.0 Item #26: 准入闸门 ``gate_status='rejected'`` 的锚点不进入候选
-        （此前只按四域过滤，闸门判拒的非安全热点仍被提取并自动确认）。
+        v0.11.0 Item #34: 仅 ``gate_status='allowed'`` 的锚点进入候选；
+        ``pending`` / ``error`` / ``rejected`` / 未知或缺失状态一律拒绝（此前只
+        排除 ``rejected``，未过闸的 pending/error 热点会被提取并自动确认）。
         SELECT 带出 ``gate_status`` 供消费方（自动确认前）做 gate 硬闸判定。
         """
         return self._c().execute(
             "SELECT h.id, h.title, h.summary, h.source, h.url, h.intel_domain, h.gate_status "
             "FROM hotspots h "
             "WHERE h.intel_domain != 'other' "
-            "AND h.gate_status != 'rejected' "
+            "AND h.gate_status = 'allowed' "
             "AND h.ingested_at >= ? "
             "AND NOT EXISTS (SELECT 1 FROM intel_items i WHERE i.anchor_hotspot_id = h.id) "
             "ORDER BY h.ingested_at DESC LIMIT ?",

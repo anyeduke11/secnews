@@ -1,9 +1,37 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0598_DEV-0598.md`](docs/devlog/archive-DEV-0598_DEV-0598.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0599_DEV-0599.md`](docs/devlog/archive-DEV-0599_DEV-0599.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0613] 2026-12-30 · Item #34 每日变更回顾 P1：准入闸门由「排除 rejected」收紧为「仅 allowed」+ 读库 fail-closed
+
+- **时间**: 2026-12-30
+- **类型**: 准入闸门缺陷修复 + 读库 fail-closed + 缺测补齐
+- **关联模块**: `backend:intel_repo`, `backend:scheduler`, `backend:tests`
+- **关联文件**: `backend/repository/intel_repo.py`、`backend/scheduler/jobs/maintenance.py`、`backend/tests/test_intel_service.py`、`backend/tests/test_intel_extraction_job.py`、`backend/tests/test_intel_extraction_job_metrics.py`、`backend/tests/test_advice_auto_tick.py`、`backend/tests/test_intel_api.py`
+- **问题描述**: 候选查询 `list_hotspot_candidates` 仅 `gate_status != 'rejected'`、自动确认前守卫 `_intel_anchor_gate_rejected` 仅判 `== 'rejected'`，两条准入路径均放行 `pending`/`error`（以及未知/缺失状态），且守卫读库异常 fail-open。隔离库实测：`pending`/`error` 锚点均进入候选并被提取 job 与 backlog sweep 自动确认（`source='auto'`）。
+- **实现思路**:
+  - 准入语义收紧为「白名单」：仅 `gate_status='allowed'` 可进入候选、可自动确认；`pending`/`error`/`rejected`/未知/缺失一律拒绝。
+  - 候选查询改 `h.gate_status = 'allowed'`；确认前守卫改为 `_intel_anchor_gate_allowed`：候选快照带 `gate_status` 时必须为 `allowed`，随后仍新鲜读库双查，库中行缺失或状态非 `allowed` 均拒绝；读库异常记 warning 并返回 False（fail-closed，不自动确认）。
+  - `intel_extraction_job` 与 `_run_intel_backlog_sweep` 两处消费点统一改用该守卫；无锚点的人工 draft 维持原语义（不走锚点闸门）。
+- **核心变更**:
+  - `backend/repository/intel_repo.py:88-106`: `list_hotspot_candidates` 由 `!= 'rejected'` 改为 `= 'allowed'`。
+  - `backend/scheduler/jobs/maintenance.py:97-122`: `_intel_anchor_gate_rejected` → `_intel_anchor_gate_allowed`（白名单 + 读库失败 fail-closed + warning 日志）。
+  - `backend/scheduler/jobs/maintenance.py:194-202, 401-412`: 提取 job 与 backlog sweep 改用 `not _intel_anchor_gate_allowed(...)` 跳过自动确认。
+  - 测试: `test_intel_service.py` 候选白名单（pending/error/rejected/未知/空串仅 allowed 入）；`test_intel_extraction_job.py` 新增 pending/error/未知/缺失拒绝 + 读库失败 fail-closed（含日志断言）；`test_advice_auto_tick.py` 新增 sweep 白名单 + 读库失败 fail-closed；`test_intel_api.py` 对照组补 allowed 锚点行；`test_intel_extraction_job_metrics.py` 补 allowed 锚点行。旧测试 `test_list_hotspot_candidates_filters_domain_and_anchored` 与 `test_extracted_metrics_recorded` 此前依赖「默认 pending/无锚点行也放行」的旧契约，按新契约补 `gate_status='allowed'` 数据后保留。
+- **测试验证**（本轮实跑，`/Users/duke/Documents/hotspot/.venv/bin/python3`）:
+  - 改前复现: 隔离库脚本实测候选返回 `[('h-allowed','allowed'),('h-pending','pending'),('h-error','error')]`；守卫对 pending/error/缺失行/读库异常均返回 False（放行）；提取 job 与 backlog sweep 均把 pending/error 自动确认为 `('confirmed','auto')`。
+  - 改前基线: 同 5 文件定向 `pytest backend/tests/test_intel_service.py backend/tests/test_intel_extraction_job.py backend/tests/test_intel_extraction_job_metrics.py backend/tests/test_advice_auto_tick.py backend/tests/test_intel_gate_service.py -q` → **73 passed**。
+  - 改后: 同命令 → **77 passed**（+4 新用例）。
+  - 相邻回归: `pytest backend/tests/test_intel_api.py backend/tests/test_intel_confirm_source_guard.py backend/tests/test_intel_domain.py backend/tests/test_intel_domain_golden.py backend/tests/test_intel_domain_retag.py backend/tests/test_hotspot_repo.py backend/tests/test_fr14_migration_down.py backend/tests/test_fr14_readonly_guard.py backend/tests/test_fr14_silent_pass.py -q` → **95 passed**。
+  - `ruff check` 改文件 → All checks passed；`git diff --check` → 无输出。
+  - 活库只读盘点（`mode=ro`）: rejected 锚点却 confirmed 共 7 条（近 7 日 5 条，2026-12-23 起）；ID 与明细见本轮交付报告，未改活库。
+- **潜在风险**:
+  - 存量 7 条违规 confirmed 仍留在活库，待 owner 授权后清理（建议回退为 draft 或按人工口径归档），本轮未动生产数据。
+  - 自动确认口径收紧后，`pending`/`error` 锚点的存量 draft 不会被 sweep 自动确认，需等 gate 重试判定为 `allowed` 后下轮 sweep 才会推进（预期行为）。
+  - 无锚点（`anchor_hotspot_id` 为空）的人工 draft 不经过锚点闸门，仍可按既有 `status_source` 规则被 sweep 处理；如要求所有自动确认都必须有 allowed 锚点，需另行裁决。
+  - 活后端未重启，新代码需下次部署加载后生效。
 ## [DEV-0612] 2026-12-30 · Item 27：ack sweep 遮蔽 24h escalation 根因修复 + fetch token 白名单缓存 + 路径模板垫片边界测试
 
 - **时间**: 2026-12-30
@@ -364,26 +392,3 @@
   - 行数：`gateway.py` 1370→**644**；`maintenance.py` 1598→**623**；新增模块最大 585（均 ≤800）
   - 独立只读复核 R1 发现 2 个阻断（proxy 守卫漏新文件、temp_db 守卫可伪造 close），修复后 R2 复核 **0 阻断 / 总判成立**（见 `reviews/B-split-2026-12-25.md`）
 - **潜在风险**: ① 拆出后内部 patch 缝迁移到 `gateway_calls` / `gateway_stream` / `housekeeping` / `observability`，仓外若有直接 patch 旧模块内部符号的脚本会失效（`gateway`/`maintenance` 只 re-export 名字，不拦截对定义模块的 patch）；② `maintenance._fire_alert` 现只是别名，改绑它不会影响 `housekeeping` 内部调用（仓内无此 patch）；③ `LLMService._call_pi_print` 为私有方法且仓内 0 处传 `provider_name`，仓外调用方无法确认，若有需知会；④ 工作树含并行会话大量未提交改动，本轮验证以其为基线。
-## [DEV-0599] 2026-12-25 · 自动化 A1 收尾 + A5 连续零产出告警守卫 + 全量后端复跑
-
-- **时间**: 2026-12-25
-- **类型**: 自动化收尾（A1 本地工具注记）+ 运行事实告警（A5）+ 全量回归验证
-- **关联模块**: `scripts:inventory`, `jobs:zero-output`, `tests:full-suite`
-- **关联文件**: `scripts/AGENTS.md`、`docs/audit/AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md`、`docs/superpowers/plans/2026-12-24-automation-remediation.md`、`backend/scheduler/jobs/job_outguard.py`（新）、`backend/scheduler/jobs/maintenance.py`、`backend/tests/test_job_outguard.py`（新）
-- **问题描述**: 自动化计划剩两项需收口：① A1 的 16 个孤儿 `check_*` / `audit_*` 脚本虽已逐个判定用途，但缺少长期可发现的「本地工具、不入门禁」说明，容易被误删或重复盘点；② A5 仅让 3 个供给型 job 落 `meta_json`，尚无「连续 ok 但零产出 → 告警」的机械检测，供给枯竭仍会静默。
-- **实现思路**:
-  - **A1（按建议不删/不迁）**：在 `scripts/AGENTS.md` 增「本地运维 / 审计工具（不入门禁，A1 2026-12-25）」表，逐项写 16 个不入门禁脚本及原因；并列 6 个已接入门禁与 1 个已退役脚本作对照，保持 RUNBOOK 与脚本互引路径不变。
-  - **A5（告警面）**：新增 `job_outguard.py`，读 `job_runs` 最近 24h 的行，从最新往回数连续零产出；阈 3 轮（`advice_auto_tick` 30min / 两个供给 job 1h），遇非 `ok` 行、`meta_json` 缺/损坏/`crashed` → 断链不误报；达阈写 `observability_alerts`（`level=warn`、`metric=job.zero_output.<job_type>`、cooldown 6h）+ `audit_log`。挂到既有每小时 `observability_threshold_check_job` 末尾，不新增调度 job（jobs 计数仍 58）。
-  - **口径收紧**：零产出以实际计数（`created/confirmed`、`generated/published`、`generated/trial_generated`）为准；即使 `outcome` 声称 `extracted/generated`，实际计数为 0 仍判零产出，避免漏报。
-- **核心变更**:
-  - `scripts/AGENTS.md` / `AUTOMATION_SCRIPT_INVENTORY_2026-12-24.md` / 计划文档：补 A1 收尾与 A5 告警守卫记录；计划「下一步」只剩 A8②（严格 hourly，待 owner）。
-  - `backend/scheduler/jobs/job_outguard.py`：新增 `JOB_OUTPUT_SPECS`、`_run_is_zero_output`、`detect_consecutive_zero`、`_insert_zero_output_alert`、`scan_zero_output_alerts`。
-  - `backend/scheduler/jobs/maintenance.py`：`observability_threshold_check_job` 末尾以 `asyncio.to_thread` 调用扫描（1598 行，低于 1599 守卫上限）。
-  - `backend/tests/test_job_outguard.py`：14 用例覆盖三 job 口径、连续零产出、单轮有产出断链、更早产出不清零、缺 meta/失败行不误报、最新失败行断链、outcome 标签不掩盖零计数、告警形状/审计/cooldown 去重、挂点。
-- **测试验证**（全部本轮实跑）:
-  - `.venv/bin/python3 -m pytest backend/tests/ -q` → **5429 passed, 5 skipped / 508.90s**
-  - `.venv/bin/python3 -m pytest backend/tests/test_job_outguard.py -q` → **14 passed**
-  - 定向 6 文件（outguard + observability integration/api + ops_runs + feature_gates + large_file_guard）→ **106 passed**
-  - `.venv/bin/ruff check`（3 个代码/测试文件）→ All checks passed
-  - 门禁：`generate_meta --check` OK（58 jobs / 19 collectors / 85 routers / 158 services / 79 core_routers / 169 migrations / 21 mcp_tools）；`generate_agent_docs --check`、`check_prose_numbers --check`、`check_docstrings`（369 模块）、`check_warm_refs`、`check_ci_workflows` 全 OK；`git diff --check` 通过
-- **潜在风险**: ① 告警是进程内阈值扫描写入 DB，需后端运行到每小时挂点才会触发（停机会先表现为 job_runs 缺行）；② cooldown 6h、连续阈 3 轮为固定常量，暂未提供配置项；③ 仅覆盖 3 个供给型 job，其他 job 未纳入；④ 告警直写 `observability_alerts`，前端 30s 轮询可见但未走统一 SSE/外部渠道发射；⑤ 独立只读复核 R1 成立，3 条可收紧项回改后 R2 复验成立（见 `reviews/B-automation4-2026-12-25.md`）；活库重启后的真实定时触发与前端渲染仍待部署后观察；⑥ 工作树含并行会话未提交改动，本轮验证以其为基线。

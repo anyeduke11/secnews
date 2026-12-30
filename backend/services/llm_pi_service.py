@@ -28,6 +28,7 @@ import threading
 import time
 from typing import Any
 
+from backend.agent_engine.tlp_profile import profile_tlp_preference
 from backend.logging_config import logger
 
 _BIN = os.environ.get("HOTSPOT_PI_BIN", "pi")
@@ -149,7 +150,12 @@ def call(prompt: str, *, timeout: float | None = None) -> str:
 
     started0 = time.monotonic()
     try:
-        prepared = outbound.prepare([{"role": "user", "content": prompt}], None)
+        # v0.11.0 (item 37): 与 ai_hub 出站同一判定源 —— 补读活跃画像 TLP 偏好
+        # (profile_tlp_preference 读取失败内部兜底返 None, 此处不吞异常)。
+        prepared = outbound.prepare(
+            [{"role": "user", "content": prompt}], None,
+            tlp_preference=profile_tlp_preference(),
+        )
     except outbound.OutboundBlocked as exc:
         _state["failures"] += 1
         _state["last_error"] = f"tlp_blocked: {exc}"

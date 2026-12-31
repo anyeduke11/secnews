@@ -151,7 +151,7 @@ export function FeedFilterPanel({ channel, onChannelChange, total, categoryCount
         </div>
       </div>
       <div className="sn-filter-links">
-        <Link to="/secnews/pipeline">采集管道</Link>
+        <Link to="/secnews/pipeline">采集</Link>
         <Link to="/history">历史资讯</Link>
       </div>
     </section>

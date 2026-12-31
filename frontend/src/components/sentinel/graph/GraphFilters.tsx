@@ -53,7 +53,7 @@ export function GraphFilters({ domain, domainChips, total, hiddenCount, canvasMo
       >
         画布模式
       </button>
-      <button type="button" className="kg-chip kg-chip-nav" onClick={() => onNavigate('/')}>回资讯首页</button>
+      <button type="button" className="kg-chip kg-chip-nav" onClick={() => onNavigate('/')}>返回资讯</button>
     </div>
   );
 }

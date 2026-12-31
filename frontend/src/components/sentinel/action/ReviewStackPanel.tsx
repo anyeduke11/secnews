@@ -130,7 +130,7 @@ export function ReviewStackPanel({
           </div>
           <p className="ac-self">自评机制：记得牢，间隔拉长；模糊，近日再见；忘光，回资讯页重读原文。</p>
           <a className="ac-link" href="/" onClick={e => { e.preventDefault(); onGoNews(); }}>
-            去资讯页重读原文
+            资讯
             <Icon name="arrow-right" size={11} />
           </a>
         </>

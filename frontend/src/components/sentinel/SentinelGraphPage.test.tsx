@@ -324,7 +324,10 @@ describe('SentinelGraphPage — 哨兵终端 · 知识图谱', () => {
 
     render(<MemoryRouter><SentinelGraphPage /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText('图谱暂无节点')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: /返回资讯首页/ })).toBeInTheDocument();
+    // 锚定空态面板 CTA (过滤条「返回资讯」芯片是另一处同词按钮, 按容器作用域区分)
+    const emptyPanel = screen.getByText('图谱暂无节点').closest('.empty-panel');
+    expect(emptyPanel).toBeInTheDocument();
+    expect(emptyPanel?.querySelector('.empty-cta')).toHaveTextContent('返回资讯');
   });
 });
 

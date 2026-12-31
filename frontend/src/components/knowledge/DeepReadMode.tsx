@@ -242,7 +242,7 @@ export function DeepReadMode() {
             内容完整度分级为「仅元数据」(&lt;200B)。先补全原文或回到知识流水线重新导入后再深读。
           </p>
           <button type="button" className="sn-ghostbtn" onClick={() => navigate('/knowledge/pipeline?step=import')}>
-            去知识流水线
+            新建知识库
           </button>
         </div>
       )}

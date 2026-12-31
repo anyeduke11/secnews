@@ -177,7 +177,7 @@ export function KnowledgeHomePage() {
         <span className="sn-kb-us">概念 <b>{conceptsLoading ? '…' : concepts.length}</b></span>
         <span className="sn-kb-us">复习在册 <b>{reviewStats ? fmt(reviewStats.total) : '…'}</b></span>
         <span className="sn-kb-us">到期 <b>{reviewStats ? fmt(reviewStats.due) : '…'}</b></span>
-        <button type="button" className="sn-ghostbtn" onClick={() => navigate('/')}>去采集资讯</button>
+        <button type="button" className="sn-ghostbtn" onClick={() => navigate('/')}>资讯</button>
       </div>
 
       {/* 顶层复习条 (demo .review-info + 开始复习; 真实 due 数) */}

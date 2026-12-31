@@ -1,0 +1,185 @@
+{
+ "snapshot_at": "2026-12-31T00:02:23.725898+00:00",
+ "db_path": "/Users/duke/Documents/hotspot/backend/hotspot.db",
+ "tables": {
+  "hotspots": {
+   "total": 16181,
+   "last_7d": 1787,
+   "time_column": "published_at"
+  },
+  "intel_items": {
+   "total": 619,
+   "last_7d": 71,
+   "time_column": "created_at"
+  },
+  "v1_knowledge": {
+   "total": 116,
+   "last_7d": 6,
+   "time_column": "created_at"
+  },
+  "advice_drafts": {
+   "total": 21,
+   "last_7d": 9,
+   "time_column": "created_at"
+  },
+  "v1_runs": {
+   "total": 12,
+   "last_7d": 3,
+   "time_column": "created_at"
+  },
+  "v1_run_receipts": {
+   "total": 6,
+   "last_7d": 1,
+   "time_column": "created_at"
+  },
+  "v1_artifacts": {
+   "total": 9,
+   "last_7d": 1,
+   "time_column": "created_at"
+  },
+  "v1_knowledge_adoptions": {
+   "total": 2,
+   "last_7d": 1,
+   "time_column": "adopted_at"
+  },
+  "attention_events": {
+   "total": 2,
+   "last_7d": 2,
+   "time_column": "created_at"
+  },
+  "observability_alerts": {
+   "total": 870,
+   "last_7d": 328,
+   "time_column": "fired_at"
+  },
+  "advice_suppressions": {
+   "total": 387,
+   "last_7d": 6,
+   "time_column": "created_at"
+  },
+  "org_profiles": {
+   "total": 4,
+   "last_7d": 0,
+   "time_column": "created_at"
+  }
+ },
+ "k1": {
+  "numerator_7d": 6,
+  "denominator_published_quality60_7d": 1280,
+  "denominator_ingested_7d": 1942,
+  "value_primary": 0.004687,
+  "value_legacy_ingested": 0.00309,
+  "formula": "num ÷ den_published (quality≥60, D-04 主口径)"
+ },
+ "runs": {
+  "production_count": 3,
+  "production_rows": [
+   {
+    "id": "run_6EIOIPMJBWV4QDLWGYFMAHJQDQ",
+    "trigger_source": "user",
+    "idempotency_key": "flow-BTXH5VL5KA64AFRRRGTHJOPHP3",
+    "status": "succeeded",
+    "created_at": "2026-12-26T04:36:30.319988+00:00"
+   },
+   {
+    "id": "run_ZVNV3BYH6QILD53RXDLJEXDJBO",
+    "trigger_source": "user",
+    "idempotency_key": "flow-CGXZI4K72OPAASABSSDXL3OM6M",
+    "status": "failed",
+    "created_at": "2026-12-26T04:19:25.198338+00:00"
+   },
+   {
+    "id": "run_J75PYB3KCXI5CPCGKMA7RED7ST",
+    "trigger_source": "user",
+    "idempotency_key": "flow-DDSXKLX7L6OCAESIRWCLXMHI56",
+    "status": "failed",
+    "created_at": "2026-12-26T03:31:20.976759+00:00"
+   }
+  ],
+  "triple_kit": [
+   {
+    "run_id": "run_6EIOIPMJBWV4QDLWGYFMAHJQDQ",
+    "receipt_rows": 1,
+    "artifact_rows": 1,
+    "complete": true
+   },
+   {
+    "run_id": "run_ZVNV3BYH6QILD53RXDLJEXDJBO",
+    "receipt_rows": 0,
+    "artifact_rows": 0,
+    "complete": false
+   },
+   {
+    "run_id": "run_J75PYB3KCXI5CPCGKMA7RED7ST",
+    "receipt_rows": 0,
+    "artifact_rows": 0,
+    "complete": false
+   }
+  ],
+  "triple_kit_complete": 1
+ },
+ "alerts": {
+  "critical_total": 258,
+  "critical_unacked": 2,
+  "critical_unacked_before_24h": 2,
+  "critical_unacked_last_24h": 0,
+  "unacked_critical_by_metric": {
+   "api.error_rate_pct": 1,
+   "api.p95_latency_ms": 1
+  }
+ },
+ "jobs": [
+  {
+   "job_type": "intel_extraction",
+   "status": "ok",
+   "started_at": "2026-12-30T15:24:32.637197+00:00",
+   "meta": {
+    "candidates": 0,
+    "created": 0,
+    "confirmed": 0,
+    "outcome": "queue_full",
+    "backlog": 57,
+    "cap": 50
+   }
+  },
+  {
+   "job_type": "knowledge_intake",
+   "status": "ok",
+   "started_at": "2026-12-30T15:24:32.637471+00:00",
+   "meta": {
+    "candidates": 0,
+    "generated": 0,
+    "published": 0,
+    "idempotent": 0,
+    "skipped_no_kind": 0,
+    "skipped_invalid": 0,
+    "skipped_non_security": 0,
+    "failed": 0,
+    "errors": 0,
+    "outcome": "no_candidates"
+   }
+  },
+  {
+   "job_type": "advice_auto_tick",
+   "status": "ok",
+   "started_at": "2026-12-30T09:06:16.673574+00:00",
+   "meta": {
+    "candidates": 0,
+    "attempted": 0,
+    "generated": 0,
+    "trial_generated": 0,
+    "fail_count": 0,
+    "pool": 0,
+    "suppressed": 0,
+    "boost_applied": 0
+   }
+  }
+ ],
+ "org_profiles": {
+  "active": 4
+ },
+ "adoptions": {
+  "total": 2,
+  "real_user": 1
+ }
+}

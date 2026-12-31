@@ -1,5 +1,14 @@
 import { test, expect } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  // OnboardingWizard 首次访问会拦截点击 — 预置完成态, 让向导不出现
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('hotspot:onboarding.v1', JSON.stringify({ outcome: 'done', atStep: 'triage', at: 'test' }));
+    } catch { /* 存储不可用时忽略 */ }
+  });
+});
+
 test('@smoke 日报明确区分全量统计与 Top-N 样本', async ({ page }) => {
   await page.route('**/api/reports/daily/overview', route =>
     route.fulfill({

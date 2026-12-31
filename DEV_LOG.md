@@ -4,6 +4,28 @@
 > 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0599_DEV-0599.md`](docs/devlog/archive-DEV-0599_DEV-0599.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0616] 2026-12-31 · Item #39 测试批次：9 条 stale Playwright e2e 重写至绿 + 后端依赖批次 D（lock 26 minor/12 patch，0 major）
+
+- **时间**: 2026-12-31
+- **类型**: 测试资产修复（仅 e2e spec，未动业务代码）+ 后端依赖锁定更新
+- **关联模块**: `frontend:e2e` / `backend:deps`
+- **关联文件**: `frontend/e2e/knowledge-flow.spec.ts`、`frontend/e2e/p1-repair.spec.ts`、`frontend/e2e/page-semantics.spec.ts`、`backend/requirements.lock`、`docs/test-cases/TEST_CASE_ARCHIVE.md`
+- **问题描述**: 9 条 e2e 因 v0.7.0/v0.11.0 路由与组件演化而 stale；后端 requirements.lock 落后 101 个可升级包（DEV-0614 裁定：本批只升 patch/minor）。
+- **实现思路**:
+  - knowledge-flow：MODES 旧 6 模式路径改 `/knowledge/pipeline?step=`，URL 断言容忍 query string；route 清单收敛为 33 条真实路由。
+  - p1-repair：`test.beforeEach` 用 `page.addInitScript` 预置 onboarding localStorage，避免向导遮罩干扰断言。
+  - page-semantics：request 带 `x-hotspot-token`（读 `backend/data/api_token`，与 vite 代理同源）；h1 断言改 `expect(...).toHaveCount` 自动重试（SPA 数据到达后才渲染）；reactions 断言移到首页 feed（工作台无此组件）并轮询到 40px（骨架态 15px、≤900px 断点才放大）；删除按钮断言改为真实存在的 40px 关闭按钮；深度阅读链接只验可达（inline 链接非触控目标）。
+  - 依赖：用全新 venv 按 requirements.txt 重解析，6 个 major（cachetools/cryptography/multidict/python-dateutil/sse-starlette/watchdog）以 `-c` 约束保持旧版，只升 26 minor + 12 patch，0 major；`pip check` 绿、`import backend.main` 绿。
+- **核心变更**: e2e 三 spec 重写至绿；`backend/requirements.lock` 重生成（75 pin，26 minor/12 patch 升级）；`docs/test-cases/TEST_CASE_ARCHIVE.md` 填入首批 12 条用例。
+- **测试验证**（实测）:
+  - `npx playwright test e2e/knowledge-flow.spec.ts e2e/p1-repair.spec.ts e2e/page-semantics.spec.ts --retries=0` → **16 passed / 0 failed**（knowledge-flow 9 + p1-repair 4 + page-semantics 3）。
+  - 后端全量回归（新 lock venv）：**5498 passed / 37 failed / 6 skipped**（与旧 .venv 同批同样 37 失败——既有测试隔离问题，单跑均通过，与依赖升级无关）。
+  - 全新 venv `pip check` 无冲突；`import backend.main` 成功。
+- **潜在风险**:
+  - 37 个后端失败为测试间顺序依赖（旧 .venv 复现一致），属既有问题，待产品经理/worker 批次处理。
+  - `npx playwright install chromium` 本轮补装了 headless shell（v1234）；CI 若换 playwright 版本须同步重装浏览器。
+  - 6 个 major 依赖（cachetools 8/cryptography 51/watchdog 7 等）留待下批评估，须同批跑全量回归。
+
 ## [DEV-0613] 2026-12-30 · Item #34 每日变更回顾 P1：准入闸门由「排除 rejected」收紧为「仅 allowed」+ 读库 fail-closed
 
 - **时间**: 2026-12-30
@@ -392,3 +414,43 @@
   - 行数：`gateway.py` 1370→**644**；`maintenance.py` 1598→**623**；新增模块最大 585（均 ≤800）
   - 独立只读复核 R1 发现 2 个阻断（proxy 守卫漏新文件、temp_db 守卫可伪造 close），修复后 R2 复核 **0 阻断 / 总判成立**（见 `reviews/B-split-2026-12-25.md`）
 - **潜在风险**: ① 拆出后内部 patch 缝迁移到 `gateway_calls` / `gateway_stream` / `housekeeping` / `observability`，仓外若有直接 patch 旧模块内部符号的脚本会失效（`gateway`/`maintenance` 只 re-export 名字，不拦截对定义模块的 patch）；② `maintenance._fire_alert` 现只是别名，改绑它不会影响 `housekeeping` 内部调用（仓内无此 patch）；③ `LLMService._call_pi_print` 为私有方法且仓内 0 处传 `provider_name`，仓外调用方无法确认，若有需知会；④ 工作树含并行会话大量未提交改动，本轮验证以其为基线。
+
+## [DEV-0614] 2026-12-30 · 批次 D 排期裁定：Python 101 可升级包先补丁再评估大版本、React/Tailwind 大版本、DB VACUUM、APP_VERSION 映射
+
+- **时间**: 2026-12-30
+- **类型**: 依赖升级排期裁定（仅排期与决策，未执行任何升级/改代码）
+- **关联模块**: `backend:deps`, `frontend:deps`, `backend:db`, `backend:version`
+- **关联文件**: `backend/requirements.txt`、`backend/requirements.lock`、`backend/requirements-optional.txt`、`backend/version.py`、`frontend/package.json`、`docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md`、`docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md`
+- **问题描述**: Item 13「批次 D」四项待裁定：① Python 101 个可升级包（fastapi 0.141→0.168、watchdog 6→7、ruff 0.16→0.17 等）如何分批；② 前端 React 18→19 / Tailwind 3→4 大版本；③ 本地 200MB+126MB DB VACUUM；④ APP_VERSION 0.8.12→v0.11.0 是否映射。需一次裁定并写入 DEV_LOG。
+- **实现思路（裁定）**:
+  - **① Python 分两阶段**：先做「纯补丁/小版本」（low risk，逐包 pip install→lock→跑后端全量回归）；再评估「大版本跃迁」（fastapi 0.141→0.168、uvicorn 0.52→0.58、starlette 1.6→1.11、pydantic 2.13→2.14、cryptography 50→51、watchdog 6→7、playwright 1.61→1.66、ruff 0.16→0.17 属工具链需先升），每个大版本单独跑全量+ruff+门禁，失败即回滚该包。**fastapi/starlette/pydantic 联动升级**必须同批（fastapi 强绑 starlette/pydantic 版本区间），不可拆散。
+  - **② React/Tailwind**：React 18→19 与 Tailwind 3→4 **单独立项、本批不动**（既有 backlog 文档已立项，理由：破坏半径大、需同步改 JSX/类型/样式配置，回滚成本高，与功能批次混做会污染验证基线）。保留在 FRONTEND_MAJOR_UPGRADE_BACKLOG 的 §5 队列。
+  - **③ DB VACUUM**：对 `backend/hotspot.db`（203.7MB）与 `backend/hotspot-warm.db`（132.1MB）执行 `VACUUM`，**先在只读副本上演练**，确认无锁阻塞、耗时与空间回收，再在维护窗口对活库执行；VACUUM 需独占写锁，须避开调度 tick 与活跃写事务。
+  - **④ APP_VERSION 映射**：**不新增映射层**。`backend/version.py::APP_VERSION` 已是单一真相源（`test_version_consistency.py` 守卫 backend==frontend），`frontend/package.json=0.11.0` 与 `backend/version.py=0.11.0` 已一致；`desktop/package.json=0.9.0` 是 Electron 安装包版本，按里程碑独立前置于后端版本，属既有合法差异。0.8.12→v0.11.0 是历史版本演进，不需映射，只需保持三处口径注释清晰。
+- **核心变更**: 无代码变更；仅写入本裁定与 DEV_LOG_INDEX 索引。
+- **测试验证**（本轮只读盘点，2026-12-30）:
+  - `.venv/bin/python -m pip list --outdated` → **101 个可升级包**；核心项实测：fastapi 0.141.1→0.170.4、uvicorn 0.52.2→0.58.0、starlette 1.6.0→1.11.2、pydantic 2.13.4→2.14.4、cryptography 50.0.0→51.0.1、watchdog 6.0.0→7.1.1、playwright 1.61.0→1.66.1、ruff 0.16.3→0.17.8、aiohttp 3.14.4→3.14.5、APScheduler 3.11.3→3.11.4、httpx 0.28.1→0.29.0。
+  - `backend/requirements.lock` 共 75 个 pin；`pip-audit -r requirements.lock` 门禁口径当前为绿（DEV-0572 记录）。
+  - 前端：`frontend/package.json` react ^18.2.0 / tailwindcss ^3.4.0 / vite ^7.3.8 / vitest ^4.1.12；`npm audit` 全树已清零（DEV-0594，2026-12-24）。
+  - DB：`backend/hotspot.db` 203,665,408 B；`backend/hotspot-warm.db` 132,050,944 B；`data/snapshots/*` 两份历史快照各约 184–185MB（不动）。
+  - 版本：`backend/version.py:190 APP_VERSION="0.11.0"`；`frontend/package.json version=0.11.0`；`desktop/package.json version=0.9.0`（Electron 独立口径）。
+- **潜在风险**:
+  - ① fastapi/uvicorn/starlette/pydantic 联动升级若不同批，会在 lock 重解析时拉入不兼容传递依赖；必须同批并以 `pip-audit -r requirements.lock` 复核。
+  - ② watchdog 6→7、cryptography 50→51、playwright 1.61→1.66 属大版本，需各自跑后端全量回归；playwright 升级还须同步 `playwright install chromium`（与 Item 14 的 crawl4ai 驱动泄漏复检窗口错开，避免 22:15 复检受扰）。
+  - ③ VACUUM 独占写锁，若维护窗口选在调度 tick（每 60s）或活跃写事务期间，会阻塞调度；须选低峰窗口并先备份。
+  - ④ 本裁定为排期，未执行任何升级；执行仍须 owner 对「fastapi 大版本是否本批做」二次确认。
+
+## [DEV-0615] 2026-12-30 · 测试用例存档库建立（测试专家 bot 的资产库骨架）
+
+- **时间**: 2026-12-30
+- **类型**: 测试资产初始化（纯文档，未写测试代码、未跑测试）
+- **关联模块**: `docs:test-cases`
+- **关联文件**: `docs/test-cases/TEST_CASE_ARCHIVE.md`（新建）
+- **问题描述**: owner 要求「测试专家」bot 具备测试用例存档能力，让测试不断累积、越用越好用；需先落一份资产库骨架与清理验收口径。
+- **实现思路**:
+  - 新建 `docs/test-cases/TEST_CASE_ARCHIVE.md`，定义用例字段（用例名 / 覆盖层 / 断言 / 最近通过 / 踩坑备注）与追加规则（只增不改历史行）。
+  - 内嵌「清理验收口径」：残留 driver=0、临时/隔离目录=0、隔离测试 DB 已删、测试进程已退。
+  - 内嵌「边界」：只写测试与报缺陷，不改业务代码、不动活库/生产数据，修复走产品经理/worker 批次通道。
+- **核心变更**: 新建 `docs/test-cases/TEST_CASE_ARCHIVE.md`（骨架，暂 1 条占位行）。
+- **测试验证**: 文档骨架创建成功；无代码/测试执行。
+- **潜在风险**: 用例库需随测试批次持续回写，否则退化为空壳；「测试专家」bot 尚未创建（创建卡在 owner 侧），骨架先备好待其接手。

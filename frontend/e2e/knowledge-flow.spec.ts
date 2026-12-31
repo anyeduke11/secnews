@@ -32,10 +32,10 @@ function attachErrorListener(page: Page, errors: string[]) {
 
 const MODES = [
   { path: '/knowledge', name: 'Knowledge 主页 (V9 四视图)' },
-  { path: '/knowledge/import', name: 'Import 信息导入' },
-  { path: '/knowledge/process', name: 'Process 处理数据' },
-  { path: '/knowledge/compile', name: 'Compile 知识库编译' },
-  { path: '/knowledge/compound', name: 'Compound 知识复利' },
+  { path: '/knowledge/pipeline?step=import', name: 'Import 信息导入' },
+  { path: '/knowledge/pipeline?step=process', name: 'Process 处理数据' },
+  { path: '/knowledge/pipeline?step=compile', name: 'Compile 知识库编译' },
+  { path: '/knowledge/pipeline?step=compound', name: 'Compound 知识复利' },
   { path: '/knowledge/review', name: 'Review 复习' },
 ] as const;
 
@@ -65,8 +65,12 @@ test.describe('知识流 /knowledge 路由可达性 (V9-B5 重写, 旧 6 模式�
       await page.goto(mode.path);
       // Suspense fallback 应消失
       await expect(page.getByText('正在排版…')).toHaveCount(0, { timeout: 15_000 });
-      // URL 应保持 (未被 redirect 到 /data 的 404 fallback)
-      await expect(page).toHaveURL(new RegExp(mode.path.replace('/', '\\/')));
+      // URL 应保持 (pipeline 模式带 ?step=; 其余保持原路径; 均未被 404 fallback 吃掉)
+      if (mode.path.includes('?step=')) {
+        await expect(page).toHaveURL(/\/knowledge\/pipeline\?step=/);
+      } else {
+        await expect(page).toHaveURL(new RegExp(mode.path.replace('/', '\\/')));
+      }
       // 页面有内容
       const root = page.locator('#root');
       const text = await root.textContent();

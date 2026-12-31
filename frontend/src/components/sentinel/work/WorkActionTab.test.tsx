@@ -2,10 +2,10 @@
  * WorkActionTab colocated 测试 (item 42 — Top 10 聚类 3.1「/action 同屏入口」+
  * 聚类 3.10「批准」现状钉死)。
  *
- * 契约 (消融分析 §6 #1): 本 tab 有多个「去」动作入口:
- * - SLA 行「处理」→ /action
- * - handoff「去行动队列」→ /action
- * - advice 卡「去处理」→ onGoAction(id)
+ * 契约 (消融分析 §6 #1 → item 43 决策表): /action 入口统一为「去行动」:
+ * - SLA 行「去行动」→ /action
+ * - handoff「去行动」→ /action
+ * - advice 卡「去行动」→ onGoAction(id)
  * - CAPABILITY_CARDS 导航卡 → 各 to 路由 (Link, preventDefault 后 navigate)
  * 本批只测现状, 不动源码。
  */
@@ -64,24 +64,25 @@ const render_ = (over: Partial<Parameters<typeof WorkActionTab>[0]> = {}) =>
 beforeEach(() => { mockNavigate.mockClear(); });
 
 describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
-  it('SLA 行「处理」→ navigate /action', async () => {
+  // item 43: 三处入口已统一为「去行动」(文案合并, 不删入口) — 用例按结构定位各入口
+  it('SLA 行「去行动」→ navigate /action', async () => {
     const user = userEvent.setup();
     render_();
-    await user.click(screen.getByRole('button', { name: '处理' }));
+    await user.click(document.querySelector('.sn-task-item .sn-ghostbtn') as HTMLElement);
     expect(mockNavigate).toHaveBeenCalledWith('/action');
   });
 
-  it('handoff「去行动队列」→ navigate /action', async () => {
+  it('handoff「去行动」→ navigate /action', async () => {
     const user = userEvent.setup();
     render_();
-    await user.click(screen.getByRole('button', { name: '去行动队列' }));
+    await user.click(document.querySelector('.sn-handoff .sn-ghostbtn') as HTMLElement);
     expect(mockNavigate).toHaveBeenCalledWith('/action');
   });
 
-  it('advice 卡「去处理」→ onGoAction(id) 不导航', async () => {
+  it('advice 卡「去行动」→ onGoAction(id) 不导航', async () => {
     const onGoAction = vi.fn();
     render_({ onGoAction });
-    await userEvent.setup().click(screen.getByRole('button', { name: '去处理' }));
+    await userEvent.setup().click(document.querySelector('.sn-action-foot .sn-primary-btn') as HTMLElement);
     expect(onGoAction).toHaveBeenCalledWith('ADV-1');
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -93,11 +94,13 @@ describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/knowledge');
   });
 
-  it('空态: 无 SLA 与无 advice 时显诚实空文案, 无「处理/去处理」按钮', () => {
+  it('空态: 无 SLA 与无 advice 时显诚实空文案, 行级「去行动」按钮缺席 (handoff 主入口保留)', () => {
     render_({ slas: [], advice: [] });
     expect(screen.getByText(/SLA 队列为空/)).toBeInTheDocument();
     expect(screen.getByText(/暂无待确认建议/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '处理' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '去处理' })).toBeNull();
+    expect(document.querySelector('.sn-task-item .sn-ghostbtn')).toBeNull();
+    expect(document.querySelector('.sn-action-foot .sn-primary-btn')).toBeNull();
+    // handoff 区统一入口仍在 (P3 持久入口不丢)
+    expect(document.querySelector('.sn-handoff .sn-ghostbtn')).toBeTruthy();
   });
 });

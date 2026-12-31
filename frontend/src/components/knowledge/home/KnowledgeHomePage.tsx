@@ -239,7 +239,7 @@ export function KnowledgeHomePage() {
           <span className="sn-kb-path-a mono">开始复习 ›</span>
         </button>
         <button type="button" className="sn-kb-path" onClick={() => navigate('/knowledge/library')}>
-          <span className="sn-kb-path-t">深度阅读</span>
+          <span className="sn-kb-path-t">编目挑选</span>
           <span className="sn-kb-path-d">从编目清单挑一条生成 4 节深读报告，并沉淀注意力记录</span>
           <span className="sn-kb-path-a mono">挑选条目 ›</span>
         </button>

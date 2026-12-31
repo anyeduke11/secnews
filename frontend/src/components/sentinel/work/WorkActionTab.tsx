@@ -80,7 +80,7 @@ export function WorkActionTab(props: ActionTabProps) {
                   <div className="sn-task-name">{s.title}</div>
                   <div className="sn-task-sub mono">{s.sla_type} · 截止 {s.due_at.slice(0, 10)} · {s.status}</div>
                 </div>
-                <button type="button" className="sn-ghostbtn" onClick={() => go('/action', 'sla')}>处理</button>
+                <button type="button" className="sn-ghostbtn" onClick={() => go('/action', 'sla')}>去行动</button>
               </li>
             ))}
           </ul>
@@ -94,7 +94,7 @@ export function WorkActionTab(props: ActionTabProps) {
             <h2>能力验证</h2>
             <p>用产出物与验证结果记录「我会了」，而不只是「我做过了」。</p>
           </div>
-          <button type="button" className="sn-ghostbtn" onClick={() => go('/report', 'report')}>查看报告</button>
+          <button type="button" className="sn-ghostbtn" onClick={() => go('/report', 'report')}>报告</button>
         </div>
         <div className="sn-ability-grid">
           {ability.map(cell => (
@@ -117,7 +117,7 @@ export function WorkActionTab(props: ActionTabProps) {
 
       <div className="sn-handoff">
         <span><b>下一步：把理解变成能力。</b> 根据当前信号，选择一个适合你的个人行动。</span>
-        <button type="button" className="sn-ghostbtn" onClick={() => go('/action', 'action')}>去行动队列</button>
+        <button type="button" className="sn-ghostbtn" onClick={() => go('/action', 'action')}>去行动</button>
       </div>
 
       {/* 行动建议: 真实 advice 草稿 */}
@@ -153,7 +153,7 @@ export function WorkActionTab(props: ActionTabProps) {
                 <div className="sn-action-foot">
                   <small>{ADVICE_TYPE_LABELS[a.advice_type] ?? a.advice_type}
                     {a.match_score != null ? ` · match ${a.match_score.toFixed(2)}` : ''}</small>
-                  <button type="button" className="sn-primary-btn" onClick={() => onGoAction(a.id)}>去处理</button>
+                  <button type="button" className="sn-primary-btn" onClick={() => onGoAction(a.id)}>去行动</button>
                 </div>
               </article>
             ))}

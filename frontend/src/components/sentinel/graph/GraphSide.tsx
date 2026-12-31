@@ -72,7 +72,7 @@ export function GraphSide({ selected, selectedMeta, detail, detailError, selecte
                 在图谱中隐藏
               </button>
               <button type="button" className="kg-op" onClick={() => onNavigate(`/knowledge?concept=${encodeURIComponent(selected.id)}`)}>
-                在知识库中查看
+                知识库
               </button>
             </div>
           </>
@@ -144,7 +144,7 @@ export function GraphSide({ selected, selectedMeta, detail, detailError, selecte
               后端 concepts/graph 均无 created_at 与历史快照，上述按 updated_at 统计；
               {stats.recent === 0 ? ' 近 7 天无概念更新，故本周增长为 0（非渲染缺失）。' : ' 数值随每轮编译变化。'}
             </p>
-            <a className="rail-link" href="/knowledge/compile" onClick={e => { e.preventDefault(); onNavigate('/knowledge/compile'); }}>
+            <a className="rail-link" href="/knowledge/pipeline?step=compile" onClick={e => { e.preventDefault(); onNavigate('/knowledge/pipeline?step=compile'); }}>
               查看知识编译状态 →
             </a>
           </>

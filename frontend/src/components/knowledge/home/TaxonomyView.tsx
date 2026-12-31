@@ -32,7 +32,7 @@ export function TaxonomyView({ concepts, nodes, loading, error, onRetry }: {
       <div className="sn-kb-sechead">
         <h2>领域体系</h2>
         <span>树形领域 · 概念锚定 · 真实计数</span>
-        <button type="button" className="sn-ghostbtn" onClick={() => navigate('/knowledge/library')}>去编目</button>
+        <button type="button" className="sn-ghostbtn" onClick={() => navigate('/knowledge/library')}>去编目挑选</button>
       </div>
 
       {buckets.length === 0 ? (

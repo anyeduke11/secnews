@@ -247,7 +247,7 @@ export function WorkflowOverviewPanel() {
               })}
               style={BUTTON}
             >
-              生成日报
+              运行分析
             </button>
             <button
               type="button"

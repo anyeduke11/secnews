@@ -188,7 +188,7 @@ export function WorkBriefTab(props: BriefTabProps) {
                         {a.match_score != null ? `match ${a.match_score.toFixed(2)}` : a.status}
                       </div>
                     </div>
-                    <button type="button" className="sn-ghostbtn" onClick={() => props.onGoAction(a.id)}>去处理</button>
+                    <button type="button" className="sn-ghostbtn" onClick={() => props.onGoAction(a.id)}>去行动</button>
                   </li>
                 ))}
               </ul>

@@ -33,11 +33,11 @@ const mockFetches = (flow: FlowState) => {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe('ApprovalStepper', () => {
-  it('渲染六步: ① ready 显「执行本步」按钮, done 显完成, pending 无按钮', async () => {
+  it('渲染六步: ① ready 显「批准」按钮, done 显完成, pending 无按钮', async () => {
     mockFetches(mkFlow(['ready', 'pending', 'pending', 'pending', 'pending', 'pending']));
     render(<ApprovalStepper />);
     await waitFor(() => expect(screen.getAllByTestId(/^approval-step-/)).toHaveLength(6));
-    expect(screen.getByTestId('approval-advance-adopt')).toHaveTextContent('执行本步');
+    expect(screen.getByTestId('approval-advance-adopt')).toHaveTextContent('批准');
     expect(screen.queryByTestId('approval-advance-judgment')).not.toBeInTheDocument();
     expect(screen.getByTestId('approval-progress')).toHaveTextContent('已完成 0/6');
   });
@@ -76,9 +76,9 @@ describe('ApprovalStepper', () => {
     expect(getAdviceFlow).not.toHaveBeenCalled();
   });
 
-  // ── item 42: 聚类 3.10「批准/执行本步」现状钉死 ────────────────────────────
-  it('「执行本步」仅标 next 动作步; 其余 ready 步显「执行」亦可点击推进', async () => {
-    // ① done ② ready ③ ready: next=case → ②「执行本步」③「执行」
+  // ── item 43: 聚类 3.10「批准/执行本步」术语统一 ── next 步「批准」, 其余 ready 步「执行」 ──
+  it('「批准」仅标 next 动作步; 其余 ready 步显「执行」亦可点击推进', async () => {
+    // ① done ② ready ③ ready: next=case → ②「批准」③「执行」
     mockFetches(mkFlow(['done', 'ready', 'ready', 'pending', 'pending', 'pending']));
     const after = mkFlow(['done', 'done', 'done', 'ready', 'pending', 'pending']);
     vi.mocked(advanceAdviceFlow).mockResolvedValue({
@@ -86,7 +86,7 @@ describe('ApprovalStepper', () => {
     });
     render(<ApprovalStepper />);
     await waitFor(() => expect(screen.getByTestId('approval-advance-case')).toBeInTheDocument());
-    expect(screen.getByTestId('approval-advance-case')).toHaveTextContent('执行本步');
+    expect(screen.getByTestId('approval-advance-case')).toHaveTextContent('批准');
     expect(screen.getByTestId('approval-advance-judgment')).toHaveTextContent('执行');
 
     // 点 ready 的 ③ (非 next) 仍推进

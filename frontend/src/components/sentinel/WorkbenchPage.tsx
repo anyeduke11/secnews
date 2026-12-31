@@ -143,7 +143,7 @@ export function WorkbenchPage() {
           </div>
           <div className="sn-head-actions">
             <button type="button" className="sn-ghostbtn" onClick={() => navigate('/')}>返回资讯</button>
-            <button type="button" className="sn-ghostbtn" onClick={() => navigate('/report')}>成长报告</button>
+            <button type="button" className="sn-ghostbtn" onClick={() => navigate('/report')}>报告</button>
             <button type="button" className="sn-primary-btn" disabled={running} onClick={() => void runAnalysis()}>
               {running ? '分析中…' : '运行分析'}
             </button>

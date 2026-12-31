@@ -396,22 +396,14 @@ export function AdviceQueuePanel() {
                     title="让 AI 按建议角色检查内容质量与风险标注 (不改状态)">
                     {qaBusyId === d.id ? '质检中…' : 'AI 质检'}
                   </button>
-                  {d.status === 'draft' && (
+                  {(d.status === 'draft' || (d.status === 'confirmed' && !d.case_id)) && (
                     <button type="button" className="text-xs px-2 py-0.5 rounded font-medium"
                       style={{ background: 'var(--sn-mint, var(--color-success))', color: 'var(--sn-bg)' }}
                       disabled={busyId === d.id}
                       onClick={() => { void adopt(d.id); }}
-                      data-testid="advice-adopt">
+                      data-testid="advice-adopt"
+                      title={d.status === 'confirmed' ? 'v0.11.0 FR-5: escalate 端点已退役, 立项走 adopt 组合 (幂等) 或审批一屏步骤①' : undefined}>
                       采纳并立项
-                    </button>
-                  )}
-                  {d.status === 'confirmed' && !d.case_id && (
-                    <button type="button" className="text-xs px-2 py-0.5 rounded border" style={{ borderColor: 'var(--sn-line, var(--line))' }}
-                      disabled={busyId === d.id}
-                      onClick={() => { void adopt(d.id); }}
-                      data-testid="advice-escalate"
-                      title="v0.11.0 FR-5: escalate 端点已退役, 立项走 adopt 组合 (幂等) 或审批一屏步骤①">
-                      立项
                     </button>
                   )}
                   {d.status !== 'dismissed' && (

@@ -545,13 +545,14 @@ describe('SentinelHomePage — 哨兵终端首页', () => {
       </MemoryRouter>,
     );
 
-    // 每个 tag 旁都应有深读 chip (头条 + 2 次级 + 快讯 >= 3)
+    // 次级重点 2 个深读 chip + 快讯行 FlashRow chip (item 43: 头条 chip 已删, readmore 无 aria-label) >= 3
     const chips = await waitFor(() => {
       const all = screen.getAllByRole('button', { name: /进入深度阅读/ });
       expect(all.length).toBeGreaterThanOrEqual(3);
       return all;
     });
-    expect(screen.getByRole('button', { name: '对「企业自建大模型网关曝出未授权访问风险」进入深度阅读' })).toBeInTheDocument();
+    // item 43: 头条同屏 DeepReadChip 已删除, 头条深度阅读入口仅剩 .readmore 按钮
+    expect(document.querySelector('.story-top .readmore')).toBeTruthy();
     const secondaryChip = screen.getByRole('button', { name: '对「次级重点条目一」进入深度阅读' });
     expect(secondaryChip).toBeInTheDocument();
 

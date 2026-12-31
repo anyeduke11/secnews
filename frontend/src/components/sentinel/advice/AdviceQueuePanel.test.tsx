@@ -263,9 +263,10 @@ describe('AdviceQueuePanel', () => {
     fireEvent.click(screen.getByTestId('advice-adopt'));
     await waitFor(() => expect(screen.getByText(/已采纳，立项失败可重试/)).toBeInTheDocument());
     expect(screen.getByText(/case service unavailable/)).toBeInTheDocument();
-    // 行保持 confirmed 未立项态, 仍有「立项」重试按钮 — 不得静默吞中间态
+    // 行保持 confirmed 未立项态, 仍有「采纳并立项」重试按钮 (item 43: 单一入口承接重试) — 不得静默吞中间态
     expect(screen.getByTestId('advice-state')).toHaveTextContent('已采纳，可立项');
-    expect(screen.getByTestId('advice-escalate')).toBeInTheDocument();
+    expect(screen.getByTestId('advice-adopt')).toBeInTheDocument();
+    expect(screen.getByTestId('advice-adopt')).toHaveTextContent('采纳并立项');
   });
 
   it('驳回引导填理由: 点驳回出现理由输入, 确认后 POST dismiss', async () => {
@@ -323,21 +324,20 @@ describe('AdviceQueuePanel', () => {
     expect(screen.getByTestId('advice-state')).toHaveTextContent('待你审');
   });
 
-  // ── item 42: 点击级入口现状 (聚类 3.9「采纳/采用/立项」术语双入口) ──────────────
-  it('「采纳并立项」与「立项」两入口文案分工: draft 行显前者, confirmed 未立项行显后者且点击仍 POST /adopt', async () => {
+  // ── item 43: 点击级入口收敛 (聚类 3.9「采纳/采用/立项」双按钮合并为单一「采纳并立项」) ──
+  it('draft 与 confirmed 未立项行均只显「采纳并立项」单一按钮; confirmed 行点击仍 POST /adopt', async () => {
     mockStore([draft('A1', 'protection', 'draft'), draft('A2', 'protection', 'confirmed')]);
     render(<AdviceQueuePanel />);
     await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
 
-    // A1 (draft): 「采纳并立项」入口文案
-    expect(screen.getAllByText('采纳并立项').length).toBeGreaterThanOrEqual(1);
+    // A1 (draft) 与 A2 (confirmed 未立项): 同一文案「采纳并立项」, 独立「立项」按钮已删
+    expect(screen.getAllByText('采纳并立项').length).toBe(2);
+    expect(screen.queryAllByText('立项')).toHaveLength(0);
 
-    // A2 (confirmed 未立项): v0.11.0 FR-5 术语入口「立项」(重试路径), 点击仍走 adopt
-    const escalate = screen.getByTestId('advice-escalate');
-    expect(escalate).toHaveTextContent('立项');
     // A2 是第二行, 行内读法定位 (避免 getByTestId 多匹配)
-    const row2 = escalate.closest('[data-testid="advice-row"]')!;
-    fireEvent.click(escalate);
+    const adoptBtns = screen.getAllByTestId('advice-adopt');
+    const row2 = adoptBtns[1]!.closest('[data-testid="advice-row"]')!;
+    fireEvent.click(adoptBtns[1]!);
     await waitFor(() =>
       expect(row2.querySelector('[data-testid="advice-state"]')).toHaveTextContent('已立项 CASE-9'),
     );

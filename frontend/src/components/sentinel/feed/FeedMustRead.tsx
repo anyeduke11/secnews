@@ -33,7 +33,6 @@ export function FeedMustRead({ lead, secondaries, itemsCount, binding }: {
         <article className="story-top">
           <div className="meta-row">
             <span className="tag" style={{ '--sn-tag-c': tagColorOf(lead.category) } as React.CSSProperties}><i aria-hidden="true" />{labelOf(lead.category)}</span>
-            <DeepReadChip id={lead.id} label="进入深度阅读" itemTitle={lead.title} />
             <span className="src">{lead.source}</span>
             <span className="time num">{relTime(lead.published_at)}</span>
             <span className="time num">评分 {Math.round(lead.score ?? lead.quality_score ?? 0)}</span>

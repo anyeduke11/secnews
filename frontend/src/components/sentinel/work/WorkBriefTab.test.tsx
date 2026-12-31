@@ -5,7 +5,7 @@
  * - 「更换资讯」→ onGoIntel (context-bar + 分析输入两处)
  * - 「追问 Hotspot」→ onOpenHotspot(lead.id) (无 lead 时 disabled)
  * - 分析输入条目 → onOpenHotspot(h.id)
- * - 行动清单「去处理」→ onGoAction(a.id)
+ * - 行动清单「去行动」→ onGoAction(a.id) (item 43: 术语统一)
  * - 「复制」→ navigator.clipboard.writeText(body_md)
  */
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -101,10 +101,10 @@ describe('WorkBriefTab — /action 同屏入口现状 (聚类 3.1)', () => {
     expect(h.onGoIntel).toHaveBeenCalledTimes(1);
   });
 
-  it('行动清单「去处理」→ onGoAction(advice.id)', async () => {
+  it('行动清单「去行动」→ onGoAction(advice.id)', async () => {
     const h = render_();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: '去处理' }));
+    await user.click(screen.getByRole('button', { name: '去行动' }));
     expect(h.onGoAction).toHaveBeenCalledWith('ADV-1');
   });
 

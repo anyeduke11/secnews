@@ -153,7 +153,7 @@ export function FeedRadarOverview({ lead, unread, onJump, scope }: FeedRadarOver
                 className="sn-primary-btn"
                 onClick={() => navigate(`/deep/hotspot/${lead.id}`)}
               >
-                查看 AI 解读
+                进入深度阅读
               </button>
               <span className="sn-signal-meta">
                 {lead.source ?? '--'} · {relTime(lead.published_at ?? lead.ingested_at)}

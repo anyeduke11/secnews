@@ -115,7 +115,7 @@ export function ApprovalStepper() {
                   onClick={() => { void advance(s.key); }}
                   data-testid={`approval-advance-${s.key}`}
                 >
-                  {s.key === next?.key ? '执行本步' : '执行'}
+                  {s.key === next?.key ? '批准' : '执行'}
                 </button>
               )}
               {s.status === 'done' && (

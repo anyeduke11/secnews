@@ -1,5 +1,5 @@
 /**
- * WorkflowOverviewPanel 测试 — 折叠 / 四态 / 漏斗·积压·SLA·日报渲染 / 生成日报动作。
+ * WorkflowOverviewPanel 测试 — 折叠 / 四态 / 漏斗·积压·SLA·日报渲染 / 运行分析动作。
  * mock global.fetch 模拟后端 workflow_api 四端点 (对齐 v1 panels 测试范式)。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -176,7 +176,7 @@ describe('WorkflowOverviewPanel', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-error')).toHaveTextContent('boom'));
   });
 
-  it('生成日报: POST /briefs/generate 并回报期号', async () => {
+  it('运行分析: POST /briefs/generate 并回报期号', async () => {
     mockStore();
     render(<WorkflowOverviewPanel />);
     fireEvent.click(screen.getByTestId('workflow-toggle'));
@@ -191,7 +191,7 @@ describe('WorkflowOverviewPanel', () => {
     expect(post).toBeDefined();
   });
 
-  // ── item 42: 点击级动作断言 (聚类 3.7「运行分析/生成日报」双入口现状) ──
+  // ── item 42: 点击级动作断言 (聚类 3.7「运行分析/生成日报」双入口) ──
   it('点「重算 SLA」→ sync SLA 动作回报「SLA 重算完成」', async () => {
     mockStore();
     render(<WorkflowOverviewPanel />);
@@ -212,7 +212,7 @@ describe('WorkflowOverviewPanel', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-status')).toHaveTextContent('已回填 1 期日报'));
   });
 
-  it('「生成日报」与「评估逾期」两入口各自 POST 独立端点 (双入口不合并现状)', async () => {
+  it('「运行分析」与「评估逾期」两入口各自 POST 独立端点 (双入口不合并现状)', async () => {
     mockStore();
     render(<WorkflowOverviewPanel />);
     fireEvent.click(screen.getByTestId('workflow-toggle'));

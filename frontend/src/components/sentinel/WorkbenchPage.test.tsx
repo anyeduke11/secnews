@@ -226,7 +226,7 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
   });
 
   // ── item 42: 头部入口点击级断言 (聚类 3.7「运行分析/生成日报」+ 3.3「报告三入口」) ──
-  it('「成长报告」→ 真实导航 /report; 「返回资讯」→ 真实导航 /', async () => {
+  it('「报告」→ 真实导航 /report; 「返回资讯」→ 真实导航 /', async () => {
     const router = createMemoryRouter(
       [{ path: '*', element: <><WorkbenchPage /><div data-testid="sink" /></> }],
       { initialEntries: ['/work'] },
@@ -234,7 +234,7 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     vi.stubGlobal('fetch', makeFetch());
     render(<RouterProvider router={router} />);
     await waitFor(() => expect(screen.getByText('2026-12-03 · 第 1 期')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: '成长报告' }));
+    fireEvent.click(screen.getByRole('button', { name: '报告' }));
     expect(router.state.location.pathname).toBe('/report');
     fireEvent.click(screen.getByRole('button', { name: '返回资讯' }));
     expect(router.state.location.pathname).toBe('/');

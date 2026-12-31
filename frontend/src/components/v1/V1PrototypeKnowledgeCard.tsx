@@ -206,7 +206,7 @@ export function KnowledgeCard({
                 className="px-3 py-1 text-xs rounded"
                 style={{ background: 'var(--mint)', color: 'var(--text-on-light)' }}
               >
-                采用此经验
+                采纳此经验
               </button>
               {/* 快捷结果记录 (假设已有 adopted case) — C-8: 案件下拉, 不再 prompt 手填 ID */}
               {receipt && receipt.total > 0 && (

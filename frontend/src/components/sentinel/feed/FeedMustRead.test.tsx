@@ -1,10 +1,9 @@
 /**
- * FeedMustRead colocated 测试 (item 42 — Top 10 聚类 3.4「头条双入口」现状钉死)。
+ * FeedMustRead colocated 测试 (item 43 — Top 10 聚类 3.4「头条双入口」合并落地)。
  *
- * 契约 (消融分析 §6 #4): 头条有两个同文案「进入深度阅读」入口 —
- * ① DeepReadChip (meta-row, label='进入深度阅读', aria-label 带标题)
- * ② .readmore 按钮 (head-foot, 无 aria-label)
- * 两入口点击均 navigate 到 /deep/hotspot/{id}; 合并删除其一前先用测试钉住现状行为。
+ * 契约 (消融分析 §6 #4 → item 43 决策表): 头条的同屏双「进入深度阅读」入口已合并 —
+ * ① DeepReadChip (meta-row) 已删除; ② .readmore 按钮保留为头条唯一入口。
+ * 次级重点行的 DeepReadChip 保留 (不同对象, 非同屏冗余)。
  * mock 仅 router; 深度阅读跳转是客户端导航, 不发网络请求。
  */
 import { render, screen } from '@testing-library/react';
@@ -50,29 +49,21 @@ const render_ = (lead: HotspotItem | null = item('lead1')) =>
     </MemoryRouter>,
   );
 
-describe('FeedMustRead — 头条双「进入深度阅读」入口 (聚类 3.4)', () => {
-  it('渲染两个深度阅读入口: DeepReadChip (带标题 aria-label) 与 readmore 按钮', () => {
+describe('FeedMustRead — 头条「进入深度阅读」唯一入口 (聚类 3.4, item 43 合并后)', () => {
+  it('头条只保留 1 个「进入深度阅读」入口 (readmore), DeepReadChip 已删除', () => {
     render_();
-    const chip = screen.getByRole('button', { name: '对「热点 lead1 的标题」进入深度阅读' });
     const readmore = document.querySelector('.readmore') as HTMLButtonElement;
-    expect(chip).not.toBe(readmore); // 双入口 = 两个独立节点, 合并前钉住
-    expect(chip).toHaveTextContent('进入深度阅读');
     expect(readmore).toBeTruthy();
-    // 全区块共 2 个「进入深度阅读」按钮 (chip + readmore)
-    expect(screen.getAllByRole('button', { name: /进入深度阅读/ })).toHaveLength(2);
+    expect(readmore).toHaveTextContent('进入深度阅读');
+    // 全区块仅 1 个「进入深度阅读」按钮 (readmore; 次级区未传 secondaries)
+    expect(screen.getAllByRole('button', { name: /进入深度阅读/ })).toHaveLength(1);
+    expect(document.querySelector('.meta-row .readmore')).toBeNull();
   });
 
-  it('点 DeepReadChip → navigate /deep/hotspot/{id}', async () => {
+  it('点 readmore 按钮 → navigate /deep/hotspot/{id}', async () => {
     const user = userEvent.setup();
     render_();
-    await user.click(screen.getByRole('button', { name: '对「热点 lead1 的标题」进入深度阅读' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/deep/hotspot/lead1');
-  });
-
-  it('点 readmore 按钮 → navigate /deep/hotspot/{id} (与 chip 同目标)', async () => {
-    const user = userEvent.setup();
-    render_();
-    await user.click(document.querySelector('.readmore') as HTMLElement);
+    await user.click(screen.getByRole('button', { name: '进入深度阅读' }));
     expect(mockNavigate).toHaveBeenCalledWith('/deep/hotspot/lead1');
   });
 

@@ -72,7 +72,7 @@ export function AdviceDigestCard() {
                 meta: { advice_type: latest.advice_type },
               })}
             >
-              去行动队列 →
+              去行动 →
             </Link>
           </div>
         </>

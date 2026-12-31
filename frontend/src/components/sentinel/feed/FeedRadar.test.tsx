@@ -220,7 +220,7 @@ describe('FeedRadarOverview · 信号卡与 radar 卡', () => {
     expect(anchor.getAttribute('target')).toBe('_blank');
     expect(anchor.getAttribute('rel')).toContain('noopener');
 
-    fireEvent.click(screen.getByRole('button', { name: '查看 AI 解读' }));
+    fireEvent.click(screen.getByRole('button', { name: '进入深度阅读' }));
     expect(await screen.findByText(/深读页/)).toBeTruthy();
   });
 
@@ -242,7 +242,7 @@ describe('FeedRadarOverview · 信号卡与 radar 卡', () => {
     const { container } = renderOverview({ lead: null });
     expect(container.querySelector('.sn-signal-card-empty')).toBeTruthy();
     expect(container.querySelector('.sn-signal-card')?.textContent).toContain('暂无条目');
-    expect(screen.queryByRole('button', { name: '查看 AI 解读' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '进入深度阅读' })).toBeNull();
   });
 });
 

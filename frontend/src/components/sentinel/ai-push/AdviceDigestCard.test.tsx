@@ -54,7 +54,7 @@ describe('AdviceDigestCard', () => {
     screen.getByText('应急: 隔离失陷网段');
     screen.getByText('应急');
     expect(screen.getByText(/另有 1 条待确认/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /去行动队列/ })).toHaveAttribute('href', '/action');
+    expect(screen.getByRole('link', { name: /去行动/ })).toHaveAttribute('href', '/action');
 
     fireEvent.click(screen.getByRole('button', { name: '收起' }));
     expect(screen.queryByText('应急: 隔离失陷网段')).toBeNull();
@@ -63,13 +63,13 @@ describe('AdviceDigestCard', () => {
   });
 
   // ── item 42: 点击级入口钉死 (聚类 3.1「/action 六入口」其一) ──────────────
-  it('点「去行动队列」CTA → 导航 /action 并埋点 card_click (target advice:{id})', async () => {
+  it('点「去行动」CTA → 导航 /action 并埋点 card_click (target advice:{id})', async () => {
     mockList.mockResolvedValue({
       items: [draft({ id: 'a9' })], total: 1, counts: { draft: 1, confirmed: 0, dismissed: 0 },
     } as never);
     render_();
     await waitFor(() => expect(screen.getByTestId('advice-digest-card')).toBeInTheDocument());
-    const cta = screen.getByRole('link', { name: /去行动队列/ });
+    const cta = screen.getByRole('link', { name: /去行动/ });
     fireEvent.click(cta);
     expect(cta).toHaveAttribute('href', '/action');
     expect(mockTrack).toHaveBeenCalledWith('card_click', {
@@ -85,7 +85,7 @@ describe('AdviceDigestCard', () => {
     await waitFor(() => expect(screen.getByTestId('advice-digest-card')).toBeInTheDocument());
     expect(screen.getByRole('button', { name: '收起' })).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: '收起' }));
-    expect(screen.queryByRole('link', { name: /去行动队列/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /去行动/ })).toBeNull();
     expect(screen.getByRole('button', { name: '展开' })).toHaveAttribute('aria-expanded', 'false');
   });
 });

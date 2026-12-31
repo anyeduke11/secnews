@@ -13,14 +13,24 @@ const API_TOKEN = readFileSync(
 test.describe('页面语义与可访问性一致性', () => {
   test('33 条页面路由均有一个可见 h1', async ({ page, request }) => {
     test.setTimeout(180_000);
+    // 后端启动会触发 catchup 采集, 期间事件循环可能被阻塞 — 先等就绪再取数据
+    await expect.poll(async () => (await request.get('/api/health')).ok(), { timeout: 60_000 }).toBe(true);
     const [cases, knowledge, hotspots] = await Promise.all([
       request.get('/api/v1/cases?limit=1', { headers: { 'x-hotspot-token': API_TOKEN } }),
       request.get('/api/knowledge/items?limit=1', { headers: { 'x-hotspot-token': API_TOKEN } }),
       request.get('/api/hotspots?limit=1', { headers: { 'x-hotspot-token': API_TOKEN } }),
     ]);
-    const caseId = (await cases.json()).items?.[0]?.id ?? 'missing-case';
-    const knowledgeId = (await knowledge.json()).items?.[0]?.id ?? 'missing-knowledge';
-    const hotspotId = (await hotspots.json()).items?.[0]?.id ?? 'missing-hotspot';
+    const parse = async (r: { json: () => Promise<unknown> }) => {
+      try {
+        return (await r.json()) as { items?: { id?: string }[] };
+      } catch {
+        return { items: [] };
+      }
+    };
+    const [caseData, knowledgeData, hotspotData] = await Promise.all([parse(cases), parse(knowledge), parse(hotspots)]);
+    const caseId = caseData.items?.[0]?.id ?? 'missing-case';
+    const knowledgeId = knowledgeData.items?.[0]?.id ?? 'missing-knowledge';
+    const hotspotId = hotspotData.items?.[0]?.id ?? 'missing-hotspot';
     const routes = [
       '/', '/work', '/knowledge', '/knowledge/import', '/knowledge/process',
       '/knowledge/pipeline', '/knowledge/imported',
@@ -48,9 +58,11 @@ test.describe('页面语义与可访问性一致性', () => {
     }
   });
 
-  test('主触控目标达到 40px', async ({ page }) => {
+  test('主触控目标达到 40px', async ({ page, request }) => {
     // 40px 触控尺寸规则在 ≤900px 触屏断点生效 (sentinel-polish.css), 用触屏视口断言
     await page.setViewportSize({ width: 820, height: 900 });
+    // 后端就绪后再渲染 feed (启动期 catchup 采集会阻塞事件循环)
+    await expect.poll(async () => (await request.get('/api/health')).ok(), { timeout: 60_000 }).toBe(true);
     // 首页 feed 卡片渲染赞/踩按钮 (useReactions 回读成功后开放; 工作台无此组件)
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const reaction = page.locator('.sn-reactions button').first();

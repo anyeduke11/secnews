@@ -68,21 +68,21 @@ describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
   it('SLA 行「去行动」→ navigate /action', async () => {
     const user = userEvent.setup();
     render_();
-    await user.click(document.querySelector('.sn-task-item .sn-ghostbtn') as HTMLElement);
+    await user.click(document.querySelector('[data-testid="work-action-task-brief"]') as HTMLElement);
     expect(mockNavigate).toHaveBeenCalledWith('/action');
   });
 
   it('handoff「去行动」→ navigate /action', async () => {
     const user = userEvent.setup();
     render_();
-    await user.click(document.querySelector('.sn-handoff .sn-ghostbtn') as HTMLElement);
+    await user.click(document.querySelector('[data-testid="work-action-handoff"]') as HTMLElement);
     expect(mockNavigate).toHaveBeenCalledWith('/action');
   });
 
   it('advice 卡「去行动」→ onGoAction(id) 不导航', async () => {
     const onGoAction = vi.fn();
     render_({ onGoAction });
-    await userEvent.setup().click(document.querySelector('.sn-action-foot .sn-primary-btn') as HTMLElement);
+    await userEvent.setup().click(document.querySelector('[data-testid="work-action-primary"]') as HTMLElement);
     expect(onGoAction).toHaveBeenCalledWith('ADV-1');
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -98,9 +98,9 @@ describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
     render_({ slas: [], advice: [] });
     expect(screen.getByText(/SLA 队列为空/)).toBeInTheDocument();
     expect(screen.getByText(/暂无待确认建议/)).toBeInTheDocument();
-    expect(document.querySelector('.sn-task-item .sn-ghostbtn')).toBeNull();
-    expect(document.querySelector('.sn-action-foot .sn-primary-btn')).toBeNull();
+    expect(document.querySelector('[data-testid="work-action-task-brief"]')).toBeNull();
+    expect(document.querySelector('[data-testid="work-action-primary"]')).toBeNull();
     // handoff 区统一入口仍在 (P3 持久入口不丢)
-    expect(document.querySelector('.sn-handoff .sn-ghostbtn')).toBeTruthy();
+    expect(document.querySelector('[data-testid="work-action-handoff"]')).toBeTruthy();
   });
 });

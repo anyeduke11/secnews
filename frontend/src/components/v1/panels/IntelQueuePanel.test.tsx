@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { IntelQueuePanel } from './IntelQueuePanel';
 import type { IntelItem } from '../../../api/intel';
 
@@ -142,5 +142,34 @@ describe('IntelQueuePanel', () => {
     fireEvent.click(screen.getByText(/查看\/回退/));
     fireEvent.click(screen.getByTestId('intel-revert-a1'));
     await waitFor(() => expect(mockBatch).toHaveBeenCalledWith(['a1'], 'revert'));
+  });
+
+  // ── item 42: 点击级导航断言 (聚类 3.1「/action 六入口」IntelQueuePanel 部分) ──
+  it('点链路徽标「知识」→ 真实导航 /knowledge', async () => {
+    mockList.mockResolvedValue(listResponse([item()]));
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><IntelQueuePanel /><div data-testid="sink" /></> }],
+      { initialEntries: ['/work'] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByText('CVE-2026-12345 RCE');
+    fireEvent.click(screen.getByText('知识'));
+    expect(router.state.location.pathname).toBe('/knowledge');
+  });
+
+  it('确认抽屉后点「去生成建议」→ 真实导航 /action?intel_ref=i1 (C-8 上下文带入)', async () => {
+    mockList.mockResolvedValue(listResponse([item()]));
+    mockConfirm.mockResolvedValue({ version: 'v', item: item({ status: 'confirmed' }) });
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><IntelQueuePanel /><div data-testid="sink" /></> }],
+      { initialEntries: ['/work'] },
+    );
+    render(<RouterProvider router={router} />);
+    fireEvent.click(await screen.findByText('CVE-2026-12345 RCE'));
+    fireEvent.click(screen.getByText('确认'));
+    await waitFor(() => expect(screen.queryByTestId('intel-drawer')).toBeNull());
+    fireEvent.click(await screen.findByText(/去生成建议/));
+    expect(router.state.location.pathname).toBe('/action');
+    expect(router.state.location.search).toBe('?intel_ref=i1');
   });
 });

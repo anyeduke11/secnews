@@ -2,7 +2,7 @@
 // 数据源 = GET /api/knowledge/items (真实端点); fixture 按 KnowledgeItem.to_dict 真实形状
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { KnowledgeLibraryPage } from './KnowledgeLibraryPage';
 
 /** 真实 to_dict 字段形状的编目行 */
@@ -167,5 +167,44 @@ describe('KnowledgeLibraryPage — 编目室 (/knowledge/library, C1 真实数�
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ detail: 'boom' }) } as Response)));
     render(<MemoryRouter><KnowledgeLibraryPage /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText('编目清单加载失败')).toBeInTheDocument());
+  });
+
+  // ── item 42: 点击级导航断言 (聚类 3.1/3.3「知识库入口」现状钉死) ───────────
+  it('点「深读」Link → 真实导航 /knowledge/deep-read/{id}', async () => {
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><KnowledgeLibraryPage /><div data-testid="sink" /></> }],
+      { initialEntries: ['/knowledge/library'] },
+    );
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getByText('条目 k01 的标题')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('link', { name: '深度阅读 条目 k01 的标题' }));
+    expect(router.state.location.pathname).toBe('/knowledge/deep-read/k01');
+  });
+
+  it('点「→ 行动」Link → 真实导航 /action 并透传 knowledge_id/title 上下文', async () => {
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><KnowledgeLibraryPage /><div data-testid="sink" /></> }],
+      { initialEntries: ['/knowledge/library'] },
+    );
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getByText('条目 k01 的标题')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('knowledge-to-action-k01'));
+    expect(router.state.location.pathname).toBe('/action');
+    expect(router.state.location.search).toContain('knowledge_id=k01');
+    expect(router.state.location.search).toContain('title=');
+  });
+
+  it('点「类型」筛选 → 触发带 type 参数的请求并回到第 1 页', async () => {
+    render(<MemoryRouter><KnowledgeLibraryPage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText('条目 k01 的标题')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('类型'), { target: { value: 'analysis' } });
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.filter(c => {
+        const u = String(c[0]);
+        return u.includes('/api/knowledge/items') && u.includes('type=analysis');
+      });
+      expect(calls.length).toBeGreaterThanOrEqual(1);
+    });
+    expect(fetchMock.mock.calls.some(c => String(c[0]).includes('offset=0'))).toBe(true);
   });
 });

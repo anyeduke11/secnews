@@ -75,4 +75,32 @@ describe('ApprovalStepper', () => {
     await waitFor(() => expect(screen.getByTestId('approval-empty')).toBeInTheDocument());
     expect(getAdviceFlow).not.toHaveBeenCalled();
   });
+
+  // ── item 42: 聚类 3.10「批准/执行本步」现状钉死 ────────────────────────────
+  it('「执行本步」仅标 next 动作步; 其余 ready 步显「执行」亦可点击推进', async () => {
+    // ① done ② ready ③ ready: next=case → ②「执行本步」③「执行」
+    mockFetches(mkFlow(['done', 'ready', 'ready', 'pending', 'pending', 'pending']));
+    const after = mkFlow(['done', 'done', 'done', 'ready', 'pending', 'pending']);
+    vi.mocked(advanceAdviceFlow).mockResolvedValue({
+      ...after, step: 'judgment', ok: true, detail: '研判已发布', artifact: null,
+    });
+    render(<ApprovalStepper />);
+    await waitFor(() => expect(screen.getByTestId('approval-advance-case')).toBeInTheDocument());
+    expect(screen.getByTestId('approval-advance-case')).toHaveTextContent('执行本步');
+    expect(screen.getByTestId('approval-advance-judgment')).toHaveTextContent('执行');
+
+    // 点 ready 的 ③ (非 next) 仍推进
+    fireEvent.click(screen.getByTestId('approval-advance-judgment'));
+    await waitFor(() => expect(advanceAdviceFlow).toHaveBeenCalledWith('ADV-1', 'judgment'));
+    await waitFor(() => expect(screen.getByTestId('approval-receipt')).toBeInTheDocument());
+    expect(screen.getByTestId('approval-step-judgment')).toHaveTextContent('✓');
+  });
+
+  it('六步全 done → 无推进按钮, run_ref 回执可见 (终态)', async () => {
+    mockFetches(mkFlow(['done', 'done', 'done', 'done', 'done', 'done']));
+    render(<ApprovalStepper />);
+    await waitFor(() => expect(screen.getByTestId('approval-progress')).toHaveTextContent('已完成 6/6'));
+    expect(screen.queryByTestId(/approval-advance-/)).toBeNull();
+    expect(screen.getByTestId('approval-run-ref')).toBeInTheDocument();
+  });
 });

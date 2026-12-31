@@ -1,7 +1,7 @@
 /** /work 真实 API 双 tab 工作台回归 (V9-B4)。 */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { WorkbenchPage } from './WorkbenchPage';
 
 const BRIEF_BODY = [
@@ -223,5 +223,41 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     const { container } = renderPage();
     await waitFor(() => expect(container.querySelector('.navitem.active')).not.toBeNull());
     expect(container.querySelector('.navitem.active')).toHaveTextContent('工作台');
+  });
+
+  // ── item 42: 头部入口点击级断言 (聚类 3.7「运行分析/生成日报」+ 3.3「报告三入口」) ──
+  it('「成长报告」→ 真实导航 /report; 「返回资讯」→ 真实导航 /', async () => {
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><WorkbenchPage /><div data-testid="sink" /></> }],
+      { initialEntries: ['/work'] },
+    );
+    vi.stubGlobal('fetch', makeFetch());
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getByText('2026-12-03 · 第 1 期')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '成长报告' }));
+    expect(router.state.location.pathname).toBe('/report');
+    fireEvent.click(screen.getByRole('button', { name: '返回资讯' }));
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('tab 按钮 aria-selected 随切换翻转 (今日简报 ↔ 本周行动)', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText('2026-12-03 · 第 1 期')).toBeInTheDocument());
+    const brief = screen.getByRole('tab', { name: '今日简报' });
+    const actions = screen.getByRole('tab', { name: '本周行动' });
+    expect(brief).toHaveAttribute('aria-selected', 'true');
+    expect(actions).toHaveAttribute('aria-selected', 'false');
+    fireEvent.click(actions);
+    expect(brief).toHaveAttribute('aria-selected', 'false');
+    expect(actions).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('「运行分析」生成失败 → role=alert 错误提示 + 该按钮入口不白屏', async () => {
+    vi.stubGlobal('fetch', makeFetch({ fail: u => u.includes('/briefs/generate') }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('2026-12-03 · 第 1 期')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '运行分析' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '运行分析' })).toBeInTheDocument();
   });
 });

@@ -9,8 +9,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { AdviceDigestCard } from './AdviceDigestCard';
 
 vi.mock('../../../api/advice', () => ({ listAdvice: vi.fn() }));
+vi.mock('../../../lib/navTrack', () => ({ trackNav: vi.fn() }));
 import { listAdvice } from '../../../api/advice';
+import { trackNav } from '../../../lib/navTrack';
 const mockList = vi.mocked(listAdvice);
+const mockTrack = vi.mocked(trackNav);
 
 const draft = (over: Record<string, unknown> = {}) => ({
   id: 'a1', intel_ref: 'i1', advice_type: 'protection',
@@ -57,5 +60,32 @@ describe('AdviceDigestCard', () => {
     expect(screen.queryByText('应急: 隔离失陷网段')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '展开' }));
     screen.getByText('应急: 隔离失陷网段');
+  });
+
+  // ── item 42: 点击级入口钉死 (聚类 3.1「/action 六入口」其一) ──────────────
+  it('点「去行动队列」CTA → 导航 /action 并埋点 card_click (target advice:{id})', async () => {
+    mockList.mockResolvedValue({
+      items: [draft({ id: 'a9' })], total: 1, counts: { draft: 1, confirmed: 0, dismissed: 0 },
+    } as never);
+    render_();
+    await waitFor(() => expect(screen.getByTestId('advice-digest-card')).toBeInTheDocument());
+    const cta = screen.getByRole('link', { name: /去行动队列/ });
+    fireEvent.click(cta);
+    expect(cta).toHaveAttribute('href', '/action');
+    expect(mockTrack).toHaveBeenCalledWith('card_click', {
+      target: 'advice:a9', path: '/action', layer: 'data', meta: { advice_type: 'protection' },
+    });
+  });
+
+  it('展开态下点收起/展开按钮 → open 状态翻转 (内容与入口同步消失/恢复)', async () => {
+    mockList.mockResolvedValue({
+      items: [draft()], total: 1, counts: { draft: 1, confirmed: 0, dismissed: 0 },
+    } as never);
+    render_();
+    await waitFor(() => expect(screen.getByTestId('advice-digest-card')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '收起' })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '收起' }));
+    expect(screen.queryByRole('link', { name: /去行动队列/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '展开' })).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -323,6 +323,43 @@ describe('AdviceQueuePanel', () => {
     expect(screen.getByTestId('advice-state')).toHaveTextContent('待你审');
   });
 
+  // ── item 42: 点击级入口现状 (聚类 3.9「采纳/采用/立项」术语双入口) ──────────────
+  it('「采纳并立项」与「立项」两入口文案分工: draft 行显前者, confirmed 未立项行显后者且点击仍 POST /adopt', async () => {
+    mockStore([draft('A1', 'protection', 'draft'), draft('A2', 'protection', 'confirmed')]);
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+
+    // A1 (draft): 「采纳并立项」入口文案
+    expect(screen.getAllByText('采纳并立项').length).toBeGreaterThanOrEqual(1);
+
+    // A2 (confirmed 未立项): v0.11.0 FR-5 术语入口「立项」(重试路径), 点击仍走 adopt
+    const escalate = screen.getByTestId('advice-escalate');
+    expect(escalate).toHaveTextContent('立项');
+    // A2 是第二行, 行内读法定位 (避免 getByTestId 多匹配)
+    const row2 = escalate.closest('[data-testid="advice-row"]')!;
+    fireEvent.click(escalate);
+    await waitFor(() =>
+      expect(row2.querySelector('[data-testid="advice-state"]')).toHaveTextContent('已立项 CASE-9'),
+    );
+    const post = mockFetch.mock.calls.find(([url, init]) => url === '/api/v1/advice/A2/adopt' && init?.method === 'POST');
+    expect(post).toBeTruthy();
+  });
+
+  it('驳回流程点「取消」→ 不发 POST dismiss, 理由输入收起', async () => {
+    mockStore([draft('A1', 'protection', 'draft')]);
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('advice-dismiss'));
+    expect(screen.getByTestId('advice-dismiss-reason')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('advice-dismiss-cancel'));
+    expect(screen.queryByTestId('advice-dismiss-reason')).toBeNull();
+    const dismissPosts = mockFetch.mock.calls.filter(
+      ([url, init]) => init?.method === 'POST' && url.includes('/dismiss'),
+    );
+    expect(dismissPosts).toHaveLength(0);
+  });
+
   it('FR-12 刷新后已保存的 body.qa 仍展示 (后端真实持久化形状: verdict/issues/summary + 元数据, 旧行无 ok 键)', async () => {
     const base = draft('A1', 'protection', 'draft');
     const saved = {

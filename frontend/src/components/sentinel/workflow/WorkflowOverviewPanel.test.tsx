@@ -99,6 +99,15 @@ function mockStore(opts: {
       state.briefs = briefPayload(next);
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', brief: state.briefs.items[0] }) });
     }
+    if (url === '/api/v1/workflow/slas/sync' && method === 'POST') {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', created: 2, updated: 1 }) });
+    }
+    if (url === '/api/v1/workflow/slas/evaluate' && method === 'POST') {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', overdue: 1, reminded: 2 }) });
+    }
+    if (url === '/api/v1/workflow/briefs/backfill' && method === 'POST') {
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [state.briefs.items[0]] }) });
+    }
     if (state.fail) {
       return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ message: 'boom' }) });
     }
@@ -180,5 +189,44 @@ describe('WorkflowOverviewPanel', () => {
       ([url, init]) => url === '/api/v1/workflow/briefs/generate' && init?.method === 'POST',
     );
     expect(post).toBeDefined();
+  });
+
+  // ── item 42: 点击级动作断言 (聚类 3.7「运行分析/生成日报」双入口现状) ──
+  it('点「重算 SLA」→ sync SLA 动作回报「SLA 重算完成」', async () => {
+    mockStore();
+    render(<WorkflowOverviewPanel />);
+    fireEvent.click(screen.getByTestId('workflow-toggle'));
+    await waitFor(() => expect(screen.getByTestId('workflow-sla')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('workflow-sync-sla'));
+    await waitFor(() => expect(screen.getByTestId('workflow-status')).toHaveTextContent('SLA 重算完成'));
+  });
+
+  it('点「回填 5 期」→ backfill 动作回报「已回填 N 期日报」', async () => {
+    mockStore();
+    render(<WorkflowOverviewPanel />);
+    fireEvent.click(screen.getByTestId('workflow-toggle'));
+    await waitFor(() => expect(screen.getByTestId('workflow-brief')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('workflow-backfill'));
+    await waitFor(() => expect(screen.getByTestId('workflow-status')).toHaveTextContent('已回填 1 期日报'));
+  });
+
+  it('「生成日报」与「评估逾期」两入口各自 POST 独立端点 (双入口不合并现状)', async () => {
+    mockStore();
+    render(<WorkflowOverviewPanel />);
+    fireEvent.click(screen.getByTestId('workflow-toggle'));
+    await waitFor(() => expect(screen.getByTestId('workflow-funnel')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('workflow-evaluate-sla'));
+    await waitFor(() => expect(screen.getByTestId('workflow-status')).toHaveTextContent('SLA 评估完成'));
+    const evalPost = mockFetch.mock.calls.find(
+      ([url, init]) => url === '/api/v1/workflow/slas/evaluate' && init?.method === 'POST',
+    );
+    expect(evalPost).toBeDefined();
+
+    // 生成日报入口仍可达且打独立端点
+    fireEvent.click(screen.getByTestId('workflow-generate-brief'));
+    await waitFor(() => expect(screen.getByTestId('workflow-status')).toHaveTextContent('已生成第 2 期日报'));
   });
 });

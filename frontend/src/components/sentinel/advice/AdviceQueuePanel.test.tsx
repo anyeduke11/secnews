@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { AdviceQueuePanel, deriveAdviceState } from './AdviceQueuePanel';
 import type { AdviceDraft } from '../../../api/advice';
 
@@ -287,6 +288,47 @@ describe('AdviceQueuePanel', () => {
       mockStore([draft('A1', 'protection', 'draft')]);
       render(<AdviceQueuePanel />);
       await waitFor(() => expect(screen.getByTestId('advice-focus-missing')).toHaveTextContent('GONE'));
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
+  it('运行期 query 变化 (路由导航) → 目标行定位/高亮随之更新, 清除后恢复', async () => {
+    mockStore([draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'draft')]);
+    const router = createMemoryRouter(
+      [{ path: '*', element: <AdviceQueuePanel /> }],
+      { initialEntries: ['/action?advice_id=A1'] },
+    );
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+    expect(document.querySelector('[data-advice-id="A1"]')?.getAttribute('data-focused')).toBe('true');
+
+    await router.navigate('/action?advice_id=A2');
+    await waitFor(() =>
+      expect(document.querySelector('[data-advice-id="A2"]')?.getAttribute('data-focused')).toBe('true'));
+    expect(document.querySelector('[data-advice-id="A1"]')?.getAttribute('data-focused')).toBeNull();
+    expect(screen.queryByTestId('advice-focus-missing')).toBeNull();
+
+    await router.navigate('/action?advice_id=GONE');
+    await waitFor(() => expect(screen.getByTestId('advice-focus-missing')).toHaveTextContent('GONE'));
+
+    await router.navigate('/action');
+    await waitFor(() => expect(screen.queryByTestId('advice-focus-missing')).toBeNull());
+    expect(document.querySelector('[data-advice-id="A2"]')?.getAttribute('data-focused')).toBeNull();
+  });
+
+  it('脱离路由时 popstate 变化 → ?advice_id= 目标定位更新', async () => {
+    window.history.replaceState({}, '', '/action?advice_id=A1');
+    try {
+      mockStore([draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'draft')]);
+      render(<AdviceQueuePanel />);
+      await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+      expect(document.querySelector('[data-advice-id="A1"]')?.getAttribute('data-focused')).toBe('true');
+      window.history.replaceState({}, '', '/action?advice_id=A2');
+      fireEvent(window, new PopStateEvent('popstate'));
+      await waitFor(() =>
+        expect(document.querySelector('[data-advice-id="A2"]')?.getAttribute('data-focused')).toBe('true'));
+      expect(document.querySelector('[data-advice-id="A1"]')?.getAttribute('data-focused')).toBeNull();
     } finally {
       window.history.replaceState({}, '', '/');
     }

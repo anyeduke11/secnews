@@ -12,7 +12,7 @@
  *  - 能力验证   hotspots / knowledge / advice / reviews 真实计数
  *  - 能力证据   GET /api/v1/workbench/kpi
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { listAdvice, type AdviceDraft } from '../../api/advice';
 import { listHotspots } from '../../api/hotspots';
@@ -23,8 +23,7 @@ import {
   type SlaRow, type WorkflowBrief,
 } from '../../api/workflow';
 import type { HotspotItem } from '../../types';
-import { fetchRolling24h, fetchPipeStrict } from '../../shell/pipe';
-import type { PipeSnapshot } from '../../shell/types';
+import { fetchRolling24h, usePipe } from '../../shell/pipe';
 import { SentinelShell } from '../../shell/AppShell';
 import { trackNav } from '../../lib/navTrack';
 import { sumAdviceCounts } from './work/workModel';
@@ -44,12 +43,37 @@ function errText(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback;
 }
 
+/**
+ * 异步加载竞态守卫: 每次发起请求递增编号, 只有最新一次请求的结果允许写入状态;
+ * 组件卸载后的过期响应同样丢弃, 避免旧响应覆盖重试后的新状态。
+ */
+function useRequestGuard(): () => () => boolean {
+  const seqRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  return useCallback(() => {
+    const id = ++seqRef.current;
+    return () => mountedRef.current && id === seqRef.current;
+  }, []);
+}
+
 export function WorkbenchPage() {
+  // SentinelShell 内部的 PipeProvider 位于本组件子树之下, 页面状态组件需作为
+  // children 渲染才能通过 usePipe() 读到壳层共享的严格/宽容管道状态 (避免首载重复拉取)。
+  return (
+    <SentinelShell layer="work">
+      <WorkbenchContent />
+    </SentinelShell>
+  );
+}
+
+function WorkbenchContent() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [pipe, setPipe] = useState<PipeSnapshot | null>(null);
-  const [pipeLoading, setPipeLoading] = useState(true);
-  const [pipeError, setPipeError] = useState<string | null>(null);
+  const { pipe, loading: pipeLoading, error: pipeError, reload: reloadPipe } = usePipe();
   // PRD §5.5 生产工作台追加批次: `?tab=` 透传 (兼容 tab=action / 历史 tab=actions), URL 即视图状态
   const tabParam = searchParams.get('tab');
   const tab: WorkTab = tabParam === 'action' || tabParam === 'actions' ? 'actions' : 'brief';
@@ -74,121 +98,162 @@ export function WorkbenchPage() {
   const [hotspotsLoading, setHotspotsLoading] = useState(true);
   const [hotspotsError, setHotspotsError] = useState<string | null>(null);
   const [todayIntel, setTodayIntel] = useState<number | null>(null);
+  const [intelLoading, setIntelLoading] = useState(true);
   const [intelError, setIntelError] = useState<string | null>(null);
   const [advice, setAdvice] = useState<AdviceDraft[]>([]);
   const [adviceCounts, setAdviceCounts] = useState<Record<string, number> | null>(null);
   const [adviceLoading, setAdviceLoading] = useState(true);
   const [adviceError, setAdviceError] = useState<string | null>(null);
   const [knowledgeTotal, setKnowledgeTotal] = useState<number | null>(null);
+  const [knowledgeLoading, setKnowledgeLoading] = useState(true);
   const [knowledgeError, setKnowledgeError] = useState<string | null>(null);
   const [reviewsDue, setReviewsDue] = useState<number | null>(null);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsError, setReviewsError] = useState<string | null>(null);
   const [slas, setSlas] = useState<SlaRow[]>([]);
   const [slasLoading, setSlasLoading] = useState(true);
   const [slaError, setSlaError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
+  const nextBriefRequest = useRequestGuard();
+  const nextAdviceRequest = useRequestGuard();
+  const nextSlaRequest = useRequestGuard();
+  const nextHotspotsRequest = useRequestGuard();
+  const nextIntelRequest = useRequestGuard();
+  const nextKnowledgeRequest = useRequestGuard();
+  const nextReviewsRequest = useRequestGuard();
 
   const loadBriefs = useCallback(async () => {
+    const isCurrent = nextBriefRequest();
     setBriefLoading(true);
     setBriefError(null);
     try {
       const res = await listWorkflowBriefs(7);
+      if (!isCurrent()) return;
       setBriefs(Array.isArray(res.items) ? res.items : []);
     } catch (e) {
+      if (!isCurrent()) return;
       setBriefError(e instanceof Error ? e.message : '今日简报加载失败');
     } finally {
-      setBriefLoading(false);
+      if (isCurrent()) setBriefLoading(false);
     }
-  }, []);
+  }, [nextBriefRequest]);
 
   const loadAdvice = useCallback(async () => {
+    const isCurrent = nextAdviceRequest();
     setAdviceLoading(true);
     setAdviceError(null);
     try {
       const res = await listAdvice({ status: 'draft', limit: 5 });
+      if (!isCurrent()) return;
       setAdvice(Array.isArray(res.items) ? res.items : []);
       setAdviceCounts(res.counts ?? null);
     } catch (e) {
+      if (!isCurrent()) return;
       // 诚实状态 (P1): 请求失败必须显示错误 + 可重试, 不得伪装成「暂无待确认建议」
       setAdvice([]);
       setAdviceCounts(null);
       setAdviceError(errText(e, '行动建议加载失败'));
     } finally {
-      setAdviceLoading(false);
+      if (isCurrent()) setAdviceLoading(false);
     }
-  }, []);
+  }, [nextAdviceRequest]);
 
   const loadSlas = useCallback(async () => {
+    const isCurrent = nextSlaRequest();
     setSlasLoading(true);
     setSlaError(null);
     try {
       const res = await listWorkflowSlas({ limit: 8 });
+      if (!isCurrent()) return;
       setSlas(Array.isArray(res.items) ? res.items : []);
     } catch (e) {
+      if (!isCurrent()) return;
       setSlas([]);
       setSlaError(errText(e, 'SLA 队列加载失败'));
     } finally {
-      setSlasLoading(false);
+      if (isCurrent()) setSlasLoading(false);
     }
-  }, []);
+  }, [nextSlaRequest]);
 
   const loadHotspots = useCallback(async () => {
+    const isCurrent = nextHotspotsRequest();
     setHotspotsLoading(true);
     setHotspotsError(null);
     try {
       const res = await listHotspots({ limit: 3 });
+      if (!isCurrent()) return;
       setHotspots(Array.isArray(res.items) ? res.items : []);
     } catch (e) {
+      if (!isCurrent()) return;
       setHotspots([]);
       setHotspotsError(errText(e, '资讯输入加载失败'));
     } finally {
-      setHotspotsLoading(false);
+      if (isCurrent()) setHotspotsLoading(false);
     }
-  }, []);
+  }, [nextHotspotsRequest]);
 
-  const loadPipe = useCallback(async () => {
-    setPipeLoading(true);
-    setPipeError(null);
-    try {
-      const snapshot = await fetchPipeStrict();
-      setPipe(snapshot);
-    } catch (e) {
-      // 诚实状态: fetchPipe 的上游失败不得被静默吞成 0 条源/空漏斗
-      setPipe(null);
-      setPipeError(errText(e, '分析工作流状态加载失败'));
-    } finally {
-      setPipeLoading(false);
-    }
-  }, []);
-
-  const loadContext = useCallback(async () => {
+  // 能力验证三项各自独立加载/重试: 单格失败只重拉该端点, 不再整链重拉三项 context。
+  const loadTodayIntel = useCallback(async () => {
+    const isCurrent = nextIntelRequest();
+    setIntelLoading(true);
     setIntelError(null);
+    try {
+      const value = await fetchRolling24h();
+      if (!isCurrent()) return;
+      setTodayIntel(value);
+    } catch (e) {
+      if (!isCurrent()) return;
+      setTodayIntel(null);
+      setIntelError(errText(e, '今日情报计数加载失败'));
+    } finally {
+      if (isCurrent()) setIntelLoading(false);
+    }
+  }, [nextIntelRequest]);
+
+  const loadKnowledgeTotal = useCallback(async () => {
+    const isCurrent = nextKnowledgeRequest();
+    setKnowledgeLoading(true);
     setKnowledgeError(null);
+    try {
+      const res = await listKnowledgeItems({ limit: 1 });
+      if (!isCurrent()) return;
+      setKnowledgeTotal(res.total ?? 0);
+    } catch (e) {
+      if (!isCurrent()) return;
+      setKnowledgeTotal(null);
+      setKnowledgeError(errText(e, '知识库计数加载失败'));
+    } finally {
+      if (isCurrent()) setKnowledgeLoading(false);
+    }
+  }, [nextKnowledgeRequest]);
+
+  const loadReviewsDue = useCallback(async () => {
+    const isCurrent = nextReviewsRequest();
+    setReviewsLoading(true);
     setReviewsError(null);
-    const [ki, rv, ing] = await Promise.allSettled([
-      listKnowledgeItems({ limit: 1 }),
-      listDueReviews(50),
-      fetchRolling24h(),
-    ]);
-    if (ki.status === 'fulfilled') { setKnowledgeTotal(ki.value.total ?? 0); setKnowledgeError(null); }
-    else { setKnowledgeTotal(null); setKnowledgeError(errText(ki.reason, '知识库计数加载失败')); }
-    if (rv.status === 'fulfilled') {
-      setReviewsDue(Array.isArray(rv.value.items) ? rv.value.items.length : 0);
-      setReviewsError(null);
-    } else { setReviewsDue(null); setReviewsError(errText(rv.reason, '到期复习加载失败')); }
-    if (ing.status === 'fulfilled') { setTodayIntel(ing.value); setIntelError(null); }
-    else { setTodayIntel(null); setIntelError(errText(ing.reason, '今日情报计数加载失败')); }
-  }, []);
+    try {
+      const res = await listDueReviews(50);
+      if (!isCurrent()) return;
+      setReviewsDue(Array.isArray(res.items) ? res.items.length : 0);
+    } catch (e) {
+      if (!isCurrent()) return;
+      setReviewsDue(null);
+      setReviewsError(errText(e, '到期复习加载失败'));
+    } finally {
+      if (isCurrent()) setReviewsLoading(false);
+    }
+  }, [nextReviewsRequest]);
 
   useEffect(() => {
     void loadBriefs();
-    void loadPipe();
     void loadAdvice();
     void loadSlas();
     void loadHotspots();
-    void loadContext();
-  }, [loadBriefs, loadPipe, loadAdvice, loadSlas, loadHotspots, loadContext]);
+    void loadTodayIntel();
+    void loadKnowledgeTotal();
+    void loadReviewsDue();
+  }, [loadBriefs, loadAdvice, loadSlas, loadHotspots, loadTodayIntel, loadKnowledgeTotal, loadReviewsDue]);
 
   const runAnalysis = useCallback(async () => {
     setRunning(true);
@@ -196,27 +261,37 @@ export function WorkbenchPage() {
     try {
       await generateWorkflowBrief();
       await loadBriefs();
-      void loadPipe();
+      reloadPipe();
       setTab('brief');
     } catch (e) {
       setRunError(e instanceof Error ? e.message : '生成简报失败');
     } finally {
       setRunning(false);
     }
-  }, [loadBriefs, loadPipe, setTab]);
+  }, [loadBriefs, reloadPipe, setTab]);
 
   const brief = briefs[0] ?? null;
   const ability: AbilityCell[] = [
-    { label: '今日情报', value: todayIntel, note: '滚动 24h 收录', error: intelError, onRetry: loadContext },
-    { label: '知识库条目', value: knowledgeTotal, note: '全量总数', error: knowledgeError, onRetry: loadContext },
+    {
+      label: '今日情报', value: todayIntel, note: '滚动 24h 收录',
+      loading: intelLoading, error: intelError, onRetry: loadTodayIntel,
+    },
+    {
+      label: '知识库条目', value: knowledgeTotal, note: '全量总数',
+      loading: knowledgeLoading, error: knowledgeError, onRetry: loadKnowledgeTotal,
+    },
     {
       label: '待确认建议',
       value: adviceCounts ? sumAdviceCounts(adviceCounts, 'draft') : null,
       note: 'advice 草稿',
+      loading: adviceLoading,
       error: adviceError,
       onRetry: loadAdvice,
     },
-    { label: '到期复习', value: reviewsDue, note: 'SM-2 队列', error: reviewsError, onRetry: loadContext },
+    {
+      label: '到期复习', value: reviewsDue, note: 'SM-2 队列',
+      loading: reviewsLoading, error: reviewsError, onRetry: loadReviewsDue,
+    },
   ];
 
   const goAction = useCallback((adviceId?: string) => {
@@ -228,8 +303,7 @@ export function WorkbenchPage() {
   }, [navigate]);
 
   return (
-    <SentinelShell layer="work">
-      <section className="sn-work" aria-label="工作台">
+    <section className="sn-work" aria-label="工作台">
         <div className="sn-pagehead">
           <div>
             <div className="sn-eyebrow dim">AI OPERATIONS / 02</div>
@@ -291,10 +365,10 @@ export function WorkbenchPage() {
             adviceLoading={adviceLoading}
             adviceError={adviceError}
             onRetryAdvice={loadAdvice}
-            pipe={pipe}
+            pipe={pipeError || pipeLoading ? null : pipe}
             pipeLoading={pipeLoading}
             pipeError={pipeError}
-            onRetryPipe={loadPipe}
+            onRetryPipe={reloadPipe}
             onOpenHotspot={id => navigate(`/deep/hotspot/${id}`)}
             onGoIntel={() => navigate('/')}
             onGoAction={goAction}
@@ -316,8 +390,7 @@ export function WorkbenchPage() {
           />
         )}
         </div>
-      </section>
-    </SentinelShell>
+    </section>
   );
 }
 

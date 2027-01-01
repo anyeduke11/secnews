@@ -28,7 +28,8 @@ describe('C-8: 手填 ID 输入框 = 0', () => {
   it('建议生成入口以「已确认情报」下拉 + ?intel_ref= 上下文带入', () => {
     const src = readFileSync(resolve(ROOT, files[0]), 'utf-8');
     expect(src).toContain('advice-intel-select');
-    expect(src).toContain(".get('intel_ref')");
+    // 运行期 query 变化也要生效 (同页导航/前进后退), 统一走 useUrlSearchParam 读取
+    expect(src).toContain("useUrlSearchParam('intel_ref')");
     expect(src).toContain('listIntelItems');
   });
 

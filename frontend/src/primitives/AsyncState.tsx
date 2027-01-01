@@ -15,6 +15,8 @@ export interface AsyncStateProps {
   stale?: boolean;
   errorMessage?: string;
   onRetry?: () => void;
+  /** 可选: 为重试按钮提供更具上下文的无障碍名称 (默认可见文案「重试」) */
+  retryAriaLabel?: string;
   emptyTitle?: string;
   emptyDescription?: string;
   skeletonRows?: number;
@@ -27,6 +29,7 @@ export function AsyncState({
   stale = false,
   errorMessage = '请求失败',
   onRetry,
+  retryAriaLabel,
   emptyTitle = '暂无数据',
   emptyDescription,
   skeletonRows = 3,
@@ -73,6 +76,7 @@ export function AsyncState({
           <button
             type="button"
             onClick={onRetry}
+            aria-label={retryAriaLabel}
             className="focus-ring rounded-sm border px-2 py-1 text-[11px]"
             style={{ borderColor: 'var(--line)', color: 'var(--text-primary)' }}
           >

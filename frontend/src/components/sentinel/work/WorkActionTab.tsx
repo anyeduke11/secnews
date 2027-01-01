@@ -21,6 +21,8 @@ export interface AbilityCell {
   label: string;
   value: number | null;
   note: string;
+  /** 该计数数据源加载中 (占位显示 … 而非 0 / 沉默的 —) */
+  loading?: boolean;
   /** 该计数数据源请求失败时的原因 (诚实状态: 不把失败画成 0 或 —— 沉默) */
   error?: string | null;
   /** 失败时的重试入口 (加载上下文/建议) */
@@ -89,11 +91,16 @@ export function WorkActionTab(props: ActionTabProps) {
           <div className="sn-inline-error" role="alert">
             <span>本周行动加载失败：{slaError}</span>
             {onRetrySlas && (
-              <button type="button" className="sn-ghostbtn" onClick={onRetrySlas}>重试</button>
+              <button
+                type="button"
+                className="sn-ghostbtn"
+                aria-label="重试加载本周行动（SLA）"
+                onClick={onRetrySlas}
+              >重试</button>
             )}
           </div>
         ) : slasLoading ? (
-          <p className="sn-brief-empty">正在加载 SLA 队列 …</p>
+          <p className="sn-brief-empty" role="status">正在加载 SLA 队列 …</p>
         ) : slas.length === 0 ? (
           <p className="sn-brief-empty">SLA 队列为空 — 建议升格为 Case 后自动进入跟踪。</p>
         ) : (
@@ -129,17 +136,19 @@ export function WorkActionTab(props: ActionTabProps) {
               data-error={cell.error ? 'true' : undefined}
               data-testid="ability-cell"
               data-ability-label={cell.label}
+              aria-busy={cell.loading ? 'true' : undefined}
             >
               <small>{cell.label}</small>
-              <strong>{cell.value === null ? '—' : cell.value}</strong>
-              <div className="sn-meter"><i style={{ width: `${Math.min(100, cell.value ?? 0)}%` }} /></div>
+              <strong>{cell.loading ? '…' : cell.value === null ? '—' : cell.value}</strong>
+              <div className="sn-meter"><i style={{ width: `${cell.loading ? 0 : Math.min(100, cell.value ?? 0)}%` }} /></div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-                <span>{cell.error ? `加载失败：${cell.error}` : cell.note}</span>
+                <span>{cell.loading ? '加载中…' : cell.error ? `加载失败：${cell.error}` : cell.note}</span>
                 {cell.error && cell.onRetry && (
                   <button
                     type="button"
                     className="sn-ghostbtn"
                     data-testid={`ability-retry-${cell.label}`}
+                    aria-label={`重试加载${cell.label}`}
                     onClick={cell.onRetry}
                   >重试</button>
                 )}
@@ -179,11 +188,16 @@ export function WorkActionTab(props: ActionTabProps) {
           <div className="sn-inline-error" role="alert">
             <span>行动建议加载失败：{adviceError}</span>
             {onRetryAdvice && (
-              <button type="button" className="sn-ghostbtn" onClick={onRetryAdvice}>重试</button>
+              <button
+                type="button"
+                className="sn-ghostbtn"
+                aria-label="重试加载行动建议"
+                onClick={onRetryAdvice}
+              >重试</button>
             )}
           </div>
         ) : adviceLoading ? (
-          <p className="sn-brief-empty">正在加载行动建议 …</p>
+          <p className="sn-brief-empty" role="status">正在加载行动建议 …</p>
         ) : advice.length === 0 ? (
           <p className="sn-brief-empty">暂无待确认建议 — 采集到新情报后自动生成。</p>
         ) : (

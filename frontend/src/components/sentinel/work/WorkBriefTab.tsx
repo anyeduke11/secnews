@@ -68,17 +68,33 @@ export function WorkBriefTab(props: BriefTabProps) {
     advice, adviceCounts, adviceLoading, adviceError, onRetryAdvice, pipe, pipeLoading, pipeError, onRetryPipe,
   } = props;
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current); }, []);
+  // 简报切换时重置复制反馈, 避免上一条简报的「已复制/复制失败」残留到新简报
+  useEffect(() => { setCopied(false); setCopyError(null); }, [brief?.id]);
   const copyBrief = () => {
     const text = brief?.body_md;
-    const clip = navigator.clipboard;
-    if (!text || !clip?.writeText) return;
+    if (!text) return;
+    const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+    if (!clip?.writeText) {
+      setCopied(false);
+      setCopyError('复制失败：当前浏览器不支持剪贴板接口，请手动选择文本复制');
+      return;
+    }
+    setCopyError(null);
     void clip.writeText(text).then(() => {
       setCopied(true);
+      setCopyError(null);
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(false), 1600);
-    }).catch(() => { /* 剪贴板不可用: 保持原文按钮, 不假报已复制 */ });
+    }).catch((e: unknown) => {
+      // 剪贴板不可用/被拒: 明确告知失败原因, 不静默也不假报已复制
+      setCopied(false);
+      setCopyError(
+        `复制失败：${e instanceof Error && e.message ? e.message : '剪贴板不可用，请手动选择文本复制'}`,
+      );
+    });
   };
   const lead = hotspots[0] ?? null;
   const parsed = brief ? parseBrief(brief.body_md) : null;
@@ -140,12 +156,17 @@ export function WorkBriefTab(props: BriefTabProps) {
         <div className="sn-inline-error" role="alert" data-testid="work-pipe-error">
           <span>分析工作流状态加载失败：{pipeError}</span>
           {onRetryPipe && (
-            <button type="button" className="sn-ghostbtn" onClick={onRetryPipe}>重试</button>
+            <button
+              type="button"
+              className="sn-ghostbtn"
+              aria-label="重试加载分析工作流状态"
+              onClick={onRetryPipe}
+            >重试</button>
           )}
         </div>
       )}
       {pipeLoading && !pipeError && (
-        <p className="sn-brief-empty" data-testid="work-pipe-loading">正在加载工作流状态 …</p>
+        <p className="sn-brief-empty" role="status" data-testid="work-pipe-loading">正在加载工作流状态 …</p>
       )}
 
       {/* 四步工作流: 状态由真实 funnel 计数推导 */}
@@ -186,7 +207,12 @@ export function WorkBriefTab(props: BriefTabProps) {
           </div>
 
           {briefError ? (
-            <AsyncState status="error" errorMessage={briefError} onRetry={onRetryBrief} />
+            <AsyncState
+              status="error"
+              errorMessage={briefError}
+              onRetry={onRetryBrief}
+              retryAriaLabel="重试加载今日简报"
+            />
           ) : brief && parsed ? (
             <div className="sn-brief-body">
               {parsed.title && <h3 className="sn-brief-doc-title">{parsed.title}</h3>}
@@ -204,7 +230,7 @@ export function WorkBriefTab(props: BriefTabProps) {
             </div>
           ) : (
             <div className="sn-brief-body">
-              <p className="sn-brief-empty">
+              <p className="sn-brief-empty" role={briefLoading ? 'status' : undefined}>
                 {briefLoading
                   ? '正在读取简报 …'
                   : '还没有今日简报。点右上角「运行分析」生成一期。'}
@@ -226,6 +252,16 @@ export function WorkBriefTab(props: BriefTabProps) {
               </div>
             </div>
           )}
+          {copyError && (
+            <p
+              className="sn-brief-empty"
+              role="alert"
+              data-testid="work-copy-error"
+              style={{ padding: '0 16px 12px' }}
+            >
+              {copyError}
+            </p>
+          )}
         </article>
 
         {/* 右: 行动清单 + 置信度 + runlog + 分析输入 */}
@@ -245,11 +281,16 @@ export function WorkBriefTab(props: BriefTabProps) {
               <div className="sn-inline-error" role="alert">
                 <span>行动清单加载失败：{adviceError}</span>
                 {onRetryAdvice && (
-                  <button type="button" className="sn-ghostbtn" onClick={onRetryAdvice}>重试</button>
+                  <button
+                    type="button"
+                    className="sn-ghostbtn"
+                    aria-label="重试加载行动清单"
+                    onClick={onRetryAdvice}
+                  >重试</button>
                 )}
               </div>
             ) : adviceLoading ? (
-              <p className="sn-brief-empty">正在加载行动清单 …</p>
+              <p className="sn-brief-empty" role="status">正在加载行动清单 …</p>
             ) : advice.length === 0 ? (
               <p className="sn-brief-empty">暂无待确认建议 — 采集到新情报后自动生成。</p>
             ) : (
@@ -296,11 +337,16 @@ export function WorkBriefTab(props: BriefTabProps) {
               <div className="sn-inline-error" role="alert">
                 <span>分析输入加载失败：{hotspotsError}</span>
                 {onRetryHotspots && (
-                  <button type="button" className="sn-ghostbtn" onClick={onRetryHotspots}>重试</button>
+                  <button
+                    type="button"
+                    className="sn-ghostbtn"
+                    aria-label="重试加载分析输入"
+                    onClick={onRetryHotspots}
+                  >重试</button>
                 )}
               </div>
             ) : hotspotsLoading ? (
-              <p className="sn-brief-empty" data-testid="work-hotspots-loading">正在加载分析输入 …</p>
+              <p className="sn-brief-empty" role="status" data-testid="work-hotspots-loading">正在加载分析输入 …</p>
             ) : hotspots.length === 0 ? (
               <p className="sn-brief-empty">暂无资讯输入。</p>
             ) : (

@@ -111,7 +111,7 @@ describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
     expect(alert).toHaveTextContent('本周行动加载失败');
     expect(alert).toHaveTextContent('synthetic sla failure');
     expect(screen.queryByText(/SLA 队列为空/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    fireEvent.click(screen.getByRole('button', { name: '重试加载本周行动（SLA）' }));
     expect(onRetrySlas).toHaveBeenCalledTimes(1);
   });
 
@@ -120,7 +120,7 @@ describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
     render_({ advice: [], adviceError: 'synthetic advice failure', onRetryAdvice });
     expect(screen.getByText(/行动建议加载失败/)).toBeInTheDocument();
     expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    fireEvent.click(screen.getByRole('button', { name: '重试加载行动建议' }));
     expect(onRetryAdvice).toHaveBeenCalledTimes(1);
   });
 
@@ -171,7 +171,20 @@ describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
     const cell = document.querySelector('[data-ability-label="知识库条目"]') as HTMLElement;
     expect(cell).toHaveTextContent('加载失败：synthetic context failure');
     expect(cell.querySelector('strong')?.textContent).toBe('—');
-    fireEvent.click(cell.querySelector('[data-testid="ability-retry-知识库条目"]') as HTMLButtonElement);
+    const retry = cell.querySelector('[data-testid="ability-retry-知识库条目"]') as HTMLButtonElement;
+    expect(retry).toHaveAttribute('aria-label', '重试加载知识库条目');
+    fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('能力格加载中 → 值显示 … 与加载说明, 不显示假零 0', () => {
+    render_({
+      ability: [{ label: '今日情报', value: null, note: '滚动 24h 收录', loading: true }],
+    });
+    const cell = document.querySelector('[data-ability-label="今日情报"]') as HTMLElement;
+    expect(cell.querySelector('strong')?.textContent).toBe('…');
+    expect(cell).toHaveTextContent('加载中…');
+    expect(cell).toHaveAttribute('aria-busy', 'true');
+    expect(cell.querySelector('strong')?.textContent).not.toBe('0');
   });
 });

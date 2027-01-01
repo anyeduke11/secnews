@@ -214,7 +214,7 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     const { container } = renderPage();
     await waitFor(() => expect(screen.getByText('今日简报加载失败')).toBeInTheDocument());
     // 简报 + 行动清单各自给出「重试」, 不把失败伪装成空态
-    await waitFor(() => expect(screen.getAllByRole('button', { name: '重试' }).length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^重试加载/ }).length).toBeGreaterThanOrEqual(2));
     expect(screen.queryByText('今日简报尚未生成')).toBeNull();
     expect(screen.getByText(/行动清单加载失败/)).toBeInTheDocument();
     expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
@@ -283,7 +283,7 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     expect(screen.queryByText(/sources registered/)).toBeNull();
     const attemptsBeforeRetry = pipeAttempts;
     failPipe = false;
-    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+    fireEvent.click(within(alert).getByRole('button', { name: '重试加载分析工作流状态' }));
     await waitFor(() => expect(screen.queryByTestId('work-pipe-error')).toBeNull());
     await waitFor(() => expect(stages()[0].querySelector('.sn-stage-count')).toHaveTextContent('12'));
     expect(screen.getByText(/19 sources registered/)).toBeInTheDocument();
@@ -344,7 +344,7 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     });
     expect(alert).toHaveTextContent('hotspots down');
     expect(screen.queryByText(/暂无资讯输入/)).toBeNull();
-    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+    fireEvent.click(within(alert).getByRole('button', { name: '重试加载分析输入' }));
     await waitFor(() =>
       expect(container.querySelector('.sn-context-info strong'))
         .toHaveTextContent('企业自建大模型网关曝出未授权访问风险'));
@@ -353,10 +353,11 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     expect(attempts).toBe(2);
   });
 
-  it('context 加载失败 → 能力格显示错误 + 重试且不显示假零; 重试成功恢复计数', async () => {
+  it('context 加载失败 → 能力格显示错误 + 重试且不显示假零; 按项重试只重拉该能力项', async () => {
     const base = makeFetch();
     let knowledgeAttempts = 0;
     let intelAttempts = 0;
+    let reviewsAttempts = 0;
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.startsWith('/api/knowledge/items')) {
@@ -381,6 +382,7 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
           } as Response);
         }
       }
+      if (url.startsWith('/api/reviews/due')) reviewsAttempts += 1;
       return base(input, init);
     }));
     renderPage();
@@ -397,11 +399,22 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     expect(retry).toBeTruthy();
     fireEvent.click(retry);
     await waitFor(() => expect(knowledgeCell().querySelector('strong')?.textContent).toBe('42'));
-    await waitFor(() => expect(intelCell().querySelector('strong')?.textContent).toBe('7'));
     expect(knowledgeCell()).not.toHaveTextContent('加载失败');
-    expect(intelCell()).not.toHaveTextContent('加载失败');
+    // 最小粒度重试: 只重拉知识库, 情报仍保持失败态, 到期复习不重复请求
+    expect(intelCell()).toHaveTextContent('加载失败：rolling metric down');
+    expect(intelCell().querySelector('strong')?.textContent).toBe('—');
     expect(knowledgeAttempts).toBe(2);
+    expect(intelAttempts).toBe(1);
+    expect(reviewsAttempts).toBe(1);
+    const intelRetry = intelCell().querySelector('[data-testid="ability-retry-今日情报"]') as HTMLButtonElement;
+    expect(intelRetry).toBeTruthy();
+    fireEvent.click(intelRetry);
+    await waitFor(() => expect(intelCell().querySelector('strong')?.textContent).toBe('7'));
+    expect(intelCell()).not.toHaveTextContent('加载失败');
     expect(intelAttempts).toBe(2);
+    expect(knowledgeCell().querySelector('strong')?.textContent).toBe('42');
+    expect(knowledgeAttempts).toBe(2);
+    expect(reviewsAttempts).toBe(1);
   });
 
   it('URL 深链 ?tab=action 直接打开「本周行动」; 切 tab 同步 URL', async () => {
@@ -473,5 +486,78 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     fireEvent.click(screen.getByRole('button', { name: '运行分析' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '运行分析' })).toBeInTheDocument();
+  });
+
+  // ── 增强项: /work 首载管道只拉一次 (壳宽容 fetchPipe 与页面严格 fetchPipeStrict 共用) ──
+  it('/work 首载管道只请求一次: sources/health 与 kl/pipeline/stats 各 1 次', async () => {
+    const fetchMock = makeFetch();
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    await waitFor(() => expect(screen.getByText('2026-12-03 · 第 1 期')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/19 sources registered/)).toBeInTheDocument());
+    const count = (prefix: string) => fetchMock.mock.calls.filter(c => String(c[0]).startsWith(prefix)).length;
+    expect(count('/api/sources/health')).toBe(1);
+    expect(count('/api/kl/pipeline/stats')).toBe(1);
+  });
+
+  it('管道状态首载加载中 → 加载占位且不画假零计数; 到达后渲染真实阶段', async () => {
+    const base = makeFetch();
+    let resolveHealth: ((r: Response) => void) | undefined;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/sources/health')) {
+        return new Promise<Response>(resolve => { resolveHealth = resolve; });
+      }
+      return base(input, init);
+    }));
+    const { container } = renderPage();
+    await waitFor(() => expect(screen.getByTestId('work-pipe-loading')).toBeInTheDocument());
+    expect(screen.getByTestId('work-pipe-loading')).toHaveTextContent('正在加载工作流状态');
+    const stages = container.querySelectorAll('.sn-stage');
+    await waitFor(() => expect(stages).toHaveLength(4));
+    expect(stages[0].querySelector('.sn-stage-count')).toBeNull();
+    expect(stages[1].querySelector('.sn-stage-count')).toBeNull();
+    expect(screen.queryByText(/sources registered/)).toBeNull();
+    expect(resolveHealth).toBeTruthy();
+    resolveHealth!({
+      ok: true,
+      json: () => Promise.resolve({
+        sources: [], registered_total: 19, registered_active: 18, registered_stale: 0, registered_dead: 1,
+      }),
+    } as Response);
+    await waitFor(() => expect(screen.queryByTestId('work-pipe-loading')).toBeNull());
+    await waitFor(() => expect(stages[0].querySelector('.sn-stage-count')).toHaveTextContent('12'));
+    expect(screen.getByText(/19 sources registered/)).toBeInTheDocument();
+  });
+
+  it('管道重拉竞态 → 过期响应不覆盖最新快照', async () => {
+    const base = makeFetch();
+    const pendingHealth: Array<(r: Response) => void> = [];
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/sources/health')) {
+        return new Promise<Response>(resolve => { pendingHealth.push(resolve); });
+      }
+      return base(input, init);
+    }));
+    const health = (total: number, active: number) => ({
+      ok: true,
+      json: () => Promise.resolve({
+        sources: [], registered_total: total, registered_active: active,
+        registered_stale: 0, registered_dead: total - active,
+      }),
+    } as Response);
+    renderPage();
+    await waitFor(() => expect(pendingHealth).toHaveLength(1));
+    // 「运行分析」成功后 reloadPipe() 触发第二次管道拉取
+    fireEvent.click(screen.getByRole('button', { name: '运行分析' }));
+    await waitFor(() => expect(pendingHealth).toHaveLength(2));
+    pendingHealth[1](health(19, 18));
+    await waitFor(() => expect(screen.getByText(/19 sources registered/)).toBeInTheDocument());
+    // 过期 #1 迟到: 不得把界面改回旧快照
+    pendingHealth[0](health(7, 1));
+    await waitFor(() => expect(screen.queryByTestId('work-pipe-loading')).toBeNull());
+    expect(screen.getByText(/19 sources registered/)).toBeInTheDocument();
+    expect(screen.queryByText(/7 sources registered/)).toBeNull();
   });
 });

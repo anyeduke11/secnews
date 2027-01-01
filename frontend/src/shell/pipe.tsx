@@ -29,15 +29,6 @@ async function fetchPipelineStatsStrict(): Promise<Pick<PipeSnapshot, 'funnel' |
   };
 }
 
-async function fetchPipelineStats(): Promise<Pick<PipeSnapshot, 'funnel' | 'queue'>> {
-  try {
-    return await fetchPipelineStatsStrict();
-  } catch {
-    // 端点未注册或后端不可达时降级为 null, 不影响源健康展示
-    return { funnel: null, queue: null };
-  }
-}
-
 /** 今日收录兜底口径：注册表 Asia/Shanghai 自然日。 */
 export async function fetchIngested24h(): Promise<number | null> {
   try {
@@ -82,13 +73,43 @@ function buildPipeSnapshot(
   };
 }
 
-export async function fetchPipe(): Promise<PipeSnapshot> {
-  const [res, stats] = await Promise.all([
-    // apiFetch 非 ok / 网络失败抛错 → null (对应原 r.ok 分支检查 + .catch(() => null))
-    getSourceHealth().then(row => row as SourceHealthFull).catch(() => null),
-    fetchPipelineStats(),
+interface PipeFetchOutcome {
+  /** 宽容快照: 任一子请求失败时以 null 降级该部分, 供壳心跳保持降级展示 */
+  snapshot: PipeSnapshot;
+  /** 严格口径失败原因: 两个子请求都成功时为 null */
+  strictFailure: unknown;
+}
+
+/**
+ * 单次并发拉取源健康 + 管线统计: 同一组请求同时产出
+ *  - 壳心跳用的宽容快照 (部分失败仍保留可用部分)
+ *  - 工作台用的严格失败原因 (任一失败即非 null)
+ * 这样 /work 首载只需一次请求, 不再出现壳宽容 fetchPipe 与页面严格 fetchPipeStrict 各拉一遍。
+ */
+async function fetchPipeCombined(): Promise<PipeFetchOutcome> {
+  const [health, stats] = await Promise.allSettled([
+    getSourceHealth().then(row => row as SourceHealthFull),
+    fetchPipelineStatsStrict(),
   ]);
-  return buildPipeSnapshot(res, stats);
+  const res = health.status === 'fulfilled' ? health.value : null;
+  const statsValue: Pick<PipeSnapshot, 'funnel' | 'queue'> = stats.status === 'fulfilled'
+    ? stats.value
+    : { funnel: null, queue: null };
+  const strictFailure = health.status === 'rejected'
+    ? health.reason
+    : stats.status === 'rejected'
+      ? stats.reason
+      : null;
+  return { snapshot: buildPipeSnapshot(res, statsValue), strictFailure };
+}
+
+function pipeErrorMessage(e: unknown): string {
+  return e instanceof Error && e.message ? e.message : '分析工作流状态加载失败';
+}
+
+/** 宽容口径 (壳心跳): 失败时退化为可用部分或空快照, 不抛错 */
+export async function fetchPipe(): Promise<PipeSnapshot> {
+  return (await fetchPipeCombined()).snapshot;
 }
 
 /**
@@ -96,16 +117,27 @@ export async function fetchPipe(): Promise<PipeSnapshot> {
  * 而不是把失败画成「0 sources registered」/空漏斗。壳心跳仍走宽容的 fetchPipe。
  */
 export async function fetchPipeStrict(): Promise<PipeSnapshot> {
-  const [res, stats] = await Promise.all([
-    getSourceHealth().then(row => row as SourceHealthFull),
-    fetchPipelineStatsStrict(),
-  ]);
-  return buildPipeSnapshot(res, stats);
+  const { snapshot, strictFailure } = await fetchPipeCombined();
+  if (strictFailure) throw strictFailure;
+  return snapshot;
 }
 
-export const PipeContext = createContext<{ pipe: PipeSnapshot | null; reload: () => void }>({
+export interface PipeContextValue {
+  /** 宽容快照 (壳心跳始终消费它; 严格失败时仍保留可用部分) */
+  pipe: PipeSnapshot | null;
+  /** 重新拉取 (宽容+严格同一组请求); 壳 SSE 刷新与工作台重试共用 */
+  reload: () => void;
+  /** 严格口径加载中 (工作台据此显示加载占位, 不画假零) */
+  loading: boolean;
+  /** 严格口径失败原因 (任一子请求失败; 成功为 null) */
+  error: string | null;
+}
+
+export const PipeContext = createContext<PipeContextValue>({
   pipe: null,
   reload: () => {},
+  loading: false,
+  error: null,
 });
 
 /** 已挂载壳的 reload 登记 — 三层页是「页面渲染壳」结构, 页面组件体内的 hook 永远在 Provider 之外,
@@ -120,8 +152,24 @@ export function usePipe() {
 /** 壳层 Provider: 持有心跳快照 + reload, 首挂载拉一次并登记 mountedReload */
 export function PipeProvider({ children }: { children: React.ReactNode }) {
   const [pipe, setPipe] = useState<PipeSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const seqRef = useRef(0);
 
-  const reload = useCallback(() => { fetchPipe().then(setPipe); }, []);
+  const reload = useCallback(() => {
+    const seq = ++seqRef.current;
+    setLoading(true);
+    setError(null);
+    void fetchPipeCombined()
+      .then(({ snapshot, strictFailure }) => {
+        if (seq !== seqRef.current) return;
+        setPipe(snapshot);
+        setError(strictFailure ? pipeErrorMessage(strictFailure) : null);
+      })
+      .finally(() => {
+        if (seq === seqRef.current) setLoading(false);
+      });
+  }, []);
 
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => {
@@ -129,7 +177,7 @@ export function PipeProvider({ children }: { children: React.ReactNode }) {
     return () => { if (mountedReload === reload) mountedReload = null; };
   }, [reload]);
 
-  return <PipeContext.Provider value={{ pipe, reload }}>{children}</PipeContext.Provider>;
+  return <PipeContext.Provider value={{ pipe, reload, loading, error }}>{children}</PipeContext.Provider>;
 }
 
 /** 心跳条节流刷新 hook — 由各页的 useRealtimeInvalidation (src/hooks/realtime.ts) handler

@@ -13,6 +13,10 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
   root: resolve(here, 'design-demo'),
+  // 独立依赖预构建缓存目录: 默认 cacheDir 会落到 frontend/node_modules/.vite, 与生产
+  // dev server 共用, 两者并发时互相覆盖 (实测触发 React 双副本 "Invalid hook call");
+  // §5.4 要求演示与生产完全隔离, 故缓存也隔离在 design-demo 下。
+  cacheDir: resolve(here, 'design-demo/node_modules/.vite'),
   appType: 'spa',
   plugins: [react()],
   css: {

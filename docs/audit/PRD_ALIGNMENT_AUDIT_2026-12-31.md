@@ -267,4 +267,5 @@
   1. 上述接口非法入参均返回 400 `INVALID_PARAM` 且无脏行；合法边界路径 200。
   2. 前端每个失败分支显示后端错误信息与可点击重试，重试成功后错误清除、状态正确重置；加载/失败期间不出现「暂无建议 / 暂无资讯输入 / 0 项跟踪中 / 0% 完成 / 0 / 0 已确认 / 0 sources registered」等误导计数。
   3. `?tab=` 与 `?advice_id=` 深链往返可用。
-- **验证与留痕**：自动化命令与实测数字见 `DEV_LOG.md` `DEV-0620`；同批 PRD 小节见 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §5.5。
+- **验证与留痕**：自动化命令与实测数字见 `DEV_LOG.md` `DEV-0620`（复核修复）与 `DEV-0621`（合入 main 后全量基线、后端存量失败根治、设计演示包验证、浏览器矩阵与增强项）；同批 PRD 小节见 `docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md` §5.5。
+- **合入后集成记录（2027-01-01）**：`anyeduke11/security-ai-workbench` 经 `--no-ff` 合入本地 `main`（`c11f372f`），主库未提交的 §5.4、本审计上方正文、DEV-0617/0618 与设计演示包已完整保留并随 `8dfde1f5` 落盘；合入后全量后端测试暴露的 37 failed + 4 errors 已定位并修复（thread-local SQLite 连接跨库失效 + `.venv` mcp 版本对齐 lock 1.30.0），最终全量后端 0 failed / 5568 passed / 5 skipped / 0 errors；设计演示包按 §5.4 独立验证通过（四引擎 Playwright 24/24），工作台浏览器矩阵与隔离 API 回归（Chromium / Firefox / WebKit × 桌面 / 移动 + api）225/225 断言通过。

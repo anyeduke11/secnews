@@ -24,6 +24,7 @@ import {
 } from '../../../api/advice';
 import { listItems as listIntelItems, type IntelItem } from '../../../api/intel';
 import { listProfiles, type OrgProfile } from '../../../api/orgProfile';
+import { useUrlSearchParam } from '../../../hooks/useUrlSearchParam';
 import { PANEL_SHELL } from '../../v1/panels/panelShell';
 
 const TYPE_LABEL: Record<AdviceType, string> = {
@@ -76,13 +77,12 @@ export function AdviceQueuePanel() {
   const [profiles, setProfiles] = useState<OrgProfile[]>([]);
   // C-8 (v0.9.0 R2): 不再手填 ID — 已确认情报从下拉选择; 从情报/案件带入的
   // ?intel_ref= 直接预选 (上下文带入 ID), 无自由文本输入框。
-  const [intelRef, setIntelRef] = useState(
-    () => new URLSearchParams(window.location.search).get('intel_ref') ?? '',
-  );
+  const intelRefParam = useUrlSearchParam('intel_ref');
+  const [intelRef, setIntelRef] = useState(intelRefParam);
+  useEffect(() => { setIntelRef(intelRefParam); }, [intelRefParam]);
   // 工作台「去行动」带入 ?advice_id= → 定位并高亮该条建议 (交互闭环)
-  const [focusId] = useState(
-    () => new URLSearchParams(window.location.search).get('advice_id') ?? '',
-  );
+  // 运行期 query 变化 (同页导航/浏览器前进后退) 也要更新目标定位
+  const focusId = useUrlSearchParam('advice_id');
   const focusRef = useRef<HTMLLIElement | null>(null);
   const [intelOptions, setIntelOptions] = useState<IntelItem[]>([]);
   const [intelError, setIntelError] = useState<string | null>(null);
@@ -144,10 +144,21 @@ export function AdviceQueuePanel() {
 
   useEffect(() => {
     if (!focusId || items === null) return;
-    const el = focusRef.current;
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ block: 'center' });
-    }
+    const scrollToTarget = () => {
+      const el = focusRef.current;
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'center' });
+      }
+    };
+    scrollToTarget();
+    // 列表上方其它卡片 (判读待办 / CASE 队列等) 可能稍后才加载完成并把目标行挤出视口:
+    // 下一帧与短延迟后再校正, 目标变化/卸载时清理定时器。
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(scrollToTarget) : 0;
+    const timers = [setTimeout(scrollToTarget, 180), setTimeout(scrollToTarget, 450)];
+    return () => {
+      if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
+      timers.forEach(clearTimeout);
+    };
   }, [focusId, items]);
 
   useEffect(() => {
@@ -373,10 +384,11 @@ export function AdviceQueuePanel() {
             style={{ borderColor: 'var(--sn-line, var(--line))', color: 'var(--sn-ink, var(--text-primary))' }}
             onClick={() => { void load(); }}
             data-testid="advice-load-retry"
+            aria-label="重试加载建议队列"
           >重试</button>
         </div>
       ) : items === null ? (
-        <div className="text-sm" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>加载中…</div>
+        <div className="text-sm" role="status" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>加载中…</div>
       ) : items.length === 0 ? (
         <div className="text-sm" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>
           暂无建议 (先在上方选择已确认情报生成, 或到「设置 → 通用」先维护组织画像)

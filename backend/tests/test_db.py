@@ -146,3 +146,78 @@ def test_get_connection_distinct_per_thread(temp_db):
     t.join(timeout=5.0)
     assert "worker" in results
     assert results["worker"] is not main_conn
+
+
+def test_worker_thread_reopens_when_db_path_changes(temp_db, tmp_path, monkeypatch):
+    """复用 worker 线程（如 Starlette 同步端点线程池）在 config.db_path 切换后
+    不得继续读旧库：close_db() 只关调用线程的连接，get_connection 需按当前
+    db_path 失效缓存并重开。
+    """
+    db.init_db()
+    second = tmp_path / "second.db"
+    other = sqlite3.connect(str(second))
+    other.execute("CREATE TABLE marker (v TEXT)")
+    other.execute("INSERT INTO marker VALUES ('second')")
+    other.commit()
+    other.close()
+
+    ready = threading.Event()
+    switch = threading.Event()
+    results: dict[str, object] = {}
+
+    def worker() -> None:
+        try:
+            c1 = db.get_connection()
+            results["c1"] = c1
+            results["old_has_marker"] = bool(
+                c1.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='marker'"
+                ).fetchone()
+            )
+            ready.set()
+            switch.wait(timeout=5.0)
+            c2 = db.get_connection()
+            results["c2"] = c2
+            results["new_value"] = c2.execute("SELECT v FROM marker").fetchone()[0]
+        finally:
+            db.close_db()
+
+    t = threading.Thread(target=worker)
+    t.start()
+    try:
+        assert ready.wait(timeout=5.0)
+        monkeypatch.setattr(config, "db_path", second)
+        switch.set()
+        t.join(timeout=5.0)
+    finally:
+        switch.set()
+        t.join(timeout=5.0)
+
+    assert results["old_has_marker"] is False
+    assert results["c1"] is not results["c2"]
+    assert results["new_value"] == "second"
+
+
+def test_get_connection_reopens_when_db_file_replaced(tmp_path, monkeypatch):
+    """同路径库文件被删除/替换（inode 变化）后，缓存连接必须重开。"""
+    target = tmp_path / "swap.db"
+    monkeypatch.setattr(config, "db_path", target)
+    db.close_db()
+    try:
+        conn = db.get_connection()
+        conn.execute("CREATE TABLE marker (v TEXT)")
+        conn.execute("INSERT INTO marker VALUES ('old')")
+        for p in (target, target.with_name(target.name + "-wal"), target.with_name(target.name + "-shm")):
+            if p.exists():
+                p.unlink()
+        fresh = sqlite3.connect(str(target))
+        fresh.execute("CREATE TABLE marker (v TEXT)")
+        fresh.execute("INSERT INTO marker VALUES ('new')")
+        fresh.commit()
+        fresh.close()
+
+        reopened = db.get_connection()
+        assert reopened is not conn
+        assert reopened.execute("SELECT v FROM marker").fetchone()[0] == "new"
+    finally:
+        db.close_db()

@@ -63,9 +63,10 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
-    // e2e/*.spec.ts 是 Playwright 用例 (有自己的 runner), vitest 收集会在
-    // import 阶段报 "test.describe() called here" 假失败
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    // e2e/*.spec.ts 与 design-demo/tests/demo.spec.ts 是 Playwright 用例 (有自己的
+    // runner), vitest 收集会在 import 阶段报 "test.describe() called here" 假失败;
+    // design-demo 的纯 Node 守卫测试走独立 vitest.design-demo.config.ts。
+    exclude: [...configDefaults.exclude, 'e2e/**', 'design-demo/**'],
     // FRONTEND_REWRITE_V1_PLAN §7.2: B0 建基线, B1 起回填 thresholds。
     // 2026-12-24 (DEV-0594) 迁移基线: vitest 2 → 4 换代时 @vitest/coverage-v8 改为
     // AST remap 口径 (与 istanbul 一致), 旧 v8 的 lines 统计的是转换后生成行、branches

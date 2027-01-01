@@ -38,6 +38,7 @@ from pathlib import Path
 from backend.config import config
 from backend.exceptions import InternalException
 from backend.logging_config import logger
+from backend.repository.db_conn_cache import cached_connection, file_id
 from backend.utils.time import now_iso as _now_iso
 
 # ---------------------------------------------------------------------------
@@ -81,11 +82,11 @@ def get_connection() -> sqlite3.Connection:
     collector run. The caller must NOT close it directly — use
     ``close_db()`` at thread teardown.
     """
-    conn: sqlite3.Connection | None = getattr(_tls, "conn", None)
-    if conn is not None:
+    db_path: Path = config.db_path
+    # 缓存失效: 进程内 config.db_path 切换或库文件被替换后按当前路径重开 (复用线程场景)
+    if (conn := cached_connection(_tls, db_path)) is not None:
         return conn
 
-    db_path: Path = config.db_path
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
     conn = sqlite3.connect(
@@ -143,6 +144,7 @@ def get_connection() -> sqlite3.Connection:
             logger.warning(f"ATTACH {alias} ({p}) failed: {e}")
 
     _tls.conn = conn
+    _tls.cache_key = (db_path, file_id(db_path))
     # v0.8.6 P0-9 (F0-12b): 库文件权限收紧 — 每线程首连时执行 (幂等,
     # 已 0600 的 chmod 是 no-op); warm/cold 未 ATTACH 时目标不存在即跳过。
     for _p in (db_path, warm_path, cold_path):

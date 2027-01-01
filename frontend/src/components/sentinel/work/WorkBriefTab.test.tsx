@@ -8,7 +8,7 @@
  * - 行动清单「去行动」→ onGoAction(a.id) (item 43: 术语统一)
  * - 「复制」→ navigator.clipboard.writeText(body_md)
  */
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -130,7 +130,7 @@ describe('WorkBriefTab — /action 同屏入口现状 (聚类 3.1)', () => {
     expect(alert).toHaveTextContent('行动清单加载失败');
     expect(alert).toHaveTextContent('synthetic advice failure');
     expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    fireEvent.click(screen.getByRole('button', { name: '重试加载行动清单' }));
     expect(onRetryAdvice).toHaveBeenCalledTimes(1);
   });
 
@@ -140,13 +140,15 @@ describe('WorkBriefTab — /action 同屏入口现状 (聚类 3.1)', () => {
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('分析输入加载失败');
     expect(screen.queryByText(/暂无资讯输入/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    fireEvent.click(screen.getByRole('button', { name: '重试加载分析输入' }));
     expect(onRetryHotspots).toHaveBeenCalledTimes(1);
   });
 
   it('资讯输入加载中 → 显示加载占位, 不误显「暂无资讯输入」与「暂无上下文」', () => {
     render_({ hotspots: [], hotspotsLoading: true });
-    expect(screen.getByTestId('work-hotspots-loading')).toHaveTextContent('正在加载分析输入');
+    const loading = screen.getByTestId('work-hotspots-loading');
+    expect(loading).toHaveTextContent('正在加载分析输入');
+    expect(loading).toHaveAttribute('role', 'status');
     expect(screen.queryByText(/暂无资讯输入/)).toBeNull();
     expect(screen.queryByText('暂无上下文 — 先运行一次分析')).toBeNull();
     expect(screen.getByText('正在加载上下文 …')).toBeInTheDocument();
@@ -183,7 +185,7 @@ describe('WorkBriefTab — /action 同屏入口现状 (聚类 3.1)', () => {
     const counts = [...document.querySelectorAll('.sn-stage-count')].map(el => el.textContent);
     expect(counts).not.toContain('0');
     expect(screen.queryByText(/sources registered/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    fireEvent.click(screen.getByRole('button', { name: '重试加载分析工作流状态' }));
     expect(onRetryPipe).toHaveBeenCalledTimes(1);
   });
 
@@ -193,5 +195,39 @@ describe('WorkBriefTab — /action 同屏入口现状 (聚类 3.1)', () => {
     const counts = [...document.querySelectorAll('.sn-stage-count')].map(el => el.textContent);
     expect(counts).not.toContain('0');
     expect(screen.queryByText(/sources registered/)).toBeNull();
+  });
+
+  it('剪贴板失败 → 明确显示错误提示, 不静默也不假报「已复制」; 重试成功清除错误', async () => {
+    const writeText = vi.fn()
+      .mockRejectedValueOnce(new Error('clipboard denied'))
+      .mockResolvedValueOnce(undefined);
+    // 前面的 userEvent.setup() 会在 navigator 实例上装自己的 clipboard 桩,
+    // 必须覆盖实例属性才能让组件看到本用例的失败桩。
+    Object.defineProperty(navigator, 'clipboard', {
+      get: () => ({ writeText }), configurable: true,
+    });
+    render_();
+    fireEvent.click(screen.getByRole('button', { name: '复制' }));
+    const err = await screen.findByTestId('work-copy-error');
+    expect(err).toHaveAttribute('role', 'alert');
+    expect(err).toHaveTextContent('复制失败：clipboard denied');
+    expect(screen.getByRole('button', { name: '复制' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '已复制' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '复制' }));
+    await waitFor(() => expect(screen.queryByTestId('work-copy-error')).toBeNull());
+    expect(await screen.findByRole('button', { name: '已复制' })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledTimes(2);
+  });
+
+  it('浏览器无剪贴板接口 → 点击复制显示失败原因而不是静默无反应', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      get: () => undefined, configurable: true,
+    });
+    render_();
+    fireEvent.click(screen.getByRole('button', { name: '复制' }));
+    const err = await screen.findByTestId('work-copy-error');
+    expect(err).toHaveTextContent('复制失败');
+    expect(err).toHaveTextContent('不支持剪贴板接口');
   });
 });

@@ -8,7 +8,7 @@
  * 数据: GET /api/intel-gate/status (计数) + POST /api/intel-gate/run (手动跑一批)。
  * 零 mock: 拿不到数据就显示「—」与原因, 不用假数字。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getGateStatus,
   listGateItems,
@@ -25,8 +25,10 @@ export function IntelPipelineCard() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [runMsg, setRunMsg] = useState<string | null>(null);
+  const seqRef = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -34,22 +36,22 @@ export function IntelPipelineCard() {
         getGateStatus(),
         listGateItems({ enrich_status: 'ready', limit: 3 }),
       ]);
+      if (seq !== seqRef.current) return;
       setStats(s);
       setSamples(items.items || []);
     } catch (e) {
+      if (seq !== seqRef.current) return;
       // 失败/重试中不保留旧计数, 也不把未知画成 0
       setStats(null);
       setSamples([]);
       setError(e instanceof Error ? e.message : '流水线状态加载失败');
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let alive = true;
-    void load().then(() => { if (!alive) return; });
-    return () => { alive = false; };
+    void load();
   }, [load]);
 
   const onRun = useCallback(async () => {
@@ -85,13 +87,18 @@ export function IntelPipelineCard() {
     <section className="sn-panel sn-pipeline" aria-label="资讯准入流水线" data-testid="intel-pipeline-card">
       <div className="sn-panel-title">
         <h3>资讯准入流水线</h3>
-        <span>{error ? '未就绪' : loading ? '加载中…' : running ? '运行中…' : '每 10 分钟自动推进'}</span>
+        <span role="status">{error ? '未就绪' : loading ? '加载中…' : running ? '运行中…' : '每 10 分钟自动推进'}</span>
       </div>
 
       {error ? (
         <div className="sn-inline-error" role="alert" data-testid="intel-pipeline-error">
           <span>流水线状态加载失败：{error}</span>
-          <button type="button" className="sn-ghostbtn" onClick={() => { void load(); }}>重试</button>
+          <button
+            type="button"
+            className="sn-ghostbtn"
+            aria-label="重试加载资讯准入流水线状态"
+            onClick={() => { void load(); }}
+          >重试</button>
         </div>
       ) : (
         <>

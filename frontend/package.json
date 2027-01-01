@@ -12,6 +12,7 @@
     "design:demo:typecheck": "tsc -p tsconfig.design-demo.json --noEmit",
     "design:demo:guards": "vitest run --config vitest.design-demo.config.ts",
     "design:demo:e2e": "playwright test --config playwright.design-demo.config.ts",
+    "verify:workbench": "node scripts/workbench-browser-matrix.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest",

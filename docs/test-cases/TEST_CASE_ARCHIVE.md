@@ -17,6 +17,29 @@
 | E2E page-semantics 主触控目标 ≥40px | E2E | reactions 按钮 40×40，1/1 | 2026-12-31 | reactions 仅在首页 feed（工作台无组件）；40px 规则在 ≤900px 断点生效；骨架态为 15px 需轮询 |
 | E2E page-semantics 关键表单控件有显式 label | E2E | /tags 占位（ID 唯一/显示名/创建）+ /action h1，1/1 | 2026-12-31 | 表单 label 改占位断言，/action 断言 h1 |
 | 后端全量回归基线（依赖批次 D 后） | 后端 | 5498 passed / 37 failed / 6 skipped，1/1 | 2026-12-31 | 37 失败为既有测试隔离问题（旧 .venv 同批同样失败），与依赖升级无关；单跑均通过 |
+| 工作台矩阵 API 契约（回填日期下界 400/无脏行、advice 200/400、SLA 200） | 后端 | 9 断言 9/9 | 2027-01-01 | 矩阵脚本内直连隔离后端（临时 DB/禁调度器），不碰活库 |
+| 工作台矩阵 /action 建议队列错误态/重试/深链高亮（3 引擎 × 桌面/移动） | E2E | 含在每引擎 72 断言内，216/216 | 2027-01-01 | 错误态用 page.route 注入 503；?advice_id= 运行期切换需同步定位/高亮 |
+| 工作台矩阵 /work 管道/热点/上下文/SLA/简报 错误·加载·重试·无假零·深链 | E2E | 含在每引擎 72 断言内，216/216 | 2027-01-01 | 首载管道仅 1 次请求；context 按能力项最小粒度重试；加载态不画假 0 |
+| 工作台矩阵 设计演示包（/、/work、/settings、/__design）菜单/品牌/零 /api/无横向溢出 | E2E | 含在每引擎 72 断言内，216/216 | 2027-01-01 | 离线 Firefox 用 Google Fonts 空 stub（仅测试环境，不影响生产） |
+
+## 安全 AI 工作台浏览器矩阵（verify:workbench）
+
+- **编号 / 模块**: WB-MATRIX-01 / `frontend:workbench-browser-matrix`（`frontend/scripts/workbench-browser-matrix.mjs`，npm script `verify:workbench`）
+- **目标**: 在真实浏览器中验证安全 AI 工作台（/work、/action）与设计演示包在 3 引擎 × 桌面/移动视口下的错误态、加载态、重试、无假零、深链/高亮与布局，并守住 API 契约边界。
+- **前置条件**: 主库工作树可构建；`.venv` 后端依赖可导入（mcp 1.30.0）；Playwright 浏览器已安装；脚本自起隔离后端（8127）、隔离 vite（8897）、隔离 design-demo dev（8908）与临时 DB/data，禁调度器，不触碰 8000/8898/8906。
+- **覆盖路径**: `/work`（简报/本周行动/管道/热点/上下文/SLA）、`/action`（建议队列 `?advice_id=`）、设计演示包 `/`、`/work`、`/settings`、`/__design`。
+- **跨引擎与视口**: Chromium / Firefox / WebKit × 桌面 1440×1000 / 移动 390×844；另含 API 契约检查。
+- **关键断言（共 225 项，实测 225/225）**:
+  - API 9 项：回填 `end_date=0001-01-01/0001-01-02` 返回 400 INVALID_PARAM、400 后 `/briefs` 无脏行、最小安全窗口 200、`GET /api/v1/advice?status=draft` 200 含种子 ADV-MATRIX-1/2、`status=bogus` 400、`GET /api/v1/workflow/slas?limit=8` 200。
+  - `/action`：列表失败显示后端错误、不出现「暂无建议」假空态、不渲染建议行；重试恢复 2 条并清除错误；`?advice_id=` 目标行高亮/滚动入视口、非目标行不高亮；运行期 query 变化后定位/高亮切换；无 pageerror。
+  - `/work`：管道失败显示可见错误、前 3 步不渲染假零、不显示假 runlog；重试恢复 runlog/阶段计数，重试请求数=2；首载管道只请求一次（sources/health=1、kl/pipeline/stats=1）；hotspots 加载占位/失败错误/重试请求数=2；context 单格重试不重拉其他能力项；SLA/简报加载占位不画假 0；`?tab=action` 深链与 URL 同步；「去行动」携带 advice_id 跳转 /action。
+  - 设计演示包：一级菜单恒为 4 项、系统名 SecNews工作台、诚实状态横幅可见、运行时零 `/api` 请求、无 console error/pageerror、移动视口无文档级横向溢出。
+- **执行命令**: `cd frontend && node scripts/workbench-browser-matrix.mjs`（或 `npm run verify:workbench`）
+- **证据路径**: 脚本 stdout `SUMMARY 225/225 passed (failed=0)`；每轮 `matrix-report.json` 与 57 张截图写入 `$TMPDIR/hotspot-browser-matrix-shots-<时间戳>/`；本轮报告留存 `/Users/duke/.orca/bots/bot-5/memory/evidence-20270101/matrix-report.json`。
+- **已知覆盖边界**:
+  - 错误态通过 `page.route` 注入 503 模拟（非真实后端 500 响应形状）；真实后端 400/404/409 契约由 pytest 专项覆盖（67 passed）。
+  - 原生 Safari App 自动化本轮未重跑（WebKit 引擎矩阵已通过，上一轮原生 Safari 9/9）；属发布后补测项，不构成发布阻断。
+  - 旧全量前端 e2e（knowledge-flow / p1-repair / page-semantics 等）不在本矩阵内，需单独执行。
 
 ## 清理验收口径（每次测试批次收尾必核）
 - 残留 driver = 0

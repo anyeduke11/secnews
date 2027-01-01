@@ -73,7 +73,7 @@ export function WorkbenchPage() {
 function WorkbenchContent() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { pipe, loading: pipeLoading, error: pipeError, reload: reloadPipe } = usePipe();
+  const { pipe, loading: pipeLoading, error: pipeError, errorTrace: pipeErrorTrace, reload: reloadPipe } = usePipe();
   // PRD §5.5 生产工作台追加批次: `?tab=` 透传 (兼容 tab=action / 历史 tab=actions), URL 即视图状态
   const tabParam = searchParams.get('tab');
   const tab: WorkTab = tabParam === 'action' || tabParam === 'actions' ? 'actions' : 'brief';
@@ -369,6 +369,7 @@ function WorkbenchContent() {
             pipe={pipeError || pipeLoading ? null : pipe}
             pipeLoading={pipeLoading}
             pipeError={pipeError}
+            pipeErrorTrace={pipeErrorTrace}
             onRetryPipe={reloadPipe}
             onOpenHotspot={id => navigate(`/deep/hotspot/${id}`)}
             onGoIntel={() => navigate('/')}

@@ -24,8 +24,10 @@ import {
 } from '../../../api/advice';
 import { listItems as listIntelItems, type IntelItem } from '../../../api/intel';
 import { listProfiles, type OrgProfile } from '../../../api/orgProfile';
+import { errorTraceId } from '../../../lib/api';
 import { useUrlSearchParam } from '../../../hooks/useUrlSearchParam';
 import { PANEL_SHELL } from '../../v1/panels/panelShell';
+import { ErrorReference } from '../ErrorReference';
 
 const TYPE_LABEL: Record<AdviceType, string> = {
   protection: '防护',
@@ -97,6 +99,8 @@ export function AdviceQueuePanel() {
   const [error, setError] = useState<string | null>(null);
   // 列表加载错误与动作错误分离: 加载失败必须独占错误态 + 重试, 不得落进「暂无建议」空态
   const [loadError, setLoadError] = useState<string | null>(null);
+  // 真实 500 六键信封的 trace_id: 错误态展示可复制的错误参考 (503/网络错误时为 null)
+  const [loadTraceId, setLoadTraceId] = useState<string | null>(null);
   // 驳回理由引导 (PRD §6.3「可选但强引导」): 点驳回先展开理由输入, 不强校验
   const [dismissTarget, setDismissTarget] = useState<string | null>(null);
   const [dismissReason, setDismissReason] = useState('');
@@ -134,10 +138,14 @@ export function AdviceQueuePanel() {
   // 绕过序号守卫把当前筛选列表覆盖回旧结果。
   const loadSeqRef = useRef(0);
   const statusFilterRef = useRef<'' | AdviceStatus>(statusFilter);
+  // 渲染期同步最新筛选: 消除「setStatusFilter 已排队、被动 useEffect 尚未 flush」的窗口。
+  // 这样即便动作 await 恢复发生在筛选变更渲染后、副作用前, load() 读到的也是当前筛选。
+  statusFilterRef.current = statusFilter;
   const load = useCallback(async () => {
     const seq = ++loadSeqRef.current;
     const filter = statusFilterRef.current;
     setLoadError(null);
+    setLoadTraceId(null);
     try {
       const data = await listAdvice({
         status: filter || undefined,
@@ -149,11 +157,11 @@ export function AdviceQueuePanel() {
       if (seq !== loadSeqRef.current) return;
       setItems(null);
       setLoadError(errText(e));
+      setLoadTraceId(errorTraceId(e));
     }
   }, []);
 
   useEffect(() => {
-    statusFilterRef.current = statusFilter;
     void load();
     return () => { loadSeqRef.current += 1; };
   }, [statusFilter, load]);
@@ -310,7 +318,12 @@ export function AdviceQueuePanel() {
         <select
           className="text-xs ml-auto"
           value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value as '' | AdviceStatus)}
+          onChange={e => {
+            const next = e.target.value as '' | AdviceStatus;
+            // 事件回调内先同步 ref, 再触发渲染: 即使渲染被批处理, 动作后 load() 亦读到当前筛选。
+            statusFilterRef.current = next;
+            setStatusFilter(next);
+          }}
           aria-label="建议状态筛选"
         >
           <option value="">全部</option>
@@ -394,6 +407,7 @@ export function AdviceQueuePanel() {
           style={{ background: 'color-mix(in srgb, var(--color-warning) 14%, transparent)', color: 'var(--text-primary)' }}
         >
           <span>建议队列加载失败：{loadError}</span>
+          <ErrorReference traceId={loadTraceId} />
           <button
             type="button"
             className="text-xs px-2 py-0.5 rounded border"

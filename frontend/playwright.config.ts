@@ -17,10 +17,13 @@ const repoRoot = resolve(__dirname, '..');
 // 均可经 env 覆盖, 本地也能在不打扰 8000/8898 活服务的前提下跑全量 e2e:
 //   HOTSPOT_E2E_ISOLATED=1 HOTSPOT_E2E_FRONTEND_PORT=8899 HOTSPOT_E2E_BACKEND_PORT=8123 \
 //   PATH="$PWD/../.venv/bin:$PATH" npx playwright test
+// DEV-0624: 隔离模式前端默认端口改为 8899 (原 8898 与本机常用活 dev server 冲突),
+// 保留 HOTSPOT_E2E_FRONTEND_PORT 覆盖; 隔离 webServer 一律 reuseExistingServer:false
+// + vite --strictPort, 端口被占会立即失败而非误连活服务。
 const isolated = Boolean(process.env.CI) || process.env.HOTSPOT_E2E_ISOLATED === '1';
 const ciBackendPort = process.env.HOTSPOT_E2E_BACKEND_PORT || '8123';
 const ciBackendUrl = `http://127.0.0.1:${ciBackendPort}`;
-const frontendPort = process.env.HOTSPOT_E2E_FRONTEND_PORT || '8898';
+const frontendPort = process.env.HOTSPOT_E2E_FRONTEND_PORT || '8899';
 const frontendUrl = `http://127.0.0.1:${frontendPort}`;
 
 // 隔离模式: DB / warm / cold / data 目录全部落临时目录, 绝不读写仓库 backend/data

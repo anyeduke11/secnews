@@ -40,10 +40,9 @@ test.describe('页面语义与可访问性一致性', () => {
     const caseId = caseItems[0]?.id ?? 'missing-case';
     const knowledgeId = knowledgeItems[0]?.id ?? 'missing-knowledge';
     const hotspotId = hotspotItems[0]?.id ?? 'missing-hotspot';
-    // 隔离空库 (CI/临时 DB) 没有案件/知识/热点实体 → 缺失实体深链走空态/错误态,
-    // 与深读空态同口径允许 0 个 h1; 有数据时仍严格要求 1 个可见 h1。
+    // 隔离空库 (CI/临时 DB) 没有知识/热点实体 → 缺失实体深链走空态/错误态, 允许 0 个 h1;
+    // 案件缺失实体态已补兜底 h1 (CaseDetailPage), 故 /cases/* 无论空库/有数据都要求 1 个 h1。
     const emptyStateAllowed = new Set<string>();
-    if (caseItems.length === 0) emptyStateAllowed.add(`/cases/${caseId}`);
     if (knowledgeItems.length === 0) {
       emptyStateAllowed.add(`/knowledge/deep-read/${knowledgeId}`);
       emptyStateAllowed.add(`/reader/${knowledgeId}`);
@@ -90,14 +89,30 @@ test.describe('页面语义与可访问性一致性', () => {
     await expect(filter).toBeVisible({ timeout: 15_000 });
     expect((await filter.boundingBox())?.height ?? 0, '筛选按钮高度').toBeGreaterThanOrEqual(40);
     // 首页 feed 卡片渲染赞/踩按钮 (useReactions 回读成功后开放; 工作台无此组件)。
-    // 隔离空库没有 feed 卡片 → 无 reactions 按钮; 有数据时仍钉住 ≥40px。
+    // 收紧断言: 不再是「若存在才校验」的弱条件跳过 ——
+    //   ① feed 有数据且 reactions 端点可用 → 必须出现 reactions 按钮且 ≥40px;
+    //   ② feed 有数据但 reactions 端点不可用 (gate 关闭/404) → 按设计隐藏, 断言不存在;
+    //   ③ feed 无数据 (隔离空库) → 断言「该范围暂无收录」空态且无 reactions。
+    // 数据态由真实 API 响应判定, 不让「选择器暂时不存在」掩盖有数据环境的回归。
+    const [hotspotsRes, reactionsRes] = await Promise.all([
+      request.get('/api/hotspots?limit=1', { headers: { 'x-hotspot-token': API_TOKEN } }),
+      request.get('/api/interest/reactions?days=90', { headers: { 'x-hotspot-token': API_TOKEN } }),
+    ]);
+    const hotspotData = (await hotspotsRes.json().catch(() => ({ items: [] }))) as { items?: unknown[] };
+    const feedHasData = (hotspotData.items ?? []).length > 0;
+    const reactionsAvailable = reactionsRes.ok();
     const reaction = page.locator('.sn-reactions button').first();
-    const hasReaction = await reaction.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false);
-    if (hasReaction) {
+    if (feedHasData && reactionsAvailable) {
       // feed 数据到达后按钮才是 40px 触控尺寸 (首屏骨架态/隐藏卡片为 15px), 轮询到尺寸达标
+      await expect(reaction).toBeVisible({ timeout: 30_000 });
       await expect.poll(async () => (await reaction.boundingBox())?.height ?? 0, {
         timeout: 30_000,
       }).toBeGreaterThanOrEqual(40);
+    } else if (!feedHasData) {
+      await expect(page.getByText('该范围暂无收录')).toBeVisible({ timeout: 15_000 });
+      expect(await page.locator('.sn-reactions button').count(), '空库不应有 reactions 按钮').toBe(0);
+    } else {
+      expect(await page.locator('.sn-reactions button').count(), 'reactions 端点不可用时应隐藏按钮').toBe(0);
     }
     // /work 幽灵/主按钮同样受 ≤900px 40px 规则约束 (空库也渲染)
     await page.goto('/work', { waitUntil: 'domcontentloaded' });
@@ -109,16 +124,10 @@ test.describe('页面语义与可访问性一致性', () => {
     expect((await primary.boundingBox())?.height ?? 0, '/work 主按钮高度').toBeGreaterThanOrEqual(40);
 
     await page.goto('/knowledge/compound', { waitUntil: 'domcontentloaded' });
-    // 旧断言「关闭 ×」按钮在当前 KnowledgeCompound 实现中不存在 (stale); 改为断言复利页可达,
-    // 若页面出现 × 按钮则仍校验 40px 触控尺寸。
+    // 旧断言「关闭 ×」按钮在当前 KnowledgeCompound 实现中已不存在 (stale selector, 全仓无该控件)。
+    // 改为断言复利页真实目标: 页面容器 + 业务主标题 (不再用「若存在才校验」的静默跳过)。
     await expect(page.locator('[data-area-page="compound"]')).toBeVisible({ timeout: 15_000 });
-    const remove = page.locator('button').filter({ hasText: '×' }).first();
-    if (await remove.count()) {
-      await expect(remove).toBeVisible();
-      const removeBox = await remove.boundingBox();
-      expect(removeBox?.width ?? 0).toBeGreaterThanOrEqual(40);
-      expect(removeBox?.height ?? 0).toBeGreaterThanOrEqual(40);
-    }
+    await expect(page.getByRole('heading', { name: '知识复利 · 学习、掌握、产出' })).toBeVisible({ timeout: 15_000 });
 
     // /knowledge/library: 有编目数据时「深度阅读」链接可达; 隔离空库时显示空态
     await page.goto('/knowledge/library', { waitUntil: 'domcontentloaded' });

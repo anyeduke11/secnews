@@ -13,7 +13,9 @@
  *     - /work 管道失败可见错误 + 重试 + 无假零计数; 首载只请求一次管道;
  *     - /work hotspots 加载占位 / 失败重试; context 能力格按项失败与最小粒度重试;
  *     - SLA / brief 加载占位且不画假 0; ?tab=action 深链与 URL 同步; 「去行动」→ /action?advice_id=;
- *     - 移动视口 /work 与 /work?tab=action 文档级无横向溢出 (scrollWidth - innerWidth ≤ 1px);
+ *     - 移动视口 /work 与 /work?tab=action 无横向溢出 (以 documentElement.clientWidth 为
+ *       可滚动视口基准的双边断言, 正确解释 WebKit 的 -5px 布局视口差异);
+ *     - 移动视口 /work 管道真实 500 错误 + 重试 (与桌面 3 引擎覆盖对齐);
  *     - design-demo 关键视觉 (品牌 / 诚实状态 / 4 一级菜单 / 无 /api 请求 / 无横向溢出)。
  *  4. 截图落盘 (默认 /tmp/hotspot-browser-matrix-shots-<时间戳>) 并写 matrix-report.json。
  *
@@ -172,6 +174,32 @@ const real500 = () => {
   return captured500;
 };
 
+/** 真实 500 信封里的 trace_id (faultShapeChecks 以固定 X-Trace-Id 请求, body.trace_id 原样透传)。 */
+const TRACE_500 = '0123456789abcdef0123456789abcdef';
+
+/**
+ * 文档级横向溢出度量: 以 documentElement.clientWidth (可滚动视口/布局视口宽度) 为基准,
+ * 而非 window.innerWidth。首性原理: scrollWidth 是滚动区域的宽度 (≥ clientWidth),
+ * 若用 innerWidth 作基准, WebKit 布局视口为 385 而 innerWidth=390 时会得到 -5px 的
+ * 「负溢出」—— 这是引擎布局视口口径差异, 不是缺陷; 用 clientWidth 基准则恒为 0。
+ * 双边断言: ① 内容不宽于布局视口 (delta ≤ 1); ② 布局视口未被异常收缩 (≈390, 385–391)。
+ */
+async function measureOverflow(page) {
+  return page.evaluate(() => {
+    const de = document.documentElement;
+    return { scrollWidth: de.scrollWidth, clientWidth: de.clientWidth };
+  });
+}
+
+function checkOverflow(engine, vp, label, m) {
+  const delta = m.scrollWidth - m.clientWidth;
+  note(engine, vp, `${label} 横向溢出 (scrollWidth=${m.scrollWidth} clientWidth=${m.clientWidth})`, `${delta}px`);
+  check(engine, vp, `${label} 无文档级横向溢出 (scrollWidth-clientWidth ≤ 1px)`,
+    delta <= 1, `scroll=${m.scrollWidth} client=${m.clientWidth} delta=${delta}px`);
+  check(engine, vp, `${label} 布局视口宽度合理 (385–391px, 未异常收缩)`,
+    m.clientWidth >= 385 && m.clientWidth <= 391, `client=${m.clientWidth}px`);
+}
+
 // ────────────────────────── 隔离后端 API 回归 (回填 400 / 契约) ──────────────────────────
 
 async function apiChecks(token) {
@@ -274,6 +302,9 @@ async function scenarioActionErrorRetryHighlight(context, engine) {
   const errText = await loadErr.innerText();
   check(engine, vp, 'action 列表失败显示后端错误信息',
     errText.includes('建议队列加载失败') && errText.includes('Internal server error'), errText.replace(/\n/g, ' '));
+  const traceRef = await page.locator('[data-testid="error-trace-ref"] code').innerText().catch(() => '');
+  check(engine, vp, 'action 错误态显示错误参考 trace_id (真实 500 消费)',
+    traceRef.trim() === TRACE_500, `trace=${traceRef}`);
   const panelText = await page.locator('[data-testid="advice-queue-panel"]').innerText();
   check(engine, vp, 'action 错误态不出现「暂无建议」假空态', !panelText.includes('暂无建议'));
   check(engine, vp, 'action 错误态不渲染建议行', (await page.locator('[data-testid="advice-row"]').count()) === 0);
@@ -329,6 +360,9 @@ async function scenarioPipeErrorRetry(context, engine) {
   const errText = await pipeErr.innerText();
   check(engine, vp, '/work 管道失败显示可见错误信息',
     errText.includes('分析工作流状态加载失败') && errText.includes('Internal server error'), errText.replace(/\n/g, ' '));
+  const pipeTraceRef = await page.locator('[data-testid="work-pipe-error"] [data-testid="error-trace-ref"] code').innerText().catch(() => '');
+  check(engine, vp, '/work 管道错误态显示错误参考 trace_id (真实 500 消费)',
+    pipeTraceRef.trim() === TRACE_500, `trace=${pipeTraceRef}`);
   const stageCountsOnErr = await page.locator('.sn-stage .sn-stage-count').allInnerTexts();
   const firstThreeHaveCount = await page.evaluate(() => [0, 1, 2].map((i) => {
     const stage = document.querySelectorAll('.sn-stage')[i];
@@ -575,6 +609,9 @@ async function scenarioMobileWorkbench(context, engine) {
   await page.goto(`${FRONTEND_BASE}/action?advice_id=ADV-MATRIX-2`, { waitUntil: 'domcontentloaded' });
   const loadErr = page.locator('[data-testid="advice-load-error"]');
   await loadErr.waitFor();
+  const mTrace = await page.locator('[data-testid="error-trace-ref"] code').innerText().catch(() => '');
+  check(engine, vp, '移动视口 action 错误态显示错误参考 trace_id',
+    mTrace.trim() === TRACE_500, `trace=${mTrace}`);
   const panelText = await page.locator('[data-testid="advice-queue-panel"]').innerText();
   check(engine, vp, '移动视口 action 错误态不出现「暂无建议」假空态', !panelText.includes('暂无建议'));
   await shot(page, `${engine}-mobile-action-error`);
@@ -596,28 +633,56 @@ async function scenarioMobileWorkbench(context, engine) {
     return el && el.textContent.includes('项跟踪中');
   });
   await shot(page, `${engine}-mobile-work-actions`, { fullPage: true });
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  const overflowDelta = overflow.scrollWidth - overflow.innerWidth;
-  note(engine, vp, '/work?tab=action 文档横向溢出 (scrollWidth - innerWidth)', `${overflowDelta}px (scrollWidth=${overflow.scrollWidth} innerWidth=${overflow.innerWidth})`);
-  // 不变量: 无文档级横向溢出 ⇒ scrollWidth ≤ innerWidth; 容差 1px 吸收边框/亚像素取整。
-  // WebKit 实测可能为负值 (scrollWidth < innerWidth), 属无溢出的安全侧, 不是布局缺陷。
-  check(engine, vp, '移动视口 /work?tab=action 无文档级横向溢出 (≤1px)',
-    overflowDelta <= 1, `overflow=${overflowDelta}px scrollWidth=${overflow.scrollWidth} innerWidth=${overflow.innerWidth}`);
+  checkOverflow(engine, vp, '/work?tab=action', await measureOverflow(page));
   await page.goto(`${FRONTEND_BASE}/work`, { waitUntil: 'domcontentloaded' });
   await page.locator('.sn-runlog').waitFor();
   await shot(page, `${engine}-mobile-work-brief`, { fullPage: true });
-  const overflowBrief = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  const overflowBriefDelta = overflowBrief.scrollWidth - overflowBrief.innerWidth;
-  note(engine, vp, '/work 文档横向溢出 (scrollWidth - innerWidth)', `${overflowBriefDelta}px (scrollWidth=${overflowBrief.scrollWidth} innerWidth=${overflowBrief.innerWidth})`);
-  check(engine, vp, '移动视口 /work 无文档级横向溢出 (≤1px)',
-    overflowBriefDelta <= 1, `overflow=${overflowBriefDelta}px scrollWidth=${overflowBrief.scrollWidth} innerWidth=${overflowBrief.innerWidth}`);
+  checkOverflow(engine, vp, '/work', await measureOverflow(page));
   check(engine, vp, '移动视口工作台关键路径无 pageerror', pageErrors.length === 0, pageErrors.join(' | '));
+  await page.close();
+}
+
+/** 移动视口 /work 管道真实 500 错误 + 重试 (与桌面 3 引擎覆盖对齐)。 */
+async function scenarioMobilePipeErrorRetry(context, engine) {
+  const vp = 'mobile';
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const pageErrors = attachCollectors(page);
+  let failPipe = true;
+  let healthCalls = 0;
+  await page.route(/\/api\/sources\/health/, (route) => {
+    healthCalls += 1;
+    return failPipe ? route.fulfill(real500()) : route.continue();
+  });
+  await page.goto(`${FRONTEND_BASE}/work`, { waitUntil: 'domcontentloaded' });
+  const pipeErr = page.locator('[data-testid="work-pipe-error"]');
+  await pipeErr.waitFor();
+  const errText = await pipeErr.innerText();
+  check(engine, vp, '移动视口 /work 管道失败显示可见错误信息',
+    errText.includes('分析工作流状态加载失败') && errText.includes('Internal server error'), errText.replace(/\n/g, ' '));
+  const traceRef = await page.locator('[data-testid="work-pipe-error"] [data-testid="error-trace-ref"] code').innerText().catch(() => '');
+  check(engine, vp, '移动视口 /work 管道错误态显示错误参考 trace_id',
+    traceRef.trim() === TRACE_500, `trace=${traceRef}`);
+  const firstThreeHaveCount = await page.evaluate(() => [0, 1, 2].map((i) => {
+    const stage = document.querySelectorAll('.sn-stage')[i];
+    return !!(stage && stage.querySelector('.sn-stage-count'));
+  }));
+  check(engine, vp, '移动视口 /work 管道失败前 3 步不渲染假零计数',
+    firstThreeHaveCount.every((v) => v === false), `stages=${JSON.stringify(firstThreeHaveCount)}`);
+  const bodyOnErr = await page.locator('body').innerText();
+  check(engine, vp, '移动视口 /work 管道失败不显示 sources registered 假 runlog', !bodyOnErr.includes('sources registered'));
+  await shot(page, `${engine}-mobile-work-pipe-error`, { fullPage: true });
+
+  failPipe = false;
+  await pipeErr.getByRole('button', { name: '重试加载分析工作流状态' }).click();
+  await pipeErr.waitFor({ state: 'detached' });
+  await page.locator('.sn-runlog').waitFor();
+  const runlogText = await page.locator('.sn-runlog').innerText();
+  check(engine, vp, '移动视口 /work 管道重试成功恢复 runlog', runlogText.includes('sources registered'), runlogText.replace(/\n/g, ' '));
+  const stage0Count = await page.locator('.sn-stage').first().locator('.sn-stage-count').count();
+  check(engine, vp, '移动视口 /work 管道重试成功恢复阶段计数', stage0Count === 1);
+  check(engine, vp, '移动视口 /work 管道重试请求数 = 2 (首载失败 + 重试)', healthCalls === 2, `calls=${healthCalls}`);
+  check(engine, vp, '移动视口 /work 管道错误/重试无 pageerror', pageErrors.length === 0, pageErrors.join(' | '));
   await page.close();
 }
 
@@ -832,6 +897,7 @@ async function main() {
     await mobileCtx.addInitScript(onboardingBypass);
     await stubExternalFonts(mobileCtx);
     await run('mobile', () => scenarioMobileWorkbench(mobileCtx, engine));
+    await run('mobile', () => scenarioMobilePipeErrorRetry(mobileCtx, engine));
     await mobileCtx.close();
 
     await run('design', () => scenarioDesignDemo(browser, engine));

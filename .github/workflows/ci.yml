@@ -460,10 +460,11 @@ jobs:
         run: pnpm test
 
   e2e-smoke:
-    # D-1 (v0.9.0 R3): Playwright 冒烟子集密闭 CI (验收口径「e2e 不依赖 8000 端口」)。
+    # D-1 (v0.9.0 R3): Playwright 密闭 CI (验收口径「e2e 不依赖 8000 端口」)。
     # playwright.config.ts 在 CI 下自起 uvicorn (默认 8123 + 临时 DB + 禁调度器)
     # 与 vite dev server, 代理经 HOTSPOT_BACKEND_URL 指向临时后端;
-    # --grep @smoke 只跑壳层冒烟 (smoke 全套 + p1-repair 日报/复习两 mock 用例)。
+    # DEV-0624: 由 --grep @smoke 扩为全量隔离 e2e (28 用例: smoke/knowledge-flow/
+    # p1-repair/page-semantics/data-layer/action-layer), 隔离前端默认 8899 避开 8898。
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -496,8 +497,12 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run e2e smoke subset
-        run: npx playwright test --grep @smoke
+      - name: Run full e2e suite (isolated)
+        # CI=1 触发隔离模式: 自起后端 8123 + vite 8899 + 临时 DB/data/warm/cold + 随机 token;
+        # HOTSPOT_E2E_ISOLATED 显式置位, 便于日志辨识 (playwright.config.ts 亦认 CI 变量)。
+        env:
+          HOTSPOT_E2E_ISOLATED: "1"
+        run: npx playwright test
 
       - name: Upload Playwright report
         if: failure()

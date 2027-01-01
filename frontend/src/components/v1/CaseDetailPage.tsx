@@ -54,6 +54,11 @@ export function CaseDetailPage() {
     <SentinelShell layer="work">
       <main className="sentinel-main">
         <div className="max-w-6xl mx-auto p-6" data-testid="case-detail-page">
+          {/* 加载/错误/缺失实体态也需一个可见 h1 (a11y 一致性):
+              已加载时由 CaseDetailHeader 提供 h1, 此处仅在 case_ 未就绪时兜底, 不重复渲染。 */}
+          {!case_ && (
+            <h1 className="text-xl font-bold mb-3" style={{ color: 'var(--text-primary)' }}>事项详情</h1>
+          )}
           {!caseId && (
             <div className="p-3 rounded border text-sm" style={{ borderColor: 'var(--sn-line)', color: 'var(--sn-ink-3)' }}>
               URL 缺少 case id (用法: /cases/&#123;caseId&#125;)

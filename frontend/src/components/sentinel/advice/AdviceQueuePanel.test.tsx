@@ -899,4 +899,137 @@ describe('AdviceQueuePanel', () => {
     expect(screen.getByTestId('advice-qa-summary')).toHaveTextContent('无问题');
     expect(screen.queryByTestId('advice-qa-error')).toBeNull();
   });
+
+  // ── 参数化: 五条动作路径慢动作中切换筛选 (DEV-0624) ──
+  // generate/generateBatch/act(dismiss)/adopt/runQa 共用同一稳定 load(); 逐路径钉住
+  // 「动作完成后的 GET 必用当前筛选」, 且旧筛选结果/旧响应不覆盖当前列表。
+  type SlowAction = 'generate' | 'generateBatch' | 'dismiss' | 'adopt' | 'qa';
+  const ACTION_POST: Record<SlowAction, string> = {
+    generate: '/api/v1/advice/generate',
+    generateBatch: '/api/v1/advice/generate-batch',
+    dismiss: '/api/v1/advice/A1/dismiss',
+    adopt: '/api/v1/advice/A1/adopt',
+    qa: '/api/v1/advice/A1/qa',
+  };
+
+  it.each<[SlowAction]>([
+    ['generate'], ['generateBatch'], ['dismiss'], ['adopt'], ['qa'],
+  ])('五路径竞态: 慢速 %s 进行中切换筛选 → 动作完成按当前筛选重载, 旧筛选不覆盖', async (action) => {
+    let advice = [draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'confirmed')];
+    let resolveAction: ((r: unknown) => void) | undefined;
+    const listUrls: string[] = [];
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/org-profiles')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], total: 0 }) });
+      }
+      if (url.startsWith('/api/intel/items')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({
+          version: 'v1',
+          items: [{ id: 'INTEL1', intel_domain: 'security_tech', payload: { summary: '测试已确认情报' } }],
+          counts: {},
+        }) });
+      }
+      if (url.startsWith('/api/v1/advice/suppressions')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
+      }
+      if (url === ACTION_POST[action] && method === 'POST') {
+        return new Promise(resolve => { resolveAction = resolve; });
+      }
+      if (url.startsWith('/api/v1/advice') && method === 'GET') {
+        listUrls.push(url);
+        const filtered = url.includes('status=confirmed') ? advice.filter(d => d.status === 'confirmed') : advice;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: filtered, counts: {} }) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'not found' }) });
+    });
+
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+
+    if (action === 'generate') {
+      fireEvent.change(screen.getByLabelText('已确认情报'), { target: { value: 'INTEL1' } });
+      fireEvent.click(screen.getByTestId('advice-generate-btn'));
+    } else if (action === 'generateBatch') {
+      fireEvent.click(screen.getByTestId('advice-generate-batch-btn'));
+    } else if (action === 'dismiss') {
+      fireEvent.click(screen.getAllByTestId('advice-dismiss')[0]!);
+      fireEvent.click(screen.getByTestId('advice-dismiss-confirm'));
+    } else if (action === 'adopt') {
+      fireEvent.click(screen.getAllByTestId('advice-adopt')[0]!);
+    } else {
+      fireEvent.click(screen.getAllByTestId('advice-qa')[0]!);
+    }
+    await waitFor(() => expect(resolveAction).toBeTruthy());
+
+    // 动作进行中切到「已采纳 / 已立项」筛选
+    fireEvent.change(screen.getByLabelText('建议状态筛选'), { target: { value: 'confirmed' } });
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    expect((screen.getByLabelText('建议状态筛选') as HTMLSelectElement).value).toBe('confirmed');
+    expect(listUrls).toEqual([
+      '/api/v1/advice?limit=100',
+      '/api/v1/advice?status=confirmed&limit=100',
+    ]);
+
+    // 同步后端状态迁移 + 构造各动作的结果信封
+    const gen = draft('GEN1', 'protection', 'draft');
+    if (action === 'generate') advice = [gen, ...advice];
+    if (action === 'generateBatch') advice = [draft('BG1', 'detection', 'draft'), ...advice];
+    if (action === 'dismiss') advice = advice.map(d => (d.id === 'A1' ? draft('A1', 'protection', 'dismissed') : d));
+    if (action === 'adopt') advice = advice.map(d => (d.id === 'A1' ? draft('A1', 'protection', 'confirmed', 'CASE-9') : d));
+    const responses: Record<SlowAction, unknown> = {
+      generate: { ok: true, json: () => Promise.resolve({ version: 'v1', items: [gen], failed: false }) },
+      generateBatch: { ok: true, json: () => Promise.resolve({ version: 'v1', processed: 1, created: 1, failed: [] }) },
+      dismiss: { ok: true, json: () => Promise.resolve({ version: 'v1', advice: draft('A1', 'protection', 'dismissed') }) },
+      adopt: { ok: true, json: () => Promise.resolve({ version: 'v1', ok: true, phase: 'done', retry: false, error: null, advice: draft('A1', 'protection', 'confirmed', 'CASE-9') }) },
+      qa: { ok: true, json: () => Promise.resolve({ version: 'v1', result: { advice_id: 'A1', session_key: 'advice:A1', role: 'advice', skill: 'advisor-qa', ok: true, verdict: 'pass', issues: [], summary: null, error: null, checked_at: '2026-12-18T00:00:00+00:00' } }) },
+    };
+    resolveAction!(responses[action]);
+
+    // 动作完成后的重载必须带当前筛选 (status=confirmed), 不得用动作开始时的旧筛选重载
+    await waitFor(() => expect(listUrls).toHaveLength(3));
+    expect(listUrls[2]).toBe('/api/v1/advice?status=confirmed&limit=100');
+    expect((screen.getByLabelText('建议状态筛选') as HTMLSelectElement).value).toBe('confirmed');
+    if (action === 'adopt') {
+      // A1 采纳后变 confirmed, 与 A2 一起出现在当前 confirmed 列表
+      await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+      expect(document.querySelector('[data-advice-id="A1"] [data-testid="advice-state"]')).toHaveTextContent('已立项 CASE-9');
+    } else {
+      // 旧筛选下的 protection 草稿行不得覆盖当前 confirmed 列表
+      await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+      expect(screen.queryByText('protection 建议条目')).toBeNull();
+    }
+  });
+
+  it('列表加载失败 (真实 500 六键信封) → 错误态展示「错误参考 trace_id」; 重试成功清除', async () => {
+    const trace = '0123456789abcdef0123456789abcdef';
+    mockStore([draft('A1', 'protection', 'draft')]);
+    const base = mockFetch.getMockImplementation()!;
+    let listCalls = 0;
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/v1/advice?') && (init?.method ?? 'GET') === 'GET') {
+        listCalls += 1;
+        if (listCalls === 1) {
+          return Promise.resolve({
+            ok: false, status: 500, statusText: 'Internal Server Error',
+            json: () => Promise.resolve({
+              code: 'INTERNAL', error_code: 'INTERNAL', retryable: true,
+              message: 'Internal server error', trace_id: trace, version: 'x',
+            }),
+          });
+        }
+      }
+      return base(url, init);
+    });
+    render(<AdviceQueuePanel />);
+    const alert = await screen.findByTestId('advice-load-error');
+    expect(alert).toHaveTextContent('Internal server error');
+    const traceRef = screen.getByTestId('error-trace-ref');
+    expect(traceRef).toHaveTextContent('错误参考');
+    expect(traceRef.querySelector('code')).toHaveTextContent(trace);
+    fireEvent.click(screen.getByTestId('advice-load-retry'));
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    expect(screen.queryByTestId('advice-load-error')).toBeNull();
+    expect(screen.queryByTestId('error-trace-ref')).toBeNull();
+  });
 });

@@ -76,6 +76,17 @@ describe('ApprovalStepper', () => {
     expect(getAdviceFlow).not.toHaveBeenCalled();
   });
 
+  it('初始加载失败 → 显式错误 + 重试, 不伪装成「暂无可走审批链的建议」', async () => {
+    vi.mocked(listAdvice).mockRejectedValueOnce(new Error('synthetic list failure'));
+    render(<ApprovalStepper />);
+    await waitFor(() => expect(screen.getByTestId('approval-load-error')).toHaveTextContent('synthetic list failure'));
+    expect(screen.queryByTestId('approval-empty')).toBeNull();
+    mockFetches(mkFlow(['ready', 'pending', 'pending', 'pending', 'pending', 'pending']));
+    fireEvent.click(screen.getByTestId('approval-retry'));
+    await waitFor(() => expect(screen.getByTestId('approval-advance-adopt')).toBeInTheDocument());
+    expect(screen.queryByTestId('approval-load-error')).toBeNull();
+  });
+
   // ── item 43: 聚类 3.10「批准/执行本步」术语统一 ── next 步「批准」, 其余 ready 步「执行」 ──
   it('「批准」仅标 next 动作步; 其余 ready 步显「执行」亦可点击推进', async () => {
     // ① done ② ready ③ ready: next=case → ②「批准」③「执行」

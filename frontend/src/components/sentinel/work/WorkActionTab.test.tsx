@@ -9,7 +9,7 @@
  * - CAPABILITY_CARDS 导航卡 → 各 to 路由 (Link, preventDefault 后 navigate)
  * 本批只测现状, 不动源码。
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,7 +51,7 @@ const render_ = (over: Partial<Parameters<typeof WorkActionTab>[0]> = {}) =>
     <MemoryRouter>
       <WorkActionTab
         advice={[adviceDraft()]}
-        adviceCounts={{ draft: 1 }}
+        adviceCounts={{ 'draft:protection': 1 }}
         slas={[{ id: 'S1', title: '跟进 CVE-2026-1', sla_type: 'vuln_fix', due_at: '2027-01-05T00:00:00+00:00', status: 'active' } as SlaRow]}
         ability={[{ label: '今日情报', value: 3, note: '滚动 24h 收录' } as AbilityCell]}
         knowledgeTotal={10}
@@ -102,5 +102,76 @@ describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
     expect(document.querySelector('[data-testid="work-action-primary"]')).toBeNull();
     // handoff 区统一入口仍在 (P3 持久入口不丢)
     expect(document.querySelector('[data-testid="work-action-handoff"]')).toBeTruthy();
+  });
+
+  it('SLA 加载失败 → role=alert + 重试, 不伪装成「SLA 队列为空」', () => {
+    const onRetrySlas = vi.fn();
+    render_({ slas: [], slaError: 'synthetic sla failure', onRetrySlas });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('本周行动加载失败');
+    expect(alert).toHaveTextContent('synthetic sla failure');
+    expect(screen.queryByText(/SLA 队列为空/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetrySlas).toHaveBeenCalledTimes(1);
+  });
+
+  it('行动建议加载失败 → role=alert + 重试, 不伪装成「暂无待确认建议」', () => {
+    const onRetryAdvice = vi.fn();
+    render_({ advice: [], adviceError: 'synthetic advice failure', onRetryAdvice });
+    expect(screen.getByText(/行动建议加载失败/)).toBeInTheDocument();
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetryAdvice).toHaveBeenCalledTimes(1);
+  });
+
+  it('能力验证计数失败 → 显示失败原因而不是沉默的「—」', () => {
+    render_({
+      ability: [{ label: '今日情报', value: null, note: '滚动 24h 收录', error: 'synthetic metric failure' }],
+    });
+    expect(screen.getByText('加载失败：synthetic metric failure')).toBeInTheDocument();
+  });
+
+  it('SLA 加载中 → 计数显示加载占位, 不误显「0 项跟踪中」', () => {
+    render_({ slas: [], slasLoading: true });
+    expect(screen.getByTestId('work-sla-count')).toHaveTextContent('加载中…');
+    expect(screen.queryByText(/0 项跟踪中/)).toBeNull();
+    expect(screen.getByText(/正在加载 SLA 队列/)).toBeInTheDocument();
+  });
+
+  it('SLA 加载失败 → 计数显示「— 项跟踪中」而非 0, 错误 + 重试仍在', () => {
+    const onRetrySlas = vi.fn();
+    render_({ slas: [], slaError: 'synthetic sla failure', onRetrySlas });
+    expect(screen.getByTestId('work-sla-count')).toHaveTextContent('— 项跟踪中');
+    expect(screen.queryByText(/0 项跟踪中/)).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('本周行动加载失败');
+    expect(onRetrySlas).not.toHaveBeenCalled();
+  });
+
+  it('行动建议加载中 → 完成率显示加载占位, 不误显「0% 完成」', () => {
+    render_({ advice: [], adviceCounts: null, adviceLoading: true });
+    expect(screen.getByTestId('work-advice-progress')).toHaveTextContent('加载中…');
+    expect(screen.queryByText(/0% 完成/)).toBeNull();
+    expect(screen.getByText(/正在加载行动建议/)).toBeInTheDocument();
+  });
+
+  it('行动建议加载失败 → 完成率显示「— 完成」而非 0%, 错误 + 重试仍在', () => {
+    const onRetryAdvice = vi.fn();
+    render_({ advice: [], adviceCounts: null, adviceError: 'synthetic advice failure', onRetryAdvice });
+    expect(screen.getByTestId('work-advice-progress')).toHaveTextContent('— 完成');
+    expect(screen.queryByText(/0% 完成/)).toBeNull();
+    expect(screen.getByText(/行动建议加载失败/)).toBeInTheDocument();
+    expect(onRetryAdvice).not.toHaveBeenCalled();
+  });
+
+  it('能力格加载失败 + 提供 onRetry → 点击格内重试触发回调, 值仍为 —', () => {
+    const onRetry = vi.fn();
+    render_({
+      ability: [{ label: '知识库条目', value: null, note: '全量总数', error: 'synthetic context failure', onRetry }],
+    });
+    const cell = document.querySelector('[data-ability-label="知识库条目"]') as HTMLElement;
+    expect(cell).toHaveTextContent('加载失败：synthetic context failure');
+    expect(cell.querySelector('strong')?.textContent).toBe('—');
+    fireEvent.click(cell.querySelector('[data-testid="ability-retry-知识库条目"]') as HTMLButtonElement);
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

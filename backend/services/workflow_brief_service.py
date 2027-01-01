@@ -18,6 +18,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from backend.exceptions import InvalidParamException
 from backend.logging_config import logger
 from backend.repository.db import get_connection
 from backend.repository.workflow_brief_repo import (
@@ -38,6 +39,19 @@ FALLBACK_NOTICE = "**AI 摘要不可用，以下为确定性统计**"
 
 def _today() -> date:
     return datetime.now(timezone.utc).date()
+
+
+def _parse_day(value: Any, field: str) -> date:
+    """严格校验 YYYY-MM-DD; 非法 → 400, 不静默回退今天、不落脏行。"""
+    if not isinstance(value, str):
+        raise InvalidParamException(f"{field} 格式须为 YYYY-MM-DD")
+    text = value.strip()
+    if len(text) != 10 or text[4] != "-" or text[7] != "-":
+        raise InvalidParamException(f"{field} 格式须为 YYYY-MM-DD: {value}")
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise InvalidParamException(f"{field} 格式须为 YYYY-MM-DD: {value}") from None
 
 
 def _stats_for(brief_date: str) -> dict[str, Any]:
@@ -163,7 +177,10 @@ def generate_daily(
     AI 失败时仍如实标记 "deterministic" (Q4=A 决策口径)。
     """
     brief_repo = repo or WorkflowBriefRepository()
-    day = brief_date or _today().isoformat()
+    if brief_date in (None, ""):
+        day = _today().isoformat()
+    else:
+        day = _parse_day(brief_date, "brief_date").isoformat()
     existing = brief_repo.get_by_date(day)
     if existing is not None:
         return {**row_to_brief(existing), "created": False}
@@ -205,10 +222,22 @@ def backfill(
 ) -> list[dict[str, Any]]:
     """从 end_date 往前回填 days 期 (含当日); 已存在日期幂等复用。"""
     brief_repo = repo or WorkflowBriefRepository()
-    end = date.fromisoformat(end_date) if end_date else _today()
+    if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 30:
+        raise InvalidParamException("days must be an integer in [1, 30]")
+    end = _today() if end_date in (None, "") else _parse_day(end_date, "end_date")
+    # 先整体计算并校验日期窗口, 再开始落库: 合法但极小的 ISO 日期 (如 0001-01-01)
+    # 往前回填会触发 date 下溢 (OverflowError) → 统一转 400, 且不产生部分写入。
+    try:
+        dates = [
+            (end - timedelta(days=offset)).isoformat()
+            for offset in range(days - 1, -1, -1)
+        ]
+    except OverflowError:
+        raise InvalidParamException(
+            f"end_date 回填 {days} 天超出可表示日期范围 (下界 0001-01-01): {end_date}"
+        ) from None
     results = []
-    for offset in range(days - 1, -1, -1):
-        day = (end - timedelta(days=offset)).isoformat()
+    for day in dates:
         results.append(
             generate_daily(
                 brief_date=day, repo=brief_repo, ai_caller=ai_caller, source_tag="backfill"

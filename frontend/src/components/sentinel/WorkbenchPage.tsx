@@ -13,7 +13,7 @@
  *  - 能力证据   GET /api/v1/workbench/kpi
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { listAdvice, type AdviceDraft } from '../../api/advice';
 import { listHotspots } from '../../api/hotspots';
 import { listKnowledgeItems } from '../../api/knowledge';
@@ -23,7 +23,7 @@ import {
   type SlaRow, type WorkflowBrief,
 } from '../../api/workflow';
 import type { HotspotItem } from '../../types';
-import { fetchRolling24h, fetchPipe } from '../../shell/pipe';
+import { fetchRolling24h, fetchPipeStrict } from '../../shell/pipe';
 import type { PipeSnapshot } from '../../shell/types';
 import { SentinelShell } from '../../shell/AppShell';
 import { trackNav } from '../../lib/navTrack';
@@ -40,10 +40,27 @@ type WorkTab = 'brief' | 'actions';
 // D-5 (DEV-0514): tablist 键盘导航键序
 const WORK_TAB_KEYS: WorkTab[] = ['brief', 'actions'];
 
+function errText(e: unknown, fallback: string): string {
+  return e instanceof Error && e.message ? e.message : fallback;
+}
+
 export function WorkbenchPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [pipe, setPipe] = useState<PipeSnapshot | null>(null);
-  const [tab, setTab] = useState<WorkTab>('brief');
+  const [pipeLoading, setPipeLoading] = useState(true);
+  const [pipeError, setPipeError] = useState<string | null>(null);
+  // PRD §5.5 生产工作台追加批次: `?tab=` 透传 (兼容 tab=action / 历史 tab=actions), URL 即视图状态
+  const tabParam = searchParams.get('tab');
+  const tab: WorkTab = tabParam === 'action' || tabParam === 'actions' ? 'actions' : 'brief';
+  const setTab = useCallback((next: WorkTab) => {
+    setSearchParams(prev => {
+      const params = new URLSearchParams(prev);
+      if (next === 'actions') params.set('tab', 'action');
+      else params.delete('tab');
+      return params;
+    }, { replace: true });
+  }, [setSearchParams]);
   const onTablistKeyDown = useTablistNav<WorkTab>({
     keys: WORK_TAB_KEYS,
     active: tab,
@@ -54,12 +71,21 @@ export function WorkbenchPage() {
   const [briefLoading, setBriefLoading] = useState(true);
   const [briefError, setBriefError] = useState<string | null>(null);
   const [hotspots, setHotspots] = useState<HotspotItem[]>([]);
+  const [hotspotsLoading, setHotspotsLoading] = useState(true);
+  const [hotspotsError, setHotspotsError] = useState<string | null>(null);
   const [todayIntel, setTodayIntel] = useState<number | null>(null);
+  const [intelError, setIntelError] = useState<string | null>(null);
   const [advice, setAdvice] = useState<AdviceDraft[]>([]);
   const [adviceCounts, setAdviceCounts] = useState<Record<string, number> | null>(null);
+  const [adviceLoading, setAdviceLoading] = useState(true);
+  const [adviceError, setAdviceError] = useState<string | null>(null);
   const [knowledgeTotal, setKnowledgeTotal] = useState<number | null>(null);
+  const [knowledgeError, setKnowledgeError] = useState<string | null>(null);
   const [reviewsDue, setReviewsDue] = useState<number | null>(null);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
   const [slas, setSlas] = useState<SlaRow[]>([]);
+  const [slasLoading, setSlasLoading] = useState(true);
+  const [slaError, setSlaError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
 
@@ -76,31 +102,93 @@ export function WorkbenchPage() {
     }
   }, []);
 
-  useEffect(() => {
-    let alive = true;
-    void loadBriefs();
-    void fetchPipe().then(p => { if (alive) setPipe(p); }).catch(() => {});
-    Promise.allSettled([
-      listHotspots({ limit: 3 }),
-      listAdvice({ status: 'draft', limit: 5 }),
+  const loadAdvice = useCallback(async () => {
+    setAdviceLoading(true);
+    setAdviceError(null);
+    try {
+      const res = await listAdvice({ status: 'draft', limit: 5 });
+      setAdvice(Array.isArray(res.items) ? res.items : []);
+      setAdviceCounts(res.counts ?? null);
+    } catch (e) {
+      // 诚实状态 (P1): 请求失败必须显示错误 + 可重试, 不得伪装成「暂无待确认建议」
+      setAdvice([]);
+      setAdviceCounts(null);
+      setAdviceError(errText(e, '行动建议加载失败'));
+    } finally {
+      setAdviceLoading(false);
+    }
+  }, []);
+
+  const loadSlas = useCallback(async () => {
+    setSlasLoading(true);
+    setSlaError(null);
+    try {
+      const res = await listWorkflowSlas({ limit: 8 });
+      setSlas(Array.isArray(res.items) ? res.items : []);
+    } catch (e) {
+      setSlas([]);
+      setSlaError(errText(e, 'SLA 队列加载失败'));
+    } finally {
+      setSlasLoading(false);
+    }
+  }, []);
+
+  const loadHotspots = useCallback(async () => {
+    setHotspotsLoading(true);
+    setHotspotsError(null);
+    try {
+      const res = await listHotspots({ limit: 3 });
+      setHotspots(Array.isArray(res.items) ? res.items : []);
+    } catch (e) {
+      setHotspots([]);
+      setHotspotsError(errText(e, '资讯输入加载失败'));
+    } finally {
+      setHotspotsLoading(false);
+    }
+  }, []);
+
+  const loadPipe = useCallback(async () => {
+    setPipeLoading(true);
+    setPipeError(null);
+    try {
+      const snapshot = await fetchPipeStrict();
+      setPipe(snapshot);
+    } catch (e) {
+      // 诚实状态: fetchPipe 的上游失败不得被静默吞成 0 条源/空漏斗
+      setPipe(null);
+      setPipeError(errText(e, '分析工作流状态加载失败'));
+    } finally {
+      setPipeLoading(false);
+    }
+  }, []);
+
+  const loadContext = useCallback(async () => {
+    setIntelError(null);
+    setKnowledgeError(null);
+    setReviewsError(null);
+    const [ki, rv, ing] = await Promise.allSettled([
       listKnowledgeItems({ limit: 1 }),
       listDueReviews(50),
-      listWorkflowSlas({ limit: 8 }),
       fetchRolling24h(),
-    ]).then(([hs, ad, ki, rv, sl, ing]) => {
-      if (!alive) return;
-      if (hs.status === 'fulfilled') setHotspots(Array.isArray(hs.value.items) ? hs.value.items : []);
-      if (ad.status === 'fulfilled') {
-        setAdvice(Array.isArray(ad.value.items) ? ad.value.items : []);
-        setAdviceCounts(ad.value.counts ?? null);
-      }
-      if (ki.status === 'fulfilled') setKnowledgeTotal(ki.value.total ?? 0);
-      if (rv.status === 'fulfilled') setReviewsDue(Array.isArray(rv.value.items) ? rv.value.items.length : 0);
-      if (sl.status === 'fulfilled') setSlas(Array.isArray(sl.value.items) ? sl.value.items : []);
-      if (ing.status === 'fulfilled') setTodayIntel(ing.value);
-    });
-    return () => { alive = false; };
-  }, [loadBriefs]);
+    ]);
+    if (ki.status === 'fulfilled') { setKnowledgeTotal(ki.value.total ?? 0); setKnowledgeError(null); }
+    else { setKnowledgeTotal(null); setKnowledgeError(errText(ki.reason, '知识库计数加载失败')); }
+    if (rv.status === 'fulfilled') {
+      setReviewsDue(Array.isArray(rv.value.items) ? rv.value.items.length : 0);
+      setReviewsError(null);
+    } else { setReviewsDue(null); setReviewsError(errText(rv.reason, '到期复习加载失败')); }
+    if (ing.status === 'fulfilled') { setTodayIntel(ing.value); setIntelError(null); }
+    else { setTodayIntel(null); setIntelError(errText(ing.reason, '今日情报计数加载失败')); }
+  }, []);
+
+  useEffect(() => {
+    void loadBriefs();
+    void loadPipe();
+    void loadAdvice();
+    void loadSlas();
+    void loadHotspots();
+    void loadContext();
+  }, [loadBriefs, loadPipe, loadAdvice, loadSlas, loadHotspots, loadContext]);
 
   const runAnalysis = useCallback(async () => {
     setRunning(true);
@@ -108,28 +196,35 @@ export function WorkbenchPage() {
     try {
       await generateWorkflowBrief();
       await loadBriefs();
-      void fetchPipe().then(setPipe).catch(() => {});
+      void loadPipe();
       setTab('brief');
     } catch (e) {
       setRunError(e instanceof Error ? e.message : '生成简报失败');
     } finally {
       setRunning(false);
     }
-  }, [loadBriefs]);
+  }, [loadBriefs, loadPipe, setTab]);
 
   const brief = briefs[0] ?? null;
   const ability: AbilityCell[] = [
-    { label: '今日情报', value: todayIntel, note: '滚动 24h 收录' },
-    { label: '知识库条目', value: knowledgeTotal, note: '全量总数' },
-    { label: '待确认建议', value: adviceCounts ? sumAdviceCounts(adviceCounts, 'draft') : null, note: 'advice 草稿' },
-    { label: '到期复习', value: reviewsDue, note: 'SM-2 队列' },
+    { label: '今日情报', value: todayIntel, note: '滚动 24h 收录', error: intelError, onRetry: loadContext },
+    { label: '知识库条目', value: knowledgeTotal, note: '全量总数', error: knowledgeError, onRetry: loadContext },
+    {
+      label: '待确认建议',
+      value: adviceCounts ? sumAdviceCounts(adviceCounts, 'draft') : null,
+      note: 'advice 草稿',
+      error: adviceError,
+      onRetry: loadAdvice,
+    },
+    { label: '到期复习', value: reviewsDue, note: 'SM-2 队列', error: reviewsError, onRetry: loadContext },
   ];
 
   const goAction = useCallback((adviceId?: string) => {
     trackNav('card_click', {
       target: adviceId ? `advice:${adviceId}` : 'work_action', path: '/action', layer: 'work',
     });
-    navigate('/action');
+    // 交互闭环: 带上 advice_id, /action 建议队列据此定位并高亮该条建议
+    navigate(adviceId ? `/action?advice_id=${encodeURIComponent(adviceId)}` : '/action');
   }, [navigate]);
 
   return (
@@ -188,9 +283,18 @@ export function WorkbenchPage() {
             briefError={briefError}
             onRetryBrief={loadBriefs}
             hotspots={hotspots}
+            hotspotsLoading={hotspotsLoading}
+            hotspotsError={hotspotsError}
+            onRetryHotspots={loadHotspots}
             advice={advice}
             adviceCounts={adviceCounts}
+            adviceLoading={adviceLoading}
+            adviceError={adviceError}
+            onRetryAdvice={loadAdvice}
             pipe={pipe}
+            pipeLoading={pipeLoading}
+            pipeError={pipeError}
+            onRetryPipe={loadPipe}
             onOpenHotspot={id => navigate(`/deep/hotspot/${id}`)}
             onGoIntel={() => navigate('/')}
             onGoAction={goAction}
@@ -199,7 +303,13 @@ export function WorkbenchPage() {
           <WorkActionTab
             advice={advice}
             adviceCounts={adviceCounts}
+            adviceLoading={adviceLoading}
+            adviceError={adviceError}
+            onRetryAdvice={loadAdvice}
             slas={slas}
+            slasLoading={slasLoading}
+            slaError={slaError}
+            onRetrySlas={loadSlas}
             ability={ability}
             knowledgeTotal={knowledgeTotal}
             onGoAction={goAction}

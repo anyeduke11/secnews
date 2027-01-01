@@ -104,7 +104,8 @@ async def get_brief(brief_id: str) -> dict[str, Any]:
 
 @router.post("/briefs/generate", response_model=None)
 async def generate_brief(body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    brief_date = (body.get("brief_date") or "").strip() or None
+    raw_date = body.get("brief_date")
+    brief_date = None if raw_date in (None, "") else raw_date
     brief = await asyncio.to_thread(
         workflow_brief_service.generate_daily, brief_date=brief_date
     )
@@ -114,8 +115,9 @@ async def generate_brief(body: dict[str, Any] = Body(default={})) -> dict[str, A
 @router.post("/briefs/backfill", response_model=None)
 async def backfill_briefs(body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
     days = body.get("days", 5)
-    end_date = (body.get("end_date") or "").strip() or None
-    if not isinstance(days, int) or not 1 <= days <= 30:
+    raw_end = body.get("end_date")
+    end_date = None if raw_end in (None, "") else raw_end
+    if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 30:
         raise InvalidParamException("days must be an integer in [1, 30]")
     items = await asyncio.to_thread(
         workflow_brief_service.backfill, days=days, end_date=end_date

@@ -54,7 +54,7 @@ const defaultProps: Parameters<typeof WorkBriefTab>[0] = {
   briefLoading: false,
   hotspots: [hotspot('H1'), hotspot('H2')],
   advice: [adviceDraft()],
-  adviceCounts: { draft: 1 },
+  adviceCounts: { 'draft:detection': 1 },
   pipe: { total: 3, dead: 0, funnel: null, queue: null },
   onOpenHotspot: () => {},
   onGoIntel: () => {},
@@ -114,5 +114,84 @@ describe('WorkBriefTab — /action 同屏入口现状 (聚类 3.1)', () => {
     expect(btn).toBeDisabled();
     await userEvent.setup().click(btn);
     expect(h.onOpenHotspot).not.toHaveBeenCalled();
+  });
+
+  it('简报正文 H1 剥壳为标题, 不把 `#` 原样漏给用户', () => {
+    render_();
+    expect(screen.getByText('简报')).toBeInTheDocument();
+    expect(screen.queryByText('# 简报')).toBeNull();
+    expect(screen.getByText('正文')).toBeInTheDocument();
+  });
+
+  it('行动清单失败 → role=alert + 重试按钮, 不伪装成「暂无待确认建议」', () => {
+    const onRetryAdvice = vi.fn();
+    render_({ advice: [], adviceError: 'synthetic advice failure', onRetryAdvice });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('行动清单加载失败');
+    expect(alert).toHaveTextContent('synthetic advice failure');
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetryAdvice).toHaveBeenCalledTimes(1);
+  });
+
+  it('资讯输入失败 → role=alert + 重试按钮, 不伪装成「暂无资讯输入」', () => {
+    const onRetryHotspots = vi.fn();
+    render_({ hotspots: [], hotspotsError: 'synthetic hotspot failure', onRetryHotspots });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('分析输入加载失败');
+    expect(screen.queryByText(/暂无资讯输入/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetryHotspots).toHaveBeenCalledTimes(1);
+  });
+
+  it('资讯输入加载中 → 显示加载占位, 不误显「暂无资讯输入」与「暂无上下文」', () => {
+    render_({ hotspots: [], hotspotsLoading: true });
+    expect(screen.getByTestId('work-hotspots-loading')).toHaveTextContent('正在加载分析输入');
+    expect(screen.queryByText(/暂无资讯输入/)).toBeNull();
+    expect(screen.queryByText('暂无上下文 — 先运行一次分析')).toBeNull();
+    expect(screen.getByText('正在加载上下文 …')).toBeInTheDocument();
+  });
+
+  it('行动清单加载中 → 确认进度显示加载占位, 不误显「0 / 0 已确认」或空态', () => {
+    render_({ advice: [], adviceCounts: null, adviceLoading: true });
+    expect(screen.getByTestId('work-advice-ratio')).toHaveTextContent('加载中…');
+    expect(screen.queryByText(/0 \/ 0 已确认/)).toBeNull();
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
+  });
+
+  it('行动清单加载失败 → 确认进度显示「— 已确认」而非 0, 错误 + 重试仍在', () => {
+    const onRetryAdvice = vi.fn();
+    render_({ advice: [], adviceCounts: null, adviceError: 'synthetic advice failure', onRetryAdvice });
+    expect(screen.getByTestId('work-advice-ratio')).toHaveTextContent('— 已确认');
+    expect(screen.queryByText(/0 \/ 0 已确认/)).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('行动清单加载失败');
+  });
+
+  it('简报加载中 → 置信度显示占位与加载说明, 不显示 0% 或 0 计数', () => {
+    render_({ brief: null, briefLoading: true });
+    expect(screen.getByText('正在加载简报…')).toBeInTheDocument();
+    expect(screen.getByText('简报加载中…')).toBeInTheDocument();
+    expect(screen.queryByText(/0%/)).toBeNull();
+  });
+
+  it('管道状态失败 → 可见错误 + 重试按钮, 不显示假零计数', () => {
+    const onRetryPipe = vi.fn();
+    render_({ pipe: null, pipeError: 'synthetic pipe failure', onRetryPipe });
+    const alert = screen.getByTestId('work-pipe-error');
+    expect(alert).toHaveTextContent('分析工作流状态加载失败');
+    expect(alert).toHaveTextContent('synthetic pipe failure');
+    const counts = [...document.querySelectorAll('.sn-stage-count')].map(el => el.textContent);
+    expect(counts).not.toContain('0');
+    expect(screen.queryByText(/sources registered/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetryPipe).toHaveBeenCalledTimes(1);
+  });
+
+  it('管道状态加载中 → 显示加载占位, 阶段不渲染假零计数', () => {
+    render_({ pipe: null, pipeLoading: true });
+    expect(screen.getByTestId('work-pipe-loading')).toHaveTextContent('正在加载工作流状态');
+    const counts = [...document.querySelectorAll('.sn-stage-count')].map(el => el.textContent);
+    expect(counts).not.toContain('0');
+    expect(screen.queryByText(/sources registered/)).toBeNull();
   });
 });

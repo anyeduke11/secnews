@@ -26,6 +26,7 @@ describe('parseBrief — 后端 workflow_brief_service body_md 结构', () => {
 
   it('按 ## 分节, 导语与列表行各归其位, 加粗标记剥壳', () => {
     const parsed = parseBrief(body);
+    expect(parsed.title).toBeNull();
     expect(parsed.preamble).toEqual(['> ⚠ 本期 AI 摘要不可用 (fallback)']);
     expect(parsed.blocks.map(b => b.title)).toEqual(['摘要', '链路漏斗', '当日动作']);
     expect(parsed.blocks[1].lines[0]).toBe('- 资讯→情报确认率: 62.5% (5/8)');
@@ -34,8 +35,26 @@ describe('parseBrief — 后端 workflow_brief_service body_md 结构', () => {
     expect(parsed.blocks.flatMap(b => b.lines).join('')).not.toContain('**');
   });
 
+  it('后端真实 body_md 首行 `# 工作流日报 …` 归入 title, 不把 `#` 原样漏进正文', () => {
+    const real = [
+      '# 工作流日报 2027-01-01 (第 3 期)',
+      '',
+      '## 摘要',
+      '本期链路稳定。',
+    ].join('\n');
+    const parsed = parseBrief(real);
+    expect(parsed.title).toBe('工作流日报 2027-01-01 (第 3 期)');
+    expect(parsed.preamble).toEqual([]);
+    expect(parsed.blocks.map(b => b.title)).toEqual(['摘要']);
+    expect(parsed.blocks[0].lines).toEqual(['本期链路稳定。']);
+    // 重复 H1 只取首个, 其余不混入正文
+    const dup = parseBrief('# 一\n# 二\n正文');
+    expect(dup.title).toBe('一');
+    expect(dup.preamble).toEqual(['正文']);
+  });
+
   it('空正文不抛错, 返回空结构 (空态由组件兜底)', () => {
-    expect(parseBrief('')).toEqual({ preamble: [], blocks: [] });
+    expect(parseBrief('')).toEqual({ title: null, preamble: [], blocks: [] });
   });
 });
 

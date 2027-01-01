@@ -18,16 +18,20 @@ interface PipelineStats {
   queue?: { pending?: number; running?: number; error?: number };
 }
 
+async function fetchPipelineStatsStrict(): Promise<Pick<PipeSnapshot, 'funnel' | 'queue'>> {
+  // apiFetch 非 ok / 网络失败抛错 — 严格口径直接上抛, 由调用方显示可重试错误
+  const data = await getKlPipelineStats<PipelineStats>();
+  return {
+    funnel: Array.isArray(data.funnel) ? data.funnel : null,
+    queue: data.queue
+      ? { pending: data.queue.pending ?? 0, running: data.queue.running ?? 0, error: data.queue.error ?? 0 }
+      : null,
+  };
+}
+
 async function fetchPipelineStats(): Promise<Pick<PipeSnapshot, 'funnel' | 'queue'>> {
   try {
-    // apiFetch 非 ok / 网络失败抛错 → 降级为 null, 不影响源健康展示
-    const data = await getKlPipelineStats<PipelineStats>();
-    return {
-      funnel: Array.isArray(data.funnel) ? data.funnel : null,
-      queue: data.queue
-        ? { pending: data.queue.pending ?? 0, running: data.queue.running ?? 0, error: data.queue.error ?? 0 }
-        : null,
-    };
+    return await fetchPipelineStatsStrict();
   } catch {
     // 端点未注册或后端不可达时降级为 null, 不影响源健康展示
     return { funnel: null, queue: null };
@@ -44,30 +48,24 @@ export async function fetchIngested24h(): Promise<number | null> {
   }
 }
 
-/** 工作台能力验证口径：注册表滚动 24 小时。 */
+/** 工作台能力验证口径：注册表滚动 24 小时。失败向上抛出, 由工作台显示错误+重试。 */
 export async function fetchRolling24h(): Promise<number | null> {
-  try {
-    const data = await getMetric<MetricPayload>('rolling_24h');
-    return typeof data.value === 'number' ? data.value : null;
-  } catch {
-    return null;
-  }
+  const data = await getMetric<MetricPayload>('rolling_24h');
+  return typeof data.value === 'number' ? data.value : null;
 }
 
-export async function fetchPipe(): Promise<PipeSnapshot> {
-  const [res, stats] = await Promise.all([
-    // apiFetch 非 ok / 网络失败抛错 → null (对应原 r.ok 分支检查 + .catch(() => null))
-    getSourceHealth()
-      .then(row => row as SourceHealthPayload & {
-        sources?: SourceHealthRow[];
-        registered_total: number;
-        registered_active: number;
-        registered_stale: number;
-        registered_dead: number;
-      })
-      .catch(() => null),
-    fetchPipelineStats(),
-  ]);
+type SourceHealthFull = SourceHealthPayload & {
+  sources?: SourceHealthRow[];
+  registered_total: number;
+  registered_active: number;
+  registered_stale: number;
+  registered_dead: number;
+};
+
+function buildPipeSnapshot(
+  res: SourceHealthFull | null,
+  stats: Pick<PipeSnapshot, 'funnel' | 'queue'>,
+): PipeSnapshot {
   const rows: SourceHealthRow[] = res?.sources || [];
   // 优先用后端"注册且启用"口径: source_stats 历史行含已无 collector 抓取的孤儿源
   // (旧分母 152 含 22 个孤儿行, 若干还显示 active), 拿它当分母会让"源在线 x/y"
@@ -82,6 +80,27 @@ export async function fetchPipe(): Promise<PipeSnapshot> {
     active, stale, dead, total, sources: rows, ...stats,
     health: total === 0 ? '--' : ratio >= 0.9 ? '良好' : ratio >= 0.7 ? '一般' : '告警',
   };
+}
+
+export async function fetchPipe(): Promise<PipeSnapshot> {
+  const [res, stats] = await Promise.all([
+    // apiFetch 非 ok / 网络失败抛错 → null (对应原 r.ok 分支检查 + .catch(() => null))
+    getSourceHealth().then(row => row as SourceHealthFull).catch(() => null),
+    fetchPipelineStats(),
+  ]);
+  return buildPipeSnapshot(res, stats);
+}
+
+/**
+ * 严格口径 (工作台专用): 源健康或管线统计任一失败即抛错, 让页面显示可重试错误,
+ * 而不是把失败画成「0 sources registered」/空漏斗。壳心跳仍走宽容的 fetchPipe。
+ */
+export async function fetchPipeStrict(): Promise<PipeSnapshot> {
+  const [res, stats] = await Promise.all([
+    getSourceHealth().then(row => row as SourceHealthFull),
+    fetchPipelineStatsStrict(),
+  ]);
+  return buildPipeSnapshot(res, stats);
 }
 
 export const PipeContext = createContext<{ pipe: PipeSnapshot | null; reload: () => void }>({

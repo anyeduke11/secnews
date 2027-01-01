@@ -1,6 +1,6 @@
 /** /work 真实 API 双 tab 工作台回归 (V9-B4)。 */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { WorkbenchPage } from './WorkbenchPage';
 
@@ -213,10 +213,224 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     vi.stubGlobal('fetch', makeFetch({ fail: url => url.startsWith('/api/v1/advice') || url.startsWith('/api/v1/workflow') }));
     const { container } = renderPage();
     await waitFor(() => expect(screen.getByText('今日简报加载失败')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
+    // 简报 + 行动清单各自给出「重试」, 不把失败伪装成空态
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '重试' }).length).toBeGreaterThanOrEqual(2));
     expect(screen.queryByText('今日简报尚未生成')).toBeNull();
+    expect(screen.getByText(/行动清单加载失败/)).toBeInTheDocument();
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: '本周行动' }));
     await waitFor(() => expect(container.querySelectorAll('.wb-card').length).toBeGreaterThanOrEqual(8));
+    expect(screen.getByText(/本周行动加载失败/)).toBeInTheDocument();
+    expect(screen.getByText(/行动建议加载失败/)).toBeInTheDocument();
+    expect(screen.queryByText(/SLA 队列为空/)).toBeNull();
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
+  });
+
+  it('部分失败可单独重试: 行动清单重试后恢复, 不重拉简报', async () => {
+    let adviceAttempts = 0;
+    const base = makeFetch();
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      // 只打挂工作台自己的草稿列表 (status=draft&limit=5); 审批一屏的 ?limit=8 不受影响
+      if (url.startsWith('/api/v1/advice?') && url.includes('status=draft')) {
+        adviceAttempts += 1;
+        if (adviceAttempts === 1) {
+          return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ message: 'synthetic advice failure' }) } as Response);
+        }
+      }
+      return base(input, init);
+    }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/行动清单加载失败/)).toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('synthetic advice failure');
+    const retry = screen.getByRole('alert').querySelector('button');
+    expect(retry).toBeTruthy();
+    fireEvent.click(retry as HTMLButtonElement);
+    await waitFor(() => expect(screen.getByText('新增钓鱼域名检测规则')).toBeInTheDocument());
+    expect(screen.queryByText(/行动清单加载失败/)).toBeNull();
+    expect(adviceAttempts).toBe(2);
+  });
+
+  it('管道状态加载失败 → 可见错误 + 重试, 不显示假零计数; 重试成功恢复阶段计数与 runlog', async () => {
+    const base = makeFetch();
+    let failPipe = true;
+    let pipeAttempts = 0;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/sources/health')) {
+        pipeAttempts += 1;
+        if (failPipe) {
+          return Promise.resolve({
+            ok: false,
+            status: 503,
+            statusText: 'Service Unavailable',
+            json: () => Promise.resolve({ message: 'sources health down' }),
+          } as Response);
+        }
+      }
+      return base(input, init);
+    }));
+    const { container } = renderPage();
+    const alert = await screen.findByTestId('work-pipe-error');
+    expect(alert).toHaveTextContent('分析工作流状态加载失败');
+    expect(alert).toHaveTextContent('sources health down');
+    const stages = () => container.querySelectorAll('.sn-stage');
+    await waitFor(() => expect(stages()).toHaveLength(4));
+    // funnel 未知: 前 3 步不渲染计数(不画 0), runlog 不出现 "0 sources registered"
+    expect(stages()[0].querySelector('.sn-stage-count')).toBeNull();
+    expect(stages()[1].querySelector('.sn-stage-count')).toBeNull();
+    expect(stages()[2].querySelector('.sn-stage-count')).toBeNull();
+    expect(screen.queryByText(/sources registered/)).toBeNull();
+    const attemptsBeforeRetry = pipeAttempts;
+    failPipe = false;
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(screen.queryByTestId('work-pipe-error')).toBeNull());
+    await waitFor(() => expect(stages()[0].querySelector('.sn-stage-count')).toHaveTextContent('12'));
+    expect(screen.getByText(/19 sources registered/)).toBeInTheDocument();
+    expect(pipeAttempts).toBeGreaterThan(attemptsBeforeRetry);
+  });
+
+  it('hotspots 加载中 → 显示加载占位, 不误显「暂无资讯输入」; 到达后渲染列表', async () => {
+    const base = makeFetch();
+    let resolveHotspots: ((r: Response) => void) | undefined;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/hotspots')) {
+        return new Promise<Response>(resolve => { resolveHotspots = resolve; });
+      }
+      return base(input, init);
+    }));
+    const { container } = renderPage();
+    await waitFor(() => expect(screen.getByTestId('work-hotspots-loading')).toBeInTheDocument());
+    expect(screen.queryByText(/暂无资讯输入/)).toBeNull();
+    expect(screen.queryByText('暂无上下文 — 先运行一次分析')).toBeNull();
+    expect(resolveHotspots).toBeTruthy();
+    resolveHotspots!({
+      ok: true,
+      json: () => Promise.resolve({
+        version: 'test',
+        items: [{ id: 'h1', title: '热点头条加载完成', source: 'FreeBuf', url: '', category: 'security', published_at: '' }],
+      }),
+    } as Response);
+    await waitFor(() =>
+      expect(container.querySelector('.sn-context-info strong')).toHaveTextContent('热点头条加载完成'));
+    expect(container.querySelectorAll('.sn-source-item')).toHaveLength(1);
+    expect(screen.queryByTestId('work-hotspots-loading')).toBeNull();
+  });
+
+  it('hotspots 加载失败 → 可见错误 + 重试; 重试成功恢复列表并清除错误', async () => {
+    const base = makeFetch();
+    let attempts = 0;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/hotspots')) {
+        attempts += 1;
+        if (attempts === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 503,
+            statusText: 'Service Unavailable',
+            json: () => Promise.resolve({ message: 'hotspots down' }),
+          } as Response);
+        }
+      }
+      return base(input, init);
+    }));
+    const { container } = renderPage();
+    const alert = await waitFor(() => {
+      const el = screen.getByText(/分析输入加载失败/).closest('[role="alert"]');
+      if (!el) throw new Error('no hotspot alert');
+      return el as HTMLElement;
+    });
+    expect(alert).toHaveTextContent('hotspots down');
+    expect(screen.queryByText(/暂无资讯输入/)).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+    await waitFor(() =>
+      expect(container.querySelector('.sn-context-info strong'))
+        .toHaveTextContent('企业自建大模型网关曝出未授权访问风险'));
+    expect(container.querySelectorAll('.sn-source-item')).toHaveLength(1);
+    expect(screen.queryByText(/分析输入加载失败/)).toBeNull();
+    expect(attempts).toBe(2);
+  });
+
+  it('context 加载失败 → 能力格显示错误 + 重试且不显示假零; 重试成功恢复计数', async () => {
+    const base = makeFetch();
+    let knowledgeAttempts = 0;
+    let intelAttempts = 0;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/knowledge/items')) {
+        knowledgeAttempts += 1;
+        if (knowledgeAttempts === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 503,
+            statusText: 'Service Unavailable',
+            json: () => Promise.resolve({ message: 'knowledge down' }),
+          } as Response);
+        }
+      }
+      if (url.startsWith('/api/metrics/rolling_24h')) {
+        intelAttempts += 1;
+        if (intelAttempts === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 503,
+            statusText: 'Service Unavailable',
+            json: () => Promise.resolve({ message: 'rolling metric down' }),
+          } as Response);
+        }
+      }
+      return base(input, init);
+    }));
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: '本周行动' }));
+    const knowledgeCell = () => document.querySelector('[data-ability-label="知识库条目"]') as HTMLElement;
+    const intelCell = () => document.querySelector('[data-ability-label="今日情报"]') as HTMLElement;
+    await waitFor(() => expect(knowledgeCell()).toHaveTextContent('加载失败：knowledge down'));
+    await waitFor(() => expect(intelCell()).toHaveTextContent('加载失败：rolling metric down'));
+    expect(knowledgeCell().querySelector('strong')?.textContent).toBe('—');
+    expect(intelCell().querySelector('strong')?.textContent).toBe('—');
+    await waitFor(() =>
+      expect(document.querySelector('[data-ability-label="到期复习"] strong')?.textContent).toBe('3'));
+    const retry = knowledgeCell().querySelector('[data-testid="ability-retry-知识库条目"]') as HTMLButtonElement;
+    expect(retry).toBeTruthy();
+    fireEvent.click(retry);
+    await waitFor(() => expect(knowledgeCell().querySelector('strong')?.textContent).toBe('42'));
+    await waitFor(() => expect(intelCell().querySelector('strong')?.textContent).toBe('7'));
+    expect(knowledgeCell()).not.toHaveTextContent('加载失败');
+    expect(intelCell()).not.toHaveTextContent('加载失败');
+    expect(knowledgeAttempts).toBe(2);
+    expect(intelAttempts).toBe(2);
+  });
+
+  it('URL 深链 ?tab=action 直接打开「本周行动」; 切 tab 同步 URL', async () => {
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><WorkbenchPage /><div data-testid="sink" /></> }],
+      { initialEntries: ['/work?tab=action'] },
+    );
+    vi.stubGlobal('fetch', makeFetch());
+    render(<RouterProvider router={router} />);
+    const actions = await screen.findByRole('tab', { name: '本周行动' });
+    expect(actions).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '今日简报' })).toHaveAttribute('aria-selected', 'false');
+    fireEvent.click(screen.getByRole('tab', { name: '今日简报' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    fireEvent.click(screen.getByRole('tab', { name: '本周行动' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=action'));
+  });
+
+  it('行动清单「去行动」→ /action?advice_id=… 带上下文 (交互闭环)', async () => {
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><WorkbenchPage /><div data-testid="sink" /></> }],
+      { initialEntries: ['/work'] },
+    );
+    vi.stubGlobal('fetch', makeFetch());
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getByText('新增钓鱼域名检测规则')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole('button', { name: '去行动' })[0]);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/action'));
+    expect(router.state.location.search).toBe('?advice_id=a1');
   });
 
   it('NAV4 壳: 工作台菜单高亮', async () => {

@@ -41,6 +41,25 @@
   - 原生 Safari App 自动化本轮未重跑（WebKit 引擎矩阵已通过，上一轮原生 Safari 9/9）；属发布后补测项，不构成发布阻断。
   - 旧全量前端 e2e（knowledge-flow / p1-repair / page-semantics 等）不在本矩阵内，需单独执行。
 
+### 追加批次更新（2027-01-01，基于 `8dd8c05a` 之后）
+
+- **归档核对**：`8dd8c05a` 记录的 225 项（API 9 + 每引擎 72 × 3）与上一轮实测报告一致，原记录保留为历史口径。
+- **矩阵扩展为 234 项（实测 234/234）**：API 12（+3 条真实 500 形状：临时故障 app 复用真实 `backend.main:app` + `register_exception_handlers`，核对 `INTERNAL` 六键扁平信封与 `trace_id` 透传，测试路由仅存在于临时目录进程）+ Chromium 74 / Firefox 74 / WebKit 74（各 +2 条移动视口 `/work`、`/work?tab=action` 文档级无横向溢出 `scrollWidth - innerWidth ≤ 1px` 断言；WebKit 为 `385-390=-5px`，属安全侧的测量差异）。
+- **错误态注入升级**：`/action` 建议队列错误场景（桌面 + 移动 × 3 引擎）与 `/work` 管道错误场景（**仅桌面** × 3 引擎）改为注入上述捕获的**真实 500 响应体**（`Internal server error`）；滚动入视口与运行期 `?advice_id=` 切换仅桌面场景断言（移动视口只断言错误态 → 重试恢复 → 目标行高亮，不含 `/work` 管道错误注入）；其余场景保留 503 合成信封。原「仅 503 注入」边界已关闭。
+- **原生 Safari**：本轮已实跑 `scripts/check_design_demo_safari.py`（Safari 27.3.1，隔离 8906）→ **9/9 通过**；证据 `/tmp/hotspot-safari-native-20270101-r2/`。
+- **旧全量前端 e2e**：隔离模式（临时 DB/data/token，端口 env 覆盖，不触碰 8000/8898）实跑 → **28 passed**（首次隔离跑 54.2s；最终代码复跑 53.1s；独立复核重跑 54.5s）；`page-semantics` 的空库 stale 断言已按「有数据严格 1 个 h1、空库缺失实体空态允许 0」及稳定 40px 控件修正。
+- **复核修复批（2027-01-01，DEV-0623）**：`AdviceQueuePanel` 慢动作（generate / generateBatch / act / adopt / runQa）进行中切换筛选的 stale-filter 竞态已修复并补 5 个 vitest 回归（`AdviceQueuePanel.test.tsx` 30 passed）；本归档上条 `/work` 管道错误覆盖范围与滚动断言口径按实校正。
+
+### 追加批次更新（2027-01-01，DEV-0624 · PR #1 剩余增强收口）
+
+- **矩阵扩展为 273 项（实测 273/273，failed=0）**：API 12 + Chromium/Firefox/WebKit 各 87（原 74，每引擎 +13）：移动 `/work` 管道真实 500 错误 + 重试 8 项（错误可见 / 错误参考 trace_id / 无假零计数 / 无假 runlog / 重试恢复 runlog / 重试恢复阶段计数 / 重试请求数=2 / 无 pageerror），使 `/work` 管道错误在 3 引擎桌面 + 移动覆盖一致；`/action` 与 `/work` 错误态展示错误参考 `trace_id`（桌面 + 移动，`/work` 移动含在上述 8 项内、桌面另 +1）；移动横向溢出改为双边断言（+2）。截图 60 张，`matrix-report.json` 于 `/tmp/hotspot-browser-matrix-r4/`。
+- **溢出口径（第一性原理）**：旧断言 `scrollWidth - window.innerWidth ≤ 1` 会让任意负值通过；WebKit 实测 `scrollWidth=385 / documentElement.clientWidth=385 / window.innerWidth=390`，-5px 是「布局视口 vs innerWidth」口径差异、不是缺陷。新基准 `scrollWidth - clientWidth = 0`（3 引擎桌面/移动全 0px），并加 `clientWidth ∈ [385,391]` 双边守住「异常收缩不能掩盖」。
+- **真实 500 trace_id UI 消费**：`frontend/src/lib/api.ts` 解析六键信封保留 `message` 并按 `ApiError.traceId/retryable/errorCode` 结构化（向后兼容 2 参构造）；`/action` 建议队列与 `/work` 管道错误态渲染「错误参考 `<trace_id>`」（`data-testid="error-trace-ref"`），矩阵断言等于故障 app 注入的 `0123…cdef`。
+- **旧全量 e2e（收紧）**：隔离模式全量 **28 passed（47.5s）**；`page-semantics` 的 reactions 40px 断言绑定真实 `/api/hotspots` 与 `/api/interest/reactions` 数据态（有数据强制 ≥40px / 端点不可用按设计隐藏 / 空库断言「该范围暂无收录」空态），清理 compound 过期 `×` 选择器改断言真实业务主标题；`CaseDetailPage` 缺失实体/加载态补兜底 `h1`，`/cases/*` 空库深链不再放宽 h1（全路由 1 h1）。
+- **隔离 e2e 默认端口**：`frontend/playwright.config.ts` 隔离默认前端端口 8898→**8899**（避让本机常用活 dev server，保留 `HOTSPOT_E2E_FRONTEND_PORT` 覆盖）。
+- **CI 全量隔离 e2e**：`.github/workflows/ci.yml` e2e job 由 `npx playwright test --grep @smoke` 扩为 `npx playwright test`（CI=1 隔离：后端 8123 + vite 8899 + 临时 DB/data + 随机 token）。
+- **原生 Safari**：最终代码复跑 `scripts/check_design_demo_safari.py` → **9/9**（Safari 27.3.1，证据 `/tmp/hotspot-safari-native-20270101-r4/`）。
+
 ## 清理验收口径（每次测试批次收尾必核）
 - 残留 driver = 0
 - 临时/隔离目录 = 0

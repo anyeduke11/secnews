@@ -14,6 +14,7 @@ import type { AdviceDraft } from '../../../api/advice';
 import type { WorkflowBrief } from '../../../api/workflow';
 import { adviceDoneRatio, confidenceOf, parseBrief, readingMinutes, runlogLines, sumAdviceCounts, workStages } from './workModel';
 import { IntelPipelineCard } from './IntelPipelineCard';
+import { ErrorReference } from '../ErrorReference';
 
 export interface BriefTabProps {
   brief: WorkflowBrief | null;
@@ -37,6 +38,7 @@ export interface BriefTabProps {
   } | null;
   pipeLoading?: boolean;
   pipeError?: string | null;
+  pipeErrorTrace?: string | null;
   onRetryPipe?: () => void;
   onOpenHotspot: (id: string) => void;
   onGoIntel: () => void;
@@ -65,7 +67,7 @@ function groupLines(lines: string[]): { list: boolean; texts: string[] }[] {
 export function WorkBriefTab(props: BriefTabProps) {
   const {
     brief, briefLoading, briefError, onRetryBrief, hotspots, hotspotsLoading, hotspotsError, onRetryHotspots,
-    advice, adviceCounts, adviceLoading, adviceError, onRetryAdvice, pipe, pipeLoading, pipeError, onRetryPipe,
+    advice, adviceCounts, adviceLoading, adviceError, onRetryAdvice, pipe, pipeLoading, pipeError, pipeErrorTrace, onRetryPipe,
   } = props;
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -155,6 +157,7 @@ export function WorkBriefTab(props: BriefTabProps) {
       {pipeError && (
         <div className="sn-inline-error" role="alert" data-testid="work-pipe-error">
           <span>分析工作流状态加载失败：{pipeError}</span>
+          <ErrorReference traceId={pipeErrorTrace} />
           {onRetryPipe && (
             <button
               type="button"

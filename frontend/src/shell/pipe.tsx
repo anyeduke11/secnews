@@ -11,6 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { getMetric, type MetricPayload } from '../api/shared';
 import { getSourceHealth, type SourceHealthPayload } from '../api/sources';
 import { getKlPipelineStats } from '../api/pipeline';
+import { errorTraceId } from '../lib/api';
 import type { PipeSnapshot, SourceHealthRow } from './types';
 
 interface PipelineStats {
@@ -131,6 +132,8 @@ export interface PipeContextValue {
   loading: boolean;
   /** 严格口径失败原因 (任一子请求失败; 成功为 null) */
   error: string | null;
+  /** 严格失败的 trace_id (真实 500 信封携带; 503/网络错误为 null) — 供错误态展示「错误参考」 */
+  errorTrace: string | null;
 }
 
 export const PipeContext = createContext<PipeContextValue>({
@@ -138,6 +141,7 @@ export const PipeContext = createContext<PipeContextValue>({
   reload: () => {},
   loading: false,
   error: null,
+  errorTrace: null,
 });
 
 /** 已挂载壳的 reload 登记 — 三层页是「页面渲染壳」结构, 页面组件体内的 hook 永远在 Provider 之外,
@@ -154,17 +158,20 @@ export function PipeProvider({ children }: { children: React.ReactNode }) {
   const [pipe, setPipe] = useState<PipeSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorTrace, setErrorTrace] = useState<string | null>(null);
   const seqRef = useRef(0);
 
   const reload = useCallback(() => {
     const seq = ++seqRef.current;
     setLoading(true);
     setError(null);
+    setErrorTrace(null);
     void fetchPipeCombined()
       .then(({ snapshot, strictFailure }) => {
         if (seq !== seqRef.current) return;
         setPipe(snapshot);
         setError(strictFailure ? pipeErrorMessage(strictFailure) : null);
+        setErrorTrace(strictFailure ? errorTraceId(strictFailure) : null);
       })
       .finally(() => {
         if (seq === seqRef.current) setLoading(false);
@@ -177,7 +184,7 @@ export function PipeProvider({ children }: { children: React.ReactNode }) {
     return () => { if (mountedReload === reload) mountedReload = null; };
   }, [reload]);
 
-  return <PipeContext.Provider value={{ pipe, reload, loading, error }}>{children}</PipeContext.Provider>;
+  return <PipeContext.Provider value={{ pipe, reload, loading, error, errorTrace }}>{children}</PipeContext.Provider>;
 }
 
 /** 心跳条节流刷新 hook — 由各页的 useRealtimeInvalidation (src/hooks/realtime.ts) handler

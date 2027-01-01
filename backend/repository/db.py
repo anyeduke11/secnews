@@ -38,7 +38,7 @@ from pathlib import Path
 from backend.config import config
 from backend.exceptions import InternalException
 from backend.logging_config import logger
-from backend.repository.db_conn_cache import cached_connection, file_id
+from backend.repository.db_conn_cache import cached_connection, connection_cache_key
 from backend.utils.time import now_iso as _now_iso
 
 # ---------------------------------------------------------------------------
@@ -83,8 +83,11 @@ def get_connection() -> sqlite3.Connection:
     ``close_db()`` at thread teardown.
     """
     db_path: Path = config.db_path
-    # 缓存失效: 进程内 config.db_path 切换或库文件被替换后按当前路径重开 (复用线程场景)
-    if (conn := cached_connection(_tls, db_path)) is not None:
+    warm_path = getattr(config, "warm_db_path", None)
+    cold_path = getattr(config, "cold_db_path", None)
+    cache_key = connection_cache_key(db_path, warm_path, cold_path)
+    # 缓存失效: config 路径切换或主/附着库文件被替换后按当前配置重开 (复用线程场景)
+    if (conn := cached_connection(_tls, cache_key)) is not None:
         return conn
 
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -114,8 +117,6 @@ def get_connection() -> sqlite3.Connection:
     # - warm_db_path: 业务流水 (crawler_runs/raw_items/... 等 WARM 表)
     # - cold_db_path: 加密审计 (quality_check_logs_archive 等 COLD 表) — T6.6 加 Fernet
     # - 文件不存在时跳过 (单库起步, 逐步迁移)
-    warm_path = getattr(config, "warm_db_path", None)
-    cold_path = getattr(config, "cold_db_path", None)
     attached: list[str] = []
     for alias, path in (("warm", warm_path), ("cold", cold_path)):
         if path is None:
@@ -144,7 +145,7 @@ def get_connection() -> sqlite3.Connection:
             logger.warning(f"ATTACH {alias} ({p}) failed: {e}")
 
     _tls.conn = conn
-    _tls.cache_key = (db_path, file_id(db_path))
+    _tls.cache_key = connection_cache_key(db_path, warm_path, cold_path)  # 建库后重算: 首连前主库 inode 为 None
     # v0.8.6 P0-9 (F0-12b): 库文件权限收紧 — 每线程首连时执行 (幂等,
     # 已 0600 的 chmod 是 no-op); warm/cold 未 ATTACH 时目标不存在即跳过。
     for _p in (db_path, warm_path, cold_path):

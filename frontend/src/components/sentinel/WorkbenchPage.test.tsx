@@ -290,6 +290,29 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     expect(pipeAttempts).toBeGreaterThan(attemptsBeforeRetry);
   });
 
+  it('管道失败 (真实 500 六键信封) → 错误态展示「错误参考 trace_id」', async () => {
+    const base = makeFetch();
+    const trace = '0123456789abcdef0123456789abcdef';
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/sources/health')) {
+        return Promise.resolve({
+          ok: false, status: 500, statusText: 'Internal Server Error',
+          json: () => Promise.resolve({
+            code: 'INTERNAL', error_code: 'INTERNAL', retryable: true,
+            message: 'Internal server error', trace_id: trace, version: 'x',
+          }),
+        } as Response);
+      }
+      return base(input, init);
+    }));
+    renderPage();
+    const alert = await screen.findByTestId('work-pipe-error');
+    expect(alert).toHaveTextContent('Internal server error');
+    const traceRef = within(alert).getByTestId('error-trace-ref');
+    expect(traceRef.querySelector('code')).toHaveTextContent(trace);
+  });
+
   it('hotspots 加载中 → 显示加载占位, 不误显「暂无资讯输入」; 到达后渲染列表', async () => {
     const base = makeFetch();
     let resolveHotspots: ((r: Response) => void) | undefined;

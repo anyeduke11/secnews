@@ -49,17 +49,54 @@ export function getApiErrorMessage(body: unknown): string {
 }
 
 /**
+ * 从后端错误响应体提取结构化元数据 (真实 500 六键扁平信封):
+ * `{code, error_code, retryable, message, trace_id, version}`。
+ * 只读不改 message —— 供 UI 在错误态展示可复制的错误参考 `trace_id`
+ * (后端支持人肉按 trace 检索日志)。缺失/类型不符的字段一律 null, 不伪造。
+ */
+export interface ApiErrorMeta {
+  traceId: string | null;
+  retryable: boolean | null;
+  errorCode: string | null;
+}
+
+export function getApiErrorMeta(body: unknown): ApiErrorMeta {
+  const empty: ApiErrorMeta = { traceId: null, retryable: null, errorCode: null };
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return empty;
+  const obj = body as Record<string, unknown>;
+  const traceId = typeof obj.trace_id === 'string' && obj.trace_id ? obj.trace_id : null;
+  const retryable = typeof obj.retryable === 'boolean' ? obj.retryable : null;
+  const errorCodeRaw = obj.error_code ?? obj.code;
+  const errorCode = typeof errorCodeRaw === 'string' && errorCodeRaw ? errorCodeRaw : null;
+  return { traceId, retryable, errorCode };
+}
+
+/**
  * 携带 HTTP status 的错误 — apiFetch 非 2xx 时抛出。
  * 供调用方区分 404 (feature gate off / 条目不存在) / 409 (冲突) / 424 等分支。
  * 仍是 Error 子类, 只关心 message 的调用方不受影响。
+ *
+ * `traceId` / `retryable` / `errorCode` 为可选结构化字段 (真实 500 信封解析),
+ * 供错误态展示「错误参考: <trace_id>」并可据此检索服务端日志; 无则 null。
  */
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly traceId: string | null;
+  readonly retryable: boolean | null;
+  readonly errorCode: string | null;
+  constructor(status: number, message: string, meta: Partial<ApiErrorMeta> = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.traceId = meta.traceId ?? null;
+    this.retryable = meta.retryable ?? null;
+    this.errorCode = meta.errorCode ?? null;
   }
+}
+
+/** 从任意错误取错误参考 trace_id (仅 ApiError 携带; 其余为 null)。 */
+export function errorTraceId(e: unknown): string | null {
+  return e instanceof ApiError ? e.traceId : null;
 }
 
 /** 从错误响应体提取友好信息, 读不到返回 null (apiFetch 内部用) */
@@ -97,7 +134,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       }
       const detailMsg = extractErrorDetail(detail);
       const msg = detailMsg || resp.statusText || `HTTP ${resp.status}`;
-      throw new ApiError(resp.status, msg);
+      throw new ApiError(resp.status, msg, getApiErrorMeta(detail));
     }
 
     // 204 No Content 无响应体

@@ -6,11 +6,16 @@
  *  1. 在临时目录起隔离后端 (临时 DB / data / 禁调度器, 非生产端口), 种子两条 advice;
  *  2. 起隔离 vite dev (代理到隔离后端) 与隔离 design-demo dev (非 8906 生产演示端口);
  *  3. 在 Chromium / Firefox / WebKit × 桌面 1440×1000 与移动 390×844 视口实测:
+ *     - 隔离故障后端 (临时目录 wrapper 注入 test-only 抛错路由, 不改生产路由) 捕获真实 500 形状,
+ *       注入 /action 与 /work 管道错误态 (真实 register_exception_handlers 扁平信封);
  *     - /action 建议队列 列表失败独占错误态 → 重试 → 恢复并高亮 ?advice_id=;
  *     - 运行期 query 变化 (?advice_id= 切换) 定位/高亮同步更新;
  *     - /work 管道失败可见错误 + 重试 + 无假零计数; 首载只请求一次管道;
  *     - /work hotspots 加载占位 / 失败重试; context 能力格按项失败与最小粒度重试;
  *     - SLA / brief 加载占位且不画假 0; ?tab=action 深链与 URL 同步; 「去行动」→ /action?advice_id=;
+ *     - 移动视口 /work 与 /work?tab=action 无横向溢出 (以 documentElement.clientWidth 为
+ *       可滚动视口基准的双边断言, 正确解释 WebKit 的 -5px 布局视口差异);
+ *     - 移动视口 /work 管道真实 500 错误 + 重试 (与桌面 3 引擎覆盖对齐);
  *     - design-demo 关键视觉 (品牌 / 诚实状态 / 4 一级菜单 / 无 /api 请求 / 无横向溢出)。
  *  4. 截图落盘 (默认 /tmp/hotspot-browser-matrix-shots-<时间戳>) 并写 matrix-report.json。
  *
@@ -33,9 +38,11 @@ const frontendDir = resolve(here, '..');
 const repoRoot = resolve(frontendDir, '..');
 
 const BACKEND_PORT = Number(process.env.HOTSPOT_MATRIX_BACKEND_PORT || 8127);
+const FAULT_PORT = Number(process.env.HOTSPOT_MATRIX_FAULT_PORT || (BACKEND_PORT + 1));
 const FRONTEND_PORT = Number(process.env.HOTSPOT_MATRIX_FRONTEND_PORT || 8897);
 const DESIGN_PORT = Number(process.env.HOTSPOT_MATRIX_DESIGN_PORT || 8908);
 const BACKEND_BASE = `http://127.0.0.1:${BACKEND_PORT}`;
+const FAULT_BASE = `http://127.0.0.1:${FAULT_PORT}`;
 const FRONTEND_BASE = `http://127.0.0.1:${FRONTEND_PORT}`;
 const DESIGN_BASE = `http://127.0.0.1:${DESIGN_PORT}`;
 
@@ -160,6 +167,39 @@ const parseJsonBody = (message) => ({
   body: JSON.stringify({ code: 'UNAVAILABLE', message }),
 });
 
+/** 真实 500 响应 (由隔离故障 app 实测捕获, 经 register_exception_handlers 生成)。 */
+let captured500 = null;
+const real500 = () => {
+  if (!captured500) throw new Error('真实 500 形状尚未捕获 (fault app 未就绪)');
+  return captured500;
+};
+
+/** 真实 500 信封里的 trace_id (faultShapeChecks 以固定 X-Trace-Id 请求, body.trace_id 原样透传)。 */
+const TRACE_500 = '0123456789abcdef0123456789abcdef';
+
+/**
+ * 文档级横向溢出度量: 以 documentElement.clientWidth (可滚动视口/布局视口宽度) 为基准,
+ * 而非 window.innerWidth。首性原理: scrollWidth 是滚动区域的宽度 (≥ clientWidth),
+ * 若用 innerWidth 作基准, WebKit 布局视口为 385 而 innerWidth=390 时会得到 -5px 的
+ * 「负溢出」—— 这是引擎布局视口口径差异, 不是缺陷; 用 clientWidth 基准则恒为 0。
+ * 双边断言: ① 内容不宽于布局视口 (delta ≤ 1); ② 布局视口未被异常收缩 (≈390, 385–391)。
+ */
+async function measureOverflow(page) {
+  return page.evaluate(() => {
+    const de = document.documentElement;
+    return { scrollWidth: de.scrollWidth, clientWidth: de.clientWidth };
+  });
+}
+
+function checkOverflow(engine, vp, label, m) {
+  const delta = m.scrollWidth - m.clientWidth;
+  note(engine, vp, `${label} 横向溢出 (scrollWidth=${m.scrollWidth} clientWidth=${m.clientWidth})`, `${delta}px`);
+  check(engine, vp, `${label} 无文档级横向溢出 (scrollWidth-clientWidth ≤ 1px)`,
+    delta <= 1, `scroll=${m.scrollWidth} client=${m.clientWidth} delta=${delta}px`);
+  check(engine, vp, `${label} 布局视口宽度合理 (385–391px, 未异常收缩)`,
+    m.clientWidth >= 385 && m.clientWidth <= 391, `client=${m.clientWidth}px`);
+}
+
 // ────────────────────────── 隔离后端 API 回归 (回填 400 / 契约) ──────────────────────────
 
 async function apiChecks(token) {
@@ -210,6 +250,40 @@ async function apiChecks(token) {
     r.status === 200 && Array.isArray(r.json.items), `status=${r.status}`);
 }
 
+/**
+ * 真实后端 500 形状验证: 临时故障 app 复用生产 backend.main:app 与
+ * register_exception_handlers, 仅在临时进程路由表首位插入 test-only 抛错路由。
+ */
+async function faultShapeChecks(token) {
+  const vp = 'api';
+  const trace = '0123456789abcdef0123456789abcdef';
+  const res = await fetch(`${FAULT_BASE}/api/v1/advice?status=draft&limit=100`, {
+    headers: { 'X-Hotspot-Token': token, 'X-Trace-Id': trace },
+  });
+  const text = await res.text();
+  let json = {};
+  try { json = JSON.parse(text); } catch { /* noop */ }
+  const keys = Object.keys(json).sort().join(',');
+  check('api', vp, '真实后端 500 (register_exception_handlers): status=500 + INTERNAL 扁平信封',
+    res.status === 500 && json.code === 'INTERNAL' && json.error_code === 'INTERNAL'
+      && json.retryable === true && json.message === 'Internal server error',
+    `status=${res.status} body=${text.slice(0, 240)}`);
+  check('api', vp, '真实后端 500: 字段集 {code,error_code,message,retryable,trace_id,version} 且无 detail 嵌套',
+    keys === 'code,error_code,message,retryable,trace_id,version'
+      && typeof json.version === 'string' && json.version.length > 0,
+    `keys=${keys}`);
+  check('api', vp, '真实后端 500: body.trace_id 透传请求 X-Trace-Id',
+    json.trace_id === trace, `trace_id=${json.trace_id}`);
+  if (res.status === 500 && json.code === 'INTERNAL' && json.error_code === 'INTERNAL') {
+    captured500 = {
+      status: res.status,
+      contentType: res.headers.get('content-type') || 'application/json',
+      body: text,
+    };
+  }
+  if (!captured500) throw new Error('未能从隔离故障后端捕获真实 500 响应形状');
+}
+
 // ────────────────────────── 工作台场景 (桌面) ──────────────────────────
 
 async function scenarioActionErrorRetryHighlight(context, engine) {
@@ -219,7 +293,7 @@ async function scenarioActionErrorRetryHighlight(context, engine) {
   const pageErrors = attachCollectors(page);
   let failAdvice = true;
   await page.route(/\/api\/v1\/advice\?/, (route) => (
-    failAdvice ? route.fulfill(parseJsonBody('synthetic advice outage')) : route.continue()
+    failAdvice ? route.fulfill(real500()) : route.continue()
   ));
 
   await page.goto(`${FRONTEND_BASE}/action?advice_id=ADV-MATRIX-2`, { waitUntil: 'domcontentloaded' });
@@ -227,7 +301,10 @@ async function scenarioActionErrorRetryHighlight(context, engine) {
   await loadErr.waitFor();
   const errText = await loadErr.innerText();
   check(engine, vp, 'action 列表失败显示后端错误信息',
-    errText.includes('建议队列加载失败') && errText.includes('synthetic advice outage'), errText.replace(/\n/g, ' '));
+    errText.includes('建议队列加载失败') && errText.includes('Internal server error'), errText.replace(/\n/g, ' '));
+  const traceRef = await page.locator('[data-testid="error-trace-ref"] code').innerText().catch(() => '');
+  check(engine, vp, 'action 错误态显示错误参考 trace_id (真实 500 消费)',
+    traceRef.trim() === TRACE_500, `trace=${traceRef}`);
   const panelText = await page.locator('[data-testid="advice-queue-panel"]').innerText();
   check(engine, vp, 'action 错误态不出现「暂无建议」假空态', !panelText.includes('暂无建议'));
   check(engine, vp, 'action 错误态不渲染建议行', (await page.locator('[data-testid="advice-row"]').count()) === 0);
@@ -275,14 +352,17 @@ async function scenarioPipeErrorRetry(context, engine) {
   let healthCalls = 0;
   await page.route(/\/api\/sources\/health/, (route) => {
     healthCalls += 1;
-    return failPipe ? route.fulfill(parseJsonBody('synthetic pipe outage')) : route.continue();
+    return failPipe ? route.fulfill(real500()) : route.continue();
   });
   await page.goto(`${FRONTEND_BASE}/work`, { waitUntil: 'domcontentloaded' });
   const pipeErr = page.locator('[data-testid="work-pipe-error"]');
   await pipeErr.waitFor();
   const errText = await pipeErr.innerText();
   check(engine, vp, '/work 管道失败显示可见错误信息',
-    errText.includes('分析工作流状态加载失败') && errText.includes('synthetic pipe outage'), errText.replace(/\n/g, ' '));
+    errText.includes('分析工作流状态加载失败') && errText.includes('Internal server error'), errText.replace(/\n/g, ' '));
+  const pipeTraceRef = await page.locator('[data-testid="work-pipe-error"] [data-testid="error-trace-ref"] code').innerText().catch(() => '');
+  check(engine, vp, '/work 管道错误态显示错误参考 trace_id (真实 500 消费)',
+    pipeTraceRef.trim() === TRACE_500, `trace=${pipeTraceRef}`);
   const stageCountsOnErr = await page.locator('.sn-stage .sn-stage-count').allInnerTexts();
   const firstThreeHaveCount = await page.evaluate(() => [0, 1, 2].map((i) => {
     const stage = document.querySelectorAll('.sn-stage')[i];
@@ -524,11 +604,14 @@ async function scenarioMobileWorkbench(context, engine) {
   const pageErrors = attachCollectors(page);
   let failAdvice = true;
   await page.route(/\/api\/v1\/advice\?/, (route) => (
-    failAdvice ? route.fulfill(parseJsonBody('synthetic advice outage')) : route.continue()
+    failAdvice ? route.fulfill(real500()) : route.continue()
   ));
   await page.goto(`${FRONTEND_BASE}/action?advice_id=ADV-MATRIX-2`, { waitUntil: 'domcontentloaded' });
   const loadErr = page.locator('[data-testid="advice-load-error"]');
   await loadErr.waitFor();
+  const mTrace = await page.locator('[data-testid="error-trace-ref"] code').innerText().catch(() => '');
+  check(engine, vp, '移动视口 action 错误态显示错误参考 trace_id',
+    mTrace.trim() === TRACE_500, `trace=${mTrace}`);
   const panelText = await page.locator('[data-testid="advice-queue-panel"]').innerText();
   check(engine, vp, '移动视口 action 错误态不出现「暂无建议」假空态', !panelText.includes('暂无建议'));
   await shot(page, `${engine}-mobile-action-error`);
@@ -550,17 +633,56 @@ async function scenarioMobileWorkbench(context, engine) {
     return el && el.textContent.includes('项跟踪中');
   });
   await shot(page, `${engine}-mobile-work-actions`, { fullPage: true });
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  note(engine, vp, '/work?tab=action 文档横向溢出 (scrollWidth - innerWidth)', overflow.scrollWidth - overflow.innerWidth);
+  checkOverflow(engine, vp, '/work?tab=action', await measureOverflow(page));
   await page.goto(`${FRONTEND_BASE}/work`, { waitUntil: 'domcontentloaded' });
   await page.locator('.sn-runlog').waitFor();
   await shot(page, `${engine}-mobile-work-brief`, { fullPage: true });
-  const overflowBrief = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  note(engine, vp, '/work 文档横向溢出 (scrollWidth - innerWidth)', overflowBrief);
+  checkOverflow(engine, vp, '/work', await measureOverflow(page));
   check(engine, vp, '移动视口工作台关键路径无 pageerror', pageErrors.length === 0, pageErrors.join(' | '));
+  await page.close();
+}
+
+/** 移动视口 /work 管道真实 500 错误 + 重试 (与桌面 3 引擎覆盖对齐)。 */
+async function scenarioMobilePipeErrorRetry(context, engine) {
+  const vp = 'mobile';
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const pageErrors = attachCollectors(page);
+  let failPipe = true;
+  let healthCalls = 0;
+  await page.route(/\/api\/sources\/health/, (route) => {
+    healthCalls += 1;
+    return failPipe ? route.fulfill(real500()) : route.continue();
+  });
+  await page.goto(`${FRONTEND_BASE}/work`, { waitUntil: 'domcontentloaded' });
+  const pipeErr = page.locator('[data-testid="work-pipe-error"]');
+  await pipeErr.waitFor();
+  const errText = await pipeErr.innerText();
+  check(engine, vp, '移动视口 /work 管道失败显示可见错误信息',
+    errText.includes('分析工作流状态加载失败') && errText.includes('Internal server error'), errText.replace(/\n/g, ' '));
+  const traceRef = await page.locator('[data-testid="work-pipe-error"] [data-testid="error-trace-ref"] code').innerText().catch(() => '');
+  check(engine, vp, '移动视口 /work 管道错误态显示错误参考 trace_id',
+    traceRef.trim() === TRACE_500, `trace=${traceRef}`);
+  const firstThreeHaveCount = await page.evaluate(() => [0, 1, 2].map((i) => {
+    const stage = document.querySelectorAll('.sn-stage')[i];
+    return !!(stage && stage.querySelector('.sn-stage-count'));
+  }));
+  check(engine, vp, '移动视口 /work 管道失败前 3 步不渲染假零计数',
+    firstThreeHaveCount.every((v) => v === false), `stages=${JSON.stringify(firstThreeHaveCount)}`);
+  const bodyOnErr = await page.locator('body').innerText();
+  check(engine, vp, '移动视口 /work 管道失败不显示 sources registered 假 runlog', !bodyOnErr.includes('sources registered'));
+  await shot(page, `${engine}-mobile-work-pipe-error`, { fullPage: true });
+
+  failPipe = false;
+  await pipeErr.getByRole('button', { name: '重试加载分析工作流状态' }).click();
+  await pipeErr.waitFor({ state: 'detached' });
+  await page.locator('.sn-runlog').waitFor();
+  const runlogText = await page.locator('.sn-runlog').innerText();
+  check(engine, vp, '移动视口 /work 管道重试成功恢复 runlog', runlogText.includes('sources registered'), runlogText.replace(/\n/g, ' '));
+  const stage0Count = await page.locator('.sn-stage').first().locator('.sn-stage-count').count();
+  check(engine, vp, '移动视口 /work 管道重试成功恢复阶段计数', stage0Count === 1);
+  check(engine, vp, '移动视口 /work 管道重试请求数 = 2 (首载失败 + 重试)', healthCalls === 2, `calls=${healthCalls}`);
+  check(engine, vp, '移动视口 /work 管道错误/重试无 pageerror', pageErrors.length === 0, pageErrors.join(' | '));
   await page.close();
 }
 
@@ -634,12 +756,13 @@ async function scenarioDesignDemo(browser, engine) {
 // ────────────────────────── 主流程 ──────────────────────────
 
 let backendProc;
+let faultProc;
 let viteProc;
 let designProc;
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
-    for (const proc of [viteProc, designProc, backendProc]) {
+    for (const proc of [viteProc, designProc, faultProc, backendProc]) {
       if (proc && proc.exitCode === null) {
         try { proc.kill('SIGTERM'); } catch { /* noop */ }
       }
@@ -652,6 +775,7 @@ async function main() {
   console.log(`WORKDIR=${workDir}`);
   console.log(`SHOTS_DIR=${shotsDir}`);
   await assertPortFree(BACKEND_PORT);
+  await assertPortFree(FAULT_PORT);
   await assertPortFree(FRONTEND_PORT);
   await assertPortFree(DESIGN_PORT);
 
@@ -693,7 +817,34 @@ async function main() {
   }
   console.log(`SEED_OK ${seeded.stdout.trim()}`);
 
+  // 测试专用故障 app: 临时目录 wrapper 复用真实 backend.main:app (含全部中间件与
+  // register_exception_handlers), 仅在进程内路由表首位插入抛错路由 → 真实 500 形状。
+  const faultAppFile = join(workDir, 'matrix_fault_app.py');
+  writeFileSync(faultAppFile, [
+    '"""matrix 测试专用 500 故障注入 (仅存在于临时目录, 不进仓库/生产路由)。"""',
+    'from fastapi.routing import APIRoute',
+    'from backend.main import app',
+    '',
+    'async def _fault():',
+    '    raise RuntimeError("matrix test-only unhandled fault")',
+    '',
+    'app.router.routes.insert(0, APIRoute("/api/v1/advice", _fault, methods=["GET"]))',
+    '',
+  ].join('\n'));
+  faultProc = spawnLogged(python, [
+    '-m', 'uvicorn', 'matrix_fault_app:app', '--host', '127.0.0.1', '--port', String(FAULT_PORT),
+  ], {
+    cwd: repoRoot,
+    env: {
+      ...backendEnv,
+      PYTHONPATH: `${workDir}:${repoRoot}${process.env.PYTHONPATH ? `:${process.env.PYTHONPATH}` : ''}`,
+    },
+    logFile: join(workDir, 'fault-backend.log'),
+  });
+  await waitHttp(`${FAULT_BASE}/api/health`, 120000, '隔离故障后端');
+
   await apiChecks(token);
+  await faultShapeChecks(token);
 
   viteProc = spawnLogged(viteBin, ['--port', String(FRONTEND_PORT), '--strictPort', '--force'], {
     cwd: frontendDir,
@@ -746,6 +897,7 @@ async function main() {
     await mobileCtx.addInitScript(onboardingBypass);
     await stubExternalFonts(mobileCtx);
     await run('mobile', () => scenarioMobileWorkbench(mobileCtx, engine));
+    await run('mobile', () => scenarioMobilePipeErrorRetry(mobileCtx, engine));
     await mobileCtx.close();
 
     await run('design', () => scenarioDesignDemo(browser, engine));
@@ -762,6 +914,7 @@ try {
 } finally {
   await stopChild(viteProc);
   await stopChild(designProc);
+  await stopChild(faultProc);
   await stopChild(backendProc);
   const failed = results.filter(r => !r.ok);
   if (results.length && failed.length === 0 && exitCode === 0) exitCode = 0;
@@ -781,6 +934,7 @@ try {
     screenshots,
     logs: {
       backend: join(workDir, 'backend.log'),
+      faultBackend: join(workDir, 'fault-backend.log'),
       vite: join(workDir, 'vite.log'),
       designDemoVite: join(workDir, 'design-demo-vite.log'),
     },

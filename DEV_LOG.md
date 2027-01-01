@@ -1,9 +1,40 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0607_DEV-0607.md`](docs/devlog/archive-DEV-0607_DEV-0607.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0608_DEV-0608.md`](docs/devlog/archive-DEV-0608_DEV-0608.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0622] 2027-01-01 · 安全 AI 工作台未实现项收口 + 第一性原理分析落地：连接缓存含附着库键 + 建议队列请求守卫 + 真实 500/溢出/原生 Safari/旧 e2e 验证 + PR 准备
+
+- **时间**: 2027-01-01
+- **类型**: 缺陷修复 + 测试增强 + 验证收口（上一轮交付「未实现 / 需补充考虑和增强」逐项落地 + 第一性原理分析）
+- **关联模块**: `backend:db-cache` / `frontend:advice-queue` / `frontend:shell-pipe` / `frontend:workbench` / `frontend:e2e` / `frontend:browser-matrix` / `docs:test-cases` / `docs:devlog`
+- **关联文件**: `backend/repository/db_conn_cache.py`、`backend/repository/db.py`、`backend/tests/test_db.py`、`backend/tests/test_exceptions.py`、`frontend/src/components/sentinel/WorkbenchPage.tsx`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.test.tsx`、`frontend/src/shell/pipe.test.tsx`（新增）、`frontend/playwright.config.ts`、`frontend/e2e/page-semantics.spec.ts`、`frontend/scripts/workbench-browser-matrix.mjs`、`docs/test-cases/TEST_CASE_ARCHIVE.md`、`DEV_LOG.md`、`DEV_LOG_INDEX.md`、`docs/devlog/archive-*.md`（split 生成）
+- **问题描述**: owner 要求完成上一轮「未实现 / 需补充考虑和增强」项、对边界逐项做第一性原理分析并落地低风险缺口，最终推送功能分支并创建 PR（不合并 main）。逐项审计发现真实缺口：① `db_conn_cache.py` 缓存键仅含 `(db_path, st_ino)`，未覆盖 ATTACH 的 warm/cold 路径与 inode —— 复用线程（Starlette 同步端点线程池）在 `config.warm_db_path`/`cold_db_path` 切换或附着库文件被替换后仍读写旧附着库；② `AdviceQueuePanel.load` 无请求序号守卫：快速切换状态筛选时过期成功响应会覆盖新筛选列表、过期失败会把已恢复列表打成错误态；③ `WorkbenchPage.loadBriefs` 失败时保留旧数据（与 advice/sla/hotspots 等 loader 不一致）；④ 旧全量前端 e2e 未在隔离空库环境跑过（首跑因本机 8898 活服务占用失败；隔离后 26 passed / 2 failed 暴露 `page-semantics` 空库 stale 断言）；⑤ 浏览器矩阵错误态此前仅 `page.route` 注入 503，未核对真实后端 500 六键信封；移动视口横向溢出仅 INFO 未断言；⑥ 原生 Safari 本轮未重跑。
+- **实现思路**:
+  - **连接缓存键**：`connection_cache_key(db_path, warm_path, cold_path)` = 主库+warm+cold 的路径与 `file_id=(st_dev, st_ino)`；`cached_connection(tls, key)` 不匹配即关旧连接并清空。`get_connection()` 在 `sqlite3.connect` 与 ATTACH **完成后**重算键写回 `_tls.cache_key`：首连前主库文件尚不存在（`file_id=None`），若写回打开前的键，第二次调用会因 `None→真实 inode` 误判失效并关闭刚建好的连接（本轮全量首跑 `test_warm_knowledge_selfheal.py` 3 failed 即此根因，已修并加回归钉住）。不引入每次 `SELECT 1` 探活；同 inode 已提交写入可见性交给 SQLite 事务语义（已有测试钉住）。
+  - **建议队列竞态**：`AdviceQueuePanel` 加 `loadSeqRef` 单调序号，仅最新一次请求可写 `items`/`loadError`；effect cleanup（筛选变化/卸载）递增序号使在途请求失效；错误→重试恢复后定位 effect 依赖 `[focusId, items]` 仍触发高亮/滚动。
+  - **旧 e2e 隔离**：`playwright.config.ts` 支持 `CI` 或 `HOTSPOT_E2E_ISOLATED=1`：端口/临时目录/随机 token 可经 `HOTSPOT_E2E_FRONTEND_PORT`/`HOTSPOT_E2E_BACKEND_PORT`/`HOTSPOT_E2E_TMP_DIR` 覆盖，临时 DB/warm/cold/data，`HOTSPOT_CATCHUP_ON_STARTUP=0`，vite 用 `node_modules/.bin/vite --port`；`page-semantics.spec.ts` 隔离模式读 `HOTSPOT_E2E_API_TOKEN`（不读真实 `backend/data/api_token`）；空库缺失实体深链（API 返回 0 条）允许 0 个 h1、有数据仍严格 1；40px 断言改用空库稳定存在的工具栏搜索框/筛选按钮/`/work` 按钮；reactions 仅在存在时校验；compound 断言页面渲染；library 接受空态文案。
+  - **真实 500 与溢出断言**：矩阵新增隔离故障 app（临时目录 `matrix_fault_app.py` import 真实 `backend.main:app`，仅在该临时进程路由表首位插入 test-only 抛错 `GET /api/v1/advice`，不写仓库/不进生产路由），`faultShapeChecks()` 断言真实 500 `INTERNAL` 六键扁平信封与 `trace_id` 透传；`/action` 与 `/work` 管道错误场景（桌面+移动×3 引擎）注入该捕获的真实 500 响应体（`Internal server error`），其余场景保留 503 合成信封；移动视口 `/work`、`/work?tab=action` 无横向溢出由 INFO 升级为正式断言 `scrollWidth - innerWidth ≤ 1px`（×3 引擎 = 6 条）。
+  - **测试/文档**：`test_exceptions.py` 钉住 500 六键形状；`test_db.py` +4 缓存回归（warm 切换/warm 替换/cold 切换/同 inode 提交可见）+1 首连建库缓存回归；`AdviceQueuePanel.test.tsx` +2 乱序守卫；新增 `shell/pipe.test.tsx` 4 例（单次共享、stats/health 失败宽容 vs 严格、重叠 reload 乱序）；`docs/test-cases/TEST_CASE_ARCHIVE.md` 追加批次更新（保留 `8dd8c05a` 原记录）；第一性原理分析 `/tmp/hotspot-first-principles-analysis.md`。
+- **核心变更**:
+  - 后端：`db_conn_cache.py` 缓存键覆盖三库路径+inode 并在 docstring 说明「键须在连接打开后重算」；`db.py` 维持 837 行（≤ `LARGE_FILE_BASELINE` 837，`test_large_file_guard.py` 通过）；`test_db.py` +5、`test_exceptions.py` 精确断言 500 `{code,error_code,retryable,message,trace_id,version}`（`code==error_code=="INTERNAL"`、`retryable=True`、`message=="Internal server error"`、32 位 trace_id、非空 version）。
+  - 前端：`AdviceQueuePanel.tsx` 请求序号守卫；`WorkbenchPage.tsx` `loadBriefs` 失败置 `[]`；`pipe.test.tsx` 新增 4 例、`AdviceQueuePanel.test.tsx` +2 例；`playwright.config.ts` 隔离参数与随机 token；`e2e/page-semantics.spec.ts` 空库 stale 断言最小修正；`scripts/workbench-browser-matrix.mjs` 真实 500 故障注入 + 溢出正式断言。
+  - 文档：`docs/test-cases/TEST_CASE_ARCHIVE.md` 追加批次更新；本条目；DEV_LOG split 索引/归档。
+- **测试验证**（本轮实测，`.venv` = `/Users/duke/Documents/hotspot/.venv`）:
+  - **后端定向**：`.venv/bin/python3 -m pytest backend/tests/test_db.py backend/tests/test_warm_knowledge_selfheal.py backend/tests/test_exceptions.py backend/tests/test_large_file_guard.py -q -p no:cacheprovider` → **40 passed**（4.96s）。
+  - **后端全量**：`.venv/bin/python3 -m pytest backend/tests/ -q --tb=short -rs -p no:cacheprovider` → **0 failed / 5563 passed / 15 skipped / 0 errors**（445.24s，exit 0；`/tmp/hotspot-round2-be-full2.log`）。15 skipped 全部为既有 gitignored 本地夹具/活服务依赖：工作树干净 checkout 缺主库的 `backend/cache_data.json`×4、`backend/data/mitre/enterprise-attack.json`×5、`llm-wiki-2.0/`×1（主库可跑，故较主库 5 skipped 口径多 10 skip、少 5 passed，总数一致 +5 新用例）；另 5 条为主库同样跳过（c03 活服务 8000 schema×1、c06 pi vendor×2、t17 `dev_data/seed.json`×2）。
+  - **前端**：`npx tsc --noEmit` → exit 0；`npx vitest run` → **137 files / 1029 passed**（12.96s；上一轮 136/1023，+6）；`npx vite build --logLevel error` → exit 0。
+  - **旧全量 e2e（隔离空库）**：`PATH="$PWD/../.venv/bin:$PATH" HOTSPOT_E2E_ISOLATED=1 HOTSPOT_E2E_FRONTEND_PORT=8901 HOTSPOT_E2E_BACKEND_PORT=8133 HOTSPOT_E2E_TMP_DIR=<tmp> npx playwright test --reporter=list` → **28 passed**（53.1s，exit 0；`/tmp/legacy-e2e-final.log`；改造前首跑 26 passed / 2 failed，日志 `/tmp/legacy-e2e-run1.log`）。
+  - **设计演示包**：`npm run design:demo:typecheck` → exit 0；`npm run design:demo:guards` → **15 passed**；`npm run design:demo:build` → exit 0（515ms）；`npx playwright test --config playwright.design-demo.config.ts` → **24 passed**（43.7s，chrome/chromium/firefox/webkit 4 项目；`/tmp/design-demo-r2.log`）。
+  - **浏览器矩阵**：`cd frontend && node scripts/workbench-browser-matrix.mjs` → **234/234 passed**（0 failed；api 12 + chromium 74 + firefox 74 + webkit 74；chromium `151.0.7922.34` / firefox `153.0` / webkit `26.5`；`/tmp/workbench-matrix-final2.log`；含真实 500 形状 3 条、`/action`+`/work` 真实 500 注入 6 引擎场景、移动溢出 6 条 [webkit 385-390=-5px 安全侧通过]）。
+  - **原生 Safari**：`python3 scripts/check_design_demo_safari.py --base-url http://127.0.0.1:8906 --out-dir /tmp/hotspot-safari-native-20270101-r2` → **9/9 通过**（Safari 27.3.1，allPassed=True；`/tmp/safari-native-round2.log`）。
+  - **静态门禁**：`.venv/bin/ruff check backend/ scripts/` → All checks passed；`.venv/bin/python3 scripts/generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 85 / services 159 / core_routers 79 / migrations 169 / mcp_tools 21）；`.venv/bin/python3 scripts/generate_agent_docs.py --check` → OK；`.venv/bin/python3 scripts/harness_analyze.py --check` → skills 17 / errors 0 / warnings 5 / waivers 5（需本机 `.agents` 软链）；`.venv/bin/pre-commit run --all-files` → 6 hooks 全部 Passed（ruff、generate_meta、harness_analyze、frontend tsc、ci-workflows、gitleaks）；`git diff --check` → exit 0。
+- **潜在风险**:
+  - 连接缓存失效判定为路径+inode：同 inode 文件被外部原地整体覆写、调用方绕过 `close_db()` 直接 `conn.close()`、加密 cold `.enc` 在线轮换均属已记录残余风险（分析 §1）；生产 warm/cold 启动期固定、不在线轮换，可接受。
+  - 15 skipped 中 10 条因工作树缺主库 gitignored 本地夹具（CI/新环境同样跳过）；主库环境复跑可回到 5 skipped 口径。
+  - `.agents`/`.venv` 软链仅为本机门禁/测试前置，未纳入提交；新环境需自备依赖与 Playwright 三引擎运行时（`npx playwright install chromium firefox webkit`）。
+  - 旧 e2e 仍非 CI 门禁（CI 仅 `@smoke`）；`CaseDetailPage` 缺失实体错误态无 h1 为既有非工作台 a11y 缺口；原生 Safari 依赖 macOS「允许远程自动化」。
 ## [DEV-0621] 2027-01-01 · 安全 AI 工作台合入 main + 后端存量失败根治 + 设计演示包验证 + 浏览器矩阵与增强项收口
 
 - **时间**: 2027-01-01
@@ -355,14 +386,3 @@
   - ② 「critical 24h ack 率 100%」观察口径现在会含 `auto:superseded` 的 ack —— 若要区分「人工 ack vs 机械顶替」，需按 `acked_by` 分列（交 owner/观察账本）。
   - ③ `workflow.sla_overdue` 是 per tracked_ref，未 ack 基线 22 条（22 个 ref）；如 ref 数增长该 metric 仍会长（属真实积压，不是重复行）。
   - ④ 12-28 二例 `intel_extraction` LLM Request timed out（19.6min/16.7min abort → job 1500s 超时）记观察池，未本批修。
-## [DEV-0608] 2026-12-28 · FR18 边界① owner 裁定 a：回退 `/api/wiki/write` 付费锁（知识库写免费）
-
-- **时间**: 2026-12-28
-- **类型**: 口径裁定落地（回退 1 个锁前缀 + 守卫测试拆出免费写豁免）
-- **关联模块**: `backend:license`, `backend:tests`, `docs:v0.11.0`
-- **关联文件**: `backend/license/gate.py`、`backend/tests/test_fr16_license.py`、`docs/v0.11.0/FR18_SPLIT_REVIEW.md`
-- **问题描述**: owner 对自动审查 item 11 的 FR18 边界①（`POST /api/wiki/write` 域归属）答「解锁」= 选项 a：知识库写免费，MCP 卖的是接入方式不是能力 → 回退 DEV-0607 加的 `/api/wiki/write` 锁（其余 3 个新锁保留）。
-- **实现思路**: HTTP 与 MCP 同路由，边界① 只能靠锁/不锁整条前缀决定；按 owner 裁定 a 摘除该前缀，守卫测试把「免费写豁免」与「只读类 POST 豁免」分成两张名单（避免把写工具混进只读名单）。
-- **核心变更**: `gate.py` 摘除 `/api/wiki/write`，注释与 docstring 改记裁定 a（保留 `/api/favorites` `/api/annotations` `/api/knowledge/items` + 既有 `/api/mcp`）；`test_locked_rule_table_pinning` 去掉 wiki 前缀循环 + 加 `assert locked_rule("/api/wiki/write", "POST") is None`；`test_mcp_non_get_tools_locked_or_exempt` 新增 `_MCP_FREE_WRITE_EXEMPT = {"wiki_write"}`（断言 category=write、路由未锁、`actual_unlocked_write == _MCP_FREE_WRITE_EXEMPT`）；`FR18_SPLIT_REVIEW.md` §2 边界① 记 owner 裁定 a。
-- **测试验证**（本轮实跑）: `.venv/bin/ruff check backend/license/gate.py backend/tests/test_fr16_license.py` → All checks passed；`.venv/bin/python3 -m pytest backend/tests/test_fr16_license.py --tb=short -q` → **30 passed in 4.35s**。
-- **潜在风险**: 按裁定 a，`wiki_write` 的 MCP 路径对 expired 同样可写知识库（出售的是接入方式）；定价页文案不得写「Wiki 写入付费」。未 push（按任务边界）。

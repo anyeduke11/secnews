@@ -221,3 +221,140 @@ def test_get_connection_reopens_when_db_file_replaced(tmp_path, monkeypatch):
         assert reopened.execute("SELECT v FROM marker").fetchone()[0] == "new"
     finally:
         db.close_db()
+
+
+def _make_marker_db(path, value: str) -> None:
+    conn = sqlite3.connect(str(path))
+    try:
+        conn.execute("CREATE TABLE marker (v TEXT)")
+        conn.execute("INSERT INTO marker VALUES (?)", (value,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_worker_thread_reopens_when_warm_path_changes(temp_db, tmp_path, monkeypatch):
+    """复用 worker 线程在 config.warm_db_path 变化后必须重开并重新 ATTACH。
+
+    缓存键除主库路径/inode 外还覆盖 warm/cold 附着路径与 inode；否则旧连接仍
+    指向旧 warm 库, 复用线程会读到上一个测试/租户的数据。
+    """
+    db.init_db()
+    warm1 = tmp_path / "warm1.db"
+    warm2 = tmp_path / "warm2.db"
+    _make_marker_db(warm1, "warm1")
+    _make_marker_db(warm2, "warm2")
+    monkeypatch.setattr(config, "warm_db_path", warm1)
+
+    ready = threading.Event()
+    switch = threading.Event()
+    results: dict[str, object] = {}
+
+    def worker() -> None:
+        try:
+            c1 = db.get_connection()
+            results["c1"] = c1
+            results["warm1"] = c1.execute("SELECT v FROM warm.marker").fetchone()[0]
+            ready.set()
+            switch.wait(timeout=5.0)
+            c2 = db.get_connection()
+            results["c2"] = c2
+            results["warm2"] = c2.execute("SELECT v FROM warm.marker").fetchone()[0]
+        finally:
+            db.close_db()
+
+    t = threading.Thread(target=worker)
+    t.start()
+    try:
+        assert ready.wait(timeout=5.0)
+        monkeypatch.setattr(config, "warm_db_path", warm2)
+        switch.set()
+        t.join(timeout=5.0)
+    finally:
+        switch.set()
+        t.join(timeout=5.0)
+
+    assert results["warm1"] == "warm1"
+    assert results["c1"] is not results["c2"]
+    assert results["warm2"] == "warm2"
+
+
+def test_get_connection_reopens_when_warm_file_replaced(tmp_path, monkeypatch):
+    """warm 库文件被删除/替换 (inode 变化) 后, 已缓存连接必须重开并重新 ATTACH 新文件。"""
+    monkeypatch.setattr(config, "db_path", tmp_path / "main.db")
+    warm = tmp_path / "warm-swap.db"
+    monkeypatch.setattr(config, "warm_db_path", warm)
+    monkeypatch.setattr(config, "cold_db_path", tmp_path / "cold-none.db")
+    db.close_db()
+    _make_marker_db(warm, "old")
+    try:
+        conn = db.get_connection()
+        assert conn.execute("SELECT v FROM warm.marker").fetchone()[0] == "old"
+        for p in (warm, warm.with_name(warm.name + "-wal"), warm.with_name(warm.name + "-shm")):
+            if p.exists():
+                p.unlink()
+        _make_marker_db(warm, "new")
+        reopened = db.get_connection()
+        assert reopened is not conn
+        assert reopened.execute("SELECT v FROM warm.marker").fetchone()[0] == "new"
+    finally:
+        db.close_db()
+
+
+def test_get_connection_reopens_when_cold_path_changes(tmp_path, monkeypatch):
+    """cold 附着路径变化同样使缓存连接失效 (缓存键覆盖 cold)。"""
+    monkeypatch.setattr(config, "db_path", tmp_path / "main-cold.db")
+    monkeypatch.setattr(config, "warm_db_path", tmp_path / "warm-none.db")
+    cold1 = tmp_path / "cold1.db"
+    cold2 = tmp_path / "cold2.db"
+    _make_marker_db(cold1, "cold1")
+    _make_marker_db(cold2, "cold2")
+    monkeypatch.setattr(config, "cold_db_path", cold1)
+    db.close_db()
+    try:
+        conn = db.get_connection()
+        assert conn.execute("SELECT v FROM cold.marker").fetchone()[0] == "cold1"
+        monkeypatch.setattr(config, "cold_db_path", cold2)
+        reopened = db.get_connection()
+        assert reopened is not conn
+        assert reopened.execute("SELECT v FROM cold.marker").fetchone()[0] == "cold2"
+    finally:
+        db.close_db()
+
+
+def test_cached_connection_sees_committed_writes_from_other_connection(temp_db):
+    """同 inode 的正常提交无需重开缓存连接: SQLite 事务/变更计数保证可见性。"""
+    db.init_db()
+    conn = db.get_connection()
+    conn.execute("CREATE TABLE shared_marker (v TEXT)")
+    other = sqlite3.connect(str(temp_db))
+    try:
+        other.execute("INSERT INTO shared_marker VALUES ('committed')")
+        other.commit()
+    finally:
+        other.close()
+    assert db.get_connection() is conn
+    assert conn.execute("SELECT v FROM shared_marker").fetchone()[0] == "committed"
+
+
+def test_first_open_caches_connection_after_creating_db_file(tmp_path, monkeypatch):
+    """首连时主库文件尚不存在: 建库后写回的缓存键必须用真实 inode。
+
+    若把「打开前」算出的键 (主库 file_id=None) 写回线程缓存, 第二次调用会因
+    None -> 真实 inode 误判失效并关闭刚建好的连接, 让仍持有首次返回连接的
+    调用方 (如 init_db 后的测试/服务) 拿到 closed database。
+    """
+    target = tmp_path / "brand-new.db"
+    monkeypatch.setattr(config, "db_path", target)
+    monkeypatch.setattr(config, "warm_db_path", tmp_path / "absent-warm.db")
+    monkeypatch.setattr(config, "cold_db_path", tmp_path / "absent-cold.db")
+    db.close_db()
+    try:
+        assert not target.exists()
+        first = db.get_connection()
+        assert target.exists()
+        second = db.get_connection()
+        assert second is first
+        assert second.execute("SELECT 1").fetchone()[0] == 1
+    finally:
+        db.close_db()

@@ -229,6 +229,79 @@ describe('AdviceQueuePanel', () => {
     }
   });
 
+  it('竞态: 快速切换筛选时旧请求 (成功) 迟到不得覆盖新筛选结果', async () => {
+    const allItems = [draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'confirmed')];
+    const confirmed = [allItems[1]];
+    let resolveFirst: ((r: unknown) => void) | undefined;
+    let listCalls = 0;
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/org-profiles')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], total: 0 }) });
+      }
+      if (url.startsWith('/api/intel/items')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], counts: {} }) });
+      }
+      if (url.startsWith('/api/v1/advice/suppressions')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
+      }
+      if (url.startsWith('/api/v1/advice') && method === 'GET') {
+        listCalls += 1;
+        if (listCalls === 1) {
+          return new Promise(resolve => { resolveFirst = resolve; });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: confirmed, counts: {} }) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'not found' }) });
+    });
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(listCalls).toBe(1));
+    fireEvent.change(screen.getByLabelText('建议状态筛选'), { target: { value: 'confirmed' } });
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    expect(screen.getByText('detection 建议条目')).toBeInTheDocument();
+    // 旧请求 (全部状态) 迟到: 不得把列表覆盖回 2 条
+    resolveFirst!({ ok: true, json: () => Promise.resolve({ version: 'v1', items: allItems, counts: {} }) });
+    await waitFor(() => expect(listCalls).toBe(2));
+    await new Promise(r => setTimeout(r, 0));
+    expect(screen.getAllByTestId('advice-row')).toHaveLength(1);
+    expect(screen.queryByText('protection 建议条目')).toBeNull();
+  });
+
+  it('竞态: 旧请求失败迟到不得把已恢复的新列表打成错误态', async () => {
+    const confirmed = [draft('A2', 'detection', 'confirmed')];
+    let rejectFirst: ((e: unknown) => void) | undefined;
+    let listCalls = 0;
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/org-profiles')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], total: 0 }) });
+      }
+      if (url.startsWith('/api/intel/items')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], counts: {} }) });
+      }
+      if (url.startsWith('/api/v1/advice/suppressions')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
+      }
+      if (url.startsWith('/api/v1/advice') && method === 'GET') {
+        listCalls += 1;
+        if (listCalls === 1) {
+          return new Promise((_resolve, reject) => { rejectFirst = reject; });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: confirmed, counts: {} }) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'not found' }) });
+    });
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(listCalls).toBe(1));
+    fireEvent.change(screen.getByLabelText('建议状态筛选'), { target: { value: 'confirmed' } });
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    rejectFirst!(new Error('stale request failed'));
+    await new Promise(r => setTimeout(r, 0));
+    expect(screen.queryByTestId('advice-load-error')).toBeNull();
+    expect(screen.queryByText(/建议队列加载失败/)).toBeNull();
+    expect(screen.getAllByTestId('advice-row')).toHaveLength(1);
+  });
+
   it('FR-3 三态化: low_relevance=1 行渲染「低相关」徽标, =0 行不渲染', async () => {
     mockStore([
       draft('LOW1', 'protection', 'draft', null, 1),

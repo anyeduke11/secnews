@@ -133,6 +133,7 @@ function WorkbenchContent() {
       setBriefs(Array.isArray(res.items) ? res.items : []);
     } catch (e) {
       if (!isCurrent()) return;
+      setBriefs([]);
       setBriefError(e instanceof Error ? e.message : '今日简报加载失败');
     } finally {
       if (isCurrent()) setBriefLoading(false);

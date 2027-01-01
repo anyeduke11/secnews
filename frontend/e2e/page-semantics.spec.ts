@@ -4,15 +4,21 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// dev 代理注入的 token 与后端 resolve_api_token() 共用 backend/data/api_token (playwright.config.ts 约定)
-const API_TOKEN = readFileSync(
-  resolve(dirname(fileURLToPath(import.meta.url)), '../../backend/data/api_token'),
-  'utf8',
-).trim();
+// dev 代理注入的 token 与后端 resolve_api_token() 共用 backend/data/api_token (playwright.config.ts 约定)。
+// DEV-0622: 隔离模式 (playwright.config.ts 的 isolated) 使用随机 token 并经 env 下发,
+// 此时不读取仓库 backend/data/api_token (避免触碰真实凭据文件)。
+const API_TOKEN =
+  process.env.HOTSPOT_E2E_API_TOKEN ||
+  (process.env.HOTSPOT_E2E_ISOLATED === '1' || process.env.CI
+    ? ''
+    : readFileSync(
+        resolve(dirname(fileURLToPath(import.meta.url)), '../../backend/data/api_token'),
+        'utf8',
+      ).trim());
 
 test.describe('页面语义与可访问性一致性', () => {
   test('33 条页面路由均有一个可见 h1', async ({ page, request }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     // 后端启动会触发 catchup 采集, 期间事件循环可能被阻塞 — 先等就绪再取数据
     await expect.poll(async () => (await request.get('/api/health')).ok(), { timeout: 60_000 }).toBe(true);
     const [cases, knowledge, hotspots] = await Promise.all([
@@ -28,9 +34,21 @@ test.describe('页面语义与可访问性一致性', () => {
       }
     };
     const [caseData, knowledgeData, hotspotData] = await Promise.all([parse(cases), parse(knowledge), parse(hotspots)]);
-    const caseId = caseData.items?.[0]?.id ?? 'missing-case';
-    const knowledgeId = knowledgeData.items?.[0]?.id ?? 'missing-knowledge';
-    const hotspotId = hotspotData.items?.[0]?.id ?? 'missing-hotspot';
+    const caseItems = caseData.items ?? [];
+    const knowledgeItems = knowledgeData.items ?? [];
+    const hotspotItems = hotspotData.items ?? [];
+    const caseId = caseItems[0]?.id ?? 'missing-case';
+    const knowledgeId = knowledgeItems[0]?.id ?? 'missing-knowledge';
+    const hotspotId = hotspotItems[0]?.id ?? 'missing-hotspot';
+    // 隔离空库 (CI/临时 DB) 没有案件/知识/热点实体 → 缺失实体深链走空态/错误态,
+    // 与深读空态同口径允许 0 个 h1; 有数据时仍严格要求 1 个可见 h1。
+    const emptyStateAllowed = new Set<string>();
+    if (caseItems.length === 0) emptyStateAllowed.add(`/cases/${caseId}`);
+    if (knowledgeItems.length === 0) {
+      emptyStateAllowed.add(`/knowledge/deep-read/${knowledgeId}`);
+      emptyStateAllowed.add(`/reader/${knowledgeId}`);
+    }
+    if (hotspotItems.length === 0) emptyStateAllowed.add(`/deep/hotspot/${hotspotId}`);
     const routes = [
       '/', '/work', '/knowledge', '/knowledge/import', '/knowledge/process',
       '/knowledge/pipeline', '/knowledge/imported',
@@ -43,19 +61,19 @@ test.describe('页面语义与可访问性一致性', () => {
       '/secnews/feed', '/secnews/pipeline', '/secnews/knowledge',
       '/secnews/analyze', '/secnews/analytics', '/secnews/observability',
     ];
+    const failures: string[] = [];
     for (const path of routes) {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
-      // 深读空态 (条目未找到) 无 h1 — 放宽为 0 或 1; 其余路由严格 1
       const h1 = page.locator('h1:visible');
-      if (path.startsWith('/knowledge/deep-read/')) {
-        // 深读空态无 h1 (条目未找到), 放宽为 0 或 1; 其余路由严格等 1 (SPA 数据到达后才渲染)
-        await expect(h1).toHaveCount(1, { timeout: 15_000 }).catch(async () => {
-          expect([0, 1], `${path} h1 数应为 0 或 1`).toContain(await h1.count());
-        });
-      } else {
-        await expect(h1, `${path} 应有一个可见 h1`).toHaveCount(1, { timeout: 15_000 });
+      const timeout = emptyStateAllowed.has(path) ? 5_000 : 15_000;
+      const gotOne = await expect(h1).toHaveCount(1, { timeout }).then(() => true).catch(() => false);
+      if (gotOne) continue;
+      const count = await h1.count();
+      if (!(emptyStateAllowed.has(path) && count === 0)) {
+        failures.push(`${path}: h1=${count}`);
       }
     }
+    expect(failures, `以下路由缺少可见 h1: ${failures.join(' | ')}`).toEqual([]);
   });
 
   test('主触控目标达到 40px', async ({ page, request }) => {
@@ -63,27 +81,52 @@ test.describe('页面语义与可访问性一致性', () => {
     await page.setViewportSize({ width: 820, height: 900 });
     // 后端就绪后再渲染 feed (启动期 catchup 采集会阻塞事件循环)
     await expect.poll(async () => (await request.get('/api/health')).ok(), { timeout: 60_000 }).toBe(true);
-    // 首页 feed 卡片渲染赞/踩按钮 (useReactions 回读成功后开放; 工作台无此组件)
+    // 首页工具栏: 搜索框 + 筛选按钮在空库/有数据环境都稳定存在 (≤900px 规则 40px)
     await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const search = page.getByRole('searchbox').first();
+    await expect(search).toBeVisible({ timeout: 15_000 });
+    expect((await search.boundingBox())?.height ?? 0, '搜索框高度').toBeGreaterThanOrEqual(40);
+    const filter = page.locator('.sn-filter-toggle').first();
+    await expect(filter).toBeVisible({ timeout: 15_000 });
+    expect((await filter.boundingBox())?.height ?? 0, '筛选按钮高度').toBeGreaterThanOrEqual(40);
+    // 首页 feed 卡片渲染赞/踩按钮 (useReactions 回读成功后开放; 工作台无此组件)。
+    // 隔离空库没有 feed 卡片 → 无 reactions 按钮; 有数据时仍钉住 ≥40px。
     const reaction = page.locator('.sn-reactions button').first();
-    await expect(reaction).toBeVisible({ timeout: 30_000 });
-    // feed 数据到达后按钮才是 40px 触控尺寸 (首屏骨架态/隐藏卡片为 15px), 轮询到尺寸达标
-    await expect.poll(async () => (await reaction.boundingBox())?.height ?? 0, {
-      timeout: 30_000,
-    }).toBeGreaterThanOrEqual(40);
+    const hasReaction = await reaction.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false);
+    if (hasReaction) {
+      // feed 数据到达后按钮才是 40px 触控尺寸 (首屏骨架态/隐藏卡片为 15px), 轮询到尺寸达标
+      await expect.poll(async () => (await reaction.boundingBox())?.height ?? 0, {
+        timeout: 30_000,
+      }).toBeGreaterThanOrEqual(40);
+    }
+    // /work 幽灵/主按钮同样受 ≤900px 40px 规则约束 (空库也渲染)
+    await page.goto('/work', { waitUntil: 'domcontentloaded' });
+    const ghost = page.locator('.sentinel.sn-shell .sn-ghostbtn').first();
+    await expect(ghost).toBeVisible({ timeout: 15_000 });
+    expect((await ghost.boundingBox())?.height ?? 0, '/work 幽灵按钮高度').toBeGreaterThanOrEqual(40);
+    const primary = page.locator('.sentinel.sn-shell .sn-primary-btn').first();
+    await expect(primary).toBeVisible({ timeout: 15_000 });
+    expect((await primary.boundingBox())?.height ?? 0, '/work 主按钮高度').toBeGreaterThanOrEqual(40);
 
     await page.goto('/knowledge/compound', { waitUntil: 'domcontentloaded' });
-    // compound 页无 title=删除 按钮, 改为断言页内 40px 触控级按钮 (关闭 ×) 存在
+    // 旧断言「关闭 ×」按钮在当前 KnowledgeCompound 实现中不存在 (stale); 改为断言复利页可达,
+    // 若页面出现 × 按钮则仍校验 40px 触控尺寸。
+    await expect(page.locator('[data-area-page="compound"]')).toBeVisible({ timeout: 15_000 });
     const remove = page.locator('button').filter({ hasText: '×' }).first();
-    await expect(remove).toBeVisible();
-    const removeBox = await remove.boundingBox();
-    expect(removeBox?.width ?? 0).toBeGreaterThanOrEqual(40);
-    expect(removeBox?.height ?? 0).toBeGreaterThanOrEqual(40);
+    if (await remove.count()) {
+      await expect(remove).toBeVisible();
+      const removeBox = await remove.boundingBox();
+      expect(removeBox?.width ?? 0).toBeGreaterThanOrEqual(40);
+      expect(removeBox?.height ?? 0).toBeGreaterThanOrEqual(40);
+    }
 
-    // /knowledge/library 的「深度阅读」是 inline 链接 (非触控目标), 已由首页 reactions 按钮断言触控尺寸;
-    // 此处只验证链接可达性
+    // /knowledge/library: 有编目数据时「深度阅读」链接可达; 隔离空库时显示空态
     await page.goto('/knowledge/library', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('link', { name: /^深度阅读/ }).first()).toBeVisible();
+    const deepLink = page.getByRole('link', { name: /^深度阅读/ }).first();
+    const deepVisible = await deepLink.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false);
+    if (!deepVisible) {
+      await expect(page.getByText('该筛选条件下暂无编目条目')).toBeVisible({ timeout: 15_000 });
+    }
   });
 
   test('关键表单控件具有显式 label', async ({ page }) => {

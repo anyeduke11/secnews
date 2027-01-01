@@ -126,21 +126,30 @@ export function AdviceQueuePanel() {
     return opts;
   }, [intelOptions, intelRef]);
 
+  // 请求序号守卫: 重叠请求 (快速切换筛选/重试) 只允许最新一次写状态; 筛选变化或
+  // 卸载时 cleanup 递增序号, 让在途的旧响应/旧错误被丢弃, 不覆盖新筛选结果。
+  const loadSeqRef = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoadError(null);
     try {
       const data = await listAdvice({
         status: statusFilter || undefined,
         limit: 100,
       });
+      if (seq !== loadSeqRef.current) return;
       setItems(Array.isArray(data.items) ? data.items : []);
     } catch (e) {
+      if (seq !== loadSeqRef.current) return;
       setItems(null);
       setLoadError(errText(e));
     }
   }, [statusFilter]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { loadSeqRef.current += 1; };
+  }, [load]);
 
   useEffect(() => {
     if (!focusId || items === null) return;

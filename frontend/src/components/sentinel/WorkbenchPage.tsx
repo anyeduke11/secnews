@@ -23,7 +23,7 @@ import {
   type SlaRow, type WorkflowBrief,
 } from '../../api/workflow';
 import type { HotspotItem } from '../../types';
-import { fetchRolling24h, fetchPipe } from '../../shell/pipe';
+import { fetchRolling24h, fetchPipeStrict } from '../../shell/pipe';
 import type { PipeSnapshot } from '../../shell/types';
 import { SentinelShell } from '../../shell/AppShell';
 import { trackNav } from '../../lib/navTrack';
@@ -48,7 +48,9 @@ export function WorkbenchPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [pipe, setPipe] = useState<PipeSnapshot | null>(null);
-  // PRD §5.4: `?tab=` 透传 (设计演示写 tab=action, 兼容历史 tab=actions), URL 即视图状态
+  const [pipeLoading, setPipeLoading] = useState(true);
+  const [pipeError, setPipeError] = useState<string | null>(null);
+  // PRD §5.5 生产工作台追加批次: `?tab=` 透传 (兼容 tab=action / 历史 tab=actions), URL 即视图状态
   const tabParam = searchParams.get('tab');
   const tab: WorkTab = tabParam === 'action' || tabParam === 'actions' ? 'actions' : 'brief';
   const setTab = useCallback((next: WorkTab) => {
@@ -69,6 +71,7 @@ export function WorkbenchPage() {
   const [briefLoading, setBriefLoading] = useState(true);
   const [briefError, setBriefError] = useState<string | null>(null);
   const [hotspots, setHotspots] = useState<HotspotItem[]>([]);
+  const [hotspotsLoading, setHotspotsLoading] = useState(true);
   const [hotspotsError, setHotspotsError] = useState<string | null>(null);
   const [todayIntel, setTodayIntel] = useState<number | null>(null);
   const [intelError, setIntelError] = useState<string | null>(null);
@@ -131,6 +134,7 @@ export function WorkbenchPage() {
   }, []);
 
   const loadHotspots = useCallback(async () => {
+    setHotspotsLoading(true);
     setHotspotsError(null);
     try {
       const res = await listHotspots({ limit: 3 });
@@ -138,10 +142,30 @@ export function WorkbenchPage() {
     } catch (e) {
       setHotspots([]);
       setHotspotsError(errText(e, '资讯输入加载失败'));
+    } finally {
+      setHotspotsLoading(false);
+    }
+  }, []);
+
+  const loadPipe = useCallback(async () => {
+    setPipeLoading(true);
+    setPipeError(null);
+    try {
+      const snapshot = await fetchPipeStrict();
+      setPipe(snapshot);
+    } catch (e) {
+      // 诚实状态: fetchPipe 的上游失败不得被静默吞成 0 条源/空漏斗
+      setPipe(null);
+      setPipeError(errText(e, '分析工作流状态加载失败'));
+    } finally {
+      setPipeLoading(false);
     }
   }, []);
 
   const loadContext = useCallback(async () => {
+    setIntelError(null);
+    setKnowledgeError(null);
+    setReviewsError(null);
     const [ki, rv, ing] = await Promise.allSettled([
       listKnowledgeItems({ limit: 1 }),
       listDueReviews(50),
@@ -159,12 +183,12 @@ export function WorkbenchPage() {
 
   useEffect(() => {
     void loadBriefs();
-    void fetchPipe().then(setPipe).catch(() => {});
+    void loadPipe();
     void loadAdvice();
     void loadSlas();
     void loadHotspots();
     void loadContext();
-  }, [loadBriefs, loadAdvice, loadSlas, loadHotspots, loadContext]);
+  }, [loadBriefs, loadPipe, loadAdvice, loadSlas, loadHotspots, loadContext]);
 
   const runAnalysis = useCallback(async () => {
     setRunning(true);
@@ -172,26 +196,27 @@ export function WorkbenchPage() {
     try {
       await generateWorkflowBrief();
       await loadBriefs();
-      void fetchPipe().then(setPipe).catch(() => {});
+      void loadPipe();
       setTab('brief');
     } catch (e) {
       setRunError(e instanceof Error ? e.message : '生成简报失败');
     } finally {
       setRunning(false);
     }
-  }, [loadBriefs]);
+  }, [loadBriefs, loadPipe, setTab]);
 
   const brief = briefs[0] ?? null;
   const ability: AbilityCell[] = [
-    { label: '今日情报', value: todayIntel, note: '滚动 24h 收录', error: intelError },
-    { label: '知识库条目', value: knowledgeTotal, note: '全量总数', error: knowledgeError },
+    { label: '今日情报', value: todayIntel, note: '滚动 24h 收录', error: intelError, onRetry: loadContext },
+    { label: '知识库条目', value: knowledgeTotal, note: '全量总数', error: knowledgeError, onRetry: loadContext },
     {
       label: '待确认建议',
       value: adviceCounts ? sumAdviceCounts(adviceCounts, 'draft') : null,
       note: 'advice 草稿',
       error: adviceError,
+      onRetry: loadAdvice,
     },
-    { label: '到期复习', value: reviewsDue, note: 'SM-2 队列', error: reviewsError },
+    { label: '到期复习', value: reviewsDue, note: 'SM-2 队列', error: reviewsError, onRetry: loadContext },
   ];
 
   const goAction = useCallback((adviceId?: string) => {
@@ -258,6 +283,7 @@ export function WorkbenchPage() {
             briefError={briefError}
             onRetryBrief={loadBriefs}
             hotspots={hotspots}
+            hotspotsLoading={hotspotsLoading}
             hotspotsError={hotspotsError}
             onRetryHotspots={loadHotspots}
             advice={advice}
@@ -266,6 +292,9 @@ export function WorkbenchPage() {
             adviceError={adviceError}
             onRetryAdvice={loadAdvice}
             pipe={pipe}
+            pipeLoading={pipeLoading}
+            pipeError={pipeError}
+            onRetryPipe={loadPipe}
             onOpenHotspot={id => navigate(`/deep/hotspot/${id}`)}
             onGoIntel={() => navigate('/')}
             onGoAction={goAction}

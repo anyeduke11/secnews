@@ -150,4 +150,46 @@ describe('IntelPipelineCard', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(screen.getByRole('alert').textContent).toContain('闸门服务未就绪');
   });
+
+  it('加载中显示占位 — 而非假零计数; 数据到达后显示真实计数', async () => {
+    let resolveStatus: ((r: Response) => void) | undefined;
+    mockFetch.mockImplementation((url: string) => {
+      if (String(url).startsWith('/api/intel-gate/status')) {
+        return new Promise<Response>(resolve => { resolveStatus = resolve; });
+      }
+      return Promise.resolve(jsonResponse(ITEMS));
+    });
+    render(<IntelPipelineCard />);
+    const card = screen.getByTestId('intel-pipeline-card');
+    expect(card.textContent).toContain('加载中…');
+    const values = () => [...card.querySelectorAll('.sn-pipeline-stage strong')].map(el => el.textContent);
+    expect(values()).toEqual(['—', '—', '—', '—']);
+    expect(resolveStatus).toBeTruthy();
+    resolveStatus!(jsonResponse(STATUS));
+    await waitFor(() => expect(screen.getByText('127')).toBeTruthy());
+    expect(values()[0]).toBe('127');
+  });
+
+  it('加载失败 → 错误信息 + 重试按钮; 重试成功恢复计数', async () => {
+    let statusAttempts = 0;
+    mockFetch.mockImplementation((url: string) => {
+      const u = String(url);
+      if (u.startsWith('/api/intel-gate/status')) {
+        statusAttempts += 1;
+        if (statusAttempts === 1) return Promise.resolve(jsonResponse({ message: '闸门服务未就绪' }, 503));
+        return Promise.resolve(jsonResponse(STATUS));
+      }
+      return Promise.resolve(jsonResponse(ITEMS));
+    });
+    render(<IntelPipelineCard />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('闸门服务未就绪');
+    const retry = alert.querySelector('button') as HTMLButtonElement;
+    expect(retry).toBeTruthy();
+    expect(retry.textContent).toContain('重试');
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.getByText('127')).toBeTruthy());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(statusAttempts).toBe(2);
+  });
 });

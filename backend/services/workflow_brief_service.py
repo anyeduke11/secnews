@@ -225,9 +225,19 @@ def backfill(
     if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 30:
         raise InvalidParamException("days must be an integer in [1, 30]")
     end = _today() if end_date in (None, "") else _parse_day(end_date, "end_date")
+    # 先整体计算并校验日期窗口, 再开始落库: 合法但极小的 ISO 日期 (如 0001-01-01)
+    # 往前回填会触发 date 下溢 (OverflowError) → 统一转 400, 且不产生部分写入。
+    try:
+        dates = [
+            (end - timedelta(days=offset)).isoformat()
+            for offset in range(days - 1, -1, -1)
+        ]
+    except OverflowError:
+        raise InvalidParamException(
+            f"end_date 回填 {days} 天超出可表示日期范围 (下界 0001-01-01): {end_date}"
+        ) from None
     results = []
-    for offset in range(days - 1, -1, -1):
-        day = (end - timedelta(days=offset)).isoformat()
+    for day in dates:
         results.append(
             generate_daily(
                 brief_date=day, repo=brief_repo, ai_caller=ai_caller, source_tag="backfill"

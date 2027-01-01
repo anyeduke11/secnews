@@ -23,6 +23,8 @@ export interface AbilityCell {
   note: string;
   /** 该计数数据源请求失败时的原因 (诚实状态: 不把失败画成 0 或 —— 沉默) */
   error?: string | null;
+  /** 失败时的重试入口 (加载上下文/建议) */
+  onRetry?: () => void;
 }
 
 export interface ActionTabProps {
@@ -66,6 +68,7 @@ export function WorkActionTab(props: ActionTabProps) {
     slas, slasLoading, slaError, onRetrySlas, ability, knowledgeTotal, onGoAction,
   } = props;
   const doneRatio = adviceDoneRatio(adviceCounts);
+  const adviceRatioKnown = !adviceLoading && !adviceError && adviceCounts !== null;
 
   const go = (to: string, id: string) => {
     trackNav('card_click', { target: `work_card:${id}`, path: to, layer: 'work' });
@@ -78,7 +81,9 @@ export function WorkActionTab(props: ActionTabProps) {
       <div className="sn-panel" style={{ marginBottom: 16 }}>
         <div className="sn-panel-title">
           <h3>本周行动</h3>
-          <span className="mono">{slas.length} 项跟踪中</span>
+          <span className="mono" data-testid="work-sla-count">
+            {slasLoading ? '加载中…' : slaError ? '— 项跟踪中' : `${slas.length} 项跟踪中`}
+          </span>
         </div>
         {slaError ? (
           <div className="sn-inline-error" role="alert">
@@ -118,11 +123,27 @@ export function WorkActionTab(props: ActionTabProps) {
         </div>
         <div className="sn-ability-grid">
           {ability.map(cell => (
-            <div key={cell.label} className="sn-ability" data-error={cell.error ? 'true' : undefined}>
+            <div
+              key={cell.label}
+              className="sn-ability"
+              data-error={cell.error ? 'true' : undefined}
+              data-testid="ability-cell"
+              data-ability-label={cell.label}
+            >
               <small>{cell.label}</small>
               <strong>{cell.value === null ? '—' : cell.value}</strong>
               <div className="sn-meter"><i style={{ width: `${Math.min(100, cell.value ?? 0)}%` }} /></div>
-              <span>{cell.error ? `加载失败：${cell.error}` : cell.note}</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <span>{cell.error ? `加载失败：${cell.error}` : cell.note}</span>
+                {cell.error && cell.onRetry && (
+                  <button
+                    type="button"
+                    className="sn-ghostbtn"
+                    data-testid={`ability-retry-${cell.label}`}
+                    onClick={cell.onRetry}
+                  >重试</button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -148,8 +169,10 @@ export function WorkActionTab(props: ActionTabProps) {
             <p>基于当前信号与个人知识缺口生成，可随时调整。</p>
           </div>
           <div className="sn-mini-progress">
-            <span>{doneRatio.pct}% 完成</span>
-            <div className="sn-meter"><i style={{ width: `${doneRatio.pct}%` }} /></div>
+            <span data-testid="work-advice-progress">
+              {adviceLoading ? '加载中…' : adviceRatioKnown ? `${doneRatio.pct}% 完成` : '— 完成'}
+            </span>
+            <div className="sn-meter"><i style={{ width: adviceRatioKnown ? `${doneRatio.pct}%` : '0%' }} /></div>
           </div>
         </div>
         {adviceError ? (

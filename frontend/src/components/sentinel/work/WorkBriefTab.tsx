@@ -21,6 +21,7 @@ export interface BriefTabProps {
   briefError?: string | null;
   onRetryBrief?: () => void;
   hotspots: HotspotItem[];
+  hotspotsLoading?: boolean;
   hotspotsError?: string | null;
   onRetryHotspots?: () => void;
   advice: AdviceDraft[];
@@ -34,6 +35,9 @@ export interface BriefTabProps {
     funnel?: { stage: string; count: number }[] | null;
     queue?: { pending: number; running: number; error: number } | null;
   } | null;
+  pipeLoading?: boolean;
+  pipeError?: string | null;
+  onRetryPipe?: () => void;
   onOpenHotspot: (id: string) => void;
   onGoIntel: () => void;
   onGoAction: (adviceId?: string) => void;
@@ -60,8 +64,8 @@ function groupLines(lines: string[]): { list: boolean; texts: string[] }[] {
 
 export function WorkBriefTab(props: BriefTabProps) {
   const {
-    brief, briefLoading, briefError, onRetryBrief, hotspots, hotspotsError, onRetryHotspots,
-    advice, adviceCounts, adviceLoading, adviceError, onRetryAdvice, pipe,
+    brief, briefLoading, briefError, onRetryBrief, hotspots, hotspotsLoading, hotspotsError, onRetryHotspots,
+    advice, adviceCounts, adviceLoading, adviceError, onRetryAdvice, pipe, pipeLoading, pipeError, onRetryPipe,
   } = props;
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,10 +82,23 @@ export function WorkBriefTab(props: BriefTabProps) {
   };
   const lead = hotspots[0] ?? null;
   const parsed = brief ? parseBrief(brief.body_md) : null;
-  const stages = workStages(pipe?.funnel ?? null, sumAdviceCounts(adviceCounts, 'draft'));
+  // 加载中/失败时不要把未知计数画成 0: 未知一律传 null, 由 workStages 渲染占位。
+  const adviceDraftTotal = adviceLoading || adviceError || adviceCounts === null
+    ? null
+    : sumAdviceCounts(adviceCounts, 'draft');
+  const stages = workStages(pipe?.funnel ?? null, adviceDraftTotal);
   const confidence = confidenceOf((brief?.stats ?? null) as Record<string, unknown> | null);
+  const confidenceKnown = !briefLoading && !briefError;
+  const confidenceLabel = confidenceKnown ? confidence.label : '—';
+  const confidenceRatio = confidenceKnown ? confidence.ratio : null;
+  const confidenceNote = briefLoading
+    ? '简报加载中…'
+    : briefError
+      ? '简报加载失败，暂无置信度统计'
+      : confidence.note;
   const runlog = runlogLines(pipe);
   const doneRatio = adviceDoneRatio(adviceCounts);
+  const adviceRatioKnown = !adviceLoading && !adviceError && adviceCounts !== null;
   const minutes = brief ? readingMinutes(brief.body_md) : 0;
 
   return (
@@ -93,7 +110,15 @@ export function WorkBriefTab(props: BriefTabProps) {
         <div className="sn-context-icon" aria-hidden>◈</div>
         <div className="sn-context-info">
           <small>当前分析上下文 · CONTEXT</small>
-          <strong>{lead ? lead.title : (brief ? `今日简报 · ${brief.brief_date}` : '暂无上下文 — 先运行一次分析')}</strong>
+          <strong>
+            {lead
+              ? lead.title
+              : hotspotsLoading
+                ? '正在加载上下文 …'
+                : hotspotsError
+                  ? '上下文加载失败'
+                  : (brief ? `今日简报 · ${brief.brief_date}` : '暂无上下文 — 先运行一次分析')}
+          </strong>
           <div className="sn-context-target">
             <span className="sn-pill">个人安全知识库</span>
             <Icon name="arrow-right" size={14} aria-hidden="true" />
@@ -110,6 +135,18 @@ export function WorkBriefTab(props: BriefTabProps) {
           追问 Hotspot
         </button>
       </div>
+
+      {pipeError && (
+        <div className="sn-inline-error" role="alert" data-testid="work-pipe-error">
+          <span>分析工作流状态加载失败：{pipeError}</span>
+          {onRetryPipe && (
+            <button type="button" className="sn-ghostbtn" onClick={onRetryPipe}>重试</button>
+          )}
+        </div>
+      )}
+      {pipeLoading && !pipeError && (
+        <p className="sn-brief-empty" data-testid="work-pipe-loading">正在加载工作流状态 …</p>
+      )}
 
       {/* 四步工作流: 状态由真实 funnel 计数推导 */}
       <div className="sn-workflow" role="list" aria-label="分析工作流">
@@ -139,7 +176,7 @@ export function WorkBriefTab(props: BriefTabProps) {
             ) : (
               <h2>今日简报尚未生成</h2>
             )}
-            {brief && (
+            {brief && !briefError && (
               <div className="sn-brief-tags">
                 <span className="sn-pill"><span className="sn-dot" />{brief.source === 'deterministic' ? '确定性统计' : 'AI 摘要'}</span>
                 <span className="sn-pill">状态 {brief.status}</span>
@@ -175,7 +212,7 @@ export function WorkBriefTab(props: BriefTabProps) {
             </div>
           )}
 
-          {brief && (
+          {brief && !briefError && (
             <div className="sn-brief-footer">
               <span className="sn-modeline mono">MODEL: ai_hub · {brief.created_at.slice(0, 10)}</span>
               <div style={{ display: 'flex', gap: 7 }}>
@@ -196,7 +233,13 @@ export function WorkBriefTab(props: BriefTabProps) {
           <div className="sn-panel">
             <div className="sn-panel-title">
               <h3>行动清单</h3>
-              <span className="mono">{doneRatio.done} / {doneRatio.total} 已确认</span>
+              <span className="mono" data-testid="work-advice-ratio">
+                {adviceLoading
+                  ? '加载中…'
+                  : adviceRatioKnown
+                    ? `${doneRatio.done} / ${doneRatio.total} 已确认`
+                    : '— 已确认'}
+              </span>
             </div>
             {adviceError ? (
               <div className="sn-inline-error" role="alert">
@@ -228,10 +271,10 @@ export function WorkBriefTab(props: BriefTabProps) {
             <div className="sn-confidence">
               <div className="sn-confidence-row">
                 <span>情报确认率</span>
-                <strong>{confidence.label}{confidence.ratio !== null ? ` · ${(confidence.ratio * 100).toFixed(0)}%` : ''}</strong>
+                <strong>{confidenceLabel}{confidenceRatio !== null ? ` · ${(confidenceRatio * 100).toFixed(0)}%` : ''}</strong>
               </div>
-              <div className="sn-meter"><i style={{ width: `${(confidence.ratio ?? 0) * 100}%` }} /></div>
-              <div className="sn-confidence-note">{confidence.note}</div>
+              <div className="sn-meter"><i style={{ width: `${(confidenceRatio ?? 0) * 100}%` }} /></div>
+              <div className="sn-confidence-note">{confidenceNote}</div>
             </div>
             {runlog.length > 0 && (
               <div className="sn-runlog">
@@ -256,6 +299,8 @@ export function WorkBriefTab(props: BriefTabProps) {
                   <button type="button" className="sn-ghostbtn" onClick={onRetryHotspots}>重试</button>
                 )}
               </div>
+            ) : hotspotsLoading ? (
+              <p className="sn-brief-empty" data-testid="work-hotspots-loading">正在加载分析输入 …</p>
             ) : hotspots.length === 0 ? (
               <p className="sn-brief-empty">暂无资讯输入。</p>
             ) : (

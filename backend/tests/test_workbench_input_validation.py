@@ -85,6 +85,45 @@ class TestWorkflowBriefValidation:
         items = r.json()["items"]
         assert [i["id"] for i in items] == ["wb-2026-12-29", "wb-2026-12-30"]
 
+    def test_backfill_accepts_lower_bound_single_day(self, client) -> None:
+        """days=1, end_date=0001-01-01: 最小合法日期不向前推算, 可用且不越界。"""
+        r = client.post(
+            "/api/v1/workflow/briefs/backfill",
+            json={"days": 1, "end_date": "0001-01-01"},
+        )
+        assert r.status_code == 200, r.text
+        items = r.json()["items"]
+        assert [i["id"] for i in items] == ["wb-0001-01-01"]
+        assert items[0]["created"] is True
+
+    def test_backfill_accepts_minimum_safe_window(self, client) -> None:
+        """days=2, end_date=0001-01-02: 恰好覆盖 0001-01-01..0001-01-02 的安全下界。"""
+        r = client.post(
+            "/api/v1/workflow/briefs/backfill",
+            json={"days": 2, "end_date": "0001-01-02"},
+        )
+        assert r.status_code == 200, r.text
+        items = r.json()["items"]
+        assert [i["id"] for i in items] == ["wb-0001-01-01", "wb-0001-01-02"]
+        assert all(i["created"] is True for i in items)
+
+    @pytest.mark.parametrize("days", [2, 3])
+    def test_backfill_rejects_date_underflow_without_partial_writes(
+        self, client, days: int
+    ) -> None:
+        """合法格式但回填窗口越过 0001-01-01 → 400 INVALID_PARAM, 不落任何行。"""
+        r = client.post(
+            "/api/v1/workflow/briefs/backfill",
+            json={"days": days, "end_date": "0001-01-01"},
+        )
+        _assert_invalid(r, "end_date")
+        assert workflow_brief_service.list_briefs(limit=10) == []
+
+    def test_backfill_rejects_underflow_at_service_layer(self, temp_db) -> None:
+        with pytest.raises(InvalidParamException):
+            workflow_brief_service.backfill(days=3, end_date="0001-01-01")
+        assert workflow_brief_service.list_briefs(limit=10) == []
+
     def test_service_raises_invalid_param_for_bad_date(self) -> None:
         with pytest.raises(InvalidParamException):
             workflow_brief_service.generate_daily(brief_date="not-a-date")

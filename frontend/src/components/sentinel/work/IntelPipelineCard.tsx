@@ -22,10 +22,13 @@ export function IntelPipelineCard() {
   const [stats, setStats] = useState<GateStatusResponse | null>(null);
   const [samples, setSamples] = useState<IntelGateItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [runMsg, setRunMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const [s, items] = await Promise.all([
         getGateStatus(),
@@ -33,9 +36,13 @@ export function IntelPipelineCard() {
       ]);
       setStats(s);
       setSamples(items.items || []);
-      setError(null);
     } catch (e) {
+      // 失败/重试中不保留旧计数, 也不把未知画成 0
+      setStats(null);
+      setSamples([]);
       setError(e instanceof Error ? e.message : '流水线状态加载失败');
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -69,8 +76,8 @@ export function IntelPipelineCard() {
 
   const gate = stats?.gate;
   const enrich = stats?.enrich;
-  const total = gate ? gate.pending + gate.allowed + gate.rejected + gate.error : 0;
-  const readyRate = gate && total > 0 && enrich
+  const total = gate ? gate.pending + gate.allowed + gate.rejected + gate.error : null;
+  const readyRate = gate && total !== null && total > 0 && enrich
     ? Math.round(((enrich.ready + enrich.partial) / Math.max(1, gate.allowed)) * 100)
     : null;
 
@@ -78,18 +85,21 @@ export function IntelPipelineCard() {
     <section className="sn-panel sn-pipeline" aria-label="资讯准入流水线" data-testid="intel-pipeline-card">
       <div className="sn-panel-title">
         <h3>资讯准入流水线</h3>
-        <span>{error ? '未就绪' : running ? '运行中…' : '每 10 分钟自动推进'}</span>
+        <span>{error ? '未就绪' : loading ? '加载中…' : running ? '运行中…' : '每 10 分钟自动推进'}</span>
       </div>
 
       {error ? (
-        <p className="sn-brief-empty" role="alert">{error}</p>
+        <div className="sn-inline-error" role="alert" data-testid="intel-pipeline-error">
+          <span>流水线状态加载失败：{error}</span>
+          <button type="button" className="sn-ghostbtn" onClick={() => { void load(); }}>重试</button>
+        </div>
       ) : (
         <>
           <div className="sn-pipeline-stages">
             <Stage label="已收录" value={total} note="全部资讯" />
             <Stage
               label="已判别"
-              value={gate ? total - gate.pending : null}
+              value={gate && total !== null ? total - gate.pending : null}
               note={gate?.backlog
                 ? `待判别 ${gate.pending - gate.backlog} · 历史存量 ${gate.backlog}`
                 : `待判别 ${gate?.pending ?? '—'}`}

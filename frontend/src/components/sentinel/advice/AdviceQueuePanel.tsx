@@ -95,6 +95,8 @@ export function AdviceQueuePanel() {
   const [qaResults, setQaResults] = useState<Record<string, AdviceQaResult>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 列表加载错误与动作错误分离: 加载失败必须独占错误态 + 重试, 不得落进「暂无建议」空态
+  const [loadError, setLoadError] = useState<string | null>(null);
   // 驳回理由引导 (PRD §6.3「可选但强引导」): 点驳回先展开理由输入, 不强校验
   const [dismissTarget, setDismissTarget] = useState<string | null>(null);
   const [dismissReason, setDismissReason] = useState('');
@@ -125,7 +127,7 @@ export function AdviceQueuePanel() {
   }, [intelOptions, intelRef]);
 
   const load = useCallback(async () => {
-    setError(null);
+    setLoadError(null);
     try {
       const data = await listAdvice({
         status: statusFilter || undefined,
@@ -133,8 +135,8 @@ export function AdviceQueuePanel() {
       });
       setItems(Array.isArray(data.items) ? data.items : []);
     } catch (e) {
-      setItems([]);
-      setError(errText(e));
+      setItems(null);
+      setLoadError(errText(e));
     }
   }, [statusFilter]);
 
@@ -351,13 +353,29 @@ export function AdviceQueuePanel() {
           建议队列不可用 (unavailable): {error}
         </div>
       )}
-      {focusId && items !== null && !error && !items.some(d => d.id === focusId) && (
+      {focusId && !loadError && items !== null && !error && !items.some(d => d.id === focusId) && (
         <div className="text-xs mb-2" role="status" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }} data-testid="advice-focus-missing">
           未在当前建议列表中找到建议 {focusId}（可能已被筛选或归档）
         </div>
       )}
 
-      {items === null ? (
+      {loadError ? (
+        <div
+          className="text-sm p-3 rounded mb-2 flex items-center gap-2 flex-wrap"
+          role="alert"
+          data-testid="advice-load-error"
+          style={{ background: 'color-mix(in srgb, var(--color-warning) 14%, transparent)', color: 'var(--text-primary)' }}
+        >
+          <span>建议队列加载失败：{loadError}</span>
+          <button
+            type="button"
+            className="text-xs px-2 py-0.5 rounded border"
+            style={{ borderColor: 'var(--sn-line, var(--line))', color: 'var(--sn-ink, var(--text-primary))' }}
+            onClick={() => { void load(); }}
+            data-testid="advice-load-retry"
+          >重试</button>
+        </div>
+      ) : items === null ? (
         <div className="text-sm" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>加载中…</div>
       ) : items.length === 0 ? (
         <div className="text-sm" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>

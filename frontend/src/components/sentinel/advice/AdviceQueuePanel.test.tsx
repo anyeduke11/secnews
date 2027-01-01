@@ -158,6 +158,76 @@ describe('AdviceQueuePanel', () => {
     await waitFor(() => expect(screen.getByText(/暂无建议/)).toBeInTheDocument());
   });
 
+  it('列表加载失败 → 独占错误态 + 重试, 不出现「暂无建议」假空态; 重试成功恢复列表', async () => {
+    mockStore([draft('A1', 'protection', 'draft')]);
+    const base = mockFetch.getMockImplementation()!;
+    let listCalls = 0;
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/v1/advice?') && (init?.method ?? 'GET') === 'GET') {
+        listCalls += 1;
+        if (listCalls === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 503,
+            statusText: 'Service Unavailable',
+            json: () => Promise.resolve({ code: 'UNAVAILABLE', message: 'advice backend unavailable' }),
+          });
+        }
+      }
+      return base(url, init);
+    });
+    render(<AdviceQueuePanel />);
+    const alert = await screen.findByTestId('advice-load-error');
+    expect(alert).toHaveTextContent('建议队列加载失败');
+    expect(alert).toHaveTextContent('advice backend unavailable');
+    expect(screen.queryByText(/暂无建议/)).toBeNull();
+    expect(screen.queryByTestId('advice-row')).toBeNull();
+    const retry = screen.getByTestId('advice-load-retry');
+    expect(retry).toHaveTextContent('重试');
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    expect(screen.queryByTestId('advice-load-error')).toBeNull();
+    expect(screen.queryByText(/建议队列加载失败/)).toBeNull();
+    expect(listCalls).toBe(2);
+  });
+
+  it('?advice_id= 目标行在列表加载失败 → 重试恢复后仍定位并高亮', async () => {
+    window.history.replaceState({}, '', '/action?advice_id=A2');
+    try {
+      mockStore([draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'draft')]);
+      const base = mockFetch.getMockImplementation()!;
+      let listCalls = 0;
+      mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/v1/advice?') && (init?.method ?? 'GET') === 'GET') {
+          listCalls += 1;
+          if (listCalls === 1) {
+            return Promise.resolve({
+              ok: false,
+              status: 500,
+              statusText: 'Internal Server Error',
+              json: () => Promise.resolve({ message: 'advice list down' }),
+            });
+          }
+        }
+        return base(url, init);
+      });
+      render(<AdviceQueuePanel />);
+      const alert = await screen.findByTestId('advice-load-error');
+      expect(alert).toHaveTextContent('advice list down');
+      expect(screen.queryByText(/暂无建议/)).toBeNull();
+      expect(screen.queryByTestId('advice-focus-missing')).toBeNull();
+      fireEvent.click(screen.getByTestId('advice-load-retry'));
+      await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+      expect(document.querySelector('[data-advice-id="A2"]')?.getAttribute('data-focused')).toBe('true');
+      expect(document.querySelector('[data-advice-id="A1"]')?.getAttribute('data-focused')).toBeNull();
+      expect(screen.queryByTestId('advice-load-error')).toBeNull();
+      expect(screen.queryByTestId('advice-focus-missing')).toBeNull();
+      expect(listCalls).toBe(2);
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
   it('FR-3 三态化: low_relevance=1 行渲染「低相关」徽标, =0 行不渲染', async () => {
     mockStore([
       draft('LOW1', 'protection', 'draft', null, 1),

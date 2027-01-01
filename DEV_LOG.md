@@ -1,9 +1,37 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0603_DEV-0600.md`](docs/devlog/archive-DEV-0603_DEV-0600.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0604_DEV-0604.md`](docs/devlog/archive-DEV-0604_DEV-0604.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0620] 2027-01-01 · 安全 AI 工作台复核修复：回填日期下界 400 + 建议队列/工作台错误加载态闭合 + 文档授权留痕
+
+- **时间**: 2027-01-01
+- **类型**: 全栈复核修复（独立只读复核 FAIL 阻断项关闭：后端边界校验 + 前端错误/加载态 + PRD/审计授权留痕 + 回归测试）
+- **关联模块**: `frontend:workbench` / `frontend:action` / `frontend:shell-pipe` / `backend:workflow` / `docs:prd`
+- **关联文件**: `backend/services/workflow_brief_service.py`、`backend/tests/test_workbench_input_validation.py`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.test.tsx`、`frontend/src/components/sentinel/WorkbenchPage.tsx`、`frontend/src/components/sentinel/WorkbenchPage.test.tsx`、`frontend/src/components/sentinel/work/WorkBriefTab.tsx`、`frontend/src/components/sentinel/work/WorkBriefTab.test.tsx`、`frontend/src/components/sentinel/work/WorkActionTab.tsx`、`frontend/src/components/sentinel/work/WorkActionTab.test.tsx`、`frontend/src/components/sentinel/work/IntelPipelineCard.tsx`、`frontend/src/components/sentinel/work/IntelPipelineCard.test.tsx`、`frontend/src/shell/pipe.tsx`、`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`（新增 §5.5）、`docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-31.md`（新增，仅追加生产工作台批次留痕）、`DEV_LOG.md`、`DEV_LOG_INDEX.md`、`docs/devlog/archive-DEV-0604_DEV-0604.md`（split 生成）
+- **问题描述**: 独立只读复核对 `1ca01278` 判 FAIL，列出 4 类阻断：① 生产工作台前后端改动缺 owner 直接授权与范围留痕（PRD/对齐审计未记录追加批次；worker 分支基线缺主库未提交的 §5.4）；② `POST /api/v1/workflow/briefs/backfill` 对合法但极小的 ISO 日期（如 `days=2/3,end_date=0001-01-01`）在 `end - timedelta` 处 `OverflowError` → HTTP 500；③ `/action` 建议队列列表失败时先 `setItems([])` 再设错误，同时显示错误横幅与「暂无建议」空态且无重试；④ `/work` 的 `fetchPipe().catch(()=>{})` 静默吞失败、`IntelPipelineCard` 错误无重试且加载中显示假零「已收录 0」、SLA/brief/advice/hotspots/context 加载或失败期间出现 0 计数、context 失败无重试、`fetchRolling24h` 内部吞错导致「今日情报」失败不可见、hotspots 无 loading 态。
+- **实现思路**:
+  - 文档留痕：PRD 新增 §5.5「生产工作台追加批次（2027-01-01 owner 直接指令）」，写明本轮生产前后端改动获 owner 直接指令授权、原设计演示批 §5.4 仍只约束该设计演示批、不把生产工作台改动描述成设计演示包，并列出实际修改的 API/校验/前端错误态/深链范围与验收口径。worker 分支原无 `PRD_ALIGNMENT_AUDIT_2026-12-31.md` 与 §5.4（二者在主库工作区未提交），故新增审计文件仅承载本追加批次留痕并写明基线差异与合并依赖，不复制/不改写主库未提交内容；§5.5 编号为合并后的 §5.4 预留位置。AGENTS.md 根规则已核对：先改权威 PRD、同步审计留痕、DEV_LOG 按双层结构维护，无规则冲突或新增门禁。
+  - 后端下界校验：`backfill` 在调用 `generate_daily` 前先整体计算并校验日期窗口，捕获 `date` 下溢 `OverflowError` 转 `InvalidParamException("end_date 回填 N 天超出可表示日期范围 (下界 0001-01-01): …")` → 400 `INVALID_PARAM`；校验先于循环，失败时零落库。最小合法边界保留：`days=1,end_date=0001-01-01` 与 `days=2,end_date=0001-01-02` 可用。
+  - 建议队列：拆出独立 `loadError` 状态，列表加载失败时 `items=null` 走独占错误分支（后端 message + `重试` 按钮），不再落入「暂无建议」；动作错误仍走原 `error` 横幅。重试成功列表恢复，`?advice_id=` 的定位/高亮/滚动在 `items` 变化后照常生效。
+  - 工作台：新增 `pipeLoading/pipeError/loadPipe`，改用严格口径 `fetchPipeStrict`（源健康或管线统计任一失败即抛错，壳心跳仍用宽容 `fetchPipe`）；`WorkBriefTab` 展示管道错误 + 重试，加载/失败时阶段计数传 `null` 不画 0、runlog 不显示假零；`IntelPipelineCard` 加载时四格显示 `—`、失败显示错误 + 重试；`WorkActionTab` 的 SLA 计数与建议完成率在 loading/error 显示「加载中… / —」；`AbilityCell` 增加 `onRetry`，context 三格与待确认建议格均可点击重试；`WorkbenchPage` 新增 `hotspotsLoading`，`WorkBriefTab` 加载时显示「正在加载分析输入 …」占位而非「暂无资讯输入」；`fetchRolling24h` 不再吞错，使「今日情报」失败可见；`loadContext` 重试前清空错误、失败置 null 不显示假零。
+- **核心变更**:
+  - 后端：`workflow_brief_service.backfill` 预计算日期窗口 + 下溢转 400；`test_workbench_input_validation.py` 新增 5 例（`days=2/3,end_date=0001-01-01` 与 `days=3,end_date=0001-01-02` 400 且无脏行、service 层 400、`days=1,end_date=0001-01-01` 与 `days=2,end_date=0001-01-02` 200；service 层用例显式使用 `temp_db` 隔离）。
+  - 前端：`shell/pipe.tsx` 新增 `fetchPipeStrict` 并让 `fetchRolling24h` 上抛错误；`AdviceQueuePanel` 列表错误独占 + 重试；`WorkbenchPage`/`WorkBriefTab`/`WorkActionTab`/`IntelPipelineCard` 补齐 pipe/hotspots/context/SLA/brief 的 loading/error/retry 与计数占位；新增/扩展 19 个 vitest 用例。
+  - 文档：PRD §5.5 + 新增 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-31.md`（追加批次留痕）；本条 DEV_LOG 后按规则 split（15 条 → 保留 14 条，DEV-0604 归档）。
+- **测试验证**（本轮实测，后端使用 `/Users/duke/Documents/hotspot/.venv/bin/python3`）:
+  - 后端基线（改前）：`test_workbench_input_validation.py + test_workflow_brief_service.py` **31 passed**（4.59s）；前端受影响 5 文件 **55 passed**（1.31s）。
+  - 后端改后：定向 17 文件（输入校验/简报/advice/SLA/approval flow/workbench KPI/intel gate/大文件与 API 层守卫）**154 passed**（17.81s）；全量 `pytest backend/tests/ -q --tb=short` → **38 failed / 5514 passed / 15 skipped / 4 errors**（450.39s；失败/错误集合与改前基线 `/tmp/baseline-be-full.log` 逐条 diff 为空（42 条），对比证据 `/tmp/reviewfix-be-failset-diff.txt`；通过数较基线 5482 +32 = DEV-0619 +25 + 本批 +5 + 2 条原 skipped 本次通过）。
+  - 后端门禁：`ruff check backend/ scripts/` → All checks passed；`scripts/generate_meta.py --check` → OK（services 159）；`scripts/generate_agent_docs.py --check` → OK；`scripts/harness_analyze.py --check` → warnings 0、errors 1（`skills_dir_missing`：`.agents/skills` 被 gitignore、本工作树不存在，属仓库既有环境问题，与本批无关）。
+  - 前端改后：`npx tsc --noEmit` exit 0；`npx vitest run` **136 files / 1015 passed**（12.68s，+19 新用例）；`npx vite build` exit 0（built in 2.44s，既有 >500KB chunk warning）。
+  - 隔离环境回归（临时库 `/tmp/hotspot-worker-iso/hotspot-b.db` + 隔离后端 :8125 + vite :8899，`HOTSPOT_CATCHUP_ON_STARTUP=0 HOTSPOT_DISABLE_SCHEDULER=1`，未触碰活库/生产服务）：API 9/9（`days=2/3,end_date=0001-01-01` 与 `days=3,end_date=0001-01-02` → 400 `INVALID_PARAM` 且 `/briefs` 无脏行；`days=1,end_date=0001-01-01` 与 `days=2,end_date=0001-01-02` → 200；advice 列表 200 / 非法枚举 400；SLA 200）；Playwright Chromium 1440×1000 **35/35** 断言通过（`/action` 列表失败独占错误 + 重试恢复 + `advice_id` 目标行高亮入视口；`/work` 管道失败错误 + 重试恢复 runlog、阶段不画假零；hotspots loading 占位 + 失败重试；`?tab=action` 深链与 URL 双向同步；context 失败错误 + 重试恢复；SLA/brief 加载占位；去行动带 `advice_id` 高亮；无 pageerror）。
+- **潜在风险**:
+  - 工作台现在同时存在壳 `PipeProvider` 的宽容 `fetchPipe` 与页面级严格 `fetchPipeStrict`，`/work` 首载会多拉一次源健康/管线统计（未合并进 PipeContext，以免改变壳层降级语义）；后续可把严格结果经 context 共享。
+  - `fetchRolling24h` 由「失败返回 null」改为「失败抛错」，当前唯一调用方是 `WorkbenchPage`；若后续新增调用方需自行处理 rejection。
+  - 文档合并依赖：主库工作区有未提交的 PRD §5.4 与同名审计正文、DEV-0617/0618；合并时需保留主库 §5.4 边界，把本批 §5.5 与审计追加节并入，并以主库为基准重放 DEV-0620 后重跑 split。
+  - 前端仅实测 Chromium 1440×1000；错误态由 Playwright 路由注入 503 验证（真实后端仅用于 200 与回填 400 路径），未做 Firefox/WebKit/移动端与像素级视觉回归。
+  - 后端全量存量失败与基线一致（见上），非本批引入；独立只读 reviewer 复核门禁需由 coordinator 在集成前派发。
 ## [DEV-0619] 2027-01-01 · 安全 AI 工作台全栈收口：工作台输入校验 400 闭环 + 诚实错误态/重试 + URL 深链与建议定位 + 简报 H1 剥壳
 
 - **时间**: 2027-01-01
@@ -334,34 +362,3 @@
   - ① 根因（工具回合 503）未修，`api.error_rate_pct` critical 仍每小时产生（红线，owner 决策）；
   - ② `llm_cache` 仍可能缓存坏响应 24h（本轮只让解析器能救这一例；若坏的是别的形态仍会失败）——观察池；
   - ③ 未重启后端（活进程为旧代码），修复需 coordinator 重启后生效；未 push / 未打 tag。
-## [DEV-0604] 2026-12-26 · v0.11.0 R1 剃刀批次「死面收口」（旧 KL legacy 13 + /api/v1/signals 转 410、删实现、session-keys 清理脚本、零消费审计修两类假阳性）
-
-- **时间**: 2026-12-26
-- **类型**: 死面收口（代码删除 + 410 垫片 + 审计工具修正 + 运维脚本）
-- **关联模块**: `backend:api`, `backend:license`, `backend:agent-engine`, `scripts:audit`, `scripts:cleanup`, `docs:v0.11.0-razor`, `tests`
-- **关联文件**: `backend/retired_shims.py`（新，退役前缀表 + 注册函数从 main.py 抽出）、`backend/main.py`（844→549 行）、`backend/api/kl_pipeline_api.py`（241→120 行）、`backend/api/reports.py`、`backend/api/secnews_dashboard_api.py`、`backend/api/v1_signals_api.py`（清空 handler）、`backend/license/gate.py`、`scripts/cleanup_session_keys.py`（新）、`scripts/audit_zero_consumption_endpoints.py`、`scripts/t085_golden_walkthrough.py`、`docs/audit/zero_consumption_2026-12-26.json`（新快照）、`backend/tests/test_zero_consumption_guard.py` / `test_kl_path_traversal.py` / `test_v1_signals_api.py` / `test_fr16_license.py` / `test_api_layer_guard.py` / `test_cleanup_session_keys.py`（新）
-- **问题描述**: RAZOR §4「死面收口」R1 五项——① 旧 KL legacy 13 已隐藏但实现仍在（应 410 + 删实现）；② `/api/v1/signals` 停写 24 天+ 仍返回 200；③ `_LOCKED_PREFIXES` 仍留已 410 的 `/api/agents` 行；④ `session-keys.json` 无 TTL 清理机制；⑤ 零消费审计 strict 有 8 条常量基址 + 1 条中段动态参数假阳性。
-- **实现思路**:
-  - **410 垫片收口而非 404**：沿用 main.py 既有五键信封（`detail/code=E_GONE/deprecated_since/replacement/sunset_date`），「已退役」须可与「从未存在」区分；replacement 按 `zero_consumption_disposition_2026-12-22.md` §1。前缀取最具体值 + 依赖「真实路由先于垫片」注册序，保证不吞存活面（reports/…/overview、secnews/stats、kl/pipeline/stats 等实测仍 200）。
-  - **main.py 减重**：退役前缀表 + 注册函数原样搬到 `backend/retired_shims.py`（main.py re-export 兼容既有 import）。落 `backend/` 顶层而非 `backend/api/`（后者 ≤150 行硬规则，本表约 300 行）；不在 `generate_meta` 的 `API_ROUTER_SOURCES` 内，router 计数不受影响。
-  - **审计工具修假阳性**：① 先提取 `const NAME='/api/...'` 常量，把模板 `${NAME}` 还原为基址；② 模板按 `/` 分段（`${...}` 视作单段通配），与端点段数相等时逐段对齐，端点 `{param}` 可由模板动态段填充、或由字面段填充**仅当该 param 之后全为 param**（中段动态值）；③ 修脚本自污染（扫描排除审计脚本自身）。`--no-fix` 保留旧 74 口径对照。
-  - **session-keys 清理**：默认 dry-run、`--apply` 才写、按 `updated_at` 保留近 30 天、写前 `.<ts>.bak` 备份、原子替换 0600。
-- **核心变更**:
-  - `backend/retired_shims.py` 新增 13 条 410 前缀（旧 KL 9 + reports 2 + secnews 2）+ `/api/v1/signals`；删 9 个 kl handler、reports daily/monthly、secnews feed/knowledge、v1_signals handler。
-  - `_LOCKED_PREFIXES` 删 `/api/agents`；`test_fr16_license` 钉值同步删 + 加「写=None」断言。
-  - `audit_zero_consumption_endpoints.py`：strict 零消费 74→65；输出非前端消费 9 条（MCP 7 + builtin_fetch 2）单列；新快照 `docs/audit/zero_consumption_2026-12-26.json`。
-  - `scripts/cleanup_session_keys.py` + 5 用例；`test_api_layer_guard` 删 `kl_pipeline_api.py` 行数豁免（241→120 达标）。
-- **测试验证**（本轮实跑）:
-  - 后端全量 `.venv/bin/python3 -m pytest backend/tests/` → **5,455 passed / 5 skipped**（550.18s），0 failed（基线 ≥5,441）
-  - 前端 `npx vitest run` → **132 files / 946 passed**；`npx tsc --noEmit` rc=0
-  - 门禁：`generate_meta.py --check` OK（58/19/**85**/158/79/169/21，均不变）· `generate_agent_docs.py --check` OK · `check_prose_numbers.py --check` OK
-  - OpenAPI `backend.main.app.openapi()` → **345 paths / 394 operations**（原 346/395，−1 = /api/v1/signals）
-  - 13 条 legacy + /api/v1/signals 经 TestClient 逐条 → **410 + 五键信封**（实测打印全 `code=E_GONE`）；存活端点（daily/monthly/overview、secnews/stats、kl/pipeline/stats、kl/inbox/list）→ **200**
-  - `wc -l backend/api/kl_pipeline_api.py` → **120**（≤150）；`backend/main.py` → 549（<800）
-  - 审计：strict **74→65**（−8 常量基址 −1 中段动态，0 回归，9 flips 逐条核对）；`--no-fix` 复现 **74**；非前端消费 **9** 条单列
-  - `scripts/cleanup_session_keys.py`（活库 dry-run）→ 638 键全在 30 天窗内（最老 23.8 天），**剪除 0**，无需 apply
-- **潜在风险**:
-  - ① 旧外部客户端从「可用」变 410（13 + signals）；仓库内零消费证据成立，但仓库外无法证明；
-  - ② `v1_signals`/`v1_subjects` 两表仍保留（DROP 属数据迁移 162，另批）；
-  - ③ 决策卡 4=B 后半「零消费数不得增加」CI 守卫未落地（须钉随前端/端点变动的绝对基线 = 脆弱基线，与「不加脆弱基线」冲突），登记下批待办；
-  - ④ 未 push、未打 tag、未建 PR；未 DROP 表、未动 MCP 21 工具面与 `mcp_tool_registry`、未改 410 五键信封格式、未新增端点。

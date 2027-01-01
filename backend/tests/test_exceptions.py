@@ -118,9 +118,11 @@ def test_source_unavailable_response(client):
 def test_unhandled_exception_response(client):
     """未捕获异常走 general_exception_handler: 钉住真实 500 扁平信封形状。
 
-    前端 apiFetch / 工作台错误态按 {code, message} 读取; 浏览器矩阵用
-    503 注入模拟故障, 该形状即其真实对照 (code=error_code=INTERNAL,
-    retryable=true, message=Internal server error, trace_id, version)。
+    前端 apiFetch / 工作台错误态按 {code, message} 读取。浏览器矩阵的临时
+    故障 app 复用真实 backend.main:app + 本处理器捕获该真实 500 响应体, 注入
+    /action (桌面+移动) 与 /work 管道错误 (仅桌面) 场景; 其余场景保留 503
+    合成信封作为对照。形状: code=error_code=INTERNAL, retryable=true,
+    message=Internal server error, trace_id(32hex), version。
     """
     r = client.get("/raise/general")
     assert r.status_code == 500

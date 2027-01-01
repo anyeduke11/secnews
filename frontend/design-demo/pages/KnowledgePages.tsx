@@ -424,4 +424,3 @@ function KnowledgeLibraryContent() {
 export function KnowledgeLibraryPage() {
   return <ScenarioBoundary layout="cards"><KnowledgeLibraryContent /></ScenarioBoundary>
 }
-

@@ -358,3 +358,53 @@ def test_first_open_caches_connection_after_creating_db_file(tmp_path, monkeypat
         assert second.execute("SELECT 1").fetchone()[0] == 1
     finally:
         db.close_db()
+
+
+def test_get_connection_reopens_when_cold_file_replaced(tmp_path, monkeypatch):
+    """cold 库文件被删除/替换 (inode 变化) 后, 已缓存连接必须重开并重新 ATTACH 新文件。"""
+    monkeypatch.setattr(config, "db_path", tmp_path / "main-cold-swap.db")
+    monkeypatch.setattr(config, "warm_db_path", tmp_path / "warm-none.db")
+    cold = tmp_path / "cold-swap.db"
+    monkeypatch.setattr(config, "cold_db_path", cold)
+    db.close_db()
+    _make_marker_db(cold, "old")
+    try:
+        conn = db.get_connection()
+        assert conn.execute("SELECT v FROM cold.marker").fetchone()[0] == "old"
+        for p in (cold, cold.with_name(cold.name + "-wal"), cold.with_name(cold.name + "-shm")):
+            if p.exists():
+                p.unlink()
+        _make_marker_db(cold, "new")
+        reopened = db.get_connection()
+        assert reopened is not conn
+        assert reopened.execute("SELECT v FROM cold.marker").fetchone()[0] == "new"
+    finally:
+        db.close_db()
+
+
+def test_get_connection_attaches_warm_and_cold_created_after_first_open(tmp_path, monkeypatch):
+    """warm/cold 首次打开时不存在 (未 ATTACH) → 文件随后出现必须使缓存失效并补 ATTACH。"""
+    main = tmp_path / "main-late-attach.db"
+    warm = tmp_path / "late-warm.db"
+    cold = tmp_path / "late-cold.db"
+    monkeypatch.setattr(config, "db_path", main)
+    monkeypatch.setattr(config, "warm_db_path", warm)
+    monkeypatch.setattr(config, "cold_db_path", cold)
+    db.close_db()
+    try:
+        conn = db.get_connection()
+        attached = {r[1] for r in conn.execute("PRAGMA database_list").fetchall()}
+        assert attached == {"main"}, f"warm/cold 文件不存在时不应 ATTACH: {attached}"
+        assert not warm.exists() and not cold.exists()
+
+        _make_marker_db(warm, "late-warm")
+        _make_marker_db(cold, "late-cold")
+
+        reopened = db.get_connection()
+        assert reopened is not conn
+        attached2 = {r[1] for r in reopened.execute("PRAGMA database_list").fetchall()}
+        assert {"main", "warm", "cold"} <= attached2
+        assert reopened.execute("SELECT v FROM warm.marker").fetchone()[0] == "late-warm"
+        assert reopened.execute("SELECT v FROM cold.marker").fetchone()[0] == "late-cold"
+    finally:
+        db.close_db()

@@ -1,9 +1,39 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0608_DEV-0608.md`](docs/devlog/archive-DEV-0608_DEV-0608.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0609_DEV-0609.md`](docs/devlog/archive-DEV-0609_DEV-0609.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0623] 2027-01-01 · 安全 AI 工作台 PR #1 复核 FAIL 修复：建议队列动作+筛选切换 stale-filter 竞态 + 文档口径/EOF 卫生 + 冷库缓存回归
+
+- **时间**: 2027-01-01
+- **类型**: 复核修复（阻断项修复 + 测试补充 + 文档/分析口径校正 + PR 累计 diff 卫生）
+- **关联模块**: `frontend:advice-queue` / `frontend:tests` / `frontend:design-demo` / `backend:tests` / `docs:test-cases` / `docs:devlog`
+- **关联文件**: `frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.test.tsx`、`docs/test-cases/TEST_CASE_ARCHIVE.md`、`backend/tests/test_exceptions.py`、`backend/tests/test_db.py`、`frontend/design-demo/pages/KnowledgePages.tsx`、`frontend/design-demo/pages/KnowledgeReadingPages.tsx`、`DEV_LOG.md`、`DEV_LOG_INDEX.md`、`docs/devlog/archive-DEV-0609_DEV-0609.md`（split 生成）
+- **问题描述**: 独立只读复核 PR #1（head `95a4e70f`，报告 `/tmp/hotspot-review-report.md`）结论 **FAIL**：① [高] `AdviceQueuePanel` 的 `load` 是 `useCallback(..., [statusFilter])`，闭包捕获旧筛选；`generate/generateBatch/act/adopt/runQa` 五个动作在 `await` 后调用的是动作开始那次渲染的旧 `load()`，当用户在慢动作进行中切换筛选时，动作完成会以旧筛选重载并 `setLoadError(null)`，成为「最新」请求绕过 `loadSeqRef` 守卫，把当前筛选列表覆盖回旧筛选结果并清掉当前错误态（复核临时用例复现：下拉 confirmed 但列表 3 行）；② 文档口径过度：`TEST_CASE_ARCHIVE.md` 与分析把 `/work` 管道错误场景写成「桌面/移动 × 3 引擎」，实际矩阵 `scenarioPipeErrorRetry` 仅桌面调用，滚动入视口与运行期 query 切换亦仅桌面断言；③ 数字/注释偏差：3 文件后端定向实为 36 passed（分析误写 35）、`test_exceptions.py` docstring 仍写「矩阵用 503 注入」；④ PR 累计范围 `git diff --check origin/main..HEAD` exit 2（`frontend/design-demo/pages/KnowledgePages.tsx:427`、`KnowledgeReadingPages.tsx:669` EOF 多余空行，由 `8dfde1f5` 带入）；⑤ 连接缓存缺 cold inode 替换、warm/cold 首次不存在后出现的独立回归。
+- **实现思路**:
+  - **stale-filter 竞态修复**：新增 `statusFilterRef`，在筛选重载 effect 中同步 `statusFilterRef.current = statusFilter`；`load` 改为稳定 `useCallback(async () => {...}, [])`，**调用时**读取 `statusFilterRef.current` 作为 `status` 参数；筛选重载 effect 依赖 `[statusFilter, load]`（cleanup 仍递增 `loadSeqRef` 使在途旧请求失效）。五个动作在 `await` 后调用同一稳定 `load()`，必然使用当前筛选；`loadSeqRef` 继续保证只有最新一次请求写 `items`/`loadError`。不禁用筛选下拉（保留动作进行中切换筛选的交互），从根因消除旧筛选闭包。
+  - **回归测试（`AdviceQueuePanel.test.tsx` +5，共 30 passed）**：① 慢速 generate 中切筛选 → 动作完成后的 GET 带 `status=confirmed`、列表/下拉一致、旧筛选结果（GEN1/A1）不覆盖；② 慢速 adopt 中切筛选 → 动作后 GET 同样用当前筛选，采纳行以 confirmed 出现在当前列表；③ 动作中切筛选后当前筛选 GET 失败 → 动作完成仍按当前筛选重载、错误态不被清成「暂无建议」假空态；④ 动作完成后当前筛选重载失败 → 更早在途 GET 迟到失败不覆盖当前错误文案；⑤ 旧筛选 GET 成功迟到不清当前错误态。**验证测试有效性**：临时把旧实现与测试同目录运行 → **4 failed / 26 passed**（4 个动作交错用例在旧实现上失败），修复后 **30 passed**。
+  - **文档/卫生**：`TEST_CASE_ARCHIVE.md` 更正为「`/action` 桌面+移动 × 3 引擎；`/work` 管道错误仅桌面 × 3 引擎；滚动入视口与运行期 `?advice_id=` 切换仅桌面断言（移动只断言错误态→重试恢复→目标行高亮）」，并更正 e2e 耗时口径（首次 54.2s / 最终复跑 53.1s / 独立复核 54.5s）；`test_exceptions.py` docstring 改为「临时故障 app 复用真实 `backend.main:app` 捕获真实 500，注入 `/action`（桌面+移动）与 `/work` 管道（仅桌面），其余保留 503 合成信封」；`/tmp/hotspot-first-principles-analysis.md` 更新 §1.2/§1.3/§2.2/§2.3/§6.1/§7/§8（补动作+筛选切换真实竞态与修复后结论、删除「不会用旧响应覆盖新状态」错误绝对表述、校正 36/40 数字与矩阵覆盖口径）；清理 `KnowledgePages.tsx`/`KnowledgeReadingPages.tsx` EOF 多余空行（不改设计内容）。
+  - **缓存回归（`test_db.py` +2，共 7 个缓存回归）**：`test_get_connection_reopens_when_cold_file_replaced`（cold 文件 inode 替换后重开并重新 ATTACH 新文件）；`test_get_connection_attaches_warm_and_cold_created_after_first_open`（首连时 warm/cold 不存在 → 仅 `main` ATTACH；文件随后出现 → 缓存失效重开并补 ATTACH，读到两库 marker）。
+- **核心变更**:
+  - 前端：`AdviceQueuePanel.tsx` `load` 稳定化 + `statusFilterRef` 调用时读最新筛选；`AdviceQueuePanel.test.tsx` +5 竞态用例（文件 30 passed；全量 vitest 137 files / 1034 passed，较上轮 1029 +5）。
+  - 后端测试：`test_db.py` +2 缓存回归（定向 3 文件 38 passed / 4 文件 42 passed）；`test_exceptions.py` 仅 docstring 更新（断言不变）。
+  - 文档/格式：`docs/test-cases/TEST_CASE_ARCHIVE.md` 口径校正；`frontend/design-demo/pages/KnowledgePages.tsx`、`KnowledgeReadingPages.tsx` 删除 EOF 多余空行（`git diff --check origin/main` 由 exit 2 → 0）；本条目 + split 索引/归档。
+- **测试验证**（本轮实测，`.venv` = `/Users/duke/Documents/hotspot/.venv`）:
+  - **后端定向**：`/Users/duke/Documents/hotspot/.venv/bin/python3 -m pytest backend/tests/test_db.py backend/tests/test_exceptions.py backend/tests/test_large_file_guard.py -q -p no:cacheprovider` → **38 passed**（2.15s）；加 `backend/tests/test_warm_knowledge_selfheal.py` → **42 passed**（2.35s）。
+  - **后端全量**（因改后端测试）：`pytest backend/tests/ -q --tb=short -rs -p no:cacheprovider` → **0 failed / 5565 passed / 15 skipped / 0 errors**（477.16s，exit 0；`/tmp/hotspot-round3-be-full.log`；较 DEV-0622 5563 +2 新用例；15 skipped 口径同前：工作树缺主库 gitignored 本地夹具/活服务依赖）。
+  - **前端定向**：`cd frontend && ./node_modules/.bin/vitest run src/components/sentinel/advice/AdviceQueuePanel.test.tsx` → **30 passed**（文件 1 passed）。
+  - **前端全量**：`./node_modules/.bin/tsc --noEmit` → exit 0；`./node_modules/.bin/vitest run` → **137 files / 1034 passed**（11.92s，exit 0；`/tmp/hotspot-round3-vitest.log`）；`./node_modules/.bin/vite build --logLevel error` → exit 0。
+  - **旧全量 e2e（隔离空库）**：`PATH="/Users/duke/Documents/hotspot/.venv/bin:$PATH" HOTSPOT_E2E_ISOLATED=1 HOTSPOT_E2E_FRONTEND_PORT=8901 HOTSPOT_E2E_BACKEND_PORT=8133 HOTSPOT_E2E_TMP_DIR=<tmp> ./node_modules/.bin/playwright test --reporter=list` → **28 passed**（53.4s，exit 0；`/tmp/legacy-e2e-r3.log`）。
+  - **浏览器矩阵**：`HOTSPOT_MATRIX_PYTHON=/Users/duke/Documents/hotspot/.venv/bin/python3 HOTSPOT_MATRIX_SHOTS_DIR=/tmp/hotspot-browser-matrix-r3 node scripts/workbench-browser-matrix.mjs` → **234/234 passed**（failed=0；api 12 + chromium 74 + firefox 74 + webkit 74；57 张截图 + `matrix-report.json` 于 `/tmp/hotspot-browser-matrix-r3/`，日志 `/tmp/workbench-matrix-r3.log`）。
+  - **设计演示包**：`npm run design:demo:typecheck` → exit 0；`npm run design:demo:guards` → **15 passed**；`npm run design:demo:build` → exit 0（536ms）；`./node_modules/.bin/playwright test --config playwright.design-demo.config.ts --reporter=list` → **24 passed**（42.2s，exit 0；`/tmp/design-demo-r3-e2e.log`）。
+  - **静态门禁**：`git diff --check origin/main`（工作树累计）→ exit 0；`.venv/bin/ruff check backend/ scripts/` → All checks passed；`generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 85 / services 159 / core_routers 79 / migrations 169 / mcp_tools 21）；`generate_agent_docs.py --check` → OK；`harness_analyze.py --check` → skills 17 / errors 0 / warnings 5 / waivers 5；`.venv/bin/pre-commit run --all-files` → **6/6 hooks Passed**（ruff、generate_meta、harness_analyze、frontend tsc、ci-workflows、gitleaks），exit 0（`/tmp/hotspot-round3-gates.log`、`/tmp/hotspot-round3-precommit.log`）。
+- **潜在风险**:
+  - 连接缓存残余（未变）：显式事务中 warm/cold 变化会关闭连接回滚；调用方绕过 `close_db()` 直接 `conn.close()` 后缓存仍命中已关闭连接；加密 cold 仅 `.enc` 在线轮换不触发失效（键跟踪 `.db` 路径/inode，仅 `.enc` 存在时为 None）。生产 warm/cold 启动期固定，属可接受残余。
+  - 15 skipped 口径同 DEV-0622：10 条因干净工作树缺主库 gitignored 本地夹具（CI/新环境同样跳过），5 条主库同样跳过。
+  - 矩阵 `/work` 管道错误场景仍仅桌面 × 3 引擎（移动 `/work` 仅深链/占位/横向溢出断言）；归档与分析已按实记录，未扩矩阵代码。
+  - `.agents`/`.venv` 软链仅本机门禁/测试前置，未纳入提交；`.agents` 被 `.gitignore` 忽略，干净 checkout 跑 `harness_analyze` 会报 `skills_dir_missing`（需自备或软链）。
 ## [DEV-0622] 2027-01-01 · 安全 AI 工作台未实现项收口 + 第一性原理分析落地：连接缓存含附着库键 + 建议队列请求守卫 + 真实 500/溢出/原生 Safari/旧 e2e 验证 + PR 准备
 
 - **时间**: 2027-01-01
@@ -355,34 +385,3 @@
   - ③ `finish_action` 未改：其路径无 `asyncio.run`（状态机纯同步），非同类缺陷。
   - ④ 候选 1 的「`_valid_body_ops` id 类字段从临时库取真实 id」泛化未做（范围外/后续候选），本轮仅按 by-hotspot 专项 + route_smoke 回钉覆盖。
   - ⑤ 活后端仍是旧代码（98ca5ea5），未重启；修复需下次重启部署后生效。
-## [DEV-0609] 2026-12-28 · P2 批次 C：告警 ack 规则（未 ack 535→29）+ 410 错方法 405 + mcp 兼容键隐藏 + 3 处缺测补上
-
-- **时间**: 2026-12-28
-- **类型**: 产品规则落地（告警 ack）+ UX 修正 ×2 + 缺测补上 ×3 + 根因复核
-- **关联模块**: `backend:services`, `backend:scheduler/jobs`, `backend:api`, `backend:extensions`, `backend:agent_engine`, `backend:tests`, `scripts:cleanup`, `docs:audit`
-- **关联文件**: `backend/services/observability_alert_service.py`、`backend/scheduler/jobs/observability.py`、`backend/scheduler/jobs/job_outguard.py`、`backend/retired_shims.py`、`backend/extensions/__init__.py`、`backend/api/settings_flags_api.py`、`backend/agent_engine/agentdir.py`、`scripts/cleanup_session_keys.py`、`docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-28.md`（新）、`docs/v0.11.0/V0.11.0_PRD.md`（FR-9 规则注记）、`backend/tests/test_alert_ack_rules.py`（新，7）、`backend/tests/test_audit_zero_consumption_seg_match.py`（新，12）、`backend/tests/test_cleanup_session_keys.py`（+2）、`backend/tests/test_agent_engine.py`（+2）、`backend/tests/test_retired_endpoints_410.py`（+1）、`backend/tests/test_settings_flags_api.py`（改 1 补 1）
-- **问题描述**: 2026-12-28 自动化任务审查 item 12：① critical 未 ack 17（本批时 18，10 `api.error_rate_pct` + 8 `api.p95_latency_ms`）/ warn 517 无 ack 规则 — cooldown 一过就再插未 ack 行，只增不减；② `intel_extraction` 零产出根因待查清；③ 三处缺测：audit `_seg_match`、`cleanup_session_keys` 并发、agentdir `models.json` chmod 0600；④ 两处 UX：feature_gates 的 `mcp` 兼容键仍展示、410 垫片对活端点错方法返 410。
-- **实现思路**:
-  - **告警 ack 规则**（新，按 (metric, level, detail._dedupe_key) 聚合）: ① 同作用域未 ack 只留最新一条 —— 新告警落库前旧行自动 `acked=1, acked_by='auto:superseded'`（不删行；不同 `_dedupe_key` 各自独立，跨 run 越界不抹）；② warn 未 ack >7 天自动 ack（`auto:warn_ageout`，对齐 v0.10.0 PRD「warn 7 天未 ack 汇总」）；③ critical 不因龄 ack（保留人工 ack 与 24h SLA escalation）。规则①落全部写入点（阈值/零产出/通用 fire_alert/SLA）；`alert_ack_sla_job` 每小时加跑 `apply_ack_rules_sweep` 幂等兜底。
-  - **410→405**: 退役前缀垫片注册时快照 `app.openapi()["paths"]`（不含垫片，恰为真路由）；handler 由 `prefix+rest` 还原路径，命中活路由模板 → 405 + `Allow` 头（不把活端点说成 410）；未命中仍 410 五键信封。
-  - **mcp 兼容键**: `extensions` 加 `_COMPAT_GATE_NAMES={"mcp"}` + `visible_extension_names()`，`/api/settings/feature-gates` 列表由 9→8（兼容键仍可解析/可 PUT）；`/api/settings/features` 仍含 `mcp`（前端 `useFeatureFlags` 有真实消费）。
-  - **缺测 ×3**: ① `_seg_match` 单测（模板段/端点段对齐 12 用例）；② `cleanup_session_keys` 并发 —— 写回前重读最新索引只删「仍 stale」的候选键（`_pruned`），丢新键 bug 修掉 + 4 线程并发 apply 用例；③ `agentdir._write_if_changed` 恒 chmod 0600（含幂等短路纠正旧盘 0644）+ 2 用例。
-  - **intel_extraction 零产出根因**: 查清 = R-A（`ROOT_CAUSE_AND_CANDIDATE_REVIEW_2026-12-27.md` §1.1：引擎会话默认装工具 → 工具回合仅 openai/ollama 类 provider → 全被 route_gate 7d 排除 → 503 → session error → extract None）；已由 DEV-0606（2e560076，`tools=[]`）修。本批复核代码/测试在位 + 活库 12-27T16:37Z 起 created>0 复常（7/7、1/1、3/3…）+ 末次 `job.zero_output.intel_extraction` warn 12-27T12:11Z。**未再改 intel 业务代码**。
-- **核心变更**:
-  - `observability_alert_service.py`: `WARN_ACK_AGE_DAYS=7` / `ACKED_BY_*` / `_dedupe_key_of()` / `supsede_stale_unacked()` / `ack_stale_warn()` / `apply_ack_rules_sweep()`；`_fire_alert_row` 落库前调规则①；`__all__` 扩。
-  - `observability.py` / `job_outguard.py`: 两处直插 INSERT 前调规则①；`alert_ack_sla_job` 加 ack 规则扫。
-  - `retired_shims.py`: `_live_endpoint_table()` / `_live_methods_for_path()` + handler 405 分支。
-  - `extensions/__init__.py` + `settings_flags_api.py`: mcp 兼容键隐藏（展示 8）。
-  - `agentdir.py`: `_write_if_changed` 恒 `os.chmod(path, 0o600)`。
-  - `scripts/cleanup_session_keys.py`: `_pruned()` + `apply_cleanup` 写前重读合并。
-  - 活库一次性扫: 未 ack **535→29**（critical 18→2、warn 517→27；`auto:superseded` 506 行；快照 `data/fr9-triage/alert-ack-rules-snapshot-2026-12-28-025217.json` 可回滚）。首次执行漏 `conn.commit()` 被 SQLite 回滚，重做 `commit()+close()` 后新鲜连接重读确认 29/506 已落盘。
-- **测试验证**（本轮实跑）:
-  - 全量后端 `.venv/bin/python3 -m pytest backend/tests/ -q --tb=short` → **5477 passed / 17 skipped / 0 failed**（809.91s；总数 5494 = 上轮 5469 + 本轮 +25 用例；12 条转 skip 属本机环境限制）。
-  - 定向：`test_alert_ack_rules.py` **7 passed**；`test_audit_zero_consumption_seg_match.py` **12 passed**；`test_cleanup_session_keys.py` **7 passed**；`test_retired_endpoints_410.py`+`test_zero_consumption_guard.py`+`test_agents_legacy_retired.py` **28 passed**；`test_settings_flags_api.py`+`test_feature_gates.py` **53 passed**；`test_agent_engine.py -k AgentDir` **6 passed**；告警相关 8 文件 **109 passed**。
-  - 门禁：`generate_meta.py --check` OK（58/19/85/158/79/169/21）· `generate_agent_docs.py --check` OK · ruff 改文件 All checks passed。
-  - 活库实测（只读 SQL）：扫前未 ack 535 → 扫后 29；acked_by 分布 `auto:superseded` 506。
-- **潜在风险**:
-  - ① 活后端仍是旧代码（本批未重启）：`alert_ack_sla_job` 新扫需重启后周期生效；本批已用同函数一次性扫活库（有快照可回滚）。
-  - ② 「critical 24h ack 率 100%」观察口径现在会含 `auto:superseded` 的 ack —— 若要区分「人工 ack vs 机械顶替」，需按 `acked_by` 分列（交 owner/观察账本）。
-  - ③ `workflow.sla_overdue` 是 per tracked_ref，未 ack 基线 22 条（22 个 ref）；如 ref 数增长该 metric 仍会长（属真实积压，不是重复行）。
-  - ④ 12-28 二例 `intel_extraction` LLM Request timed out（19.6min/16.7min abort → job 1500s 超时）记观察池，未本批修。

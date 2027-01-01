@@ -666,4 +666,3 @@ function CrossDeepReadContent() {
 export function CrossDeepReadPage() {
   return <ScenarioBoundary layout="detail"><CrossDeepReadContent /></ScenarioBoundary>
 }
-

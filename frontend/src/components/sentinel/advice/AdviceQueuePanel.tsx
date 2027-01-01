@@ -128,13 +128,19 @@ export function AdviceQueuePanel() {
 
   // 请求序号守卫: 重叠请求 (快速切换筛选/重试) 只允许最新一次写状态; 筛选变化或
   // 卸载时 cleanup 递增序号, 让在途的旧响应/旧错误被丢弃, 不覆盖新筛选结果。
+  // statusFilterRef: load 保持稳定身份并在「调用时」读取最新筛选 —— 否则
+  // generate/generateBatch/act/adopt/runQa 在 await 后调用的是动作开始那次渲染
+  // 捕获的旧 load 闭包 (旧 statusFilter), 会以旧筛选重载并清掉当前错误态,
+  // 绕过序号守卫把当前筛选列表覆盖回旧结果。
   const loadSeqRef = useRef(0);
+  const statusFilterRef = useRef<'' | AdviceStatus>(statusFilter);
   const load = useCallback(async () => {
     const seq = ++loadSeqRef.current;
+    const filter = statusFilterRef.current;
     setLoadError(null);
     try {
       const data = await listAdvice({
-        status: statusFilter || undefined,
+        status: filter || undefined,
         limit: 100,
       });
       if (seq !== loadSeqRef.current) return;
@@ -144,12 +150,13 @@ export function AdviceQueuePanel() {
       setItems(null);
       setLoadError(errText(e));
     }
-  }, [statusFilter]);
+  }, []);
 
   useEffect(() => {
+    statusFilterRef.current = statusFilter;
     void load();
     return () => { loadSeqRef.current += 1; };
-  }, [load]);
+  }, [statusFilter, load]);
 
   useEffect(() => {
     if (!focusId || items === null) return;

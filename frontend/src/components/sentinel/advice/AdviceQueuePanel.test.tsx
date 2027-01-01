@@ -302,6 +302,315 @@ describe('AdviceQueuePanel', () => {
     expect(screen.getAllByTestId('advice-row')).toHaveLength(1);
   });
 
+  it('竞态: 慢速生成进行中切换筛选 → 动作完成后的 GET 使用当前筛选, 列表与下拉一致', async () => {
+    let advice = [draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'confirmed')];
+    let resolvePost: ((r: unknown) => void) | undefined;
+    const listUrls: string[] = [];
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/org-profiles')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], total: 0 }) });
+      }
+      if (url.startsWith('/api/intel/items')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            version: 'v1',
+            items: [{ id: 'INTEL1', intel_domain: 'security_tech', payload: { summary: '测试已确认情报' } }],
+            counts: {},
+          }),
+        });
+      }
+      if (url.startsWith('/api/v1/advice/suppressions')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
+      }
+      if (url === '/api/v1/advice/generate' && method === 'POST') {
+        return new Promise(resolve => { resolvePost = resolve; });
+      }
+      if (url.startsWith('/api/v1/advice') && method === 'GET') {
+        listUrls.push(url);
+        const filtered = url.includes('status=confirmed') ? advice.filter(d => d.status === 'confirmed') : advice;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: filtered, counts: {} }) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'not found' }) });
+    });
+
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+    fireEvent.change(screen.getByLabelText('已确认情报'), { target: { value: 'INTEL1' } });
+    fireEvent.click(screen.getByTestId('advice-generate-btn'));
+    await waitFor(() => expect(resolvePost).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText('建议状态筛选'), { target: { value: 'confirmed' } });
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    expect((screen.getByLabelText('建议状态筛选') as HTMLSelectElement).value).toBe('confirmed');
+    expect(listUrls).toEqual([
+      '/api/v1/advice?limit=100',
+      '/api/v1/advice?status=confirmed&limit=100',
+    ]);
+
+    const gen = draft('GEN1', 'protection', 'draft');
+    advice = [gen, ...advice];
+    resolvePost!({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [gen], failed: false }) });
+
+    // 动作完成后的重载必须带当前筛选 (status=confirmed), 不得用动作开始时的旧筛选重载
+    await waitFor(() => expect(listUrls).toHaveLength(3));
+    expect(listUrls[2]).toBe('/api/v1/advice?status=confirmed&limit=100');
+    await waitFor(() => expect(screen.getByText(/已生成 1 条建议草稿/)).toBeInTheDocument());
+    expect((screen.getByLabelText('建议状态筛选') as HTMLSelectElement).value).toBe('confirmed');
+    expect(screen.getAllByTestId('advice-row')).toHaveLength(1);
+    expect(screen.getByText('detection 建议条目')).toBeInTheDocument();
+    expect(screen.queryByText('protection 建议条目')).toBeNull();
+  });
+
+  it('竞态: 慢速采纳并立项进行中切换筛选 → 动作完成后的 GET 同样使用当前筛选', async () => {
+    let advice = [draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'confirmed')];
+    let resolveAdopt: ((r: unknown) => void) | undefined;
+    const listUrls: string[] = [];
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/org-profiles')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], total: 0 }) });
+      }
+      if (url.startsWith('/api/intel/items')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], counts: {} }) });
+      }
+      if (url.startsWith('/api/v1/advice/suppressions')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
+      }
+      if (url === '/api/v1/advice/A1/adopt' && method === 'POST') {
+        return new Promise(resolve => { resolveAdopt = resolve; });
+      }
+      if (url.startsWith('/api/v1/advice') && method === 'GET') {
+        listUrls.push(url);
+        const filtered = url.includes('status=confirmed') ? advice.filter(d => d.status === 'confirmed') : advice;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: filtered, counts: {} }) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'not found' }) });
+    });
+
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+    fireEvent.click(screen.getAllByTestId('advice-adopt')[0]!);
+    await waitFor(() => expect(resolveAdopt).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText('建议状态筛选'), { target: { value: 'confirmed' } });
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(1));
+    expect(listUrls).toEqual([
+      '/api/v1/advice?limit=100',
+      '/api/v1/advice?status=confirmed&limit=100',
+    ]);
+
+    const adopted = { ...draft('A1', 'protection', 'confirmed', 'CASE-9') };
+    advice = advice.map(d => (d.id === 'A1' ? adopted : d));
+    resolveAdopt!({
+      ok: true,
+      json: () => Promise.resolve({ version: 'v1', ok: true, phase: 'done', retry: false, error: null, advice: adopted }),
+    });
+
+    await waitFor(() => expect(listUrls).toHaveLength(3));
+    expect(listUrls[2]).toBe('/api/v1/advice?status=confirmed&limit=100');
+    await waitFor(() => expect(screen.getByText(/已采纳并立项 CASE-9/)).toBeInTheDocument());
+    expect((screen.getByLabelText('建议状态筛选') as HTMLSelectElement).value).toBe('confirmed');
+    // A1 采纳后变为 confirmed, 与 A2 一起出现在当前 confirmed 列表中 (不是旧筛选的全量结果)
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+    expect(document.querySelector('[data-advice-id="A1"] [data-testid="advice-state"]')).toHaveTextContent('已立项 CASE-9');
+  });
+
+  it('竞态: 动作进行中切换筛选后当前筛选加载失败 → 动作完成仍按当前筛选重载, 错误态不被清成假空态', async () => {
+    const advice = [draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'confirmed')];
+    let resolvePost: ((r: unknown) => void) | undefined;
+    const listUrls: string[] = [];
+    let listCalls = 0;
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/org-profiles')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], total: 0 }) });
+      }
+      if (url.startsWith('/api/intel/items')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            version: 'v1',
+            items: [{ id: 'INTEL1', intel_domain: 'security_tech', payload: { summary: '测试已确认情报' } }],
+            counts: {},
+          }),
+        });
+      }
+      if (url.startsWith('/api/v1/advice/suppressions')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
+      }
+      if (url === '/api/v1/advice/generate' && method === 'POST') {
+        return new Promise(resolve => { resolvePost = resolve; });
+      }
+      if (url.startsWith('/api/v1/advice') && method === 'GET') {
+        listCalls += 1;
+        listUrls.push(url);
+        if (listCalls === 1) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: advice, counts: {} }) });
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 503,
+          statusText: 'Service Unavailable',
+          json: () => Promise.resolve({
+            code: 'UNAVAILABLE',
+            message: listCalls === 2 ? 'confirmed list down' : 'confirmed still down',
+          }),
+        });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'not found' }) });
+    });
+
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+    fireEvent.change(screen.getByLabelText('已确认情报'), { target: { value: 'INTEL1' } });
+    fireEvent.click(screen.getByTestId('advice-generate-btn'));
+    await waitFor(() => expect(resolvePost).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText('建议状态筛选'), { target: { value: 'confirmed' } });
+    const firstError = await screen.findByTestId('advice-load-error');
+    expect(firstError).toHaveTextContent('confirmed list down');
+    expect(screen.queryByTestId('advice-row')).toBeNull();
+    expect(screen.queryByText(/暂无建议/)).toBeNull();
+
+    resolvePost!({
+      ok: true,
+      json: () => Promise.resolve({ version: 'v1', items: [draft('GEN1', 'protection', 'draft')], failed: false }),
+    });
+
+    // 动作完成后的重载仍按当前筛选 confirmed 发起 (不是动作开始时的无筛选 GET)
+    await waitFor(() => expect(listUrls).toHaveLength(3));
+    expect(listUrls.slice(1)).toEqual([
+      '/api/v1/advice?status=confirmed&limit=100',
+      '/api/v1/advice?status=confirmed&limit=100',
+    ]);
+    await waitFor(() => expect(screen.getByTestId('advice-load-error')).toHaveTextContent('confirmed still down'));
+    expect(screen.getByText(/已生成 1 条建议草稿/)).toBeInTheDocument();
+    expect(screen.queryByTestId('advice-row')).toBeNull();
+    expect(screen.queryByText(/暂无建议/)).toBeNull();
+  });
+
+  it('竞态: 动作完成后当前筛选重载失败 → 更早的在途 GET 迟到失败不覆盖当前错误态', async () => {
+    const advice = [draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'confirmed')];
+    let resolvePost: ((r: unknown) => void) | undefined;
+    let rejectOlderGet: ((e: unknown) => void) | undefined;
+    const listUrls: string[] = [];
+    let listCalls = 0;
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/org-profiles')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], total: 0 }) });
+      }
+      if (url.startsWith('/api/intel/items')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            version: 'v1',
+            items: [{ id: 'INTEL1', intel_domain: 'security_tech', payload: { summary: '测试已确认情报' } }],
+            counts: {},
+          }),
+        });
+      }
+      if (url.startsWith('/api/v1/advice/suppressions')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
+      }
+      if (url === '/api/v1/advice/generate' && method === 'POST') {
+        return new Promise(resolve => { resolvePost = resolve; });
+      }
+      if (url.startsWith('/api/v1/advice') && method === 'GET') {
+        listCalls += 1;
+        listUrls.push(url);
+        if (listCalls === 1) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: advice, counts: {} }) });
+        }
+        if (listCalls === 2) {
+          return new Promise((_resolve, reject) => { rejectOlderGet = reject; });
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 503,
+          statusText: 'Service Unavailable',
+          json: () => Promise.resolve({ code: 'UNAVAILABLE', message: 'confirmed down after action' }),
+        });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'not found' }) });
+    });
+
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+    fireEvent.change(screen.getByLabelText('已确认情报'), { target: { value: 'INTEL1' } });
+    fireEvent.click(screen.getByTestId('advice-generate-btn'));
+    await waitFor(() => expect(resolvePost).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText('建议状态筛选'), { target: { value: 'confirmed' } });
+    await waitFor(() => expect(listUrls).toHaveLength(2));
+    expect(rejectOlderGet).toBeTruthy();
+
+    resolvePost!({
+      ok: true,
+      json: () => Promise.resolve({ version: 'v1', items: [draft('GEN1', 'protection', 'draft')], failed: false }),
+    });
+    await waitFor(() => expect(listUrls).toHaveLength(3));
+    expect(listUrls[2]).toBe('/api/v1/advice?status=confirmed&limit=100');
+    await waitFor(() => expect(screen.getByTestId('advice-load-error')).toHaveTextContent('confirmed down after action'));
+
+    // 更早的 confirmed GET (动作完成前发出) 迟到失败: 序号已过期, 不得覆盖当前错误文案
+    rejectOlderGet!(new Error('older confirmed failure'));
+    await new Promise(r => setTimeout(r, 0));
+    const alert = screen.getByTestId('advice-load-error');
+    expect(alert).toHaveTextContent('confirmed down after action');
+    expect(alert).not.toHaveTextContent('older confirmed failure');
+    expect(screen.queryByTestId('advice-row')).toBeNull();
+    expect(screen.queryByText(/暂无建议/)).toBeNull();
+  });
+
+  it('竞态: 旧筛选 GET 成功迟到不得清掉当前筛选的错误态', async () => {
+    const advice = [draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'confirmed')];
+    let resolveOldGet: ((r: unknown) => void) | undefined;
+    const listUrls: string[] = [];
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/org-profiles')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], total: 0 }) });
+      }
+      if (url.startsWith('/api/intel/items')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', items: [], counts: {} }) });
+      }
+      if (url.startsWith('/api/v1/advice/suppressions')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 'v1', date: '2026-12-01', items: [] }) });
+      }
+      if (url.startsWith('/api/v1/advice') && method === 'GET') {
+        listUrls.push(url);
+        if (listUrls.length === 1) {
+          return new Promise(resolve => { resolveOldGet = resolve; });
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 503,
+          statusText: 'Service Unavailable',
+          json: () => Promise.resolve({ code: 'UNAVAILABLE', message: 'confirmed list down' }),
+        });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'not found' }) });
+    });
+
+    render(<AdviceQueuePanel />);
+    await waitFor(() => expect(listUrls).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText('建议状态筛选'), { target: { value: 'confirmed' } });
+    await waitFor(() => expect(screen.getByTestId('advice-load-error')).toHaveTextContent('confirmed list down'));
+    expect(listUrls).toEqual([
+      '/api/v1/advice?limit=100',
+      '/api/v1/advice?status=confirmed&limit=100',
+    ]);
+
+    resolveOldGet!({ ok: true, json: () => Promise.resolve({ version: 'v1', items: advice, counts: {} }) });
+    await new Promise(r => setTimeout(r, 0));
+    expect(screen.getByTestId('advice-load-error')).toHaveTextContent('confirmed list down');
+    expect(screen.queryByTestId('advice-row')).toBeNull();
+    expect(screen.queryByText(/暂无建议/)).toBeNull();
+  });
+
   it('FR-3 三态化: low_relevance=1 行渲染「低相关」徽标, =0 行不渲染', async () => {
     mockStore([
       draft('LOW1', 'protection', 'draft', null, 1),

@@ -45,9 +45,10 @@
 
 - **归档核对**：`8dd8c05a` 记录的 225 项（API 9 + 每引擎 72 × 3）与上一轮实测报告一致，原记录保留为历史口径。
 - **矩阵扩展为 234 项（实测 234/234）**：API 12（+3 条真实 500 形状：临时故障 app 复用真实 `backend.main:app` + `register_exception_handlers`，核对 `INTERNAL` 六键扁平信封与 `trace_id` 透传，测试路由仅存在于临时目录进程）+ Chromium 74 / Firefox 74 / WebKit 74（各 +2 条移动视口 `/work`、`/work?tab=action` 文档级无横向溢出 `scrollWidth - innerWidth ≤ 1px` 断言；WebKit 为 `385-390=-5px`，属安全侧的测量差异）。
-- **错误态注入升级**：`/action` 建议队列与 `/work` 管道错误场景（桌面/移动 × 3 引擎）改为注入上述捕获的**真实 500 响应体**（`Internal server error`）；其余场景保留 503 合成信封。原「仅 503 注入」边界已关闭。
+- **错误态注入升级**：`/action` 建议队列错误场景（桌面 + 移动 × 3 引擎）与 `/work` 管道错误场景（**仅桌面** × 3 引擎）改为注入上述捕获的**真实 500 响应体**（`Internal server error`）；滚动入视口与运行期 `?advice_id=` 切换仅桌面场景断言（移动视口只断言错误态 → 重试恢复 → 目标行高亮，不含 `/work` 管道错误注入）；其余场景保留 503 合成信封。原「仅 503 注入」边界已关闭。
 - **原生 Safari**：本轮已实跑 `scripts/check_design_demo_safari.py`（Safari 27.3.1，隔离 8906）→ **9/9 通过**；证据 `/tmp/hotspot-safari-native-20270101-r2/`。
-- **旧全量前端 e2e**：隔离模式（临时 DB/data/token，端口 env 覆盖，不触碰 8000/8898）实跑 → **28 passed（54.2s）**；`page-semantics` 的空库 stale 断言已按「有数据严格 1 个 h1、空库缺失实体空态允许 0」及稳定 40px 控件修正。
+- **旧全量前端 e2e**：隔离模式（临时 DB/data/token，端口 env 覆盖，不触碰 8000/8898）实跑 → **28 passed**（首次隔离跑 54.2s；最终代码复跑 53.1s；独立复核重跑 54.5s）；`page-semantics` 的空库 stale 断言已按「有数据严格 1 个 h1、空库缺失实体空态允许 0」及稳定 40px 控件修正。
+- **复核修复批（2027-01-01，DEV-0623）**：`AdviceQueuePanel` 慢动作（generate / generateBatch / act / adopt / runQa）进行中切换筛选的 stale-filter 竞态已修复并补 5 个 vitest 回归（`AdviceQueuePanel.test.tsx` 30 passed）；本归档上条 `/work` 管道错误覆盖范围与滚动断言口径按实校正。
 
 ## 清理验收口径（每次测试批次收尾必核）
 - 残留 driver = 0

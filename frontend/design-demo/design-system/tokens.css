@@ -1,0 +1,155 @@
+/*
+ * SecNews工作台 Design Tokens — 唯一色彩与尺度源
+ * 仅定义浅色主题；组件、布局与页面样式只消费 var(--*)，不得散落色值。
+ */
+:root {
+  color-scheme: light;
+
+  /* 字体家族 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-display: "Avenir Next", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-editorial: "New York", "Songti SC", "STSong", Georgia, serif;
+  --font-mono: "SF NS Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+  /* 字号与行高 */
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.375rem;
+  --text-3xl: 1.75rem;
+  --text-4xl: 2.25rem;
+  --leading-tight: 1.2;
+  --leading-snug: 1.4;
+  --leading-normal: 1.6;
+  --leading-relaxed: 1.75;
+  --tracking-display: -0.025em;
+  --tracking-tight: -0.012em;
+  --tracking-label: 0.04em;
+  --tracking-caps: 0.08em;
+
+  /* 4px 间距基线 */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* 圆角层级：内紧外松 */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-round: 999px;
+
+  /* 中性色：单一偏杉灰家族 */
+  --canvas: #F3F6F3;
+  --surface: #FFFFFF;
+  --surface-subtle: #F7F9F7;
+  --surface-muted: #ECF1EE;
+  --surface-hover: #F1F6F3;
+  --surface-selected: #E4F3ED;
+  --surface-glass: rgba(255, 255, 255, 0.92);
+  --canvas-glass: rgba(243, 246, 243, 0.94);
+  --scrim: rgba(21, 34, 30, 0.34);
+
+  /* 文本 */
+  --ink-strong: #15221E;
+  --ink: #263730;
+  --ink-secondary: #465851;
+  --ink-muted: #5B6C65;
+  --ink-disabled: #7A8982;
+  --ink-on-accent: #FFFFFF;
+
+  /* 边框（strong 供表单边界满足非文本 3:1） */
+  --border-subtle: #E3EAE6;
+  --border: #D3DDD8;
+  --border-strong: #788981;
+  --border-grid: #DCE5E0;
+
+  /* 主强调色：深杉绿（饱和度 <70%，白底对比 6.41:1） */
+  --accent: #176B56;
+  --accent-hover: #105644;
+  --accent-active: #0B4637;
+  --accent-soft: #E6F3EE;
+  --accent-soft-hover: #D5EBE2;
+  --accent-border: #8FC6B5;
+  --accent-contrast-text: #135845;
+  --signal-lime: #B8E05C;
+
+  /* 语义状态色（文本均配浅底满足 >=4.5:1，且必配文字而非仅靠颜色） */
+  --critical: #A61B14;
+  --critical-soft: #FDECEA;
+  --critical-border: #ECB4AD;
+  --critical-dot: #C43228;
+
+  --high: #96300E;
+  --high-soft: #FFF0E6;
+  --high-border: #EEC1A7;
+  --high-dot: #D95626;
+
+  --warning: #7C4700;
+  --warning-soft: #FFF3DC;
+  --warning-border: #E8CC87;
+  --warning-dot: #C98212;
+
+  --info: #1D568F;
+  --info-soft: #EAF3FC;
+  --info-border: #AFCBE8;
+  --info-dot: #3479BE;
+
+  --success: #176B56;
+  --success-soft: #E6F3EE;
+  --success-border: #9CCFBE;
+  --success-dot: #24876E;
+
+  --neutral-status: #465851;
+  --neutral-soft: #ECF1EE;
+  --neutral-border: #D3DDD8;
+
+  /* 阴影：统一左上光源 + 杉绿有色阴影 */
+  --shadow-xs: 0 1px 2px rgba(21, 48, 38, 0.05);
+  --shadow-sm: 0 2px 6px rgba(21, 48, 38, 0.06), 0 8px 20px -14px rgba(21, 48, 38, 0.12);
+  --shadow-md: 0 4px 12px rgba(21, 48, 38, 0.07), 0 20px 36px -22px rgba(21, 48, 38, 0.16);
+  --shadow-lg: 0 12px 28px rgba(21, 48, 38, 0.1), 0 32px 64px -28px rgba(21, 48, 38, 0.2);
+  --shadow-focus: 0 0 0 3px rgba(23, 107, 86, 0.22);
+
+  /* 纹理（低对比，静态无重绘） */
+  --ambient-wash: radial-gradient(circle at 8% 0%, rgba(23, 107, 86, 0.075), rgba(243, 246, 243, 0) 38%);
+  --dot-pattern: radial-gradient(rgba(70, 88, 81, 0.13) 1px, rgba(243, 246, 243, 0) 1px);
+
+  /* 动效：反馈 <100ms 可见，位移动效走 GPU 合成层 */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-press: 60ms;
+  --duration-feedback: 90ms;
+  --duration-micro: 160ms;
+  --duration-panel: 220ms;
+
+  /* 层级尺度 */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-dropdown: 30;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  --z-tooltip: 30;
+
+  /* 壳层尺度 */
+  --sidebar-w: 248px;
+  --topbar-h: 64px;
+  --subnav-h: 48px;
+  --content-max: 1320px;
+}

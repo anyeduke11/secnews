@@ -559,9 +559,27 @@ K3（可观测的学习回路）是三条内核里唯一"看起来已实现、�
 | **MP-3** | L1 漏洞实例化（NVD 接入 + CVE→technique 标注）+ 资讯继承标签 | 2-3 天 | P1-5 联动 |
 | **MP-4** | `knowledge_technique_ref` 表 + L3 响应知识 + 判断层双向关联 | 3-4 天 | MP-2 完成 |
 
+### 5.4 SecNews工作台 浅色重设计演示版（2026-12-31 立项；2027-01-01 统一命名并闭合原生 Safari 验收）
+
+> **范围裁决**：本节只授权设计演示包 `frontend/design-demo/`，不替换生产壳、不改 `frontend/src/` 业务组件、不接后端。既有生产壳与三主题现状（§2.1 / §6.2）继续如实有效；`.ui-preview/` 与既有演示稿不作为本演示的视觉或代码输入。
+
+- **定位与方向**：主技能 `redesign-existing-projects`，辅以 `ui-ux-pro-max`。系统统一命名为 **SecNews工作台**，视觉风格方向为「Editorial Signal」：浅矿物灰绿画布、白色内容面、深杉绿单一主强调色，衬线仅用于编辑标题点睛，正文使用系统无衬线，数值使用等宽/tabular figures；用「事实证据 / AI 推断 / 人工裁决」三层视觉语义承载安全研判可信度。
+- **系统命名与品牌单一源（2027-01-01 更新）**：演示与后续设计统一使用系统名 `SecNews工作台`；品牌文案集中在 `frontend/design-demo/app/brand.ts` 的 `APP_BRAND`，侧栏品牌位、顶部根面包屑、浏览器页签 `<title>`、页脚、设计标本页与 Token 注释全部对齐，守卫测试断言非测试源码无旧代号残留（原演示内部代号不再作为系统名使用）。
+- **浅色唯一主题（仅演示包）**：`frontend/design-demo/` 只定义 `:root` 浅色 Token；无主题切换器、无暗色变量、无 `prefers-color-scheme` 分支、无 `data-theme` 适配逻辑；所有文本/状态标签对比度 ≥4.5:1，控件边界与焦点环 ≥3:1。生产侧存量主题不在本批删除（本批不生产落地）。
+- **信息架构兼容**：一级菜单恒为 4 项（资讯雷达 `/`、工作台 `/work`、知识库 `/knowledge`、设置 `/settings`）；完整组件标本与 Token 文档从工具入口 `/__design` 进入，不计入一级菜单。生产既有路由路径在演示路由表中登记映射；保留底部系统心跳五项指标。组件以受控 props + 原生 HTML 属性透传设计，后续业务接入通过 `WorkbenchDataSource` 接口替换 `MockWorkbenchDataSource`，演示期零 `/api/` 网络请求。
+- **诚实状态**：顶栏与页面固定显示「设计演示 · 示例数据 · 未连接后端」；提供正常 / 加载骨架 / 空态 / 错误 / 降级五种场景切换，演示错误与空态分离、降级原因可见、人工审批闸可见。
+- **分层架构**：`design-system/`（CSS Variables Token + 基础样式）→ `components/`（primitives / charts / patterns，零页面业务依赖）→ `layouts/`（浅色单壳）→ `pages/`（四域页面 + 设计标本 + 404）→ `services/`（TS 契约 + Mock 实现）与 `mocks/`（确定性中文安全情报夹具）。样式方案 = CSS Variables + 语义化 CSS 类（与 React 分层解耦，支持 HMR）。
+- **演示验收线（先定义后实现）**：
+  1. `npm run design:demo` 在 `127.0.0.1:8906` 独立启动并支持 HMR，不依赖后端；`npx tsc -p tsconfig.design-demo.json --noEmit` 与演示构建通过。
+  2. 生产现有页面级路由在演示路由清单中 100% 有映射：对 `frontend/src/routes/index.tsx` 以引号/大括号深度感知扫描实测为 **53 个 `<Route>` 声明**，归一后为 **26 个业务页面 URL、23 个具名重定向与 1 个通配兜底**；演示 26 页面 URL 与 23 具名重定向 100% 覆盖，`/`、`/work`、`/action` 等深层旧路径保留，`?section=`、`?step=`、`?cat=`（含 `general/collection/models/ops` 旧映射）与 `?tab=` 透传；唯二显式设计差异：① 未匹配的 `*` 在演示中呈现友好 404 页而非静默跳 `/`；② 演示二级条从生产 14 项扩展为 20 项（补齐 `/secnews/analytics`、`/quality`、`/action/overview`、`/action/console` 与知识子页持久入口，一级入口仍恒为 4 项），另设非一级菜单的「全部模块目录」工具弹层与 `/__design` 标本入口。设计标本页展示完整 Token 与基础/数据展示/反馈/覆盖层组件全状态。
+  3. 静态守卫断言演示包无暗色模式代码/变量/媒体查询、运行时零 `/api/` 请求，并断言系统名等于 `SecNews工作台` 且非测试源码无旧名称残留。
+  4. 360px、768px、1200px（加测 1440px）无文档级横向溢出、无弹窗裁切、移动端触控目标 ≥44px；键盘焦点可见，尊重 `prefers-reduced-motion`。
+  5. 关键交互反馈（筛选、Tab、抽屉、弹窗、Toast、场景切换）点击到 DOM 更新 <100ms；动效只使用 transform/opacity/color，实测动画帧间隔中位数接近 16.7ms（60fps 目标，记录实测值）。
+  6. 浏览器矩阵：本机 Google Chrome（`channel: 'chrome'`）、Chromium、Playwright Firefox、Playwright WebKit 自动化全绿并记录版本与 UA；**原生 Safari App** 在开启「允许远程自动化」后必须经 `python3 scripts/check_design_demo_safari.py` 实测通过（覆盖 26 业务页面、23 重定向、原生键盘焦点陷阱与焦点归还、360/768/1200 响应式、WCAG 计算对比度与 60fps/<100ms 基准），并记录 `safaridriver` 返回的真实版本与 UA；仅在运行环境未开启系统开关且无法授权时才标「无法判定」，严禁用 WebKit 冒充原生 Safari 通过。
+
 ### 5.5 生产工作台追加批次（2027-01-01 owner 直接指令）
 
-> **授权与边界**：owner 于 2027-01-01 直接指令「根据 PRD、PRD 对齐审计、UI 复核报告、DEV_LOG 与截图完成前后端开发」。本轮对**生产工作台**（`/work`、`/action` 建议队列及对应工作流/建议/SLA API）的前后端改动属于该指令授权的独立追加批次，**不是**设计演示包交付。原设计演示批 §5.4（SecNews工作台浅色重设计演示版）仍只约束该设计演示批；§5.4 位于主库工作区未提交基线、尚未进入本工作树基线（合并依赖见 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-31.md`）。本批不改 `frontend/design-demo/`、不替换生产壳与主题、不接演示 Mock 数据。
+> **授权与边界**：owner 于 2027-01-01 直接指令「根据 PRD、PRD 对齐审计、UI 复核报告、DEV_LOG 与截图完成前后端开发」。本轮对**生产工作台**（`/work`、`/action` 建议队列及对应工作流/建议/SLA API）的前后端改动属于该指令授权的独立追加批次，**不是**设计演示包交付。原设计演示批 §5.4（SecNews工作台浅色重设计演示版）仍只约束该设计演示批；§5.4 原为主库工作区未提交基线，2027-01-01 已随 `anyeduke11/security-ai-workbench` 合入 `main` 与本 §5.5 并存（两批边界互不覆盖，合并留痕见 `docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-31.md`）。本批不改 `frontend/design-demo/`、不替换生产壳与主题、不接演示 Mock 数据。
 
 - **实际修改范围**：
   - 后端 API / 校验：`POST /api/v1/workflow/briefs/generate`、`POST /api/v1/workflow/briefs/backfill`（严格 `YYYY-MM-DD`；回填日期下界校验——合法格式但无法安全回推的窗口返回 400 `INVALID_PARAM` 且不落任何行，`days=1,end_date=0001-01-01` 与 `days=2,end_date=0001-01-02` 保持合法）；`POST /api/v1/advice/generate`、`POST /api/v1/advice/generate-batch`（`intel_ref`/`profile_ref`/`limit` 校验）；`GET /api/v1/advice`、`GET /api/v1/workflow/slas`（枚举过滤白名单）；不存在/未确认情报维持 404/409。

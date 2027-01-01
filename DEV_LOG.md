@@ -1,7 +1,7 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0604_DEV-0604.md`](docs/devlog/archive-DEV-0604_DEV-0604.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0606_DEV-0605.md`](docs/devlog/archive-DEV-0606_DEV-0605.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
 ## [DEV-0620] 2027-01-01 · 安全 AI 工作台复核修复：回填日期下界 400 + 建议队列/工作台错误加载态闭合 + 文档授权留痕
@@ -62,6 +62,58 @@
   - 设计演示包 `frontend/design-demo/` 的浅色重设计按 PRD §5.4 明确不落地生产，本批只修正生产工作台的功能/状态/契约偏差，不做整体视觉换肤。
   - 编号口径：主库工作区已有未提交的 DEV-0617/0618（设计演示批），本工作树基线最大为 DEV-0616；为避免合并后编号复用，本条取项目当前最大 0618 + 1 = DEV-0619。
   - 独立只读 reviewer 门禁（AGENTS 规则 2）需由 coordinator 在集成前派发；worker 侧按 Orca 约束不自行起 helper，未自评 PASS。
+## [DEV-0618] 2027-01-01 · 演示系统统一命名 SecNews工作台 + 原生 Safari 27.3.1 WebDriver 验收闭合与脚本/焦点稳定性修复
+
+- **时间**: 2027-01-01
+- **类型**: 品牌命名统一 + Safari 原生自动化补测与稳定性加固 + 无障碍焦点修复 + 可复跑检查脚本
+- **关联模块**: `frontend:design-demo`, `scripts:check_safari`, `docs:prd_audit`
+- **关联文件**: `frontend/design-demo/app/brand.ts`、`frontend/design-demo/layouts/DemoShell.tsx`、`frontend/design-demo/components/ui/Overlays.tsx`、`frontend/design-demo/index.html`、`frontend/design-demo/pages/DesignSystemPage.tsx`、`frontend/design-demo/tests/guards.test.ts`、`scripts/check_design_demo_safari.py`、`frontend/vite.design-demo.config.ts`、`frontend/playwright.design-demo.config.ts`、`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`、`docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-31.md`
+- **问题描述**: 用户开启 Safari 原生远程自动化，并要求系统名称统一改为 `SecNews工作台`、同步更新相关设计与文档；首轮因系统开关未开启而挂起的原生 Safari 验证需要补测闭合。增量独立复核进一步发现 Safari 验收脚本在高负载/非前台窗口下存在点击被系统激活消费与预热空操作导致的 flaky 失败，以及文档引用被后续复跑覆盖的瞬时值与路径笔误。
+- **实现思路**:
+  - 品牌抽成单一配置源 `app/brand.ts`（`APP_BRAND='SecNews工作台'`），所有壳层品牌/根面包屑/标题与文档引用统一，新增旧代号零残留守卫测试。
+  - 编写标准库 W3C WebDriver 只读检查脚本 `scripts/check_design_demo_safari.py`；每次运行生成带时间戳且不覆盖历史的独立 JSON，输出 `tempfile.gettempdir()` 下的真实绝对路径，供文档引用固定快照文件。
+  - 针对 reviewer 抓到的问题逐项根因修复：会话窗口句柄切换激活 + 按目标条件达成驱动的点击重试（处理 macOS click-through 首次点击激活窗口）；预热改点相反 Tab 保证每次测量都真实切换状态（消除空操作 500ms 超时）；点击反馈用 MutationObserver 测 DOM 提交延迟并断言全部 <100ms；健康检查增加短时窗口多次重试（兼容 Vite 配置变更自动重启瞬间）。
+- **核心变更**:
+  - 更名覆盖 `DemoShell`（含根面包屑）、`index.html`、`DesignSystemPage`、`tokens.css`、根级 Vite/Playwright 配置注释；浏览器标题变为 `<页面> · SecNews工作台`。
+  - `Overlays.tsx` 触发源捕获改为 `pointerdown`/`mousedown`/`click` 捕获监听，关闭时同步 `focus()` 加下一帧 `requestAnimationFrame` 兜底恢复，消除严格 Safari 测试中焦点落到 `<main>` 的真实缺陷。
+  - `scripts/check_design_demo_safari.py` 增加窗口激活、`click_until` 条件驱动重试、预热反向 Tab 与 DOM MutationObserver 延迟断言、时间戳独立结果文件及健康检查重试；`ruff` 零告警。
+  - PRD §5.4 与审计文档同步更名及 Safari 实测口径；文档数值由 Python 直接从本轮构建 stdout、Playwright JSON 与带时间戳 Safari JSON 提取写入。
+- **测试验证**（本轮实测，固定快照）:
+  - `python3 scripts/check_design_demo_safari.py` → **9/9 通过，allPassed=true**（Safari `27.3.1`，引用固定文件 `/private/var/folders/m5/vtf5zzms4d74m83g6_8shx9h0000gn/T/hotspot-safari-native/safari-native-results-20270101-081542.json`，`generatedAt=2027-01-01T08:15:42+0800`）：26 业务页 + 23 重定向（含 5 legacy 样本）+ 404 全过；原生 W3C 14 Tab 0 逃逸、Escape 后焦点精确回到 `BUTTON`「导入 URL」（点击尝试 1 次）；响应式实际 `innerWidth` 最小 360px；5 页 550 个文本节点 WCAG 违规 0；DOM 提交反馈中位 2ms / 最大 3ms（20/20 <100ms）；绘制帧最大 31ms（<100ms）、动画帧中位 17ms、approxFps 58.4、慢帧占比 2.67%（均值受瞬时负载影响如实记录）。
+  - 同脚本连续稳定性连跑 **5 次**：**5/5 exit 0、5/5 全部 9/9**（`approxFps` 范围 58.4–60，DOM 提交最大 4ms）。
+  - `cd frontend && npm run design:demo:typecheck` → exit 0；`npm run design:demo:guards` → **15 passed / 0 failed**。
+  - `cd frontend && npx playwright test --config playwright.design-demo.config.ts` → **24 passed / 0 failed**（本轮 `24 passed (49.8s)`，`duration=49777.426ms`，JSON 记录于 `frontend/test-results/design-demo-report.json`）。
+  - `cd frontend && npm run design:demo:build` → exit 0（616ms，80 modules，0 chunk 警告；最大 JS `index-DAtxOxN8.js` 精确 **346068 B = 346.068 kB**，Vite 输出 `346.07 kB`，gzip 113.51 kB）；`ruff check scripts/check_design_demo_safari.py` → All checks passed。
+- **潜在风险**:
+  - 原生 Safari 脚本需用户在 Safari 保持「允许远程自动化」开启且 8906 演示服务在运行，按需手动运行不接 CI；rAF 绘制与动画均值随机器瞬时负载波动，DOM 提交延迟与窗口激活/条件重试机制已消除原先的脚本级假超时。
+  - 2026-12-31 首轮历史复核报告中的原生 Safari「无法判定」保留为历史快照，最新增量复核与稳定性结论以追加到同一复核文件末尾的 2027-01-01 复核记录为准。
+
+---
+## [DEV-0617] 2026-12-31 · 前端浅色重设计「澄光研判」独立设计系统与全页面演示版（不改生产、不接后端）
+
+- **时间**: 2026-12-31
+- **类型**: 前端视觉重设计与模块化演示工程（独立 Vite 入口 + CSS Variables Token 系统，零生产逻辑修改）
+- **关联模块**: `frontend:design-demo`, `frontend:build-config`, `docs:prd`
+- **关联文件**: `frontend/design-demo/`（全部新增源码与夹具）、`frontend/vite.design-demo.config.ts`、`frontend/tsconfig.design-demo.json`、`frontend/playwright.design-demo.config.ts`、`frontend/vitest.design-demo.config.ts`、`frontend/package.json`、`.gitignore`、`docs/HOTSPOT_SECURITY_AI_WORKBENCH_PRD.md`、`docs/audit/PRD_ALIGNMENT_AUDIT_2026-12-31.md`
+- **问题描述**: 用户要求完全忽略旧演示与现有演示实现，仅交付可直接运行且支持 HMR 的浅色设计演示；既有 `.ui-preview/*.html` 无 HMR，生产 `vite.config.ts` 会注入 token 并代理到 8000，放进 `src/` 又会触发覆盖率、静默 catch 与壳层暗侧栏守卫。
+- **实现思路**: 在 `frontend/src/` 之外新建独立工程层（`design-system` → `components` → `layouts` → `pages` → `services`/`mocks`），用独立 Vite 配置（127.0.0.1:8906、无 `/api` 代理、不读 backend token）与纯类型复用生产契约；主技能选 `redesign-existing-projects`（按项目规则唯一主技能），辅 `ui-ux-pro-max`；修正启动前写进 PRD §5.4 的范围与验收线。
+- **核心变更**:
+  - 设计 Token：`design-system/tokens.css` 仅定义浅色 `:root`（115 个自定义变量），21 项 `COLOR_TOKENS`、11 组对比度约束、字体/间距/圆角/阴影/动效 Token 集中管理；无主题切换器、无暗色变量与媒体查询、非 Token CSS 零硬编码色值。
+  - 组件与壳：自绘 24×24 统一描边 SVG 图标；按钮/表单/状态/数据表/反馈/弹窗抽屉/Toast 原语；4 个纯 SVG 图表（趋势、风险环、ATT&CK 热力矩阵、可拖拽缩放实体图谱）+ 文字索引等价视图；浅色单壳保持一级入口恒为 4 项与心跳 5 指标。
+  - 页面与数据契约：26 个生产业务页面 URL 与 23 个具名重定向 100% 映射（对齐 `src/routes/index.tsx` 实测 53 个 `<Route>` 声明），通配 `*` 在演示中显式渲染友好 404；另提供 8 个 Tab 的设计系统标本与组件实验室 `/__design`。`WorkbenchDataSource` 接口隔离数据访问，默认 `MockWorkbenchDataSource` 只驻内存并检查 `allowed_actions` 与情报 `gate_status=allowed`。
+  - 浏览器兼容修复：修复 `<NavLink>` 覆盖子路由 `aria-current` 导致无匹配当前项问题（改 `<Link>` + `menuOf` 单一计算）；针对 Safari 点击按钮不自动聚焦和默认 Tab 跳过链接/按钮行为，重写覆盖层焦点生命周期（pointerdown 记录触发源、Tab 全量循环、focusin 围栏、用户手势内同步焦点归还）。
+- **测试验证**（本轮实测）:
+  - `cd frontend && npx tsc -p tsconfig.design-demo.json --noEmit` → **exit 0，0 error**（含 demo 源码与测试）。
+  - `npm run design:demo:guards` → **14 passed / 0 failed**（浅色守卫、Token 色值一致、WCAG 亮度比、零 fetch/存储、53/26/23 路由比对、门禁白名单、Run 防伪造闭环）。
+  - `npm run design:demo:build` → **exit 0，539ms，零 chunk 警告**；按域 lazy 拆包后 CSS 116.42KB（gzip 18.05KB），最大 JS chunk 345.69KB（gzip 113.34KB）。
+  - `npx playwright test --config playwright.design-demo.config.ts` → **24 passed / 0 failed**（40s 级）：品牌 Chrome 158.0.8127.110、Chromium 151.0.7922.34、Firefox 153.0、WebKit 26.5 四项目各 6 项（交互/业务门禁/断点触控/26 路由/23 重定向/WCAG 计算对比度与焦点）。
+  - 隔离基准（串行独占，脚本复跑）: HMR 实测 **91.9ms** 生效且页面未重载、文件哈希字节级恢复；点击到下一绘制帧最大值 Chrome 18.1ms / Chromium 19.2ms / Firefox 18.0ms / WebKit 27.0ms（80/80 均 <100ms）；GPU 帧间隔中位数 16.66–17.0ms、近似帧率 60.0–60.1fps、>25ms 慢帧占比 0%。
+  - 生产基线未漂移：`npx tsc --noEmit` 通过，NAV4 + AppShell 测试 **2 files / 106 passed**；`git diff -- frontend/src backend` 为空。
+- **潜在风险**:
+  - 演示只交付在 `frontend/design-demo/` 独立目录；原生 Safari App（27.3.1）未开启「允许远程自动化」导致 WebDriver 会话被系统拒绝、AppleScript 读取超时，故 Safari 引擎级验证以 Playwright WebKit 26.5 完成，原生 Safari 自动化结论须标「无法判定」并留给用户授权后复跑。
+  - 个别页面聚合文件（如 `SettingsPages.tsx`、`DesignSystemPage.tsx`）较长，系受单批 ≤58 文件预算与独立演示边界约束；后续若决定生产落地，应先在 PRD 中裁决迁移批次再按子面板拆分为生产目录文件并补真实 API 适配器。
+
+---
 ## [DEV-0616] 2026-12-31 · Item #39 测试批次：9 条 stale Playwright e2e 重写至绿 + 后端依赖批次 D（lock 26 minor/12 patch，0 major）
 
 - **时间**: 2026-12-31
@@ -307,58 +359,3 @@
   - ③ builtin_act（FR-9 写回）仍依赖 opt-in admin token；默认 fetch-only 下写回端 401（与原默认无 token 同样 fail-closed）；
   - ④ CVE-2026-137940 为风险接受（无修复版），上游出修复版后须抬下限并删 ignore；
   - ⑤ 活进程生效需重启后端（引擎自动装配另需 agent-engine dist build）。
-## [DEV-0606] 2026-12-27 · v0.11.0 卡 A：不需要工具的引擎会话按会话声明 tools=[]（intel 提取 / advice 质检零工具，绕开工具回合 provider 互斥）
-
-- **时间**: 2026-12-27
-- **类型**: 根因修复（引擎按会话工具装配 + 后端调用面声明零工具 + 回归测试）
-- **关联模块**: `agent-engine:src`, `agent-engine:tests`, `backend:agent_engine`, `backend:services`, `backend:tests`
-- **关联文件**: `agent-engine/src/runtime.ts`（`CreateSessionInput/CreatedSession.tools`、纯函数 `resolveSessionTools`）、`agent-engine/src/server.ts`（`POST /v1/sessions` 解析 `tools`、`asStringArray`、201 响应回显 `tools`）、`agent-engine/tests/sessionTools.test.ts`（新，9 用例）、`agent-engine/tests/server.test.ts`（+2 用例）、`backend/agent_engine/client.py`（`create_session/use_session` 增 `tools`）、`backend/agent_engine/sessions.py`（`resolve_session` 增 `tools` 透传）、`backend/services/intel_service.py`（命名会话 + 匿名退化会话传 `tools=[]`）、`backend/services/advice_qa_service.py`（质检会话传 `tools=[]`）、`backend/tests/test_agent_engine_b1.py` / `test_intel_service.py` / `test_pusher_chain_e2e.py` / `test_fr12_advice_qa.py`
-- **问题描述**: 根因链（`docs/v0.11.0/ROOT_CAUSE_AND_CANDIDATE_REVIEW_2026-12-27.md` §1.1）：引擎会话默认装配 `AGENT_ENGINE_TOOLS` 8 个工具；带 `tools` 键的回合只能经 `openai/openai_compatible/ollama` 类型 provider（`gateway_stream.py:111`），而这些 provider 全在 route_gate 7 天失败率排除集内 → 503 → 会话 `status=error` → `extract_payload` 判 None → `intel_extraction` 长期 0 产出。网关审计 3,786 条工具回合失败 vs 270 条成功，无工具回合 5 条成功。
-- **实现思路**:
-  - **方向（A2）**：不碰 `gateway_stream.py` 白名单 / route_gate 排除规则 / `_try_order` / `_resolve_provider`，也不放行任何 provider（A1 已被实测否掉：被排除 provider 全 0% 成功）。只让「纯文本提取/质检」这类不需要工具的会话不装工具。
-  - **装配点**：引擎侧 `SdkAgentRuntime.createSession` 原本把 `this.options.tools`（引擎级白名单）直接传给 `createAgentSession({tools})`。新增按会话参数 `tools?: string[]`：`undefined` = 沿用引擎级白名单（旧调用不变）；`[]` = 零工具；子集 = 收窄；**超出引擎级白名单 → HttpError 400**（先于任何资源创建，不静默放宽 fail-closed 白名单）。
-  - **SDK 语义（探针实测）**：`tools: []` 时 pi SDK 发往网关的请求体**不含 `tools` 键** → ai_hub 走无工具流式通道（pi 类型可用、route_gate 放行）；续接带工具声明的旧转录 + `tools: []` 时 SDK 发 `toolsRemoved` 且请求体同样无 `tools`。因此无需改建会话后的动态工具开关，也无需迁移转录。
-  - **后端**：`AgentEngineClient.create_session(..., tools=None)` 仅在 `tools is not None` 时写入请求体（旧请求体逐字节不变，`test_legacy_create_session_body_unchanged` 守住）；`use_session(tools=None)` → `resolve_session(tools=None)` → `create_session(..., tools=tools)`。调用面 `intel_service`（`use_session` 与匿名 `create_session` 两路）与 `advice_qa_service` 传 `tools=[]`；`agent_engine_api` 通用建会话接口不变（省略 = 引擎级白名单）。live 复用不重建会话，工具装配沿用该会话建立时的结果。
-  - **未改**：gateway 白名单、route_gate、provider 选择、`_try_order`、`_resolve_provider`、业务表、迁移、任何安全校验。
-- **核心变更**:
-  - `runtime.ts`：`resolveSessionTools(engineTools, requested)` 纯函数（undefined 原样 / 去重保序子集 / 越权 400）+ `createSession` 顶部求值 `allowed`，`customTools` 与 `tools` 均按 `allowed` 过滤，返回 `tools: session.getActiveToolNames()`。
-  - `server.ts`：`POST /v1/sessions` 接受可选 `tools`（字符串数组，允许 `[]`；非数组 / 空白 / 非字符串 → 400），201 响应回显本会话实际工具。
-  - `client.py` / `sessions.py`：`tools` 可选参数，None 不进请求体。
-  - `intel_service.py:203/217`、`advice_qa_service.py:152`：`tools=[]`。
-  - 测试桩同步接受 `tools=None` 并记录：`FakeClient`（intel）、`FakeEngineClient`（pusher e2e）、`StubClient`（fr12）、`_StubClient`（b1）。
-- **测试验证**（本轮实跑）:
-  - 引擎（红）：`sessionTools.test.ts` 初版 9/9 失败（`resolveSessionTools` 未导出）；补全后 `npx vitest run` → **102 passed / 8 files**（基线 91 / 7 files；+9 sessionTools +2 server）；`npx tsc --noEmit -p tsconfig.test.json` rc=0；`pnpm build` rc=0（`dist/runtime.js`、`dist/server.js` 已重编，dist 不入库）。
-  - 后端（红）：修复前 `pytest test_agent_engine_b1.py test_intel_service.py test_pusher_chain_e2e.py test_fr12_advice_qa.py` → **7 failed / 61 passed**；修复后 → **169 passed**（含 test_agent_engine / v2_boundary 子集）。
-  - 后端全量 `.venv/bin/python3 -m pytest backend/tests -q` → **5464 passed / 5 skipped / 0 failed**（469.95s；基线 5460/5，+4 新用例：b1 三 + intel 一）。
-  - 门禁：`generate_meta.py --check` OK（58/19/85/158/79/169/21）· `generate_agent_docs.py --check` OK · `check_prose_numbers.py --check` OK · ruff 改文件 All checks passed。
-  - 进程：后端 pid 68696 / 引擎 pid 68780 存活未动（health 正常）；**活引擎仍是旧 dist，需 coordinator 重启后生效**。
-- **潜在风险**:
-  - ① 生效需重启：旧进程内存里已有 23 个会话（旧工具装配）；重启后 `session-keys.json` 里的 intel 会话走 resume + `tools=[]`，SDK 会自动发 `toolsRemoved`（sessionTools.test.ts 用例 3 已实证请求体无 `tools`）。
-  - ② `tools: []` 只解决「工具回合 provider 互斥」这一环；pi 无工具通道能否产出合格 payload 仍需 1 条真实候选实测（根因文档 §卡 A 的诚实声明），本轮未触网验证。
-  - ③ 未 push / 未打 tag / 未重启后端（按任务边界，由 coordinator 负责）。
-## [DEV-0605] 2026-12-27 · 观察窗 Day-2 处置：新增 critical 归因/ack（22 条）+ knowledge_intake 连败修复（LLM 输出缺开引号对象键容错）
-
-- **时间**: 2026-12-27
-- **类型**: 观察窗处置（告警 ack 留痕 + 解析器容错修复 + 回归测试）
-- **关联模块**: `backend:services`, `backend:tests`, `docs:audit`, `live-db:hotspot`
-- **关联文件**: `backend/services/knowledge_intake_service.py`（`_repair_loose_json` 补缺开引号对象键修复）、`backend/tests/test_knowledge_intake_tick.py`（+4 用例）、`backend/tests/test_knowledge_intake_service.py`（+1 用例）、`backend/tests/fixtures/knowledge_intake_bare_key_2026_12_27.json`（新，真实失败样本回灌）、`docs/audit/FR9_CRITICAL_TRIAGE_2026-12-27.md`（新，22 条逐条账本）
-- **问题描述**: ① 观察窗 Day-2 新增 critical 未 ack 20 条（`api.error_rate_pct`，id 1132…1195；ack 期间 05:37:46Z / 06:37:46Z 又各触发 id 1197 / 1200，共 22 条）；② `knowledge_intake` 自 2026-12-26T10:37Z 起连续 20 次 failed：唯一候选 intel `e057f407…` 输出 JSON 在 char 1751 处解析失败（`Expecting property name enclosed in double quotes`）→ 重试 3 次耗尽 → fail-open None → 每小时重跑同一候选。
-- **实现思路**:
-  - **B1 归因口径**：改用告警产生器同源数据 `api_events`（滚动 60min `occurred_at > fired_at-60min`，`observability_threshold_check_job._api_summary` 原样取数），逐条**精确复现**告警 value（含 1136 的 5/9=55.56%）；`api_metrics_hourly` 整小时桶口径对不上滚动窗（且 2 条桶未 flush），作废。22 条全部归 A 类（网关工具回合无可用 provider，根因链引用 12-26 账本 §4.1），不删行，ack 前三次快照留底。
-  - **B2 根因**（逐环有实证）：① `workspace/ai-failures/ai-failures-2026-12-26/27.jsonl` 20 条记录 raw **逐字节相同**（sha256 `fe483769087c`，1881 字符）——模型把对象键 `"evidence_refs"` 的开引号漏掉，输出 `],evidence_refs":[`（char 1751 即 `e`），`json.loads` 报 `Expecting property name`；② 该响应被 `llm_cache` 键 `knowledge_intake:5614c41750902aac`（TTL 86400s，2026-12-26T10:37:47Z 写入）缓存，之后 3 次重试与每小时重跑全是缓存回放（`llm_usage_log` 仅 1 次真实调用，后续 job 耗时 18–49ms）→ 24h 内必然复现同一失败。
-  - **B2 修复（最小）**：`_repair_loose_json` 增加「字符串外 `ident"` 后接 `:` → 补开引号 `"ident"`」判定（仅字符串外触发，不改字符串内容）；原有直引号/裸控制字符修复保留；截断/残缺输出仍返回 None（fail-open 不变）。**不动** ai_hub 缓存语义、不改 `intel_items` 状态、不加「拒绝非安全」业务规则。
-  - **未修的**：`llm_cache` 缓存了坏响应属 ai_hub 范围（缓存/路由红线），本轮不动；修复即时生效：缓存里那份坏响应可被新的 `_parse_output` 直接解析，无需清缓存。
-- **核心变更**:
-  - `knowledge_intake_service.py::_repair_loose_json` 改为游标扫描（可补多字符），新增 `_BARE_KEY_RE`；`_parse_output` 链路不变（`parse_knowledge_publish_response` → `_extract_json_object` → `_repair_loose_json`）。
-  - 新增测试 5：真实 fixture 回灌、裸键样本、截断仍拒、字符串内容不被改、`generate_from_intel` 端到端产 draft 且溯源仍强制指向 material。
-  - 活库 ack：22 条 `acked=1`、`acked_by='fr9-triage-2026-12-27'`，`detail.triage` 含 A 类 + `api_events` 窗口实测；三次快照 `data/fr9-triage/critical-unacked-snapshot-2026-12-27T052421Z.json`（20 行）/ `…T055703Z.json`（1 行）/ `…T064005Z.json`（1 行）；账本 `docs/audit/FR9_CRITICAL_TRIAGE_2026-12-27.md`。
-- **测试验证**（本轮实跑）:
-  - 修复前红：新增用例中 `test_parse_output_repairs_bare_object_key_missing_opening_quote`、`test_parse_output_repairs_real_2026_12_27_failure_fixture` 失败（`Expecting property name ... char 1751`）；用 HEAD 旧 `_repair_loose_json` 对同 raw 复跑仍 ValueError，新实现解析出 6 字段。
-  - 修复后：`pytest test_knowledge_intake_tick.py test_knowledge_intake_service.py test_knowledge_prompt.py` → **35 passed**；含 job_metrics + job_outguard 子集 **53 passed**。
-  - 后端全量 `.venv/bin/python3 -m pytest backend/tests/` → **5,460 passed / 5 skipped / 0 failed**（464.77s；基线 5,455 + 5 新增）。
-  - 门禁：`generate_meta.py --check` OK（58/19/85/158/79/169/21）· `generate_agent_docs.py --check` OK · `check_prose_numbers.py --check` OK · ruff 改文件全过；`wc -l knowledge_intake_service.py` 532（<800）。
-  - B1 实测：ack 后 `level='critical' AND acked=0` = **0**；`acked_by='fr9-triage-2026-12-27'` = **22**；最早 fired（1132，2026-12-26T09:00:22Z）→ ack（05:26:02Z）**20.43h < 24h**；新增 1197 间隔 21.4min、1200 间隔 2.4min。
-- **潜在风险**:
-  - ① 根因（工具回合 503）未修，`api.error_rate_pct` critical 仍每小时产生（红线，owner 决策）；
-  - ② `llm_cache` 仍可能缓存坏响应 24h（本轮只让解析器能救这一例；若坏的是别的形态仍会失败）——观察池；
-  - ③ 未重启后端（活进程为旧代码），修复需 coordinator 重启后生效；未 push / 未打 tag。

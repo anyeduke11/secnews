@@ -103,6 +103,7 @@ frontend/node_modules/
 backend/dist/
 build/
 frontend/dist/
+frontend/dist-design-demo/
 agent-engine/dist/
 
 # Database (Phase 2)

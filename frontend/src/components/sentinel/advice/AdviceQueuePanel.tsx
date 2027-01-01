@@ -9,7 +9,7 @@
  * 状态展示 = PRD §6.3 派生四态 (待审/已采纳·未立项/已立项/已驳回) —
  * 「已立项」判定必须用 case_id, 不看 status (escalate 只回填 case_id 不改 status, AC-08/R-08)。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   adoptAdvice,
   dismissAdvice,
@@ -79,6 +79,11 @@ export function AdviceQueuePanel() {
   const [intelRef, setIntelRef] = useState(
     () => new URLSearchParams(window.location.search).get('intel_ref') ?? '',
   );
+  // 工作台「去行动」带入 ?advice_id= → 定位并高亮该条建议 (交互闭环)
+  const [focusId] = useState(
+    () => new URLSearchParams(window.location.search).get('advice_id') ?? '',
+  );
+  const focusRef = useRef<HTMLLIElement | null>(null);
   const [intelOptions, setIntelOptions] = useState<IntelItem[]>([]);
   const [intelError, setIntelError] = useState<string | null>(null);
   const [profileRef, setProfileRef] = useState('');
@@ -134,6 +139,14 @@ export function AdviceQueuePanel() {
   }, [statusFilter]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (!focusId || items === null) return;
+    const el = focusRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'center' });
+    }
+  }, [focusId, items]);
 
   useEffect(() => {
     let cancelled = false;
@@ -338,6 +351,11 @@ export function AdviceQueuePanel() {
           建议队列不可用 (unavailable): {error}
         </div>
       )}
+      {focusId && items !== null && !error && !items.some(d => d.id === focusId) && (
+        <div className="text-xs mb-2" role="status" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }} data-testid="advice-focus-missing">
+          未在当前建议列表中找到建议 {focusId}（可能已被筛选或归档）
+        </div>
+      )}
 
       {items === null ? (
         <div className="text-sm" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }}>加载中…</div>
@@ -356,7 +374,13 @@ export function AdviceQueuePanel() {
             <li
               key={d.id}
               className="p-3 rounded border"
-              style={{ borderColor: 'var(--sn-line, var(--line))' }}
+              ref={d.id === focusId ? focusRef : undefined}
+              data-advice-id={d.id}
+              data-focused={d.id === focusId ? 'true' : undefined}
+              style={{
+                borderColor: d.id === focusId ? 'var(--sn-accent, var(--accent))' : 'var(--sn-line, var(--line))',
+                boxShadow: d.id === focusId ? '0 0 0 2px color-mix(in srgb, var(--sn-accent, var(--accent)) 22%, transparent)' : undefined,
+              }}
               data-testid="advice-row"
             >
               <div className="flex items-center gap-2 mb-1 flex-wrap">

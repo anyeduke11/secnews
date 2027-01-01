@@ -1,9 +1,39 @@
 
 
 > **本文件只保留最近 14 条 DEV 记录（上限 14 条 / 120KB）。**
-> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0599_DEV-0599.md`](docs/devlog/archive-DEV-0599_DEV-0599.md)。
+> 全量索引见 [`DEV_LOG_INDEX.md`](DEV_LOG_INDEX.md)；历史条目见 [`docs/devlog/archive-DEV-0603_DEV-0600.md`](docs/devlog/archive-DEV-0603_DEV-0600.md)。
 > 条目数超过 14 或体积超过 120KB 时运行 `python3 ~/.ai-usage/scripts/split_devlog.py --project . --log DEV_LOG.md` 重新拆分。
 
+## [DEV-0619] 2027-01-01 · 安全 AI 工作台全栈收口：工作台输入校验 400 闭环 + 诚实错误态/重试 + URL 深链与建议定位 + 简报 H1 剥壳
+
+- **时间**: 2027-01-01
+- **类型**: 全栈缺陷修复（后端输入校验与错误契约 + 前端错误态/交互闭环 + 自动化测试补齐）
+- **关联模块**: `frontend:workbench` / `backend:workflow` / `backend:advice` / `backend:sla`
+- **关联文件**: `backend/services/workflow_brief_service.py`、`backend/api/workflow_api.py`、`backend/api/advice_api.py`、`backend/services/advice_service.py`、`backend/services/advice_validation.py`（新增）、`backend/services/sla_tracker_service.py`、`backend/tests/test_workbench_input_validation.py`（新增）、`frontend/src/components/sentinel/WorkbenchPage.tsx`、`frontend/src/components/sentinel/WorkbenchPage.test.tsx`、`frontend/src/components/sentinel/work/workModel.ts`、`frontend/src/components/sentinel/work/workModel.test.ts`、`frontend/src/components/sentinel/work/WorkBriefTab.tsx`、`frontend/src/components/sentinel/work/WorkBriefTab.test.tsx`、`frontend/src/components/sentinel/work/WorkActionTab.tsx`、`frontend/src/components/sentinel/work/WorkActionTab.test.tsx`、`frontend/src/components/sentinel/work/ApprovalStepper.tsx`、`frontend/src/components/sentinel/work/ApprovalStepper.test.tsx`、`frontend/src/components/sentinel/work/DailyCockpit.tsx`、`frontend/src/components/sentinel/work/DailyCockpit.test.tsx`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.tsx`、`frontend/src/components/sentinel/advice/AdviceQueuePanel.test.tsx`、`frontend/src/api/advice.ts`、`frontend/src/api/advice.flow.contract.test.ts`、`frontend/src/components/sentinel/sentinel.css`；`generate_meta.py --fix` 同步 `CLAUDE.md` / `PROJECT.md` / `README.md` / `docs/ARCHITECTURE.md` / `scripts/AGENTS.md`（services 158→159）
+- **问题描述**: 以 PRD §5.4、`PRD_ALIGNMENT_AUDIT_2026-12-31`、`B-UI-REDESIGN-DEMO-2026-12-31` 与设计截图为验收依据，对生产工作台（/work、/action 建议队列与工作流 API）隔离实测，发现六类真实缺口：① 写接口入参类型/格式错误返回 500 或落脏数据——`POST /api/v1/workflow/briefs/generate {"brief_date":123}` → 500，`{"brief_date":"not-a-date"}` → 200 且入库 `wb-not-a-date` 后污染 /work 简报卡；`briefs/backfill {"end_date":"bad-date"}` → 500；`advice/generate {"intel_ref":123}` → 500；`advice/generate-batch {"limit":"abc"}` → 500；② 列表过滤非法枚举静默返回 200 空列表（`/api/v1/advice?status=bogus`、`/api/v1/workflow/slas?status=bogus`），与真实空态不可区分；③ /work 的 advice/SLA/hotspots 请求失败被 `Promise.allSettled` 吞成「暂无待确认建议 / SLA 队列为空 / 暂无资讯输入 / —」，ApprovalStepper 初载失败伪装成「暂无可走审批链的建议」，DailyCockpit 错误态无重试；④ /work 不识别 `?tab=` 且切换 tab 不同步 URL；「去行动」只跳 `/action` 丢失 advice 上下文，/action 不定位不高亮；⑤ 简报正文把后端 `body_md` 首行 `# 工作流日报 …` 的 `#` 原样渲染；⑥ `advanceAdviceFlow` 解包时 `version` 取 flow 子对象为 undefined（后端 version 仅在信封顶层）。
+- **实现思路**:
+  - 输入校验统一收口到 service 层（API 层只透传原始值），错误经全局异常处理器输出扁平 `{code, message, ...}` 400：brief 日期严格 `YYYY-MM-DD` 且落库前校验（杜绝脏行）；advice 的 `intel_ref/profile_ref/limit` 与列表枚举白名单校验；SLA 列表 `status/sla_type` 白名单校验；查无情报仍 404、情报未确认仍 409。
+  - 为守住 `test_large_file_guard.py`（>800 行必须登记），新增独立小模块 `backend/services/advice_validation.py` 承载 advice 入参校验（`advice_service.py` 795→798 行，不越线）；新增 service 触发架构数字门禁，按仓库规则跑 `generate_meta.py --fix` 同步 services 158→159。
+  - 前端把工作台原先整体 `Promise.allSettled` 拆成 advice / SLA / hotspots / context 四条独立加载链，各自维护 loading/error/retry；失败时清空旧值、展示后端 message + 重试按钮，不再以空态文案冒充成功。ApprovalStepper 与 DailyCockpit 补 loading/loadError/reloadTick（重试可恢复）。
+  - `?tab=` 作为 URL 视图状态（`action`/`actions` → 本周行动，其余 → 今日简报，切回简报删除参数，`replace:true` 不堆历史）；「去行动」携带 `?advice_id=`，AdviceQueuePanel 读取后在列表到达时 `scrollIntoView({block:'center'})` 高亮目标行，找不到时显式提示。
+  - `parseBrief` 识别 H1 并剥壳为 `title`，由 WorkBriefTab 渲染文档标题；复制按钮仅在 `navigator.clipboard.writeText` 成功时显示「已复制」，失败不假报。
+- **核心变更**:
+  - 后端：`workflow_brief_service._parse_day` 严格日期校验（generate/backfill）；`advice_validation.py`（`normalize_generate_refs` / `normalize_profile_ref` / `parse_batch_limit` / `validate_list_filters`）；`sla_tracker_service.list_slas` 枚举白名单；`advice_api` 透传原始入参并复用校验；新增 `test_workbench_input_validation.py` 25 例。
+  - 前端：`WorkbenchPage` URL tab 同步 + 四条独立加载链 + 能力格错误态 + `goAction(adviceId)`；`WorkBriefTab`/`WorkActionTab` 错误 + 重试 + 空态区分；`ApprovalStepper`/`DailyCockpit` 加载失败显式报错与重试；`AdviceQueuePanel` 读取 `advice_id` 滚动定位/高亮/缺失提示；`workModel.parseBrief` 剥 H1；`advice.advanceAdviceFlow` 顶层 version 兜底；`sentinel.css` 增 `.sn-brief-doc-title` / `.sn-inline-error`。
+  - 文档：`generate_meta.py --fix` 自动同步 5 个文档的 services 计数；本条 DEV_LOG 后按规则 split 到 14 条。
+- **测试验证**（本轮实测，后端使用 `/Users/duke/Documents/hotspot/.venv/bin/python3`）:
+  - 后端基线（改前）：工作台定向 10 文件 **90 passed**（12.16s）；全量 `pytest backend/tests/ -q --tb=short` **38 failed / 5482 passed / 17 skipped / 4 errors**（479.64s；失败均为存量隔离/SSE 类，与 advice/workflow/sla/brief 无关）。
+  - 后端改后：工作台定向 12 文件（原 10 + `test_workbench_input_validation.py` + `test_sla_tracker_service.py`）**121 passed**（16.45s）；再加 `test_advice_intake_batch_api.py` / `test_large_file_guard.py` / `test_api_layer_guard.py` **130 passed**（19.21s）；全量同命令 **38 failed / 5507 passed / 17 skipped / 4 errors**（452.53s，失败集合与基线逐条一致，通过数 +25 = 新增用例）。
+  - 后端门禁：`ruff check` 改动的 7 个文件 → All checks passed；`scripts/generate_meta.py --check` → OK（services 159）；`scripts/generate_agent_docs.py --check` → OK；`scripts/harness_analyze.py --check` → warnings 0。
+  - 前端基线（改前）：`npx tsc --noEmit` exit 0；`npx vitest run` **136 files / 982 passed**；`npx vite build --logLevel error` exit 0。
+  - 前端改后：`npx tsc --noEmit` exit 0；`npx vitest run` **136 files / 996 passed**（+14 新用例）；`npx vite build --logLevel error` exit 0。
+  - 隔离环境浏览器验证（临时库 `/tmp/hotspot-worker-iso/hotspot2.db` + 隔离后端 :8125 + vite :8899 + Playwright；未触碰活库/生产服务）：API 实测 8 项全部符合契约（非法日期/类型 → 400 且 `/briefs` 无脏行、查无情报 → 404、合法日期 → 200）；页面 25/25 断言通过（`?tab=action` 深链与 tab↔URL 双向同步、去行动带 `advice_id` 且目标行高亮/滚动入视口、缺失 id 显式提示、简报 H1 无 `#`、advice/SLA/hotspots/brief 失败时显示后端 message + 重试且不显示假空态、解除失败后重试恢复、能力格显示加载失败）。
+- **潜在风险**:
+  - 前端仅验证 Chromium（Playwright）1440×1000，未做 Firefox/WebKit/移动端与视觉像素回归；新增 `.sn-inline-error` 沿用既有 `--sn-red` 令牌，未新增主题分支（建议后续在 light/dark/paper 主题矩阵抽检）。
+  - 后端全量仍有 38 failed + 4 errors（存量测试隔离 / SSE `Server.__init__` 兼容问题），与基线失败集合完全一致，本轮未修（超出工作台边界）。
+  - 设计演示包 `frontend/design-demo/` 的浅色重设计按 PRD §5.4 明确不落地生产，本批只修正生产工作台的功能/状态/契约偏差，不做整体视觉换肤。
+  - 编号口径：主库工作区已有未提交的 DEV-0617/0618（设计演示批），本工作树基线最大为 DEV-0616；为避免合并后编号复用，本条取项目当前最大 0618 + 1 = DEV-0619。
+  - 独立只读 reviewer 门禁（AGENTS 规则 2）需由 coordinator 在集成前派发；worker 侧按 Orca 约束不自行起 helper，未自评 PASS。
 ## [DEV-0616] 2026-12-31 · Item #39 测试批次：9 条 stale Playwright e2e 重写至绿 + 后端依赖批次 D（lock 26 minor/12 patch，0 major）
 
 - **时间**: 2026-12-31
@@ -25,7 +55,44 @@
   - 37 个后端失败为测试间顺序依赖（旧 .venv 复现一致），属既有问题，待产品经理/worker 批次处理。
   - `npx playwright install chromium` 本轮补装了 headless shell（v1234）；CI 若换 playwright 版本须同步重装浏览器。
   - 6 个 major 依赖（cachetools 8/cryptography 51/watchdog 7 等）留待下批评估，须同批跑全量回归。
+## [DEV-0615] 2026-12-30 · 测试用例存档库建立（测试专家 bot 的资产库骨架）
 
+- **时间**: 2026-12-30
+- **类型**: 测试资产初始化（纯文档，未写测试代码、未跑测试）
+- **关联模块**: `docs:test-cases`
+- **关联文件**: `docs/test-cases/TEST_CASE_ARCHIVE.md`（新建）
+- **问题描述**: owner 要求「测试专家」bot 具备测试用例存档能力，让测试不断累积、越用越好用；需先落一份资产库骨架与清理验收口径。
+- **实现思路**:
+  - 新建 `docs/test-cases/TEST_CASE_ARCHIVE.md`，定义用例字段（用例名 / 覆盖层 / 断言 / 最近通过 / 踩坑备注）与追加规则（只增不改历史行）。
+  - 内嵌「清理验收口径」：残留 driver=0、临时/隔离目录=0、隔离测试 DB 已删、测试进程已退。
+  - 内嵌「边界」：只写测试与报缺陷，不改业务代码、不动活库/生产数据，修复走产品经理/worker 批次通道。
+- **核心变更**: 新建 `docs/test-cases/TEST_CASE_ARCHIVE.md`（骨架，暂 1 条占位行）。
+- **测试验证**: 文档骨架创建成功；无代码/测试执行。
+- **潜在风险**: 用例库需随测试批次持续回写，否则退化为空壳；「测试专家」bot 尚未创建（创建卡在 owner 侧），骨架先备好待其接手。
+## [DEV-0614] 2026-12-30 · 批次 D 排期裁定：Python 101 可升级包先补丁再评估大版本、React/Tailwind 大版本、DB VACUUM、APP_VERSION 映射
+
+- **时间**: 2026-12-30
+- **类型**: 依赖升级排期裁定（仅排期与决策，未执行任何升级/改代码）
+- **关联模块**: `backend:deps`, `frontend:deps`, `backend:db`, `backend:version`
+- **关联文件**: `backend/requirements.txt`、`backend/requirements.lock`、`backend/requirements-optional.txt`、`backend/version.py`、`frontend/package.json`、`docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md`、`docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md`
+- **问题描述**: Item 13「批次 D」四项待裁定：① Python 101 个可升级包（fastapi 0.141→0.168、watchdog 6→7、ruff 0.16→0.17 等）如何分批；② 前端 React 18→19 / Tailwind 3→4 大版本；③ 本地 200MB+126MB DB VACUUM；④ APP_VERSION 0.8.12→v0.11.0 是否映射。需一次裁定并写入 DEV_LOG。
+- **实现思路（裁定）**:
+  - **① Python 分两阶段**：先做「纯补丁/小版本」（low risk，逐包 pip install→lock→跑后端全量回归）；再评估「大版本跃迁」（fastapi 0.141→0.168、uvicorn 0.52→0.58、starlette 1.6→1.11、pydantic 2.13→2.14、cryptography 50→51、watchdog 6→7、playwright 1.61→1.66、ruff 0.16→0.17 属工具链需先升），每个大版本单独跑全量+ruff+门禁，失败即回滚该包。**fastapi/starlette/pydantic 联动升级**必须同批（fastapi 强绑 starlette/pydantic 版本区间），不可拆散。
+  - **② React/Tailwind**：React 18→19 与 Tailwind 3→4 **单独立项、本批不动**（既有 backlog 文档已立项，理由：破坏半径大、需同步改 JSX/类型/样式配置，回滚成本高，与功能批次混做会污染验证基线）。保留在 FRONTEND_MAJOR_UPGRADE_BACKLOG 的 §5 队列。
+  - **③ DB VACUUM**：对 `backend/hotspot.db`（203.7MB）与 `backend/hotspot-warm.db`（132.1MB）执行 `VACUUM`，**先在只读副本上演练**，确认无锁阻塞、耗时与空间回收，再在维护窗口对活库执行；VACUUM 需独占写锁，须避开调度 tick 与活跃写事务。
+  - **④ APP_VERSION 映射**：**不新增映射层**。`backend/version.py::APP_VERSION` 已是单一真相源（`test_version_consistency.py` 守卫 backend==frontend），`frontend/package.json=0.11.0` 与 `backend/version.py=0.11.0` 已一致；`desktop/package.json=0.9.0` 是 Electron 安装包版本，按里程碑独立前置于后端版本，属既有合法差异。0.8.12→v0.11.0 是历史版本演进，不需映射，只需保持三处口径注释清晰。
+- **核心变更**: 无代码变更；仅写入本裁定与 DEV_LOG_INDEX 索引。
+- **测试验证**（本轮只读盘点，2026-12-30）:
+  - `.venv/bin/python -m pip list --outdated` → **101 个可升级包**；核心项实测：fastapi 0.141.1→0.170.4、uvicorn 0.52.2→0.58.0、starlette 1.6.0→1.11.2、pydantic 2.13.4→2.14.4、cryptography 50.0.0→51.0.1、watchdog 6.0.0→7.1.1、playwright 1.61.0→1.66.1、ruff 0.16.3→0.17.8、aiohttp 3.14.4→3.14.5、APScheduler 3.11.3→3.11.4、httpx 0.28.1→0.29.0。
+  - `backend/requirements.lock` 共 75 个 pin；`pip-audit -r requirements.lock` 门禁口径当前为绿（DEV-0572 记录）。
+  - 前端：`frontend/package.json` react ^18.2.0 / tailwindcss ^3.4.0 / vite ^7.3.8 / vitest ^4.1.12；`npm audit` 全树已清零（DEV-0594，2026-12-24）。
+  - DB：`backend/hotspot.db` 203,665,408 B；`backend/hotspot-warm.db` 132,050,944 B；`data/snapshots/*` 两份历史快照各约 184–185MB（不动）。
+  - 版本：`backend/version.py:190 APP_VERSION="0.11.0"`；`frontend/package.json version=0.11.0`；`desktop/package.json version=0.9.0`（Electron 独立口径）。
+- **潜在风险**:
+  - ① fastapi/uvicorn/starlette/pydantic 联动升级若不同批，会在 lock 重解析时拉入不兼容传递依赖；必须同批并以 `pip-audit -r requirements.lock` 复核。
+  - ② watchdog 6→7、cryptography 50→51、playwright 1.61→1.66 属大版本，需各自跑后端全量回归；playwright 升级还须同步 `playwright install chromium`（与 Item 14 的 crawl4ai 驱动泄漏复检窗口错开，避免 22:15 复检受扰）。
+  - ③ VACUUM 独占写锁，若维护窗口选在调度 tick（每 60s）或活跃写事务期间，会阻塞调度；须选低峰窗口并先备份。
+  - ④ 本裁定为排期，未执行任何升级；执行仍须 owner 对「fastapi 大版本是否本批做」二次确认。
 ## [DEV-0613] 2026-12-30 · Item #34 每日变更回顾 P1：准入闸门由「排除 rejected」收紧为「仅 allowed」+ 读库 fail-closed
 
 - **时间**: 2026-12-30
@@ -298,159 +365,3 @@
   - ② `v1_signals`/`v1_subjects` 两表仍保留（DROP 属数据迁移 162，另批）；
   - ③ 决策卡 4=B 后半「零消费数不得增加」CI 守卫未落地（须钉随前端/端点变动的绝对基线 = 脆弱基线，与「不加脆弱基线」冲突），登记下批待办；
   - ④ 未 push、未打 tag、未建 PR；未 DROP 表、未动 MCP 21 工具面与 `mcp_tool_registry`、未改 410 五键信封格式、未新增端点。
-## [DEV-0603] 2026-12-26 · v0.11.0 对外口径校准（K1 0.12%→实测 0.23%）+ 定价素材刷新 + 剃刀化方案与决策卡
-
-- **时间**: 2026-12-26
-- **类型**: 对外文档口径校准（文档）+ 定价素材刷新（文档）+ 剃刀化方案（文档级，不含代码删除）
-- **关联模块**: `docs:v0.11.0-prd`, `docs:v0.11.0-design`, `docs:v0.11.0-demo`, `docs:v0.11.0-pricing`, `docs:v0.11.0-razor`, `readme`, `live-db:hotspot`
-- **关联文件**: `docs/v0.11.0/V0.11.0_PRD.md`（draft.7）、`docs/v0.11.0/V0.11.0_PRODUCT_DESIGN.md`、`docs/v0.11.0/v0.11.0-frontend-demo.html`、`docs/v0.11.0/RELEASE_NOTES_v0.11.0.md`、`docs/v0.11.0/PRICING_PAGE_DRAFT.html`、`docs/v0.11.0/FR18_SPLIT_REVIEW.md`、`docs/v0.11.0/RAZOR_2026-12-26.md`（新）、`README.md`
-- **问题描述**: ① 对外文档仍以 12-02/12-10 旧快照作为当前判定——PRD 摘要写「K1 已达标 7.53%」，与 2026-12-26 活库实测 0.23% 相反；RELEASE_NOTES 写 MCP「16/21」而 D-05=① 后默认已 21/21；② 定价素材（FR-18）声明段仍含 D-02 已撤销的「降级模式产品化」提法，且「脱敏/TLP 可在设置页审计查询」的覆盖范围未写清（实测脱敏只覆盖 pi 出站，三云直连不经网关）；③ 剃刀化缺按 2026-12-26 现状重做的复杂度盘点与 owner 决策卡。
-- **实现思路**:
-  - **不编造数字**：全部换为 `backend/hotspot.db` 只读（`mode=ro`）实测，每条写清实测时刻 + 口径 + 分子/分母 + 复跑命令；旧快照保留但逐条标注「旧快照，已被 2026-12-26 实测取代」。
-  - **定价素材按代码事实核对**：锁表逐条对 `license/gate.py::_LOCKED_PREFIXES`（9 前缀 + alerts 仅 POST）；试用天数对 `TRIAL_DAYS=14`；MCP 对 `MCP_TOOLS` 21 条 + 默认 gate 下 OpenAPI 21/21；onboarding 5 步对 `ONBOARDING_STEPS`；「双签 run」对 `run_ledger_service` 保留；「语义搜索」无 embedding 实现 → 改「全文检索（FTS5）」；「趋势」端点早已退役 → 改「日报周报」；类目分布实测 tech 占多 → 「安全 / AI / 科技为主」。
-  - **剃刀只出方案**：零消费审计 strict 74 条，核出 8 条常量基址假阳性 + 1 条中段动态假阳性 + 9 条非前端消费（MCP 7 / builtin_fetch 2）→ 真零消费 56 条；装饰表旧结论更正（`advice_suppressions`/`v1_materials`/`v1_evidence_receipts` 是活表，`v1_signals`/`v1_subjects` 停写 24 天+）。
-- **核心变更**:
-  - PRD 升 draft.7：§0 摘要四条、§1.1 架构与测试基线（5,441 passed / 132 files 946 passed / 346 paths 395 ops）、§1.2 三内核表、§1.5 标注历史快照、§1.6 MCP 21/21、§1.7 G1-G5 校准、§7 唯一表全表重写（每行带 SQL 口径与复跑命令）、FR-18 问题陈述标注「16/21 为 2026-12-13 时点」。
-  - 设计方案：新增 §1.0 事实底座（2026-12-26 实测 7 行）+ 「知链已达标」结论推翻；§9 按 D-02/D18 重写「AI 故障显式可见」，删「降级模式产品化」措辞。
-  - 演示原型：KPI 卡/漏斗/今日三件事/死账队列/告警/产出目录/onboarding 通道检测全部换实测值，按钮触发的状态翻转标注「模拟」；内嵌 JS 过 `node --check`。
-  - RELEASE_NOTES：诚实注记改 D-02/D18 口径 + pi 98.82% / agnes 61.77% 实测 + MCP 21/21；新增 KPI 实测表与复跑命令。
-  - README：MCP「16 read」→ 实测「14 read」；FAQ 的 `/api/agents/run` → `/api/agent-engine/*`（旧面 410）。
-  - 定价页：诚实声明三条按实况重写（pi 网关边界写清）；免费卡补「Copilot 起草与提案创建属付费面」；删「升级内含」等未裁决承诺；`mailto:` 改仓库已公开的 owner 邮箱；补 14 道门禁与 FTS5 措辞。
-  - FR18_SPLIT_REVIEW：§1 表按 2026-12-26 复跑重建 + 服务层兜底说明；§3 registry 实测 21 行、默认 gate 21/21；§6 N1 改「已由 D-05=① 解决，仅剩 owner 关单」；§5 送审清单刷新。
-  - 新增 `RAZOR_2026-12-26.md`：复杂度现况 12 行、零消费口径修正、逐部件去留表 11 组、4 张决策卡、R1 剃刀批次可数验收与「不要」。
-- **测试验证**（本轮实跑）:
-  - `python3 scripts/generate_meta.py --check` → OK（58/19/85/158/79/169/21）
-  - `python3 scripts/generate_agent_docs.py --check`、`scripts/check_prose_numbers.py --check`、`scripts/harness_analyze.py --check` → 均 OK（exit 0）
-  - `.venv/bin/python3 -m pytest backend/tests/test_zero_consumption_guard.py backend/tests/test_mcp_default_exposure.py backend/tests/test_fr18_mcp_tools.py backend/tests/test_fr16_license.py -q` → **45 passed**
-  - MCP 默认可解析复跑：`openapi paths=346 ops=395`，`resolvable 21/21 (read=14 write=7)`
-  - 活库只读：MCP registry **21 行全 enabled=1**；K1 **2/874=0.23%**（ingested 对照 2/1,234=0.16%）；溯源 **109/109**；生产 run **3**；adoption **1** 真实 + attention **2**；critical 未 ack **0/205**
-  - 零消费审计：strict **74/395**（12-22 为 80/398）；修正后真零消费 **56**
-  - 定价页 HTML 结构校验（`html.parser` 栈匹配）0 错误；敏感措辞（`OWNER@example.invalid` / `降级模式` / `升级内含` / `语义搜索` / `咨询时薪`）全部 0 命中
-- **潜在风险**:
-  - ① 活库数字随采集增长（hotspots 7 日 +1,218/日增量），文档内所有数字均带实测时刻，复跑须同时刻口径对比；
-  - ② 零消费审计的两类误差（常量基址、中段动态参数）尚未修工具，已在 RAZOR §1.1 登记并列入 R1；
-  - ③ 剃刀化未删任何代码（owner 未授权）；4 张决策卡等 owner 裁决后才可执行 R1；
-  - ④ 定价页 `mailto:` 使用 SECURITY.md 已公开的 GitHub 隐私邮箱，仍待 owner 在送审清单确认是否同意对外使用；
-  - ⑤ 未 push、未打 tag；观察记录/审计账本/reviewer 文件均未改动（只读引用）。
-## [DEV-0602] 2026-12-26 · v0.11.0 观察窗 t0_new 落盘 + 活库首个生产 run 闭环 + FR-9 存量清零与归因更正
-
-- **时间**: 2026-12-26
-- **类型**: 观察窗起点重设（文档）+ 活库真实业务动作（执行）+ 存量告警处置与归因更正（审计）
-- **关联模块**: `reviews:observation`, `docs:v0.11.0-progress`, `audit:fr9-triage`, `audit:suppression`, `scripts:observation-snapshot`, `live-db:hotspot`
-- **关联文件**: `reviews/v0.11.0-observation/t0-new-2026-12-26.md`（新）、`scripts/audit_observation_snapshot.py`（新）、`docs/audit/FR9_CRITICAL_TRIAGE_2026-12-26.md`（新）、`docs/audit/SUPPRESSION_ATTRIBUTION_2026-12-26.md`（新）、`docs/v0.11.0/PROGRESS.md`（+1 行）、`.gitignore`（+3 行）
-- **问题描述**: ① 原 `t0=2026-12-13` 的 14×24h 观察窗在数学上凑不满「≥10 个自然日有 human 动作」（实测窗内 human 动作日 0 天），按 PRD D-03/D-07 需记新起点并重开窗；② `observability_alerts` 有 136 条 critical 未 ack，既有处置文档 `FR9_CRITICAL_TRIAGE_2026-12-22.md` 把 `api.error_rate_pct` 判为「巡检噪声」但缺实测支撑；③ `advice_suppressions` 382 条全为 `no_relevant_profile`，需归因；④ P0 要活库走通首条完整生产 run 三件套。
-- **实现思路**:
-  - **t0_new 落盘**：按 +0800 自然日计循环日、按 UTC 24h 倍数算窗长，记 `t0_new=2026-12-26T00:00:00+08:00`（= `2026-12-25T16:00:00Z`）、窗止 `2027-01-09T00:00:00+08:00`（= `2027-01-08T16:00:00Z`）；给出 8 个每日必录字段的取数 SQL 与判据；配套只读快照脚本连接串固定 `file:<db>?mode=ro`，各表时间列显式映射（`hotspots.published_at` / `observability_alerts.fired_at` / `v1_knowledge_adoptions.adopted_at`）避免 `last_7d` 静默为 None。
-  - **生产 run**：先快照活库（`data/snapshots/`，已 gitignore），再经产品自带审批流六步 `/api/v1/advice/{id}/flow/advance` 做真实业务动作。前两条建议的 AI 起草计划分别撞上两个产品缺陷（见「潜在风险」），改用产品 D3 裁决③ 明确保留的人工手写计划路径（`POST /api/v1/runs/{id}/plan`，`source=manual`）完成，命令限 `python3 -c` 且给 `writable_paths=["out"]` 让 workspace 目录被预建。
-  - **FR-9 处置**：逐条用 `api_metrics_hourly` 按告警自身 `window_minutes` 重算归因，不套用旧文档结论；写逐条账本后 ack（`acked_by='fr9-triage-2026-12-26'`，`detail.triage` 写类别+证据），不删行，ack 前导出 136 行全字段快照。
-  - **suppression 归因**：按「同一情报是否被重复抑制」切分存量，边界落在 `2026-12-02T09:48`，与 `active_suppression()` 回读口合入 commit `37786415` 的时序对照。
-- **核心变更**:
-  - 新增 `reviews/v0.11.0-observation/t0-new-2026-12-26.md`：t0_new 与窗界、8 字段表、Day-1 开工/收尾双快照、三件套复合验收表、审计落点澄清、4 条候选改进。
-  - 新增 `scripts/audit_observation_snapshot.py`：只读快照（12 张表规模 + K1 D-04 主口径 + 生产 run 三件套 + 告警存量/新增分列 + 供给 job meta + 画像/adoption），支持 `--json-out/--md-out`。
-  - 新增 `docs/audit/FR9_CRITICAL_TRIAGE_2026-12-26.md`：136 条逐条账本 + 对 12-22 版「巡检噪声」结论的实测证伪 + 真实根因链（工具回合 provider 白名单 ∩ 路由闸放行集 = 空集）。
-  - 新增 `docs/audit/SUPPRESSION_ATTRIBUTION_2026-12-26.md`：382 条分两时期归因、当前 0 条阻断的只读复算、恢复实例、4 条可执行建议。
-  - `docs/v0.11.0/PROGRESS.md` 在 B6 段补 1 行 t0_new 决策记录（不改 PRD 条款原文）；`.gitignore` 增 `data/snapshots/`。
-- **测试验证**（本轮实跑，活库只读复算）:
-  - `python scripts/generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）
-  - `python scripts/generate_agent_docs.py --check`、`scripts/check_prose_numbers.py --check` → 均 OK
-  - `py_compile` + `ruff check scripts/audit_observation_snapshot.py` → OK / All checks passed
-  - critical 未 ack：**136 → 0**（快照 `data/fr9-triage/critical-unacked-snapshot-2026-12-26T044558Z.json`，136 行 / 60 KB；ack 前后逐 id 比对无漂移）
-  - `advice_drafts` 近 7 日：**0 → 9**（03:21Z `advice_auto_tick`，`provider=pi`）
-  - `v1_runs` 生产口径：**0 → 3**；三件套齐全 **1/3**（`run_6EIOIPMJBWV4QDLWGYFMAHJQDQ`：`trigger_source=user`、`inputs_json` 124 字节、`budget 8192/300`、`receipt_hash` 与 `content_hash` 同为 `49b9572…`、产物 1847 字节）
-  - `v1_knowledge_adoptions` 真实用户：**0 → 1**（`decided_by=web`）；`attention_events`：**0 → 2**（真实浏览器读 `/knowledge/deep-read/<id>` 产生 view+scroll）
-  - `advice_suppressions`：382 条，当前仍阻断 **0** 条（`active_suppression()` 逐条复评 52 条历史情报）
-- **潜在风险**:
-  - ① 三次生产 run 里 2 次失败，暴露 3 个产品缺陷（本轮不改业务逻辑，只在文档登记）：**计划生成器提示词引导白名单外命令**（`generator.py:40` 写「用 cat/ls/python」，执行体白名单只有 `pi/python/python3/node/npx`）；**`writable_paths=[]` 时 workspace 目录不创建**（`ensure_writable_dirs` 只建声明目录，执行时 cwd 不存在）；**run 失败后 action 卡在 `running` 无 retry 路径**（`_ACTION_ALLOWED_ACTIONS["failed"]` 的 `retry`/`revise` 无实现无 API）。
-  - ② 网关工具回合 503 未修复：`/api/agent-engine/v1/chat/completions` 7 日 754 请求全失败，根因是「工具回合 provider 白名单 ∩ 路由闸放行集 = 空集」，修复会动 `_try_order`/`_resolve_provider` 红线，需 owner 裁决。
-  - ③ 既有 `FR9_CRITICAL_TRIAGE_2026-12-22.md` 的「巡检噪声」结论已被证伪，本轮未改旧文档（避免动历史审计记录），新账本内已注明取代关系；建议后续在旧文档顶部加更正指针。
-  - ④ 本轮 ack 的是观察窗**起点之前**的存量；窗内新增 critical 需按新文档逐日单独统计，不得与存量混算。
-  - ⑤ 未打 `v0.11.0` tag、未 push；活库已真实写入（3 条 run、1 条 adoption、2 条 attention、136 条 ack），回滚依据为 `data/snapshots/hotspot-2026-12-26-pre-flow.db` 与两份 triage 快照。
-## [DEV-0601] 2026-12-26 · 仓库健康治理剩余增强项开发需求说明书（独立复核 R2 成立）
-
-- **时间**: 2026-12-26
-- **类型**: 工程需求分析与开发需求说明书（仅文档，未改业务代码）
-- **关联模块**: `docs:healthfix-enhancements`, `tests:guards`, `repo:large-files`
-- **关联文件**: `docs/superpowers/specs/2026-12-26-healthfix-enhancements-requirements.md`（新）、`reviews/B-healthfix-enhancements-2026-12-26.md`（新）、`backend/tests/test_temp_db_fixture_hygiene.py`、`backend/tests/test_credential_egress_guard.py`、`backend/tests/test_proxy_builtin_fallback.py`、`backend/tests/test_large_file_guard.py`、`backend/repository/{hotspot_repo,db,knowledge_repo}.py`、`backend/collectors/fetchers.py`
-- **问题描述**: DEV-0600 后仍有 4 类系统性治理缺口：`temp_db`、凭据出站和代理回退守卫可被常见写法绕过；拆分后的旧模块 `re-export` 不等于 monkeypatch 兼容；4 个巨型文件共 4023 行仍在例外名单；当前工作树混有多个并行批次，验证基线不可复现。owner 要求系统分析“需补充考虑和增强”部分，并输出符合当前仓库的开发需求说明书。
-- **实现思路**: 以当前源码 AST、行数、守卫测试、既有复核记录和根 `AGENTS.md` core 门禁为事实源，将问题分为 ER-01～ER-07：三个静态守卫加固、兼容/patch 契约、四个巨型文件逐批拆分、工作树隔离和私有参数外部知会。每项写明范围、功能需求、可数验收、依赖、风险与不做项；明确区分本轮实测、历史实测和静态分析，并提供 4 张 owner 决策卡与完整 core 验证命令。
-- **核心变更**:
-  - 新增 `docs/superpowers/specs/2026-12-26-healthfix-enhancements-requirements.md`：7 项需求、实施顺序、测试门禁、4 张决策卡、文档义务与完成定义。
-  - 新增独立复核报告 `reviews/B-healthfix-enhancements-2026-12-26.md`：R1 发现 4 个阻断（ER-01 旧连接访问漏检、ER-02/03 强制形状与验收不对齐、ER-04 core 门禁遗漏、优先级矛盾）；修订后 R2 为 **0 阻断 / 总判成立**。
-  - 未修改产品代码、测试代码、产品 PRD 或门禁配置；说明书本身仅排期与验收契约，实施仍待 owner 批准。
-- **测试验证**（本轮实跑）:
-  - `.venv/bin/python -m pytest -p no:cacheprovider backend/tests/test_credential_egress_guard.py backend/tests/test_temp_db_fixture_hygiene.py backend/tests/test_proxy_builtin_fallback.py backend/tests/test_large_file_guard.py -q --tb=short` → **65 passed in 3.01s**
-  - `python scripts/generate_meta.py --check` → OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）
-  - `python scripts/generate_agent_docs.py --check`、`scripts/check_prose_numbers.py --check`、`git diff --check` → 全通过
-  - 复核者 R2 独立复跑：65 passed in 2.75s；当前 14 处 `httpx` 调用、22/22 maintenance 导出、19 个缺失旧名 0 引用、4 个文件行数/余量均与文档一致
-  - 本轮未重跑约 8～9 分钟的全量后端套件；文档明确标注 `5430 passed / 5 skipped` 为 DEV-0600 历史实测，不冒充本轮结果
-- **潜在风险**: ① 说明书待 owner 在基线选择、旧名兼容、分析深度和拆分节奏上拍板，尚未进入实现；② 当前工作树持续受并行会话改动，正式开工必须先固定 commit 或补丁基线；③ 4 个巨型文件仍原样保留，文档交付不代表行数债已偿还；④ 独立只读复核已做：R1 4 阻断已全部闭合，R2 总判成立（`reviews/B-healthfix-enhancements-2026-12-26.md`）。
-## [DEV-0600] 2026-12-25 · 修复 10 个 temp_db 缓存连接隐患 + 真正拆分 gateway.py / maintenance.py
-
-- **时间**: 2026-12-25
-- **类型**: 测试隔离修复 + 巨型文件拆分（守卫基线清零两处）+ 静态守卫补齐
-- **关联模块**: `tests:temp_db`, `ai_hub:gateway-split`, `jobs:maintenance-split`, `tests:large-file-guard`
-- **关联文件**: `backend/tests/test_*.py`（10 个 fixture 文件）、`backend/tests/test_temp_db_fixture_hygiene.py`（新）、`backend/services/ai_hub/gateway.py`、`gateway_calls.py`（新）、`gateway_stream.py`（新）、`gateway_support.py`（新）、`backend/scheduler/jobs/maintenance.py`、`housekeeping.py`（新）、`observability.py`（新）、`backend/scheduler/jobs/__init__.py`、`backend/tests/test_large_file_guard.py`、`backend/tests/test_repo_write_guard.py`、`backend/tests/test_proxy_builtin_fallback.py`、`backend/tests/test_llm_rate_limit.py`、`backend/tests/test_ai_hub_chat_stream.py`、`backend/tests/test_credential_egress_guard.py`
-- **问题描述**: ① DEV-0598 粗扫的「11 个 temp_db 副本」实为 8 个同名 `temp_db` + `test_import::isolated_import` + `test_db::temp_db`：切 `config.db_path` 前未关闭 thread-local 缓存连接，顺序跑全量时可能读写到上一个库；② `gateway.py` 1370 行 / `maintenance.py` 1598 行仍贴着守卫上限，任何新增都会撞门禁；③ `LLMService._call_pi_print` 已删 `provider_name` 私有参数，需确认仓库内调用面。
-- **实现思路**:
-  - **temp_db 全量收口**：按 AST 精确扫描找出 10 个「patch `config.db_path` 但 `init_db()`/`yield` 前无 `close_db()`」的 fixture（上一轮三处误报已排除），逐处补 `db.close_db()`；新增纯 AST 守卫 `test_temp_db_fixture_hygiene.py`：只认 `@pytest.fixture`、解析模块级/函数内 `import` 别名、只把函数顶层实际执行的 `db.close_db()` 计为已关闭，并内嵌嵌套函数/错误对象/别名 patch 三个反例与一个正例自测。
-  - **gateway 按职责拆 3 文件**：纯 helper 移至 `gateway_support.py`（152 行）；流式 5 方法移至 `gateway_stream.py`（301 行）；provider 非流式调用 7 方法移至 `gateway_calls.py`（341 行）；`gateway.py` 仅保留配置/路由/score/summarize/extract/generate/chat/模型解析（644 行），通过 mixin 继承并 re-export 旧 helper 与 `httpx`，`_try_order` 与路由调用链一字未动。
-  - **maintenance 按职责拆 2 文件**：清理/遥测/衰减/统计移入 `housekeeping.py`（585 行）；观测表 TTL/聚合/阈值/ack SLA 移入 `observability.py`（444 行）；`maintenance.py` 保留趋势/推手/计划执行（623 行）并重新导出全部旧入口，`jobs/__init__.py` 的公开契约不变。
-  - **测试缝同步**：`test_llm_rate_limit.py` / `test_ai_hub_chat_stream.py` 的 `check_credential_egress` patch 目标按实际执行模块改为 `gateway_calls` / `gateway_stream`；`test_credential_egress_guard.py` 的已知凭据函数清单改认 `gateway_calls.py`；`test_proxy_builtin_fallback.py` 改为自动扫描 `ai_hub/**/*.py`，防新网关文件漏出 proxy 守卫；`test_repo_write_guard.py` 仅把宿主路径同步到新 job 模块，未扩张豁免表。
-  - **守卫基线归零**：`gateway.py` 与 `maintenance.py` 均 <800 行，从 `LARGE_FILE_BASELINE` 删除两条登记；其余巨型文件未动。
-- **核心变更**:
-  - 10 个 test fixture 补 `db.close_db()`，新增 `test_temp_db_fixture_hygiene.py`。
-  - 新增 `gateway_support.py` / `gateway_stream.py` / `gateway_calls.py`，`LLMService` 改为 `(StreamMixin, ProviderCallMixin)`；原 helper/`httpx` 继续从 `gateway` 可导入。
-  - 新增 `housekeeping.py` / `observability.py`，`maintenance.py` re-export 22 个旧名；`_fire_alert` 等既有调用面保留。
-  - `test_llm_rate_limit.py`、`test_ai_hub_chat_stream.py`、`test_credential_egress_guard.py`、`test_proxy_builtin_fallback.py`、`test_repo_write_guard.py` 随拆分同步 patch 目标/扫描范围。
-- **测试验证**（本轮实跑）:
-  - 全量后端（复核阻断项修复后的最终态）：`.venv/bin/python -m pytest backend/tests/ --tb=short -q` → **5430 passed, 5 skipped / 498.95s**
-  - temp_db 10 文件 + 新守卫：**97 passed, 4 skipped**
-  - gateway 相关（chat_stream + rate_limit + egress_guard + observability + tool_preservation）：**109 passed**
-  - 全仓 `-k "ai_hub or gateway or pi_transport or tlp_profile or outbound or llm_"`：**434 passed, 5001 deselected**
-  - maintenance 影响面：`rg -l "jobs\.maintenance|jobs\.housekeeping|jobs\.observability|maintenance\." backend/tests -g '*.py' | xargs pytest -q` → **135 passed**（15 文件）；独立复核扩大样本另得 164 passed
-  - 守卫与拆分相关 4 文件（temp_db 守卫 + proxy fallback + credential egress + large_file）：**65 passed**（复核阻断项修复后终态）
-  - `.venv/bin/ruff check backend/ scripts/` → All checks passed；`git diff --check` 通过
-  - `generate_meta --check` OK（jobs 58 / collectors 19 / routers 85 / services 158 / core_routers 79 / migrations 169 / mcp_tools 21）；`generate_agent_docs --check`、`check_prose_numbers --check`、`check_docstrings.py`（372 模块）均 OK
-  - 行数：`gateway.py` 1370→**644**；`maintenance.py` 1598→**623**；新增模块最大 585（均 ≤800）
-  - 独立只读复核 R1 发现 2 个阻断（proxy 守卫漏新文件、temp_db 守卫可伪造 close），修复后 R2 复核 **0 阻断 / 总判成立**（见 `reviews/B-split-2026-12-25.md`）
-- **潜在风险**: ① 拆出后内部 patch 缝迁移到 `gateway_calls` / `gateway_stream` / `housekeeping` / `observability`，仓外若有直接 patch 旧模块内部符号的脚本会失效（`gateway`/`maintenance` 只 re-export 名字，不拦截对定义模块的 patch）；② `maintenance._fire_alert` 现只是别名，改绑它不会影响 `housekeeping` 内部调用（仓内无此 patch）；③ `LLMService._call_pi_print` 为私有方法且仓内 0 处传 `provider_name`，仓外调用方无法确认，若有需知会；④ 工作树含并行会话大量未提交改动，本轮验证以其为基线。
-
-## [DEV-0614] 2026-12-30 · 批次 D 排期裁定：Python 101 可升级包先补丁再评估大版本、React/Tailwind 大版本、DB VACUUM、APP_VERSION 映射
-
-- **时间**: 2026-12-30
-- **类型**: 依赖升级排期裁定（仅排期与决策，未执行任何升级/改代码）
-- **关联模块**: `backend:deps`, `frontend:deps`, `backend:db`, `backend:version`
-- **关联文件**: `backend/requirements.txt`、`backend/requirements.lock`、`backend/requirements-optional.txt`、`backend/version.py`、`frontend/package.json`、`docs/audit/DEP_UPGRADE_BATCH_2026-12-16.md`、`docs/audit/FRONTEND_MAJOR_UPGRADE_BACKLOG_2026-12-20.md`
-- **问题描述**: Item 13「批次 D」四项待裁定：① Python 101 个可升级包（fastapi 0.141→0.168、watchdog 6→7、ruff 0.16→0.17 等）如何分批；② 前端 React 18→19 / Tailwind 3→4 大版本；③ 本地 200MB+126MB DB VACUUM；④ APP_VERSION 0.8.12→v0.11.0 是否映射。需一次裁定并写入 DEV_LOG。
-- **实现思路（裁定）**:
-  - **① Python 分两阶段**：先做「纯补丁/小版本」（low risk，逐包 pip install→lock→跑后端全量回归）；再评估「大版本跃迁」（fastapi 0.141→0.168、uvicorn 0.52→0.58、starlette 1.6→1.11、pydantic 2.13→2.14、cryptography 50→51、watchdog 6→7、playwright 1.61→1.66、ruff 0.16→0.17 属工具链需先升），每个大版本单独跑全量+ruff+门禁，失败即回滚该包。**fastapi/starlette/pydantic 联动升级**必须同批（fastapi 强绑 starlette/pydantic 版本区间），不可拆散。
-  - **② React/Tailwind**：React 18→19 与 Tailwind 3→4 **单独立项、本批不动**（既有 backlog 文档已立项，理由：破坏半径大、需同步改 JSX/类型/样式配置，回滚成本高，与功能批次混做会污染验证基线）。保留在 FRONTEND_MAJOR_UPGRADE_BACKLOG 的 §5 队列。
-  - **③ DB VACUUM**：对 `backend/hotspot.db`（203.7MB）与 `backend/hotspot-warm.db`（132.1MB）执行 `VACUUM`，**先在只读副本上演练**，确认无锁阻塞、耗时与空间回收，再在维护窗口对活库执行；VACUUM 需独占写锁，须避开调度 tick 与活跃写事务。
-  - **④ APP_VERSION 映射**：**不新增映射层**。`backend/version.py::APP_VERSION` 已是单一真相源（`test_version_consistency.py` 守卫 backend==frontend），`frontend/package.json=0.11.0` 与 `backend/version.py=0.11.0` 已一致；`desktop/package.json=0.9.0` 是 Electron 安装包版本，按里程碑独立前置于后端版本，属既有合法差异。0.8.12→v0.11.0 是历史版本演进，不需映射，只需保持三处口径注释清晰。
-- **核心变更**: 无代码变更；仅写入本裁定与 DEV_LOG_INDEX 索引。
-- **测试验证**（本轮只读盘点，2026-12-30）:
-  - `.venv/bin/python -m pip list --outdated` → **101 个可升级包**；核心项实测：fastapi 0.141.1→0.170.4、uvicorn 0.52.2→0.58.0、starlette 1.6.0→1.11.2、pydantic 2.13.4→2.14.4、cryptography 50.0.0→51.0.1、watchdog 6.0.0→7.1.1、playwright 1.61.0→1.66.1、ruff 0.16.3→0.17.8、aiohttp 3.14.4→3.14.5、APScheduler 3.11.3→3.11.4、httpx 0.28.1→0.29.0。
-  - `backend/requirements.lock` 共 75 个 pin；`pip-audit -r requirements.lock` 门禁口径当前为绿（DEV-0572 记录）。
-  - 前端：`frontend/package.json` react ^18.2.0 / tailwindcss ^3.4.0 / vite ^7.3.8 / vitest ^4.1.12；`npm audit` 全树已清零（DEV-0594，2026-12-24）。
-  - DB：`backend/hotspot.db` 203,665,408 B；`backend/hotspot-warm.db` 132,050,944 B；`data/snapshots/*` 两份历史快照各约 184–185MB（不动）。
-  - 版本：`backend/version.py:190 APP_VERSION="0.11.0"`；`frontend/package.json version=0.11.0`；`desktop/package.json version=0.9.0`（Electron 独立口径）。
-- **潜在风险**:
-  - ① fastapi/uvicorn/starlette/pydantic 联动升级若不同批，会在 lock 重解析时拉入不兼容传递依赖；必须同批并以 `pip-audit -r requirements.lock` 复核。
-  - ② watchdog 6→7、cryptography 50→51、playwright 1.61→1.66 属大版本，需各自跑后端全量回归；playwright 升级还须同步 `playwright install chromium`（与 Item 14 的 crawl4ai 驱动泄漏复检窗口错开，避免 22:15 复检受扰）。
-  - ③ VACUUM 独占写锁，若维护窗口选在调度 tick（每 60s）或活跃写事务期间，会阻塞调度；须选低峰窗口并先备份。
-  - ④ 本裁定为排期，未执行任何升级；执行仍须 owner 对「fastapi 大版本是否本批做」二次确认。
-
-## [DEV-0615] 2026-12-30 · 测试用例存档库建立（测试专家 bot 的资产库骨架）
-
-- **时间**: 2026-12-30
-- **类型**: 测试资产初始化（纯文档，未写测试代码、未跑测试）
-- **关联模块**: `docs:test-cases`
-- **关联文件**: `docs/test-cases/TEST_CASE_ARCHIVE.md`（新建）
-- **问题描述**: owner 要求「测试专家」bot 具备测试用例存档能力，让测试不断累积、越用越好用；需先落一份资产库骨架与清理验收口径。
-- **实现思路**:
-  - 新建 `docs/test-cases/TEST_CASE_ARCHIVE.md`，定义用例字段（用例名 / 覆盖层 / 断言 / 最近通过 / 踩坑备注）与追加规则（只增不改历史行）。
-  - 内嵌「清理验收口径」：残留 driver=0、临时/隔离目录=0、隔离测试 DB 已删、测试进程已退。
-  - 内嵌「边界」：只写测试与报缺陷，不改业务代码、不动活库/生产数据，修复走产品经理/worker 批次通道。
-- **核心变更**: 新建 `docs/test-cases/TEST_CASE_ARCHIVE.md`（骨架，暂 1 条占位行）。
-- **测试验证**: 文档骨架创建成功；无代码/测试执行。
-- **潜在风险**: 用例库需随测试批次持续回写，否则退化为空壳；「测试专家」bot 尚未创建（创建卡在 owner 侧），骨架先备好待其接手。

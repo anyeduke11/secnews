@@ -20,8 +20,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException, Query
 
-from backend.exceptions import InvalidParamException
-from backend.services import advice_service, intel_service
+from backend.services import advice_service, advice_validation, intel_service
 from backend.version import APP_VERSION as API_VERSION
 
 router = APIRouter(prefix="/api/v1/advice", tags=["advice"])
@@ -56,12 +55,10 @@ async def list_advice(
 
 @router.post("/generate", response_model=None)
 async def generate(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    intel_ref = (body.get("intel_ref") or "").strip()
-    profile_ref = (body.get("profile_ref") or "").strip() or None
-    if not intel_ref:
-        raise InvalidParamException("intel_ref is required")
     created = await asyncio.to_thread(
-        advice_service.generate_for_intel, intel_ref, profile_ref=profile_ref
+        advice_service.generate_for_intel,
+        body.get("intel_ref"),
+        profile_ref=body.get("profile_ref"),
     )
     return {
         "version": API_VERSION,
@@ -77,8 +74,8 @@ async def generate_batch(body: dict[str, Any] = Body(default={})) -> dict[str, A
     单条 AI 失败不中断整批 (fail-open, 记入 failed); 幂等锚
     (intel,profile,type) 保证复跑 0 新增。
     """
-    profile_ref = (body.get("profile_ref") or "").strip() or None
-    limit = max(1, min(int(body.get("limit") or 10), 10))
+    profile_ref = advice_validation.normalize_profile_ref(body.get("profile_ref"))
+    limit = advice_validation.parse_batch_limit(body.get("limit"))
     data = await asyncio.to_thread(intel_service.list_items, status="confirmed", limit=limit)
     created_total = 0
     failed: list[str] = []

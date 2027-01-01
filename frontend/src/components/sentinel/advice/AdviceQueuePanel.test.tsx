@@ -203,6 +203,25 @@ describe('AdviceQueuePanel', () => {
     }
   });
 
+  it('?advice_id= 上下文带入 → 定位并高亮该条建议; 不在列表 → 显式提示', async () => {
+    window.history.replaceState({}, '', '/action?advice_id=A2');
+    try {
+      mockStore([draft('A1', 'protection', 'draft'), draft('A2', 'detection', 'draft')]);
+      const view = render(<AdviceQueuePanel />);
+      await waitFor(() => expect(screen.getAllByTestId('advice-row')).toHaveLength(2));
+      expect(document.querySelector('[data-advice-id="A2"]')?.getAttribute('data-focused')).toBe('true');
+      expect(document.querySelector('[data-advice-id="A1"]')?.getAttribute('data-focused')).toBeNull();
+      view.unmount();
+
+      window.history.replaceState({}, '', '/action?advice_id=GONE');
+      mockStore([draft('A1', 'protection', 'draft')]);
+      render(<AdviceQueuePanel />);
+      await waitFor(() => expect(screen.getByTestId('advice-focus-missing')).toHaveTextContent('GONE'));
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
   it('生成建议: 选择已确认情报后 POST /generate 并刷新出新草稿', async () => {
     mockStore([]);
     render(<AdviceQueuePanel />);

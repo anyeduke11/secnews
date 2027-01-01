@@ -34,23 +34,35 @@ export function ApprovalStepper() {
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
     void (async () => {
       try {
         const list = await listAdvice({ limit: 8 });
         const id = pickFlowCandidate(list.items);
-        if (cancelled || !id) { if (!cancelled) setAdviceId(null); return; }
+        if (cancelled) return;
+        if (!id) { setAdviceId(null); setFlow(null); return; }
         setAdviceId(id);
         const st = await getAdviceFlow(id);
         if (!cancelled) setFlow(st);
-      } catch {
-        if (!cancelled) setAdviceId(null);
+      } catch (e) {
+        if (cancelled) return;
+        // 诚实状态: 加载失败必须显式报错 + 可重试, 不能伪装成「暂无可走审批链的建议」
+        setAdviceId(null);
+        setFlow(null);
+        setLoadError(errText(e));
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadTick]);
 
   const advance = useCallback(async (step: FlowStepKey) => {
     if (!adviceId || busy) return;
@@ -91,7 +103,29 @@ export function ApprovalStepper() {
         )}
       </header>
 
-      {!adviceId && (
+      {loading && !flow && (
+        <p className="text-xs" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }} data-testid="approval-loading">
+          正在加载审批链 …
+        </p>
+      )}
+
+      {loadError && (
+        <p className="text-xs flex items-center gap-2" role="alert"
+          style={{ color: 'var(--color-error)' }} data-testid="approval-load-error">
+          审批链加载失败：{loadError}
+          <button
+            type="button"
+            className="text-xs px-2 py-0.5 rounded border font-medium"
+            style={{ borderColor: 'var(--sn-line, var(--line))', color: 'var(--sn-ink, var(--text-primary))' }}
+            onClick={() => setReloadTick(t => t + 1)}
+            data-testid="approval-retry"
+          >
+            重试
+          </button>
+        </p>
+      )}
+
+      {!loading && !loadError && !adviceId && (
         <p className="text-xs" style={{ color: 'var(--sn-ink-3, var(--text-muted))' }} data-testid="approval-empty">
           暂无可走审批链的建议 — 到「场景化建议」队列确认一条后回到这里。
         </p>

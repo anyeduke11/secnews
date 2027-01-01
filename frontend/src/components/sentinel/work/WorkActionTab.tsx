@@ -21,12 +21,20 @@ export interface AbilityCell {
   label: string;
   value: number | null;
   note: string;
+  /** 该计数数据源请求失败时的原因 (诚实状态: 不把失败画成 0 或 —— 沉默) */
+  error?: string | null;
 }
 
 export interface ActionTabProps {
   advice: AdviceDraft[];
   adviceCounts: Record<string, number> | null;
+  adviceLoading?: boolean;
+  adviceError?: string | null;
+  onRetryAdvice?: () => void;
   slas: SlaRow[];
+  slasLoading?: boolean;
+  slaError?: string | null;
+  onRetrySlas?: () => void;
   ability: AbilityCell[];
   /** 知识库条目总数 (knowledge/items 的 total 不含 since 过滤, 不能当「近 7 日新增」) */
   knowledgeTotal: number | null;
@@ -53,7 +61,10 @@ const CAPABILITY_CARDS: { id: string; title: string; desc: string; to: string }[
 
 export function WorkActionTab(props: ActionTabProps) {
   const navigate = useNavigate();
-  const { advice, adviceCounts, slas, ability, knowledgeTotal, onGoAction } = props;
+  const {
+    advice, adviceCounts, adviceLoading, adviceError, onRetryAdvice,
+    slas, slasLoading, slaError, onRetrySlas, ability, knowledgeTotal, onGoAction,
+  } = props;
   const doneRatio = adviceDoneRatio(adviceCounts);
 
   const go = (to: string, id: string) => {
@@ -69,7 +80,16 @@ export function WorkActionTab(props: ActionTabProps) {
           <h3>本周行动</h3>
           <span className="mono">{slas.length} 项跟踪中</span>
         </div>
-        {slas.length === 0 ? (
+        {slaError ? (
+          <div className="sn-inline-error" role="alert">
+            <span>本周行动加载失败：{slaError}</span>
+            {onRetrySlas && (
+              <button type="button" className="sn-ghostbtn" onClick={onRetrySlas}>重试</button>
+            )}
+          </div>
+        ) : slasLoading ? (
+          <p className="sn-brief-empty">正在加载 SLA 队列 …</p>
+        ) : slas.length === 0 ? (
           <p className="sn-brief-empty">SLA 队列为空 — 建议升格为 Case 后自动进入跟踪。</p>
         ) : (
           <ul className="sn-task-list">
@@ -98,11 +118,11 @@ export function WorkActionTab(props: ActionTabProps) {
         </div>
         <div className="sn-ability-grid">
           {ability.map(cell => (
-            <div key={cell.label} className="sn-ability">
+            <div key={cell.label} className="sn-ability" data-error={cell.error ? 'true' : undefined}>
               <small>{cell.label}</small>
               <strong>{cell.value === null ? '—' : cell.value}</strong>
               <div className="sn-meter"><i style={{ width: `${Math.min(100, cell.value ?? 0)}%` }} /></div>
-              <span>{cell.note}</span>
+              <span>{cell.error ? `加载失败：${cell.error}` : cell.note}</span>
             </div>
           ))}
         </div>
@@ -132,7 +152,16 @@ export function WorkActionTab(props: ActionTabProps) {
             <div className="sn-meter"><i style={{ width: `${doneRatio.pct}%` }} /></div>
           </div>
         </div>
-        {advice.length === 0 ? (
+        {adviceError ? (
+          <div className="sn-inline-error" role="alert">
+            <span>行动建议加载失败：{adviceError}</span>
+            {onRetryAdvice && (
+              <button type="button" className="sn-ghostbtn" onClick={onRetryAdvice}>重试</button>
+            )}
+          </div>
+        ) : adviceLoading ? (
+          <p className="sn-brief-empty">正在加载行动建议 …</p>
+        ) : advice.length === 0 ? (
           <p className="sn-brief-empty">暂无待确认建议 — 采集到新情报后自动生成。</p>
         ) : (
           <div className="sn-action-grid">

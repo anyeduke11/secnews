@@ -17,6 +17,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from backend.exceptions import InvalidParamException
 from backend.logging_config import logger
 from backend.repository.advice_repo import AdviceRepository
 from backend.repository.db import get_connection
@@ -49,6 +50,9 @@ ADVICE_HOURS: dict[str, int] = {
 DEFAULT_ADVICE_HOURS = 168
 
 DEFAULT_LEAD_HOURS = 24
+
+SLA_STATUSES: tuple[str, ...] = ("active", "reminded", "overdue", "closed")
+SLA_TYPES: tuple[str, ...] = ("vuln_fix", "obligation_deadline", "advice_due")
 
 
 def _utcnow() -> datetime:
@@ -307,6 +311,10 @@ class SlaTrackerService:
     def list_slas(
         self, *, status: str | None = None, sla_type: str | None = None, limit: int = 200
     ) -> list[dict[str, Any]]:
+        if status and status not in SLA_STATUSES:
+            raise InvalidParamException(f"invalid status: {status}")
+        if sla_type and sla_type not in SLA_TYPES:
+            raise InvalidParamException(f"invalid sla_type: {sla_type}")
         result = []
         for row in self._repo.list_slas(status=status, sla_type=sla_type, limit=limit):
             data = dict(row)

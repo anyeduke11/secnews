@@ -115,4 +115,32 @@ describe('WorkBriefTab — /action 同屏入口现状 (聚类 3.1)', () => {
     await userEvent.setup().click(btn);
     expect(h.onOpenHotspot).not.toHaveBeenCalled();
   });
+
+  it('简报正文 H1 剥壳为标题, 不把 `#` 原样漏给用户', () => {
+    render_();
+    expect(screen.getByText('简报')).toBeInTheDocument();
+    expect(screen.queryByText('# 简报')).toBeNull();
+    expect(screen.getByText('正文')).toBeInTheDocument();
+  });
+
+  it('行动清单失败 → role=alert + 重试按钮, 不伪装成「暂无待确认建议」', () => {
+    const onRetryAdvice = vi.fn();
+    render_({ advice: [], adviceError: 'synthetic advice failure', onRetryAdvice });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('行动清单加载失败');
+    expect(alert).toHaveTextContent('synthetic advice failure');
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetryAdvice).toHaveBeenCalledTimes(1);
+  });
+
+  it('资讯输入失败 → role=alert + 重试按钮, 不伪装成「暂无资讯输入」', () => {
+    const onRetryHotspots = vi.fn();
+    render_({ hotspots: [], hotspotsError: 'synthetic hotspot failure', onRetryHotspots });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('分析输入加载失败');
+    expect(screen.queryByText(/暂无资讯输入/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetryHotspots).toHaveBeenCalledTimes(1);
+  });
 });

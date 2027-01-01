@@ -213,10 +213,71 @@ describe('WorkbenchPage — /work 真实 V9 双 tab 工作台', () => {
     vi.stubGlobal('fetch', makeFetch({ fail: url => url.startsWith('/api/v1/advice') || url.startsWith('/api/v1/workflow') }));
     const { container } = renderPage();
     await waitFor(() => expect(screen.getByText('今日简报加载失败')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
+    // 简报 + 行动清单各自给出「重试」, 不把失败伪装成空态
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '重试' }).length).toBeGreaterThanOrEqual(2));
     expect(screen.queryByText('今日简报尚未生成')).toBeNull();
+    expect(screen.getByText(/行动清单加载失败/)).toBeInTheDocument();
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: '本周行动' }));
     await waitFor(() => expect(container.querySelectorAll('.wb-card').length).toBeGreaterThanOrEqual(8));
+    expect(screen.getByText(/本周行动加载失败/)).toBeInTheDocument();
+    expect(screen.getByText(/行动建议加载失败/)).toBeInTheDocument();
+    expect(screen.queryByText(/SLA 队列为空/)).toBeNull();
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
+  });
+
+  it('部分失败可单独重试: 行动清单重试后恢复, 不重拉简报', async () => {
+    let adviceAttempts = 0;
+    const base = makeFetch();
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      // 只打挂工作台自己的草稿列表 (status=draft&limit=5); 审批一屏的 ?limit=8 不受影响
+      if (url.startsWith('/api/v1/advice?') && url.includes('status=draft')) {
+        adviceAttempts += 1;
+        if (adviceAttempts === 1) {
+          return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ message: 'synthetic advice failure' }) } as Response);
+        }
+      }
+      return base(input, init);
+    }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/行动清单加载失败/)).toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('synthetic advice failure');
+    const retry = screen.getByRole('alert').querySelector('button');
+    expect(retry).toBeTruthy();
+    fireEvent.click(retry as HTMLButtonElement);
+    await waitFor(() => expect(screen.getByText('新增钓鱼域名检测规则')).toBeInTheDocument());
+    expect(screen.queryByText(/行动清单加载失败/)).toBeNull();
+    expect(adviceAttempts).toBe(2);
+  });
+
+  it('URL 深链 ?tab=action 直接打开「本周行动」; 切 tab 同步 URL', async () => {
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><WorkbenchPage /><div data-testid="sink" /></> }],
+      { initialEntries: ['/work?tab=action'] },
+    );
+    vi.stubGlobal('fetch', makeFetch());
+    render(<RouterProvider router={router} />);
+    const actions = await screen.findByRole('tab', { name: '本周行动' });
+    expect(actions).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '今日简报' })).toHaveAttribute('aria-selected', 'false');
+    fireEvent.click(screen.getByRole('tab', { name: '今日简报' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    fireEvent.click(screen.getByRole('tab', { name: '本周行动' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=action'));
+  });
+
+  it('行动清单「去行动」→ /action?advice_id=… 带上下文 (交互闭环)', async () => {
+    const router = createMemoryRouter(
+      [{ path: '*', element: <><WorkbenchPage /><div data-testid="sink" /></> }],
+      { initialEntries: ['/work'] },
+    );
+    vi.stubGlobal('fetch', makeFetch());
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getByText('新增钓鱼域名检测规则')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole('button', { name: '去行动' })[0]);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/action'));
+    expect(router.state.location.search).toBe('?advice_id=a1');
   });
 
   it('NAV4 壳: 工作台菜单高亮', async () => {

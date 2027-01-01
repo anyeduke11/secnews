@@ -6,6 +6,7 @@
  * 数据全部真实: briefs.body_md (真实 AI 简报) / hotspots (今日头条与输入) /
  * advice (草稿清单) / pipe (funnel + sources)。零 mock。
  */
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../../primitives/Icon';
 import { AsyncState } from '../../../primitives/AsyncState';
 import type { HotspotItem } from '../../../types';
@@ -20,8 +21,13 @@ export interface BriefTabProps {
   briefError?: string | null;
   onRetryBrief?: () => void;
   hotspots: HotspotItem[];
+  hotspotsError?: string | null;
+  onRetryHotspots?: () => void;
   advice: AdviceDraft[];
   adviceCounts: Record<string, number> | null;
+  adviceLoading?: boolean;
+  adviceError?: string | null;
+  onRetryAdvice?: () => void;
   pipe: {
     total?: number;
     dead?: number;
@@ -53,7 +59,23 @@ function groupLines(lines: string[]): { list: boolean; texts: string[] }[] {
 }
 
 export function WorkBriefTab(props: BriefTabProps) {
-  const { brief, briefLoading, briefError, onRetryBrief, hotspots, advice, adviceCounts, pipe } = props;
+  const {
+    brief, briefLoading, briefError, onRetryBrief, hotspots, hotspotsError, onRetryHotspots,
+    advice, adviceCounts, adviceLoading, adviceError, onRetryAdvice, pipe,
+  } = props;
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current); }, []);
+  const copyBrief = () => {
+    const text = brief?.body_md;
+    const clip = navigator.clipboard;
+    if (!text || !clip?.writeText) return;
+    void clip.writeText(text).then(() => {
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 1600);
+    }).catch(() => { /* 剪贴板不可用: 保持原文按钮, 不假报已复制 */ });
+  };
   const lead = hotspots[0] ?? null;
   const parsed = brief ? parseBrief(brief.body_md) : null;
   const stages = workStages(pipe?.funnel ?? null, sumAdviceCounts(adviceCounts, 'draft'));
@@ -130,6 +152,7 @@ export function WorkBriefTab(props: BriefTabProps) {
             <AsyncState status="error" errorMessage={briefError} onRetry={onRetryBrief} />
           ) : brief && parsed ? (
             <div className="sn-brief-body">
+              {parsed.title && <h3 className="sn-brief-doc-title">{parsed.title}</h3>}
               {parsed.preamble.map((p, i) => <p key={`pre-${i}`} className="sn-brief-lead">{p}</p>)}
               {parsed.blocks.map(block => (
                 <section key={block.title}>
@@ -159,9 +182,9 @@ export function WorkBriefTab(props: BriefTabProps) {
                 <button
                   type="button"
                   className="sn-ghostbtn"
-                  onClick={() => { void navigator.clipboard?.writeText(brief.body_md); }}
+                  onClick={copyBrief}
                 >
-                  复制
+                  {copied ? '已复制' : '复制'}
                 </button>
               </div>
             </div>
@@ -175,7 +198,16 @@ export function WorkBriefTab(props: BriefTabProps) {
               <h3>行动清单</h3>
               <span className="mono">{doneRatio.done} / {doneRatio.total} 已确认</span>
             </div>
-            {advice.length === 0 ? (
+            {adviceError ? (
+              <div className="sn-inline-error" role="alert">
+                <span>行动清单加载失败：{adviceError}</span>
+                {onRetryAdvice && (
+                  <button type="button" className="sn-ghostbtn" onClick={onRetryAdvice}>重试</button>
+                )}
+              </div>
+            ) : adviceLoading ? (
+              <p className="sn-brief-empty">正在加载行动清单 …</p>
+            ) : advice.length === 0 ? (
               <p className="sn-brief-empty">暂无待确认建议 — 采集到新情报后自动生成。</p>
             ) : (
               <ul className="sn-task-list">
@@ -217,7 +249,14 @@ export function WorkBriefTab(props: BriefTabProps) {
               <h3>分析输入</h3>
               <button type="button" className="sn-ghostbtn" onClick={props.onGoIntel}>更换</button>
             </div>
-            {hotspots.length === 0 ? (
+            {hotspotsError ? (
+              <div className="sn-inline-error" role="alert">
+                <span>分析输入加载失败：{hotspotsError}</span>
+                {onRetryHotspots && (
+                  <button type="button" className="sn-ghostbtn" onClick={onRetryHotspots}>重试</button>
+                )}
+              </div>
+            ) : hotspots.length === 0 ? (
               <p className="sn-brief-empty">暂无资讯输入。</p>
             ) : (
               <div className="sn-source-list">

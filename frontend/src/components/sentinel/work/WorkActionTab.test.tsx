@@ -9,7 +9,7 @@
  * - CAPABILITY_CARDS 导航卡 → 各 to 路由 (Link, preventDefault 后 navigate)
  * 本批只测现状, 不动源码。
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -102,5 +102,32 @@ describe('WorkActionTab — /action 同屏入口现状 (聚类 3.1)', () => {
     expect(document.querySelector('[data-testid="work-action-primary"]')).toBeNull();
     // handoff 区统一入口仍在 (P3 持久入口不丢)
     expect(document.querySelector('[data-testid="work-action-handoff"]')).toBeTruthy();
+  });
+
+  it('SLA 加载失败 → role=alert + 重试, 不伪装成「SLA 队列为空」', () => {
+    const onRetrySlas = vi.fn();
+    render_({ slas: [], slaError: 'synthetic sla failure', onRetrySlas });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('本周行动加载失败');
+    expect(alert).toHaveTextContent('synthetic sla failure');
+    expect(screen.queryByText(/SLA 队列为空/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetrySlas).toHaveBeenCalledTimes(1);
+  });
+
+  it('行动建议加载失败 → role=alert + 重试, 不伪装成「暂无待确认建议」', () => {
+    const onRetryAdvice = vi.fn();
+    render_({ advice: [], adviceError: 'synthetic advice failure', onRetryAdvice });
+    expect(screen.getByText(/行动建议加载失败/)).toBeInTheDocument();
+    expect(screen.queryByText(/暂无待确认建议/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(onRetryAdvice).toHaveBeenCalledTimes(1);
+  });
+
+  it('能力验证计数失败 → 显示失败原因而不是沉默的「—」', () => {
+    render_({
+      ability: [{ label: '今日情报', value: null, note: '滚动 24h 收录', error: 'synthetic metric failure' }],
+    });
+    expect(screen.getByText('加载失败：synthetic metric failure')).toBeInTheDocument();
   });
 });

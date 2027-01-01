@@ -257,6 +257,8 @@ export async function advanceAdviceFlow(id: string, step: FlowStepKey): Promise<
   const state = raw.flow ?? (raw as unknown as FlowState);
   return {
     ...state,
+    // 后端 flow_state() 只返回 advice_id/case_id/run_id/steps, version 在信封顶层
+    version: state.version ?? raw.version,
     step: raw.step,
     ok: raw.ok,
     artifact: raw.artifact,

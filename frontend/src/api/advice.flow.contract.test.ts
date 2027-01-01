@@ -43,4 +43,21 @@ describe('advice flow API contract', () => {
     expect(res.ok).toBe(true);
     expect(res.case_id).toBe('CASE-1');
   });
+
+  it('nested flow 缺 version (后端 flow_state 真实形状) → 用信封 version 补齐', async () => {
+    const nestedNoVersion = {
+      ...realBackendResponse,
+      version: '0.11.0',
+      flow: { ...realBackendResponse.flow } as Record<string, unknown>,
+    };
+    delete nestedNoVersion.flow.version;
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(nestedNoVersion), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }));
+    const res = await advanceAdviceFlow('ADV-1', 'adopt');
+    expect(res.version).toBe('0.11.0');
+    expect(res.advice_id).toBe('ADV-1');
+    expect(res.steps).toHaveLength(6);
+  });
 });

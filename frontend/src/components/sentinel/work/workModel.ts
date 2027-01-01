@@ -12,6 +12,8 @@ export interface BriefBlock {
 }
 
 export interface ParsedBrief {
+  /** 文档一级标题 (`# 工作流日报 …`); 后端 body_md 首行恒为 H1, 剥壳后单独返回, 不把 `#` 原样漏给用户 */
+  title: string | null;
   /** 第一个 `##` 之前的导语 (后端 header / fallback 提示) */
   preamble: string[];
   blocks: BriefBlock[];
@@ -19,15 +21,21 @@ export interface ParsedBrief {
 
 /**
  * 轻量 markdown 解析 — 只覆盖后端 workflow_brief_service 真实产出的子集:
- * `## ` 分节 / `- ` 列表 / 其余非空行按段落。可选加粗标记 `**x**` 剥壳 (无富文本渲染器)。
+ * `# ` 文档标题 / `## ` 分节 / `- ` 列表 / 其余非空行按段落。
+ * 可选加粗标记 `**x**` 剥壳 (无富文本渲染器)。
  */
 export function parseBrief(bodyMd: string): ParsedBrief {
+  let title: string | null = null;
   const preamble: string[] = [];
   const blocks: BriefBlock[] = [];
   for (const raw of (bodyMd || '').split('\n')) {
     const line = raw.trim();
     if (!line) continue;
     const clean = line.replace(/\*\*(.+?)\*\*/g, '$1');
+    if (clean.startsWith('# ')) {
+      if (title === null) title = clean.slice(2).trim();
+      continue;
+    }
     if (clean.startsWith('## ')) {
       blocks.push({ title: clean.slice(3).trim(), lines: [] });
       continue;
@@ -35,7 +43,7 @@ export function parseBrief(bodyMd: string): ParsedBrief {
     const target = blocks.length ? blocks[blocks.length - 1].lines : preamble;
     target.push(clean);
   }
-  return { preamble, blocks };
+  return { title, preamble, blocks };
 }
 
 /** 简报正文纯文本长度 (阅读时长估算用, 300 字/分钟) */

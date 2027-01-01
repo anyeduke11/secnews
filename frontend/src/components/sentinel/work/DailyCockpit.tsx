@@ -48,9 +48,12 @@ export function DailyCockpit() {
   const [daily, setDaily] = useState<DailyCockpitPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setLoading(true);
+    setError(null);
     getWorkbenchKpi(7)
       .then(res => {
         if (!alive) return;
@@ -63,12 +66,20 @@ export function DailyCockpit() {
         setLoading(false);
       });
     return () => { alive = false; };
-  }, []);
+  }, [reloadTick]);
 
   if (error) {
     return (
-      <div className="sn-panel" role="alert" data-testid="daily-cockpit-error">
-        今日三件事加载失败：{error}
+      <div className="sn-panel sn-inline-error" role="alert" data-testid="daily-cockpit-error">
+        <span>今日三件事加载失败：{error}</span>
+        <button
+          type="button"
+          className="sn-ghostbtn"
+          data-testid="daily-cockpit-retry"
+          onClick={() => setReloadTick(t => t + 1)}
+        >
+          重试
+        </button>
       </div>
     );
   }

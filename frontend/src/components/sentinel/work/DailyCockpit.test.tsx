@@ -60,6 +60,28 @@ it('加载失败 role=alert 且带 HTTP 状态', async () => {
   expect(alert).toHaveTextContent('HTTP 500');
 });
 
+it('加载失败可重试: 重试后重新取数并恢复三列', async () => {
+  const fn = vi.fn()
+    .mockResolvedValueOnce({ ok: false, status: 500, json: () => Promise.resolve({}) })
+    .mockResolvedValueOnce({
+      ok: true, status: 200,
+      json: () => Promise.resolve({
+        daily: {
+          as_of: '2026-12-09T04:00:00+00:00',
+          triage: { count: 1, source: 'intel_items.status=draft' },
+          execute: { count: 0, source: 'x' },
+          reuse: { count: 0, source: 'y' },
+        },
+      }),
+    });
+  vi.stubGlobal('fetch', fn);
+  renderCockpit();
+  await screen.findByTestId('daily-cockpit-error');
+  fireEvent.click(screen.getByTestId('daily-cockpit-retry'));
+  expect(await screen.findByTestId('cockpit-triage')).toHaveTextContent('1');
+  expect(fn).toHaveBeenCalledTimes(2);
+});
+
 it('后端缺 daily 字段时降级为 — 而不是崩溃', async () => {
   mockFetch({ version: 'x', days: 7, items: [], notes: {} });
   renderCockpit();

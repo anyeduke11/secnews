@@ -43,6 +43,7 @@ from backend.repository.advice_suppress_repo import (
 from backend.repository.intel_repo import IntelRepository
 from backend.repository.org_profile_repo import OrgProfileRepository
 from backend.repository.v1_knowledge_repo import V1KnowledgeRepository
+from backend.services.advice_validation import normalize_generate_refs, validate_list_filters
 from backend.services.ai_failure_archive import archive_failure
 from backend.services.org_profile_service import row_to_model as profile_row_to_model
 
@@ -360,6 +361,7 @@ def generate_for_intel(
     任何建议时, 向 ``advice_suppressions`` 落一条可审计阻断记录。v0.9.0 V1-3 起
     同一仓储也用于**回读** (``active_suppression``) — 注入点两侧一致。
     """
+    intel_ref, profile_ref = normalize_generate_refs(intel_ref, profile_ref)
     advice_repo = repo or AdviceRepository()
     profiles_repo = profile_repo or OrgProfileRepository()
     intel_repository = intel_repo or IntelRepository()
@@ -556,6 +558,7 @@ def list_drafts(
     offset: int = 0,
     repo: AdviceRepository | None = None,
 ) -> dict[str, Any]:
+    validate_list_filters(status, advice_type)
     advice_repo = repo or AdviceRepository()
     rows = advice_repo.list_drafts(
         status=status,
